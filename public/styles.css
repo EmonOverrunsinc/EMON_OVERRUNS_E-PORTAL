@@ -6183,3 +6183,14 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
   #main .pcell .pl, #main div.pl { font-size: 10.5px !important; }
 }
 @media (max-width: 760px) { #main .co-months button { min-height: 38px; } }
+/* 3.99.412: every security seal sticker in the THEME colours: blue frame, gold line, white ground; the number in a blue box
+   with white figures and a gold edge; the logo ring gold and blue (invoices, coverage, boxes, ID cards …) */
+.eos { border-color: #134299 !important; background-color: #fff !important; color: #134299 !important;
+  box-shadow: inset 0 0 0 .7mm #fff, inset 0 0 0 .95mm #f2b705 !important; }
+.eos .eos-logo { box-shadow: 0 0 0 .45mm #f2b705, 0 0 0 .85mm #134299 !important; }
+.eos .eos-ring circle { stroke: #f2b705 !important; }
+.eos .eos-ring text { fill: #134299 !important; }
+.eos .eos-no, .page .eos .eos-no { background: #134299 !important; color: #fff !important; border: .35mm solid #f2b705 !important; }
+.eos .eos-micro, .eos .eos-micro span { color: #134299 !important; }
+.eos .eos-ref, .eos .eos-ref .eos-line.main { color: #134299 !important; }
+.eos .eos-ref small, .eos .eos-ref .eos-line, .eos .eos-ref .eos-printed { color: #3b4f7d !important; }
