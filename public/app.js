@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.432"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.433"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.432"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.433"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -761,6 +761,7 @@
     // microtext; by: the EOID of who issued or approved it, written in the microtext and the ring
     const docNo = !!(paper && ref && !noRef);
     if (docNo) lines = lines.filter((l, i) => !(i === 0 && l === ref));
+    lines = lines.filter((l) => String(l).trim() && String(l).trim().toUpperCase() !== String(ref).trim().toUpperCase()).slice(0, 2); // 3.99.433: the number is in its box already; at most 2 lines
     const site = siteName() || "emonoverruns.online", no = code && !docNo ? sealFmt(code) : ref, id = "eosr" + ++sealIds;
     // a microtext line of whole words: the words that do not fit go to a hidden 2nd line (never cut in the middle)
     const line = (k, n = 6) => `<div class="eos-micro ${k}">${Array.from({ length: n }, () => (k === "l" || k === "r" ? [C.company.name] : [C.company.name, no, ...(by ? [by] : [])])).flat().map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; // 3.99.108: the short side edges carry only the name (never cut)

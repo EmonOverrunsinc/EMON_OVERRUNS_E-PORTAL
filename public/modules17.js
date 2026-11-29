@@ -839,11 +839,11 @@
     const best = Math.max(...net), bestD = net.indexOf(best) + 1, worst = Math.min(...net), worstD = net.indexOf(worst) + 1;
     const loc = String(o.address || "").split(",").slice(-2).join(",").trim() || o.address || "";
     const reportDate = `${String(N).padStart(2, "0")} ${mon} ${yy}`;
-    const head = (title) => `<div class="mr-head"><div><b>${esc(C.company.name)}</b><small>${esc(C.company.address.join(", "))}</small></div>
+    const head = (title) => `<div class="mr-head"><div class="mr-co">${E.logoHtml("mr-logo")}<div><b>${esc(C.company.name)}</b><small>${esc(C.company.address.join(", "))}</small></div></div>
       <div class="mr-ht"><b>${esc(title)}</b><small>${esc(`${loc ? loc.toUpperCase() + "  ·  " : ""}${String(o.code).toUpperCase()} ${String(o.name).toUpperCase() === String(o.code).toUpperCase() ? "" : "· " + String(o.name).toUpperCase()}`)}</small></div></div>`;
     const foot = (txt, pg) => `<div class="mr-foot"><span>${esc(txt)}</span><span>Page ${pg} of 2</span></div>`;
     const cards = (list) => `<div class="mr-cards">${list.map(([l, v, sub, col, red]) => `<div class="mr-card" style="--c:${col}"><small>${esc(l)}</small><b${red ? ' class="neg"' : ""}>${esc(v)}</b><span>${esc(sub)}</span></div>`).join("")}</div>`;
-    const NAVY = "#1F3A5F", GOLD = "#C9A227", GREEN = "#2E7D4F", RED = "#B23B3B", LINE = "#D9DEE5", MUTED = "#6B7280";
+    const NAVY = "#134299", GOLD = "#F2B705", GREEN = "#1E8E4E", RED = "#D23B3B", LINE = "#DCE3F0", MUTED = "#5B6B8C"; // 3.99.433: the portal theme
     const niceStep = (span) => [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find((st) => span / st <= 8) || 100000;
     // a bar chart of the days (SVG, 1000 × 320 units)
     const chart = (vals, { cols, labels, avgLine, signed, Wc = 1000, Hc = 340 }) => {
@@ -870,38 +870,32 @@
     };
     const sign = (one) => `<div class="mr-sign"><span>Prepared by:</span><div><i></i>${one ? `<b>Emon Hasan, Managing Director</b>` : `<b>Emon Hasan</b><small>Managing Director, ${esc(C.company.name)}</small>`}</div></div>`;
     const half = Math.ceil(N / 2), days = Array.from({ length: N }, (_, i) => i);
-    const sTitle = `SALES REPORT — ${monName.toUpperCase()} ${yy}`, sFoot = `${C.company.name} · ${o.code}${loc ? ", " + loc : ""} · Sales Report, ${monName} ${yy} · Report date: ${reportDate}`;
-    const colS = (v, i) => (v === hi ? GREEN : recorded[i] && v === lo ? RED : NAVY);
-    const sTable = (idx, tot) => `<table class="mr-t"><thead><tr><th>Date</th><th>Description</th><th class="r">Amount (₱)</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}, ${yy}</td><td>${recorded[i] ? "Sales" : "Not recorded"}</td><td class="r${daySales[i] === hi ? " up" : recorded[i] && daySales[i] === lo ? " dn" : ""}">${recorded[i] ? n0(daySales[i]) : "—"}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td colspan="2">TOTAL</td><td class="r">${n0(total)}</td></tr></tfoot>` : ""}</table>`;
+    const sTitle = `SALES REPORT — ${monName.toUpperCase()} ${yy}`, sFoot = `${C.company.name} · ${o.code} · Sales Report · ${monName} ${yy}`;
+    const colS = (v, i) => (!recorded[i] ? LINE : v >= avg ? GREEN : RED); // 3.99.433: green = on / above the daily average, red = below
+    const sTable = (idx, tot) => `<table class="mr-t"><thead><tr><th>Date</th><th class="r">Sales (₱)</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r${daySales[i] === hi ? " up" : recorded[i] && daySales[i] === lo ? " dn" : ""}">${recorded[i] ? n0(daySales[i]) : "NOT RECORDED"}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td></tr></tfoot>` : ""}</table>`;
     const first15 = daySales.slice(0, 15).reduce((a, b) => a + b, 0);
     const sales1 = `<div class="mr">${head(sTitle)}<div class="mr-body">
-      <h3>Monthly Overview</h3><p class="mr-lead">${esc(o.code)} recorded ${P(total, 0)} in sales from ${monName} 1 to ${N}, ${yy}.</p>
-      ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}, ${yy}`, NAVY], ["DAYS RECORDED", `${nRec}`, nRec === N ? "All days reported" : `${N - nRec} day(s) not recorded`, NAVY], ["AVERAGE PER DAY", P(avg), `Total ÷ ${N} days`, NAVY], ["HIGHEST DAY", P(hi, 0), `${mon} ${hiD}, ${yy}`, GREEN], ["LOWEST DAY", P(lo, 0), `${mon} ${loD}, ${yy}`, RED]])}
-      <h4>Daily Sales — ${monName} ${yy} (₱)</h4>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;
+      ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}`, NAVY], ["DAYS RECORDED", `${nRec} / ${N}`, nRec === N ? "All days" : `${N - nRec} missing`, NAVY], ["AVERAGE / DAY", P(avg, 0), "", GOLD], ["HIGHEST DAY", P(hi, 0), `${mon} ${hiD}`, GREEN], ["LOWEST DAY", P(lo, 0), `${mon} ${loD}`, RED]])}
+      <div class="mr-ch"><h4>Daily Sales (₱)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Above average <i style="background:${RED}"></i>Below average <i class="ln"></i>Average</span></div>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;
     const sales2 = `<div class="mr">${head(sTitle)}<div class="mr-body mr-cols">
       <div class="mr-two"><h3>Daily Sales</h3><div class="mr-tt">${sTable(days.slice(0, half))}${sTable(days.slice(half), true)}</div></div>
       <div class="mr-side"><h3>Summary</h3><table class="mr-t mr-sum"><thead><tr><th>Item</th><th class="r">Value</th></tr></thead><tbody>
-        <tr><td>Total sales (${mon} 1 – ${N})</td><td class="r b">${P(total, 0)}</td></tr><tr><td>Days recorded</td><td class="r b">${nRec} of ${N}</td></tr>
+        <tr><td>Total sales</td><td class="r b">${P(total, 0)}</td></tr><tr><td>Days recorded</td><td class="r b">${nRec} of ${N}</td></tr>
         <tr><td>Average per day</td><td class="r b">${P(avg)}</td></tr><tr><td>Highest day</td><td class="r b">${P(hi, 0)} (${mon} ${daySales.map((v, i) => (v === hi ? i + 1 : 0)).filter(Boolean).join(" & ")})</td></tr>
-        <tr><td>Lowest day</td><td class="r b">${P(lo, 0)} (${mon} ${loD})</td></tr></tbody></table>
-        <h4>Highlights</h4><ul class="mr-notes"><li>${mon} ${hiD} was the strongest day, about ${(hi / (avg || 1)).toFixed(1)}× the daily average.</li>
-        <li>${mon} 1–${Math.min(15, N)} brought in ${P(first15, 0)}${N > 15 ? `; ${mon} 16–${N} brought in ${P(total - first15, 0)}` : ""}.</li>
-        <li>${daySales.filter((v) => v >= avg).length} of ${N} days met or beat the daily average.</li></ul>${sign(false)}</div></div>${foot(sFoot, 2)}</div>`;
-    const pTitle = `PROFIT & LOSS — ${monName.toUpperCase()} ${yy}`, pFoot = `${C.company.name} · ${o.code}${loc ? ", " + loc : ""} · Profit & Loss, ${monName} ${yy} · Basis: ${pct} gross margin; monthly expenses spread evenly over ${N} days`;
-    const plRows = [["Sales", total], [`Less: Cost of goods sold (${pct})`, -Tcogs], ["Gross profit", Tgp, 1], ["Less: Operating expenses", null], ...expRows.map(([n, v]) => [`    ${n}`, -v]), ["Total operating expenses", -Tcost, 1], ["NET PROFIT / (LOSS)", Tnet, 2]];
+        <tr><td>Lowest day</td><td class="r b">${P(lo, 0)} (${mon} ${loD})</td></tr>
+        <tr><td>Days above average</td><td class="r b up">${daySales.filter((v) => v >= avg).length} of ${N}</td></tr></tbody></table>${sign(false)}</div></div>${foot(sFoot, 2)}</div>`;
+    const pTitle = `PROFIT & LOSS — ${monName.toUpperCase()} ${yy}`, pFoot = `${C.company.name} · ${o.code} · Profit & Loss · ${monName} ${yy} · Gross profit ${pct} of sales`;
+    const plRows = [["Sales", total], [`Cost of goods (${pct})`, -Tcogs], ["Gross profit", Tgp, 1], ["Expenses", null], ...expRows.map(([n, v]) => [`    ${n}`, -v]), ["Total expenses", -Tcost, 1], [Tnet < 0 ? "NET LOSS" : "NET PROFIT", Tnet, 2]];
     const gap = breakeven - avg;
     const pl1 = `<div class="mr">${head(pTitle)}<div class="mr-body">
-      <h3>Monthly Result</h3><p class="mr-lead">${esc(o.code)} made ${P(Math.abs(Tnet))} ${Tnet < 0 ? "net loss" : "net profit"} in ${monName} ${yy} on ${P(total, 0)} of sales.</p>
-      ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}, ${yy}`, NAVY], [`GROSS PROFIT (${pct})`, P(Tgp), `${pct} of sales`, NAVY], ["TOTAL EXPENSES", P(Tcost, 0), expRows.map(([n]) => n.split(" (")[0]).join(", ") || "None recorded", NAVY], ["NET PROFIT / (LOSS)", P(Tnet), "Gross profit − cost", Tnet >= 0 ? GREEN : RED, Tnet < 0], ["BREAK-EVEN SALES / DAY", P(breakeven, 0), `${profDays} of ${N} days reached it`, GOLD]])}
-      <div class="mr-pl"><div class="mr-pls"><h4>Profit & Loss Statement</h4><table class="mr-t mr-plt"><thead><tr><th>Item</th><th class="r">Amount (₱)</th></tr></thead><tbody>
+      ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}`, NAVY], [`GROSS PROFIT`, P(Tgp, 0), `${pct} of sales`, NAVY], ["EXPENSES", P(Tcost, 0), "", GOLD], [Tnet < 0 ? "NET LOSS" : "NET PROFIT", P(Tnet, 0), "", Tnet >= 0 ? GREEN : RED, Tnet < 0], ["BREAK-EVEN / DAY", P(breakeven, 0), `${profDays} of ${N} days reached`, GOLD]])}
+      <div class="mr-pl"><div class="mr-pls"><h4>Statement</h4><table class="mr-t mr-plt"><thead><tr><th>Item</th><th class="r">Amount (₱)</th></tr></thead><tbody>
         ${plRows.map(([l, v, b]) => `<tr class="${b === 2 ? (v < 0 ? "lossrow" : "winrow") : b ? "bold" : ""}"><td>${esc(l)}</td><td class="r${b === 2 ? (v < 0 ? " dn" : " up") : ""}">${v == null ? "" : P(v)}</td></tr>`).join("")}</tbody></table>
-        <h4>Key Points</h4><ul class="mr-notes"><li>Break-even needs ₱${n0(breakeven)} sales a day (₱${n2(DAILY)} daily expenses ÷ ${pct}).</li>
-        <li>Average sales were ₱${n2(avg)}/day — ${gap > 0 ? `₱${n2(gap)} short of break-even.` : `₱${n2(-gap)} above break-even.`}</li>
-        <li>${profDays} of ${N} days made a profit; best ${mon} ${bestD} (${P(best)}), worst ${mon} ${worstD} ${P(worst)}.</li></ul></div>
-        <div class="mr-plg"><h4>Daily Net Profit / (Loss) (₱)</h4>${chart(net, { cols: (v) => (v > 0 ? GREEN : RED), labels: [bestD, worstD], signed: true, Wc: 640, Hc: 500 })}</div></div></div>${foot(pFoot, 1)}</div>`;
-    const pTable = (idx, tot) => `<table class="mr-t mr-pt"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross Profit</th><th class="r">Daily Cost*</th><th class="r">Net Profit / (Loss)</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}, ${yy}</td><td class="r">${n0(daySales[i])}</td><td class="r">${n2(gp[i])}</td><td class="r">${n2(DAILY)}</td><td class="r b ${net[i] > 0 ? "up" : "dn"}">${P(net[i]).replace("₱", "")}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td><td class="r">${n2(Tgp)}</td><td class="r">${n2(Tcost)}</td><td class="r">${P(Tnet).replace("₱", "")}</td></tr></tfoot>` : ""}</table>`;
+        <div class="mr-be"><span>Average sales / day</span><b>${P(avg, 0)}</b><span>Break-even / day</span><b>${P(breakeven, 0)}</b><span>${gap > 0 ? "Short by" : "Above by"}</span><b class="${gap > 0 ? "dn" : "up"}">${P(Math.abs(gap), 0)}</b></div></div>
+        <div class="mr-plg"><div class="mr-ch"><h4>Daily Profit / Loss (₱)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Profit <i style="background:${RED}"></i>Loss</span></div>${chart(net, { cols: (v) => (v > 0 ? GREEN : RED), labels: [bestD, worstD], signed: true, Wc: 640, Hc: 500 })}</div></div></div>${foot(pFoot, 1)}</div>`;
+    const pTable = (idx, tot) => `<table class="mr-t mr-pt"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Cost*</th><th class="r">Net</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r">${n0(daySales[i])}</td><td class="r">${n2(gp[i])}</td><td class="r">${n2(DAILY)}</td><td class="r b ${net[i] > 0 ? "up" : "dn"}">${P(net[i]).replace("₱", "")}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td><td class="r">${n2(Tgp)}</td><td class="r">${n2(Tcost)}</td><td class="r">${P(Tnet).replace("₱", "")}</td></tr></tfoot>` : ""}</table>`;
     const pl2 = `<div class="mr">${head(pTitle)}<div class="mr-body"><h3>Daily Profit & Loss</h3><div class="mr-tt">${pTable(days.slice(0, half))}${pTable(days.slice(half), true)}</div>
-      <p class="mr-small">Amounts in Philippine pesos. Figures in brackets are losses. Gross profit is calculated at ${pct} of sales.<br>* Daily cost = monthly expenses ₱${n0(Tcost)} (${expRows.map(([n, v]) => `${n.split(" (")[0].toLowerCase()} ₱${n0(v)}`).join(", ") || "none recorded"}) ÷ ${N} days. Rows are rounded; totals use exact figures.</p>
+      <p class="mr-small">* Cost per day = expenses ₱${n0(Tcost)} ÷ ${N} days. Brackets = loss.</p>
       <div class="mr-sign-r">${sign(true)}</div></div>${foot(pFoot, 2)}</div>`;
     E.openPreview(`Sales Report and Profit & Loss ${o.code} ${E.monthText(m)}`, [sales1, sales2, pl1, pl2], { landscape: true, bare: true });
   }
