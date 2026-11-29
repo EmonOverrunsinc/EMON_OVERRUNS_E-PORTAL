@@ -5,6 +5,8 @@
 -- new code. The records made before get their codes now, in date order. Safe to run again.
 
 alter table public.document_codes drop constraint if exists document_codes_kind_check;
+-- purchase orders are BUY (an earlier run made them PUR): renamed first
+update public.document_codes set kind = 'BUY', code = 'BUY' || substr(code, 4) where kind = 'PUR';
 alter table public.document_codes add constraint document_codes_kind_check
   check (kind in ('INV', 'ACK', 'COV', 'CLN', 'RPT', 'CSH', 'ORD', 'BUY', 'PVC', 'PSL', 'QCT', 'SOA', 'PRJ'));
 
