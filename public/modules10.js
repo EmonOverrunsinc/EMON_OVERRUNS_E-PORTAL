@@ -1123,7 +1123,7 @@
   };
   // 3.99.28: the QR code (it opens the paper's Complete Delivery page) is at the bottom left, not in the header
   const qrFoot = (o) => (o.delivery_code ? `<div class="doc-qr"><img src="${E.qrDataUrl(deliveryUrl(o.order_no, o.delivery_code))}" alt="QR code: verification"></div>` : "<div></div>");
-  const asgCell = (o) => ((o._asg || []).length ? E.cell("Delivery By", o._asg.map((a) => `${a.full_name}${a.employee_no ? ` (${a.employee_no})` : ""}`).join(", "), "span2") : ""); // 3.99.233
+  const asgCell = (o) => ((o._asg || []).length ? E.cell("Delivery By", o._asg.map((a) => `${a.full_name || ""}${a.employee_no ? ` (${a.employee_no})` : ""}`.trim()).filter(Boolean).join(", "), "span2") : ""); // 3.99.233
   function orderPages(o, inv) {
     const c = o.customers || {}, cols = o.extra_columns || [];
     const sign = o.approved_by ? E.approvedBy(o.approved_by, o.approved_by_name, o.approved_at) : null;
