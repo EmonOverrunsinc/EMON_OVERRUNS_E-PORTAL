@@ -6218,3 +6218,14 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .eos .eos-no, .page .eos .eos-no { height: 6mm; border-radius: 1.2mm; }
 .eos .eos-logo { margin-top: .2mm; }
 .eos .eos-head i { position: relative; top: .3mm; } /* 3.99.422: same line as the company name */
+/* 3.99.423: LETTER PAPER (8.5 × 11 in) for the Collection Voucher only: the page, the 2 copies (customer / office) of
+   half a Letter sheet each, the PDF and the print are all Letter; every other paper stays A4 */
+.page.letter { width: 215.9mm; min-height: 279.4mm; page: letter; }
+@page letter { size: 8.5in 11in; margin: 0; }
+.page.letter.bare:has(> .cv2) { padding: 0; min-height: 279.4mm; }
+.page.letter .cv2 { height: 279.4mm; }
+.page.letter .cv2-half { height: 139.2mm; padding: 6.4mm 12mm 5mm; }
+@media print {
+  .page.letter, .page.letter.bare:has(> .cv2) { width: 215.9mm !important; height: 279.4mm; min-height: 279.4mm; overflow: hidden; }
+}
+.pv-desk > .page.letter:not(.a4l):not(.landscape):not(.a5l) { min-height: 279.4mm; } /* 3.99.423: a Letter page is 11 in tall, not A4 */

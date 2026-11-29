@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.422"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.423"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.422"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.423"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2766,7 +2766,7 @@
 
 
   // ---------- report preview window ----------
-  // size: "" (A4 portrait), "landscape" (A4 landscape) or "a5l" (A5 landscape slip).
+  // size: "" (A4 portrait), "landscape" (A4 landscape), "a5l" (A5 landscape slip) or "letter" (US Letter portrait, 3.99.423).
   // Download: each page of the preview becomes a page of an original-resolution PDF inside a ZIP (A4; A5 or A4 across), but
   // without the web address, date and page number that an iPad (Safari) prints at the bottom of every web page. A page
   // longer than one sheet goes on to the next sheet (cut at a white line between rows). The ZIP downloads directly.
@@ -2821,7 +2821,7 @@
     await Promise.all([document.fonts?.ready, ...$$("img", desk).map((im) => im.decode().catch(() => {}))]);
     let pdf = null;
     for (const pg of $$(".page", desk)) {
-      const [w, h] = pg.matches(".a4l,.landscape") ? [297, 210] : pg.classList.contains("a5l") ? [210, 148] : [210, 297];
+      const [w, h] = pg.matches(".a4l,.landscape") ? [297, 210] : pg.classList.contains("letter") ? [215.9, 279.4] : pg.classList.contains("a5l") ? [210, 148] : [210, 297];
       // Cap the pixel count for mobile canvas limits while preserving fine print.
       const scale = Math.min(4, Math.sqrt(15000000 / (pg.offsetWidth * pg.offsetHeight)));
       const card = pg.querySelector(".idc-pair.print");
@@ -2852,7 +2852,7 @@
         }
         const k = Math.min(w / cw, h / ph);
         // 3.99.169: every sheet is A4 (an A5 receipt sits on the top half of an A4 portrait sheet)
-        const [sw, sh] = w > h && w === 297 ? [297, 210] : [210, 297];
+        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : [210, 297]; // 3.99.423: Letter stays Letter
         if (!pdf) pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true });
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
@@ -3029,11 +3029,11 @@
     try {
       for (const first of $$(".page", desk)) {
         { const sh = first.getBoundingClientRect(), land = first.matches(".a4l,.landscape");
-          fitOnePage(first, sh.width * (first.matches(".a5l") ? 148 / 210 : land ? 210 / 297 : 297 / 210)); }
+          fitOnePage(first, sh.width * (first.matches(".a5l") ? 148 / 210 : land ? 210 / 297 : first.matches(".letter") ? 279.4 / 215.9 : 297 / 210)); }
         let pg = first;
         while (pg) {
           const sheet = pg.getBoundingClientRect(), landscape = pg.matches(".a4l,.landscape");
-          const height = sheet.width * (pg.matches(".a5l") ? 148 / 210 : landscape ? 210 / 297 : 297 / 210);
+          const height = sheet.width * (pg.matches(".a5l") ? 148 / 210 : landscape ? 210 / 297 : pg.matches(".letter") ? 279.4 / 215.9 : 297 / 210);
           if (pg.scrollHeight <= height + 2) break;
           const css = getComputedStyle(pg);
           const top = sheet.top + parseFloat(css.paddingTop);
@@ -3173,6 +3173,9 @@
     requestAnimationFrame(() => requestAnimationFrame(underStamp)); setTimeout(underStamp, 600);
     // 3.0: no watermark (company seal) on printed pages
     document.body.classList.toggle("print-a5l", size === "a5l");
+    // 3.99.423: a Letter paper (the Collection Voucher) prints on Letter (8.5 × 11 in)
+    document.getElementById("pvLetter")?.remove();
+    if (size === "letter") { const st = document.createElement("style"); st.id = "pvLetter"; st.textContent = "@media print { @page { size: 8.5in 11in; margin: 0; } }"; document.head.appendChild(st); }
     const desk = $("#pvDesk", pv);
     // 3.99.104: the Windows app (1.8.7) opens the print as a PDF in the Windows PDF viewer: a full preview, and the printer,
     // copies, pages and size can be changed there
@@ -3213,6 +3216,7 @@
     document.removeEventListener("keydown", escClose);
     if (pvFit) { window.removeEventListener("resize", pvFit); pvFit = null; }
     document.body.classList.remove("print-a5l");
+    document.getElementById("pvLetter")?.remove();
     document.title = S.docTitle || APP;
   }
 
