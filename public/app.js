@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.430"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.431"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.430"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.431"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3152,7 +3152,8 @@
     bwPictures($("#pvDesk", pv)); // 3.99.15
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
     // written in the print log (a printed Collection Voucher is then locked for staff); SQL 179
-    const recId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.trx || "")) ? opts.trx : "";
+    const isUuid = (x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || ""));
+    const recId = isUuid(opts.recId) ? opts.recId : isUuid(opts.trx) ? opts.trx : ""; // 3.99.431: recId: the record of a paper whose TRX ID is its own
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
     if (recId) Promise.resolve(sb.rpc("doc_version", { p_id: recId })).then(({ data, error }) => {
       if (error || !data || !(data.version > 1) || !pv.isConnected) return;
