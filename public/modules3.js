@@ -722,7 +722,7 @@
         <span class="cp-av eva-av">${ic("ai")}</span><span class="cp-who"><b>EVA AI<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Assistant for pending tasks</small></span>
         ${unread ? `<span class="badge">${unread}</span>` : ""}</button>`;
     }
-    const html = portal + assistant + people || '<div class="empty small">No matching contacts.</div>';
+    const html = portal + assistant + (people ? `<div class="cp-sec">PEOPLE</div>${people}` : "") || '<div class="empty small">No matching contacts.</div>'; // 3.99.428
     if (html === box.renderedContacts) return;
     box.renderedContacts = html;
     box.innerHTML = html;
@@ -748,6 +748,8 @@
         <div><b>EMON OVERRUNS E-PORTAL<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Portal notifications</small></div></div>
       <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the portal can post in this conversation.</div>`;
     await loadPortalChat();
+    // 3.99.428: no Mark read button: opening this chat marks its notifications read (the new ones stay marked a moment)
+    setTimeout(() => { if (CH.other === "__portal" && CH.sysUnread) E.markNotificationsRead(); }, 1500);
   }
 
   let portalLoad = 0;
@@ -758,7 +760,7 @@
     const inPortal = CH.other === "__portal";
     const { data, error } = await E.notificationInbox(inPortal ? 150 : -1);
     if (load !== portalLoad || !panel.classList.contains("open")) return;
-    if (error) {
+    if (error || !data) {
       const box = inPortal && CH.other === "__portal" && $("#cvMsgs", panel);
       if (box) box.innerHTML = '<div class="cp-empty small">Notifications could not be loaded.</div>';
       CH.sysLast = null;
@@ -782,7 +784,7 @@
       const day = new Date(n.created_at).toDateString(), sep = day !== lastDay ? `<div class="cv-day">${esc(E.mdy(n.created_at))}</div>` : "";
       lastDay = day;
       return `${sep}<div class="cv-msg them cv-note ${n.is_read ? "" : "new"}"><div class="cv-text"><b>${esc(n.title || "")}</b>${n.body ? `<br>${esc(n.body)}` : ""}</div>
-        <div class="cv-acts">${n.link ? `<button type="button" class="btn small cv-open" data-go="${esc(n.link)}" data-nid="${n.is_read ? "" : esc(n.id)}">Open</button>` : ""}${E.notificationActions(n)}${n.is_read ? "" : `<button type="button" class="btn small cv-read" data-pread="${esc(n.id)}">${ic("check")} Mark read</button>`}</div>
+        <div class="cv-acts">${n.link ? `<button type="button" class="btn small cv-open" data-go="${esc(n.link)}" data-nid="${n.is_read ? "" : esc(n.id)}">Open</button>` : ""}${E.notificationActions(n)}</div>
         <small>${esc(new Date(n.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }))}${n.sender_name && n.sender_role !== "system" ? ` · ${esc(String(n.sender_name).toUpperCase())}` : ""}</small></div>`;
     }).join("") : '<div class="cp-empty small"><p>No notifications yet.</p></div>';
     $$("[data-go]", box).forEach((b) => (b.onclick = () => {
@@ -790,7 +792,6 @@
       closeChat();
       location.hash = b.dataset.go;
     }));
-    $$("[data-pread]", box).forEach((b) => (b.onclick = () => E.markNotificationsRead(b.dataset.pread)));
     E.bindNotificationActions(box, rows);
     box.scrollTop = atBottom ? box.scrollHeight : scroll;
   }
@@ -885,6 +886,8 @@
         <small><span class="cv-status">${msgFoot(m, me)}</span>${m.sender_id === me ? `<button type="button" class="cv-del" data-del="${esc(m.id)}" title="Delete" aria-label="Delete this message">${ic("trash")}</button>` : ""}</small></div>`;
     }).join("") : `<div class="cp-empty small"><p>No messages yet. Say hello!</p></div>`;
     $$("[data-img]", box).forEach((b) => (b.onclick = () => lightbox(b.dataset.img)));
+    // 3.99.428: the delete button shows when my message is tapped (or the mouse is over it)
+    $$(".cv-msg.me", box).forEach((m) => (m.onclick = (e) => { if (e.target.closest("[data-img], a, [data-del]")) return; const on = !m.classList.contains("sel"); $$(".cv-msg.sel", box).forEach((x) => x.classList.remove("sel")); m.classList.toggle("sel", on); }));
     $$("[data-del]", box).forEach((b) => (b.onclick = async (e) => { // 3.99.325: delete my own message (SQL 151)
       e.stopPropagation();
       if (!(await E.confirmBox("Delete this message? It is removed for both of you.", { title: "Delete Message", ok: "Delete", danger: true }))) return;
