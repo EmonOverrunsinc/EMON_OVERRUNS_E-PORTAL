@@ -807,17 +807,27 @@
     const url = v.receipt_path ? (await E.signedMap([v.receipt_path])).get(v.receipt_path) || "" : "";
     if (!here()) return;
     const isPdf = /\.pdf$/i.test(v.receipt_path || "");
+    // 3.99.426: printed = locked for staff (only the Director changes it); every change is a new version (SQL 179)
+    const [ver, vers] = await Promise.all([
+      Promise.resolve(sb.rpc("doc_version", { p_id: v.id })).then((r) => (r.error ? null : r.data), () => null),
+      isAdmin() ? Promise.resolve(sb.from("record_changes").select("action, changes, previous, actor_name, created_at").eq("target_id", v.id).in("action", ["edited", "correction", "correction approved"]).order("created_at")).then((r) => r.data || [], () => []) : []]);
+    if (!here()) return;
+    const locked = !!ver?.printed && !isAdmin();
+    const FIELD = { cv_date: "Date", received_from: "Received From", amount: "Amount", method: "Method", reference_no: "Reference No", note: "Note", customer_id: "Customer", employee_id: "Employee", payer_no: "Account / ID No" };
+    const shown = (k, x) => (x == null || x === "" ? "—" : k === "amount" ? peso(x) : k === "cv_date" ? mdy(x) : k === "method" ? methodLabel(x) : /_id$/.test(k) ? "changed" : String(x));
+    const verBox = vers.length ? `<fieldset class="opt cv-vers"><legend>Versions</legend><ol class="cv-vlist">${vers.map((r, i) => `<li><b>VERSION ${i + 2}</b> · ${esc(E.dateTime(r.created_at))} · ${esc(r.actor_name || "")}
+        <span>${Object.keys(r.changes || {}).filter((k) => FIELD[k]).map((k) => `${esc(FIELD[k])}: <s>${esc(shown(k, r.previous?.[k]))}</s> → <b>${esc(shown(k, r.changes[k]))}</b>`).join(" · ") || "details changed"}</span></li>`).join("")}</ol></fieldset>` : "";
     $(".band h1") && ($(".band h1").textContent = `Collection Voucher › ${v.cv_no}`);
-    $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · ₱ ${peso(v.amount)} ${cvState(v)}</div><div class="wbody">
+    $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · ₱ ${peso(v.amount)} ${cvState(v)}${ver?.version > 1 ? ` <span class="pill">VERSION ${ver.version}</span>` : ""}${ver?.printed ? ` <span class="pill cv-lock">${ic("lock")} PRINTED · LOCKED</span>` : ""}</div><div class="wbody">
       ${unpaid(v) ? `<div class="banner ${overdue(v) ? "closed" : "warn"}">${ic("clock")} <b>UNPAID${overdue(v) ? " — EXPIRED" : ""}</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Not counted in the collection until the payment is received: press <b>Receive Payment</b> and scan the QR code of the printed voucher (no scan for the Customer Account).</div>`
         : v.paid_at ? `<div class="banner ok">${ic("check")} <b>PAID</b> on ${esc(mdy(v.cv_date))}${v.received_by ? ` · received by ${esc(v.received_by)}` : ""} · recorded by ${esc(v.paid_by_name || "")} · issued ${esc(mdy(v.issued_on))}</div>` : ""}
       <div class="pgrid2 qc-head">${E.cell("Voucher No", v.cv_no)}${E.cell(unpaid(v) ? "Issued" : "Date", mdy(unpaid(v) ? v.issued_on || v.cv_date : v.cv_date))}${E.cell("Received From", v.received_from)}${E.cell(unpaid(v) ? "Amount to Collect" : "Amount", peso(v.amount), "hl")}
         ${E.cell("Method", methodText(v))}${E.cell("Reference No", v.reference_no || "")}${E.cell("Note", v.note || "")}${E.cell("Recorded By", v.created_by_name || "")}${payerOf(v) ? E.cell(...payerOf(v)) : ""}</div>
       <p class="muted">${esc(E.words(v.amount, "PESOS"))}</p>
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
-        : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>
+        : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
     </div><div class="wfoot">${unpaid(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}<button type="button" class="btn primary" id="cvPdf">${ic("print")} PDF</button>
-      ${canW() && canChange(v) ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} Edit</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
+      ${canW() && canChange(v) && !locked ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} Edit</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
       <a class="btn" href="#eooffice/cv">Close</a></div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
