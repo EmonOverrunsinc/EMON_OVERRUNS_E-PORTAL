@@ -40,7 +40,6 @@
   };
   const hourText = (v) => { const t = to24(v); if (!t) return String(v || "").trim(); const [h, mi] = t.split(":").map(Number); return `${h % 12 || 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
   const hoursOf = (o) => (o.opens || o.closes ? `${hourText(o.opens) || "—"} – ${hourText(o.closes) || "—"}` : "");
-  const shortDay = (d) => String(mdy(d) || "").replace(/^([A-Za-z]{3})[A-Za-z]*/, "$1");
   // 3.99.177: the shop's Branch ID is made by the server (EO- and 8 random digits, 124); before that update: from its code
   const bidText = (o) => shopId(o).replace(/^EO-/, ""); // 3.99.184: the Branch ID shown without "EO-"
   const shopId = (o) => { if (o?.branch_id) return o.branch_id; const c = String(o?.code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), m = /^(.*?)(\d+)$/.exec(c); return `EO-${m ? m[1] + m[2].padStart(2, "0") : c}`; };
@@ -94,7 +93,6 @@
   const empty = (t) => `<div class="ol-empty">${t}</div>`; // 3.99.153: for every part of the page (the employee list too)
   // the rental of a month: paid (a rental expense in the month) or its due date
   // 3.99.193: the rent is PAID only when the month's rent payments reach the monthly rent; until then: the amount still unpaid
-  const phpAmt = (v) => peso(v); // 3.99.217: PHP 10,000.00
   const MON3 = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   const dDay = (iso) => { const v = String(iso || "").slice(0, 10).split("-"); return v.length === 3 ? `${MON3[Number(v[1]) - 1] || ""}-${v[2]}-${v[0]}` : ""; }; // NOV-11-2026
   // 3.99.221: the rent tag: PAID NOV-11-2026 · UNPAID PHP 10,000.00 · DUE NOV-25-2026 PHP 70,000.00 · OVERDUE NOV-10-2026 PHP 70,000.00
@@ -909,19 +907,6 @@
   };
   const loadBoss = async (more = []) => { await E.loadSignatures?.().catch(() => {}); const id = E.directorId?.(BOSS); await E.loadSigners?.([id, ...more].filter(Boolean)).catch(() => {}); return id; };
   const dsrNo = (o, d) => `${String(o.code || "").toUpperCase()}-${String(d || "").replace(/-/g, "")}`; // 3.99.375: SHOP-1-20261119 (SQL 165)
-  // 3.99.220: a PDF417 barcode of the report no above ISSUED BY
-  // 3.99.232: the sign-off. Left: the report no (PDF417) and STORE RESPONSIBLE BY: the employee assigned to the store (their
-  // stamp and signature); with no one assigned, who recorded it. Right: the cash left stamp, room to sign, the Director's
-  // stamp, and the TRX ID (word and PDF417) to check the approval on the Verify page.
-  const nameBoxes = (prep, no, bossId, trx = "", prepId = "", stamp = "", resp = null, when = "") => {
-    const code = (t) => { try { return t && E.pdf417DataUrl ? E.pdf417DataUrl(String(t)) : ""; } catch (_) { return ""; } };
-    const bar = code(no), tbar = code(trx && String(trx).toUpperCase());
-    const st = resp ? { name: `${resp.first_name || ""} ${resp.last_name || ""}`.trim(), pos: "", eoid: resp.employee_no || "" } : prepId ? E.stampOf?.(prepId, prep) : null;
-    const pic = E.sigPicOf?.(resp ? resp.profile_id : prepId) || "";
-    const issued = E.stampHtml?.({ ...(st && st.name ? st : { name: prep }), date: when }) || `<b>${esc(String(prep || "").toUpperCase())}</b>`;
-    const boss = E.stampHtml?.({ ...bossStamp(bossId), date: when }) || `<b>${esc(BOSS)}</b>`; // 3.99.268: the date inside the stamps
-    return `<div class="sign-off"><div class="so-left">${bar ? `<div class="so-bar"><span>${esc(no)}</span><img src="${bar}" alt=""></div>` : ""}<div class="so-issued"><small>${resp || prepId ? "STORE MANAGER" : "ISSUED BY"}</small><div class="so-sign">${pic ? `<img src="${esc(pic)}" alt="Signature">` : ""}</div>${issued}${tbar ? `<div class="so-appr-space"></div>` : ""}</div></div>
-      <div class="so-ok">${stamp}<div class="so-sign"></div>${boss}${tbar ? `<div class="so-tbar so-appr"><span>TRX ID <b>${esc(String(trx).toUpperCase())}</b></span><img src="${tbar}" alt=""></div>` : ""}</div></div>`; };
   // Report sign-off: keep the report PDF417 in the header and repeat it below the Director's stamp.
   // The lower verification block reads vertically: sales record number, PDF417, then TRX ID.
   const dsrSign = (bossId, when, stamp = "", reportCode = "", trx = "", received = {}) => {

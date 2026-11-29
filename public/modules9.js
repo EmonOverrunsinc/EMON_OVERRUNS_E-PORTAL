@@ -12,7 +12,6 @@
   const { sb, C, esc, mdy, $, isAdmin, toast, fail, ic, busy, fullName } = E;
   const W = 54, H = 85.6;
   // 3.99.243: the company stamp of the card: the round EMON OVERRUNS logo stamp (navy ink, the yellow shirt), clear background
-  const rStamp = (cls) => `<span class="${cls} idc-rs" aria-hidden="true"><img src="brand/seal-stamp.png" alt=""></span>`;
 
   const STAMP = "brand/stamp.png"; // the company stamp (round seal, see-through), on the photo corner and by EMON HASAN's signature
   let uid = 0;
@@ -506,20 +505,6 @@
     } finally { await task.destroy(); }
   }
 
-  // 3.99.391: the employee profile: a small picture of the active ID card (from its saved PDF)
-  async function cardMini(el, em) {
-    if (!el || !isAdmin()) return;
-    const { data: card } = await sb.from("employee_cards").select("card_no, stage, activated_at").eq("employee_id", em.id).eq("status", "active").maybeSingle();
-    if (!card || !el.isConnected) return;
-    const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
-    if (!file || !el.isConnected) return;
-    const png = await cardPng(file, 640).catch(() => "");
-    if (!png || !el.isConnected) return;
-    const live = card.stage === "active" || (!card.stage && card.activated_at);
-    el.innerHTML = `<button type="button" class="em-card-mini" title="ID card ${esc(card.card_no)}"><img src="${png}" alt="ID card ${esc(card.card_no)}"><span class="pill ${live ? "approved" : "pending"}">${esc(card.card_no)} · ${live ? "ACTIVE" : "NOT ACTIVE"}</span></button>`;
-    el.querySelector("button").onclick = () => { const t = [...document.querySelectorAll("#emTabs button")].find((b) => /ID Card/.test(b.textContent)); if (t) { t.click(); t.scrollIntoView({ behavior: "smooth", block: "start" }); } };
-  }
-
   // 3.99.391: THE DIRECTOR'S AUTHORIZATION: scan the Director's own ID card, type the 4-number PIN. Gives { code, pin } or null.
   function directorAuth(what) {
     return new Promise((resolve) => {
@@ -582,5 +567,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, cardMini, directorAuth, tempPinCheck }); // idCardSheet: for the print checks
+  Object.assign(E, { saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, directorAuth, tempPinCheck }); // idCardSheet: for the print checks
 })();

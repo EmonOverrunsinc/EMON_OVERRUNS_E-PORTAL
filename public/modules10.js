@@ -101,7 +101,6 @@
   // ======================================================================
   const keyOf = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); // QQ-13, QQ 13 and qq13 are the same
   E.boxKeyOf = keyOf;
-  const BL_ST = { stock: ["bx-stock", "AVAILABLE"], shipped: ["bx-ship", "SHIPPED"], order: ["bx-order", "ON ORDER"], sold: ["bx-sold", "SOLD"] };
   V.boxlist = () => { location.replace("#eooffice"); }; // 3.99.280: no Box List (boxes are found with the search bar)
 
   V.custorders = async () => {
