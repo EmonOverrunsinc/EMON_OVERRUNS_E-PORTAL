@@ -6235,3 +6235,59 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .cv-vlist { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; }
 .cv-vlist li span { display: block; color: #3c4a66; margin-top: 2px; }
 .cv-vlist s { color: #b42318; }
+/* ===== 3.99.428: MESSAGES REDESIGNED in the portal theme (blue, gold, white) =====
+   head: blue with a gold line; the list: same-size pictures for everyone, a PEOPLE label, the open chat marked with a gold
+   bar; the chat: a clean head, blue bubbles for mine, white for theirs, the delete button only when my message is tapped;
+   the writing bar: round box, blue send button; the alert note: one short gold line */
+.chat-panel { background: #f4f6fb; }
+.chat-panel .cp-head { min-height: 58px; padding: 10px 14px; background: linear-gradient(180deg, #1a4fb3, #134299) !important; border-bottom: 3px solid #f2b705; box-shadow: 0 2px 10px rgba(19, 66, 153, .25); }
+.chat-panel .cp-title { font-size: 17px; font-weight: 800; letter-spacing: .02em; gap: 10px; }
+.chat-panel .cp-title .ic, .chat-panel .cp-title svg { width: 20px; height: 20px; color: #f2b705; }
+.chat-panel .cp-head button { width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .22); }
+.chat-panel .cp-head button:hover { background: rgba(255, 255, 255, .26); }
+.chat-panel .cp-list { background: #fff; border-right: 1px solid #e3e9f4; }
+.chat-panel .cp-list .al-bar { margin: 10px 10px 4px; padding: 7px 10px; border-radius: 10px; border: 1px solid #f5d77a; background: #fff8e1; color: #6b5200; font-size: 11.5px; line-height: 1.35; }
+.chat-panel .cp-q { margin: 8px 10px 6px; width: calc(100% - 20px); height: 40px; padding: 0 14px 0 36px; border-radius: 20px; border: 1px solid #cdd8ea; background: #f4f7fc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237183a6' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center / 16px; font-size: 14px; box-sizing: border-box; }
+.chat-panel .cp-q:focus { outline: none; border-color: #134299; background-color: #fff; box-shadow: 0 0 0 3px rgba(19, 66, 153, .12); }
+.chat-panel .cp-sec { padding: 12px 16px 4px; font: 800 10.5px/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #a07a00; }
+.chat-panel .cp-contact { position: relative; gap: 12px; padding: 10px 14px; min-height: 62px; border-bottom: 1px solid #eef2f8; }
+.chat-panel .cp-contact:hover { background: #f3f7fd; }
+.chat-panel .cp-contact.on { background: #eaf1fc; }
+.chat-panel .cp-contact.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: #f2b705; }
+.chat-panel .cp-contact .cp-av, .chat-panel .cv-head .cp-av { width: 42px; height: 42px; font-size: 15px; background: linear-gradient(135deg, #1d4fb0, #0f3a8c); box-shadow: 0 0 0 2px #fff, 0 0 0 3px #d6e0f1; }
+.chat-panel .cp-contact .cp-av.eva-av, .chat-panel .cv-head .cp-av.eva-av { background: linear-gradient(135deg, #7c3aed, #4338ca); }
+.chat-panel .cp-contact .cp-av.eva-av svg, .chat-panel .cv-head .cp-av.eva-av svg { width: 21px; height: 21px; }
+.chat-panel .cp-sys .cp-av { background: #fff; }
+.chat-panel .cp-who b { font-size: 14px; color: #0f2a66; }
+.chat-panel .cp-sys .cp-who b { font-size: 12.5px; }
+.chat-panel .cp-who small { font-size: 12px; color: #63718f; margin-top: 2px; }
+.chat-panel .cp-contact .badge { min-width: 22px; height: 22px; padding: 0 7px; display: inline-grid; place-items: center; border-radius: 11px; background: #e5383b; box-shadow: 0 0 0 2px #fff; font-size: 11.5px; }
+.chat-panel .cp-time { color: #8a97b1; font-size: 11px; white-space: nowrap; }
+.chat-panel .cv-head { min-height: 62px; padding: 10px 16px; gap: 12px; background: #fff; border-bottom: 1px solid #e3e9f4; box-shadow: 0 1px 0 #f2b70533; }
+.chat-panel .cv-head b { font-size: 15px; color: #0f2a66; }
+.chat-panel .cv-msgs { background: #f4f6fb; padding: 14px 16px; gap: 6px; }
+.chat-panel .cv-day { margin: 10px 0 6px; padding: 4px 12px; border-radius: 12px; background: #e6ecf7; color: #3d4f75; font-weight: 700; font-size: 10.5px; letter-spacing: .08em; }
+.chat-panel .cv-msg { max-width: min(78%, 520px) !important; padding: 9px 13px 7px !important; border-radius: 18px; box-shadow: 0 1px 2px rgba(16, 32, 63, .08); }
+.chat-panel .cv-msg.me { background: linear-gradient(135deg, #1d4fb0, #134299) !important; border-bottom-right-radius: 6px; cursor: pointer; }
+.chat-panel .cv-msg.them { background: #fff !important; border: 1px solid #e2e8f3; border-bottom-left-radius: 6px; }
+.chat-panel .cv-msg .cv-text { font-size: 15px; line-height: 1.45; }
+.chat-panel .cv-msg small { font-size: 10.5px; opacity: .8; }
+.chat-panel .cv-msg.me .cv-seen { color: #ffd54a; }
+.chat-panel .cv-msg .cv-del { width: 0; overflow: hidden; opacity: 0; transition: opacity .15s, width .15s; }
+.chat-panel .cv-msg.me.sel .cv-del, .chat-panel .cv-msg.me:hover .cv-del { width: 18px; opacity: 1; }
+.chat-panel .cv-msg.me.sel { box-shadow: 0 0 0 2px #f2b705; }
+.chat-panel .cv-compose { gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #e3e9f4; }
+.chat-panel .cv-compose input[type=text], .chat-panel .cv-compose textarea { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #cdd8ea; background: #f4f7fc; font-size: 15px; }
+.chat-panel .cv-compose input[type=text]:focus, .chat-panel .cv-compose textarea:focus { outline: none; border-color: #134299; background: #fff; box-shadow: 0 0 0 3px rgba(19, 66, 153, .12); }
+.chat-panel .cv-compose button { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; flex: none; }
+.chat-panel .cv-send { background: linear-gradient(135deg, #1d4fb0, #134299) !important; color: #fff; box-shadow: 0 2px 6px rgba(19, 66, 153, .3); }
+.chat-panel .cv-sys-foot { justify-content: center; color: #63718f; font-size: 12.5px; }
+.chat-panel .cp-empty { color: #7183a6; }
+.chat-panel .cp-empty svg { color: #f2b705; }
+.chat-panel .cv-attach { width: 44px; height: 44px; background: #eef3fc; color: #134299; border: 1px solid #d6e0f1; }
+.chat-panel .cv-note { max-width: 100% !important; width: 100%; align-self: stretch; box-sizing: border-box; border-left: 4px solid #d6e0f1 !important; } /* 3.99.428: notification cards full width */
+.chat-panel .cv-note.new { border-left-color: #f2b705 !important; background: #fffdf5 !important; }
+.chat-panel .cv-note .cv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+@media screen and (min-width: 701px) { .chat-panel .cp-body { grid-template-columns: clamp(300px, 40%, 340px) minmax(0, 1fr); } } /* 3.99.428: the list is wide enough for the full names */
+.chat-panel .cp-sys .cp-who b { font-size: 12px; } .chat-panel .cp-contact .cp-time { font-size: 10.5px; }
+.chat-panel .cv-note, .chat-panel .cv-note:last-child { animation: none !important; } /* 3.99.428: no flash when the list is marked read */
