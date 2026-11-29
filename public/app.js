@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.412"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.413"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.412"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.413"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3004,7 +3004,7 @@
   }
 
   // Measure at the paper's physical width. Move intact boxes first, then split a long table between rows.
-  // 3.99.412: a paper only a little too long for one sheet (up to about 30% over) is shrunk evenly to fit ONE page: it still
+  // 3.99.413: a paper only a little too long for one sheet (up to about 30% over) is shrunk evenly to fit ONE page: it still
   // starts at the top, the space left stays at the bottom; longer papers (lists, statements) go on to more pages as before
   function fitOnePage(pg, height) {
     if (pg.classList.contains("bare") || pg.querySelector(":scope > .pg-fit")) return;
