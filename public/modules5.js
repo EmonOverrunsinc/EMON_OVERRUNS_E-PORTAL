@@ -389,7 +389,7 @@
       };
     };
     keepPrint(p, urls);
-    if ($("#poPdf")) $("#poPdf").onclick = async () => { await Promise.all([E.loadSignatures(), E.loadSigners([p.created_by]), keepPrint(p, urls)]); E.openPreview(`Purchase Order ${p.po_no}`, poPage(p, urls)); };
+    if ($("#poPdf")) $("#poPdf").onclick = async () => { await Promise.all([E.loadSignatures(), E.loadSigners([p.created_by]), keepPrint(p, urls)]); E.openPreview(`Purchase Order ${p.po_no}`, poPage(p, urls), { recId: p.id }); };
     E.setRecords(`Purchase order: ${p.po_no}`);
   };
 

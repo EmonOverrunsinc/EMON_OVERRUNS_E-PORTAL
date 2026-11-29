@@ -695,10 +695,15 @@
     $$("[data-trk-go]").forEach((b) => (b.onclick = () => { const t = $(`#coPfTabs [data-t="${b.dataset.trkGo}"]`); if (t) { t.click(); t.scrollIntoView({ block: "center", behavior: "smooth" }); } }));
     $$("[data-pod]").forEach((b) => (b.onclick = () => showPod(o, urls)));
     $$("[data-og]").forEach((b) => (b.onclick = () => $(b.dataset.og)?.click())); // 3.99.30: the guide presses the old button
-    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Customer Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id }); };
+    // 3.99.431: a printed order is locked for staff (only the Director edits it); SQL 180
+    if (!isAdmin() && $(`a[href="#editcustorder/${o.id}"]`)) Promise.resolve(sb.rpc("doc_version", { p_id: o.id })).then(({ data }) => {
+      const ed = $(`a[href="#editcustorder/${o.id}"]`); if (!data?.printed || !ed) return;
+      ed.outerHTML = `<span class="pill cv-lock">${ic("lock")} PRINTED · LOCKED</span>`;
+    }, () => {});
+    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Customer Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id, recId: o.id }); };
     $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { customerId: o.customer_id });
     // 3.38.1: everything in one PDF: the order (with its invoice and delivery), the Delivery Sheet with the boxes, the check photos
-    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Customer Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id }); };
+    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Customer Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id, recId: o.id }); };
     bindBoxes(o, boxes, reload);
     if ((o.status === "approved" && w && !deliverNow) || canFixDelivery(o)) bindDelivery(o, boxes, urls, reload);
     E.insOrderStrip?.(o, $("#coIns")); // 3.72: insurance COVERED / EXPIRES, or Add Insurance before delivery
