@@ -6229,3 +6229,9 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
   .page.letter, .page.letter.bare:has(> .cv2) { width: 215.9mm !important; height: 279.4mm; min-height: 279.4mm; overflow: hidden; }
 }
 .pv-desk > .page.letter:not(.a4l):not(.landscape):not(.a5l) { min-height: 279.4mm; } /* 3.99.423: a Letter page is 11 in tall, not A4 */
+/* 3.99.426: the Collection Voucher: PRINTED · LOCKED and VERSION pills; the Director's list of versions (old value struck out) */
+.pill.cv-lock { background: #eef3fc; color: #134299; border: 1px solid #a9bfe6; display: inline-flex; align-items: center; gap: 4px; }
+.pill.cv-lock .ic { width: 12px; height: 12px; }
+.cv-vlist { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; }
+.cv-vlist li span { display: block; color: #3c4a66; margin-top: 2px; }
+.cv-vlist s { color: #b42318; }
