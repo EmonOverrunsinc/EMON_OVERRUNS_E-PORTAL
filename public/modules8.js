@@ -3,7 +3,7 @@
    overdue is cleared for delivery, and the portal issues a GATE PASS CLEARANCE FOR DELIVERY. Any other account is not cleared
    and the portal says why (suspended or closed, an overdue invoice, over the credit limit). Every gate pass issued is written
    in the customer's history.
-   REQUEST (on the customer profile): Account Balance Certificate, Gate Pass, and the account status requests: Restrict
+   REQUEST (on the customer profile): Account Balance, Gate Pass, and the account status requests: Restrict
    (suspend), Lift Restriction, Close and Reopen. A status request waits for the Director, who approves or rejects it on the
    same profile (the Director's own request is carried out at once); a closed account also gets its Certificate of Closure. */
 (() => {
@@ -280,8 +280,8 @@
     const open = (ctx.invs || []).filter((i) => num(i.balance) > 0.004).sort((x, y) => String(x.invoice_date).localeCompare(String(y.invoice_date)));
     const days = (d) => (d && d < today ? Math.floor((new Date(today + "T00:00:00") - new Date(d + "T00:00:00")) / 86400000) : 0);
     const st = num(b.total_settlement), ret = (ctx.invs || []).reduce((s2, i) => s2 + num(i.amount_returned), 0);
-    return `${E.printHead("ACCOUNT BALANCE CERTIFICATE", codes(c, no))}
-      <div class="cert-no"><span>Certificate No: <b>${esc(no)}</b></span><span>Date Issued: <b>${esc(asOf)}</b></span></div>
+    return `${E.printHead("ACCOUNT BALANCE", codes(c, no))}
+      <div class="cert-no"><span>Document No: <b>${esc(no)}</b></span><span>Date Issued: <b>${esc(asOf)}</b></span></div>
       <p class="cert-to">TO WHOM IT MAY CONCERN:</p>
       <p class="cert-body">This is to certify that, based on the records of ${esc(C.company.name)}, the account of <b>${esc(fullName(c).toUpperCase())}</b>, Account No <b class="nw">${esc(c.account_no || "")}</b>,
         ${bal > 0.004 ? `has a <b>total outstanding balance of PHP ${peso(bal)}</b> (${esc(E.words(bal))}) as of <span class="nw">${esc(asOf)}</span>.`
@@ -298,7 +298,7 @@
       ${open.length ? `<div class="ol-sec">UNPAID INVOICES</div>
       <table class="ol-grid ol-sched"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Overdue</th><th class="num">Balance (PHP)</th></tr></thead><tbody>
         ${open.map((i) => `<tr><td class="nw">${esc(i.invoice_no)}</td><td>${esc(mdy(i.invoice_date))}</td><td>${esc(mdy(i.due_date) || "—")}</td><td class="num">${days(i.due_date) || "—"}</td><td class="num">${peso(i.balance)}</td></tr>`).join("")}</tbody></table>` : ""}
-      <p class="cert-body">This certificate is issued upon the request of the account holder.
+      <p class="cert-body">This document is issued upon the request of the account holder.
         Payments received after the date above are not included.</p>
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
@@ -358,7 +358,7 @@
     const opts = [
       ["update", "edit", "Update Information", isAdmin() && S.mainDirector ? "Change the customer's details. Saved at once; the Update Form prints with the old and new details."
         : "Change the customer's details. The Update Form prints with the old and new details; EMON HASAN approves the change.", isStaff()],
-      ["balance", "wallet", "Account Balance Certificate", "The total outstanding balance as of today, with the unpaid invoices", true],
+      ["balance", "wallet", "Account Balance", "The total outstanding balance as of today, with the unpaid invoices", true],
       ...Object.entries(STATUS_REQ).filter(([, x]) => x.from.includes(c.status)).map(([k, x]) => [k, x.icon, x.title,
         wait ? `${wait.order_no} (${STATUS_REQ[wait.subject_type].title}) is waiting for EMON HASAN` : !canRequest() ? "You have no access to make this request" : `${x.sub}. ${isAdmin() ? "As EMON HASAN it is done at once." : "EMON HASAN approves it."}`,
         !wait && canRequest()]),
@@ -372,7 +372,7 @@
       const k = b.dataset.rq; m.close();
       if (k === "update") return E.correctRecord("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, () => V.customer(c.id), { onSaved: (r) => printUpdate(c, r) });
       await E.loadSignatures().catch(() => {});
-      if (k === "balance") { const no = docNo("AB", c); return E.openPreview(`Account Balance Certificate ${no}`, [balancePage(c, ctx, no)], { customerId: c.id }); } // 3.97: only generated (not recorded)
+      if (k === "balance") { const no = docNo("AB", c); return E.openPreview(`Account Balance ${no}`, [balancePage(c, ctx, no)], { customerId: c.id }); } // 3.97: only generated (not recorded)
       if (k === "closurecert") {
         const ord = (ctx.orders || []).filter((o) => o.subject_type === "closure" && o.status === "applied").sort((x, y) => String(y.applied_at || y.created_at).localeCompare(String(x.applied_at || x.created_at)))[0];
         const no = docNo("CA", c);
