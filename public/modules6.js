@@ -821,8 +821,8 @@
       <a class="btn" href="#eooffice/cv">Close</a></div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
-    // 3.95: 2 copies on one A4 page (the customer's copy and the office copy), the receipt picture on its own page
-    $("#cvPdf").onclick = async () => E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id });
+    // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
+    $("#cvPdf").onclick = async () => E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, size: "letter" });
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
     if ($("#cvDel")) $("#cvDel").onclick = async () => {
       if (!(await E.confirmBox(`Delete collection voucher <b>${esc(v.cv_no)}</b> (₱ ${peso(v.amount)} from ${esc(v.received_from)})? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
@@ -927,7 +927,7 @@
         <div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONCV|" + v.cv_no)}" alt="Voucher barcode"><small>${esc(v.cv_no)}</small></div></div>
     </div>`;
   }
-  // 3.95: one A4 page = 2 copies of the A5 voucher with a cut line between them
+  // 3.95: one page = 2 copies of the voucher with a cut line between them (3.99.423: a Letter page, 8.5 × 11 in)
   const cvTwo = (v, key) => `<div class="cv2">${["CUSTOMER COPY", "OFFICE COPY"].map((c) => `<div class="cv2-half"><span class="cv2-tag">${c}</span>${cvPage(v, key)}</div>`).join(`<div class="cv2-cut"><span>✂ CUT HERE</span></div>`)}</div>`;
   // 3.95: the Verification page: a collection voucher's few details and PAID / UNPAID / EXPIRED (for anyone; no name)
   async function cvVerify(code) {
