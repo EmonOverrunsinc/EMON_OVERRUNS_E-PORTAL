@@ -6202,3 +6202,19 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .qc-sec .qc-card-row, .qc-sec .qc-card-code { border-color: #c9d4e8 !important; }
 .qc-sec .qc-card-seal { border-top: .5mm solid #134299 !important; background: #fff; }
 .qc-micro { color: #134299 !important; } .qc-micro span:nth-child(3n+2) { color: #b8901e !important; }
+/* 3.99.422: THE SECURITY SEAL REDESIGNED (theme): a blue head band (EMON OVERRUNS in white, SECURITY SEAL · ORIGINAL in
+   gold, a gold line under it), a white middle with the logo ring and the blue number box, a thin gold foot band with the
+   security microtext; no side text */
+.eos { padding-top: 4.4mm !important; padding-bottom: 3mm !important; align-items: center; }
+.eos .eos-head { position: absolute; left: 0; right: 0; top: 0; height: 3.9mm; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 3mm; background: #134299; border-bottom: .45mm solid #f2b705; z-index: 1; box-sizing: border-box; }
+.eos .eos-head b { color: #fff; font: 900 5.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; white-space: nowrap; }
+.eos .eos-head i { color: #f2b705; font: 800 4.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; font-style: normal; white-space: nowrap; }
+.eos .eos-micro.t, .eos .eos-micro.l, .eos .eos-micro.r { display: none !important; }
+.eos .eos-micro.b { left: 0 !important; right: 0 !important; bottom: 0 !important; height: 2.6mm !important; padding: 0 3mm; box-sizing: border-box;
+  background: #f2b705; display: flex; align-items: center; overflow: hidden; z-index: 1; }
+.eos .eos-micro.b span { color: #134299 !important; font-size: 2.8pt !important; line-height: 2.6mm !important; font-weight: 800; }
+.eos .eos-mid { padding: .6mm 0 .4mm !important; justify-content: center !important; gap: .7mm; }
+.eos .eos-no, .page .eos .eos-no { height: 6mm; border-radius: 1.2mm; }
+.eos .eos-logo { margin-top: .2mm; }
+.eos .eos-head i { position: relative; top: .3mm; } /* 3.99.422: same line as the company name */
