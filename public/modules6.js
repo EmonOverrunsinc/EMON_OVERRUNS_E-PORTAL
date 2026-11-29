@@ -112,7 +112,7 @@
         { label: "Paid To", get: (r) => r.paid_to },
         { label: "Amount", get: (r) => E.peso(r.amount), num: true },
         { label: "", html: (r) => `<button type="button" class="btn small" data-ovp="${esc(r.id)}">${ic("print")} Paper</button>` }], rows }) : `<div class="empty">No office vouchers yet.</div>`;
-      $$("[data-ovp]").forEach((b) => (b.onclick = () => { const c = rows.find((r) => r.id === b.dataset.ovp); E.openPreview(`OFFICE VOUCHERS ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id }); }));
+      $$("[data-ovp]").forEach((b) => (b.onclick = () => { const c = rows.find((r) => r.id === b.dataset.ovp); E.openPreview(`OFFICE VOUCHERS ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter" }); })); // 3.99.427: Letter paper
     }
     if ($("#ovNew")) $("#ovNew").onclick = () => {
       const m = E.modal("New Collection + Cash Voucher", `<p class="muted" style="margin-top:0">One step makes both: a <b>Collection Voucher</b> (money received, PAID) and a <b>Cash Voucher</b> (the same money paid out).</p>
