@@ -2558,7 +2558,11 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const trx = (t.replace(/^TRX\s*(ID)?\s*/i, "").match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) || [])[0];
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.hash = hit; return; } }
     const appNo = /^EO-\d{4}(-\d*)?$/i.test(t); // 3.99.294: an application number is never a box
-    if (findAll === t) findAll = ""; else if (!appNo && isStaff() && (await findBoxes(t, here))) { done(); return; } // 3.99.35: a box serial no or batch no // a QC form code opens that form (if there is none, the search goes on) // a typed or pasted QC form code opens the (locked) QC form
+    // 3.99.416: a paper's code in any form (CLN-4827-26001, cln482726001) or its number alone (26001) finds the papers first (SQL 178)
+    const dcP = isStaff() && /\d/.test(t) && t.length <= 20 ? Promise.resolve(sb.rpc("doc_code_search", { p_q: t })).then((r) => (r.error ? [] : r.data || []), () => []) : Promise.resolve([]);
+    const dcFirst = await dcP;
+    if (findAll === t) findAll = ""; else if (!appNo && !dcFirst.length && isStaff() && (await findBoxes(t, here))) { done(); return; } // 3.99.35: a box serial no or batch no // a QC form code opens that form (if there is none, the search goes on) // a typed or pasted QC form code opens the (locked) QC form
+    // 3.99.415: the number alone (2026-0001, 20260001, 0001) or a full code finds the papers by their document code (SQL 177)
     const [cs, iv, py, vo, em, qc, cv, r7, r8] = await Promise.all([
       H("customers") ? sb.from("customers").select("*").neq("status", "closed").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%`).limit(100) : none,
       H("invoices") ? sb.from("invoice_balances").select("*").neq("customer_status", "closed").or(`invoice_no.ilike.%${w}%,po_number.ilike.%${w}%`).limit(50) : none,
@@ -2577,6 +2581,12 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const custs = (cs.data || []).filter((c) => ws.every((x) => `${fullName(c)} ${c.account_no || ""} ${c.public_id} ${c.public_ident || ""} ${c.business_name || ""} ${c.phone || ""}`.toLowerCase().includes(x.replace(/\*/g, "")) || String(c.public_ident || "").toLowerCase().includes(x)));
     const pays = (py.data || []).filter((p) => p.customers?.status !== "closed");
     const sections = [];
+    const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
+      RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "officevouchers"], ORD: ["Customer Order", "custorder/"], BUY: ["Purchase Order", "po/"],
+      PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
+    const dcs = await dcP;
+    if (dcs.length) sections.push(["Documents", dcs, [{ label: "Code", html: (r) => `<b class="mono">${esc(r.code)}</b>` }, { label: "Paper", get: (r) => (DOC_KIND[r.kind] || [r.kind])[0] }, { label: "Date", get: (r) => mdy(r.doc_date) }],
+      (r) => { const k = DOC_KIND[r.kind]; return k ? (k[1].endsWith("/") ? k[1] + r.record_id : k[1]) : ""; }]);
     if (H("customers")) sections.push(["Customers", custs, [{ label: "Account No", get: (r) => r.account_no }, { label: "Name", get: fullName }, { label: "Public ID", get: (r) => r.public_ident || "" }, { label: "Business", get: (r) => r.business_name || "" }, { label: "Phone", get: (r) => r.phone || "" }, { label: "Status", html: (r) => pill(r.status) }], (r) => "customer/" + r.id]);
     // 3.99.294: APPLICATIONS: the number, whose, and where it is now (status and position)
     const CU_NOW = { pending: "WAITING FOR APPROVAL", active: "APPROVED · ACCOUNT OPEN", suspended: "APPROVED · SUSPENDED", closed: "CLOSED", rejected: "NOT APPROVED" };

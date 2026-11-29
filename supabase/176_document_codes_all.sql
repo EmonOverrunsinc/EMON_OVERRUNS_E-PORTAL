@@ -1,17 +1,17 @@
 -- 3.99.414: DOCUMENT CODES ON ALL PAPERS (after 174 and 175). The same 3-letter code + 4-digit year for the other papers:
---   ORD-2026-0001 customer order · PUR-2026-0001 purchase order · PVC-2026-0001 payment voucher (billing)
+--   ORD-2026-0001 customer order · BUY-2026-0001 purchase order · PVC-2026-0001 payment voucher (billing)
 --   PSL-2026-0001 payslip · QCT-2026-0001 QC test · SOA-2026-0001 statement of account · PRJ-2026-0001 project
 -- As in 174: kept in the register, the saved records and their old numbers are not changed; the papers and screens show the
 -- new code. The records made before get their codes now, in date order. Safe to run again.
 
 alter table public.document_codes drop constraint if exists document_codes_kind_check;
 alter table public.document_codes add constraint document_codes_kind_check
-  check (kind in ('INV', 'ACK', 'COV', 'CLN', 'RPT', 'CSH', 'ORD', 'PUR', 'PVC', 'PSL', 'QCT', 'SOA', 'PRJ'));
+  check (kind in ('INV', 'ACK', 'COV', 'CLN', 'RPT', 'CSH', 'ORD', 'BUY', 'PVC', 'PSL', 'QCT', 'SOA', 'PRJ'));
 
 -- the papers: table, code, number column, date column
 create or replace function private.doc_code_kinds() returns table (t text, kind text, no_col text, date_col text)
 language sql immutable as $$
-  values ('customer_orders', 'ORD', 'order_no', 'order_date'), ('purchase_orders', 'PUR', 'po_no', 'po_date'),
+  values ('customer_orders', 'ORD', 'order_no', 'order_date'), ('purchase_orders', 'BUY', 'po_no', 'po_date'),
          ('pay_vouchers', 'PVC', 'voucher_no', 'pay_date'), ('payslips', 'PSL', 'payslip_no', 'pay_date'),
          ('qc_tests', 'QCT', 'qc_no', 'created_at'), ('statements', 'SOA', 'statement_no', 'period_end'),
          ('projects', 'PRJ', 'project_no', 'created_at');

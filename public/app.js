@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.414"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.417"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.414"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.417"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1787,7 +1787,7 @@
       let q = $("#tbQ").value.trim();
       if (!q) return;
       // 3.99.407: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is searched by its record's number
-      if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|PUR|PVC|PSL|QCT|SOA|PRJ)-\d{4}-\d{4,}$/i.test(q)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: q })).then((r) => r, () => ({ data: null })); if (old) q = old; }
+      if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(q)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: q })).then((r) => r, () => ({ data: null })); if (old) q = old; }
       $("#tbSpin").hidden = false;
       const h = "find/" + encodeURIComponent(q);
       if (location.hash.slice(1) === h) route(); else location.hash = h;
