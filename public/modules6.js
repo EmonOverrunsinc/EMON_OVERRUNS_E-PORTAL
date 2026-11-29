@@ -76,7 +76,8 @@
     ["collection_vouchers", "COLLECTION VOUCHER", "cv_no", "cv_date", "collection", "amount"],
     ["pay_vouchers", "PAYMENT VOUCHER", "voucher_no", "pay_date", "voucher", "amount"],
     ["purchase_orders", "PURCHASE ORDER", "po_no", "po_date", "po", "total_amount"],
-    ["payslips", "PAYSLIP", "payslip_no", "pay_date", "", "net_pay"]];
+    ["payslips", "PAYSLIP", "payslip_no", "pay_date", "", "net_pay"],
+    ["cash_vouchers", "CASH VOUCHER", "csh_no", "csh_date", "officevouchers", "amount"]]; // 3.99.419
   // 3.99.408: OFFICE VOUCHERS (SQL 175): one step makes a Collection Voucher (money received) and a Cash Voucher (the same
   // money paid out right away), linked; one paper shows both
   const OV_METHODS = [["cash", "Cash"], ["gcash", "GCash"], ["bank", "Bank"], ["check", "Check"], ["other", "Other"]];
@@ -154,11 +155,21 @@
         date: r.sale_date, at: r.created_at, by: r.created_by_name || "", who: o.code ? `${o.code}${o.name && o.name !== o.code ? " · " + o.name : ""}` : "", amt: r.total, id: r.id, route: "outlet", rid: r.outlet_id }; }); }, () => []);
     if (!here()) return;
     const all = [...got.flat(), ...dsr].sort((a, b) => String(b.at || b.date).localeCompare(String(a.at || a.date)));
+    // 3.99.419: the document code of each paper (CLN-4827-26001) from the register (SQL 174-178); the search finds it written any way
+    const nos = [...new Set(all.map((r) => r.no).filter(Boolean))];
+    for (let i = 0; i < nos.length; i += 300) {
+      const { data } = await Promise.resolve(sb.rpc("doc_codes_for", { p_numbers: nos.slice(i, i + 300) })).then((x) => x, () => ({ data: [] }));
+      const m = new Map((data || []).map((x) => [x.old_no, x.code]));
+      all.forEach((r) => { if (m.has(r.no)) r.code = m.get(r.no); });
+    }
+    all.forEach((r) => { if (!r.code && /^[A-Z]{3}-\d{4}-\d{5,}$/.test(r.no || "")) r.code = r.no; }); // a cash voucher's no is its code
+    if (!here()) return;
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const show = () => {
       const q = $("#rgQ").value.trim().toLowerCase(), t = $("#rgT").value;
-      const rows = all.filter((r) => (!t || r.kind === t) && (!q || [r.no, r.who, r.by, r.id, r.kind].join(" ").toLowerCase().includes(q)));
+      const rows = all.filter((r) => (!t || r.kind === t) && (!q || [r.no, r.code, r.who, r.by, r.id, r.kind].join(" ").toLowerCase().includes(q) || (norm(q).length > 3 && norm(r.code).includes(norm(q)))));
       $("#rgList").innerHTML = `<p class="muted reg-n">${rows.length} document${rows.length === 1 ? "" : "s"}</p>` + E.grid({ cols: [
-        { label: "Date", get: (r) => mdy(String(r.date).slice(0, 10)) }, { label: "Paper", get: (r) => r.kind }, { label: "No", html: (r) => `<b class="mono">${esc(r.no)}</b>` },
+        { label: "Date", get: (r) => mdy(String(r.date).slice(0, 10)) }, { label: "Paper", get: (r) => r.kind }, { label: "Code", html: (r) => `<b class="mono">${esc(r.code || r.no)}</b>` },
         { label: "Name", get: (r) => String(r.who || "").toUpperCase() }, { label: "Amount", get: (r) => (r.amt != null ? peso(r.amt) : "") }, { label: "By", get: (r) => String(r.by || "").toUpperCase() },
         { label: "TRX ID", html: (r) => `<small class="mono reg-trx">${esc(String(r.id).toUpperCase())}</small>` }],
         rows, limit: 50, onRow: (r) => { if (r.route) location.hash = `${r.route}/${r.rid || r.id}`; } });
