@@ -6367,3 +6367,33 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .mr-sign-r { width: 50%; margin-left: auto; } .mr-sign-r .mr-sign { margin-top: 4mm; }
 .page:has(> .mr) > :not(.mr) { display: none !important; } /* 3.99.432: the report pages carry their own footer and page numbers */
 .mr-chart { height: auto !important; max-height: 96mm; } .mr-plg .mr-chart { max-height: 116mm; }
+/* 3.99.433: the shop reports in the portal theme (blue, gold), less wording, a logo in the head, a colour key on the charts */
+.mr-head { background: linear-gradient(135deg, #1d4fb0, #134299 60%, #0f3a8c) !important; border-bottom-color: #F2B705 !important; }
+.mr-co { display: flex; align-items: center; gap: 4mm; }
+.mr-co .mr-logo { width: 17mm; height: 17mm; border-radius: 50%; background: #fff; object-fit: contain; padding: 1mm; box-sizing: border-box; box-shadow: 0 0 0 .7mm #F2B705; }
+.mr { color: #0f2a66; } .mr h3, .mr h4 { color: #0f2a66; }
+.mr-card { background: #f4f7fc; border-color: #DCE3F0; } .mr-card b { color: #0f2a66; } .mr-card small, .mr-card span { color: #5B6B8C; }
+.mr-cards { margin-top: 2mm; }
+.mr-t th, .mr-t tfoot td { background: #134299 !important; } .mr-t tfoot td { border-top: .6mm solid #F2B705; }
+.mr-t tbody tr:nth-child(even) td { background: #f4f7fc; } .mr-t .up { color: #1E8E4E; } .mr-t .dn { color: #D23B3B; }
+.mr-ch { display: flex; align-items: baseline; justify-content: space-between; margin-top: 5mm; }
+.mr-ch h4 { margin: 0 0 1mm; }
+.mr-key { font-size: 8pt; color: #5B6B8C; display: inline-flex; align-items: center; gap: 1.5mm; }
+.mr-key i { display: inline-block; width: 3mm; height: 3mm; border-radius: .6mm; margin-left: 2.5mm; }
+.mr-key i.ln { width: 6mm; height: 0; border-top: .6mm dashed #F2B705; border-radius: 0; }
+.mr-be { display: grid; grid-template-columns: 1fr auto; gap: 1.6mm 4mm; margin-top: 5mm; padding: 3mm 4mm; border: .3mm solid #DCE3F0; border-left: 1.4mm solid #F2B705; border-radius: 2mm; background: #fffaf0; font-size: 9.5pt; }
+.mr-be b { text-align: right; } .mr-be b.up { color: #1E8E4E; } .mr-be b.dn { color: #D23B3B; }
+.mr-cols { grid-template-columns: 150mm 1fr !important; }
+.mr-sum td { padding: 2.6mm 3mm !important; }
+.mr-foot { border-top-color: #F2B705 !important; }
+/* 3.99.433: THE SEAL STICKER LAYOUT FIXED: no gold inner line (no white strip at the sides: the blue head and the gold foot
+   frame it), a smaller logo ring that never touches the foot band, and the words fit above the foot band (at most 2 lines) */
+.eos { box-shadow: none !important; grid-template-columns: 15.5mm 1fr !important; gap: 2.6mm !important; padding-left: 3mm !important; padding-right: 3mm !important; padding-bottom: 3.2mm !important; }
+.eos .eos-logo { width: 15mm !important; height: 15mm !important; margin: 0 !important; align-self: center; }
+.eos .eos-mid { gap: .5mm !important; padding: 0 !important; min-width: 0; }
+.eos .eos-no, .page .eos .eos-no { height: 5.4mm !important; font-size: 8.4pt !important; }
+.eos .eos-ref .eos-line.main { font-size: 6pt !important; line-height: 1.15 !important; }
+.eos .eos-ref .eos-line { font-size: 4.6pt !important; line-height: 1.2 !important; }
+.eos .eos-ref small, .page .eos .eos-ref small { font-size: 3.9pt !important; line-height: 1.2; }
+.eos .eos-ref .eos-printed, .page .eos .eos-ref .eos-printed { font-size: 3.3pt !important; margin-top: .3mm !important; }
+.eos .eos-printed > span { line-height: 1.15 !important; }
