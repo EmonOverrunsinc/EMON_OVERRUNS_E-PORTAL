@@ -6291,3 +6291,39 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 @media screen and (min-width: 701px) { .chat-panel .cp-body { grid-template-columns: clamp(300px, 40%, 340px) minmax(0, 1fr); } } /* 3.99.428: the list is wide enough for the full names */
 .chat-panel .cp-sys .cp-who b { font-size: 12px; } .chat-panel .cp-contact .cp-time { font-size: 10.5px; }
 .chat-panel .cv-note, .chat-panel .cv-note:last-child { animation: none !important; } /* 3.99.428: no flash when the list is marked read */
+/* ===== 3.99.430: DASHBOARD REDESIGNED (blue, gold, white) =====
+   the greeting: a blue card with a gold line; WAITING FOR YOU: neat tiles in even rows (number in a gold circle);
+   the key numbers: a gold top line; QUICK ACTIONS: even rows (4 across on iPad / PC, 2 on a phone);
+   the shops' numbers: 4 across (2 on a phone), nothing left alone on a row */
+#main .home-hero { position: relative; overflow: hidden; padding: 20px 22px; border-radius: 18px; background: linear-gradient(135deg, #1d4fb0 0%, #134299 55%, #0f3a8c 100%); border: 0; border-bottom: 4px solid #f2b705; box-shadow: 0 10px 28px rgba(19, 66, 153, .22); color: #fff; }
+#main .home-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; border: 22px solid rgba(242, 183, 5, .14); pointer-events: none; }
+#main .home-hero .hero-logo { background: #fff; border-radius: 14px; box-shadow: 0 0 0 3px rgba(242, 183, 5, .7); }
+#main .home-hero .hero-date { color: #f2b705; font-weight: 800; letter-spacing: .12em; }
+#main .home-hero h2 { color: #fff; }
+#main .home-hero .hero-tag { color: #dbe6fb; }
+#main .home-hero .welcome { color: #dbe6fb; }
+#main .todo { border-left: 0 !important; border-top: 4px solid #f2b705; border-radius: 16px; padding: 14px 16px 16px; }
+#main .todo .todo-h { font-size: 15px; font-weight: 800; color: #0f2a66; margin-bottom: 10px; }
+#main .todo .todo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+#main .todo .todo-chip { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 8px 10px; border-radius: 12px; border: 1px solid #e6d9a8; background: #fffaf0; color: #0f2a66; font-weight: 700; font-size: 13.5px; text-decoration: none; box-sizing: border-box; }
+#main .todo .todo-chip:hover { background: #fff3d1; border-color: #f2b705; }
+#main .todo .todo-chip b { flex: none; min-width: 30px; height: 30px; padding: 0 6px; display: grid; place-items: center; border-radius: 15px; background: #f2b705; color: #0f2a66; font-size: 14px; box-sizing: border-box; }
+#main .todo .todo-chip .ic { margin-left: auto; width: 16px; height: 16px; color: #a07a00; flex: none; }
+#main .tiles .tile { border-top: 4px solid #f2b705; border-radius: 16px; }
+#main .tiles .tile .v { color: #0f2a66; }
+#main .home-h { color: #a07a00; letter-spacing: .16em; }
+#main .quick { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#main .quick .qa { min-height: 64px; border-radius: 14px; border: 1px solid #e3e9f4; box-shadow: 0 2px 8px rgba(16, 32, 63, .05); }
+#main .quick .qa:hover { border-color: #f2b705; box-shadow: 0 4px 14px rgba(19, 66, 153, .12); }
+#main .ol-dash-box .ol-kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+@media (max-width: 700px) {
+  #main .home-hero { padding: 16px; border-radius: 16px; }
+  #main .todo .todo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main .todo .todo-chip { font-size: 12.5px; min-height: 52px; }
+  #main .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main .ol-dash-box .ol-kpis.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+#main .todo .todo-chip .todo-l { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+#main .home-hero .hero-tag, #main .home-hero .welcome .hero-tag { color: #e4ecfb !important; opacity: 1; font-weight: 700; }
+#main .todo .todo-chip .todo-l { overflow-wrap: normal; word-break: normal; hyphens: none; }
+@media (max-width: 700px) { #main .todo .todo-list { gap: 6px; } #main .todo .todo-chip { gap: 7px; padding: 7px 8px; font-size: 12px; } #main .todo .todo-chip b { min-width: 26px; height: 26px; font-size: 12.5px; } #main .todo .todo-chip .ic { width: 13px; height: 13px; } }

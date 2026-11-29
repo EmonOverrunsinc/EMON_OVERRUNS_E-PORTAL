@@ -810,7 +810,7 @@
     const el = $("#dTodo"); if (!el) return;
     el.hidden = !items.length;
     el.innerHTML = items.length ? `<div class="todo-h">${ic("bell")} Waiting for you <b>${items.reduce((s, [n]) => s + n, 0)}</b></div>
-      <div class="todo-list">${items.map(([n, label, href]) => `<a class="todo-chip" href="${href}"><b>${n}</b> ${esc(label)}${n === 1 ? "" : "s"}${ic("next")}</a>`).join("")}</div>` : "";
+      <div class="todo-list">${items.map(([n, label, href]) => `<a class="todo-chip" href="${href}"><b>${n}</b><span class="todo-l">${esc(label)}${n === 1 ? "" : "s"}</span>${ic("next")}</a>`).join("")}</div>` : "";
   }
 
   // ======================================================================
