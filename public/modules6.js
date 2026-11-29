@@ -53,7 +53,7 @@
     ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
     ["outlets", "Retail Outlets", "building", "Shop dashboards, sales and monthly statements", "outlets"],
     ["officevouchers", "Office Vouchers", "receipt", "Money received and paid out at once", "eooffice"],
-    ["register", "Document Register", "doc", "Document numbers, dates and transaction IDs", "__dir"]]; // 3.99.279: the Director only
+    ["register", "Registration", "doc", "Every paper: code, date and transaction ID", "__dir"]]; // 3.99.279: the Director only
   const mnlCount = {
     custorders: () => sb.from("customer_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "approved"]).then((r) => (r.error ? "" : r.count ? `${r.count} open order${r.count === 1 ? "" : "s"}` : "No open orders")),
     employees: () => sb.from("employees").select("id", { count: "exact", head: true }).eq("status", "active").then((r) => (r.error ? "" : `${r.count || 0} active`)),
@@ -140,8 +140,8 @@
     };
   };
   V.register = async () => {
-    if (!E.isAdmin()) { E.shell("register", "Document Register", `<div class="empty">Only the Director opens the Document Register.</div>`); return; }
-    E.shell("register", "Document Register", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by number, name or transaction ID" aria-label="Search">
+    if (!E.isAdmin()) { E.shell("register", "Registration", `<div class="empty">Only the Director opens Registration.</div>`); return; }
+    E.shell("register", "Registration", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by code, number, name or transaction ID" aria-label="Search">
       <select id="rgT" aria-label="Type"><option value="">All documents</option>${REG.map((x) => `<option>${x[1]}</option>`).join("")}<option>DAILY SALES REPORT</option></select>
       <button type="button" class="btn" id="rgLog">${ic("download")} Download Log</button></div><div id="rgList">${busy("Loading documents")}</div>`);
     const here = E.stillHere();
@@ -175,7 +175,7 @@
         rows, limit: 50, onRow: (r) => { if (r.route) location.hash = `${r.route}/${r.rid || r.id}`; } });
     };
     $("#rgQ").oninput = show; $("#rgT").onchange = show; show();
-    $("#rgLog").onclick = () => E.downloadLog("DOCUMENT REGISTER", all.map((r) => ({ at: r.at || r.date, what: `${r.kind} ${r.no}${r.amt != null ? ` · PHP ${peso(r.amt)}` : ""}`, by: r.by, note: `${String(r.who || "").toUpperCase()}${r.who ? " · " : ""}TRX ${String(r.id).toUpperCase()}` })));
+    $("#rgLog").onclick = () => E.downloadLog("REGISTRATION", all.map((r) => ({ at: r.at || r.date, what: `${r.kind} ${r.no}${r.amt != null ? ` · PHP ${peso(r.amt)}` : ""}`, by: r.by, note: `${String(r.who || "").toUpperCase()}${r.who ? " · " : ""}TRX ${String(r.id).toUpperCase()}` })));
   };
   E.officeReport = (title) => {
     const cards = document.querySelector(".reg-cards");
