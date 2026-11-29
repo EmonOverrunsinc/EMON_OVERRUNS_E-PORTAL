@@ -10,7 +10,6 @@
   // 3.76: the payment due extension of an insured order's invoice (days after its due date; insurance settings)
   let DUE = 15;
   const METHODS = { gcash: "GCash / Online", bank: "Bank Transfer / Deposit", cash: "Cash", check: "Check", other: "Other" };
-  const PAID_BY = { ...METHODS, account: "ADDED TO THE CUSTOMER'S ACCOUNT" }; // 3.77
   const expireUnpaid = () => sb.rpc("ins_expire_unpaid").then(() => {}, () => {}); // 3.77: not paid in 3 days = cancelled
   const ST = { unpaid: ["pending", "WAITING FOR PAYMENT"], review: ["pending", "PAYMENT IN REVIEW"], rejected: ["rejected", "PAYMENT NOT ACCEPTED"], cancelled: ["rejected", "CANCELLED"] };
   const canW = () => isAdmin() || E.canWrite("eooffice");
