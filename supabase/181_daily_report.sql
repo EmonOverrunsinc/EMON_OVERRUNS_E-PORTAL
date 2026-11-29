@@ -18,6 +18,7 @@ create or replace function public.daily_report(p_day date default null, p_key te
 returns jsonb language plpgsql stable security definer set search_path = '' set "TimeZone" = 'Asia/Manila' as $$
 declare d date := coalesce(p_day, current_date); shops jsonb; r jsonb;
 begin
+  if not public.is_admin() then perform private.guard('daily_report', 20); end if; -- a few tries a minute
   if not (public.is_admin() or (p_key is not null and exists (select 1 from public.report_keys k where k.name = 'daily' and k.key = p_key and k.key <> '__REPORT_KEY__'))) then
     raise exception 'Not allowed' using errcode = '42501';
   end if;
