@@ -60,6 +60,10 @@
     creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
     projects: () => sb.from("projects").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} project${r.count === 1 ? "" : "s"}`)),
     mbilling: () => sb.from("pay_companies").select("id", { count: "exact", head: true }).eq("office", "manila").then((r) => (r.error ? "" : `${r.count || 0} compan${r.count === 1 ? "y" : "ies"}`)),
+    // 3.99.418: Office Vouchers: today's pairs and their total (SQL 175)
+    officevouchers: () => sb.from("cash_vouchers").select("amount").eq("csh_date", E.isoToday()).then((r) => { if (r.error) return "";
+      const n = (r.data || []).length, t = (r.data || []).reduce((x, v) => x + Number(v.amount || 0), 0);
+      return n ? `${n} today · ₱ ${E.peso(t)}` : "None today"; }),
     insurance: () => sb.from("order_insurance").select("id", { count: "exact", head: true }).in("status", ["unpaid", "review"]).then((r) => (r.error ? "" : r.count ? `${r.count} to check` : "Nothing to check"))
   };
   // 3.99.279: DOCUMENT REGISTER (the Director): every paper the portal made, newest first; search, type, open, download
