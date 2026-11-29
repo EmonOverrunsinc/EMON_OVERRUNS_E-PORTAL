@@ -6194,3 +6194,11 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .eos .eos-micro, .eos .eos-micro span { color: #134299 !important; }
 .eos .eos-ref, .eos .eos-ref .eos-line.main { color: #134299 !important; }
 .eos .eos-ref small, .eos .eos-ref .eos-line, .eos .eos-ref .eos-printed { color: #3b4f7d !important; }
+/* 3.99.413: the QC sticker in the THEME colours: white ground, a blue frame with a gold line, blue header band text,
+   blue microtext with gold words, the seal area white */
+.qc-card.qc-sec { background-color: #fff !important; border: .5mm solid #134299 !important; box-shadow: inset 0 0 0 .5mm #fff, inset 0 0 0 .8mm #f2b705; }
+.qc-sec .qc-card-h { border-bottom: .5mm solid #f2b705 !important; }
+.qc-sec .qc-card-h b { color: #134299 !important; }
+.qc-sec .qc-card-row, .qc-sec .qc-card-code { border-color: #c9d4e8 !important; }
+.qc-sec .qc-card-seal { border-top: .5mm solid #134299 !important; background: #fff; }
+.qc-micro { color: #134299 !important; } .qc-micro span:nth-child(3n+2) { color: #b8901e !important; }
