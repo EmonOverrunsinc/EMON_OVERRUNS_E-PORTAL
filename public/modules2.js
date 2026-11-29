@@ -416,7 +416,7 @@
         ${E.cell("Present Address", em.address)}${E.cell("Permanent Address", em.permanent_address)}</div></div>`)}
       ${E.box("Approval and Assignment", `<div class="pgrid2">${E.cell("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "—")}${E.cell("Approval Date", em.approved_at ? E.dateTime(em.approved_at) : "")}
         ${E.cell("Assigned Location", em.work_location || "", "span2")}${E.cell("Access Level", E.roleName(em.role).toUpperCase())}${E.cell("Menu Access", accessText(em.role, em.modules))}</div>`)}
-      ${E.box("ID and Devices", `<div class="pgrid2">${E.cell("Employee ID Card", card ? `${card.card_no} · ${String(card.status || "").toUpperCase()}` : "NOT ISSUED")}${E.cell("Card Valid Until", card?.valid_until ? mdy(card.valid_until) : "")}
+      ${E.box("ID and Devices", `<div class="pgrid2">${E.cell("Employee ID Card", card ? [card.card_no, String(card.status || "").toUpperCase()].filter(Boolean).join(" · ") : "NOT ISSUED")}${E.cell("Card Valid Until", card?.valid_until ? mdy(card.valid_until) : "")}
         ${E.cell("SSS No", em.sss_no || "NONE")}${E.cell("SSS Contribution / Month (PHP)", num(em.sss_amount) ? peso(em.sss_amount) : "")}
         ${E.cell("Devices", devs.length ? devs.map((d) => `${d.name || "DEVICE"} (${DEV[d.status] || String(d.status).toUpperCase()}${d.last_seen ? " · last used " + mdy(d.last_seen) : ""})`).join(" · ") : "NO DEVICE YET", "span2")}</div>`)}
       ${E.box("Personal Information", `<div class="pgrid2">${E.cell("Father's Name", em.father_name)}${E.cell("Mother's Name", em.mother_name)}${E.cell("Wife's / Husband's Name", em.spouse_name)}${E.cell("Date of Birth", mdy(em.date_of_birth))}
@@ -466,7 +466,7 @@
     const no = new Map(slips.map((p) => [p.id, p.payslip_no]));
     const rows = [];
     slips.forEach((p) => rows.push({ date: p.pay_date, at: p.issued_at || p.created_at || "", ref: p.payslip_no, id: p.id,
-      desc: `${PAY_TYPE[p.pay_type] || p.pay_type} payslip · ${monthText(p.period_month)}${p.issued_at ? "" : " (paid when made)"}`, plus: num(p.net_pay), minus: p.issued_at ? 0 : num(p.net_pay) }));
+      desc: `${PAY_TYPE[p.pay_type] || p.pay_type || "Salary"} payslip · ${monthText(p.period_month)}${p.issued_at ? "" : " (paid when made)"}`, plus: num(p.net_pay), minus: p.issued_at ? 0 : num(p.net_pay) }));
     pays.forEach((p) => rows.push({ date: p.pay_date, at: p.created_at || "", ref: p.payment_no, id: p.payslip_id,
       desc: `Salary paid · payslip ${no.get(p.payslip_id) || ""}${p.method ? " · " + p.method : ""}`, plus: 0, minus: num(p.amount) }));
     rows.sort((x, y) => String(x.date).localeCompare(String(y.date)) || String(x.at).localeCompare(String(y.at)));
