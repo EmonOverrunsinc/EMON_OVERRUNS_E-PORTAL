@@ -6327,3 +6327,43 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 #main .home-hero .hero-tag, #main .home-hero .welcome .hero-tag { color: #e4ecfb !important; opacity: 1; font-weight: 700; }
 #main .todo .todo-chip .todo-l { overflow-wrap: normal; word-break: normal; hyphens: none; }
 @media (max-width: 700px) { #main .todo .todo-list { gap: 6px; } #main .todo .todo-chip { gap: 7px; padding: 7px 8px; font-size: 12px; } #main .todo .todo-chip b { min-width: 26px; height: 26px; font-size: 12.5px; } #main .todo .todo-chip .ic { width: 13px; height: 13px; } }
+/* ===== 3.99.432: the shop's MONTHLY SALES REPORT and PROFIT & LOSS (the locked landscape layout: navy band with a gold line,
+   5 cards, a bar chart of the days, the daily tables, the summary and the signature) ===== */
+.page.landscape.bare:has(> .mr) { padding: 0; width: 297mm; height: 210mm; min-height: 210mm; overflow: hidden; }
+.mr { position: relative; width: 297mm; height: 210mm; box-sizing: border-box; font-family: "DejaVu Sans", Arial, Helvetica, sans-serif; color: #1E2329; background: #fff; }
+.mr-head { height: 27.5mm; background: #1F3A5F; border-bottom: 1.4mm solid #C9A227; display: flex; justify-content: space-between; align-items: center; padding: 0 12.7mm; box-sizing: content-box; color: #fff; }
+.mr-head b { display: block; font-size: 20pt; font-weight: 800; } .mr-head small { display: block; font-size: 9.5pt; margin-top: 2mm; opacity: .95; }
+.mr-ht { text-align: right; } .mr-ht b { font-size: 14pt; } .mr-ht small { white-space: pre; }
+.mr-body { padding: 5mm 12.7mm 0; }
+.mr h3 { margin: 0; font-size: 13pt; font-weight: 800; color: #1E2329; } .mr h4 { margin: 4mm 0 2mm; font-size: 11pt; font-weight: 800; color: #1E2329; }
+.mr-lead { margin: 1.5mm 0 0; font-size: 9.5pt; color: #6B7280; }
+.mr-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4.2mm; margin-top: 4mm; }
+.mr-card { position: relative; height: 24.7mm; padding: 3mm 3mm 0 5mm; box-sizing: border-box; background: #F3F5F8; border: .3mm solid #D9DEE5; border-radius: 2mm; overflow: hidden; }
+.mr-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.4mm; background: var(--c); }
+.mr-card small { display: block; font-size: 7.5pt; font-weight: 800; color: #6B7280; letter-spacing: .02em; }
+.mr-card b { display: block; margin-top: 2.6mm; font-size: 16pt; font-weight: 800; white-space: nowrap; } .mr-card b.neg { color: #B23B3B; }
+.mr-card span { display: block; margin-top: 1mm; font-size: 8pt; color: #6B7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-chart { display: block; width: 100%; height: 92mm; }
+.mr-foot { position: absolute; left: 12.7mm; right: 12.7mm; bottom: 4mm; padding-top: 2mm; border-top: .35mm solid #D9DEE5; display: flex; justify-content: space-between; font-size: 8pt; color: #6B7280; }
+.mr-cols { display: grid; grid-template-columns: 167mm 1fr; gap: 8.5mm; }
+.mr-tt { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 4mm; align-items: start; }
+.mr-t { width: 100%; border-collapse: collapse; font-size: 8.5pt; border: .35mm solid #D9DEE5; }
+.mr-t th { background: #1F3A5F; color: #fff; font-weight: 800; text-align: left; padding: 1.3mm 2mm; font-size: 8pt; }
+.mr-t td { padding: 1mm 2mm; height: 4.4mm; } .mr-t tbody tr:nth-child(even) td { background: #F3F5F8; }
+.mr-t .r { text-align: right; } .mr-t .b { font-weight: 800; } .mr-t .up { color: #2E7D4F; font-weight: 800; } .mr-t .dn { color: #B23B3B; font-weight: 800; }
+.mr-t tfoot td { background: #1F3A5F; color: #fff; font-weight: 800; padding: 1.6mm 2mm; }
+.mr-sum td { padding: 2.2mm 2.8mm; font-size: 9pt; } .mr-sum th { padding: 2.2mm 2.8mm; }
+.mr-side h3 { margin-bottom: 4mm; }
+.mr-notes { margin: 0; padding-left: 4mm; font-size: 8.5pt; line-height: 1.7; }
+.mr-sign { display: flex; align-items: flex-end; gap: 3mm; margin-top: 12mm; font-size: 9pt; }
+.mr-sign > div { flex: 1; } .mr-sign i { display: block; border-bottom: .3mm solid #1E2329; height: 7mm; margin-bottom: 1mm; }
+.mr-sign b { display: block; font-size: 9.5pt; } .mr-sign small { display: block; font-size: 8.5pt; color: #6B7280; }
+.mr-pl { display: grid; grid-template-columns: 116mm 1fr; gap: 10mm; }
+.mr-plt td { padding: 1.6mm 2.8mm; font-size: 9pt; } .mr-plt tr.bold td { font-weight: 800; background: #F3F5F8 !important; border-top: .25mm solid #1E2329; }
+.mr-plt tr.lossrow td { background: #FBECEC !important; font-weight: 800; border-top: .25mm solid #1E2329; } .mr-plt tr.winrow td { background: #E8F3EC !important; font-weight: 800; border-top: .25mm solid #1E2329; }
+.mr-plg .mr-chart { height: 112mm; }
+.mr-pt td, .mr-pt th { font-size: 8pt; }
+.mr-small { margin: 4mm 0 0; font-size: 7.8pt; color: #6B7280; line-height: 1.5; }
+.mr-sign-r { width: 50%; margin-left: auto; } .mr-sign-r .mr-sign { margin-top: 4mm; }
+.page:has(> .mr) > :not(.mr) { display: none !important; } /* 3.99.432: the report pages carry their own footer and page numbers */
+.mr-chart { height: auto !important; max-height: 96mm; } .mr-plg .mr-chart { max-height: 116mm; }
