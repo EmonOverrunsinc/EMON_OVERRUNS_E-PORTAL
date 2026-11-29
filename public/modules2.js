@@ -1271,7 +1271,7 @@
   V.newpaycompany = (office) => {
     const off = office === "manila" ? "manila" : "dhaka", O = OFF[off];
     if (!E.canWrite(O.mod)) { location.hash = O.list; return; }
-    E.shell("newpaycompany", "Add Company", `
+    E.shell("newpaycompany", "New Company", `
       <form class="window" id="pcForm" novalidate><div class="wtitle">Company</div><div class="wbody">
         <div class="formgrid"><div class="fields wide">
           <label for="pcName">Company Name *</label><input type="text" id="pcName" required placeholder="e.g. Modina Apparels Pvt Ltd">

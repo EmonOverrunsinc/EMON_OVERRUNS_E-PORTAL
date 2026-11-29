@@ -1121,7 +1121,7 @@
     if (showOrders) tabs.push("Customer Orders");
     const boss = isAdmin(); // 3.99.220: INFO only for the Director: the bio data, documents, medals history and forms
     const achAt = isStaff() && !boss ? tabs.push("Achieved") - 1 : -1; // 3.99.180/200: medals and the prize pool (staff)
-    const infoAt = boss ? tabs.push("Info") - 1 : -1;
+    const infoAt = boss ? tabs.push("Personal Details") - 1 : -1;
     E._cuLog = { title: `${c.account_no || c.application_no || ""} ${fullName(c)}`, entries: () => [
       ...history.map((r) => ({ at: r.at, what: r.action, by: r.by, note: r.note })),
       ...(invs.data || []).map((r) => ({ at: r.created_at || r.invoice_date, what: `INVOICE ${r.invoice_no} · PHP ${peso(r.total_amount)}`, by: r.created_by_name })),
@@ -2466,7 +2466,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="bx1-card"><small>Tracking</small>${track}</div>
         <div class="bxr-facts">${det.map(([k, v, n]) => `<div><small>${esc(k)}</small><b>${link(k, v)}</b>${n ? `<em>${esc(n)}</em>` : ""}</div>`).join("")}</div>
         <div class="btnrow"><button type="button" class="btn primary" id="fbPrint">${ic("print")} Print / Download</button>
-          <a class="btn" href="#find/${encodeURIComponent(t)}" id="fbAll">${ic("search")} Search all records</a></div></div>`;
+          <a class="btn" href="#find/${encodeURIComponent(t)}" id="fbAll">${ic("search")} Search All Records</a></div></div>`;
       $("#fbAll").onclick = (e) => { e.preventDefault(); findAll = t; V.find(t); };
       // 3.99.59: the print like the screen: cards, with security marks against copies (fine wave lines in the background,
       // microtext lines with the serial no, the PDF417)
@@ -2496,7 +2496,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="bxr-counts">${counts.map(([k, v, c]) => `<div class="${c || ""}"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
       ${facts.length > 1 ? `<div class="bxr-facts">${facts.slice(1).filter(([k]) => !["Product", "Brand"].includes(k)).map(([k, v]) => `<div><small>${esc(k)}</small><b>${/ – /.test(v) ? v.split(" – ").map((x) => `<span class="nw">${esc(x)}</span>`).join(" – ") : esc(v)}</b></div>`).join("")}</div>` : ""}
       <div class="btnrow"><button type="button" class="btn primary" id="fbPrint">${ic("print")} Print / Download</button>
-        <a class="btn" href="#find/${encodeURIComponent(t)}" id="fbAll">${ic("search")} Search all records</a></div>
+        <a class="btn" href="#find/${encodeURIComponent(t)}" id="fbAll">${ic("search")} Search All Records</a></div>
       <div id="fbGrid"></div></div>`;
     $("#fbGrid").innerHTML = E.grid({ cols, rows, empty: "No box.", foot: { serial: `<b>TOTAL · ${qtyText(rows.length)} BOX${rows.length === 1 ? "" : "ES"}</b>`, pcs: `<b>${qtyText(pcs)}</b>`,
       price: avgPrice ? `<b class="nw">AVG ${peso(avgPrice)}</b>` : "", amount: `<b>${peso(soldAmt)}</b>` } });
@@ -2835,7 +2835,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   V.settings = () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("settings", "Company Logo", `<div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
+    E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
       <small>PNG · transparent</small></div></div>`);

@@ -56,7 +56,7 @@
     const w = E.canWrite("inventory");
     E.shell("inventory", "E-Bills", `${E.regTabs ? E.regTabs("inventory") : ""}
       <div class="tiles" id="ivTiles">${["E-Bills", "At SHIP (Not Released)", "Total Cost (BDT)", "Balance (BDT)", "Net Balance (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
-      <div class="btnrow">${w ? `<a class="btn primary" href="#newstockbill">${ic("plus")} Add E-Bill</a>` : ""}</div>
+      <div class="btnrow">${w ? `<a class="btn primary" href="#newstockbill">${ic("plus")} New E-Bill</a>` : ""}</div>
       <div class="tabs" id="ivF"><button type="button" class="on" data-f="">All</button>${STATUS.map((s) => `<button type="button" data-f="${s}">${STATUS_NAME[s].toUpperCase()}</button>`).join("")}</div>
       <div class="inv-find"><input type="search" id="ivQ" placeholder="Search by e-bill no, company, batch no, bill no, system record no or shipping company" aria-label="Search e-bills"></div>
       <div id="ivRes">${busy()}</div>`);
@@ -85,7 +85,7 @@
         && (!q || [r.bill_no, r.company_name, r.batch_no, r.shipment_no, r.supplier_bill_no, r.shipping_company, r.shipping_company_code].join(" ").toLowerCase().includes(q)));
       $("#ivRes").innerHTML = E.grid({ cols: LIST_COLS, rows, onRow: true, foot: { cost: `<b class="bdt">${peso(rows.reduce((s, r) => s + totalCost(r), 0))}</b>`,
         bal: peso(rows.reduce((s, r) => s + totalCost(r) - num(r.paid_bdt), 0)) },
-        empty: all.length ? "No e-bills match." : w ? "No e-bills yet. Press Add E-Bill." : "No e-bills yet." });
+        empty: all.length ? "No e-bills match." : w ? "No e-bills yet. Press New E-Bill." : "No e-bills yet." });
       E.bindGrid($("#ivRes"), rows, (r) => (location.hash = "stockbill/" + r.id));
       E.setRecords(`E-bills: ${rows.length}`);
     };
@@ -100,7 +100,7 @@
   // ======================================================================
   V.newstockbill = async () => {
     if (!E.canWrite("inventory")) { location.hash = "inventory"; return; }
-    E.shell("newstockbill", "Add E-Bill", busy());
+    E.shell("newstockbill", "New E-Bill", busy());
     const here = E.stillHere();
     let { data: cos, error } = await sb.from("pay_companies").select("id, name, status").neq("office", "manila").order("name"); // 3.99.163: E-Bill is Dhaka's
     if (error && /office/i.test(error.message || "")) ({ data: cos, error } = await sb.from("pay_companies").select("id, name, status").order("name"));

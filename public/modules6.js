@@ -255,7 +255,7 @@
       $$("#eoTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === k));
       const box = $("#eoTab");
       if (k === "qc") {
-        box.innerHTML = `<div class="btnrow">${canW() ? `<a class="btn primary" href="#newqc">${ic("plus")} Add QC Test</a>` : ""}<button type="button" class="btn" id="qcPlain">${ic("print")} Print QC Test Form</button></div>
+        box.innerHTML = `<div class="btnrow">${canW() ? `<a class="btn primary" href="#newqc">${ic("plus")} New QC Test</a>` : ""}<button type="button" class="btn" id="qcPlain">${ic("print")} Print QC Test Form</button></div>
           
           <div class="qc-find"><input type="search" id="qcFind" placeholder="Search: QC No, serial, item, brand, batch, CTN — or scan the barcode" aria-label="Search QC tests" autocomplete="off">
             <button type="button" class="btn" id="qcScan">${ic("scan")} Scan</button></div>
@@ -319,7 +319,7 @@
   const MAX_COLORS = 12;
   V.newqc = () => {
     if (!canW()) { location.hash = "eooffice"; return; }
-    E.shell("newqc", "Add QC Test", busy());
+    E.shell("newqc", "New QC Test", busy());
     draw({}, { checks: {}, numbers: {}, docs: [] });
   };
 
