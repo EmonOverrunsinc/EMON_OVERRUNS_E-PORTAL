@@ -309,10 +309,10 @@
     $("#eoBody").innerHTML = `
       <div class="eo-mini">
         <div class="tiles">
-          <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">QC Tests This Month</div><div class="v">${qNow.length}</div><small>${avgScore == null ? "No result yet" : `${passNow} pass · ${scored.length - passNow} fail · average ${avgScore} / 100`}</small></div>
-          <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">Collection This Month</div><div class="v">${peso(sum(byMonth.get(now) || []))}</div><small>${(byMonth.get(now) || []).length} voucher(s)</small></div>
-          <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">Collection Last Month</div><div class="v">${peso(sum(byMonth.get(last) || []))}</div><small>${monthText(last)}</small></div>
-          ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">Unpaid Vouchers · To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${toCollect.length} voucher(s)${toCollect.filter(overdue).length ? ` · ${toCollect.filter(overdue).length} expired` : ""} · not counted until paid</small></div>` : ""}
+          <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">QC This Month</div><div class="v">${qNow.length}</div><small>${avgScore == null ? "No result yet" : `${passNow} pass · ${scored.length - passNow} fail · average ${avgScore} / 100`}</small></div>
+          <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">This Month</div><div class="v">${peso(sum(byMonth.get(now) || []))}</div><small>${(byMonth.get(now) || []).length} voucher(s)</small></div>
+          <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">Last Month</div><div class="v">${peso(sum(byMonth.get(last) || []))}</div><small>${monthText(last)}</small></div>
+          ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${toCollect.length} voucher(s)${toCollect.filter(overdue).length ? ` · ${toCollect.filter(overdue).length} expired` : ""} · not counted until paid</small></div>` : ""}
         </div>
         <div class="eo-bars" aria-label="Collection by month">${six.map((x) => `<button type="button" class="eo-bar${x.m === now ? " now" : ""} ${x.total >= six.reduce((a, y) => a + y.total, 0) / 6 ? "up" : "dn"}" data-m="${x.m}" title="${esc(monthText(x.m))}: PHP ${peso(x.total)}">
           <span class="eo-fill" style="height:${Math.max(3, Math.round((x.total / top) * 100))}%"></span><small>PHP ${short(x.total)}</small><b>${monthShort(x.m)}</b></button>`).join("")}</div>

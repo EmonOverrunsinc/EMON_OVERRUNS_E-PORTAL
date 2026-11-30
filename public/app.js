@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.483"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.484"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.483"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.484"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -348,7 +348,17 @@
   }
   // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
-  // 3.99.483: what replaces a loader fades in softly (no sudden jump)
+  // 3.99.484: a block of the page shown later (its data came in) grows open softly, so what is under it slides down
+  new MutationObserver((list) => {
+    for (const m of list) {
+      const el = m.target;
+      if (el.hidden || m.oldValue === null || el.tagName !== "SECTION" || !el.closest("#main") || el.closest(".tabpanes")) continue;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
+      const h = el.scrollHeight; if (!h) continue;
+      el.animate([{ height: "0px", opacity: 0, overflow: "hidden" }, { height: h + "px", opacity: 1, overflow: "hidden" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ["hidden"], attributeOldValue: true, subtree: true });
+  // 3.99.478: what replaces a loader fades in softly (no sudden jump)
   new MutationObserver((list) => {
     for (const m of list) {
       if (!m.removedNodes.length || !m.addedNodes.length) continue;
@@ -570,7 +580,7 @@
     const r = new Z.MultiFormatReader(); r.setHints(hints);
     return r.decode(bmp).getText();
   }
-  // 3.99.483: a QR code is made once and kept (the same QR on a page opened again is copied, not made again)
+  // 3.99.481: a QR code is made once and kept (the same QR on a page opened again is copied, not made again)
   const QR_KEEP = new Map(), QR_URL = new Map();
   const qrKeep = (m, k, v) => { m.set(k, v); if (m.size > 120) m.delete(m.keys().next().value); return v; };
   function drawQr(canvas, text) {
@@ -1721,7 +1731,7 @@
     const currency = ["inventory", "newstockbill", "stockbill", "ebill"].includes(key) ? "BDT" : "PHP";
     // 3.36: no "?" on any page; the dashboard has no title (its greeting stands in its place)
     const over = (MENU.find((m) => m.k === cur) || {}).label || `${C.company.name} E-Portal`; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
-    const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1></div>`;
+    const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${TRX_KEYS.has(key) ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
     const mainHtml = `<main id="main">${body}</main>${pageFoot()}`; // 3.99.213: no Hint boxes
     // 2.7.2: moving between pages keeps the top bar and the side menu in place (no flash); only the page itself is
     // swapped, with a soft fade. The whole frame is drawn again only when the menu or the person changes.
@@ -2371,7 +2381,7 @@
     for (let i = 0; i < 6 && room && b.scrollWidth > room + 0.5 && fs > min; i++) { fs = Math.max(min, Math.floor(fs * (room / b.scrollWidth) * 10) / 10 - 0.2); b.style.fontSize = fs + "px"; }
     return !room || b.scrollWidth <= room + 0.5;
   };
-  // 3.99.483: all boxes reset first, then measured together, then sized together (one layout, not one per box);
+  // 3.99.481: all boxes reset first, then measured together, then sized together (one layout, not one per box);
   // only a box still too long after that is fitted one by one
   const fitBoxes = () => {
     const bs = $$("#main .idbox > b, #main .rec-tile > b");

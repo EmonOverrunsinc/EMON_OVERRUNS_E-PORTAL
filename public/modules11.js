@@ -412,9 +412,9 @@
         <p>EMON HASAN only</p></div></section>
       <div class="tiles ai-tiles">
         <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Last Learned</div><div class="v ai-v">${top ? esc(E.dateTime(top.created_at)) : "Not yet"}</div><small>${top ? `by ${esc(top.trained_by_name || "")}` : "it learns by itself today"}</small></div>
-        <div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">Records Learned From</div><div class="v">${top ? top.samples : 0}</div><small>${top ? `${top.decisions} decision${top.decisions === 1 ? "" : "s"}` : ""}</small></div>
-        <div class="tile ok"><span class="tile-ic">${ic("check")}</span><div class="k">Right on Records It Had Not Seen</div><div class="v">${top?.accuracy != null ? `${num(top.accuracy).toFixed(0)}%` : "—"}</div><small>${top?.agree != null ? `${num(top.agree).toFixed(0)}% of your decisions` : ""}</small></div>
-        <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Agreed With the Decision</div><div class="v">${decided.length ? `${agreed} / ${decided.length}` : "—"}</div><small>decisions taken with its idea</small></div>
+        <div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">Records Learned</div><div class="v">${top ? top.samples : 0}</div><small>${top ? `${top.decisions} decision${top.decisions === 1 ? "" : "s"}` : ""}</small></div>
+        <div class="tile ok"><span class="tile-ic">${ic("check")}</span><div class="k">Accuracy</div><div class="v">${top?.accuracy != null ? `${num(top.accuracy).toFixed(0)}%` : "—"}</div><small>${top?.agree != null ? `${num(top.agree).toFixed(0)}% of your decisions` : ""}</small></div>
+        <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Agreed</div><div class="v">${decided.length ? `${agreed} / ${decided.length}` : "—"}</div><small>decisions taken with its idea</small></div>
       </div>
       <h3 class="sec">Learning</h3>
       <p class="muted" id="aiStep">${top ? `Last learned ${esc(E.dateTime(top.created_at))}` : "Learns daily"}</p>

@@ -117,9 +117,9 @@
     const collected = rows.filter((r) => r.status === "active").reduce((t, r) => t + num(r.amount), 0);
     $("#insBody").innerHTML = `<div class="tiles">
         <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Valid Coverages</div><div class="v">${n("valid")}</div></div>
-        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Payment in Review</div><div class="v">${rows.filter((r) => r.status === "review").length}</div></div>
-        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Waiting for Payment</div><div class="v">${rows.filter((r) => r.status === "unpaid" || r.status === "rejected").length}</div></div>
-        ${S.hideMoney ? "" : `<div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">Premiums Collected</div><div class="v">PHP ${peso(collected)}</div></div>`}</div>
+        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">In Review</div><div class="v">${rows.filter((r) => r.status === "review").length}</div></div>
+        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">To Pay</div><div class="v">${rows.filter((r) => r.status === "unpaid" || r.status === "rejected").length}</div></div>
+        ${S.hideMoney ? "" : `<div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">Premiums</div><div class="v">PHP ${peso(collected)}</div></div>`}</div>
       ${canW() ? `<fieldset class="opt"><legend>New Coverage</legend><div class="ins-find"><input type="text" id="insNo" placeholder="Order No, e.g. PO-202611-0002" autocapitalize="characters" spellcheck="false">
         <button type="button" class="btn" id="insScan">${ic("camera")} Scan</button><button type="button" class="btn primary" id="insFind">${ic("search")} Find Order</button></div><div id="insOrder"></div></fieldset>` : ""}
       ${isAdmin() ? settingsHtml(s) : ""}

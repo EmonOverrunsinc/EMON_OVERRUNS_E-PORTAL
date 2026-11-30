@@ -6555,3 +6555,44 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 #main .ld-in, #main > .ld-in, .ld-in { animation: ldIn .26s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes ldIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media print, (prefers-reduced-motion: reduce) { #main .loading.sk, .loading.sk { opacity: 1; animation: none !important; } #main .ld-in, .ld-in { animation: none !important; } }
+
+/* 3.99.484: no jumping while a page opens. The page title stays on one line (a long name ends with "…"; the full name is in
+   the page itself), and the room of the TRX line is kept until the TRX ID comes */
+.band h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+.band .trx-line.trx-wait { visibility: hidden; }
+/* while a page shows only its loader, the footer and the bottom bar wait (they do not jump down when the page comes) */
+.content:has(> #main > .loading.sk:only-child) > .page-foot, #app:has(#main > .loading.sk:only-child) > .statusbar { visibility: hidden; }
+
+/* 3.99.484: CLEAN HEADERS. Tiles: the name and the number only (no line under). Page title: smaller, one line, no small
+   word above it and no gold bar under it. Dashboard top: smaller, without the portal name */
+.tile .s, .tile small { display: none !important; }
+.band h1[data-over]::before, .band h1::after { content: none !important; display: none !important; }
+.band h1 { font-size: 22px !important; line-height: 1.25; }
+@media (max-width: 640px) { .band h1 { font-size: 19px !important; } }
+#main .home-hero { padding-top: 14px !important; padding-bottom: 14px !important; }
+#main .home-hero h2 { font-size: 21px !important; line-height: 1.2; margin: 2px 0 4px !important; }
+#main .home-hero .hero-date { font-size: 11px !important; margin: 0 !important; }
+@media (max-width: 640px) { #main .home-hero h2 { font-size: 19px !important; } }
+
+/* 3.99.484: NO GOLD LINES, NO ANIMATION. Every gold line and gold edge of the screens and of the papers' headers is taken
+   off (a plain soft edge in its place); the gold ring in the dashboard top is gone; nothing moves by itself any more
+   (only the loading wheels and the scan / download progress still move, to show the portal is working) */
+.topbar { border-bottom: 0 !important; }
+.statusbar { border-top: 0 !important; }
+.topbar .avatar-btn { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85) !important; }
+#main .home-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
+#main .home-hero::after, #main .home-hero::before { content: none !important; display: none !important; }
+#main .cust-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
+#main .cust-hero .idbox { border-left-color: rgba(255, 255, 255, .22) !important; }
+#main .tiles .tile { border-top: 1px solid #e3e9f4 !important; }
+#main .todo { border-top: 1px solid #e3e9f4 !important; }
+#main .todo .todo-chip:hover { border-color: #c9d6ee !important; }
+.modal .wtitle, .window > .wtitle { border-bottom: 1px solid #e3e9f4 !important; }
+.tabs button.on, .seg button.on, #main .tabs button.on, .os-info .tabs button.on { box-shadow: 0 2px 8px rgba(29, 79, 176, .2) !important; }
+#main fieldset.review > legend { border-bottom: 1px solid #ecdca8 !important; }
+.page .ph2 .ph-title, .page .ph-mid .ph-title { border-bottom: 0 !important; box-shadow: none !important; background-image: none !important; text-decoration: none !important; }
+.page .ph2 .ph-title::after, .page .ph-mid .ph-title::after, .page .ph2 .ph-gl, .page .ph2-gold { content: none !important; display: none !important; }
+.page .ovp-h { border-bottom: 0 !important; }
+:where(*):not(.spin, .dl-bar i, .dl-ring, .eva-dots i, .scan-frame i, .scan-prog .ring > svg), *::before, *::after { animation: none !important; }
+#main .loading.sk, .loading.sk { opacity: 1 !important; }
+#main .todo { border-left: 1px solid #e3e9f4 !important; border-right: 1px solid #e3e9f4; border-bottom: 1px solid #e3e9f4; }
