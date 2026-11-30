@@ -28,12 +28,6 @@
   const verifiedBadge = (on) => on ? `<span class="vbadge" title="Verified employee">${ic("check")}</span>` : "";
   // 3.96: the IDs and other documents an employee can have (uploaded on the Documents tab)
   const DOC_TYPES = ["SSS ID", "PhilHealth ID", "TIN ID", "Pag-IBIG ID", "UMID", "Passport", "Driver's License", "NBI Clearance", "Police Clearance", "Barangay Clearance", "Birth Certificate", "Contract", "Other"];
-  // 3.96: what the employee can open in the portal, menu by menu
-  const accessList = (role, mods) => `<div class="acc-list">${role === "admin" ? `<span class="acc on">${ic("check")} EVERYTHING (EMON HASAN)</span>` : role === "coadmin" ? `<span class="acc on">${ic("check")} EVERY MENU · CO-ADMIN</span><span class="acc note">NO APPROVALS · NO DELETES · NO ACCESS CHANGES</span>`
-    : (() => { // 3.99.277: only what is allowed, small; what is not allowed is counted
-      const on = MODULES.filter(([k]) => mods == null || (mods || []).includes(k)), off = MODULES.length - on.length;
-      return on.map(([, l]) => `<span class="acc on">${esc(l.replace(/^\d+\s*/, ""))}</span>`).join("") + (off ? `<span class="acc off-n">${off} not allowed</span>` : ""); })()}
-    ${role === "viewer" ? `<span class="acc note">VIEW ONLY: cannot record or change</span>` : ""}</div>`;
 
   // ======================================================================
   // 5. Employee

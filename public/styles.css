@@ -230,10 +230,7 @@ table.rp.sum { width: 75%; }
 .rp-foot { margin-top: auto; padding-top: 8px; font-size: 9px; display: flex; justify-content: space-between; color: #333; }
 
 /* Document (voucher) layout */
-.lh { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; text-align: center; }
-.lh .mark { width: 64px; height: 64px; border-radius: 50%; border: 6px solid #2f5fa8; border-right-color: #6fae2c; border-bottom-color: #f0a500; display: grid; place-items: center; font: bold 18px var(--font-report); color: #1f4a8c; }
-.lh .co { font: bold 18px var(--font-report); }
-.lh .addr { font-size: 11px; }
+
 .vt { text-align: center; font: bold 18px var(--font-report); margin: 8px 0 10px; letter-spacing: .03em; }
 .kv { display: grid; grid-template-columns: max-content 10px 1fr; gap: 3px 4px; }
 .words { text-decoration: underline; text-transform: uppercase; }
@@ -500,8 +497,7 @@ main h3 { margin: 14px 0 6px; color: var(--title-2); }
 .page > * { position: relative; z-index: 1; }
 .page > .rp-stamp { position: relative; }
 /* The date the page was printed, small in the top right corner */
-.page > .pg-date { position: absolute; top: 2.8mm; right: 14mm; line-height: 1.2; font-size: 8.5px; color: #333; }
-.page.a5l > .pg-date { top: 2.5mm; right: 11mm; }
+
 /* 2.1: the foot of every printed page: the QR of the website (13 mm, easy to scan) with its address. It stands at the
    bottom of the page; a footer that already stands there keeps its place above it. */
 .page > .pg-web { margin-top: auto; align-self: flex-end; display: flex; align-items: center; gap: 2mm; padding-top: 2mm;
@@ -537,10 +533,7 @@ table.grid.budget td:first-child input { min-width: 180px; }
 .ph-codes .key { max-width: 21ch; margin-left: auto; margin-right: auto; } /* the 42-character key in two even lines */
 
 /* Statement of account (bank-statement style) */
-.soa-logo { text-align: center; }
 
-.soa-co { font: bold 18px var(--font-report); letter-spacing: .05em; }
-.soa-addr { font-size: 9.5px; }
 .soa-top { display: grid; grid-template-columns: 1fr auto; gap: 20px; margin: 6px 0 14px; font-size: 11px; line-height: 1.5; }
 .soa-acct { display: grid; grid-template-columns: auto auto; gap: 0 6px; }
 .soa-acct span { text-align: right; text-transform: uppercase; }
@@ -554,7 +547,7 @@ table.soa-table tr.soa-total td { padding-top: 10px; }
 .soa-due { display: flex; gap: 12px; align-items: baseline; justify-content: flex-end; border-top: 3px double #000; margin-top: 10px; padding-top: 6px; flex-wrap: wrap; }
 .soa-due b { font-size: 16px; }
 .soa-due small { flex-basis: 100%; text-align: right; text-transform: uppercase; font-size: 9px; }
-.soa-note { font-size: 9.5px; text-align: center; margin-top: 18px; border-top: 1px solid #000; padding-top: 6px; }
+
 .soa-sys { margin-top: 12px; text-align: center; font-size: 9.5px; font-style: italic; }
 .soa-thanks { margin-top: 14px; text-align: center; font-size: 13px; font-weight: bold; letter-spacing: .04em; }
 .soa-pg { text-align: right; font-size: 10px; text-transform: uppercase; }
@@ -690,9 +683,7 @@ a.mini-brand { color: inherit; text-decoration: none; }
 .ch-photo { width: 112px; height: 112px; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: var(--grid-head); color: var(--title-2); font: bold 34px var(--font-report); border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
 .ch-photo img { width: 100%; height: 100%; object-fit: cover; }
 .ch-pic { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.ch-pic-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11.5px; }
-.ch-pic-tools .linkbtn { padding: 0; }
-.ch-pic-tools .del { color: #b3261e; }
+
 .ch-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ch-name h2 { margin: 0; font: bold 24px var(--font-report); color: var(--ink); }
 .ch-sub { color: var(--ink-soft); margin: 2px 0 8px; }
@@ -1058,14 +1049,7 @@ b.loss, tr.loss th, tr.loss td { color: var(--bad); }
 #sbPanes .btn.small, .due-info .btn.small { padding: 2px 8px; font-size: 12px; }
 /* the item table of a new stock-bill: column names and cells are typed in place */
 .sbt-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--panel-line); border-radius: 6px; margin: 6px 0; }
-table.sbt { border-collapse: collapse; width: 100%; min-width: 620px; }
-table.sbt th, table.sbt td { border: 1px solid var(--panel-line); padding: 0; }
-table.sbt thead th { background: var(--grid-head); }
-table.sbt input { width: 100%; min-width: 96px; border: 0; border-radius: 0; padding: 7px 8px; background: transparent; box-shadow: none; }
-table.sbt th input { font-weight: bold; color: var(--title-2); }
-table.sbt td.num input, table.sbt th.num input { text-align: right; min-width: 82px; }
-table.sbt input:focus { outline: 2px solid var(--title-1); outline-offset: -2px; background: #fffbe6; }
-table.sbt tfoot td { padding: 7px 8px; background: var(--grid-head); white-space: nowrap; }
+
 .sb-coln { align-self: center; }
 /* the stock-bill page */
 .sb-ic .ic { width: 58px; height: 58px; stroke-width: 1.4; }
@@ -1552,7 +1536,7 @@ a.todo-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 
    and an official foot line. Sizes stay as before, so every document keeps its page count. */
 .page { font-family: "Helvetica Neue", Arial, "Liberation Sans", sans-serif; color: #111; }
 .page .ph { border-bottom: 3px double #111; padding-bottom: 7px; }
-.page .ph-co, .page .soa-co, .page .rp-brand b { font-family: Arial, "Helvetica Neue", "Liberation Sans", sans-serif; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.page .ph-co, .page .rp-brand b { font-family: Arial, "Helvetica Neue", "Liberation Sans", sans-serif; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .page .ph-addr { color: #333; letter-spacing: .02em; }
 .page .ph-title, .page .rp-title, .page .vt {
   font-family: Arial, "Helvetica Neue", "Liberation Sans", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .18em;
@@ -1667,7 +1651,7 @@ html { -webkit-tap-highlight-color: transparent; }
    borders and type change, so every document keeps its page count. */
 .page { --doc: #1f4fa3; --doc-line: #9db3dc; --doc-soft: #eef3fb; --doc-ok: #7cc242; counter-reset: sec; }
 .page .ph { border-bottom: 2px solid var(--doc); }
-.page .ph-co, .page .soa-co { color: var(--doc); font-family: Arial, "Helvetica Neue", "Liberation Sans", sans-serif; font-weight: 900; letter-spacing: .03em; }
+.page .ph-co { color: var(--doc); font-family: Arial, "Helvetica Neue", "Liberation Sans", sans-serif; font-weight: 900; letter-spacing: .03em; }
 .page .ph-title, .page .rp-title, .page .vt { color: var(--doc); border-top: 0; border-bottom: 0; padding: 2px 0; letter-spacing: .14em; }
 .page .pbox { border: 1px solid var(--doc); }
 .page .pbox-h, .page .ol-sec { background: var(--doc); color: #fff; letter-spacing: .08em; }
@@ -2188,7 +2172,7 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   box-shadow: 0 0 0 .3mm #1f4fa3, 0 .6mm 1.6mm rgba(29, 79, 176, .25); }
 .idc-photo .idc-pic { width: 100%; height: 100%; object-fit: cover; border-radius: 1.3mm; display: block; }
 .idc-photo > span { display: flex; height: 100%; align-items: center; justify-content: center; font-size: 2.6mm; color: #8aa0c8; font-weight: 700; letter-spacing: .3mm; }
-.idc-seal { position: absolute; right: -4.2mm; bottom: -4.2mm; width: 11mm; height: 11mm; opacity: .9; transform: rotate(-12deg); }
+
 .idc-ghost { position: absolute; right: 2.4mm; top: 36.5mm; width: 8mm; height: 9.6mm; opacity: .22; filter: grayscale(1) contrast(1.2); border-radius: .8mm; overflow: hidden; }
 .idc-ghost img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .idc-name { position: absolute; left: 2.5mm; right: 2.5mm; top: 49.2mm; text-align: center; font-weight: 900; letter-spacing: .1mm; color: #1d4fb0;
@@ -2228,7 +2212,7 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .idc-qrtxt b.mono { font-family: "Courier New", monospace; font-size: 2mm; }
 /* the back: the Director's signature over the company name, address and email (no title), the seal at its left */
 .idc-sign { position: absolute; left: 3mm; right: 3mm; top: 55.4mm; text-align: center; padding-left: 10mm; }
-.idc-sign .idc-stamp { position: absolute; left: -.6mm; top: -2.2mm; width: 14.2mm; height: 14.2mm; opacity: .9; transform: rotate(-14deg); pointer-events: none; }
+
 .idc-sigpic { height: 8.4mm; display: flex; align-items: flex-end; justify-content: center; }
 .idc-sigpic img { max-width: 28mm; max-height: 8.2mm; object-fit: contain; display: block; }
 .idc-sign i { display: block; width: 34mm; margin: .2mm auto .6mm; border-top: .2mm solid #1d4fb0; }
@@ -2248,7 +2232,7 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .idc-pair .cm.bl { left: -6mm; bottom: -6mm; border-right-width: .2mm; border-top-width: .2mm; }
 .idc-pair .cm.br { right: -6mm; bottom: -6mm; border-left-width: .2mm; border-top-width: .2mm; }
 .idc-sheet { padding-top: 22mm; }
-.idc-howto { margin: 14mm auto 0; max-width: 150mm; text-align: center; font-size: 9.5px; color: #333; line-height: 1.5; }
+
 /* the Director's tab */
 .idc-panel { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; margin: 6px 0 12px; }
 .idc-side { flex: 1; min-width: 260px; }
@@ -2874,9 +2858,7 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 .page .cx-top { border-bottom: 1px solid var(--doc-line); } .page .cx-top small { color: var(--nv); font-weight: 800; }
 .page .cx-r span { color: var(--nv); font-weight: 700; }
 /* tables: light-blue heads, blue lines, every second row tinted */
-.page :is(.ol-grid, .rp, .ptl, .soa-table, .sbt, .qx-t, .ga-t, .vp-fields, .vf-fields, .bx-table) th { background: var(--lt); color: var(--nv); border-color: var(--ln); font-weight: 800; }
-.page :is(.ol-grid, .rp, .ptl, .soa-table, .sbt, .qx-t, .ga-t, .bx-table) td { border-color: var(--ln); }
-.page :is(.rp, .ptl, .soa-table, .sbt, .ga-t) tbody tr:nth-child(even) td { background: #f5f8fe; }
+
 .page table.soa-table th { background: var(--lt); color: var(--nv); border-color: var(--ln); }
 .page .soa-total td, .page tr.tot td, .page tr.total td { background: #fff6d6 !important; color: var(--nv); font-weight: 800; }
 /* reports (listings): the same navy band */
@@ -2971,7 +2953,7 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 .page .pcell.hl .pv { background: none; color: var(--nv); font-weight: 800; }
 
 .page table.soa-table th, .page table.ol-sched th, .page table.rp.sb-items th { background: #fff; color: var(--nv); }
-.page :is(.rp, .ptl, .soa-table, .sbt, .ga-t, .qx-t) tbody tr:nth-child(even) td { background: none; }
+
 .page .soa-total td, .page tr.tot td, .page tr.total td, .page table.rp.sb-items tfoot td { background: none !important; color: var(--nv); font-weight: 800; border-top: .4mm solid var(--nv); }
 .page .po-net, .page .cx-amt, .page .qx-verdict { background: none; }
 .page .pdecl { background: none; }
@@ -3488,11 +3470,9 @@ img.bw-css { filter: grayscale(1) contrast(1.25); }
 /* 3.99.19: the print has no grey band under the page (the grey of the preview screen came onto the paper) */
 @media print { .preview, .preview .pv-desk { background: #fff !important; } }
 /* 3.99.20: the "PDF Ready" window shows over a print preview */
-.modal.pdf-ready { z-index: 70; }
+
 /* 3.99.21: "Date Printed · Printed by" is at the BOTTOM of the page, in a small box (left; the page number stays right) */
-.page > .pg-date { top: auto; bottom: 2.6mm; left: 14mm; right: auto; padding: .6mm 2.2mm; border: .3mm solid #9db3dc; border-radius: 1.2mm; background: #fff; font: 600 7.5px/1.25 Arial, sans-serif; color: #1d4fb0; letter-spacing: .01em; }
-.page.a5l > .pg-date { top: auto; bottom: 1.8mm; left: 11mm; right: auto; }
-.page.a4l > .pg-date { bottom: 1.4mm; left: 9mm; }
+
 /* 3.99.23: the gold line under a short title (INVOICE) is exactly as wide as the title (a 34 mm minimum made it longer) */
 .page .ph2 .ph-gl { min-width: 0; width: 100%; }
 /* 3.99.25: one "Date Printed · Printed by" per page (the box at the bottom): a report's own date stamp and footer are not shown */
@@ -3822,7 +3802,7 @@ html.eo-overlay :is(.chat-panel, .eva-panel) { top: calc(env(titlebar-area-heigh
 .eos-micro > span, .qc-micro > span { flex: none; } /* 3.99.108: a word never squeezes (so it is never cut): it moves out of sight whole */
 /* 3.99.109: the date printed and who printed it go INSIDE the seal (no separate date box on a page with a seal) */
 .eos .eos-ref .eos-printed, .page .eos .eos-ref .eos-printed { display: block; font-style: normal; font-size: 3.6pt; font-weight: 700; letter-spacing: .02em; color: #33415c; text-transform: none; white-space: nowrap; margin-top: .3mm; }
-.page:has(.eos) .pg-date { display: none; }
+
 .eos .eos-printed > span { display: block; line-height: 1.25; overflow: hidden; text-overflow: clip; } /* 3.99.109: the date and the name on 2 short lines */
 .eos-mid { padding-top: 1.2mm; padding-bottom: 2.6mm; }
 /* 3.99.112: a long document title (ACKNOWLEDGMENT RECEIPT) on ONE line, in the middle of its place; the receipt's seal in
@@ -3881,7 +3861,7 @@ html.eo-overlay :is(.chat-panel, .eva-panel) { top: calc(env(titlebar-area-heigh
 /* the photo with its microtext frame; the seal over its corner, smaller */
 .idc-pframe { position: absolute; left: 13.6mm; top: 16.7mm; width: 26.8mm; height: 30.8mm; display: block; }
 .idc-photo { left: 15.2mm; top: 18.3mm; width: 23.6mm; height: 27.6mm; }
-.idc-seal { right: -3.4mm; bottom: -3.4mm; width: 9.6mm; height: 9.6mm; }
+
 /* the ghost photo: top right, the ID no printed over it */
 .idc-ghost { right: 2.6mm; left: auto; top: 18.6mm; width: 8.4mm; height: 10.2mm; opacity: .3; border: .15mm solid #8fb0e6; }
 .idc-ghost span { position: absolute; left: -6mm; right: -6mm; top: 50%; transform: translateY(-50%) rotate(-30deg); font: 700 .7mm/1.05 Arial, sans-serif; color: #1d4fb0;
@@ -3911,7 +3891,7 @@ html.eo-overlay :is(.chat-panel, .eva-panel) { top: calc(env(titlebar-area-heigh
 .idc-qrrow { top: 27.6mm; }
 .idc-qr { width: 19mm; height: 19mm; }
 .idc-sign { top: 47.2mm; }
-.idc-sign .idc-stamp { width: 12.6mm; height: 12.6mm; top: -1.4mm; }
+
 .idc-sigpic { height: 7mm; }
 .idc-sigpic img { max-height: 6.8mm; }
 .idc-note { top: 59.8mm; }
@@ -4226,12 +4206,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .soa-t .num { text-align: right; white-space: nowrap; }
 .soa-t tfoot td { font-weight: 800; color: #1d4fb0; border-top: 1.5px solid #1d4fb0; border-bottom: 0; background: #f4f6fb; }
 .soa-none { padding: 4px 8px; color: #6b7487; font-style: italic; }
-.soa-result { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; padding: 7px 10px; border: 1.5px solid #1d4fb0; border-radius: 6px; background: #f4f6fb; font-size: 9px; }
-.soa-result b { font-size: 13px; color: #1d4fb0; white-space: nowrap; } .soa-result b.neg { color: #b91c1c; }
-.soa-sign { margin-top: 14mm; }
-.soa-cont { display: flex; justify-content: space-between; gap: 8px; font-size: 9px; color: #1d4fb0; border-bottom: 2px solid #e2b33c; padding-bottom: 3px; margin-bottom: 6px; } .soa-cont span { font-family: monospace; }
+
+ 
+
+ 
 .soa-pg { position: absolute; right: 0; bottom: -4mm; font-size: 8px; color: #6b7487; letter-spacing: .08em; }
-.soa-sign { align-items: start; } .soa-sign > div:first-child { padding-top: 15mm; } .soa-sign .inv-dir { padding-bottom: 0; }
+  
 /* 3.99.165: the shop identity: the rings very faint, the ID number still readable; a second microtext line at the bottom */
 .os-hero .os-hero-id { opacity: 1; }
 .os-hero-id text { fill: rgba(255, 255, 255, .10); }
@@ -4445,7 +4425,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .soa-tile, .soa-tile.in, .soa-tile.out, .soa-tile.co, .soa-tile.pay { background: #f4f7fd; border-top: 3px solid #c9a227; }
 .soa-tile.bal, .soa-tile.bal.neg { background: #eef3fc; border-top: 3px solid #1d4fb0; }
 .soa-tile b, .soa-tile.bal b { color: #1d4fb0; } .soa-tile.bal.neg b { color: #1d4fb0; }
-.soa-result b.neg { color: #1d4fb0; }
+
 .cv3-status, .cv3-status.no, .cv3-status.end { background: #eef3fc; color: #1d4fb0; border: 1.5px solid #c9a227; }
 .cv3-b i { background: #1d4fb0; } .cv3-b em { color: #a87a22; }
 /* the action buttons of a table row sit in their own column, never over the amount */
@@ -4648,7 +4628,7 @@ a.qa-plus { text-decoration: none; }
 .lg-seg button:first-child { border-left: 0; }
 .lg-seg small { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: #5b6b8c; white-space: nowrap; }
 .lg-seg small::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
-.lg-seg .c-avail small::before { background: #16a34a; } .lg-seg .c-order small::before { background: #d97706; } .lg-seg .c-sold small::before { background: #c8920f; } .lg-seg .c-all small::before { background: #1d4fb0; }
+   .lg-seg .c-all small::before { background: #1d4fb0; }
 .lg-seg b { font-size: 20px; line-height: 1; color: #1d4fb0; }
 .lg-seg button:hover { background: #f5f8fd; }
 .lg-seg button.on { background: #1d4fb0; } .lg-seg button.on small { color: #c9d6f0; } .lg-seg button.on b { color: #f5c542; }
@@ -4670,11 +4650,9 @@ a.qa-plus { text-decoration: none; }
 .rk-no.rkx { background: #fff; color: #1d4fb0; border-color: #d6e0f2; }
 .os-rk { display: inline-flex; }
 .os-rk .rk-no.xl { min-width: 40px; height: 40px; font-size: 17px; }
-.cl-hi { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 10px; border-radius: 8px; background: #fff7dc; border: 1px solid #f0d27a; color: #6b4e00; font-weight: 700; }
-.cl-hi b { color: #1d4fb0; font-weight: 900; }
+
 @media (max-width: 760px) { .rk-no.xl { min-width: 38px; height: 38px; font-size: 16px; } }
-.cl-hi { white-space: nowrap; }
-@media (max-width: 760px) { .cl-hi { font-size: 12.5px; padding: 2px 8px; gap: 4px; } }
+
 /* 3.99.193: the store now (open / lunch break / closed, counting by itself); the unpaid rent */
 .os-chips .os-live { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .os-live i { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .3); animation: livePulse 2s ease-in-out infinite; }
@@ -4814,7 +4792,7 @@ a.qa-plus { text-decoration: none; }
 .info-sec h4 .ic { width: 16px; height: 16px; color: #a87a22; }
 .info-sec p { margin: 0 0 6px; color: #3c4a66; font-size: 13.5px; line-height: 1.5; } .info-sec .pay-free { margin: 0; }
 @media (max-width: 760px) {
-  #main .cust-hero .ch-pic-tools { margin-top: 2px; }
+  
   #main .cust-hero .ch-tags { margin-top: 2px; gap: 3px; }
   #main .cust-hero .ch-tags .pill { font-size: 8.5px; padding: 2px 6px; white-space: nowrap; letter-spacing: .02em; }
   #main .cust-hero .ch-tags .stand { flex-direction: row !important; justify-content: center; gap: 3px !important; padding: 3px 6px !important; white-space: nowrap; }
@@ -4832,7 +4810,7 @@ a.qa-plus { text-decoration: none; }
   #main .cust-hero .ch-tags .ver-badge { margin: 0; padding: 2px 7px !important; font-size: 8.5px; letter-spacing: .02em; white-space: nowrap !important; line-height: 1.3; }
   #main .cust-hero .ch-tags .ver-badge .ic { width: 10px; height: 10px; padding: 1px; }
   #main .cust-hero .ch-tags .stand b { white-space: nowrap; }
-  #main .cust-hero .ch-sub .ch-dot { display: none; }
+  
   #main .cust-hero .ch-sub .ch-mail { display: block; margin-top: 2px; }
 }
 /* 3.99.209: phone: the payment / return rows of an invoice and the invoice rows of a payment fit the screen
@@ -4898,19 +4876,10 @@ a.qa-plus { text-decoration: none; }
 /* 3.99.219: the end of a sales report: ISSUED BY (name only) and APPROVED BY with a signature line, no boxes */
 .sign-off { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; align-items: end; margin: 9mm 0 2mm; break-inside: avoid; }
 .sign-off small { display: block; font-size: 7.5pt; font-weight: 800; letter-spacing: .14em; color: #5b6b8c; }
-.so-issued b { display: block; margin-top: 1.2mm; font-size: 10.5pt; color: #1d4fb0; letter-spacing: .03em; }
-.so-ok { text-align: center; justify-self: end; width: 70mm; }
-.so-ok .so-line { height: 12mm; border-bottom: 1px solid #1d4fb0; margin: 0 0 1.6mm; }
-.so-ok b { display: block; font-size: 10.5pt; color: #1d4fb0; letter-spacing: .03em; }
-.so-ok em { display: block; font-style: normal; font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; color: #a87a22; margin-top: .6mm; }
-.so-ok span { display: block; font: 700 7.5pt/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #42506b; margin-top: .4mm; }
-.so-issued { display: flex; align-items: baseline; gap: 2.5mm; padding-bottom: 6mm; } .so-issued b { margin-top: 0; }
+
+ 
 /* 3.99.220: the PDF417 of the report no above ISSUED BY */
-.so-left { display: grid; gap: 3mm; align-content: end; }
-.so-bar { display: grid; justify-items: start; gap: .8mm; }
-.so-bar img { height: 11mm; width: auto; max-width: 62mm; image-rendering: pixelated; }
-.so-bar span { font: 700 7pt/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; color: #42506b; }
-.so-left .so-issued { padding-bottom: 6mm; }
+
 /* 3.99.220: the cash carried from yesterday */
 .ol-prev { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: #f3f6fc; border: 1px dashed #c7d3ea; color: #33415e; font-weight: 600; }
 .ol-prev .ic { width: 15px; height: 15px; color: #a87a22; } .ol-prev b { margin-left: auto; color: #1d4fb0; } .ol-prev small { flex-basis: 100%; color: #6b7a99; font-weight: 500; font-size: 11.5px; }
@@ -4919,9 +4888,9 @@ input.locked { background: #f1f4f9; color: #42506b; font-weight: 700; letter-spa
 .os-all { margin-left: 6px; font-size: 12px; }
 .os-t td.os-prev { color: #6b7a99; }
 .soa-tiles.t5 { grid-template-columns: repeat(5, 1fr); }
-.soa-no .soa-trx { display: block; margin-top: .8mm; font: 600 6.3pt/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; color: #42506b; word-break: break-all; }
+
 /* 3.99.220: the tags under the photo right under Add Photo (every screen) */
-#main .cust-hero .ch-pic-tools { margin-top: 2px; }
+
 #main .cust-hero .ch-tags { margin-top: 3px; gap: 4px; }
 .banner.sus-b b { letter-spacing: .06em; }
 /* 3.99.220: the TRX ID at the bottom of every printed page of a transaction */
@@ -4976,8 +4945,8 @@ input.locked { background: #f1f4f9; color: #42506b; font-weight: 700; letter-spa
 .ol-card-seal svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ol-card-seal text { font: 700 8px Arial, Helvetica, sans-serif; letter-spacing: .08em; fill: rgba(255, 255, 255, .34); }
 .ol-card-seal text:nth-of-type(2) { fill: rgba(243, 201, 75, .5); }
-.ol-card-seal .store-logo.seal-logo { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; transform: translate(-50%, -50%); opacity: .5; filter: none; }
-@media (max-width: 760px) { .ol-card-seal { right: -60px; width: 190px; height: 190px; } .ol-card-seal .store-logo.seal-logo { width: 80px; height: 80px; } }
+
+@media (max-width: 760px) { .ol-card-seal { right: -60px; width: 190px; height: 190px; }  }
 /* 3.99.224: the shop page: this month's daily sales; INFO opens as a full sheet (iOS style) */
 .os-daily { margin-top: 12px; }
 .os-daily-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
@@ -5000,9 +4969,8 @@ body.os-info-open { overflow: hidden; }
 .ol-top-micro i { font-style: normal; } .ol-top-micro i:nth-child(3n+2) { color: rgba(243, 201, 75, .5); }
 .ol-top-micro.t { top: 4px; } .ol-top-micro.b { bottom: 4px; }
 .ol-card .ol-card-top > .ol-top-micro { position: absolute !important; }
-.ol-card-seal .seal-id { position: absolute; left: 50%; top: calc(50% + 52px); transform: translateX(-50%); font: 800 10px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; color: rgba(243, 201, 75, .75); white-space: nowrap; }
-.ol-card-seal .store-logo.seal-logo { opacity: .62; }
-@media (max-width: 760px) { .ol-card-seal { right: 4px; width: 168px; height: 168px; } .ol-card-seal .store-logo.seal-logo { width: 72px; height: 72px; } .ol-card-seal .seal-id { top: calc(50% + 42px); font-size: 9px; } }
+
+@media (max-width: 760px) { .ol-card-seal { right: 4px; width: 168px; height: 168px; }   }
 /* 3.99.224: positions stay the same when values change: numbers keep one width; the rank keeps its place while it loads */
 .os-kpi b, .ol-kpi b, .ol-card-n b, td.num, .num, .soa-t td, .lp-row b { font-variant-numeric: tabular-nums; }
 .ol-code-row .ol-rk:empty { display: inline-block; width: 44px; height: 24px; }
@@ -5017,33 +4985,29 @@ body.os-info-open > .band-back { display: none !important; }
 .os-info .tabs button { flex: none; white-space: nowrap; min-height: 40px; padding: 0 16px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #3c4a66; }
 .os-info .tabs button.on { background: #1d4fb0; color: #fff; box-shadow: inset 0 -3px 0 #f2b705, 0 2px 8px rgba(29, 79, 176,.25); }
 .os-info .tabs button em { font-style: normal; display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #e2b33c; color: #1d4fb0; font-size: 11.5px; font-weight: 800; }
-.ol-card-seal .seal-id { top: calc(50% - 64px); }
-@media (max-width: 760px) { .ol-card-seal .seal-id { top: calc(50% - 54px); } }
+
 /* 3.99.225: the microtext on the shop cards fainter (security, not reading) */
 .ol-card-seal text { fill: rgba(255, 255, 255, .15); }
 .ol-card-seal text:nth-of-type(2) { fill: rgba(243, 201, 75, .22); }
 .ol-top-micro { color: rgba(255, 255, 255, .14); } .ol-top-micro i:nth-child(3n+2) { color: rgba(243, 201, 75, .22); }
-.ol-card-seal .seal-id { color: rgba(243, 201, 75, .38); }
-.ol-card-seal .store-logo.seal-logo { opacity: .4; }
+
 /* 3.99.226: the Director's position in gold, animated (screens) */
-.dir-gold { display: inline-block; font-weight: 900; letter-spacing: .08em; background: linear-gradient(100deg, #8a6100 0%, #c8920f 20%, #fff2b0 40%, #e2b33c 55%, #a87a00 75%, #f7d867 100%);
-  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: dirGold 3s linear infinite; }
+
 @keyframes dirGold { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-@media (prefers-reduced-motion: reduce) { .dir-gold { animation: dirGold 3s linear infinite !important; } }
-@media print { .dir-gold { animation: none; color: #8a6100; -webkit-text-fill-color: #8a6100; background: none; } }
+
 /* notifications: who sent it, the verified mark, Approve / Reject */
 .mail-wrap { position: relative; }
 .mail-from { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .05em; color: #1d4fb0; margin-bottom: 2px; }
 .mail-from.sys { color: #1d4fb0; }
 .mail-from .vf { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #1877f2; color: #fff; }
 .mail-from .vf .ic { width: 10px; height: 10px; stroke-width: 3.4; }
-.mail-from .dir-gold { font-size: 10px; }
+
 .mail-act { display: flex; gap: 6px; padding: 0 12px 10px; margin-top: -4px; }
 .mail-act .btn.small { min-height: 30px; padding: 0 12px; font-size: 12.5px; }
 /* the card seal: no logo, more microtext rings and the identity number in the middle */
 .ol-card-seal .seal-no { font: 800 17px Arial, Helvetica, sans-serif; letter-spacing: .12em; fill: rgba(243, 201, 75, .3); }
 .ol-card-seal .seal-sub { font: 700 8px Arial, Helvetica, sans-serif; letter-spacing: .2em; fill: rgba(255, 255, 255, .2); }
-.ol-card-seal .seal-id, .ol-card-seal .store-logo { display: none !important; }
+ .ol-card-seal .store-logo { display: none !important; }
 /* the daily report: activities and employees on duty */
 .dsr-acts .soa-t td { font-size: 8pt; } .dsr-trx { font-size: 6.4pt !important; letter-spacing: .02em; color: #42506b; white-space: nowrap; }
 .dsr-names { display: flex; flex-wrap: wrap; gap: 2mm 6mm; padding: 1.5mm 2mm; font-size: 8.5pt; color: #1d2b4f; }
@@ -5054,8 +5018,8 @@ body.os-info-open > .band-back { display: none !important; }
 .os-map-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .os-map-ad { display: block; margin: 6px 2px 0; color: #6b7a99; font-size: 12px; }
 /* the Director: verified mark after OPERATIONAL DIRECTOR; a gold crown on top of the name */
-.dir-gold + .vf, .mail-from .vf { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 5px; border-radius: 50%; background: #1877f2; color: #fff; vertical-align: -2px; }
-.dir-gold + .vf .ic { width: 10px; height: 10px; stroke-width: 3.4; }
+ .mail-from .vf { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 5px; border-radius: 50%; background: #1877f2; color: #fff; vertical-align: -2px; }
+
 .boss-name { position: relative; display: inline-block; padding-top: .55em; }
 .boss-crown { position: absolute; left: 50%; top: -.1em; transform: translateX(-50%) rotate(-8deg); line-height: 0; animation: bossCrown 2.6s ease-in-out infinite; }
 .boss-crown .ic { width: .72em; height: .72em; min-width: 12px; min-height: 12px; stroke: #b8860b; fill: #f5c542; stroke-width: 1.6; filter: drop-shadow(0 1px 1.5px rgba(120, 80, 0, .35)); }
@@ -5070,9 +5034,7 @@ body.os-info-open > .band-back { display: none !important; }
 .page .ph2 .ph-title { text-decoration: underline; text-decoration-color: var(--gd, #e2b33c); text-decoration-thickness: .6mm; text-underline-offset: 1mm; text-decoration-skip-ink: none; padding-bottom: 1.8mm; }
 .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { line-height: 1.5; }
 /* the TRX ID PDF417 above APPROVED BY: small, still easy to scan */
-.so-tbar { display: grid; justify-items: center; gap: .6mm; margin: 0 auto 3mm; }
-.so-tbar img { height: 8mm; width: auto; max-width: 62mm; image-rendering: pixelated; }
-.so-tbar span { font: 700 6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #6b7a99; }
+
 /* 3.99.229: who signs a paper, in blue words (name · position · EOID) under the signature line; the space above the
    line is to sign by hand after printing. The CASH LEFT stamp of the sales report is a real stamp (a box). */
 .eo-stamp { --ink: #1f45b5; display: inline-grid; justify-items: center; gap: .45mm; color: var(--ink); font-family: Arial, Helvetica, sans-serif;
@@ -5086,26 +5048,20 @@ body.os-info-open > .band-back { display: none !important; }
 .psig .sig-on:has(.eo-stamp) { display: grid; justify-items: center; align-content: start; }
 .psig .sig-on .line { width: 100%; }
 .psig .sig-on .eo-stamp { margin-top: 1.2mm; }
-.psig .sig-role { display: block; margin-top: 1mm; font-size: 7pt; letter-spacing: .08em; color: #5b6b8c; text-transform: uppercase; }
+
 .ol-auth.has-sig .ol-auth-name { min-height: 16mm; }
 .ol-auth.has-sig .eo-stamp { display: grid; width: max-content; margin: 1mm auto 1mm; }
 .cv3-dir .eo-stamp { margin-top: .6mm; }
 /* the sales report sign-off: both sides the same, level at the bottom */
 .sign-off { align-items: end; }
-.so-left { align-content: end; }
-.so-bar span, .so-tbar span { display: block; }
-.so-tbar { margin: 0 auto 1mm; }
-.so-issued { display: grid; justify-items: stretch; gap: 0; margin-top: 3.5mm; padding-bottom: 0 !important; text-align: center; width: 70mm; }
-.so-issued small { margin: 0 0 0; text-align: left; }
-.so-sign { height: 15mm; border-bottom: 1px solid #1d4fb0; margin-bottom: 1.6mm; }
+
 .sign-off .eo-stamp { display: inline-grid; justify-self: center; margin: 0; font: 400 9pt/1.12 Arial, Helvetica, sans-serif; color: var(--ink); letter-spacing: 0; }
 .sign-off .eo-stamp b { display: block; margin: 0; font-size: 9.5pt; font-weight: 900; letter-spacing: .06em; color: var(--ink); }
 .sign-off .eo-stamp em { display: block; margin: 0; font-size: 6.8pt; font-weight: 800; letter-spacing: .14em; color: var(--ink); }
 .sign-off .eo-stamp i { display: block; margin: 0; font: 700 6.6pt/1.15 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .07em; color: var(--ink); }
-.sign-off .so-tbar span { display: block; text-align: center; margin: 0; font: 700 6pt/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #42506b; }
-.sign-off .so-tbar span b { display: block; margin: 0; font: 700 6pt/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; color: #1d4fb0; white-space: nowrap; }
+
 /* the TRX ID in the head box: the word on one line, the number whole on the next (the title keeps its room) */
-.soa-no .soa-trx span { display: block; white-space: nowrap; font-size: 5.4pt; letter-spacing: -.01em; }
+
 /* the CASH LEFT stamp of the day: a stamp in a box */
 .dsr-cash { display: flex; justify-content: flex-end; margin: 1mm 2mm 4mm; break-inside: avoid; }
 .eo-stamp.vst { padding: 2mm 4.2mm 1.8mm; border: .5mm solid var(--ink); border-radius: 1.6mm; box-shadow: inset 0 0 0 .45mm #fff, inset 0 0 0 .75mm var(--ink); transform: rotate(-4deg); opacity: .93; }
@@ -5123,28 +5079,18 @@ body.os-info-open > .band-back { display: none !important; }
 .vp-sign > b { display: block; font-size: 10pt; color: #1d4fb0; letter-spacing: .04em; }
 .vp-sign small { display: block; font-size: 7pt; font-weight: 700; letter-spacing: .1em; color: #5b6b8c; margin-top: .8mm; }
 /* 3.99.230: the TRX ID PDF417 in the note box of the sales report (small, still easy to scan) */
-.soa-info .dsr-note { display: flex; align-items: center; justify-content: space-between; gap: 3mm; }
-.soa-info .dsr-note > div:first-child { min-width: 0; flex: 1 1 auto; }
-.dsr-tbar { display: grid; justify-items: center; gap: .5mm; flex: 0 0 auto; }
-.dsr-tbar img { height: 8mm; width: auto; max-width: 52mm; image-rendering: pixelated; }
-.dsr-tbar span { font: 700 5.5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #6b7a99; }
-.soa-info .dsr-note > div:first-child { align-self: flex-start; } .soa-info .dsr-note > .dsr-tbar { align-self: center; }
-.dsr-notetext { margin: 1.5mm 2mm 0; font-size: 8.5pt; color: #33415e; } .dsr-notetext small { font-size: 7pt; font-weight: 800; letter-spacing: .12em; color: #6b7a99; margin-right: 1.5mm; }
+
+ 
+ 
 /* 3.99.231: the TRX ID box: the label, the PDF417 under it (like the other boxes) */
-.soa-info .dsr-note { display: block; } .soa-info .dsr-note .dsr-tbar { justify-items: start; margin-top: 1.2mm; } .soa-info .dsr-note .dsr-tbar img { height: 7.5mm; }
-.so-ok .dsr-cash { justify-content: center; margin: 0 0 5mm; }
+  
+
 .sign-off .eo-stamp:not(.vst) { min-height: 11mm; align-content: start; }
-.so-ok .eo-stamp.vst { padding: 1.8mm 3.2mm 1.6mm; } .so-ok .eo-stamp.vst i { font-size: 5.8pt; letter-spacing: .03em; } .so-ok .eo-stamp.vst small { font-size: 6.2pt; }
+  
 /* 3.99.232: the sales report sign-off: more room to sign; the signature of the store's employee on their line;
    the Director's approval with its TRX ID and PDF417 under the stamp */
-.so-sign { height: 22mm; display: flex; align-items: flex-end; justify-content: center; }
-.so-sign img { max-height: 18mm; max-width: 80%; object-fit: contain; margin-bottom: .5mm; }
-.so-ok .dsr-cash { margin: 0 0 2mm; }
-.sign-off .so-appr { margin: 2.5mm auto 0; display: grid; justify-items: center; gap: .6mm; }
-.sign-off .so-appr img { height: 6.5mm; width: auto; max-width: 52mm; image-rendering: pixelated; }
-.sign-off .so-appr span { font: 700 5.6pt/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; color: #42506b; }
-.sign-off .so-appr span b { display: inline; font: inherit; color: #1d4fb0; white-space: nowrap; }
-.sign-off .so-appr { height: 12mm; box-sizing: border-box; align-content: start; } .so-appr-space { height: 14.5mm; }
+
+ 
 /* 3.99.233: order delivery by assigned employees */
 .trk-asg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin: 0 0 8px; border-radius: 10px; background: var(--soft, #eef3fd); font-size: 13px; }
 .trk-asg b { letter-spacing: .08em; font-size: 11.5px; color: var(--nv, #1d4fb0); }
@@ -5181,9 +5127,9 @@ body.os-info-open > .band-back { display: none !important; }
 .inv-dir .eo-stamp em, .inv-dir .eo-stamp i { color: var(--ink); }
 /* 3.99.236: the sales report sign-off: the cash left stamp higher up; the TRX ID lower under the Director's stamp;
    a signature on the line at a normal size (all papers) */
-.so-ok .dsr-cash { margin: 0 0 9mm; }
-.sign-off .so-appr { margin-top: 5mm; height: 12mm; } .so-appr-space { height: 17mm; }
-.so-sign img { max-height: 11mm; max-width: 55%; }
+
+ 
+
 .psig .esig { height: 11mm; max-width: 60%; } .ol-auth.has-sig .esig { height: 11mm; }
 .vp-sig img { max-height: 13mm; max-width: 60%; }
 /* 3.99.237: ONE WORDING STYLE ON EVERY PAPER (sizes at A4): title · box heads · labels · values · table heads · cells */
@@ -5193,7 +5139,7 @@ body.os-info-open > .band-back { display: none !important; }
 .page .pv, .page .soa-info b { font-size: 11.5px; font-weight: 600; }
 .page table th, .page .soa-t th { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .page table td, .page .soa-t td { font-size: 10.5px; }
-.page .so-issued small { font-size: 8px; letter-spacing: .12em; }
+
 /* 3.99.239: the paper's PDF417 at the bottom right (its number beside it); the TRX ID at the bottom left; the page no in the middle */
 .page > .pg-code { position: absolute; right: 14mm; bottom: 2.4mm; display: flex; align-items: center; gap: 2mm; }
 .page > .pg-code img { height: 6mm; width: auto; max-width: 48mm; image-rendering: pixelated; display: block; }
@@ -5204,7 +5150,7 @@ body.os-info-open > .band-back { display: none !important; }
 .idc-miniseal .eos .eos-printed { display: block; } .idc-miniseal .eos .eos-printed > span:not(.eos-trx) { display: none; }
 /* 3.99.240: the ID card: the company stamp in clean blue ink (front and back); the Director's name, position and EOID as
    blue words; the holder's signature smaller; the barcode without a white box */
-.idc-seal, .idc-sign .idc-stamp { filter: brightness(0) saturate(100%) invert(22%) sepia(83%) saturate(2400%) hue-rotate(218deg) brightness(92%); mix-blend-mode: multiply; opacity: .78; }
+
 .idc-bar img { background: transparent !important; mix-blend-mode: multiply; }
 .idc-hsig img { max-width: 20mm; max-height: 3.6mm; }
 .idc-sign .eo-stamp { display: grid; width: max-content; margin: 0 auto; gap: .2mm; }
@@ -5215,15 +5161,9 @@ body.os-info-open > .band-back { display: none !important; }
 .eo-stamp .st-vf { display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; border-radius: 50%; background: var(--ink); color: #fff; }
 .eo-stamp .st-vf svg { width: .7em; height: .7em; stroke-width: 3.2; }
 /* 3.99.241: the card's company stamp in the portal colours, placed clear of the name, the QR code and the text */
-.idc-rs { display: block; filter: none !important; mix-blend-mode: normal !important; opacity: .92 !important; }
-.idc-rs svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.idc-rs .idc-rs-logo { position: absolute; left: 50%; top: 50%; width: 36%; height: 36%; transform: translate(-50%, -50%); object-fit: contain; }
-.idc-photo .idc-seal.idc-rs { right: .8mm; bottom: .8mm; width: 9.4mm; height: 9.4mm; transform: rotate(-12deg); }
-.idc-sign .idc-stamp.idc-rs { left: .2mm; top: .6mm; width: 11.4mm; height: 11.4mm; transform: rotate(-10deg); }
+
 /* 3.99.243: the card stamps: front on the photo's corner (over the photo and the frame); back centred under the QR code */
-.idc-photo .idc-seal.idc-rs { right: -6.2mm; bottom: -2.9mm; width: 9.6mm; height: 9.6mm; z-index: 3; }
-.idc-sign .idc-stamp.idc-rs { left: 5.3mm; top: .4mm; }
-.idc-rs img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+
 /* 3.99.244: the paper's number under its PDF417 (bottom right of every paper) */
 .page > .pg-code { flex-direction: column-reverse; align-items: center; gap: .7mm; bottom: 1.6mm; }
 .page > .pg-code img { height: 5.6mm; }
@@ -5231,34 +5171,27 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.245: the ID card back: no stamp; the Director's blue words centred under the line (no line above the EOID) */
 .idc-sign { padding-left: 0 !important; }
 .idc-sign .eo-stamp i { display: block; width: auto; margin: 0; border: 0; }
-.idc-photo .idc-seal.idc-rs { right: -5.5mm; bottom: -5.2mm; } /* 3.99.246: the stamp centred on the frame edge */
+ /* 3.99.246: the stamp centred on the frame edge */
 /* 3.99.247: the ID card front: no stamp; a small round hologram inside the photo, bottom right */
-.idc-photo .idc-holo { position: absolute; right: 1.2mm; bottom: 1.2mm; width: 6.4mm; height: 6.4mm; border-radius: 50%; z-index: 3;
-  background: conic-gradient(from 30deg, #ff8fd8, #ffd36b, #9dffb0, #7fd8ff, #b59bff, #ff8fd8); box-shadow: 0 0 0 .25mm #fff, 0 0 0 .45mm rgba(29, 79, 176, .55), 0 .3mm .8mm rgba(0, 0, 0, .25);
-  display: grid; place-items: center; overflow: hidden; opacity: .92; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.idc-photo .idc-holo::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(255, 255, 255, .5) 0 .18mm, transparent .18mm .45mm); mix-blend-mode: overlay; }
-.idc-photo .idc-holo::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .75) 50%, transparent 60%); animation: idcHolo 3.2s linear infinite; }
-.idc-photo .idc-holo .idc-holo-logo { position: relative; z-index: 1; width: 62%; height: 62%; object-fit: contain; border-radius: 50%; background: rgba(255, 255, 255, .7); }
+
 @keyframes idcHolo { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
-@media print { .idc-photo .idc-holo::after { animation: none; } }
+
 /* 3.99.248: the photo hologram is the round EMON OVERRUNS logo stamp on a rainbow hologram */
-.idc-photo .idc-holo { width: 8mm; height: 8mm; right: 1mm; bottom: 1mm; }
-.idc-photo .idc-holo .idc-holo-st { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; opacity: .9; }
-.idc-photo .idc-holo { width: 4.2mm; height: 4.2mm; right: 1mm; bottom: 1mm; box-shadow: 0 0 0 .18mm #fff, 0 0 0 .32mm rgba(29, 79, 176, .55); } /* 3.99.249: a small hologram */
+
+ /* 3.99.249: a small hologram */
 /* 3.99.249: the back: room between the Director's EOID and the note below */
 .idc-sigpic { height: 7mm; } .idc-sigpic img { max-height: 6.8mm; }
 .idc-sign { top: 44.8mm; } /* 3.99.249: higher, clear of the note */
 .idc-sign i { width: 30mm !important; } /* the line about as wide as the name */
-.dir-crown { display: inline-flex; vertical-align: -.12em; margin-left: .35em; color: #e2b33c; } .dir-crown svg { width: 1.05em; height: 1.05em; }
+ 
 /* 3.99.252: the Director's title: heavy gold animation (a fast shine and a soft glow); everyone else: silver, a slow light shine */
-.dir-gold { background-image: linear-gradient(100deg, #7a5200 0%, #c8920f 15%, #fff6c8 30%, #ffd84a 40%, #b07d00 55%, #fff2b0 70%, #e2b33c 85%, #8a6100 100%);
-  background-size: 300% 100%; animation: dirGold 1.6s linear infinite, dirGlow 2.4s ease-in-out infinite; }
+
 @keyframes dirGlow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(242, 183, 5, 0)); } 50% { filter: drop-shadow(0 0 5px rgba(242, 183, 5, .65)); } }
-.dir-crown { animation: dirCrown 2.4s ease-in-out infinite; transform-origin: 50% 80%; }
+
 @keyframes dirCrown { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-8deg) scale(1.12); } }
 .staff-silver { display: inline-block; font-weight: 900; letter-spacing: .08em; background: linear-gradient(100deg, #6b7280 0%, #9aa3b2 30%, #f3f5f9 45%, #a8b0bd 60%, #6b7280 100%);
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: dirGold 6s linear infinite; }
-@media print { .staff-silver { animation: none; color: #4b5563; -webkit-text-fill-color: #4b5563; background: none; } .dir-crown, .dir-gold { animation: none !important; filter: none !important; } }
+@media print { .staff-silver { animation: none; color: #4b5563; -webkit-text-fill-color: #4b5563; background: none; }  }
 /* 3.99.253: 3 bronze (a slower shine); plain (no animation) */
 .staff-bronze { display: inline-block; font-weight: 900; letter-spacing: .08em; background: linear-gradient(100deg, #7a4a1e 0%, #b0723a 30%, #f1c79a 45%, #b87b45 60%, #7a4a1e 100%);
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: dirGold 9s linear infinite; }
@@ -5285,19 +5218,15 @@ body.os-info-open > .band-back { display: none !important; }
 .tb-gold { animation: vipGold 3s ease-in-out infinite; } .tb-gold::after { animation: rkShine 3.2s ease-in-out infinite; } .tb-gold .ic { animation: vipCrown 3s ease-in-out infinite; }
 .tb-silver::after { animation: rkShine 4s ease-in-out infinite; } .tb-bronze::after { animation: rkShine 5s ease-in-out infinite; }
 /* 3.99.258: the photo hologram: no white ring, see-through rainbow, the logo lines on top */
-.idc-photo .idc-holo { box-shadow: none !important; opacity: 1; background: conic-gradient(from 30deg, rgba(255, 143, 216, .45), rgba(255, 211, 107, .45), rgba(157, 255, 176, .45), rgba(127, 216, 255, .45), rgba(181, 155, 255, .45), rgba(255, 143, 216, .45)); }
-.idc-photo .idc-holo::before { background: repeating-radial-gradient(circle, rgba(255, 255, 255, .25) 0 .18mm, transparent .18mm .45mm); }
-.idc-photo .idc-holo .idc-holo-st { mix-blend-mode: normal; opacity: .95; }
+
 /* 3.99.259: every box stamp (VERIFIED, PENDING, CASH SHORT) as wide as the signing line, straight */
-.so-ok .dsr-cash { display: block; margin: 0 0 3mm; }
-.so-ok .dsr-cash .eo-stamp.vst, .dsr-cash .eo-stamp.vst { display: grid; width: 100%; box-sizing: border-box; transform: none; justify-items: center; white-space: normal; }
+
+ .dsr-cash .eo-stamp.vst { display: grid; width: 100%; box-sizing: border-box; transform: none; justify-items: center; white-space: normal; }
 /* 3.99.260: the photo hologram moves: the rainbow turns slowly and a light passes over it (medium speed) */
-.idc-photo .idc-holo { animation: idcHoloHue 4s linear infinite; }
-.idc-photo .idc-holo::after { inset: -60%; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .85) 50%, transparent 62%); animation: idcHolo 3s ease-in-out infinite; }
-.idc-photo .idc-holo .idc-holo-st { animation: idcHoloTilt 3s ease-in-out infinite; }
+
 @keyframes idcHoloHue { from { filter: hue-rotate(0deg) saturate(1.3); } to { filter: hue-rotate(360deg) saturate(1.3); } }
 @keyframes idcHoloTilt { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.04); opacity: 1; } }
-@media print { .idc-photo .idc-holo, .idc-photo .idc-holo .idc-holo-st { animation: none; filter: none; } }
+
 /* 3.99.261: OPEN and its countdown: 2 chips side by side, nothing cut */
 .os-chips .os-live, .os-chips .os-next { white-space: nowrap; flex: none; }
 .os-chips .os-next { display: inline-flex; align-items: center; gap: 6px; }
@@ -5323,19 +5252,18 @@ body.os-info-open > .band-back { display: none !important; }
 .welcome .tbadge { font-size: 11px; padding: 2px 8px; } .welcome .tbadge .ic { width: 13px; height: 13px; }
 .welcome .hero-tag { color: inherit !important; }
 /* 3.99.266: the credit limit box a little lower, clear of the tags (iPad and phone) */
-#main .cust-hero .ch-sub:has(.cl-hi) { margin-top: 10px; }
+
 /* 3.99.269: EMON OVERRUNS E-PORTAL in one colour; the Download Log button */
 .welcome .hero-tag, .home-hero .welcome .hero-tag { color: var(--ink-soft) !important; -webkit-text-fill-color: currentColor; }
 .log-row { justify-content: flex-end; margin: 0 0 8px; }
 /* 3.99.271: the photo hologram further left and lower, more see-through; the back name block clear of the note */
-.idc-photo .idc-holo { right: 3.2mm; bottom: .4mm; opacity: .7; }
-.idc-photo .idc-holo .idc-holo-st { opacity: .75; }
+
 .idc-sign { top: 43.4mm !important; }
 /* 3.99.272: the card front: name and position a little higher, clear space under the photo */
 .idc-name { top: 48.6mm; } .idc-pos { top: 55.2mm; }
-.idc-photo .idc-holo { right: 1.2mm; bottom: 1mm; } /* 3.99.273: in the photo corner where marked */
+ /* 3.99.273: in the photo corner where marked */
 /* 3.99.274: the hologram right in the photo corner; the position badge just under the name */
-.idc-photo .idc-holo { right: .3mm; bottom: .2mm; }
+
 .idc-pos { top: 53.8mm; }
 /* 3.99.276: card back: the signature below the QR text (smaller), clear of VALID UNTIL; card front: the photo fills its frame */
 .idc-sign { top: 47.2mm !important; }
@@ -5380,7 +5308,7 @@ body.os-info-open > .band-back { display: none !important; }
 .cp-sys .cp-who b { white-space: nowrap; font-size: 11.5px; letter-spacing: -.01em; overflow: visible; text-overflow: clip; }
 .cp-sys .cp-who { overflow: visible; min-width: 0; } .cp-sys .cp-who .vbadge { margin-left: 3px; }
 .cv-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .cv-acts .btn { margin: 0; }
-.cv-done { font-size: 12px; font-weight: 700; color: var(--ok, #17794a); align-self: center; }
+
 /* 3.99.293: EVA AI in the Messenger */
 .cp-eva .eva-av, .cv-head .eva-av { display: grid; place-items: center; background: linear-gradient(135deg, #1d4fb0, #5b3fd1); color: #fff; border-radius: 50%; }
 .cp-eva .eva-av svg, .cv-head .eva-av svg { width: 60%; height: 60%; }
@@ -5454,30 +5382,16 @@ body.os-info-open > .band-back { display: none !important; }
 .soa-info .dsr-resp b i { font-style: normal; font-weight: 600; color: #5b6b8c; }
 .soa-info .w3 { grid-column: 1 / -1; }
 .dsr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; align-items: end; margin-top: 7mm; break-inside: avoid; }
-.dsr-sign .ds-left { display: grid; gap: 3mm; justify-items: start; align-content: end; }
-.dsr-sign .ds-left .dsr-cash { margin: 0; width: 100%; }
-.dsr-sign .ds-right { display: grid; justify-items: center; gap: 1.2mm; text-align: center; }
-.dsr-sign .ds-right > small { justify-self: stretch; text-align: left; font: 700 7px/1 Arial, sans-serif; letter-spacing: .12em; color: #6b7a99; }
-.dsr-sign .ds-line { justify-self: stretch; height: 13mm; border-bottom: 1px solid #1d2b4a; }
-.dsr-sign .ds-bar { display: grid; justify-items: center; gap: .8mm; margin-top: 1.5mm; }
-.dsr-sign .ds-bar img { height: 8mm; width: 50mm; object-fit: fill; image-rendering: pixelated; }
-.dsr-sign .ds-bar span { font: 700 6.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; color: #42506b; }
-.dsr-sign .ds-left .ds-bar { justify-items: start; }
+
 /* 3.99.301: the Daily Sales Report barcodes at the bottom of the page */
 .page.dsr-page { padding-bottom: 20mm; }
-.page.dsr-page > .ds-foot-l, .page.dsr-page > .ds-foot-r { position: absolute; bottom: 5mm; margin: 0; display: grid; gap: .8mm; }
-.page.dsr-page > .ds-foot-l { left: 14mm; justify-items: start; }
-.page.dsr-page > .ds-foot-r { right: 14mm; justify-items: center; width: 82mm; }
-.page.dsr-page > .ds-foot-l img, .page.dsr-page > .ds-foot-r img { height: 9mm; width: 52mm; object-fit: fill; image-rendering: pixelated; }
-.page.dsr-page > .ds-foot-l span, .page.dsr-page > .ds-foot-r span { font: 700 6.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; color: #42506b; }
+
 /* 3.99.302: the activities in the system style; the issuer's EOID */
 .dsr-acts .soa-t td { font: 600 8.6px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .02em; text-transform: uppercase; color: #22304d; }
 .dsr-acts .soa-t td:first-child { white-space: nowrap; }
-.soa-info .dsr-eoid { font-style: normal; font-weight: 600; color: #5b6b8c; }
+
 /* 3.99.303: the report no barcode in the head of the Daily Sales Report */
-.ph-mid .ds-head-bar { display: grid; justify-items: center; gap: .6mm; margin-top: 2.2mm; }
-.ph-mid .ds-head-bar img { height: 7mm; width: 44mm; object-fit: fill; image-rendering: pixelated; }
-.ph-mid .ds-head-bar span { font: 700 6px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .1em; color: #42506b; }
+
 .soa-info .dsr-resp b i { white-space: nowrap; } .soa-info .dsr-resp b { overflow-wrap: normal; }
 /* 3.99.307: small medals under the customer's photo; the medal rows fit a phone */
 .ch-medals { margin: 6px 0 2px; display: flex; justify-content: center; }
@@ -5495,16 +5409,11 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.308: the store logo in the head of the shop papers */
 .ph2 .store-logo.ph-store { width: 21mm; height: 21mm; flex: none; }
 /* 3.99.309: the store on the right of the shop papers' head */
-.ph2.ph-shop2 { gap: 3mm; }
-.ph2.ph-shop2 .ph-left { flex: 1 1 auto; min-width: 0; }
-.ph2.ph-shop2 .ph-co { font-size: 15px; } .ph2.ph-shop2 .ph-addr { font-size: 7.5px; }
-.ph2.ph-shop2 .ph-right { flex: none; }
-.ph2 .ph-store-r { flex: none; display: grid; justify-items: center; gap: .4mm; width: 22mm; text-align: center; }
-.ph2 .ph-store-r .store-logo.ph-store { width: 15mm; height: 15mm; }
-.ph2 .ph-store-r b { font: 800 8px/1 Arial, sans-serif; letter-spacing: .06em; color: #1d4fb0; margin-top: .6mm; }
-.ph2 .ph-store-r small { font: 700 6px/1 Arial, sans-serif; letter-spacing: .06em; color: #8a6400; white-space: nowrap; }
-.ph2.ph-shop2 .ph-title { font-size: 14px !important; white-space: nowrap; letter-spacing: .04em; } .ph2.ph-shop2 .ph-mid { flex: none; }
-.ph2 .ph-store-r { width: auto; align-self: center; } /* 3.99.310: same place and size as the company logo */
+
+ 
+
+ 
+ /* 3.99.310: same place and size as the company logo */
 /* 3.99.311: the store logo on the left of the shop papers' head */
 .ph2.ph-shop3 .store-logo.ph-store { width: 16mm; height: 16mm; flex: none; }
 .ph2.ph-shop3 .ph-title { font-size: 14px !important; white-space: nowrap; letter-spacing: .04em; }
@@ -5548,8 +5457,8 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 #main .cust-hero > .ch-band-tag .md-mini .mm > :first-child { width: 19px !important; height: 19px !important; min-width: 19px; }
 #main .cust-hero > .ch-band-tag .md-mini .mm b { color: #fff; font-size: 11px !important; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
 #main .cust-hero .ch-sub:empty { display: none; }
-#main .cust-hero .ch-pic { align-self: start; align-content: start; } #main .cust-hero .ch-pic-tools { margin-bottom: 0 !important; } #main .cust-hero .ch-tags { margin-top: 2px !important; } /* 3.99.318: NOT VERIFIED right under Add Photo */
-#main .cust-hero .ch-pic-tools { height: auto !important; min-height: 0 !important; } #main .cust-hero .ch-pic-tools .linkbtn { min-height: 0 !important; height: auto !important; padding: 3px 4px !important; line-height: 1.2; }
+#main .cust-hero .ch-pic { align-self: start; align-content: start; }  #main .cust-hero .ch-tags { margin-top: 2px !important; } /* 3.99.318: NOT VERIFIED right under Add Photo */
+ 
 /* 3.99.321: CLOSED ACCOUNT in the red band, on the right */
 #main .cust-hero > .ch-band-closed { position: absolute; right: 16px; top: 14px; z-index: 3; display: grid; justify-items: end; gap: 2px; text-align: right; color: #fff; max-width: 62%; }
 #main .cust-hero > .ch-band-closed b { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
@@ -5604,9 +5513,9 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .off-staff .off-none { margin-top: 8px; font-size: 13px; }
 .st-role { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; font-size: 9.5px; letter-spacing: .06em; background: #eef2f7; color: #5b6b8c; vertical-align: middle; }
 .st-role.auth { background: #fff3cd; color: #8a6400; }
-.cv-head { position: relative; } .cv-head .cv-allread { margin-left: auto; height: 28px; min-height: 0; padding: 0 10px; font-size: 12px; }
-.cv-note .cv-read { background: #fff; border: 1px solid #d6dfef; }
-.cv-head .cv-allread { white-space: nowrap; font-size: 11.5px; padding: 0 9px; flex: none; } .cv-head > div { min-width: 0; }
+.cv-head { position: relative; } 
+
+ .cv-head > div { min-width: 0; }
 #main .cust-hero .ch-qr .key { word-break: normal !important; overflow-wrap: normal !important; white-space: normal !important; text-align: center; } /* 3.99.329: breaks only between the words (PR***S R. / 105P37), never inside one */
 /* 3.99.331: Allow notifications bar */
 .al-bar { display: flex; align-items: center; gap: 8px; margin: 8px; padding: 8px 10px; border-radius: 12px; background: #fff7e0; border: 1px solid #f2d27a; color: #6b4e00; font-size: 12.5px; }
@@ -5770,8 +5679,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .off-slot { min-width:0; padding:12px; border:1px solid #d9e1ef; border-radius:12px; }
 .off-slot .off-h { flex-wrap:wrap; }
 .dsr-sign { align-items:start; margin-top:3mm; }
-.dsr-sign .ds-left { align-content:start; }
-.dsr-sign .ds-left .dsr-cash { width:fit-content; max-width:100%; }
+
 .dsr-resp b i { display:block; font-style:normal; }
 .eo-stamp.st-boss { --ink:#b74c55; max-width:100%; text-align:center; }
 .page.bare > .pg-trx { z-index:2; }
@@ -5789,7 +5697,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 @media screen {
   .pv-desk > .page:not(.a4l):not(.landscape):not(.a5l) { min-height:296mm; }
 }
-.modal.pdf-ready { z-index:6400; }
 
 .tbadge:not(.assigned-profile-badge),
 .tbadge:not(.assigned-profile-badge)::after,
@@ -5803,7 +5710,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 
 .own-id-page { min-width: 0; }
 .own-id-page canvas { display: block; width: 100%; max-width: 720px; height: auto; margin: 0 auto 12px; }
-.own-id-page .btnrow, .pdf-ready .wfoot { flex-wrap: wrap; }
+.own-id-page .btnrow { flex-wrap: wrap; }
 
 /* Daily sales report: keep the receipt stamp in the original lower-left sign-off area. */
 .page.dsr-page { padding-bottom: 10mm; }
@@ -5811,26 +5718,10 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .page.dsr-page .dsr-cash .vst { min-width: 44mm; padding: 2mm 4mm; }
 .page.dsr-page .dsr-cash .vst em { display: block; font-style: normal; }
 .page.dsr-page .dsr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 2mm; }
-.page.dsr-page .dsr-sign .ds-left { min-width: 0; justify-items: start; }
-.page.dsr-page .dsr-sign .ds-right { width: auto; min-width: 0; gap: .6mm; }
-.page.dsr-page .dsr-sign .ds-line { height: 7mm; }
-.page.dsr-page .ph-left .ds-head-bar { justify-items: start; margin-top: 1mm; }
-.page.dsr-page .ph-left .ds-head-bar img { width: 36mm; height: 5mm; }
 
 /* DSR keeps its top PDF417 and repeats it below the EMON HASAN stamp.
    The lower block is: sales record number, barcode, then the single TRX ID. */
-.page.dsr-page .dsr-sign .ds-verify {
-  width: 100%; margin-top: 1.2mm; display: grid; justify-items: center;
-  gap: .55mm; white-space: nowrap;
-}
-.page.dsr-page .dsr-sign .ds-verify img { width: 42mm; height: 5mm; object-fit: fill; image-rendering: pixelated; }
-.page.dsr-page .dsr-sign .ds-verify span {
-  min-width: 0; font: 700 5.2px/1 ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0; color: #42506b; white-space: nowrap;
-}
-.page.dsr-page .dsr-sign .ds-verify .ds-serial {
-  color: #1d4fb0; font-size: 5.6px; letter-spacing: .04em;
-}
+
 .page.dsr-page .dsr-ack {
   justify-self: stretch; text-align: left; padding: 1.5mm 2mm; border-left: .7mm solid #d4a017;
   background: #f8f9fc; color: #33415e;
@@ -5854,7 +5745,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .page.dsr-page .soa-t th { padding-block: .45mm; }
 .page.dsr-page .dsr-acts .soa-t td { line-height: 1.2; }
 .page.dsr-page .dsr-sign { margin-top: 1.5mm; }
-.page.dsr-page .dsr-sign .ds-line { height: 5mm; }
+
 .page.dsr-page .dsr-ack { padding: 1mm 1.5mm; }
 .page.dsr-page .dsr-ack > b { margin-bottom: .4mm; }
 
@@ -5907,23 +5798,11 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 @keyframes smoothMenuIn { from { opacity: 0; transform: translateY(-5px) scale(.985); } to { opacity: 1; transform: none; } }
 
 /* 3.99.370: the latest completed week's #1 sits visibly at the top-centre of the profile photo. */
-.weekly-rank-watermark {
-  position: absolute; z-index: 3; left: 50%; top: 4px; width: calc(100% - 8px); box-sizing: border-box;
-  transform: translateX(-50%); pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 3px;
-  color: #543900; border: 1px solid rgba(255, 227, 122, .9); background: rgba(248, 198, 48, .92);
-  border-radius: 999px; padding: 3px 4px; font-weight: 900; line-height: 1; text-transform: uppercase;
-  box-shadow: 0 2px 5px rgba(34, 28, 10, .24);
-}
-.weekly-rank-watermark small { font-size: 5.5px; font-weight: 900; letter-spacing: .04em; white-space: nowrap; color: inherit; }
-.weekly-rank-watermark b { font-size: 9px; color: #342300; white-space: nowrap; }
+
 .ch-photo { position: relative; }
 .vip-customer-name { color: #8a6200 !important; animation: vipNameSoft 4.8s ease-in-out infinite; }
 @keyframes vipNameSoft { 0%, 100% { text-shadow: none; opacity: 1; } 50% { text-shadow: 0 0 8px rgba(216,158,28,.28); opacity: .9; } }
-@media (max-width: 760px) {
-  .weekly-rank-watermark { top: 3px; width: calc(100% - 6px); gap: 2px; padding: 2.5px 3px; }
-  .weekly-rank-watermark small { font-size: 4.7px; letter-spacing: 0; }
-  .weekly-rank-watermark b { font-size: 8px; }
-}
+
 @media (prefers-reduced-motion: reduce) { .vip-customer-name { animation: none !important; } }
 
 /* 3.99.374: the close of the Daily Sales Report and the Outlet Statement: one clean block, its own rules (the older
@@ -6042,18 +5921,12 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .pf-mmedal .ic { width: 15px; height: 15px; margin-left: 3px; }
 .pf-mmedal.md1 .ic { stroke: #5a3d00; fill: rgba(255,255,255,.45); } .pf-mmedal.md2 .ic { stroke: #37465f; } .pf-mmedal.md3 .ic { stroke: #5a2f0d; }
 /* 3.99.390: the ID card steps on the employee's ID Card tab, the collection record paper, the note in My Profile */
-.idf-steps { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; padding: 0; counter-reset: s; }
-.idf-steps li { position: relative; display: grid; justify-items: center; gap: 3px; text-align: center; padding: 8px 4px; border-radius: 12px; background: #f3f6fb; color: #7a879f; min-width: 0; }
-.idf-steps li b { font-size: 10.5px; letter-spacing: .04em; line-height: 1.2; }
-.idf-steps li small { font-size: 10px; color: #5b6b8c; overflow-wrap: anywhere; }
-.idf-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #dfe6f1; color: #5b6b8c; font-weight: 800; font-size: 12px; }
-.idf-dot .ic { width: 15px; height: 15px; }
-.idf-steps li.done { background: #e9f6ef; color: #17794a; } .idf-steps li.done .idf-dot { background: #17794a; color: #fff; }
-.idf-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: inset 0 0 0 1.5px #e2b33c; } .idf-steps li.now .idf-dot { background: #e2b33c; color: #3d2a00; }
-.idf-steps li.done.now { background: #e9f6ef; color: #17794a; box-shadow: inset 0 0 0 1.5px #17794a; }
-@media (max-width: 760px) { .idf-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.idf-old, .idf-mine { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; background: #fff6dc; color: #6b4b00; border: 1px solid #f0d58a; }
-.idf-old b, .idf-mine b { display: block; font-size: 13px; } .idf-old small, .idf-mine small { display: block; font-size: 12px; color: #7a6a3a; }
+
+ 
+ 
+
+ .idf-mine { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; background: #fff6dc; color: #6b4b00; border: 1px solid #f0d58a; }
+ .idf-mine b { display: block; font-size: 13px; }  .idf-mine small { display: block; font-size: 12px; color: #7a6a3a; }
 .idf-mine.go { background: #e9f6ef; color: #145c39; border-color: #9fd6b8; }
 .idf-need { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .idf-need li { display: flex; align-items: center; gap: 6px; } .idf-need li.ok { color: #17794a; } .idf-need li.no { color: #b42318; } .idf-need .ic { width: 15px; height: 15px; }
@@ -6070,13 +5943,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .idcol-sign .sl { border-bottom: .3mm solid #1d4fb0; height: 14mm; margin-bottom: 1.5mm; }
 .page .idcol-sign b { display: block; font-size: 9pt; color: #1d4fb0; } .page .idcol-sign small { font-size: 7.5pt; font-weight: 800; letter-spacing: .08em; color: #5b6b8c; }
 /* 3.99.391: the mini ID card picture on the employee profile; the fee choice */
-.em-card-mini-box:empty { display: none; }
-.em-card-mini-box { margin: 10px 0 4px; }
-.em-card-mini { display: inline-grid; gap: 6px; justify-items: start; padding: 8px; border: 1px solid #d9e1ef; border-radius: 14px; background: #fff; cursor: pointer; max-width: 100%; }
-.em-card-mini img { display: block; width: 300px; max-width: 100%; height: auto; border-radius: 8px; }
-.em-card-mini:hover { box-shadow: 0 4px 14px rgba(29, 79, 176, .12); }
-.idf-fee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.idf-fee button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+
 /* 3.99.392: the ID card collection paper: EMPLOYEE IDENTIFICATION CARD, then COLLECTION · PHYSICAL CARD under it */
 .page .ph-mid .ph-sub { margin-top: 1.6mm; font: 800 8pt/1.2 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #8a6a10; text-align: center; }
 /* 3.99.393: frozen access banner; signatures on the collection paper */
@@ -6094,33 +5961,23 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .idcol-terms ol { font-size: 7.4pt; line-height: 1.4; }
 .page .idcol-sign { margin-top: 8mm; }
 /* 3.99.394: the temporary PIN on the release paper; the PIN success window */
-.page .idcol-pin { display: grid; justify-items: center; gap: .6mm; margin-top: 3mm; padding: 2mm 3mm; border: .4mm dashed #c0262d; border-radius: 2mm; }
-.page .idcol-pin small { font-size: 6pt !important; color: #c0262d !important; } .page .idcol-pin b { font-size: 16pt; letter-spacing: .3em; color: #c0262d; }
+
+ 
 .pin-ok { display: grid; justify-items: center; gap: 10px; text-align: center; }
 .pin-ok > .ic { width: 44px; height: 44px; padding: 8px; border-radius: 50%; background: #e7f6ee; color: #17794a; stroke: #17794a; }
 .pin-ok b { font-size: 16px; color: #17794a; } .pin-ok small { color: #5b6b8c; }
 .pin-ok-t { border-collapse: collapse; font-size: 13px; } .pin-ok-t th { text-align: left; padding: 4px 12px 4px 0; color: #5b6b8c; font-size: 11px; letter-spacing: .06em; } .pin-ok-t td { padding: 4px 0; font-weight: 800; color: #1d4fb0; overflow-wrap: anywhere; }
 /* 3.99.395: the temporary PIN label on one line */
-.page .idcol-pin small { white-space: nowrap; }
-.page .idcol-pin { min-width: 34mm; }
+
 /* 3.99.398: the company band on every document page: the app blue, gold edge lines and gold diagonal strokes
    at the ends (like the ID lanyard); a band at the top edge and a thinner one at the bottom edge, outside the content */
-.page > .pg-band { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; overflow: hidden;
-  background: #1d4fb0; /* the app's own blue (top bar), no dark shading */
-  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page > .pg-band.top { top: 0; height: 6mm; border-bottom: .7mm solid #f2b705; }
-.page > .pg-band.bottom { bottom: 0; height: 2.6mm; border-top: .6mm solid #f2b705; }
-.page > .pg-band::before, .page > .pg-band::after { content: ""; position: absolute; top: -2mm; bottom: -2mm; width: 26mm;
-  background: linear-gradient(115deg, transparent 0 47%, #f2b705 47% 49.5%, transparent 49.5% 100%); }
-.page > .pg-band::before { left: 0; } .page > .pg-band::after { right: 0; transform: scaleX(-1); }
-.page > .pg-band.bottom::before, .page > .pg-band.bottom::after { width: 14mm; }
+
+ 
+
 /* 3.99.399: the band thin: gold lines on both edges, only a little blue inside */
-.page > .pg-band.top { height: 1.6mm; border-top: .6mm solid #f2b705; border-bottom: .6mm solid #f2b705; }
-.page > .pg-band.bottom { height: 1.2mm; border-top: .5mm solid #f2b705; border-bottom: .5mm solid #f2b705; }
-.page > .pg-band::before, .page > .pg-band::after { width: 10mm; top: -1mm; bottom: -1mm; }
-.page > .pg-band.bottom::before, .page > .pg-band.bottom::after { width: 8mm; }
+
 /* 3.99.399: no diagonal strokes: only the straight gold lines and the thin blue between */
-.page > .pg-band::before, .page > .pg-band::after { content: none; display: none; }
+
 /* 3.99.400: the collection paper details as a real table: 4 columns lined up, grid lines, labels on a light blue ground */
 .page .idcol-t { width: 100%; border-collapse: collapse; table-layout: fixed; border: .25mm solid #b9c7e2; }
 .page .idcol-t tbody { display: table-row-group !important; }
@@ -6159,7 +6016,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .ovp-sign .sl { border-bottom: .3mm solid #1d4fb0; height: 8mm; margin-bottom: 1mm; } .page .ovp-sign small { font-size: 7pt; font-weight: 800; letter-spacing: .06em; color: #3d4f75; }
 .page .ovp-note { font-size: 7.4pt; color: #3d4f75; text-align: center; letter-spacing: .04em; }
 /* 3.99.409: no band at the top and the bottom of the documents */
-.page > .pg-band { display: none !important; }
+
 /* 3.99.410: PHONE RULES (checked page by page at 390 px): buttons at least 36-40 px tall to tap, no text under 11 px.
    Phones only; the PC screens and the printed papers are not changed. */
 @media (max-width: 760px) {
@@ -6523,7 +6380,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 #main .cust-hero .idbox { background: rgba(255, 255, 255, .12) !important; background-image: none !important; border-color: rgba(255, 255, 255, .22) !important; border-left-color: #f2b705 !important; box-shadow: none !important; }
 #main .cust-hero .idbox small { color: #cfdcfa !important; } #main .cust-hero .idbox b, #main .cust-hero .idbox a { color: #fff !important; }
 #main .cust-hero .idbox .linkbtn, #main .cust-hero .idbox svg { color: #ffe08a !important; }
-#main .cust-hero .ch-qrid .key, #main .cust-hero .ch-qrid .linkbtn, #main .cust-hero .ch-pic-tools .linkbtn { color: #fff !important; }
+#main .cust-hero .ch-qrid .key, #main .cust-hero .ch-qrid .linkbtn { color: #fff !important; }
 #main .cust-hero .ch-qrid small { color: #cfdcfa !important; }
 #main .cust-hero .muted, #main .cust-hero small { color: #cfdcfa; }
 #main .cust-hero a:not(.btn):not(.pill) { color: #fff; }
@@ -6571,8 +6428,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 @media (max-width: 600px) { .pin-box { grid-template-columns: auto minmax(0, 1fr); } .pin-box .pin-act { grid-column: 1 / -1; } }
 .pphoto.pqr .key { max-width: none; font-size: 9px; white-space: nowrap; letter-spacing: .04em; }
 /* 3.99.453: Customer Details: the Account Summary in 3 columns */
-.page .pgrid2.pgrid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.page .pgrid2.pgrid3 .span3 { grid-column: 1 / -1; }
+
 /* 3.99.454: PAPER HEADER: the title sits in the middle of the head box, the gold line a clear gap under the letters */
 .page .ph2 .ph-mid { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
 .page .ph2 .ph-title, .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { text-decoration: none !important; display: inline-block; width: auto; align-self: flex-end; line-height: 1.2 !important; padding-bottom: 1.4mm !important; border-bottom: .7mm solid var(--gd, #e2b33c); }
@@ -6621,19 +6477,10 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .idj li small { font-size: 8.5px !important; min-height: 0 !important; }
 .idj .idj-dot { width: 20px !important; height: 20px !important; font-size: 10px !important; } .idj .idj-dot svg { width: 11px !important; height: 11px !important; }
 @media (max-width: 760px) { .idj { display: flex !important; overflow-x: auto; scrollbar-width: none; } .idj li { flex: 0 0 74px; } }
-.idj-log { flex: 1 1 220px; max-width: 380px; align-self: stretch; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #e3e9f4; min-width: 0; }
-.idj-log .idj-lh { display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .08em; color: #1d4fb0; text-transform: uppercase; margin-bottom: 8px; }
-.idj-log .idj-lh svg { width: 14px; height: 14px; }
-.idj-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 420px; overflow-y: auto; }
-.idj-log li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 6px 0 6px 10px; border-left: 2px solid #c9d6ef; font-size: 11.5px; }
-.idj-log li:first-child { border-left-color: #f2b705; }
-.idj-log li small { grid-row: span 2; font-size: 10px; color: #7183a6; white-space: nowrap; font-weight: 700; }
-.idj-log li span { font-weight: 800; color: #1d4fb0; } .idj-log li em { font-style: normal; font-size: 10px; color: #5b6b8c; }
+
+ 
 /* 3.99.460: E-SIGNATURE pad */
-.esig-pad { position: relative; border: 1.5px dashed #b9c7e2; border-radius: 14px; background: #fff; height: 220px; touch-action: none; }
-.esig-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.esig-pad .esig-line { position: absolute; left: 8%; right: 8%; bottom: 44px; border-top: 1.5px solid #1d4fb0; pointer-events: none; }
-.esig-pad small { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #7183a6; font-size: 12px; pointer-events: none; }
+
 /* 3.99.461: the stamp's date in the stamp's red; money in the tiles on one line (PHP and the number together); the voucher list
    fits the page and a row opens on a tap */
 .eo-stamp.st-boss .st-date { color: #c8102e !important; }
@@ -6700,7 +6547,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .ri-steps li.done { background: #e9f6ef; color: #17794a; } .ri-steps li.done i { background: #17794a; color: #fff; }
 .ri-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .3); } .ri-steps li.now i { background: #f2b705; color: #3d2a00; }
 .ri-mine { margin-top: 10px; display: grid; gap: 8px; justify-items: start; } .ri-mine .ri-track { justify-self: stretch; }
-.idj-log li span { overflow-wrap: anywhere; min-width: 0; } .idj-log li { grid-template-columns: auto minmax(0, 1fr); }
+ 
 
 /* 3.99.478: smooth loading. The loader always shows (also as a direct child of #main, where "#main > *" stopped its fade-in),
    and the content that replaces it fades in softly */
