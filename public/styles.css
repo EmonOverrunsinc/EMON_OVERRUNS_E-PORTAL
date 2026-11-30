@@ -6603,3 +6603,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 @media (max-width: 520px) { .fu-row { grid-template-areas: "who amt" "meta meta" "act act"; } .fu-row .fu-act { justify-content: flex-start !important; } }
 .fu-meta { display: contents; } /* desktop: days and last payment stay in their own columns */
 @media (max-width: 900px) { .fu-row .fu-meta { display: flex; } }
+/* 3.99.455: the reminder: the total due in red; the issuer's signature over the stamp */
+.page .rem-p .rem-amt { color: #c8102e; }
+.page .rem-sign .rem-st { position: relative; }
+.page .rem-sign .rem-sig { position: absolute; left: 50%; bottom: 3.5mm; transform: translateX(-50%); height: 13mm; max-width: 56mm; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
