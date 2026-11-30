@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.481"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.482"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.481"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.482"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -348,7 +348,7 @@
   }
   // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
-  // 3.99.481: what replaces a loader fades in softly (no sudden jump)
+  // 3.99.482: what replaces a loader fades in softly (no sudden jump)
   new MutationObserver((list) => {
     for (const m of list) {
       if (!m.removedNodes.length || !m.addedNodes.length) continue;
@@ -570,7 +570,7 @@
     const r = new Z.MultiFormatReader(); r.setHints(hints);
     return r.decode(bmp).getText();
   }
-  // 3.99.481: a QR code is made once and kept (the same QR on a page opened again is copied, not made again)
+  // 3.99.482: a QR code is made once and kept (the same QR on a page opened again is copied, not made again)
   const QR_KEEP = new Map(), QR_URL = new Map();
   const qrKeep = (m, k, v) => { m.set(k, v); if (m.size > 120) m.delete(m.keys().next().value); return v; };
   function drawQr(canvas, text) {
@@ -2371,7 +2371,7 @@
     for (let i = 0; i < 6 && room && b.scrollWidth > room + 0.5 && fs > min; i++) { fs = Math.max(min, Math.floor(fs * (room / b.scrollWidth) * 10) / 10 - 0.2); b.style.fontSize = fs + "px"; }
     return !room || b.scrollWidth <= room + 0.5;
   };
-  // 3.99.481: all boxes reset first, then measured together, then sized together (one layout, not one per box);
+  // 3.99.482: all boxes reset first, then measured together, then sized together (one layout, not one per box);
   // only a box still too long after that is fitted one by one
   const fitBoxes = () => {
     const bs = $$("#main .idbox > b, #main .rec-tile > b");

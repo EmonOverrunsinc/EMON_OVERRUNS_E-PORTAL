@@ -210,8 +210,15 @@
     }
     return SIG.pics.get(path);
   }
+  // 3.99.482: EMON HASAN's own signature in red (brand/director-sign.png) stands wherever the Director's signature goes
+  const BOSS_NAME = "EMON HASAN";
+  let bossSign = "";
+  const bossSignReady = fetch("brand/director-sign.png?v=1").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossSign = /^data:image\//.test(u || "") ? u : ""; }, () => {});
+  const isBoss = (name) => String(name || "").trim().toUpperCase() === BOSS_NAME;
+  const bossPicOf = (id) => { const st = id && STAMPS.get(id); return bossSign && st && st.boss && isBoss(st.name) ? bossSign : ""; };
   // The Directors' approved signatures, loaded before a print (again after 5 minutes, or at once with force).
   async function loadSignatures(force = false) {
+    await bossSignReady;
     if (!S.session || S.profile?.status !== "active") return [];
     if (!force && SIG.list && Date.now() - SIG.at < 5 * 60e3) return SIG.list;
     const { data, error } = await sb.rpc("director_signatures");
@@ -244,14 +251,15 @@
   const directorId = (name) => ((SIG.list || []).find((d) => String(d.full_name || "").trim().toUpperCase() === String(name || "").trim().toUpperCase()) || {}).id || "";
   // the stamp rules: a paper the Director issues or approves: the Director's stamp only; a paper an employee issues: the
   // employee's stamp and the employee's signature
-  const signerBy = (id) => { const s = id && STAMPS.get(id); return s && s.name ? { name: "", at: null, pic: SIGPICS.get(id) || "", stamp: stampOf(id) } : null; };
-  const sigPicOf = (id) => (id && SIGPICS.get(id)) || "";
+  const signerBy = (id) => { const s = id && STAMPS.get(id); return s && s.name ? { name: "", at: null, pic: bossPicOf(id) || SIGPICS.get(id) || "", stamp: stampOf(id) } : null; };
+  const sigPicOf = (id) => bossPicOf(id) || (id && SIGPICS.get(id)) || "";
   // The approval of a document by the Director, for its print: the name, the date and the signature picture (empty
   // until the Director's signature is uploaded). id: the Director's id; without it the name is used.
   function approvedBy(id, name, at) {
     if (!id && !name) return null;
     const x = (SIG.list || []).find((d) => (id ? d.id === id : d.full_name === name)), nm = name || x?.full_name || "";
-    return { name: nm, at, pic: x ? SIG.pics.get(x.signature_path) || "" : "", dir: true, stamp: stampOf(id || x?.id, nm, "", true) };
+    const own = isBoss(nm) && bossSign ? bossSign : "";
+    return { name: nm, at, pic: own || (x ? SIG.pics.get(x.signature_path) || "" : ""), dir: true, stamp: stampOf(id || x?.id, nm, "", true) };
   }
   // A photo of a signature made ready to print: the paper made clear, the edges cut off, at most 900 × 320.
   async function cleanSignature(file) {

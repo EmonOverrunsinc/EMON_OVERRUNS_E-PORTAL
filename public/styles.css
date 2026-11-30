@@ -6440,7 +6440,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .rem-sign .rem-st { min-height: 14mm; display: grid; place-items: end center; }
 .page .rem-sign .rem-line { width: 100%; border-top: .3mm solid #1d4fb0; }
 .page .rem-sign small { font-size: 7.5pt; letter-spacing: .1em; color: #1d4fb0; font-weight: 700; }
-.eo-stamp.st-boss { --ink: #c8102e !important; } .eo-stamp.st-boss b { font-weight: 900; }
+.eo-stamp.st-boss { --ink: #e30404 !important; } .eo-stamp.st-boss b { font-weight: 900; }
 /* 3.99.454: OVERDUE FOLLOW-UP: a compact, clean card on iPad and phone (name + amount on top; days late, last payment and
    the buttons in one tidy line under it) */
 @media (max-width: 900px) {
@@ -6460,7 +6460,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .fu-meta { display: contents; } /* desktop: days and last payment stay in their own columns */
 @media (max-width: 900px) { .fu-row .fu-meta { display: flex; } }
 /* 3.99.455: the reminder: the total due in red; the issuer's signature over the stamp */
-.page .rem-p .rem-amt { color: #c8102e; }
+.page .rem-p .rem-amt { color: #e30404; }
 .page .rem-sign .rem-st { position: relative; }
 .page .rem-sign .rem-sig { position: absolute; left: 50%; bottom: 3.5mm; transform: translateX(-50%); height: 13mm; max-width: 56mm; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
 /* 3.99.456: OFFICE VOUCHERS page (statistics, chart, list) and the Cash Voucher signatures */
@@ -6483,7 +6483,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 
 /* 3.99.461: the stamp's date in the stamp's red; money in the tiles on one line (PHP and the number together); the voucher list
    fits the page and a row opens on a tap */
-.eo-stamp.st-boss .st-date { color: #c8102e !important; }
+.eo-stamp.st-boss .st-date { color: #e30404 !important; }
 .page .rem-sign .rem-st { min-height: 18mm; }
 .tile .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1100px) { .tiles .tile .v { font-size: clamp(17px, 3.1vw, 26px); } }
@@ -6508,7 +6508,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .es-view svg { width: 16px; height: 16px; } .es-view b { letter-spacing: .1em; }
 /* 3.99.468: the release paper: ISSUED BY on top; the stamp all red */
 .page .idcol-by { display: block; margin: 1mm 0 0; font-size: 7.5pt; letter-spacing: .12em; font-weight: 800; color: #1d4fb0; }
-.page .idcol-boss .eo-stamp, .page .idcol-boss .eo-stamp * { color: #c8102e !important; }
+.page .idcol-boss .eo-stamp, .page .idcol-boss .eo-stamp * { color: #e30404 !important; }
 /* 3.99.468: the holder agrees in writing (left of the RELEASED stamp) */
 .page .idcol-stampbox { justify-content: space-between !important; align-items: center; gap: 6mm; }
 .page .idcol-agree { flex: 1; display: grid; gap: 1mm; padding: 2.5mm 3.5mm; border: .35mm solid #1d4fb0; border-radius: 2mm; background: #f4f7fd; }
