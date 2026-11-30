@@ -282,6 +282,8 @@
         ${isAdmin() ? `<div data-p="4" hidden><fieldset class="opt"><legend>Access &amp; Status</legend><div class="fields wide">${accessFields(em.role, em.modules || [])}
           ${["active", "inactive"].includes(em.status) ? `<label for="emStatus">Login</label><select id="emStatus"><option value="active" ${em.status === "active" ? "selected" : ""}>Active — can sign in</option><option value="inactive" ${em.status === "inactive" ? "selected" : ""}>Inactive — blocked</option></select>` : ""}</div>
           <div class="btnrow"><button type="button" class="btn primary" id="emSave">Save Access</button></div></fieldset>
+          <fieldset class="opt"><legend>Messages</legend><div class="fields wide"><label for="emLang">Message language</label><select id="emLang"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select></div>
+            <p class="muted">The portal's notices to ${esc(em.first_name || "this employee")} come in this language.</p></fieldset>
           <fieldset class="opt"><legend>Login Account</legend>${em.profile_id ? `<p>${ic("check")} Linked to a login account. The link cannot be removed, and this employee cannot be deleted.</p>`
             : em.status === "terminated" ? `<p class="muted">A terminated employee cannot be linked.</p>`
             : `<p class="muted" style="margin-top:0">No login · link once</p>
@@ -371,6 +373,12 @@
         toast("Login account linked."); V.employee(id);
       };
     })();
+    // 3.99.458: the language of this employee's notices (SQL 190)
+    if ($("#emLang")) $("#emLang").onchange = async (e) => {
+      const { error } = await sb.rpc("set_employee_msg_lang", { p_employee: em.id, p_lang: e.target.value });
+      if (error) return fail(error, /set_employee_msg_lang|function|PGRST202/.test(error.message || "") ? "Run the database update 190 first" : "Could not save the language");
+      toast(e.target.value === "bn" ? "Notices will come in BANGLA." : "Notices will come in ENGLISH.");
+    };
     if ($("#emSave")) $("#emSave").onclick = async () => {
       const acc = readAccess();
       const { error } = await sb.rpc("set_employee_access", { p_id: id, p_role: acc.role, p_modules: acc.modules, p_status: $("#emStatus") ? $("#emStatus").value : null });
