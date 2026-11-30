@@ -6466,3 +6466,4 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .ol-row:not(:has(> em)) { grid-template-columns: auto 1fr !important; }
 .ol-row:not(:has(> em)) > small { grid-column: 1 / -1; }
 @media (min-width: 601px) { .ol-row:not(:has(> em)) { grid-template-columns: auto 1fr auto !important; } .ol-row:not(:has(> em)) > small { grid-column: auto; text-align: right; } }
+.bk-win { margin-top: 18px; } /* 3.99.441: Data Backup on Settings */
