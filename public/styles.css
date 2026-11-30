@@ -558,21 +558,10 @@ table.soa-table tr.soa-total td { padding-top: 10px; }
 .soa-pdf { border: 1px dashed #999; padding: 30px 8px; font-size: 10px; }
 
 /* ===================== Version 1.1: animations, loading, sign-in, new screens ===================== */
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fadeOut { to { opacity: 0; } }
-@keyframes popIn { from { opacity: 0; transform: translateY(-8px) scale(.97); } to { opacity: 1; transform: none; } }
-@keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes shine { 0%, 62% { left: -60%; } 100% { left: 140%; } }
-@keyframes dotsw { to { width: 1.3em; } }
-@keyframes bandIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+
 @keyframes laser { 0% { top: 8%; } 50% { top: 90%; } 100% { top: 8%; } }
-@keyframes sealIn { 0% { transform: scale(.3) rotate(-30deg); opacity: 0; } 60% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: none; } }
-@keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-6px); } 40%, 60% { transform: translateX(6px); } }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.6); } 70% { box-shadow: 0 0 0 7px rgba(46,204,113,0); } 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
-@keyframes toastIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
-@keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 
 .band h1 { animation: bandIn .4s ease backwards; }
 #main > * { animation: rise .4s cubic-bezier(.2,.8,.2,1) backwards; }
@@ -732,7 +721,7 @@ main h3.sec, main h3 { display: flex; align-items: center; gap: 6px; }
 /* Dashboard */
 .hero h2 { font-size: clamp(20px, 5.4vw, 26px); }
 .hero { border-radius: 14px; background: linear-gradient(120deg, #fff, #f1f6fd); box-shadow: 0 4px 16px rgba(31,74,140,.08); }
-.hero-tag { display: inline-block; white-space: nowrap; vertical-align: middle; padding: 3px 9px; border-radius: 10px; background: var(--band-2); color: #fff; font: bold 11px var(--font-ui); letter-spacing: .14em; }
+
 .box { border-radius: 10px; overflow: hidden; }
 .box > h3 { display: flex; justify-content: space-between; align-items: center; }
 .box-link { font-weight: normal; font-size: 12px; }
@@ -1390,7 +1379,7 @@ table.grid tfoot td { background: #fafafc; border-top: 1px solid var(--panel-lin
 .home-hero .hero-date { margin: 0; color: var(--ink-soft); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
 .home-hero .welcome { color: var(--ink-soft); margin: 0; font-size: 13.5px; }
 .home-hero .welcome b { color: var(--ink); font-weight: 600; }
-.hero-tag { background: #e3f5e8; color: #1f7a35; font: 700 10.5px/1 inherit; font-family: inherit; padding: 4px 8px; border-radius: 6px; letter-spacing: .1em; }
+
 .home-h { margin: 24px 2px 10px; color: var(--ink-soft); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 /* waiting for the Director: shown only when something waits */
 .todo { margin: 0 0 16px; padding: 14px 16px 16px; border-radius: var(--card-r); background: #fff; box-shadow: var(--shadow-1), inset 4px 0 0 #ff9500; }
@@ -1495,7 +1484,7 @@ a.todo-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 
 .verify-link .ic { color: var(--accent); }
 
 /* ---------- motion: calm page entry, respect reduced motion ---------- */
-@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: none; } }
+
 #main > * { animation: rise .55s var(--spring, cubic-bezier(.2,.8,.2,1)) backwards; }
 .band h1 { animation: rise .5s cubic-bezier(.2,.8,.2,1) backwards; }
 @media (prefers-reduced-motion: reduce) {
@@ -1566,10 +1555,7 @@ a.todo-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 
    The frame stays put between pages; the page fades up softly. Springy press feedback, menus that grow from where
    they open, tab panes that fade in. Everything moves with transform / opacity only (smooth on phones). */
 :root { --spring: cubic-bezier(.2,.8,.2,1); --ease-out: cubic-bezier(.16,1,.3,1); }
-@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes riseSoft { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes popMenu { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes paneIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 .content.page-in > .band { animation: pageIn .42s var(--ease-out) both; }
 #main > * { animation: riseSoft .5s var(--ease-out) backwards; }
 #main > *:nth-child(2) { animation-delay: .03s; } #main > *:nth-child(3) { animation-delay: .06s; }
@@ -1678,11 +1664,7 @@ html { -webkit-tap-highlight-color: transparent; }
 /* ===================== 2.9: iOS-style page movement =====================
    Nothing rises from below any more: a new page slides in from the right, Back slides in from the left, and parts
    of a page only fade in. */
-@keyframes rise { from { opacity: 0; } to { opacity: 1; } }
-@keyframes riseSoft { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pushIn { from { opacity: .35; transform: translate3d(36px, 0, 0); } to { opacity: 1; transform: none; } }
-@keyframes pushBack { from { opacity: .35; transform: translate3d(-36px, 0, 0); } to { opacity: 1; transform: none; } }
+
 #main > *, .content.page-in > .band, .band h1 { animation: none; }
 .content.page-in { animation: pushIn .38s cubic-bezier(.32,.72,0,1) both; }
 .content.page-in.nav-back { animation-name: pushBack; }
@@ -2565,10 +2547,9 @@ html.eo-overlay .modal .window { max-height: calc(100vh - env(titlebar-area-heig
 .up-bar > i { display: block; height: 100%; min-width: 6%; border-radius: 5px; background: linear-gradient(90deg, #60a5fa, #34d399); transition: width .4s ease;
   background-size: 200% 100%; animation: upFlow 1.2s linear infinite; }
 .up-prog.done .up-bar > i { background: #34d399; animation: none; }
-@keyframes upBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes upFlow { from { background-position: 200% 0; } to { background-position: 0 0; } }
+
 /* rows, chips, pills and cards come in softly; buttons and cards answer the touch */
-@keyframes rowIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 .grid tbody tr { animation: rowIn .32s ease backwards; }
 .grid tbody tr:nth-child(2) { animation-delay: .03s; } .grid tbody tr:nth-child(3) { animation-delay: .06s; } .grid tbody tr:nth-child(4) { animation-delay: .09s; }
 .grid tbody tr:nth-child(5) { animation-delay: .12s; } .grid tbody tr:nth-child(6) { animation-delay: .15s; } .grid tbody tr:nth-child(7) { animation-delay: .18s; }
@@ -3121,7 +3102,7 @@ a.todo-chip { background: #fff7e0; border-color: #f2d27a; }
 .legal-head { border-bottom: 3px solid #f2b705; }
 /* the dashboard in the theme: navy greeting, a gold E-PORTAL tag and edge, the shortcuts navy and royal blue with gold icons */
 .home-hero h2 { color: #1d4fb0; }
-.hero-tag { background: #fff7e0 !important; color: #8a6400 !important; border: 1px solid #f2d27a; }
+
 .todo { box-shadow: var(--shadow-1), inset 4px 0 0 #f2b705; }
 .qa .qa-ic { background: #1d4fb0; color: #f2b705; }
 .qa:nth-child(even) .qa-ic { background: #1d4fb0; color: #ffd95a; }
@@ -3425,7 +3406,7 @@ body:has(.login) { background: #1d4fb0; }
 .toast-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #2fbf71; color: #fff; font-size: 14px; font-weight: 800; }
 .toast.err .toast-ic { background: #fff; color: #b3261e; }
 .toast-msg { min-width: 0; overflow-wrap: anywhere; }
-@keyframes toastTop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+
 .drawer-head { position: relative; }
 .drawer-x { margin-left: auto; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #d9e1ef; background: #fff; color: #1d4fb0; cursor: pointer; box-shadow: 0 2px 8px rgba(29, 79, 176,.12); }
 .drawer-x .ic { width: 20px; height: 20px; }
@@ -4170,7 +4151,7 @@ html { -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antiali
 .loading.sk .sk-t { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft, #6b7487); }
 .loading.sk .sk-b { display: block; height: 44px; border-radius: 12px; background: linear-gradient(90deg, #edf0f6 25%, #f8f9fc 37%, #edf0f6 63%); background-size: 400% 100%; animation: skShine 1.25s ease-in-out infinite; }
 .loading.sk .sk-b.s { width: 62%; }
-@keyframes skShine { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
 /* a press on any card, row or tab answers at once */
 .reg-card, .ol-card, .os-kpi, .ol-kpi, .mv-tile, .qcl-card, a.ol-li, .ol-emp, .os-tabs button, .subnav a, .grid tbody tr { transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, background-color .2s ease, color .2s ease; }
 .reg-card:active, .ol-card:active, a.ol-li:active { transform: scale(.985); }
@@ -4237,8 +4218,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .auth-st .as-tick { fill: none; stroke: #f3c94b; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .auth-st .as-word { font: 800 6.5px Arial, Helvetica, sans-serif; letter-spacing: .6px; fill: #fff; }
 .auth-st .as-shine { position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .75) 50%, transparent 60%); animation: asShine 3.6s ease-in-out infinite; }
-@keyframes asSpin { to { transform: rotate(360deg); } }
-@keyframes asShine { 0%, 55% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+
 #main .cust-hero:has(.ch-qr) .auth-st { right: 176px; }
 @media (max-width: 760px) { #main .cust-hero:has(.ch-qr) .auth-st { right: 14px; } .auth-st { width: 54px; height: 54px; top: 12px; } #main .cust-hero::before { background-position: right -60px center, 0 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .auth-st, .auth-st svg, .auth-st .as-shine { animation: none; } }
@@ -4323,7 +4303,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, .85) 50%, transparent 100%); transform: translateX(-130%); animation: badgeShine 5.5s ease-in-out infinite; }
 .pill:nth-of-type(2n)::after, .mv-chip:nth-of-type(2n)::after { animation-delay: 1.4s; }
 .pill:nth-of-type(3n)::after, .mv-chip:nth-of-type(3n)::after { animation-delay: 2.8s; }
-@keyframes badgeShine { 0%, 72% { transform: translateX(-130%); } 100% { transform: translateX(260%); } }
+
 @media (prefers-reduced-motion: reduce) { .pill::after, .mv-st::after, .ins-badge::after, .os-chips span::after, .qcl-chips .lock::after, .mv-chip::after, .os-kind::after { animation: none; display: none; } }
 @media print { .pill::after, .mv-st::after, .ins-badge::after, .os-chips span::after, .qcl-chips .lock::after, .mv-chip::after, .os-kind::after { display: none; } }
 .pill, .mv-chip, .os-kind { vertical-align: middle; }
@@ -4468,8 +4448,7 @@ input, textarea, select, [contenteditable="true"], .grid td, .os-t td, .page, .p
   body { cursor: default; } input, textarea { cursor: text; }
 }
 /* 3.99.178: SALES RANK · TOP 10 — 1 gold that shines by itself, 2 gold, 3 dark gold, 4 platinum, 5 silver, 6 to 10 blue */
-@keyframes rkShine { 0%, 35% { transform: translateX(-120%); } 75%, 100% { transform: translateX(120%); } }
-@keyframes rkPulse { 0%, 100% { transform: none; } 50% { transform: scale(1.14) rotate(-8deg); } }
+
 .os-code-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .ol-code-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .rank-note { margin: 0 0 10px; color: var(--muted, #5b6b8c); font-size: 13px; display: flex; align-items: center; gap: 6px; }
@@ -4525,15 +4504,14 @@ body:has(.modal) > .quick-add, body:has(.preview) > .quick-add, body:not(:has(.c
 .qa-menu a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; color: #1d4fb0; font-weight: 700; font-size: 14.5px; text-decoration: none; white-space: nowrap; }
 .qa-menu a:hover, .qa-menu a:focus-visible { background: #f1f5fc; }
 .qa-menu a .ic { width: 20px; height: 20px; color: #1d4fb0; flex: none; }
-@keyframes qaIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
 #main .cust-hero .ch-tags { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; width: 100%; }
 #main .cust-hero .ch-tags > span:empty { display: none; }
 #main .cust-hero .ch-tags .pill, #main .cust-hero .ch-tags > span > * { max-width: 100%; white-space: normal; text-align: center; }
 /* 3.99.181: the stars under the branch code, in the middle (shop head and cards) */
 .ol-code-row { align-items: flex-start; }
 /* 3.99.182: the VIP badge (5 stars, animated); the customer's stars in the middle under the rank */
-@keyframes vipGlow { 0%, 100% { box-shadow: 0 0 0 2px rgba(245, 197, 66, .25), 0 4px 12px rgba(29, 79, 176, .35); } 50% { box-shadow: 0 0 0 4px rgba(245, 197, 66, .45), 0 4px 16px rgba(245, 197, 66, .45); } }
-@keyframes vipCrown { 0%, 100% { transform: none; } 50% { transform: translateY(-2px) rotate(-8deg); } }
+
 a.qa-plus { text-decoration: none; }
 /* 3.99.182: the account standing chip under the photo: one column, never wider than the photo */
 #main .cust-hero .ch-tags .stand { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; max-width: 100%; padding: 6px 8px; border-radius: 12px; text-align: center; white-space: normal; }
@@ -4576,7 +4554,7 @@ a.qa-plus { text-decoration: none; }
   background: linear-gradient(135deg, #fff4b8, #f5c542 30%, #c8920f 55%, #f7d867 80%, #b8860b); animation: vipGold 2.4s ease-in-out infinite; }
 .vip-box .ic { width: 16px; height: 16px; stroke: #5a3d00; fill: rgba(255, 255, 255, .45); }
 .vip-box::after { background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .85) 48%, transparent 66%); }
-@keyframes vipGold { 0%, 100% { box-shadow: 0 0 0 2px rgba(245, 197, 66, .3), 0 3px 10px rgba(184, 134, 11, .35); } 50% { box-shadow: 0 0 0 4px rgba(245, 197, 66, .5), 0 3px 16px rgba(245, 197, 66, .6); } }
+
 @media (max-width: 760px) { .pf-medals { gap: 4px; } }
 /* 3.99.187: the Public ID box has room: the code never touches its edge */
 #main .cust-hero .ch-qr { padding-right: 14px; }
@@ -4660,7 +4638,7 @@ a.qa-plus { text-decoration: none; }
 .os-live small { flex-basis: 100%; padding-left: 15px; font-size: 11px; font-weight: 700; opacity: .8; letter-spacing: .03em; }
 .os-live.st-lunch i { background: #f5c542; box-shadow: 0 0 0 3px rgba(245, 197, 66, .35); }
 .os-live.st-closed i { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .3); animation: none; }
-@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
 @media (prefers-reduced-motion: reduce) { .os-live i { animation: none; } }
 .os-chips .r-left { background: #fff1f0 !important; color: #b42318 !important; font-weight: 800; }
 /* 3.99.194: the rank (#1, #2 …) under the customer's picture and under the store logo */
@@ -4914,7 +4892,7 @@ input.locked { background: #f1f4f9; color: #42506b; font-weight: 700; letter-spa
 .rk-no.rk-live, .rk-no.customer-rank-live { position: relative; overflow: hidden; isolation: isolate; animation: rkGlow 2.4s ease-in-out infinite; }
 .rk-no.rk-live::after, .rk-no.customer-rank-live::after {
   content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .8) 48%, transparent 66%); transform: translateX(-120%); animation: rkShine 2.4s ease-in-out infinite; }
-@keyframes rkGlow { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 255, 255, .3), 0 2px 6px rgba(29, 79, 176, .22); } 50% { box-shadow: 0 0 0 3px rgba(245, 197, 66, .35), 0 3px 10px rgba(29, 79, 176, .28); } }
+
 @media (prefers-reduced-motion: reduce) {
   .vip-box { animation: vipGold 2.4s ease-in-out infinite !important; } .vip-box .ic { animation: vipCrown 2.4s ease-in-out infinite !important; } .vip-box::after { animation: rkShine 2.4s ease-in-out infinite !important; }
   .rk-no.rk-live, .rk-no.customer-rank-live { animation: rkGlow 2.4s ease-in-out infinite !important; }
@@ -4954,7 +4932,7 @@ input.locked { background: #f1f4f9; color: #42506b; font-weight: 700; letter-spa
 .os-info { position: fixed; inset: 0; z-index: 80; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--bg, #f4f6fb);
   padding: max(12px, env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); animation: osSheet .28s cubic-bezier(.2, .8, .2, 1) both; }
 .os-info[hidden] { display: none; }
-@keyframes osSheet { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 .os-info-head { position: sticky; top: calc(-1 * max(12px, env(safe-area-inset-top))); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -14px 10px; padding: 10px 14px;
   background: rgba(244, 246, 251, .92); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid #e3e9f4; }
 .os-info-head b { display: flex; align-items: center; gap: 8px; font-size: 16px; color: #1d4fb0; } .os-info-head .ic { color: #a87a22; }
@@ -4993,8 +4971,6 @@ body.os-info-open > .band-back { display: none !important; }
 
 /* 3.99.226: the Director's position in gold, animated (screens) */
 
-@keyframes dirGold { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-
 /* notifications: who sent it, the verified mark, Approve / Reject */
 .mail-wrap { position: relative; }
 .mail-from { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .05em; color: #1d4fb0; margin-bottom: 2px; }
@@ -5023,7 +4999,7 @@ body.os-info-open > .band-back { display: none !important; }
 .boss-name { position: relative; display: inline-block; padding-top: .55em; }
 .boss-crown { position: absolute; left: 50%; top: -.1em; transform: translateX(-50%) rotate(-8deg); line-height: 0; animation: bossCrown 2.6s ease-in-out infinite; }
 .boss-crown .ic { width: .72em; height: .72em; min-width: 12px; min-height: 12px; stroke: #b8860b; fill: #f5c542; stroke-width: 1.6; filter: drop-shadow(0 1px 1.5px rgba(120, 80, 0, .35)); }
-@keyframes bossCrown { 0%, 100% { transform: translateX(-50%) rotate(-8deg) translateY(0); } 50% { transform: translateX(-50%) rotate(6deg) translateY(-1px); } }
+
 .pop-head .boss-name { padding-top: 12px; } .pop-head .boss-crown .ic { width: 14px; height: 14px; }
 .mail-from .boss-name { padding-top: 0; padding-left: 16px; } .mail-from .boss-crown { left: 0; top: 50%; transform: translateY(-55%) rotate(-8deg); animation: none; } .mail-from .boss-crown .ic { width: 13px; height: 13px; min-width: 0; min-height: 0; }
 /* the Verify page: the TRX ID that was checked */
@@ -5174,8 +5150,6 @@ body.os-info-open > .band-back { display: none !important; }
  /* 3.99.246: the stamp centred on the frame edge */
 /* 3.99.247: the ID card front: no stamp; a small round hologram inside the photo, bottom right */
 
-@keyframes idcHolo { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
-
 /* 3.99.248: the photo hologram is the round EMON OVERRUNS logo stamp on a rainbow hologram */
 
  /* 3.99.249: a small hologram */
@@ -5186,9 +5160,6 @@ body.os-info-open > .band-back { display: none !important; }
  
 /* 3.99.252: the Director's title: heavy gold animation (a fast shine and a soft glow); everyone else: silver, a slow light shine */
 
-@keyframes dirGlow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(242, 183, 5, 0)); } 50% { filter: drop-shadow(0 0 5px rgba(242, 183, 5, .65)); } }
-
-@keyframes dirCrown { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-8deg) scale(1.12); } }
 .staff-silver { display: inline-block; font-weight: 900; letter-spacing: .08em; background: linear-gradient(100deg, #6b7280 0%, #9aa3b2 30%, #f3f5f9 45%, #a8b0bd 60%, #6b7280 100%);
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: dirGold 6s linear infinite; }
 @media print { .staff-silver { animation: none; color: #4b5563; -webkit-text-fill-color: #4b5563; background: none; }  }
@@ -5224,9 +5195,6 @@ body.os-info-open > .band-back { display: none !important; }
  .dsr-cash .eo-stamp.vst { display: grid; width: 100%; box-sizing: border-box; transform: none; justify-items: center; white-space: normal; }
 /* 3.99.260: the photo hologram moves: the rainbow turns slowly and a light passes over it (medium speed) */
 
-@keyframes idcHoloHue { from { filter: hue-rotate(0deg) saturate(1.3); } to { filter: hue-rotate(360deg) saturate(1.3); } }
-@keyframes idcHoloTilt { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.04); opacity: 1; } }
-
 /* 3.99.261: OPEN and its countdown: 2 chips side by side, nothing cut */
 .os-chips .os-live, .os-chips .os-next { white-space: nowrap; flex: none; }
 .os-chips .os-next { display: inline-flex; align-items: center; gap: 6px; }
@@ -5248,13 +5216,13 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.263: the Director's stamp in red ink on every paper */
 .eo-stamp.st-boss { --ink: #c0262d; }
 /* 3.99.265: "EMON OVERRUNS E-PORTAL" as one clean line (no box around E-PORTAL); the title badge a little smaller */
-.welcome .hero-tag { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 0 .25em; font: inherit; letter-spacing: inherit; color: inherit; text-transform: uppercase; }
+
 .welcome .tbadge { font-size: 11px; padding: 2px 8px; } .welcome .tbadge .ic { width: 13px; height: 13px; }
-.welcome .hero-tag { color: inherit !important; }
+
 /* 3.99.266: the credit limit box a little lower, clear of the tags (iPad and phone) */
 
 /* 3.99.269: EMON OVERRUNS E-PORTAL in one colour; the Download Log button */
-.welcome .hero-tag, .home-hero .welcome .hero-tag { color: var(--ink-soft) !important; -webkit-text-fill-color: currentColor; }
+
 .log-row { justify-content: flex-end; margin: 0 0 8px; }
 /* 3.99.271: the photo hologram further left and lower, more see-through; the back name block clear of the note */
 
@@ -5304,7 +5272,7 @@ body.os-info-open > .band-back { display: none !important; }
 .cv-note .cv-open { margin: 4px 0 0; }
 .cv-sys-foot { justify-content: center; gap: 6px; color: var(--muted, #6b7487); font-size: 12.5px; padding: 10px; }
 /* 3.99.292: EMON OVERRUNS E-PORTAL in one line, one style */
-.welcome .hero-tag { margin: 0 !important; white-space: nowrap; font-weight: 600; letter-spacing: 0 !important; }
+
 .cp-sys .cp-who b { white-space: nowrap; font-size: 11.5px; letter-spacing: -.01em; overflow: visible; text-overflow: clip; }
 .cp-sys .cp-who { overflow: visible; min-width: 0; } .cp-sys .cp-who .vbadge { margin-left: 3px; }
 .cv-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .cv-acts .btn { margin: 0; }
@@ -5588,7 +5556,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
   body:has(.chat-panel.open) { overflow: hidden; }
   body:has(.chat-panel.open) > .quick-add { display: none; }
   .content.page-in, .content.page-in.nav-back { animation: portal-enter .15s ease-out; }
-  @keyframes portal-enter { from { opacity: .85; } to { opacity: 1; } }
+  
   :is(.cp-contact, .reg-card, .reg-nav a, .qa):focus-visible { outline: 3px solid #3768b5; outline-offset: -3px; }
 }
 @media screen and (max-width: 700px) {
@@ -5762,9 +5730,9 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
   .ol-emp > .ol-emp-btns { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
 }
 .assigned-person h2, .assigned-person .assigned-profile-name, .assigned-work-person b { animation: assignedNameGlow 4s ease-in-out infinite; }
-@keyframes assignedNameGlow { 0%,100% { opacity: 1; } 50% { opacity: .72; } }
+
 .loading.sk { opacity: 0; animation: loadingAppear .16s ease .18s forwards; }
-@keyframes loadingAppear { to { opacity: 1; } }
+
 @media print, (prefers-reduced-motion: reduce) {
   .assigned-person h2, .assigned-person .assigned-profile-name, .assigned-work-person b { animation: none !important; }
   .loading.sk { opacity: 1; animation: none !important; }
@@ -5794,14 +5762,11 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
   :where(.doccard, .ol-card, .reg-card, .rank-row):hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(29, 79, 176,.12); }
   .grid tbody tr.click:hover { background: #f5f8fd; }
 }
-@keyframes smoothPanelIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-@keyframes smoothMenuIn { from { opacity: 0; transform: translateY(-5px) scale(.985); } to { opacity: 1; transform: none; } }
 
 /* 3.99.370: the latest completed week's #1 sits visibly at the top-centre of the profile photo. */
 
 .ch-photo { position: relative; }
 .vip-customer-name { color: #8a6200 !important; animation: vipNameSoft 4.8s ease-in-out infinite; }
-@keyframes vipNameSoft { 0%, 100% { text-shadow: none; opacity: 1; } 50% { text-shadow: 0 0 8px rgba(216,158,28,.28); opacity: .9; } }
 
 @media (prefers-reduced-motion: reduce) { .vip-customer-name { animation: none !important; } }
 
@@ -6157,7 +6122,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 #main .home-hero .hero-logo { background: #fff; border-radius: 14px; box-shadow: 0 0 0 3px rgba(242, 183, 5, .7); }
 #main .home-hero .hero-date { color: #f2b705; font-weight: 800; letter-spacing: .12em; }
 #main .home-hero h2 { color: #fff; }
-#main .home-hero .hero-tag { color: #dbe6fb; }
+
 #main .home-hero .welcome { color: #dbe6fb; }
 #main .todo { border-left: 0 !important; border-top: 4px solid #f2b705; border-radius: 16px; padding: 14px 16px 16px; }
 #main .todo .todo-h { font-size: 15px; font-weight: 800; color: #1d4fb0; margin-bottom: 10px; }
@@ -6181,7 +6146,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
   #main .ol-dash-box .ol-kpis.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 #main .todo .todo-chip .todo-l { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
-#main .home-hero .hero-tag, #main .home-hero .welcome .hero-tag { color: #e4ecfb !important; opacity: 1; font-weight: 700; }
+
 #main .todo .todo-chip .todo-l { overflow-wrap: normal; word-break: normal; hyphens: none; }
 @media (max-width: 700px) { #main .todo .todo-list { gap: 6px; } #main .todo .todo-chip { gap: 7px; padding: 7px 8px; font-size: 12px; } #main .todo .todo-chip b { min-width: 26px; height: 26px; font-size: 12.5px; } #main .todo .todo-chip .ic { width: 13px; height: 13px; } }
 /* ===== 3.99.432: the shop's MONTHLY SALES REPORT and PROFIT & LOSS (the locked landscape layout: navy band with a gold line,
@@ -6395,7 +6360,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .os-hero .os-now .on-top b { letter-spacing: .06em; } .os-hero .os-now .on-top span { font-weight: 600; opacity: .95; }
 .os-hero .os-now small { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #ffe08a; }
 .os-hero .os-now small svg { width: 13px; height: 13px; }
-@keyframes osPulse { 50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
+
 @media (prefers-reduced-motion: reduce) { .os-hero .os-now .on-top i { animation: none; } }
 .os-hero .os-side .os-month { justify-content: space-between; }
 /* 3.99.449: in the full-blue header nothing hangs over the top: the photo / QR sit inside; the account tag on its own row */
@@ -6553,7 +6518,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
    and the content that replaces it fades in softly */
 #main .loading.sk, .loading.sk { opacity: 0; animation: loadingAppear .2s ease .12s forwards; }
 #main .ld-in, #main > .ld-in, .ld-in { animation: ldIn .26s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes ldIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
 @media print, (prefers-reduced-motion: reduce) { #main .loading.sk, .loading.sk { opacity: 1; animation: none !important; } #main .ld-in, .ld-in { animation: none !important; } }
 
 /* 3.99.484: no jumping while a page opens. The page title stays on one line (a long name ends with "…"; the full name is in
