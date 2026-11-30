@@ -6508,10 +6508,10 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 /* while a page shows only its loader, the footer and the bottom bar wait (they do not jump down when the page comes) */
 .content:has(> #main > .loading.sk:only-child) > .page-foot, #app:has(#main > .loading.sk:only-child) > .statusbar { visibility: hidden; }
 
+.band h1[data-over]::before { content: none !important; display: none !important; }
 /* 3.99.484: CLEAN HEADERS. Tiles: the name and the number only (no line under). Page title: smaller, one line, no small
    word above it and no gold bar under it. Dashboard top: smaller, without the portal name */
 .tile .s, .tile small { display: none !important; }
-.band h1[data-over]::before, .band h1::after { content: none !important; display: none !important; }
 .band h1 { font-size: 22px !important; line-height: 1.25; }
 @media (max-width: 640px) { .band h1 { font-size: 19px !important; } }
 #main .home-hero { padding-top: 14px !important; padding-bottom: 14px !important; }
@@ -6522,38 +6522,15 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 /* 3.99.484: NO GOLD LINES, NO ANIMATION. Every gold line and gold edge of the screens and of the papers' headers is taken
    off (a plain soft edge in its place); the gold ring in the dashboard top is gone; nothing moves by itself any more
    (only the loading wheels and the scan / download progress still move, to show the portal is working) */
-.topbar { border-bottom: 0 !important; }
-.statusbar { border-top: 0 !important; }
-.topbar .avatar-btn { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85) !important; }
-#main .home-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
 #main .home-hero::after, #main .home-hero::before { content: none !important; display: none !important; }
-#main .cust-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
-#main .cust-hero .idbox { border-left-color: rgba(255, 255, 255, .22) !important; }
-#main .tiles .tile { border-top: 1px solid #e3e9f4 !important; }
-#main .todo { border-top: 1px solid #e3e9f4 !important; }
-#main .todo .todo-chip:hover { border-color: #c9d6ee !important; }
-.modal .wtitle, .window > .wtitle { border-bottom: 1px solid #e3e9f4 !important; }
-.tabs button.on, .seg button.on, #main .tabs button.on, .os-info .tabs button.on { box-shadow: 0 2px 8px rgba(29, 79, 176, .2) !important; }
-#main fieldset.review > legend { border-bottom: 1px solid #ecdca8 !important; }
-.page .ph2 .ph-title, .page .ph-mid .ph-title { border-bottom: 0 !important; box-shadow: none !important; background-image: none !important; text-decoration: none !important; }
-.page .ph2 .ph-title::after, .page .ph-mid .ph-title::after, .page .ph2 .ph-gl, .page .ph2-gold { content: none !important; display: none !important; }
-.page .ovp-h { border-bottom: 0 !important; }
 :where(*):not(.spin, .dl-bar i, .dl-ring, .eva-dots i, .scan-frame i, .scan-prog .ring > svg), *::before, *::after { animation: none !important; }
 #main .loading.sk, .loading.sk { opacity: 1 !important; }
-#main .todo { border-left: 1px solid #e3e9f4 !important; border-right: 1px solid #e3e9f4; border-bottom: 1px solid #e3e9f4; }
 /* 3.99.485: the same clean look on the Stores pages and every other kind of number card: no coloured top edge, no line
    under the number */
-.os-kpi, .ol-kpi, .mv-tile, .reg-card, .ol-card { border-top: 1px solid #e3e9f4 !important; }
 .os-kpi > span, .ol-kpi > span, .ol-kpi small + b + span { display: none !important; }
 .os-kpi.bal, .ol-kpi.bal { background: #f5f8ff; }
 /* 3.99.485: the last coloured edges: gold bars and thick coloured edges on cards, banners, review boxes, record tiles,
    coverage, QC, devices, corrections; the status still shows by its word / colour inside (no thick edge) */
-.ins-mini, .ins-head, .ins-amt, .qcl-hero, .og-now, .cr-card, .dv-card, #main .rec-tile, #main .due-card, #main .banner, fieldset > legend { border-left-width: 1px !important; border-top-width: 1px !important; border-bottom-width: 1px !important; }
-.ins-mini, .ins-head, .ins-amt, .qcl-hero, .og-now, .cr-card, .dv-card, #main .rec-tile, #main .due-card, #main .banner { border-color: #e3e9f4 !important; }
-fieldset > legend { border-color: transparent !important; }
-.qcl-hero, .ins-head { border-bottom-color: transparent !important; }
-.cdl-avg { border-top-color: #9aa9c7 !important; }
-.os-hero, #main .os-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
 /* 3.99.489: the pop-up message sits under the top bar (it no longer covers the bar or the menu's X) and taps go through it;
    the OTHER part of the menu is smaller */
 .toast { top: calc(84px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; pointer-events: none; }
@@ -6573,9 +6550,6 @@ fieldset > legend { border-color: transparent !important; }
 .page .s30-key i.dash { height: 0; border-top: .4mm dashed #1d4fb0; border-radius: 0; vertical-align: .6mm; width: 4mm; }
 .drawer .drawer-sep { margin-top: auto; } /* 3.99.490: OTHER sits at the bottom of the menu */
 /* 3.99.490: no gold edges on the papers either: the boxes and section titles take a thin royal blue edge */
-.page .soa-tile, .page .soa-tile.in, .page .soa-tile.pay, .page .soa-tile.out, .page .soa-tile.co { border-top-color: #1d4fb0 !important; border-top-width: .4mm !important; }
-.page .soa-sec h4, .page h4 { border-left-color: #1d4fb0 !important; }
-.page .dsr-ack { border-left-color: #1d4fb0 !important; }
 /* 3.99.491: the DIGITALLY SIGNED · VERIFIED mark: a small green line under the TRX ID at the foot of the page */
 .page > .pg-trx:has(.pg-es) { white-space: normal; overflow: visible; }
 .page .pg-es { display: block; width: fit-content; max-width: 120mm; margin-top: .9mm; padding: .6mm 1.8mm; border-radius: 1mm; background: #e9f6ef; border: .2mm solid #b9e2c9; color: #17794a; font: 800 6.2px/1.25 Arial, Helvetica, sans-serif; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6598,3 +6572,17 @@ fieldset > legend { border-color: transparent !important; }
 .es-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .es-chip em { display: none !important; }
 @media (max-width: 480px) { .es-chip { flex-wrap: wrap !important; border-radius: 12px !important; row-gap: 1px !important; } .es-chip span { flex-basis: 100%; padding-left: 19px; font-size: 10.5px; } }
+
+/* 3.99.494: the gold lines are back (the theme is gold and blue); the dashboard ring, the lines under the numbers and the
+   animations stay off */
+
+/* 3.99.494: the Settings PIN window */
+.vp-modal .window { max-width: 360px; }
+.vp { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.vp .vp-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
+.vp .vp-ic .ic { width: 26px; height: 26px; }
+.vp p { margin: 0; color: #56627a; }
+.vp-in { width: 100%; max-width: 240px; text-align: center; font: 800 26px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .5em; padding: 10px 12px; border-radius: 12px; border: 1px solid #c9d6ee; }
+.vp-in:focus { outline: 3px solid rgba(29, 79, 176, .25); border-color: #1d4fb0; }
+.vp-msg { min-height: 1.3em; color: #c0262d; font-weight: 700; font-size: 13px; }
+button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%; }

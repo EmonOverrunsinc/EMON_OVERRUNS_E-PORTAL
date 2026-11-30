@@ -2949,7 +2949,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // requests and the document log, the logo, the data backup and the file clean-up
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Logins")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}</div></div>
+        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}
+        <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Settings PIN</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -2961,6 +2962,23 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
         <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
+    // 3.99.494: change the Settings PIN (the old PIN is needed; SQL 204)
+    $("#vpChange").onclick = () => {
+      const pin = (id, ph) => `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" id="${id}" class="vp-in" placeholder="${ph}" aria-label="${ph}">`;
+      const m = E.modal("Change Settings PIN", `<div class="vp">${pin("vcOld", "Old PIN")}${pin("vcA", "New PIN")}${pin("vcB", "New PIN again")}<div id="vcMsg" class="vp-msg" role="status"></div></div>`,
+        `<button type="button" class="btn" id="vcNo">Cancel</button><button type="button" class="btn primary" id="vcGo">${ic("check")} Change PIN</button>`, { cls: "vp-modal" });
+      const v = (id) => $("#" + id, m.el).value.trim(), say = (t) => { $("#vcMsg", m.el).textContent = t; };
+      $("#vcNo", m.el).onclick = () => m.close();
+      $("#vcGo", m.el).onclick = async (e) => {
+        if (![v("vcOld"), v("vcA")].every((x) => /^\d{6}$/.test(x))) return say("A PIN is 6 digits.");
+        if (v("vcA") !== v("vcB")) return say("The two new PINs are not the same.");
+        e.currentTarget.disabled = true;
+        const { error } = await sb.rpc("vault_set", { p_pin: v("vcA"), p_old: v("vcOld") });
+        e.currentTarget.disabled = false;
+        if (error) return say(String(error.message || "Could not change the PIN."));
+        m.close(); toast("Settings PIN changed.");
+      };
+    };
     // 3.99.488: the replaced signatures and photos no record uses (SQL 202): listed, then deleted after the Director confirms
     $("#cuGo").onclick = async (e) => {
       const btn = e.currentTarget, msg = $("#cuMsg");
