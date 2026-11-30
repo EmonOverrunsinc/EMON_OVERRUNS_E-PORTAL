@@ -6500,3 +6500,11 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .idc-face, .idc-pair, .idc-face * { -webkit-text-size-adjust: none; text-size-adjust: none; }
 /* 3.99.445: the card number in the ID card side table stays on one line on a phone */
 .idc-side b.mono { white-space: nowrap; }
+/* 3.99.448: the chart's month total and the tapped day; the stores' TOTAL row */
+.cdl-h .cdl-tot { flex-basis: 100%; font-weight: 800; font-size: 13px; color: #134299; }
+.cdl .cdl-tip { margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: #f4f7fd; font-size: 12.5px; color: #5b6b8c; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cdl .cdl-tip b { color: #134299; } .cdl .cdl-tip span { color: #134299; font-weight: 700; }
+.cdl .cdl-c.sel span { outline: 2px solid #f2b705; outline-offset: 1px; }
+.stb .stb-tot { border-top: 2px solid #134299 !important; margin-top: 2px; }
+.stb .stb-tot b, .stb .stb-tot em { color: #134299; font-weight: 900; }
+@media print { .cdl .cdl-tip { display: none; } }
