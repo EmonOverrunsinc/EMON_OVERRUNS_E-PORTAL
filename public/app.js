@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.485"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.486"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.485"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.486"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -348,24 +348,6 @@
   }
   // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
-  // 3.99.484: a block of the page shown later (its data came in) grows open softly, so what is under it slides down
-  new MutationObserver((list) => {
-    for (const m of list) {
-      const el = m.target;
-      if (el.hidden || m.oldValue === null || el.tagName !== "SECTION" || !el.closest("#main") || el.closest(".tabpanes")) continue;
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
-      const h = el.scrollHeight; if (!h) continue;
-      el.animate([{ height: "0px", opacity: 0, overflow: "hidden" }, { height: h + "px", opacity: 1, overflow: "hidden" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
-    }
-  }).observe(document.body, { attributes: true, attributeFilter: ["hidden"], attributeOldValue: true, subtree: true });
-  // 3.99.478: what replaces a loader fades in softly (no sudden jump)
-  new MutationObserver((list) => {
-    for (const m of list) {
-      if (!m.removedNodes.length || !m.addedNodes.length) continue;
-      let had = false; for (const n of m.removedNodes) if (n.nodeType === 1 && n.classList.contains("loading")) { had = true; break; }
-      if (had) for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("loading")) n.classList.add("ld-in"); // no layout read: the new nodes are not drawn yet
-    }
-  }).observe(document.body, { childList: true, subtree: true });
 
   // Line icons (stroke drawn with the text colour).
   const ICONS = {
