@@ -1001,7 +1001,8 @@
       <div class="cvr-title">COLLECTION VOUCHER</div><div class="cvr-sub">${purpose === "COVERAGE" ? "COVERAGE PAYMENT" : "COLLECTION RECEIPT"}</div>
       <div class="cvr-dash"></div>
       <div class="cvr-main"><div class="cvr-f two">${fields.map(f).join("")}</div>
-        <div class="cvr-qr"><img src="${E.qrDataUrl(`EMONCV|${v.cv_no}${key ? "|" + key : ""}`)}" alt="Voucher QR code"><small>${esc(v.cv_no)}</small></div></div>
+        <div class="cvr-qr"><img src="${E.qrDataUrl(`EMONCV|${v.cv_no}${key ? "|" + key : ""}`)}" alt="Voucher QR code"><small>${esc(v.cv_no)}</small></div>
+        ${unpaid(v) ? `<div class="cvr-qr cvr-pay"><img src="img/instapay-qr.png" alt="InstaPay QR to pay"><small>PAY BY INSTAPAY</small></div>` : ""}</div>
       <div class="cvr-dot"></div>
       <table class="cvr-tbl"><thead><tr><th>PARTICULARS</th><th class="num">${unpaid(v) ? "AMOUNT TO COLLECT" : "AMOUNT"} (PHP)</th></tr></thead>
         <tbody><tr><td>${esc(what)}</td><td class="num">${peso(v.amount)}</td></tr></tbody></table>

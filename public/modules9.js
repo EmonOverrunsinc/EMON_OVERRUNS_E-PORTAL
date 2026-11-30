@@ -220,7 +220,7 @@
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
   // 3.99.450: THE ID CARD JOURNEY, step by step, from the job application to the employee's own PIN (done: green with the
   // date; the next step: gold with NEXT)
-  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING · PHP 150"],
+  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING"],
     ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"], ["pin", "PIN SET"]];
   const shortDay = (iso) => { const [y, m, d] = String(iso || "").slice(0, 10).split("-"); return m ? `${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][+m - 1]} ${+d}` : ""; };
   function journeyHtml({ sub, appr, ready, card, pin }) {
@@ -236,7 +236,7 @@
   const LOGW = { generated: "GENERATED", waiting_print: "SENT TO PRINTING", arrived: "ARRIVED OFFICE", received: "RECEIVED OFFICE", collected: "COLLECTED · SIGNED RECORD",
     active: "ACTIVATED", deactivated: "DEACTIVATED", card_scanned: "CARD SCANNED · MATCHED" };
   function logHtml(card, pin) {
-    const L = (Array.isArray(card.steps) ? card.steps : []).map((x) => ({ at: x.at, w: LOGW[x.step] || String(x.step || "").toUpperCase(), by: x.by, note: x.note }));
+    const L = (Array.isArray(card.steps) ? card.steps : []).map((x) => ({ at: x.at, w: LOGW[x.step] || String(x.step || "").toUpperCase(), by: x.by === "E-PORTAL" ? "" : x.by, note: x.step === "deactivated" ? "" : x.note }));
     if (!L.some((x) => x.w === "GENERATED") && card.issued_at) L.push({ at: card.issued_at, w: "GENERATED", by: card.issued_by_name });
     if (card.fee_cv_id) L.push({ at: card.printing_at || card.issued_at, w: "FEE PAID · PHP 150" });
     if (card.fee_deducted_at) L.push({ at: card.fee_deducted_at, w: "FEE TAKEN FROM SALARY · PHP 150" });
@@ -308,7 +308,8 @@
     const list = cards.data || [], card = list.find((c) => c.status === "active"), at = stepOf(card);
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
-    const [d, pin] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id)]);
+    const [d, pin, fee] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id),
+      card ? Promise.resolve(sb.rpc("card_fee_state", { p_card: card.id })).then((r) => (r.error ? null : r.data), () => null) : null]); // 3.99.464 (SQL 192)
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
     // what Generate New ID needs: a photo, an approved signature, the name and the position
@@ -316,16 +317,28 @@
     const ready = need.every(([ok]) => ok);
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
+    // 3.99.464: RELEASE: the PHP 150 fee is paid first (salary now, or an UNPAID voucher for cash / GCash); then Release prints
+    // the release paper; after it, Scan or Upload the signed paper (1 to 3 pages)
+    const feePaid = !!fee?.paid || (!fee && (!!card?.fee_deducted_at)), relKey = `eo-rel-${card?.id || ""}`;
+    const released = (() => { try { return localStorage.getItem(relKey) === "1"; } catch (_) { return false; } })();
+    const feeBtns = fee?.cv_status === "unpaid"
+      ? `<a class="btn primary" href="#collection/${esc(fee.cv_id)}">${ic("receipt")} Fee Voucher ${esc(fee.cv_no || "")}</a>${act("idfFeeSal", "From Salary", "wallet")}`
+      : `${act("idfFeeSal", "From Salary", "wallet", "primary")}${act("idfFeeCash", "Cash", "wallet")}${act("idfFeeG", "GCash", "wallet")}`;
+    const relBtns = !feePaid ? feeBtns
+      : `${act("idfRecord", "Release", "print", released ? "" : "primary")}${released ? `<label class="btn primary" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
+        <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>` : ""}`;
     const stepBtns = !card ? "" : {
       generated: act("idfPrint", "Send to Printing", "send", "primary"),
       waiting_print: act("idfArrived", "Arrived Office", "check", "primary"),
       arrived: act("idfReceived", "Received Office", "check", "primary"),
-      received: `${act("idfRecord", "Collection Record", "print")}<label class="btn primary" for="idfUp">${ic("upload")} Upload Signed Record</label><input type="file" id="idfUp" accept="image/*,application/pdf" hidden>`,
+      received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
-      old: `${act("idfRecord", "Collection Record", "print")}<label class="btn primary" for="idfUp">${ic("upload")} Upload Signed Record</label><input type="file" id="idfUp" accept="image/*,application/pdf" hidden>` }[at] || "";
+      old: relBtns }[at] || "";
+    const relText = !feePaid ? (fee?.cv_status === "unpaid" ? `Card fee PHP 150 · UNPAID · pay at the office` : "Card fee PHP 150 · choose how it is paid")
+      : released ? "Scan or upload the signed paper · 1 to 3 pages" : "Fee PAID · release the card";
     const nextText = !card ? (ready ? "Generate the ID card" : "Add the photo and the approved signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
-        received: "Print the collection record, have it signed and upload it", collected: "Scan the back of the printed card to activate it", old: "Print the collection record, have it signed and upload it" }[at]
+        received: relText, collected: "Scan the back of the card to activate it", old: relText }[at]
         || (at === "active" && !pin?.set ? (pin?.one_time ? "The employee types the one-time PIN and chooses a PIN" : "Give the employee a one-time PIN") : "");
     const nextBtns = !card ? (em.status !== "terminated" && ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : at === "active" && !pin?.set ? act("idfOtp", "New One-Time PIN", "key", "primary") : stepBtns;
@@ -336,15 +349,10 @@
         <div class="idc-side">
           ${card ? E.kvTable([
             ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],
-            ["Issued", `${mdy(card.issued_at)}${card.issued_by_name ? ` · by ${card.issued_by_name}` : ""}`],
             ["Valid Until", mdy(card.valid_until)],
-            ...(card.fee_cv_id ? [["ID Card Fee", "", `<a href="#collection/${esc(card.fee_cv_id)}">PHP 150.00 · PAID</a>`]] : card.fee_method === "salary" ? [["ID Card Fee", "", card.fee_deducted_at ? `PHP 150.00 · <span class="pill approved">DEDUCTED</span>` : `PHP 150.00 · <span class="pill pending">SALARY DEDUCTION · PENDING</span>`]] : []),
-            ...(card.activated_at ? [["Activated", `${mdy(card.activated_at)}${card.activated_by_name ? ` · by ${card.activated_by_name}` : ""}`]] : []),
-            ["Portal Account", "", em.profile_id ? `<span class="pill approved">LINKED</span>` : `<span class="pill pending">NOT LINKED</span>`],
-            ["Printed", card.print_count ? `${card.print_count} time${card.print_count === 1 ? "" : "s"} · last ${mdy(card.last_printed_at)}` : "Not printed yet"]]) : ""}
+            ["Card Fee", "", feePaid ? `PHP 150.00 · <span class="pill approved">PAID</span>` : fee?.cv_status === "unpaid" ? `<a href="#collection/${esc(fee.cv_id)}">PHP 150.00 · ${esc(fee.cv_no || "")}</a> <span class="pill pending">UNPAID</span>` : `PHP 150.00 · <span class="pill pending">NOT PAID</span>`]]) : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
-            ${card?.fee_cv_id ? `<a class="btn" href="#collection/${esc(card.fee_cv_id)}">${ic("receipt")} Fee Voucher PHP 150</a>` : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
           </div>
@@ -386,15 +394,30 @@
     if ($("#idfArrived", el)) $("#idfArrived", el).onclick = () => step("card_arrived", { p_card: card.id }, "Card arrived at the office.");
     if ($("#idfReceived", el)) $("#idfReceived", el).onclick = () => step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`,
       `The office received card <b>${esc(card.card_no)}</b>?<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`);
-    if ($("#idfRecord", el)) $("#idfRecord", el).onclick = () => collectionRecord(em, card, d);
-    if ($("#idfUp", el)) $("#idfUp", el).onchange = async (e) => {
+    const settle = async (how) => {
+      const { data: st, error } = await sb.rpc("card_fee_settle", { p_card: card.id, p_how: how });
+      if (error) return fail(error, /card_fee_settle|function|PGRST202/.test(error.message || "") ? "Run the database update 192 first" : "Could not set the card fee");
+      toast(st?.paid ? "PHP 150 taken from salary · card fee PAID." : `Voucher ${st?.cv_no || ""} made · PHP 150 UNPAID · pay at the office.`); again();
+    };
+    if ($("#idfFeeSal", el)) $("#idfFeeSal", el).onclick = () => settle("salary");
+    if ($("#idfFeeCash", el)) $("#idfFeeCash", el).onclick = () => settle("cash");
+    if ($("#idfFeeG", el)) $("#idfFeeG", el).onclick = () => settle("gcash");
+    if ($("#idfRecord", el)) $("#idfRecord", el).onclick = async () => {
+      await collectionRecord(em, card, d);
+      try { localStorage.setItem(relKey, "1"); } catch (_) {}
+      const wait = setInterval(() => { if (!document.querySelector(".pv-desk, .preview-back, #pvWrap")) { clearInterval(wait); if (el.isConnected) again(); } }, 600); // back on the ID card page: Scan / Upload
+    };
+    const upSigned = async (e) => {
       const files = Array.from(e.target.files || []); if (!files.length) return;
-      const failed = await E.uploadRecords("employee", em.id, "id_collection", files.slice(0, 1));
+      if (files.length > 3) toast("Only the first 3 pages are saved.", true);
+      const failed = await E.uploadRecords("employee", em.id, "id_collection", files.slice(0, 3));
       if (failed) return toast("The record could not be uploaded.", true);
       const { data: att } = await sb.from("attachments").select("id").eq("owner_type", "employee").eq("owner_id", em.id).eq("kind", "id_collection").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (!att) return toast("The record could not be found after upload.", true);
-      step("card_collected", { p_card: card.id, p_attachment: att.id }, "Signed record saved. The card can now be activated.");
+      step("card_collected", { p_card: card.id, p_attachment: att.id }, "Signed paper saved. Scan the card to activate it.");
     };
+    if ($("#idfUp", el)) $("#idfUp", el).onchange = upSigned;
+    if ($("#idfScan", el)) $("#idfScan", el).onchange = upSigned;
     // 3.99.458: ACTIVATE needs the card in hand: scan the QR on the back of the printed card; the server checks it is this card (SQL 190)
     if ($("#idfActivate", el)) $("#idfActivate", el).onclick = () => {
       toast(`Scan the QR code on the back of card ${card.card_no}.`);
