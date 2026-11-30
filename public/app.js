@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.445"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.446"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.445"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.446"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -774,7 +774,7 @@
       <div class="eos-head"><b>${esc(C.company.name)}</b></div>${line("b", 8)}
       <div class="eos-logo"><svg class="eos-ring" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="${id}" d="M50,50 m-40.4,0 a40.4,40.4 0 1,1 80.8,0 a40.4,40.4 0 1,1 -80.8,0"/></defs>
         <circle cx="50" cy="50" r="49" fill="#fff" stroke="#b8901e" stroke-width="1.2"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#b8901e" stroke-width=".8"/>
-        <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#12306b"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
+        <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#134299"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
         <div class="eos-logo-in">${logoHtml("eos-img")}</div></div>
       <div class="eos-mid"><div class="eos-no">${esc(no)}</div>
         <div class="eos-ref">${lines.length ? lines.map((l, i) => `<span class="eos-line${i ? "" : " main"}">${esc(l)}</span>`).join("") : noRef || docNo ? "" : code ? esc(ref) : "REFERENCE NO"}<small>${esc(site.toLowerCase())}/verify</small><em class="eos-printed"><span>${esc(dateTime(new Date().toISOString()))}</span>${S.profile?.full_name ? `<span>PRINTED BY: ${esc(String(S.profile.full_name).toUpperCase())}</span>` : ""}${trx ? `<span class="eos-trx">TRX ID ${esc(String(trx).toUpperCase())}</span>` : ""}</em></div></div></div>`; // 3.99.240: and the record's TRX ID
@@ -835,7 +835,7 @@
     let el = document.getElementById("staffWm");
     if (!p || p.role === "admin") { el?.remove(); return; }
     const t = `${p.full_name || p.email || ""} · ${mdy(isoToday())}`.toUpperCase();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="20" y="130" transform="rotate(-24 210 110)" font-family="Arial" font-size="17" font-weight="700" fill="#1f3a6e" fill-opacity=".07">${t.replace(/[&<>"]/g, "")}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="20" y="130" transform="rotate(-24 210 110)" font-family="Arial" font-size="17" font-weight="700" fill="#134299" fill-opacity=".07">${t.replace(/[&<>"]/g, "")}</text></svg>`;
     if (!el) { el = document.createElement("div"); el.id = "staffWm"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }
@@ -2953,7 +2953,7 @@
     const waves = [0, 1, 2, 3, 4, 5].map((k) => {
       let d = "";
       for (let x = 0; x <= 700; x += 5) d += `${x ? " L" : "M"}${x} ${(60 + (k - 2.5) * 2.2 + Math.sin((x / 70) * 2 * Math.PI + k * 0.7) * (3.2 + k * 0.5)).toFixed(1)}`;
-      return `<path d="${d}" stroke="${k % 2 ? "#a87a22" : "#12306b"}" stroke-opacity="${(0.1 + k * 0.012).toFixed(3)}" stroke-width=".55" fill="none"/>`;
+      return `<path d="${d}" stroke="${k % 2 ? "#a87a22" : "#134299"}" stroke-opacity="${(0.1 + k * 0.012).toFixed(3)}" stroke-width=".55" fill="none"/>`;
     }).join("");
     const words = ["EMON", "OVERRUNS", "·", ...(id ? [id, "·"] : []), ...(ident ? [ident, "·"] : [])];
     const line = (y, fill, op) => {
@@ -2965,7 +2965,7 @@
       }
       return out;
     };
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}${line(18, "#12306b", ".20")}${line(112, "#a87a22", ".24")}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}${line(18, "#134299", ".20")}${line(112, "#a87a22", ".24")}</svg>`;
     return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
   };
   // 3.99.199: A CUSTOMER'S PAPER (opts.customerId): the customer's Public Identification is in the security line; with HIDE
