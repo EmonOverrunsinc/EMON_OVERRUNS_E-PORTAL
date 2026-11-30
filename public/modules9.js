@@ -303,7 +303,7 @@
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
     const stepBtns = !card ? "" : {
-      generated: act("idfPrint", "Send to Printing · ₱150 Fee", "send", "primary"),
+      generated: act("idfPrint", "Send to Printing", "send", "primary"),
       waiting_print: act("idfArrived", "Arrived Office", "check", "primary"),
       arrived: act("idfReceived", "Received Office", "check", "primary"),
       received: `${act("idfRecord", "Collection Record", "print")}<label class="btn primary" for="idfUp">${ic("upload")} Upload Signed Record</label><input type="file" id="idfUp" accept="image/*,application/pdf" hidden>`,
@@ -361,8 +361,14 @@
       if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 170 first" : "Could not save this step");
       toast(okText); again();
     };
-    if ($("#idfPrint", el)) $("#idfPrint", el).onclick = async () => { const fee = await feeChoice("Send to Printing"); if (!fee) return;
-      step("card_send_printing", { p_card: card.id, p_fee: fee }, fee === "cash" ? "Sent to printing. The ₱150 ID card fee is paid." : "Sent to printing. ₱150 will be deducted from the next salary."); };
+    // 3.99.452: the ₱150 fee is settled by itself: from unpaid salary (PAID at once) or else from the next payslip (SQL 186)
+    if ($("#idfPrint", el)) $("#idfPrint", el).onclick = async () => {
+      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to printing?<br><br>The ₱150 ID card fee is taken from ${esc(fullName(em))}'s unpaid salary. If no salary is unpaid, it is taken from the next payslip.`, { title: "Send to Printing", ok: "Send to Printing" }))) return;
+      const { data, error } = await sb.rpc("card_send_printing", { p_card: card.id, p_fee: "auto" });
+      if (error) return fail(error, "Could not send the card to printing");
+      toast(data?.fee_deducted_at ? "Sent to printing. ₱150 taken from unpaid salary · fee PAID." : data?.fee_cv_id ? "Sent to printing. The ₱150 fee is paid." : "Sent to printing. ₱150 will be taken from the next payslip.");
+      again();
+    };
     if ($("#idfArrived", el)) $("#idfArrived", el).onclick = () => step("card_arrived", { p_card: card.id }, "Card arrived at the office.");
     if ($("#idfReceived", el)) $("#idfReceived", el).onclick = () => step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`,
       `The office received card <b>${esc(card.card_no)}</b>?<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`);
@@ -376,8 +382,8 @@
       step("card_collected", { p_card: card.id, p_attachment: att.id }, "Signed record saved. The card can now be activated.");
     };
     if ($("#idfActivate", el)) $("#idfActivate", el).onclick = async () => {
-      const fee = card.fee_method ? null : await feeChoice(`Activate ${card.card_no}`); if (!card.fee_method && !fee) return;
-      step("activate_employee_card", { p_card: card.id, p_fee: fee }, `Card ${card.card_no} is ACTIVE.`, card.fee_method ? `Activate card <b>${esc(card.card_no)}</b>? ${esc(fullName(em))} can use it at once.` : null); };
+      step("activate_employee_card", { p_card: card.id, p_fee: card.fee_method ? null : "auto" }, `Card ${card.card_no} is ACTIVE.`,
+        `Activate card <b>${esc(card.card_no)}</b>? ${esc(fullName(em))} can use it at once.${card.fee_method ? "" : " The ₱150 fee is taken from unpaid salary (or the next payslip)."}`); };
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;
@@ -591,21 +597,6 @@
     });
   }
   // 3.99.391: how the PHP 150 ID card fee is paid: cash now, or deducted from the next salary
-  function feeChoice(title) {
-    return new Promise((resolve) => {
-      let done = false;
-      const m = E.modal(title, `<p style="margin-top:0">The ID card fee is <b>₱ 150.00</b>. How is it paid?</p>
-        <div class="seg idf-fee"><button type="button" class="on" data-fee="cash">${ic("wallet")} Paid in Cash</button><button type="button" data-fee="salary">${ic("receipt")} Deduct from Salary</button></div>
-        <p class="muted" id="idfFeeNote">A Collection Voucher of ₱ 150.00 is made, PAID, its date locked.</p>`,
-        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idfFeeOk">${ic("check")} Continue</button>`, { onClose: () => { if (!done) resolve(null); } });
-      let fee = "cash";
-      m.el.querySelectorAll("[data-fee]").forEach((b) => (b.onclick = () => { fee = b.dataset.fee; m.el.querySelectorAll("[data-fee]").forEach((x) => x.classList.toggle("on", x === b));
-        $("#idfFeeNote", m.el).textContent = fee === "cash" ? "A Collection Voucher of ₱ 150.00 is made, PAID, its date locked." : "₱ 150.00 is taken from the employee's next payslip (Other Deductions)."; }));
-      $("[data-x]", m.el).onclick = () => { done = true; m.close(); resolve(null); };
-      $("#idfFeeOk", m.el).onclick = () => { done = true; m.close(); resolve(fee); };
-    });
-  }
-
   // ---------- a scanned card (anyone): who it belongs to and whether it is valid ----------
   async function cardCheck(code) {
     const { data, error } = await sb.rpc("check_employee_card", { p_code: code });
