@@ -6397,3 +6397,32 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .eos .eos-ref small, .page .eos .eos-ref small { font-size: 3.9pt !important; line-height: 1.2; }
 .eos .eos-ref .eos-printed, .page .eos .eos-ref .eos-printed { font-size: 3.3pt !important; margin-top: .3mm !important; }
 .eos .eos-printed > span { line-height: 1.15 !important; }
+/* ===== 3.99.434: CANDLE CHARTS on the dashboards (green on / above the average, red below, gold dashed average) and SPACE
+   between the dashboard sections ===== */
+.cdl { margin: 14px 0 4px; padding: 14px 14px 10px; border: 1px solid #e3e9f4; border-radius: 14px; background: #fff; }
+.cdl-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.cdl-h b { font-size: 14.5px; color: #0f2a66; } .cdl-h small { color: #7183a6; font-size: 12px; }
+.cdl-key { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 11.5px; color: #5b6b8c; }
+.cdl-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.cdl-key i.up { background: #1e8e4e; } .cdl-key i.dn { background: #d23b3b; } .cdl-key i.ln { width: 16px; height: 0; border-top: 2px dashed #f2b705; border-radius: 0; }
+.cdl-plot { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 170px; padding-bottom: 18px; border-bottom: 1px solid #dce3f0; }
+.cdl-plot.many { gap: 2px; }
+.cdl-c { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.cdl-c span { display: block; width: 100%; max-width: 26px; border-radius: 4px 4px 1px 1px; background: #1e8e4e; transition: height .5s cubic-bezier(.2, .8, .2, 1); }
+.cdl-c.dn span { background: #d23b3b; } .cdl-c.na span { background: #cfd8e6; }
+.cdl-c:hover span, .cdl-c:focus-visible span { filter: brightness(1.15); box-shadow: 0 0 0 2px #f2b70588; }
+.cdl-c em { position: absolute; bottom: -17px; font-style: normal; font-size: 10px; color: #7183a6; }
+.cdl-plot.many .cdl-c:nth-child(even) em { visibility: hidden; }
+.cdl-avg { position: absolute; left: 0; right: 0; bottom: calc(18px + (100% - 18px) * var(--avg) / 100%); border-top: 2px dashed #f2b705; pointer-events: none; }
+@media (max-width: 700px) { .cdl-plot { height: 140px; } .cdl-plot.many .cdl-c em { visibility: hidden; } .cdl-plot.many .cdl-c:nth-child(5n+1) em { visibility: visible; } .cdl-key { margin-left: 0; } }
+.os-cdl .cdl { margin-top: 0; }
+/* the Manila office's 6 months: green / red like candles */
+.eo-bar.up .eo-fill { background: #1e8e4e !important; } .eo-bar.dn .eo-fill { background: #d23b3b !important; }
+.eo-bar.now .eo-fill { box-shadow: 0 0 0 2px #f2b705; }
+/* space between the dashboard sections */
+#main:has(> .home-hero) > * { margin-top: 0 !important; margin-bottom: 20px !important; }
+#main:has(> .home-hero) > .home-h { margin-bottom: 10px !important; }
+#main:has(> .home-hero) .dash-grid { gap: 20px !important; }
+#main:has(> .home-hero) .tiles { gap: 14px !important; }
+@media (max-width: 700px) { #main:has(> .home-hero) > * { margin-bottom: 16px !important; } #main:has(> .home-hero) .dash-grid { gap: 16px !important; } }
+.cdl-key > span { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }

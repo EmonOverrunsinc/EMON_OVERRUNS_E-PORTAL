@@ -186,6 +186,7 @@
     const T = (f) => rows.reduce((s, r) => s + f(r), 0);
     holder.innerHTML = `<div class="ol-dash">
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
+      ${dayCandles(mm.sales, monthNow(), "All shops · daily sales")}
       ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span><em>₱ ${peso(r.today)}</em><small class="${r.pool < 0 ? "neg" : ""}">Net Balance ₱ ${peso(r.pool)}</small></a>`).join("")}</div>`;
     rankCards(holder, monthNow());
   };
@@ -194,6 +195,14 @@
     const r = rk.get(el.dataset.oid);
     if (r) el.innerHTML = E.rankTag(r.rank); // 3.99.201: #1, #2 (not a round number)
   }));
+  // 3.99.434: the candle chart of the month's daily sales (days up to today in this month)
+  const dayCandles = (sales, m, title) => {
+    const dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), n = m === monthNow() ? Math.min(dim, +today().slice(8, 10)) : dim;
+    const key = (i) => `${m}-${String(i).padStart(2, "0")}`, mon = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString("en-US", { month: "short" });
+    const vals = [], empty = [], labels = [];
+    for (let i = 1; i <= n; i++) { const r = sales.filter((x) => x.sale_date === key(i)); vals.push(sum(r, "total")); empty.push(!r.length); labels.push(`${mon} ${i}`); }
+    return vals.some((v) => v > 0) ? E.candles(vals, { labels, empty, title, sub: E.monthText(m) }) : "";
+  };
   const kpi = (k, v, cls = "") => `<div class="ol-kpi ${cls}${num(v) < 0 ? " neg" : ""}"><small>${esc(k)}</small><b>₱ ${peso(v)}</b></div>`;
 
   // ---------- Outlets: the list of the shops ----------
@@ -406,6 +415,7 @@
       <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} ₱ ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, "This month")}
         <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>₱ ${peso(pool)}</b><span>Cash out not used yet · used this month ₱ ${peso(usedM)} (rent · stock · bank · bills)</span></div></div>
       <div class="os-actions">${edit ? `<button type="button" class="btn primary" id="olSale">${ic("plus")} Add Daily Sales</button>` : ""}</div>
+      ${mine || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · daily sales`)}</section>`}
       <section class="os-daily"><div class="os-daily-h"><b>Daily Sales · ${esc(E.monthText(m))}</b>${mine || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
       <section class="os-info" id="osInfo" hidden><div class="os-info-head"><b>${ic("folder")} Info · ${esc(o.code)}</b><button type="button" class="btn small" id="osInfoClose">${ic("x")} Close</button></div>
         <div class="tabs os-tabs" id="osTabs">${tabs.map(([t, n], k) => `<button type="button" class="${k ? "" : "on"}" data-t="${k}">${esc(t)}${n ? ` <em>${n}</em>` : ""}</button>`).join("")}</div>

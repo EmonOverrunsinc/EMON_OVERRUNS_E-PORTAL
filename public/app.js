@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.433"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.434"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.433"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.434"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2766,6 +2766,15 @@
   }
 
 
+  // 3.99.434: CANDLE CHART for the dashboards: one bar per day (or month), green on / above the average, red below, grey
+  // when nothing was recorded; a gold dashed line at the average; the value shows when a bar is tapped
+  function candles(vals, { labels = [], title = "", sub = "", empty = [] } = {}) {
+    const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
+    const top = Math.max(1, ...vals) * 1.08, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
+    const many = vals.length > 16;
+    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span><i class="ln"></i>Average ₱ ${peso(avg)}</span></span></div>
+      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" title="${esc(labels[i] || "")}: ₱ ${peso(v)}" aria-label="${esc(labels[i] || "")}: ₱ ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%"></span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div></div>`;
+  }
   // ---------- report preview window ----------
   // size: "" (A4 portrait), "landscape" (A4 landscape), "a5l" (A5 landscape slip) or "letter" (US Letter portrait, 3.99.423).
   // Download: each page of the preview becomes a page of an original-resolution PDF inside a ZIP (A4; A5 or A4 across), but
@@ -3656,7 +3665,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, {
+  Object.assign(window.EO, { candles,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, pushAlert, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
