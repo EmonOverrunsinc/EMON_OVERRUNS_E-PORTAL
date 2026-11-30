@@ -292,9 +292,9 @@
         <li>THE CARD IS RETURNED TO THE OFFICE WHEN THE EMPLOYMENT ENDS.</li>
         <li>EMON OVERRUNS MAY FREEZE, BLACKLIST OR CANCEL THIS CARD AT ANY TIME IF ANY COMPANY RULE IS NOT FOLLOWED.</li>
         <li>MISUSE, COPYING OR LENDING OF THE CARD MAY LEAD TO DISCIPLINARY ACTION.</li></ol></div>
-      <div class="idcol-stampbox"><div class="idcol-rstamp"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>RELEASED</b><small>${esc(E.shopDate ? E.shopDate(card.collected_at || E.isoToday()) : mdy(card.collected_at || E.isoToday()).toUpperCase())}</small><i>EMON OVERRUNS OFFICE</i></div></div>
+      <div class="idcol-stampbox"><div class="idcol-agree"><b>☑ I HAVE READ AND I AGREE</b><span>I, ${esc(nm)}, have read and agree to all the rules above, and I received my Employee ID card ${esc(card.card_no)} in good condition.</span></div><div class="idcol-rstamp"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>RELEASED</b><small>${esc(E.shopDate ? E.shopDate(card.collected_at || E.isoToday()) : mdy(card.collected_at || E.isoToday()).toUpperCase())}</small><i>EMON OVERRUNS OFFICE</i></div></div>
       <div class="idcol-sign"><div><div class="sl"></div><small>RECEIVED BY · SIGNATURE</small></div>
-        <div><div class="sl"></div><div class="idcol-boss">${boss}</div><small>RELEASED BY</small></div></div></div>`;
+        <div><div class="sl"></div><small class="idcol-by">ISSUED BY</small><div class="idcol-boss">${boss}</div></div></div></div>`;
     E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { trx: card.id });
   }
   async function idCardTab(em, el, reload) {

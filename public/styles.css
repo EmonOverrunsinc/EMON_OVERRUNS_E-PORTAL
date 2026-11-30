@@ -6659,3 +6659,10 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .es-chip.warn { background: #fdecea; color: #c8102e; border-color: #f3c1bd; }
 .es-view { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #fff6dc; border: 1px solid #e2b33c; color: #7a5600; font-size: 13px; }
 .es-view svg { width: 16px; height: 16px; } .es-view b { letter-spacing: .1em; }
+/* 3.99.468: the release paper: ISSUED BY on top; the stamp all red */
+.page .idcol-by { display: block; margin: 1mm 0 0; font-size: 7.5pt; letter-spacing: .12em; font-weight: 800; color: #1d4fb0; }
+.page .idcol-boss .eo-stamp, .page .idcol-boss .eo-stamp * { color: #c8102e !important; }
+/* 3.99.468: the holder agrees in writing (left of the RELEASED stamp) */
+.page .idcol-stampbox { justify-content: space-between !important; align-items: center; gap: 6mm; }
+.page .idcol-agree { flex: 1; display: grid; gap: 1mm; padding: 2.5mm 3.5mm; border: .35mm solid #1d4fb0; border-radius: 2mm; background: #f4f7fd; }
+.page .idcol-agree b { font-size: 9pt; letter-spacing: .06em; color: #1d4fb0; } .page .idcol-agree span { font-size: 8pt; line-height: 1.4; color: #10203f; }
