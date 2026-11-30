@@ -233,18 +233,6 @@
       <small>${done[v] && when[v] ? esc(shortDay(when[v])) : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : ""}</small></li>`).join("")}</ol>`;
   }
   // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
-  const LOGW = { generated: "GENERATED", waiting_print: "SENT TO PRINTING", arrived: "ARRIVED OFFICE", received: "RECEIVED OFFICE", collected: "COLLECTED · SIGNED RECORD",
-    active: "ACTIVATED", deactivated: "DEACTIVATED", on_hold: "ON HOLD", undone: "UNDONE", card_scanned: "VERIFIED" };
-  function logHtml(card) { // only this card's own events
-    const L = (Array.isArray(card.steps) ? card.steps : []).map((x) => ({ at: x.at, w: LOGW[x.step] || String(x.step || "").toUpperCase(), by: x.by === "E-PORTAL" ? "" : x.by, note: x.step === "deactivated" ? "" : x.note }));
-    if (!L.some((x) => x.w === "GENERATED") && card.issued_at) L.push({ at: card.issued_at, w: "GENERATED", by: card.issued_by_name });
-    if (card.fee_cv_id) L.push({ at: card.printing_at || card.issued_at, w: "FEE PAID · PHP 150" });
-    if (card.fee_deducted_at) L.push({ at: card.fee_deducted_at, w: "FEE TAKEN FROM SALARY · PHP 150" });
-    if (card.last_printed_at) L.push({ at: card.last_printed_at, w: `PRINTED${card.print_count > 1 ? ` · ${card.print_count} TIMES` : ""}` });
-    for (let i = L.length - 1; i >= 0; i--) if (!L[i].w || !L[i].at) L.splice(i, 1); // 3.99.473: no empty lines
-    L.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
-    return `<div class="idj-log"><b class="idj-lh">${ic("clock")} System Log</b><ol>${L.map((x) => `<li><small>${esc(mdy(String(x.at || "").slice(0, 10)))}</small><span>${esc(x.w)}${x.note && x.w !== "VERIFIED" && !/CARD MATCHED/.test(x.note) ? ` · ${esc(String(x.note))}` : ""}</span>${x.by ? `<em>${esc(String(x.by).toUpperCase())}</em>` : ""}</li>`).join("")}</ol></div>`;
-  }
   const pinStateOf = (empId) => Promise.resolve(sb.rpc("employee_pin_state", { p_employee: empId })).then((r) => (r.error ? null : r.data), () => null);
   // the job application page: where the new employee's ID card is
   async function cardJourneyBox(a, el) {
@@ -389,7 +377,7 @@
     const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
       ${nextText ? `<div class="idj-next"><div><small>NEXT STEP</small><b>${esc(nextText)}</b></div><div class="btnrow">${nextBtns}</div></div>` : ""}`;
     el.innerHTML = `${ri && ri.status !== "done" ? reissueTrack(ri) : ""}${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
-        ${card ? `<div class="idc-pair screen">${front(d)}${back(d)}</div>${logHtml(card)}` : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
+        ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">
           ${card ? E.kvTable([
             ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],
@@ -568,27 +556,15 @@
     const name = card.card_no + ".pdf";
     const { data: file } = await sb.storage.from("eoid-originals").download(name);
     if (!box.isConnected) return;
-    if (!file) {
-      await E.needLib("bwip");
-      const details = await cardData(employee, card);
-      if (!box.isConnected) return;
-      box.innerHTML = `<div class="idc-pair screen">${front(details)}${back(details)}</div><small>Original PDF unavailable.</small>`;
-      return;
-    }
-    box.innerHTML = `<div data-card-page>Loading card…</div>`; // 3.99.376: only the card picture (no ZIP / PDF buttons)
-    const pageBox = box.querySelector("[data-card-page]");
-    const png = await cardPng(file, Math.max(1, pageBox.clientWidth * 2)).catch(() => "");
-    if (!box.isConnected) return;
-    if (!png) { pageBox.textContent = "Your card could not be shown."; return; }
-    const img = new Image(); img.className = "own-id-img"; img.alt = "ID card " + card.card_no; img.src = png;
-    pageBox.replaceChildren(img);
-    // 3.99.391: downloading the card needs the Director (scan the Director's ID card and type the PIN)
-    const btn = document.createElement("div"); btn.className = "btnrow";
-    btn.innerHTML = `<button type="button" class="btn" data-dl>${ic("lock")} Download ID Card</button>`;
-    box.appendChild(btn);
+    if (!file) { box.innerHTML = `<small class="muted">The card file is not ready yet.</small>`; return; }
+    // 3.99.476: no card picture on the profile, only the Download ID Card button (the Director's PIN is needed)
+    box.innerHTML = `<div class="btnrow"><button type="button" class="btn primary" data-dl>${ic("lock")} Download ID Card</button></div>`;
+    const btn = box;
     btn.querySelector("[data-dl]").onclick = async () => {
       const ok = await directorAuth(`Download ID card ${card.card_no}`);
       if (!ok) return;
+      const png = await cardPng(file, 1600).catch(() => "");
+      if (!png) { toast("The card could not be made.", "error"); return; }
       const a = document.createElement("a"); a.href = png; a.download = `${card.card_no}.png`; document.body.appendChild(a); a.click(); a.remove();
       toast("ID card downloaded.");
     };
