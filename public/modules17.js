@@ -132,6 +132,10 @@
   const cardLive = (o) => { const s = storeNow(o); return s ? `<i></i><b>${s.word}</b> ${esc(s.t)}` : ""; };
   const liveHtml = (o) => { const s = storeNow(o); return s ? `<i></i><b>${s.word}</b>` : ""; };
   const liveNext = (o) => { const s = storeNow(o); return s ? esc(s.t) : ""; }; // 3.99.205: one line (the sales hours in the tip)
+  // 3.99.449: THE STORE NOW in one chip that changes by itself: OPEN · Lunch in 33 Min → LUNCH BREAK · Back in 20 Min → OPEN ·
+  // Closes in 1 Hr → CLOSED · Opens in …; under it today's hours (marked when changed for today)
+  const nowHtml = (o) => { const s = storeNow(o); if (!s) return "";
+    return `<div class="on-top"><i></i><b>${s.word}</b><span>${esc(s.t)}</span></div><small>${ic("clock")} Today ${esc(todayText(o))}</small>`; };
 
   // the money of the shops for a month (and today): sales, expenses, payments of their customer accounts
   async function monthMoney(outlets, m) {
@@ -417,10 +421,11 @@
       <section class="os-hero">
         <div class="os-hero-top"><div class="os-logo-col">${storeLogo(o, "big")}<span class="os-rk" id="osRank" data-oid="${esc(o.id)}" data-m="${esc(m)}" hidden></span></div>
           <div class="os-hero-m"><div class="os-code-row"><span class="os-code">${esc(o.code)}</span></div><h2>${esc(o.name)}</h2>${o.address ? `<p>${ic("pin")} ${esc(o.address)}</p>` : ""}</div></div>
-        <div class="os-chips"><span class="os-bid">${ic("lock")} Branch ID ${esc(bidText(o))}</span>${o._today ? "" : `<span>${ic("clock")} ${esc(hoursOf(o) || "Hours not set")}</span>`}${storeNow(o) && o.status !== "closed" ? `<span class="os-live st-${storeNow(o).k}" id="osLive" title="${storeNow(o).sales ? `Sales hours ${o._today ? "today" : "a day"}: ${storeNow(o).sales}` : ""}">${liveHtml(o)}</span><span class="os-next" id="osNext">${ic("clock")} ${liveNext(o)}</span>` : ""}${o._today ? `<span class="os-todayh" title="Changed for today${o._today.set_by_name ? ` by ${esc(o._today.set_by_name)}` : ""}${o._today.note ? ` · ${esc(o._today.note)}` : ""}">${ic("clock")} Today ${esc(todayText(o))}</span>` : ""}
+        <div class="os-chips"><span class="os-bid">${ic("lock")} Branch ID ${esc(bidText(o))}</span>${o._today ? "" : `<span>${ic("clock")} ${esc(hoursOf(o) || "Hours not set")}</span>`}
           ${rs.k === "none" ? "" : `<span class="r-${rs.k}">${rs.k === "paid" ? ic("check") + " " : ""}${esc(rentLine(rs))}</span>`}${o.status === "closed" ? `<span class="r-overdue">CLOSED</span>` : ""}</div>
         ${isAdmin() ? `<div class="os-details-action"><button type="button" class="btn small" id="olEdit">${ic("edit")} Edit Shop Details</button></div>` : ""}
-        <div class="os-month">${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}</div>
+        <div class="os-side"><div class="os-month">${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}</div>
+          ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-${storeNow(o).k}" id="osLive">${nowHtml(o)}</div>` : ""}</div>
       </section>
       ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store is closed and opens again tomorrow.</span></div>` : ""}
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
@@ -486,7 +491,7 @@
     }));
     bindStaff($("#olBody"), "outlet", { id: o.id, label: o.code }, st);
     // the store status counts by itself (every 30 seconds while this page is open)
-    const live = setInterval(() => { const el = $("#osLive"), s = storeNow(o); if (!el || !s) { clearInterval(live); return; } el.className = `os-live st-${s.k}`; el.innerHTML = liveHtml(o); const nx = $("#osNext"); if (nx) nx.innerHTML = `${ic("clock")} ${liveNext(o)}`; }, 30000);
+    const live = setInterval(() => { const el = $("#osLive"), s = storeNow(o); if (!el || !s) { clearInterval(live); return; } el.className = `os-now st-${s.k}`; el.innerHTML = nowHtml(o); }, 30000);
     (E.outletWeekRanks || E.outletRanks)(m).then((rk) => { // 3.99.226: the rank of THIS WEEK (Monday to Sunday) under the store logo
       const el = $("#osRank"), r = rk.get(o.id);
       if (!r || !el || el.dataset.oid !== o.id) return;
@@ -878,7 +883,7 @@
       <div class="mr-ht"><b>${esc(title)}</b><small>${esc(`${loc ? loc.toUpperCase() + "  ·  " : ""}${String(o.code).toUpperCase()} ${String(o.name).toUpperCase() === String(o.code).toUpperCase() ? "" : "· " + String(o.name).toUpperCase()}`)}</small></div></div>`;
     const foot = (txt, pg) => `<div class="mr-foot"><span>${esc(txt)}</span><span>Page ${pg} of 2</span></div>`;
     const cards = (list) => `<div class="mr-cards">${list.map(([l, v, sub, col, red]) => `<div class="mr-card" style="--c:${col}"><small>${esc(l)}</small><b${red ? ' class="neg"' : ""}>${esc(v)}</b><span>${esc(sub)}</span></div>`).join("")}</div>`;
-    const NAVY = "#134299", GOLD = "#F2B705", GREEN = "#1E8E4E", RED = "#D23B3B", LINE = "#DCE3F0", MUTED = "#5B6B8C"; // 3.99.433: the portal theme
+    const NAVY = "#1d4fb0", GOLD = "#F2B705", GREEN = "#1E8E4E", RED = "#D23B3B", LINE = "#DCE3F0", MUTED = "#5B6B8C"; // 3.99.433: the portal theme
     const niceStep = (span) => [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find((st) => span / st <= 8) || 100000;
     // a bar chart of the days (SVG, 1000 × 320 units)
     const chart = (vals, { cols, labels, avgLine, signed, Wc = 1000, Hc = 340 }) => {
