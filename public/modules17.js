@@ -531,7 +531,8 @@
   function saleForm(o, row, existing, prevOf = () => 0, exps = [], day = "") {
     const m = E.modal(`${o.code} · ${row ? "Edit Daily Sales" : "Add Daily Sales"}`, `<div class="formgrid ol-form sales-entry-form">
         <div class="span2"><label for="osDate">Sales date</label><input id="osDate" type="date" required value="${esc(row?.sale_date || day || today())}" aria-describedby="osDateHelp">
-          <small id="osDateHelp">${row ? "Changing the sales date leaves separately recorded expenses and cash outs on their original dates." : "Choose the date the sales were made."}</small></div>
+          ${row ? "" : `<div class="os-qd" role="group" aria-label="Quick date"><button type="button" class="btn small" data-qd="0">Today</button><button type="button" class="btn small" data-qd="1">Yesterday</button></div>`}
+          <small id="osDateHelp">${row ? "Changing the sales date leaves separately recorded expenses and cash outs on their original dates." : "Choose the date the sales were made."}</small><small class="os-taken" id="osTaken" hidden></small></div>
         <p class="span2 hint err" id="osSaveError" role="alert" hidden></p>
         <div class="span2"><label for="osNet">Total Net Sales *</label><input id="osNet" class="os-amt os-net" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.total) ? esc(row.total) : ""}" placeholder="0.00"></div>
         <div><label for="os_gcash">GCash</label><input id="os_gcash" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.gcash) ? esc(row.gcash) : ""}" placeholder="0.00"></div>
@@ -543,8 +544,9 @@
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
         <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">₱ 0.00</b></div>`}
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
-        <div class="span2"><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div>
-        <div class="span2"><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div>
+        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note and photos</summary>
+        <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div>
+        <div><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div></details>
       </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="osSave">${ic("check")} Save</button>`, { wide: true });
     const legacyKeys = ["maya", "bank", "card", "other"];
     const legacyOther = legacyKeys.reduce((sum, key) => sum + num(row?.[key]), 0);
@@ -575,7 +577,18 @@
     const errorBox = $("#osSaveError", m.el);
     const showError = (message) => { errorBox.textContent = message; errorBox.hidden = false; };
     const dateField = $("#osDate", m.el);
-    dateField.onchange = () => { errorBox.hidden = true; show(); };
+    // 3.99.442: FASTER ENTRY: the cursor starts in Net Sales; Enter goes to the next box and saves at the last one; Today /
+    // Yesterday in one tap; a date that already has a report is told at once
+    const taken = () => { const t = $("#osTaken", m.el); if (!t) return; const has = existing.some((x) => x.sale_date === dateField.value && x.id !== row?.id);
+      t.hidden = !has; t.textContent = has ? `${mdy(dateField.value)} already has a sales report.` : ""; };
+    $$("[data-qd]", m.el).forEach((b) => (b.onclick = () => { const d = new Date(`${today()}T00:00:00`); d.setDate(d.getDate() - Number(b.dataset.qd));
+      dateField.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; errorBox.hidden = true; taken(); show(); $("#osNet", m.el)?.focus(); }));
+    const order = ["osNet", "os_gcash", "osExp", "osOut"].map((id) => $("#" + id, m.el)).filter(Boolean);
+    order.forEach((inp, i) => inp.addEventListener("keydown", (ev) => { if (ev.key !== "Enter") return; ev.preventDefault();
+      const nx = order[i + 1]; if (nx) { nx.focus(); nx.select?.(); } else $("#osSave", m.el)?.click(); }));
+    setTimeout(() => { if (!row) $("#osNet", m.el)?.focus(); }, 250);
+    taken();
+    dateField.onchange = () => { errorBox.hidden = true; taken(); show(); };
     $("#osSave", m.el).onclick = async (e) => {
       const button = e.currentTarget, date = dateField.value;
       errorBox.hidden = true;

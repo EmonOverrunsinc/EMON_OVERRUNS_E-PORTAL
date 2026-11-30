@@ -6467,3 +6467,13 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .ol-row:not(:has(> em)) > small { grid-column: 1 / -1; }
 @media (min-width: 601px) { .ol-row:not(:has(> em)) { grid-template-columns: auto 1fr auto !important; } .ol-row:not(:has(> em)) > small { grid-column: auto; text-align: right; } }
 .bk-win { margin-top: 18px; } /* 3.99.441: Data Backup on Settings */
+/* 3.99.442: FASTER DAILY SALES ENTRY: big number boxes, Today / Yesterday buttons, a folded More */
+.sales-entry-form .os-amt { height: 52px; font-size: 21px; font-weight: 800; color: #0f2a66; letter-spacing: .01em; }
+.sales-entry-form .os-amt.os-net { height: 60px; font-size: 26px; border-color: #134299; }
+.sales-entry-form .os-qd { display: flex; gap: 8px; margin-top: 6px; }
+.sales-entry-form .os-qd .btn { min-height: 36px; }
+.sales-entry-form .os-taken { display: block; margin-top: 4px; color: #c33232; font-weight: 700; }
+.sales-entry-form .os-more { border: 1px dashed #cdd8ea; border-radius: 10px; padding: 8px 12px; }
+.sales-entry-form .os-more summary { cursor: pointer; color: #134299; font-weight: 700; font-size: 13.5px; }
+.sales-entry-form .os-more > div { margin-top: 10px; }
+@media (max-width: 700px) { .sales-entry-form .os-amt { font-size: 22px; } }
