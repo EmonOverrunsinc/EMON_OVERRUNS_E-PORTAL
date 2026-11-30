@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.480"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.481"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.480"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.481"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -348,11 +348,12 @@
   }
   // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
-  // 3.99.480: what replaces a loader fades in softly (no sudden jump)
+  // 3.99.481: what replaces a loader fades in softly (no sudden jump)
   new MutationObserver((list) => {
     for (const m of list) {
-      if (![...m.removedNodes].some((n) => n.nodeType === 1 && (n.classList.contains("loading") || n.querySelector?.(".loading.sk")))) continue;
-      for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("loading")) { n.classList.remove("ld-in"); void n.offsetWidth; n.classList.add("ld-in"); }
+      if (!m.removedNodes.length || !m.addedNodes.length) continue;
+      let had = false; for (const n of m.removedNodes) if (n.nodeType === 1 && n.classList.contains("loading")) { had = true; break; }
+      if (had) for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("loading")) n.classList.add("ld-in"); // no layout read: the new nodes are not drawn yet
     }
   }).observe(document.body, { childList: true, subtree: true });
 
@@ -569,14 +570,23 @@
     const r = new Z.MultiFormatReader(); r.setHints(hints);
     return r.decode(bmp).getText();
   }
+  // 3.99.481: a QR code is made once and kept (the same QR on a page opened again is copied, not made again)
+  const QR_KEEP = new Map(), QR_URL = new Map();
+  const qrKeep = (m, k, v) => { m.set(k, v); if (m.size > 120) m.delete(m.keys().next().value); return v; };
   function drawQr(canvas, text) {
     if (!window.bwipjs) { need("bwip").then(() => drawQr(canvas, text), () => {}); return true; }
-    try { window.bwipjs.toCanvas(canvas, { bcid: "qrcode", text, scale: 4, padding: 2, backgroundcolor: "FFFFFF" }); return true; }
-    catch (e) { console.error(e); return false; }
+    try {
+      const px = QR_KEEP.get(text);
+      if (px) { canvas.width = px.width; canvas.height = px.height; canvas.getContext("2d").putImageData(px, 0, 0); return true; }
+      window.bwipjs.toCanvas(canvas, { bcid: "qrcode", text, scale: 4, padding: 2, backgroundcolor: "FFFFFF" });
+      if (canvas.width && canvas.height) qrKeep(QR_KEEP, text, canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height));
+      return true;
+    } catch (e) { console.error(e); return false; }
   }
   function qrDataUrl(text) {
     if (!window.bwipjs) return codeMark("qrcode", text);
-    const c = document.createElement("canvas"); return drawQr(c, text) ? c.toDataURL("image/png") : "";
+    if (QR_URL.has(text)) return QR_URL.get(text);
+    const c = document.createElement("canvas"); return drawQr(c, text) ? qrKeep(QR_URL, text, c.toDataURL("image/png")) : "";
   }
   const fillCodes = (html) => html.replace(/bc:(pdf417|qrcode):([^"'\s<>]*)/g, (_, kind, t) => (kind === "pdf417" ? pdf417DataUrl : qrDataUrl)(decodeURIComponent(t)));
   // 3.35: the phone's own barcode reader (Chrome on Android and on a Mac) reads a QR code or a PDF417 at once, also a
@@ -2361,13 +2371,21 @@
     for (let i = 0; i < 6 && room && b.scrollWidth > room + 0.5 && fs > min; i++) { fs = Math.max(min, Math.floor(fs * (room / b.scrollWidth) * 10) / 10 - 0.2); b.style.fontSize = fs + "px"; }
     return !room || b.scrollWidth <= room + 0.5;
   };
-  const fitBoxes = () => $$("#main .idbox > b, #main .rec-tile > b").forEach((b) => {
-    const box = b.parentElement;
-    box.classList.remove("ib-wide"); b.style.fontSize = ""; b.style.whiteSpace = "nowrap";
-    if (shrink(b, 12)) return;
-    if (box.classList.contains("idbox") && box.parentElement?.matches(".ch-ids")) { box.classList.add("ib-wide"); b.style.fontSize = ""; if (shrink(b, 12)) return; }
-    if (!shrink(b, 11)) b.style.whiteSpace = "normal";
-  });
+  // 3.99.481: all boxes reset first, then measured together, then sized together (one layout, not one per box);
+  // only a box still too long after that is fitted one by one
+  const fitBoxes = () => {
+    const bs = $$("#main .idbox > b, #main .rec-tile > b");
+    if (!bs.length) return;
+    bs.forEach((b) => { b.parentElement.classList.remove("ib-wide"); b.style.fontSize = ""; b.style.whiteSpace = "nowrap"; });
+    const over = bs.map((b) => [b, b.clientWidth, b.scrollWidth]).filter(([, room, sw]) => room && sw > room + 0.5).map(([b, room, sw]) => [b, room, sw, parseFloat(getComputedStyle(b).fontSize)]);
+    over.forEach(([b, room, sw, fs]) => { b.style.fontSize = Math.max(12, Math.floor(fs * (room / sw) * 10) / 10 - 0.2) + "px"; });
+    over.filter(([b]) => b.scrollWidth > b.clientWidth + 0.5).forEach(([b]) => {
+      const box = b.parentElement;
+      if (shrink(b, 12)) return;
+      if (box.classList.contains("idbox") && box.parentElement?.matches(".ch-ids")) { box.classList.add("ib-wide"); b.style.fontSize = ""; if (shrink(b, 12)) return; }
+      if (!shrink(b, 11)) b.style.whiteSpace = "normal";
+    });
+  };
   // 3.99.207: a profile name fits ONE line (smaller writing, down to 15 px); only a very long name goes on 2 lines
   const fitNames = () => $$("#main .cust-hero .ch-name h2").forEach((h) => {
     h.style.fontSize = ""; h.style.whiteSpace = "nowrap";
