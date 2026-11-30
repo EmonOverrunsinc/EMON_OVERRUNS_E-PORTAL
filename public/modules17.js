@@ -130,8 +130,6 @@
   };
   const todayText = (o) => `${hourText(o._today?.opens || o.opens) || "—"} – ${hourText(o._today?.closes || o.closes) || "—"}`;
   const cardLive = (o) => { const s = storeNow(o); return s ? `<i></i><b>${s.word}</b> ${esc(s.t)}` : ""; };
-  const liveHtml = (o) => { const s = storeNow(o); return s ? `<i></i><b>${s.word}</b>` : ""; };
-  const liveNext = (o) => { const s = storeNow(o); return s ? esc(s.t) : ""; }; // 3.99.205: one line (the sales hours in the tip)
   // 3.99.449: THE STORE NOW in one chip that changes by itself: OPEN · Lunch in 33 Min → LUNCH BREAK · Back in 20 Min → OPEN ·
   // Closes in 1 Hr → CLOSED · Opens in …; under it today's hours (marked when changed for today)
   const nowHtml = (o) => { const s = storeNow(o); if (!s) return "";
@@ -878,7 +876,6 @@
     const Tgp = total * MARGIN, Tcogs = total - Tgp, Tnet = Tgp - Tcost, breakeven = DAILY / MARGIN, profDays = net.filter((v) => v > 0).length;
     const best = Math.max(...net), bestD = net.indexOf(best) + 1, worst = Math.min(...net), worstD = net.indexOf(worst) + 1;
     const loc = String(o.address || "").split(",").slice(-2).join(",").trim() || o.address || "";
-    const reportDate = `${String(N).padStart(2, "0")} ${mon} ${yy}`;
     const head = (title) => `<div class="mr-head"><div class="mr-co">${E.logoHtml("mr-logo")}<div><b>${esc(C.company.name)}</b><small>${esc(C.company.address.join(", "))}</small></div></div>
       <div class="mr-ht"><b>${esc(title)}</b><small>${esc(`${loc ? loc.toUpperCase() + "  ·  " : ""}${String(o.code).toUpperCase()} ${String(o.name).toUpperCase() === String(o.code).toUpperCase() ? "" : "· " + String(o.name).toUpperCase()}`)}</small></div></div>`;
     const foot = (txt, pg) => `<div class="mr-foot"><span>${esc(txt)}</span><span>Page ${pg} of 2</span></div>`;
@@ -913,7 +910,6 @@
     const sTitle = `SALES REPORT — ${monName.toUpperCase()} ${yy}`, sFoot = `${C.company.name} · ${o.code} · Sales Report · ${monName} ${yy}`;
     const colS = (v, i) => (!recorded[i] ? LINE : v >= avg ? GREEN : RED); // 3.99.433: green = on / above the daily average, red = below
     const sTable = (idx, tot) => `<table class="mr-t"><thead><tr><th>Date</th><th class="r">Sales (PHP)</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r${daySales[i] === hi ? " up" : recorded[i] && daySales[i] === lo ? " dn" : ""}">${recorded[i] ? n0(daySales[i]) : "NOT RECORDED"}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td></tr></tfoot>` : ""}</table>`;
-    const first15 = daySales.slice(0, 15).reduce((a, b) => a + b, 0);
     const sales1 = `<div class="mr">${head(sTitle)}<div class="mr-body">
       ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}`, NAVY], ["DAYS RECORDED", `${nRec} / ${N}`, nRec === N ? "All days" : `${N - nRec} missing`, NAVY], ["AVERAGE / DAY", P(avg, 0), "", GOLD], ["HIGHEST DAY", P(hi, 0), `${mon} ${hiD}`, GREEN], ["LOWEST DAY", P(lo, 0), `${mon} ${loD}`, RED]])}
       <div class="mr-ch"><h4>Daily Sales (PHP)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Above <i style="background:${RED}"></i>Below <i class="ln"></i>AVG</span></div>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;

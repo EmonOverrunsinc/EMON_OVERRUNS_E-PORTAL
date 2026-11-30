@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.478"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.479"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.478"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.479"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -138,7 +138,6 @@
   // 3.99.386: VIP = a customer with a credit limit of PHP 1,000,000 or more: the gold animated badge near the name (back again)
   const vipBox = (limit) => (num(limit) >= 1000000 ? `<span class="vip-box" title="VIP · credit limit PHP ${peso(limit)}">${ic("crown")}<b>VIP</b></span>` : "");
   const customerRanks = () => rankList("c-all", () => sb.rpc("customer_ranks"));
-  const customerWeeklyWinner = () => rankList("c-weekly-winner", () => sb.rpc("customer_weekly_winner"));
   const shortName = (r, max = 22) => {
     const full = fullName(r);
     if (full.length <= max) return full;
@@ -349,7 +348,7 @@
   }
   // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
-  // 3.99.478: what replaces a loader fades in softly (no sudden jump)
+  // 3.99.479: what replaces a loader fades in softly (no sudden jump)
   new MutationObserver((list) => {
     for (const m of list) {
       if (![...m.removedNodes].some((n) => n.nodeType === 1 && (n.classList.contains("loading") || n.querySelector?.(".loading.sk")))) continue;
@@ -3752,7 +3751,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, customerWeeklyWinner, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
+    shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
     renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
