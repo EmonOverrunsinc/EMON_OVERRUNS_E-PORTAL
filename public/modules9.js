@@ -278,24 +278,23 @@
     const boss = E.stampHtml?.({ ...bs, name: "EMON HASAN", eoid: bs.eoid || "EO-20260601", boss: true, date: mdy(card.collected_at || E.isoToday()).toUpperCase() }) || `<b>EMON HASAN</b>`;
     // 3.99.394: a one-time TEMPORARY PIN for the employee, printed on this paper (SQL 173)
     const tpin = await Promise.resolve(sb.rpc("card_temp_pin", { p_card: card.id })).then((r) => (r.error ? "" : r.data || ""), () => "");
-    const feeTxt = card.fee_method === "salary" ? `PHP 150.00 · SALARY DEDUCTION${card.fee_deducted_at ? " · DEDUCTED" : " · PENDING"}` : cv ? "PHP 150.00 · PAID" : "—";
+    // 3.99.467: the fee in one short line; its receipt no (the voucher, or the payslip it was taken from)
+    const ps = !cv && card.fee_payslip_id ? await sb.from("payslips").select("payslip_no").eq("id", card.fee_payslip_id).maybeSingle().then((r) => r.data, () => null) : null;
+    const feeTxt = card.fee_deducted_at ? "PHP 150.00 · SALARY" : cv && cv.paid_at ? "PHP 150.00 · PAID" : cv ? "PHP 150.00 · UNPAID" : "PHP 150.00";
     const page = `<div class="idcol">${E.printHead ? E.printHead("EMPLOYEE IDENTIFICATION CARD", `<div class="soa-no"><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b><small>${esc(mdy(E.isoToday()).toUpperCase())}</small></div>`).replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="ph-sub">COLLECTION · PHYSICAL CARD</div>') : `<h2>COLLECTION · EMPLOYEE IDENTIFICATION CARD</h2>`}
       <div class="idcol-top"><table class="idcol-t"><tbody>
-        ${pairRows([cell("APPLICATION NO", app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("EMPLOYEE NO", em.employee_no, 1), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("ID CARD FEE", feeTxt), cell("COLLECTION RECEIPT NO", cv?.cv_no, 1), cell("DATE PAID", cv ? mdy(cv.paid_at || cv.cv_date).toUpperCase() : card.fee_deducted_at ? mdy(card.fee_deducted_at).toUpperCase() : ""), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
-        <div class="idcol-qr">${qr ? `<img src="${qr}" alt="">` : ""}<small>CODED RECORD · SCAN TO VERIFY</small></div></div>
+        ${pairRows([cell("APPLICATION NO", app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("EMPLOYEE NO", em.employee_no, 1), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("ID CARD FEE", feeTxt), cell("FEE RECEIPT NO", cv?.cv_no || ps?.payslip_no || "", 1), cell("DATE PAID", cv ? mdy(cv.paid_at || cv.cv_date).toUpperCase() : card.fee_deducted_at ? mdy(card.fee_deducted_at).toUpperCase() : ""), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
+        <div class="idcol-qr">${qr ? `<img src="${qr}" alt="">` : ""}<small>SCAN TO VERIFY</small></div></div>
       <div class="idcol-cards">${front(d)}${back(d)}</div>
       <div class="idcol-terms"><h4>IMPORTANT</h4><ol>
         <li>THIS CARD IS THE PROPERTY OF EMON OVERRUNS. IT IS FOR THE NAMED EMPLOYEE ONLY AND MUST NOT BE LENT OR COPIED.</li>
-        <li>THE CARD WORKS ONLY AFTER THE DIRECTOR ACTIVATES IT.</li>
         <li>A LOST OR STOLEN CARD MUST BE REPORTED AT ONCE SO IT CAN BE BLOCKED.</li>
         <li>THE CARD IS RETURNED TO THE OFFICE WHEN THE EMPLOYMENT ENDS.</li>
-        <li>EMON OVERRUNS MAY FREEZE, BLACKLIST OR CANCEL THIS CARD AND THE HOLDER'S ACCESS AT ANY TIME, WITH OR WITHOUT NOTICE, IF THESE TERMS OR ANY COMPANY RULE ARE NOT FOLLOWED.</li>
-        <li>FROZEN MEANS EVERYTHING IS ON HOLD: THE CARD DOES NOT WORK AND THE HOLDER CANNOT SIGN IN TO THE E-PORTAL UNTIL THE EMON OVERRUNS OFFICE UNFREEZES IT.</li>
-        <li>WHEN A NEW CARD IS ISSUED AFTER A FREEZE OR A BLACKLIST, THE OLD CARD IS BLACKLISTED AT ONCE AND CAN NEVER BE USED AGAIN.</li>
+        <li>EMON OVERRUNS MAY FREEZE, BLACKLIST OR CANCEL THIS CARD AT ANY TIME IF ANY COMPANY RULE IS NOT FOLLOWED.</li>
         <li>MISUSE, COPYING OR LENDING OF THE CARD MAY LEAD TO DISCIPLINARY ACTION.</li></ol></div>
       <div class="idcol-stampbox"><div class="idcol-rstamp"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>RELEASED</b><small>${esc(E.shopDate ? E.shopDate(card.collected_at || E.isoToday()) : mdy(card.collected_at || E.isoToday()).toUpperCase())}</small><i>EMON OVERRUNS OFFICE</i></div></div>
-      <div class="idcol-sign"><div><div class="sl">${d.holderSig ? `<img src="${d.holderSig}" alt="">` : ""}</div><b>${esc(nm)}</b><small>I WILL RECEIVE THE CARD</small></div>
-        <div><div class="sl">${d.dirSig ? `<img src="${d.dirSig}" alt="">` : ""}</div><div class="idcol-boss">${boss}</div><small>RELEASED BY</small></div></div></div>`;
+      <div class="idcol-sign"><div><div class="sl"></div><small>RECEIVED BY · SIGNATURE</small></div>
+        <div><div class="sl"></div><div class="idcol-boss">${boss}</div><small>RELEASED BY</small></div></div></div>`;
     E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { trx: card.id });
   }
   async function idCardTab(em, el, reload) {
