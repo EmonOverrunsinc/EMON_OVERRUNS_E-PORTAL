@@ -6576,3 +6576,8 @@ fieldset > legend { border-color: transparent !important; }
 .page .soa-tile, .page .soa-tile.in, .page .soa-tile.pay, .page .soa-tile.out, .page .soa-tile.co { border-top-color: #1d4fb0 !important; border-top-width: .4mm !important; }
 .page .soa-sec h4, .page h4 { border-left-color: #1d4fb0 !important; }
 .page .dsr-ack { border-left-color: #1d4fb0 !important; }
+/* 3.99.491: the DIGITALLY SIGNED · VERIFIED mark: a small green line under the TRX ID at the foot of the page */
+.page > .pg-trx:has(.pg-es) { white-space: normal; overflow: visible; }
+.page .pg-es { display: block; width: fit-content; max-width: 120mm; margin-top: .9mm; padding: .6mm 1.8mm; border-radius: 1mm; background: #e9f6ef; border: .2mm solid #b9e2c9; color: #17794a; font: 800 6.2px/1.25 Arial, Helvetica, sans-serif; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media print { .page .pg-es { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.page > .pg-es-solo { position: absolute; left: 14mm; bottom: 3.2mm; z-index: 2; } .page > .pg-es-solo .pg-es { margin: 0; }

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.490"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.491"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.490"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.491"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -350,6 +350,7 @@
 
   // Line icons (stroke drawn with the text colour).
   const ICONS = {
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', // 3.99.491: Settings
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', // 3.98: the Actions button
     warehouse: '<path d="M3 10 12 4l9 6v10H3zM3 10h18M7 20v-8h10v8M9 15h6M9 18h6"/>',
     search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
@@ -1626,7 +1627,8 @@
     // 3.99.57: EVA AI opens only as the chat panel (the EVA button at the top), not from the menu
     ["evadata", "EVA Records", () => isAdmin(), "crown"], // 3.99.53: only EMON HASAN: the AI's ideas, the decisions, the box database, the AI's folder
     ["devices", "Devices", () => isAdmin(), "device"], // 3.80: the devices of every login; a new device waits for approval
-    ["legal", "Legal Terms", () => true, "doc"] // 3.69: the terms every login accepts; EMON HASAN sees every acceptance
+    ["legal", "Legal Terms", () => true, "doc"], // 3.69: the terms every login accepts; EMON HASAN sees every acceptance
+    ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   // 3.99.156: the pages inside REGIONAL OFFICE (Purchase Order only for EMON OVERRUNS staff, as before)
   const REGIONAL = [["purchase", "Purchase Orders", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
@@ -1765,7 +1767,7 @@
           <button type="button" id="chPw">${ic("key")} Change Password</button>
           ${window.EOApp?.menu ? `<button type="button" id="upAppMenu">${ic("box")} App Menu (scanner, about)</button>` : ""}
           ${newBuild ? updateItem() : ""}
-          ${isAdmin() ? `<a href="#settings">${ic("image")} Company Logo</a>` : ""}
+          ${isAdmin() ? `<a href="#settings">${ic("gear")} Settings</a>` : ""}
           <button type="button" id="signOut">${ic("out")} Sign Out</button>
         </div>
       </div>
@@ -3159,7 +3161,7 @@
           }
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-web")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-web,.pg-es-solo")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
@@ -3219,7 +3221,16 @@
       trx ? null : sb.rpc("issue_document_trx").then(({ data, error }) => {
         if (error || !data) { toast("Document TRX unavailable. Check your connection and database update 157.", true); return; }
         footers.forEach(f => { f.textContent = "TRX ID " + String(data).toUpperCase(); });
-      })
+      }),
+      // 3.99.491: a record signed with an E-Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
+      // page's bottom line, after the TRX ID (SQL 203; nothing shows before it, or when the record changed after signing)
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
+        ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
+            if (!(data?.signed && data.state === "VALID")) return;
+            const mark = `<span class="pg-es">✔ DIGITALLY SIGNED · VERIFIED · ${esc(String(data.serial || ""))}${data.by ? ` · ${esc(String(data.by).toUpperCase())}` : ""}</span>`;
+            $$(".page", pv).forEach((page) => { const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
+          }, () => {})
+        : null
     ]);
     const printButtons = [$("#pvPrint",pv), $("#pvPdf",pv)];
     printButtons.forEach(b => { b.disabled = true; });
