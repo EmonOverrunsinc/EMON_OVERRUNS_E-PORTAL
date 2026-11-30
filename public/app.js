@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.438"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.439"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.438"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.439"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2777,8 +2777,8 @@
   // 3.99.434: CANDLE CHART for the dashboards: one bar per day (or month), green on / above the average, red below, grey
   // when nothing was recorded; a gold dashed line at the average; the value shows when a bar is tapped
   // 3.99.435: the UID of a customer (C-UID …) or an employee (E-UID …): a box that copies it when tapped (SQL 183)
-  // 3.99.438: a plain UID: 12 digits, shown 4827 1593 0264 (no letters, no dashes)
-  const uidText = (u) => { const d = String(u || "").replace(/\D/g, "").slice(-12); return d.length === 12 ? `${d.slice(0, 4)} ${d.slice(4, 8)} ${d.slice(8)}` : ""; };
+  // 3.99.438: a plain UID: 12 digits, shown as one number (no letters, no dashes, no spaces)
+  const uidText = (u) => { const d = String(u || "").replace(/\D/g, "").slice(-12); return d.length === 12 ? d : ""; }; // 3.99.439: one number, no spaces
   const uidBox = (u) => (uidText(u) ? `<button type="button" class="idbox uidbox" data-copyuid="${esc(String(u).replace(/\D/g, "").slice(-12))}" title="Copy UID" aria-label="Copy UID ${esc(uidText(u))}"><small>UID ${ic("copy")}</small><b class="mono">${esc(uidText(u))}</b></button>` : "");
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-copyuid]"); if (!b) return;

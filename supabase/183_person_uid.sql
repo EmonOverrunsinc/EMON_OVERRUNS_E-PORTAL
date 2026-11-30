@@ -1,5 +1,5 @@
 -- 3.99.435: A UID FOR EVERY CUSTOMER AND EVERY EMPLOYEE
---  * a plain UID: 12 random digits (shown 4827 1593 0264), the same style for customers and employees
+--  * a plain UID: 12 random digits, shown as one number, the same style for customers and employees
 --  * given at once to everyone who has none, and to every new customer and employee
 --  * it never changes, and a UID is never given twice (also after a delete): the register of UIDs is kept forever
 --  * uid_find(): the top search finds the person from the 12 digits (with or without spaces)
