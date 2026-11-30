@@ -6701,3 +6701,10 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .ri-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .3); } .ri-steps li.now i { background: #f2b705; color: #3d2a00; }
 .ri-mine { margin-top: 10px; display: grid; gap: 8px; justify-items: start; } .ri-mine .ri-track { justify-self: stretch; }
 .idj-log li span { overflow-wrap: anywhere; min-width: 0; } .idj-log li { grid-template-columns: auto minmax(0, 1fr); }
+
+/* 3.99.478: smooth loading. The loader always shows (also as a direct child of #main, where "#main > *" stopped its fade-in),
+   and the content that replaces it fades in softly */
+#main .loading.sk, .loading.sk { opacity: 0; animation: loadingAppear .2s ease .12s forwards; }
+#main .ld-in, #main > .ld-in, .ld-in { animation: ldIn .26s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ldIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media print, (prefers-reduced-motion: reduce) { #main .loading.sk, .loading.sk { opacity: 1; animation: none !important; } #main .ld-in, .ld-in { animation: none !important; } }
