@@ -222,6 +222,7 @@
   // date; the next step: gold with NEXT)
   const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING · PHP 150"],
     ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"], ["pin", "PIN SET"]];
+  const shortDay = (iso) => { const [y, m, d] = String(iso || "").slice(0, 10).split("-"); return m ? `${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][+m - 1]} ${+d}` : ""; };
   function journeyHtml({ sub, appr, ready, card, pin }) {
     const at = stepOf(card), k = !card ? -1 : at === "old" ? 4 : STEPS.findIndex(([v]) => v === at), log = Array.isArray(card?.steps) ? card.steps : [];
     const when = { sub: sub?.at, appr: appr?.at, pin: pin?.set ? pin.set_at : null }, done = { sub: !!sub, appr: !!appr, ready: !!card || !!ready, pin: !!pin?.set };
@@ -229,7 +230,20 @@
     if (card && !when.generated) when.generated = card.issued_at;
     const next = JSTEPS.findIndex(([v]) => !done[v]);
     return `<ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${done[v] ? ic("check") : i + 1}</span><b>${l}</b>
-      <small>${done[v] && when[v] ? esc(mdy(String(when[v]).slice(0, 10))) : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : ""}</small></li>`).join("")}</ol>`;
+      <small>${done[v] && when[v] ? esc(shortDay(when[v])) : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : ""}</small></li>`).join("")}</ol>`;
+  }
+  // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
+  const LOGW = { generated: "GENERATED", waiting_print: "SENT TO PRINTING", arrived: "ARRIVED OFFICE", received: "RECEIVED OFFICE", collected: "COLLECTED · SIGNED RECORD",
+    active: "ACTIVATED", deactivated: "DEACTIVATED", card_scanned: "CARD SCANNED · MATCHED" };
+  function logHtml(card, pin) {
+    const L = (Array.isArray(card.steps) ? card.steps : []).map((x) => ({ at: x.at, w: LOGW[x.step] || String(x.step || "").toUpperCase(), by: x.by, note: x.note }));
+    if (!L.some((x) => x.w === "GENERATED") && card.issued_at) L.push({ at: card.issued_at, w: "GENERATED", by: card.issued_by_name });
+    if (card.fee_cv_id) L.push({ at: card.printing_at || card.issued_at, w: "FEE PAID · PHP 150" });
+    if (card.fee_deducted_at) L.push({ at: card.fee_deducted_at, w: "FEE TAKEN FROM SALARY · PHP 150" });
+    if (card.last_printed_at) L.push({ at: card.last_printed_at, w: `PRINTED${card.print_count > 1 ? ` · ${card.print_count} TIMES` : ""}` });
+    if (pin?.set && pin.set_at) L.push({ at: pin.set_at, w: "PIN SET" });
+    L.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    return `<div class="idj-log"><b class="idj-lh">${ic("clock")} System Log</b><ol>${L.map((x) => `<li><small>${esc(mdy(String(x.at || "").slice(0, 10)))}</small><span>${esc(x.w)}${x.note && !/MATCHED/.test(x.w) ? ` · ${esc(String(x.note))}` : ""}</span>${x.by ? `<em>${esc(String(x.by).toUpperCase())}</em>` : ""}</li>`).join("")}</ol></div>`;
   }
   const pinStateOf = (empId) => Promise.resolve(sb.rpc("employee_pin_state", { p_employee: empId })).then((r) => (r.error ? null : r.data), () => null);
   // the job application page: where the new employee's ID card is
@@ -318,7 +332,7 @@
     const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
       ${nextText ? `<div class="idj-next"><div><small>NEXT STEP</small><b>${esc(nextText)}</b></div><div class="btnrow">${nextBtns}</div></div>` : ""}`;
     el.innerHTML = `${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
-        ${card ? `<div class="idc-pair screen">${front(d)}${back(d)}</div>` : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
+        ${card ? `<div class="idc-pair screen">${front(d)}${back(d)}</div>${logHtml(card, pin)}` : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">
           ${card ? E.kvTable([
             ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],

@@ -6614,3 +6614,23 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .ovp-who { min-height: 12mm; display: grid; place-items: end center; } .page .ovp-who b { font-size: 9pt; color: #1d4fb0; }
 .page .ovp-void { margin-top: 4mm; padding: 2mm; text-align: center; border: .5mm solid #c8102e; color: #c8102e; font-weight: 900; letter-spacing: .2em; }
 .tiles.ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 600px) { .tiles.ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 3.99.460: ID CARD page: the step bar small and in one line; the System Log beside the card */
+.idj { grid-template-columns: repeat(10, minmax(0, 1fr)) !important; gap: 4px !important; margin-bottom: 10px !important; }
+.idj li { padding: 6px 2px !important; border-radius: 10px !important; gap: 2px !important; }
+.idj li b { font-size: 8.5px !important; letter-spacing: .02em !important; }
+.idj li small { font-size: 8.5px !important; min-height: 0 !important; }
+.idj .idj-dot { width: 20px !important; height: 20px !important; font-size: 10px !important; } .idj .idj-dot svg { width: 11px !important; height: 11px !important; }
+@media (max-width: 760px) { .idj { display: flex !important; overflow-x: auto; scrollbar-width: none; } .idj li { flex: 0 0 74px; } }
+.idj-log { flex: 1 1 220px; max-width: 380px; align-self: stretch; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #e3e9f4; min-width: 0; }
+.idj-log .idj-lh { display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .08em; color: #1d4fb0; text-transform: uppercase; margin-bottom: 8px; }
+.idj-log .idj-lh svg { width: 14px; height: 14px; }
+.idj-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 420px; overflow-y: auto; }
+.idj-log li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 6px 0 6px 10px; border-left: 2px solid #c9d6ef; font-size: 11.5px; }
+.idj-log li:first-child { border-left-color: #f2b705; }
+.idj-log li small { grid-row: span 2; font-size: 10px; color: #7183a6; white-space: nowrap; font-weight: 700; }
+.idj-log li span { font-weight: 800; color: #1d4fb0; } .idj-log li em { font-style: normal; font-size: 10px; color: #5b6b8c; }
+/* 3.99.460: E-SIGNATURE pad */
+.esig-pad { position: relative; border: 1.5px dashed #b9c7e2; border-radius: 14px; background: #fff; height: 220px; touch-action: none; }
+.esig-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.esig-pad .esig-line { position: absolute; left: 8%; right: 8%; bottom: 44px; border-top: 1.5px solid #1d4fb0; pointer-events: none; }
+.esig-pad small { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #7183a6; font-size: 12px; pointer-events: none; }
