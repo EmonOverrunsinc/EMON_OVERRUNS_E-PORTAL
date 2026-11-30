@@ -143,7 +143,7 @@
       // 3.99.124: the title of the Director who approved (issued) the card, for its back
       card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null
     ]);
-    const sig = prof.data?.signature_status === "approved" ? await E.signaturePic(prof.data.signature_path) : "";
+    const sig = prof.data?.signature_status === "approved" ? await E.signaturePic(prof.data.signature_path, `${em.first_name || ""} ${em.last_name || ""}`) : "";
     return { em, card, photo, holderSig: sig, dirSig: E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || "", blood: app.data?.blood_group || em.blood_group || "", appNo: app.data?.application_no || "",
       dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
   }
