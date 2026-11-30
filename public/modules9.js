@@ -297,6 +297,48 @@
         <div><div class="sl"></div><small class="idcol-by">ISSUED BY</small><div class="idcol-boss">${boss}</div></div></div></div>`;
     E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { trx: card.id });
   }
+  // 3.99.471: ID CARD REISSUE APPLICATION (SQL 196): verify the EOID and the name, give the reason, submit (the card goes on hold);
+  // the Director approves (old card revoked, then Generate New ID) or rejects (the card works again)
+  const RI_REASONS = ["LOST", "DAMAGED", "STOLEN", "WRONG DETAILS", "EXPIRED", "OTHER"];
+  function reissueForm(after) {
+    const m = E.modal("ID Card Reissue Application", `<div class="ri-form">
+        <div class="ri-step"><b>1 · VERIFY</b><div class="fields wide"><label for="riEoid">EOID</label><input id="riEoid" type="text" maxlength="30" placeholder="EO-2026… or EOID-2026-…" autocomplete="off">
+          <label for="riName">Full Name</label><input id="riName" type="text" maxlength="80" placeholder="As on the ID card" autocomplete="off"></div>
+          <button type="button" class="btn" id="riFind">${ic("search")} Verify</button><div id="riFound"></div></div>
+        <div class="ri-step" id="riStep2" hidden><b>2 · REASON</b><div class="fields wide"><label for="riReason">Reason</label><select id="riReason"><option value="">Choose…</option>${RI_REASONS.map((r) => `<option>${r}</option>`).join("")}</select>
+          <label for="riDet">Details</label><input id="riDet" type="text" maxlength="300" placeholder="What happened"></div>
+          <p class="ri-warn">${ic("lock")} After you submit, the current card is <b>ON HOLD</b> until the Director decides.</p></div></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="riSend" disabled>${ic("check")} Submit Application</button>`);
+    $("[data-x]", m.el).onclick = () => m.close();
+    let ok = null;
+    $("#riFind", m.el).onclick = async () => {
+      const eoid = $("#riEoid", m.el).value.trim(), name = $("#riName", m.el).value.trim();
+      if (!eoid || !name) return toast("Type the EOID and the full name.", true);
+      const { data, error } = await sb.rpc("reissue_lookup", { p_eoid: eoid, p_name: name });
+      if (error) return fail(error, /reissue_lookup|function|PGRST202/.test(error.message || "") ? "Run the database update 196 first" : "Could not verify");
+      ok = data?.found && !data.pending ? { eoid, name } : null;
+      $("#riFound", m.el).innerHTML = !data?.found ? `<div class="ri-res bad">${ic("x")} Not found. The EOID and the name must match.</div>`
+        : `<div class="ri-res ${data.pending ? "bad" : "ok"}">${ic(data.pending ? "clock" : "check")}<div><b>${esc(data.name)}</b><span>${esc(data.employee_no || "")} · ${esc(String(data.position || "").toUpperCase())}</span>
+            <span>Card ${esc(data.card_no || "—")} · ${esc(String(data.card_status || "").toUpperCase())}${data.valid_until ? ` · valid until ${esc(mdy(data.valid_until))}` : ""}</span>${data.pending ? `<em>An application is already open.</em>` : ""}</div></div>`;
+      $("#riStep2", m.el).hidden = !ok; $("#riSend", m.el).disabled = !ok;
+    };
+    $("#riSend", m.el).onclick = async (e) => {
+      if (!ok) return; const reason = $("#riReason", m.el).value;
+      if (!reason) return toast("Choose the reason.", true);
+      e.currentTarget.disabled = true;
+      const { data, error } = await sb.rpc("reissue_apply", { p_eoid: ok.eoid, p_name: ok.name, p_reason: reason, p_details: $("#riDet", m.el).value.trim() });
+      if (error) { e.currentTarget.disabled = false; return fail(error, "Could not submit"); }
+      m.close(); toast(`Application ${data.ref_no} submitted. The card is on hold.`); after?.();
+    };
+  }
+  const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
+  function reissueTrack(r) {
+    if (!r) return "";
+    const k = r.status === "pending" ? 2 : r.status === "approved" ? 4 : r.status === "done" ? 5 : 2, rej = r.status === "rejected";
+    return `<div class="ri-track${rej ? " rej" : ""}"><div class="ri-th"><b>${ic("user")} Reissue ${esc(r.ref_no || "")}</b><span>${esc(r.reason)}${r.details ? ` · ${esc(r.details)}` : ""} · ${esc(mdy(String(r.filed_at).slice(0, 10)))}</span></div>
+      ${rej ? `<div class="ri-res bad">${ic("x")} NOT APPROVED${r.decision_note ? ` · ${esc(r.decision_note)}` : ""} · the card works again</div>`
+        : `<ol class="ri-steps">${RI_ST.map(([, l], i) => `<li class="${i < k ? "done" : i === k ? "now" : ""}"><i>${i < k ? ic("check") : i + 1}</i><b>${l}</b></li>`).join("")}</ol>`}</div>`;
+  }
   async function idCardTab(em, el, reload) {
     if (!isAdmin() || !el) return;
     if (em.approval_status === "pending") { el.innerHTML = `<div class="empty">Approve the employee first.</div>`; return; }
@@ -305,6 +347,9 @@
       em.profile_id ? sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle() : Promise.resolve({ data: null })]);
     if (cards.error) { el.innerHTML = `<div class="hint err">The ID cards could not be loaded. ${/employee_cards/.test(cards.error.message || "") ? "Run the database update <b>032_employee_id.sql</b> first." : esc(cards.error.message)}</div>`; return; }
     const list = cards.data || [], card = list.find((c) => c.status === "active"), at = stepOf(card);
+    const ri = await sb.from("card_reissue_requests").select("*").eq("employee_id", em.id).order("filed_at", { ascending: false }).limit(1).then((r) => (r.data || [])[0] || null, () => null);
+    const riOpen = ri && ri.status === "pending", riApproved = ri && ri.status === "approved";
+    const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()));
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
     const [d, pin, fee] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id),
@@ -335,15 +380,15 @@
       old: relBtns }[at] || "";
     const relText = !feePaid ? (fee?.cv_status === "unpaid" ? `Card fee PHP 150 · UNPAID · pay at the office` : "Card fee PHP 150 · choose how it is paid")
       : released ? "Scan or upload the signed paper · 1 to 3 pages" : "Fee PAID · release the card";
-    const nextText = !card ? (ready ? "Generate the ID card" : "Add the photo and the approved signature, then generate the ID card")
+    const nextText = riOpen ? `Reissue ${ri.ref_no} · ${ri.reason} · review it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the approved signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
         received: relText, collected: "Scan the back of the card to activate it", old: relText }[at]
         || (at === "active" && !pin?.set ? (pin?.one_time ? "The employee types the one-time PIN and chooses a PIN" : "Give the employee a one-time PIN") : "");
-    const nextBtns = !card ? (em.status !== "terminated" && ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
+    const nextBtns = riOpen ? `${act("riOk", "Approve", "check", "primary")}${act("riNo", "Reject", "x")}` : !card ? (em.status !== "terminated" && ready && mayGenerate ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : at === "active" && !pin?.set ? act("idfOtp", "New One-Time PIN", "key", "primary") : stepBtns;
     const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
       ${nextText ? `<div class="idj-next"><div><small>NEXT STEP</small><b>${esc(nextText)}</b></div><div class="btnrow">${nextBtns}</div></div>` : ""}`;
-    el.innerHTML = `${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
+    el.innerHTML = `${ri && ri.status !== "done" ? reissueTrack(ri) : ""}${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
         ${card ? `<div class="idc-pair screen">${front(d)}${back(d)}</div>${logHtml(card, pin)}` : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">
           ${card ? E.kvTable([
@@ -353,7 +398,8 @@
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
-            ${em.status !== "terminated" && (!card || expired) ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
+            ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
+            ${card && !riOpen && em.status !== "terminated" ? act("riApply", "Reissue Application", "plus") : ""}
           </div>
           <details class="idf-more"><summary>More</summary><div class="btnrow">
             ${card && at === "active" && pin?.set ? act("idfOtp", "New One-Time PIN", "key") : ""}
@@ -367,6 +413,17 @@
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
     const again = () => idCardTab(em, el, reload);
     if ($("#idcNew2", el)) $("#idcNew2", el).onclick = () => $("#idcNew", el)?.click();
+    if ($("#riApply", el)) $("#riApply", el).onclick = () => reissueForm(again);
+    const decide = async (a) => {
+      let note = "";
+      if (a === "reject") { note = window.prompt("Why is it not approved? (optional)") || ""; }
+      else if (!(await E.confirmBox(`Approve reissue <b>${esc(ri.ref_no)}</b>? The old card is <b>REVOKED</b> for good, then generate the new card.`, { title: "Approve Reissue", ok: "Approve" }))) return;
+      const { error } = await sb.rpc("reissue_decide", { p_id: ri.id, p_action: a, p_note: note || null });
+      if (error) return fail(error, "Could not save the decision");
+      toast(a === "approve" ? "Approved. Old card revoked · generate the new ID card." : "Not approved. The card works again."); again();
+    };
+    if ($("#riOk", el)) $("#riOk", el).onclick = () => decide("approve");
+    if ($("#riNo", el)) $("#riNo", el).onclick = () => decide("reject");
     // 3.99.470: a new card made by mistake: back to the earlier card, ACTIVE (SQL 195)
     if ($("#idfUndo", el)) $("#idfUndo", el).onclick = async () => {
       if (!(await E.confirmBox(`Undo new card <b>${esc(card.card_no)}</b>? The earlier card comes back <b>ACTIVE</b>.`, { title: "Undo New ID", ok: "Undo" }))) return;
@@ -492,6 +549,13 @@
     setTimeout(() => pinBox(el).then(() => esignBox(el)), 0); // 3.99.391 / 3.99.450: the PIN; 3.99.466: the E-Signature
     el.innerHTML = `<fieldset class="opt"><legend>My ID Card</legend><div class="own-id-page" aria-live="polite">Loading card…</div></fieldset>`;
     const box = el.querySelector(".own-id-page");
+    // 3.99.471: my reissue application: the status at every stage, or Apply
+    if (employee?.id) sb.from("card_reissue_requests").select("*").eq("employee_id", employee.id).order("filed_at", { ascending: false }).limit(1).then(({ data: rs }) => {
+      const fs = el.querySelector("fieldset"); if (!fs) return; const r = (rs || [])[0];
+      const open = r && ["pending", "approved"].includes(r.status);
+      fs.insertAdjacentHTML("beforeend", `<div class="ri-mine">${r && r.status !== "done" ? reissueTrack(r) : ""}${open ? "" : `<button type="button" class="btn" id="riMine">${ic("plus")} Apply for ID Reissue</button>`}</div>`);
+      const b = fs.querySelector("#riMine"); if (b) b.onclick = () => reissueForm(() => cardInfoBox(el, employee));
+    }, () => {});
     const { data: card, error } = await sb.rpc("my_id_card");
     if (!box.isConnected) return;
     if (error || !card?.card_no) {

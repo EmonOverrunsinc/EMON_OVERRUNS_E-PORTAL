@@ -6685,3 +6685,18 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .dv-card .dv-m { display: grid; gap: 2px; min-width: 0; } .dv-card .dv-m b { color: #1d4fb0; font-size: 14px; } .dv-card .dv-m span { font-size: 12.5px; color: #33415c; } .dv-card .dv-m small { font-size: 11.5px; color: #7183a6; }
 .dv-card .dv-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 600px) { .dv-card { grid-template-columns: auto minmax(0, 1fr); } .dv-card .dv-act { grid-column: 1 / -1; justify-content: flex-start; } }
+/* 3.99.471: ID card reissue application: the form, the result and the status tracker */
+.ri-form { display: grid; gap: 14px; } .ri-step { display: grid; gap: 8px; } .ri-step > b { font-size: 12px; letter-spacing: .1em; color: #1d4fb0; }
+.ri-res { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+.ri-res svg { width: 18px; height: 18px; flex: none; margin-top: 1px; } .ri-res div { display: grid; gap: 2px; } .ri-res em { font-style: normal; font-weight: 800; }
+.ri-res.ok { background: #e9f6ef; color: #17794a; } .ri-res.ok b { color: #1d4fb0; } .ri-res.bad { background: #fdecea; color: #c8102e; }
+.ri-warn { margin: 0; font-size: 12.5px; color: #7a5600; background: #fff6dc; padding: 8px 10px; border-radius: 10px; display: flex; gap: 6px; align-items: center; } .ri-warn svg { width: 15px; height: 15px; }
+.ri-track { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #f2b705; display: grid; gap: 10px; }
+.ri-track.rej { border-left-color: #c8102e; } .ri-th { display: grid; gap: 2px; } .ri-th b { display: flex; gap: 6px; align-items: center; color: #1d4fb0; } .ri-th b svg { width: 16px; height: 16px; } .ri-th span { font-size: 12px; color: #5b6b8c; }
+.ri-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.ri-steps li { display: grid; justify-items: center; gap: 3px; padding: 6px 2px; border-radius: 10px; background: #f3f6fb; color: #7a879f; text-align: center; }
+.ri-steps li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #dfe6f3; font-style: normal; font-size: 10px; font-weight: 800; } .ri-steps li i svg { width: 11px; height: 11px; }
+.ri-steps li b { font-size: 8.5px; letter-spacing: .03em; line-height: 1.2; }
+.ri-steps li.done { background: #e9f6ef; color: #17794a; } .ri-steps li.done i { background: #17794a; color: #fff; }
+.ri-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .3); } .ri-steps li.now i { background: #f2b705; color: #3d2a00; }
+.ri-mine { margin-top: 10px; display: grid; gap: 8px; justify-items: start; } .ri-mine .ri-track { justify-self: stretch; }
