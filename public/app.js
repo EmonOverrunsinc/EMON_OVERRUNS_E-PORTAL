@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.434"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.435"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.434"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.435"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1788,6 +1788,11 @@
       let q = $("#tbQ").value.trim();
       if (!q) return;
       // 3.99.407: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is searched by its record's number
+      // 3.99.435: a UID (C-UID 4827-1593-0264, cuid482715930264 or the 12 digits) opens that customer or employee (SQL 183)
+      if (/^\s*([ce][\s-]*uid)?[\s-]*\d{4}[\s-]?\d{4}[\s-]?\d{4}\s*$/i.test(q)) {
+        const { data: hit } = await Promise.resolve(sb.rpc("uid_find", { p_q: q })).then((r) => r, () => ({ data: null }));
+        if (hit?.id) { location.hash = hit.kind === "customer" ? `customer/${hit.id}` : `employee/${hit.id}`; return; }
+      }
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(q)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: q })).then((r) => r, () => ({ data: null })); if (old) q = old; }
       $("#tbSpin").hidden = false;
       const h = "find/" + encodeURIComponent(q);
@@ -2768,6 +2773,12 @@
 
   // 3.99.434: CANDLE CHART for the dashboards: one bar per day (or month), green on / above the average, red below, grey
   // when nothing was recorded; a gold dashed line at the average; the value shows when a bar is tapped
+  // 3.99.435: the UID of a customer (C-UID …) or an employee (E-UID …): a box that copies it when tapped (SQL 183)
+  const uidBox = (u) => (u ? `<button type="button" class="idbox uidbox" data-copyuid="${esc(u)}" title="Copy UID" aria-label="Copy ${esc(u)}"><small>UID ${ic("copy")}</small><b class="mono">${esc(String(u).replace(/^([CE])-UID /, "$1-UID\u00a0"))}</b></button>` : "");
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-copyuid]"); if (!b) return;
+    navigator.clipboard?.writeText(b.dataset.copyuid).then(() => toast(`${b.dataset.copyuid} copied.`), () => toast(b.dataset.copyuid));
+  });
   function candles(vals, { labels = [], title = "", sub = "", empty = [] } = {}) {
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
     const top = Math.max(1, ...vals) * 1.08, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
@@ -3665,7 +3676,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { candles,
+  Object.assign(window.EO, { candles, uidBox,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, pushAlert, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
