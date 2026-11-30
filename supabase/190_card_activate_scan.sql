@@ -5,7 +5,28 @@
 -- 2. ACTIVATE needs the card itself: the Director scans the QR code on the BACK of the printed card and the portal
 --    checks it is exactly this card (its number and its secret code). Another card, a copy of an old card or a photo of
 --    a different card is refused.
--- Needs 170, 171, 186. Safe to run again (step 1 only touches cards that are active).
+-- 3. Each employee chooses the language of their messages (ENGLISH or BANGLA) in the Access tab.
+-- 4. Every employee in the Manila area (the shops and the Manila Office, not Dhaka) is told: your Employee ID card is
+--    ready to collect at the Manila Office, in their language.
+-- Needs 170, 171, 186. Safe to run again (step 1 only touches active cards; step 4 sends the notice once a day at most).
+
+alter table public.employees add column if not exists msg_lang text not null default 'en';
+do $$ begin
+  alter table public.employees add constraint employees_msg_lang_chk check (msg_lang in ('en', 'bn'));
+exception when duplicate_object then null; end $$;
+
+create or replace function public.set_employee_msg_lang(p_employee uuid, p_lang text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Only the Director.'; end if;
+  if p_lang not in ('en', 'bn') then raise exception 'Choose ENGLISH or BANGLA.'; end if;
+  perform set_config('eo.allow_change', 'on', true);
+  update public.employees set msg_lang = p_lang where id = p_employee;
+  perform set_config('eo.allow_change', '', true);
+  return p_lang;
+end $$;
+revoke execute on function public.set_employee_msg_lang(uuid, text) from public, anon;
+grant execute on function public.set_employee_msg_lang(uuid, text) to authenticated;
 
 -- 1. all active cards: not active, back to the step before activation
 do $$
@@ -45,12 +66,30 @@ begin
   select e.profile_id into who from public.employees e where e.id = c.employee_id;
   if who is not null then
     insert into public.notifications (user_id, title, body, link)
-    values (who, 'Your Employee ID is active', 'Your Employee ID ' || c.card_no || ' is now active. You can use it to sign in.', 'profile');
+    select who, case when e.msg_lang = 'bn' then 'আপনার এমপ্লয়ি আইডি কার্ড চালু হয়েছে' else 'Your Employee ID is active' end,
+           case when e.msg_lang = 'bn' then 'আপনার এমপ্লয়ি আইডি ' || c.card_no || ' এখন চালু। এটি দিয়ে সাইন ইন করতে পারবেন।'
+                else 'Your Employee ID ' || c.card_no || ' is now active. You can use it to sign in.' end, 'profile'
+      from public.employees e where e.id = c.employee_id;
   end if;
   return c;
 end $$;
 revoke execute on function public.activate_employee_card(uuid, text, text) from public, anon;
 grant execute on function public.activate_employee_card(uuid, text, text) to authenticated;
+
+-- 4. the Manila area (shops and the Manila Office): YOUR EMPLOYEE ID CARD IS READY TO COLLECT AT THE MANILA OFFICE
+insert into public.notifications (user_id, title, body, link)
+select e.profile_id,
+       case when e.msg_lang = 'bn' then 'আপনার এমপ্লয়ি আইডি কার্ড সংগ্রহের জন্য প্রস্তুত' else 'Your Employee ID card is ready to collect' end,
+       case when e.msg_lang = 'bn'
+            then 'আপনার এমপ্লয়ি আইডি কার্ড ' || coalesce(c.card_no, '') || ' ম্যানিলা অফিসে সংগ্রহের জন্য প্রস্তুত। অফিসে এসে কালেকশন রেকর্ডে সই করুন। এরপর ডিরেক্টর আপনার কার্ড স্ক্যান করে চালু করবেন। ততক্ষণ কার্ডটি বন্ধ থাকবে।'
+            else 'Your Employee ID card ' || coalesce(c.card_no, '') || ' is ready to collect at the MANILA OFFICE. Come to the office and sign the collection record; the Director then scans your card to activate it. Until then the card is not active.' end,
+       'profile'
+  from public.employees e
+  join public.profiles p on p.id = e.profile_id
+  left join public.employee_cards c on c.employee_id = e.id and c.status = 'active'
+ where e.status = 'active' and p.role <> 'admin' and coalesce(e.work_location, '') !~* 'DHAKA'
+   and not exists (select 1 from public.notifications n where n.user_id = e.profile_id and n.title in ('Your Employee ID card is ready to collect', 'আপনার এমপ্লয়ি আইডি কার্ড সংগ্রহের জন্য প্রস্তুত')
+                   and n.created_at > now() - interval '1 day');
 
 notify pgrst, 'reload schema';
 
