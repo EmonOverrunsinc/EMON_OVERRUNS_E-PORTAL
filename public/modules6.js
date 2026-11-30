@@ -13,7 +13,7 @@
   const V = window.EO_VIEWS;
   const canW = () => E.canWrite("eooffice");
   const notSet = (e) => /qc_tests|collection_vouchers|create_qc|save_collection|qc_open|schema cache/i.test(e?.message || "");
-  const needUpdate = `<div class="empty">Regional Office Manila needs the database update <b>024_eo_office.sql</b>. Run it in the Supabase SQL Editor.</div>`;
+  const needUpdate = `<div class="empty">Manila Office needs the database update <b>024_eo_office.sql</b>. Run it in the Supabase SQL Editor.</div>`;
   const monthShort = (m) => new Date(m + "-01T00:00:00").toLocaleDateString("en-US", { month: "short" }).toUpperCase();
   const thisMonth = () => isoToday().slice(0, 7);
   const prevMonth = (m, n = 1) => { const d = new Date(m + "-01T00:00:00"); d.setMonth(d.getMonth() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
@@ -44,14 +44,14 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Regional Office Manila`, "eooffice"], ["custorders", "Customer Orders", "eooffice"], ["employees", "Employees", "employees"], ["payroll", "Payroll", "employees"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Retail Outlets","outlets"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Customer Orders", "eooffice"], ["employees", "Employees", "employees"], ["payroll", "Payroll", "employees"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
     .filter((x) => E.hasModule(x[2]) && (x[2] !== "eooffice" || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
-  // 3.99.158: REGIONAL OFFICE MANILA (was EO-Office): a card for every part on top, with its number
+  // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   const MNL = [["custorders", "Customer Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["employees", "Employees", "users", "Staff, ID cards and documents", "employees"],
     ["payroll", "Payroll", "wallet", "Salaries and payslips", "employees"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
-    ["outlets", "Retail Outlets", "building", "Shop dashboards, sales and monthly statements", "outlets"],
+    ["outlets", "Stores", "building", "Store sales and monthly statements", "outlets"],
     ["officevouchers", "Office Vouchers", "receipt", "Money received and paid out at once", "eooffice"],
     ["register", "Registration", "doc", "Every paper: code, date and transaction ID", "__dir"]]; // 3.99.279: the Director only
   const mnlCount = {
@@ -198,11 +198,11 @@
   };
   V.eooffice = async (tab, month) => {
     const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (x[4] !== "eooffice" || E.isStaff())));
-    E.shell("eooffice", "Regional Office Manila", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
-      ${E.hasModule("outlets") ? '<section class="box"><h3>Manila retail outlets</h3><div id="officeOutlets"></div></section>' : ""}
+    E.shell("eooffice", "Manila Office", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
+      ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>
       <div id="eoBody">${busy()}</div>`);
-    E.officeReport("Regional Office Manila"); E.outletsBox?.($("#officeOutlets")); E.officeStaff?.($("#offStaff"), "manila"); // 3.99.326: the office's assigned employees on top
+    E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets")); E.officeStaff?.($("#offStaff"), "manila"); // 3.99.326: the office's assigned employees on top
     if ($("#dPrize")) sb.rpc("prize_pool").then(({ data: p }) => { // 3.99.250: the prize pool, on the office page
       const el = $("#dPrize"); if (!el || !p) return;
       el.innerHTML = `<div class="pz-ic">${ic("crown")}</div><div class="pz-main"><small>PRIZE POOL</small><b>₱ ${peso(p.redeemed)}</b><em>REDEEMED · ${p.redeemed_n} TIME${p.redeemed_n === 1 ? "" : "S"}</em></div>
@@ -383,7 +383,7 @@
     if (!here()) return;
     if (tq.error && notSet(tq.error)) { $("#main").innerHTML = needUpdate; return; }
     const t = tq.data;
-    if (!t) { $("#main").innerHTML = `<div class="empty">QC test not found. <a href="#eooffice">Back to Regional Office Manila</a></div>`; return; }
+    if (!t) { $("#main").innerHTML = `<div class="empty">QC test not found. <a href="#eooffice">Back to Manila Office</a></div>`; return; }
     if (rq.error && /qc_results|permission/i.test(rq.error.message || "")) { $("#main").innerHTML = `<div class="empty">QC Test needs the database update <b>025_qc_simple.sql</b>. Run it in the Supabase SQL Editor.</div>`; return; }
     const r = rq.data || { checks: {}, numbers: {}, docs: [] };
     $(".band h1") && ($(".band h1").textContent = `QC Test › ${t.qc_no}`);
@@ -803,7 +803,7 @@
     const { data: v, error } = await sb.from("collection_vouchers").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
     if (error && notSet(error)) { $("#main").innerHTML = needUpdate; return; }
-    if (!v) { $("#main").innerHTML = `<div class="empty">Collection voucher not found. <a href="#eooffice/cv">Back to Regional Office Manila</a></div>`; return; }
+    if (!v) { $("#main").innerHTML = `<div class="empty">Collection voucher not found. <a href="#eooffice/cv">Back to Manila Office</a></div>`; return; }
     const url = v.receipt_path ? (await E.signedMap([v.receipt_path])).get(v.receipt_path) || "" : "";
     if (!here()) return;
     const isPdf = /\.pdf$/i.test(v.receipt_path || "");

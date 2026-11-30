@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.435"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.437"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.435"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.437"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -282,10 +282,13 @@
     const k = role === "admin" ? "gold" : ({ "staff-silver": "silver", "staff-bronze": "bronze" })[titleTier(position)] || "plain";
     return `<span class="tbadge tb-${k}${assigned ? " assigned-profile-badge" : ""}">${k === "gold" ? ic("crown") : ""}<b>${t}</b></span>`; };
   // 3.99.234: where someone works: the shop (its logo, code and name), a company, or the EO OFFICE; and since when
+  const officeText = (t) => String(t || "").replace(/REGIONAL OFFICE (MANILA|DHAKA)/gi, (m, c) => `${c.toUpperCase()} OFFICE`); // 3.99.436
   const placeBadge = (pl, cls = "") => {
     if (!pl || !pl.kind) return "";
     const logo = pl.kind === "outlet" && pl.outlet && window.EO.storeLogo ? window.EO.storeLogo(pl.outlet, "wp-logo") : `<span class="wp-ic">${ic(pl.kind === "office" ? "warehouse" : "building")}</span>`;
     const since = pl.since ? `<small>SINCE ${esc(mdy(String(pl.since).slice(0, 10)))}</small>` : "";
+    const off = (t) => String(t || "").replace(/^REGIONAL OFFICE (MANILA|DHAKA)$/i, "$1 OFFICE"); // 3.99.436: the short office names
+    pl = { ...pl, code: off(pl.code), name: off(pl.name) };
     return `<span class="wp-badge wp-${esc(pl.kind)} ${cls}">${logo}<span><b>${esc(String(pl.code || "").toUpperCase())}</b>${pl.name && pl.name !== pl.code ? `<em>${esc(String(pl.name).toUpperCase())}</em>` : ""}${since}</span></span>`;
   };
   // 3.99.269: DOWNLOAD LOG of a customer, an employee or a company: "2026-11-23T04:21:30Z  WHAT · BY · NOTE"
@@ -1571,9 +1574,9 @@
     { k: "customers", icon: "user", label: "Customers" },
     { k: "invoices", icon: "doc", label: "Invoices" },
     { k: "payments", icon: "wallet", label: "Payments" },
-    { k: "eooffice", icon: "shield", label: "Regional Office Manila" }, // 3.99.158: was EO-Office
-    { k: "regional", icon: "globe", label: "Regional Office Dhaka" }, // 3.99.156: Purchase Order, Billing and E-Bill are inside
-    { k: "outlets", icon: "building", label: "Outlets" } // 3.99.116: the shops
+    { k: "eooffice", icon: "shield", label: "Manila Office" }, // 3.99.158: was EO-Office
+    { k: "regional", icon: "globe", label: "Dhaka Office" }, // 3.99.156: Purchase Order, Billing and E-Bill are inside
+    { k: "outlets", icon: "building", label: "Stores" } // 3.99.116: the shops
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
   const EO_MODULES = ["eooffice", "creditmemos", "projects", "employees", "mbilling", "outlets"]; // 3.99.163: + Manila Billing
@@ -1587,9 +1590,9 @@
     employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees",
     projects: "projects", newproject: "projects", project: "projects",
     billing: "billing", newpaycompany: ["billing", "mbilling"], paycompany: ["billing", "mbilling"], newvoucher: ["billing", "mbilling"], voucher: ["billing", "mbilling"], ebill: ["billing", "inventory"],
-    mbilling: "mbilling", // 3.99.163: Regional Office Manila › Billing (its own companies; "15 Manila Billing")
+    mbilling: "mbilling", // 3.99.163: Manila Office › Billing (its own companies; "15 Manila Billing")
     inventory: "inventory", newstockbill: "inventory", stockbill: "inventory",
-    outlets: "outlets", outlet: "outlets", // 3.99.116: its own access "14 Outlets"
+    outlets: "outlets", outlet: "outlets", // 3.99.116: its own access "14 Stores"
     register: "eooffice", // 3.99.279: the Document Register (the page itself lets only the Director in)
     eooffice: EO_MODULES, newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice",
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
@@ -1608,9 +1611,9 @@
   const OTHER = [
     ["verify", "Verification", () => true, "shield"],
     ["changes", "Corrections", () => isAdmin(), "edit"],
-    ["contacts", "Contact Messages", () => isAdmin(), "mail"],
-    ["logins", "Login Accounts", () => isAdmin(), "key"],
-    ["forms", "Download Forms", () => true, "download"],
+    ["contacts", "Inbox", () => isAdmin(), "mail"],
+    ["logins", "Logins", () => isAdmin(), "key"],
+    ["forms", "Forms", () => true, "download"],
     ["printreqs", "Print Requests", () => isAdmin(), "print"], // 3.65
     // 3.99.57: EVA AI opens only as the chat panel (the EVA button at the top), not from the menu
     ["evadata", "EVA Records", () => isAdmin(), "crown"], // 3.99.53: only EMON HASAN: the AI's ideas, the decisions, the box database, the AI's folder
@@ -2781,10 +2784,11 @@
   });
   function candles(vals, { labels = [], title = "", sub = "", empty = [] } = {}) {
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
-    const top = Math.max(1, ...vals) * 1.08, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
+    const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
+    const k = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}K` : `${Math.round(v)}`).replace(/\.0([KM])$/, "$1");
     const many = vals.length > 16;
-    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span><i class="ln"></i>Average ₱ ${peso(avg)}</span></span></div>
-      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" title="${esc(labels[i] || "")}: ₱ ${peso(v)}" aria-label="${esc(labels[i] || "")}: ₱ ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%"></span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div></div>`;
+    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span class="cdl-avgtag"><i class="ln"></i>AVG ₱ ${k(avg)}</span></span></div>
+      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" title="${esc(labels[i] || "")}: ₱ ${peso(v)}" aria-label="${esc(labels[i] || "")}: ₱ ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div></div>`;
   }
   // ---------- report preview window ----------
   // size: "" (A4 portrait), "landscape" (A4 landscape), "a5l" (A5 landscape slip) or "letter" (US Letter portrait, 3.99.423).
@@ -3302,7 +3306,7 @@
       { key: "qc", title: "QC TEST FORM", note: "Plain A4 form to check the goods by hand (no barcode): goods, Qty by color, the 10 checks, result, notes and a box for the result sticker",
         act: `<button type="button" class="btn primary" id="fmQcPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printBlankQc() }
     ];
-    shell("forms", "Download Forms", `
+    shell("forms", "Forms", `
       ${admin ? `<form class="options" id="fmForm"><fieldset class="opt" style="flex:1 1 100%"><legend>Upload New Form (EMON HASAN)</legend>
         <div class="formgrid"><div class="fields wide">
           <label for="fmTitle">Title</label><input type="text" id="fmTitle" required placeholder="e.g. Leave Application Form">
@@ -3380,7 +3384,7 @@
   // ---------- Login accounts (admin) ----------
   async function viewUsers() {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    shell("logins", "Login Accounts", `
+    shell("logins", "Logins", `
       <div class="options"><fieldset class="opt"><legend>Filter</legend><div class="fields">
         <label for="uStatus">Status</label><select id="uStatus"><option value="">All</option><option value="pending">Pending (applicants)</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
       </div></fieldset></div>
@@ -3676,7 +3680,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { candles, uidBox,
+  Object.assign(window.EO, { candles, uidBox, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, pushAlert, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,

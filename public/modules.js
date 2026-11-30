@@ -587,14 +587,14 @@
     E.retryCardPdfs?.();
     const H = E.hasModule, here = E.stillHere();
     const quick = [
-      [E.canWrite("customers"), "#newcustomer", "New Customer Account", "user", "blue"],
-      [E.canWrite("invoices"), "#newinvoice", "Create Invoice", "doc", "indigo"],
-      [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "Receive Payment", "wallet", "green"],
-      [E.canWrite("creditmemos"), "#newcreditmemo", "Issue Credit Memo", "tag", "orange"],
-      [E.canWrite("billing"), "#newvoucher", "Payment Voucher", "receipt", "teal"],
+      [E.canWrite("customers"), "#newcustomer", "New Customer", "user", "blue"],
+      [E.canWrite("invoices"), "#newinvoice", "New Invoice", "doc", "indigo"],
+      [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "New Payment", "wallet", "green"],
+      [E.canWrite("creditmemos"), "#newcreditmemo", "New Credit Memo", "tag", "orange"],
+      [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "teal"],
       [isStaff() && H("purchase"), "#newpurchase", "New Purchase Order", "order", "pink"],
       [E.canWrite("eooffice"), "#newcustorder", "New Customer Order", "box", "purple"],
-      [true, "#verify", "Document Verification", "shield", "gray"]
+      [true, "#verify", "Verification", "shield", "gray"]
     ].filter((q) => q[0]);
     const now = new Date(), today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${mdy(isoToday())}`;
     // 2.7: a greeting by the time of day (Manila time, as every date in the portal)
@@ -620,7 +620,7 @@
       ${H("customers") ? `<div class="tiles" id="dTiles">${tiles.map(tile).join("")}</div>` : ""}
       <h3 class="home-h">Quick Actions</h3>
       <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>
-      ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Outlets<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
+      ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
         ${H("invoices") ? box("dInv", "Recent Invoices", "invoices") : ""}
         ${H("payments") ? box("dPay", "Recent Collections", "payments") : ""}
@@ -817,7 +817,7 @@
   // 1. Customer
   // ======================================================================
   V.customers = async () => {
-    E.shell("customers", "Customer Accounts", `
+    E.shell("customers", "Customers", `
       <div class="options"><fieldset class="opt" style="flex:1 1 320px"><legend>Search Customer</legend>
         <form id="cuForm" class="fields wide">
           <label for="cuQ">Name / Account</label><input type="search" id="cuQ" placeholder="Name, account no, business or phone">
@@ -866,7 +866,7 @@
 
   V.newcustomer = () => {
     if (!E.canWrite("customers")) { toast("Only EMON HASAN and employees with Customer access can open customer accounts.", true); location.hash = "customers"; return; }
-    E.shell("newcustomer", "New Customer Application", `
+    E.shell("newcustomer", "New Customer", `
       <form class="window" id="ncForm" novalidate>
         <div class="wtitle">Customer Account Application</div>
         <div class="wbody">
@@ -1084,7 +1084,7 @@
     // the page the person went to while the change was saved
     const [rk, rid] = location.hash.slice(1).split("/");
     if (rk !== "customer" || decodeURIComponent(rid || "") !== String(id)) return;
-    E.shell("customer", "Customer Profile", busy());
+    E.shell("customer", "Customer", busy());
     const here = E.stillHere();
     // 3.0: the customer and everything on the page are asked for at the same time (all need only the id)
     const [c, att, bal, invs, pays, memos, ev, secret, ords, aiLog] = await Promise.all([
@@ -1116,7 +1116,7 @@
     const overdue = (invs.data || []).filter(isOverdue).sort((x, y) => String(x.due_date).localeCompare(String(y.due_date)));
     const rets = [], cms = [];
     for (const m of memos.data || []) (m.is_return ? rets : cms).push(m);
-    const tabs = ["Details", "Statement of Account", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || [], aiLog.data || []).length : 0})`];
+    const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || [], aiLog.data || []).length : 0})`];
     const showOrders = isStaff() && !!E.customerOrdersOf; // 3.37: the customer's orders (tab 10)
     if (showOrders) tabs.push("Customer Orders");
     const boss = isAdmin(); // 3.99.220: INFO only for the Director: the bio data, documents, medals history and forms
@@ -1672,7 +1672,7 @@
 
   V.newinvoice = async (custId) => {
     if (!E.canWrite("invoices")) { toast("Only EMON HASAN and employees with Invoice access can record invoices.", true); location.hash = "invoices"; return; }
-    E.shell("newinvoice", "Record Invoice", `
+    E.shell("newinvoice", "New Invoice", `
       <form class="window" id="niForm" novalidate>
         <div class="wtitle">Record Invoice</div>
         <div class="wbody">
@@ -1967,7 +1967,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     { label: "Amount", key: "amount", num: true, get: (r) => peso(r.amount) }, { label: "Verified By", phone: false, wrap: true, get: (r) => r.created_by_name || "" }
   ];
   V.payments = async () => {
-    E.shell("payments", "Payments Received", `
+    E.shell("payments", "Payments", `
       <div id="pyRes">${busy()}</div>`);
     const here = E.stillHere();
     // 3.35: every payment (also past the 1000 rows the server sends at once), so the total counts them all
@@ -1984,7 +1984,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
 
   V.newpayment = async (custId) => {
     if (!(E.canWrite("payments") || E.canWrite("invoices"))) { toast("Only EMON HASAN and employees with Payment access can record payments.", true); location.hash = "payments"; return; }
-    E.shell("newpayment", "Record Payment", `
+    E.shell("newpayment", "New Payment", `
       <form class="window" id="npForm" novalidate>
         <div class="wtitle">Record Payment</div>
         <div class="wbody">

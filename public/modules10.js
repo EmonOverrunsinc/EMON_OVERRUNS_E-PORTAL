@@ -483,7 +483,7 @@
     if (error) return fail(error, /delivery_people|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 140_order_delivery_assign.sql first" : "Could not load the employees");
     const on = new Set((o._asg || []).map((a) => a.employee_id));
     const row = (p) => `<label class="asg-row"><input type="checkbox" value="${esc(p.id)}" ${on.has(p.id) ? "checked" : ""}><span><b>${esc(String(p.full_name || "").toUpperCase())}</b>
-      <small>${[p.employee_no, p.position, p.work_location].filter(Boolean).map(esc).join(" · ")}${p.has_login ? "" : " · NO PORTAL LOGIN"}</small></span></label>`;
+      <small>${[p.employee_no, p.position, E.officeText(p.work_location)].filter(Boolean).map(esc).join(" · ")}${p.has_login ? "" : " · NO PORTAL LOGIN"}</small></span></label>`;
     const m = E.modal(`Delivery By · ${o.order_no}`, `<input type="search" class="asg-q" placeholder="Search name or EOID" aria-label="Search employees">
       <div class="asg-list">${(ppl || []).map(row).join("") || `<div class="empty">No active employees.</div>`}</div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
@@ -1219,7 +1219,7 @@
   V.delivery = async (no, code) => {
     const inside = !!(S.session && S.profile?.status === "active");
     const body = `<div id="pdBody">${busy("Opening the order")}</div>`;
-    if (inside) E.shell("delivery", "Complete Delivery", body); else E.miniShell("Complete Delivery", body, { home: "#verify" });
+    if (inside) E.shell("delivery", "Delivery", body); else E.miniShell("Complete Delivery", body, { home: "#verify" });
     const here = E.stillHere();
     const args = { p_no: String(no || "").toUpperCase(), p_code: String(code || "").toLowerCase() };
     const { data: d, error } = await sb.rpc("delivery_order", args);

@@ -9,7 +9,7 @@
   const bindTools = (root) => E.bindRecordTools && E.bindRecordTools(root);
   // Menu access an employee can be given (Community, Verification and Download Forms are open to everyone).
   // 3.31: Purchase Order has its own menu access (5); no Employee (HR): 11 EO-Office gives Employees, Payroll and Job Applications
-  const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Purchase Order"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Regional Office Manila"], ["ai", "12 EVA AI"], ["money", "13 See Balances & History"], ["outlets", "14 Outlets"], ["mbilling", "15 Manila Billing"]];
+  const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Purchase Order"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Manila Office"], ["ai", "12 EVA AI"], ["money", "13 See Balances & History"], ["outlets", "14 Stores"], ["mbilling", "15 Manila Billing"]];
   const accessText = (role, mods) => {
     if (role === "admin") return "Everything (EMON HASAN)";
     const list = (mods || []).map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
@@ -200,7 +200,7 @@
     const [{ data: shops }, { data: cos }] = await Promise.all([sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] })),
       sb.from("pay_companies").select("id, name, address").order("name").then((r) => r, () => ({ data: [] }))]); // 3.99.294: a company too
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Transfer · ${fullName(em)}`, `<p class="muted">Choose the new workplace. The employee is told, and the move is kept in the Transfer History.</p><div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "REGIONAL OFFICE MANILA", "Regional office · Manila")}${opt("dhaka", "", "REGIONAL OFFICE DHAKA", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail outlet")).join("")}${(cos || []).map((c) => opt("company", c.id, c.name, c.address || "Company")).join("")}</div>`,
+    const m = E.modal(`Transfer · ${fullName(em)}`, `<p class="muted">Choose the new workplace. The employee is told, and the move is kept in the Transfer History.</p><div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "MANILA OFFICE", "Regional office · Manila")}${opt("dhaka", "", "DHAKA OFFICE", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail outlet")).join("")}${(cos || []).map((c) => opt("company", c.id, c.name, c.address || "Company")).join("")}</div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
@@ -261,7 +261,7 @@
         <span class="grow"></span>
         ${tools("employees", em, `${em.employee_no} ${fullName(em)}`, { reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") })}
       </div>
-      <div class="tabs" id="emTabs">${(() => { const L = ["Salary Account", `Payslips (${slips.length})`, `Salary Payments (${pays.rows.length})`, "Documents", ...(isAdmin() ? ["Access & Status", "ID Card"] : []), "Details"], d = L.length - 1; // 3.99.397: Details first, open by default
+      <div class="tabs" id="emTabs">${(() => { const L = ["Salary", `Payslips (${slips.length})`, `Payments (${pays.rows.length})`, "Documents", ...(isAdmin() ? ["Access", "ID Card"] : []), "Details"], d = L.length - 1; // 3.99.397: Details first, open by default
           return [d, ...L.keys()].filter((v, k, x) => x.indexOf(v) === k).map((i) => `<button type="button" class="${i === d ? "on" : ""}" data-t="${i}">${esc(L[i])}</button>`).join(""); })()}</div>
       <div class="tabpanes" id="emPanes">
         <div data-p="0" hidden><div class="btnrow"><div class="seg" id="emAcctF"><button type="button" class="on" data-f="unpaid">Unpaid Salary</button><button type="button" data-f="all">All</button></div>
@@ -287,9 +287,9 @@
             <div class="btnrow"><button type="button" class="btn" id="emLink">${ic("key")} Link Login Account</button></div>`}</fieldset></div>` : ""}
         ${isAdmin() ? `<div data-p="5" hidden id="emCard"></div>` : ""}
         <div data-p="${isAdmin() ? 6 : 4}">
-      <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Currently Working At</h3>${isAdmin() && em.status !== "terminated" ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer / Assign Location</button>` : ""}</div>
+      <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${isAdmin() && em.status !== "terminated" ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
         <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
-          <h4 class="doc-h">Portal Access · What ${esc(fullName(em))} Can Open</h4>${accessList(em.role, em.modules)}${E.kvTable([["Employee No", em.employee_no], ["Name", fullName(em)], ["Position", em.position], ["Email (login)", em.email], ["Phone", em.phone], ["Present Address", em.address], ["Permanent Address", em.permanent_address], ["Assigned Location", em.work_location], ["SSS No", em.sss_no], ["SSS Contribution / Month", num(em.sss_amount) ? "₱ " + peso(em.sss_amount) : ""], ["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Date Hired", mdy(em.date_hired)], ["Monthly Salary", "₱ " + peso(em.monthly_salary)], ["Duty Hours", em.duty_hours],
+          <h4 class="doc-h">Portal Access · What ${esc(fullName(em))} Can Open</h4>${accessList(em.role, em.modules)}${E.kvTable([["Employee No", em.employee_no], ["Name", fullName(em)], ["Position", em.position], ["Email (login)", em.email], ["Phone", em.phone], ["Present Address", em.address], ["Permanent Address", em.permanent_address], ["Assigned Location", E.officeText(em.work_location)], ["SSS No", em.sss_no], ["SSS Contribution / Month", num(em.sss_amount) ? "₱ " + peso(em.sss_amount) : ""], ["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Date Hired", mdy(em.date_hired)], ["Monthly Salary", "₱ " + peso(em.monthly_salary)], ["Duty Hours", em.duty_hours],
           ["Father's Name", em.father_name], ["Mother's Name", em.mother_name], ["Wife's / Husband's Name", em.spouse_name], ["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", em.birth_place],
           ["BRC / NID / Passport No", em.id_number], ["Gender", (em.gender || "").toUpperCase()], ["Religion", em.religion], ["Blood Group", em.blood_group],
           ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")], ["Access", accessText(em.role, em.modules)], ["Status", em.status.toUpperCase()], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""],
@@ -415,7 +415,7 @@
         ${E.cell("Email", em.email)}${E.cell("Phone", em.phone)}${E.cell("Monthly Salary (PHP)", peso(em.monthly_salary))}${E.cell("Status", em.status.toUpperCase())}
         ${E.cell("Present Address", em.address)}${E.cell("Permanent Address", em.permanent_address)}</div></div>`)}
       ${E.box("Approval and Assignment", `<div class="pgrid2">${E.cell("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "—")}${E.cell("Approval Date", em.approved_at ? E.dateTime(em.approved_at) : "")}
-        ${E.cell("Assigned Location", em.work_location || "", "span2")}${E.cell("Access Level", E.roleName(em.role).toUpperCase())}${E.cell("Menu Access", accessText(em.role, em.modules))}</div>`)}
+        ${E.cell("Assigned Location", E.officeText(em.work_location), "span2")}${E.cell("Access Level", E.roleName(em.role).toUpperCase())}${E.cell("Menu Access", accessText(em.role, em.modules))}</div>`)}
       ${E.box("ID and Devices", `<div class="pgrid2">${E.cell("Employee ID Card", card ? [card.card_no, String(card.status || "").toUpperCase()].filter(Boolean).join(" · ") : "NOT ISSUED")}${E.cell("Card Valid Until", card?.valid_until ? mdy(card.valid_until) : "")}
         ${E.cell("SSS No", em.sss_no || "NONE")}${E.cell("SSS Contribution / Month (PHP)", num(em.sss_amount) ? peso(em.sss_amount) : "")}
         ${E.cell("Devices", devs.length ? devs.map((d) => `${d.name || "DEVICE"} (${DEV[d.status] || String(d.status).toUpperCase()}${d.last_seen ? " · last used " + mdy(d.last_seen) : ""})`).join(" · ") : "NO DEVICE YET", "span2")}</div>`)}
@@ -504,10 +504,10 @@
   const payGrid = (rows, slips, empty, extra = []) => E.grid({ cols: [...extra, ...payCols(slips)], rows, onRow: true, foot: { amount: sum(rows, "amount") }, empty });
   // the top of the employee page: this month's estimated salary, the unpaid salary, paid and deductions this month
   const salaryTiles = (em, st) => `<div class="tiles sal-tiles">
-      <div class="tile"><div class="k">Estimated Salary · ${esc(monthText(nowMonth() + "-01"))}</div><div class="v">₱ ${peso(em.monthly_salary)}</div><div class="s">This month (monthly salary)</div></div>
-      <div class="tile ${st.unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid Salary</div><div class="v">₱ ${peso(st.unpaid)}</div><div class="s">Payslips issued, not paid yet</div></div>
-      <div class="tile ok"><div class="k">Salary Paid · This Month</div><div class="v">₱ ${peso(st.paidMonth)}</div><div class="s">All paid: ₱ ${peso(st.paid)}</div></div>
-      <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions · This Month</div><div class="v">₱ ${peso(st.dedMonth)}</div><div class="s">On the payslips of this month</div></div></div>`;
+      <div class="tile"><div class="k">Salary</div><div class="v">₱ ${peso(em.monthly_salary)}</div><div class="s">${esc(monthText(nowMonth() + "-01"))}</div></div>
+      <div class="tile ${st.unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid</div><div class="v">₱ ${peso(st.unpaid)}</div><div class="s">Not paid yet</div></div>
+      <div class="tile ok"><div class="k">Paid</div><div class="v">₱ ${peso(st.paidMonth)}</div><div class="s">This month</div></div>
+      <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions</div><div class="v">₱ ${peso(st.dedMonth)}</div><div class="s">This month</div></div></div>`;
   function salaryStatement(em, acct, st) {
     E.openPreview(`Salary Statement ${em.employee_no}`, E.listingPages({
       title: "Salary Statement", range: `${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`,
@@ -814,9 +814,9 @@
       const paidMonth = payRows.reduce((t, x) => t + num(x.amount), 0) + legacyPaid.reduce((t, x) => t + num(x.net_pay), 0);
       const dedMonth = (allSlips.data || []).reduce((t, x) => t + deductionsOf(x), 0);
       const unpaid = bal.rows.reduce((t, b) => t + num(b.balance), 0);
-      $("#prTiles").innerHTML = `<div class="tile ok"><div class="k">Salary Paid · ${esc(monthText(m))}</div><div class="v">₱ ${peso(paidMonth)}</div><div class="s">${payRows.length + legacyPaid.length} payment(s)</div></div>
-        <div class="tile ${dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions · ${esc(monthText(m))}</div><div class="v">₱ ${peso(dedMonth)}</div><div class="s">On the payslips issued</div></div>
-        <div class="tile ${unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid Salary (All)</div><div class="v">₱ ${peso(unpaid)}</div><div class="s">Payslips not paid yet</div></div>
+      $("#prTiles").innerHTML = `<div class="tile ok"><div class="k">Paid · ${esc(monthText(m))}</div><div class="v">₱ ${peso(paidMonth)}</div><div class="s">${payRows.length + legacyPaid.length} payment(s)</div></div>
+        <div class="tile ${dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions · ${esc(monthText(m))}</div><div class="v">₱ ${peso(dedMonth)}</div><div class="s">On payslips</div></div>
+        <div class="tile ${unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid</div><div class="v">₱ ${peso(unpaid)}</div><div class="s">All months</div></div>
         <div class="tile"><div class="k">Salary Payslips · ${esc(monthText(m))}</div><div class="v">${salBy.size} of ${staff.length}</div><div class="s">Employees with the month's payslip</div></div>`;
       const notIn = staff.filter((e) => !e.slip).length;
       $("#prNote").innerHTML = missing ? (isAdmin() ? `<div class="banner warn">Run the database update <b>063_payroll_pay_salary.sql</b> to issue payslips and pay salary.</div>` : "")
@@ -1056,7 +1056,7 @@
 
   V.newproject = () => {
     if (!E.canWrite("projects")) { location.hash = "projects"; return; }
-    E.shell("newproject", "New Project Application", `
+    E.shell("newproject", "New Project", `
       <form class="window" id="pjForm" novalidate><div class="wtitle">Project Application</div><div class="wbody">
         <fieldset class="opt"><legend>Project</legend><div class="formgrid">
           <div class="fields wide"><label for="pjTitle">Project Title *</label><input type="text" id="pjTitle" required>
@@ -1217,10 +1217,10 @@
   ];
   const ym = (iso) => String(iso).slice(0, 7);
 
-  // 3.99.163: BILLING FOR TWO OFFICES: Regional Office Dhaka › Billing (office dhaka: all the companies before) and
-  // Regional Office Manila › Billing (office manila, access "15 Manila Billing"). Each sees only its own companies (the server
+  // 3.99.163: BILLING FOR TWO OFFICES: Dhaka Office › Billing (office dhaka: all the companies before) and
+  // Manila Office › Billing (office manila, access "15 Manila Billing"). Each sees only its own companies (the server
   // checks it: 120_manila_billing.sql); EMON HASAN sees both.
-  const OFF = { dhaka: { mod: "billing", list: "billing", name: "Regional Office Dhaka" }, manila: { mod: "mbilling", list: "mbilling", name: "Regional Office Manila" } };
+  const OFF = { dhaka: { mod: "billing", list: "billing", name: "Dhaka Office" }, manila: { mod: "mbilling", list: "mbilling", name: "Manila Office" } };
   const offOf = (c) => (c?.office === "manila" ? "manila" : "dhaka");
   const markOffice = (off) => { if (off === "manila") $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#eooffice")); };
   const noOffice = (e) => /office/i.test(`${e?.message || ""}`) && /column|exist|schema/i.test(`${e?.message || ""} ${e?.code || ""}`);
@@ -1311,7 +1311,7 @@
   };
 
   V.paycompany = async (id) => {
-    E.shell("paycompany", "Billing Company", busy());
+    E.shell("paycompany", "Company", busy());
     const here = E.stillHere();
     const [co, accs, vs, ebs, stf, oq] = await Promise.all([
       sb.from("pay_company_totals").select("*").eq("id", id).maybeSingle(),
@@ -1331,7 +1331,7 @@
     const accounts = accs.data || [], vouchers = vs.data || [];
     const off = offOf(oq?.data), O = OFF[off];
     const w = E.canWrite(O.mod);
-    markOffice(off); // the menu: Regional Office Manila
+    markOffice(off); // the menu: Manila Office
     const suspended = c.status === "suspended";
     const cur = curOf(c);
     const months = [...new Set(vouchers.map((v) => ym(v.pay_date)))].sort().reverse().map((m) => {
