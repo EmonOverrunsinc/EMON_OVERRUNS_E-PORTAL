@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.492"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.493"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.492"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.493"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3599,7 +3599,9 @@
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
     if (error || !data?.signed || (location.hash || "") !== h || $("#esSig")) return;
     const ok = data.state === "VALID";
-    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${data.count} signature(s)`)}">${ic(ok ? "check" : "x")}<b>E-SIGNED</b><span>${esc(String(data.by || "").toUpperCase())} · ${esc(data.serial || "")} · ${esc(mdy(String(data.at).slice(0, 10)))}</span><em>${ok ? "VALID" : data.state === "CHANGED" ? "CHANGED AFTER SIGNING" : "INVALID"}</em></div>`;
+    // 3.99.493: one small line, like the mark on the papers: DIGITAL SIGNATURE VERIFIED · number · who · date
+    const word = ok ? "DIGITAL SIGNATURE VERIFIED" : data.state === "CHANGED" ? "DIGITAL SIGNATURE · CHANGED AFTER SIGNING" : "DIGITAL SIGNATURE · INVALID";
+    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${data.count} signature(s)`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
     const hero = $("#main .cust-hero, #main .os-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
   async function route() {
