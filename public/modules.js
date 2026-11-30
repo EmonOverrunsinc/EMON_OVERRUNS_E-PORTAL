@@ -2945,7 +2945,12 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   V.settings = () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
+    // 3.99.492: SETTINGS holds every sensitive Director tool (they left the menu): logins, devices, EVA records, print
+    // requests and the document log, the logo, the data backup and the file clean-up
+    const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
+    E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
+        ${tool("logins", "key", "Logins")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}</div></div>
+      <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
       <small>PNG · transparent</small></div></div>
