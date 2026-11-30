@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.447"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.448"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.447"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.448"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2808,14 +2808,21 @@
     });
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
-  function candles(vals, { labels = [], title = "", sub = "", empty = [] } = {}) {
+  function candles(vals, { labels = [], title = "", sub = "", empty = [], tips = [] } = {}) { // 3.99.448: the month total in the head; a tap on a day shows that day (tips: each store's part)
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
     const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
     const k = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}K` : `${Math.round(v)}`).replace(/\.0([KM])$/, "$1");
     const many = vals.length > 16;
-    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span class="cdl-avgtag"><i class="ln"></i>AVG ₱ ${k(avg)}</span></span></div>
-      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" title="${esc(labels[i] || "")}: ₱ ${peso(v)}" aria-label="${esc(labels[i] || "")}: ₱ ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div></div>`;
+    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span class="cdl-avgtag"><i class="ln"></i>AVG ₱ ${k(avg)}</span></span><span class="cdl-tot">Total ₱ ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
+      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" data-tip="${esc(tips[i] || "")}" aria-label="${esc(labels[i] || "")}: ₱ ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div><div class="cdl-tip" aria-live="polite">Tap a day to see its sales</div></div>`;
   }
+  // tap a day: its date and amount (and each store's part) under the chart
+  document.addEventListener("click", (ev) => {
+    const c = ev.target.closest?.(".cdl-c"); if (!c) return;
+    const box = c.closest(".cdl"), tip = box?.querySelector(".cdl-tip"); if (!tip) return;
+    box.querySelectorAll(".cdl-c.sel").forEach((x) => x.classList.remove("sel")); c.classList.add("sel");
+    tip.innerHTML = `<b>${esc(c.getAttribute("aria-label") || "")}</b>${c.dataset.tip ? `<span>${esc(c.dataset.tip)}</span>` : ""}`;
+  });
   // ---------- report preview window ----------
   // size: "" (A4 portrait), "landscape" (A4 landscape), "a5l" (A5 landscape slip) or "letter" (US Letter portrait, 3.99.423).
   // Download: each page of the preview becomes a page of an original-resolution PDF inside a ZIP (A4; A5 or A4 across), but

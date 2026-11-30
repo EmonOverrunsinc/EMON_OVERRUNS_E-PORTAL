@@ -186,7 +186,7 @@
     const T = (f) => rows.reduce((s, r) => s + f(r), 0);
     holder.innerHTML = `<div class="ol-dash">
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
-      ${dayCandles(mm.sales, monthNow(), "Retail Sales Flow")}
+      ${dayCandles(mm.sales, monthNow(), "Retail Sales Flow", outlets)}
       ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span>${r.today ? `<em>Today ₱ ${peso(r.today)}</em>` : ""}<small class="${r.pool < 0 ? "neg" : ""}">Net Balance ₱ ${peso(r.pool)}</small></a>`).join("")}</div>`;
     rankCards(holder, monthNow());
   };
@@ -196,19 +196,23 @@
     if (r) el.innerHTML = E.rankTag(r.rank); // 3.99.201: #1, #2 (not a round number)
   }));
   // 3.99.434: the candle chart of the month's daily sales (days up to today in this month)
-  const dayCandles = (sales, m, title) => {
+  const dayCandles = (sales, m, title, stores = []) => {
     const dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), n = m === monthNow() ? Math.min(dim, +today().slice(8, 10)) : dim;
     const key = (i) => `${m}-${String(i).padStart(2, "0")}`, mon = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString("en-US", { month: "short" });
     const vals = [], empty = [], labels = [];
-    for (let i = 1; i <= n; i++) { const r = sales.filter((x) => x.sale_date === key(i)); vals.push(sum(r, "total")); empty.push(!r.length); labels.push(`${mon} ${i}`); }
-    return vals.some((v) => v > 0) ? E.candles(vals, { labels, empty, title, sub: E.monthText(m) }) : "";
+    const tips = [], codes = new Map(stores.map((o) => [o.id, o.code]));
+    for (let i = 1; i <= n; i++) { const r = sales.filter((x) => x.sale_date === key(i)); vals.push(sum(r, "total")); empty.push(!r.length); labels.push(`${mon} ${i}`);
+      const ids = [...new Set(r.map((x) => x.outlet_id))]; // 3.99.448: a day of more than one store: each store's part
+      tips.push(ids.length > 1 ? ids.map((id) => `${codes.get(id) || "Store"} ₱ ${peso(sum(r.filter((x) => x.outlet_id === id), "total"))}`).join(" + ") : ""); }
+    return vals.some((v) => v > 0) ? E.candles(vals, { labels, empty, tips, title, sub: E.monthText(m) }) : "";
   };
   // 3.99.437: each store's net sales this month, side by side (green on / above the stores' average, red below)
   const storeBars = (act, m) => {
     if (act.length < 1) return "";
     const top = Math.max(1, ...act.map((r) => r.net)), avg = act.reduce((s, r) => s + r.net, 0) / act.length;
     return `<div class="cdl stb"><div class="cdl-h"><b>Store Sales</b><small>${esc(E.monthText(m))}</small><span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span></span></div>
-      ${[...act].sort((a, b) => b.net - a.net).map((r) => `<a class="stb-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}</b><span class="stb-bar"><i class="${r.net >= avg ? "up" : "dn"}" style="width:${Math.max(2, (r.net / top) * 100)}%"></i></span><em>₱ ${peso(r.net)}</em><small>Today ₱ ${peso(r.today)}</small></a>`).join("")}</div>`;
+      ${[...act].sort((a, b) => b.net - a.net).map((r) => `<a class="stb-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}</b><span class="stb-bar"><i class="${r.net >= avg ? "up" : "dn"}" style="width:${Math.max(2, (r.net / top) * 100)}%"></i></span><em>₱ ${peso(r.net)}</em><small>Today ₱ ${peso(r.today)}</small></a>`).join("")}
+      ${act.length > 1 ? `<div class="stb-row stb-tot"><b>TOTAL</b><span></span><em>₱ ${peso(act.reduce((s, r) => s + r.net, 0))}</em><small>Today ₱ ${peso(act.reduce((s, r) => s + r.today, 0))}</small></div>` : ""}</div>`;
   };
   const kpi = (k, v, cls = "") => `<div class="ol-kpi ${cls}${num(v) < 0 ? " neg" : ""}"><small>${esc(k)}</small><b>₱ ${peso(v)}</b></div>`;
 
@@ -228,7 +232,7 @@
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
-      ${S.hideMoney && !isAdmin() ? "" : `${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow")}${storeBars(act, m)}`}
+      ${S.hideMoney && !isAdmin() ? "" : `${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
       ${isAdmin() ? `<div class="pg-more"><button type="button" class="pg-more-btn" id="olMore" aria-label="More" aria-haspopup="true">⋯</button><div class="pg-more-list" id="olMoreList" hidden><button type="button" id="olNew">${ic("plus")} Add Store</button></div></div>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
