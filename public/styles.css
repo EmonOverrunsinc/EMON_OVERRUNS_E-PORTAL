@@ -6700,3 +6700,4 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .ri-steps li.done { background: #e9f6ef; color: #17794a; } .ri-steps li.done i { background: #17794a; color: #fff; }
 .ri-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .3); } .ri-steps li.now i { background: #f2b705; color: #3d2a00; }
 .ri-mine { margin-top: 10px; display: grid; gap: 8px; justify-items: start; } .ri-mine .ri-track { justify-self: stretch; }
+.idj-log li span { overflow-wrap: anywhere; min-width: 0; } .idj-log li { grid-template-columns: auto minmax(0, 1fr); }

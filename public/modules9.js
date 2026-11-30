@@ -234,7 +234,7 @@
   }
   // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
   const LOGW = { generated: "GENERATED", waiting_print: "SENT TO PRINTING", arrived: "ARRIVED OFFICE", received: "RECEIVED OFFICE", collected: "COLLECTED · SIGNED RECORD",
-    active: "ACTIVATED", deactivated: "DEACTIVATED", card_scanned: "VERIFIED" };
+    active: "ACTIVATED", deactivated: "DEACTIVATED", on_hold: "ON HOLD", undone: "UNDONE", card_scanned: "VERIFIED" };
   function logHtml(card, pin) {
     const L = (Array.isArray(card.steps) ? card.steps : []).map((x) => ({ at: x.at, w: LOGW[x.step] || String(x.step || "").toUpperCase(), by: x.by === "E-PORTAL" ? "" : x.by, note: x.step === "deactivated" ? "" : x.note }));
     if (!L.some((x) => x.w === "GENERATED") && card.issued_at) L.push({ at: card.issued_at, w: "GENERATED", by: card.issued_by_name });
@@ -242,6 +242,7 @@
     if (card.fee_deducted_at) L.push({ at: card.fee_deducted_at, w: "FEE TAKEN FROM SALARY · PHP 150" });
     if (card.last_printed_at) L.push({ at: card.last_printed_at, w: `PRINTED${card.print_count > 1 ? ` · ${card.print_count} TIMES` : ""}` });
     if (pin?.set && pin.set_at) L.push({ at: pin.set_at, w: "PIN SET" });
+    for (let i = L.length - 1; i >= 0; i--) if (!L[i].w || !L[i].at) L.splice(i, 1); // 3.99.473: no empty lines
     L.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
     return `<div class="idj-log"><b class="idj-lh">${ic("clock")} System Log</b><ol>${L.map((x) => `<li><small>${esc(mdy(String(x.at || "").slice(0, 10)))}</small><span>${esc(x.w)}${x.note && x.w !== "VERIFIED" && !/CARD MATCHED/.test(x.note) ? ` · ${esc(String(x.note))}` : ""}</span>${x.by ? `<em>${esc(String(x.by).toUpperCase())}</em>` : ""}</li>`).join("")}</ol></div>`;
   }
