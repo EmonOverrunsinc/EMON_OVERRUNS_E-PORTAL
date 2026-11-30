@@ -234,7 +234,7 @@
   }
   // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
   const LOGW = { generated: "GENERATED", waiting_print: "SENT TO PRINTING", arrived: "ARRIVED OFFICE", received: "RECEIVED OFFICE", collected: "COLLECTED · SIGNED RECORD",
-    active: "ACTIVATED", deactivated: "DEACTIVATED", card_scanned: "CARD SCANNED · MATCHED" };
+    active: "ACTIVATED", deactivated: "DEACTIVATED", card_scanned: "VERIFIED" };
   function logHtml(card, pin) {
     const L = (Array.isArray(card.steps) ? card.steps : []).map((x) => ({ at: x.at, w: LOGW[x.step] || String(x.step || "").toUpperCase(), by: x.by === "E-PORTAL" ? "" : x.by, note: x.step === "deactivated" ? "" : x.note }));
     if (!L.some((x) => x.w === "GENERATED") && card.issued_at) L.push({ at: card.issued_at, w: "GENERATED", by: card.issued_by_name });
@@ -243,7 +243,7 @@
     if (card.last_printed_at) L.push({ at: card.last_printed_at, w: `PRINTED${card.print_count > 1 ? ` · ${card.print_count} TIMES` : ""}` });
     if (pin?.set && pin.set_at) L.push({ at: pin.set_at, w: "PIN SET" });
     L.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
-    return `<div class="idj-log"><b class="idj-lh">${ic("clock")} System Log</b><ol>${L.map((x) => `<li><small>${esc(mdy(String(x.at || "").slice(0, 10)))}</small><span>${esc(x.w)}${x.note && !/MATCHED/.test(x.w) ? ` · ${esc(String(x.note))}` : ""}</span>${x.by ? `<em>${esc(String(x.by).toUpperCase())}</em>` : ""}</li>`).join("")}</ol></div>`;
+    return `<div class="idj-log"><b class="idj-lh">${ic("clock")} System Log</b><ol>${L.map((x) => `<li><small>${esc(mdy(String(x.at || "").slice(0, 10)))}</small><span>${esc(x.w)}${x.note && x.w !== "VERIFIED" && !/CARD MATCHED/.test(x.note) ? ` · ${esc(String(x.note))}` : ""}</span>${x.by ? `<em>${esc(String(x.by).toUpperCase())}</em>` : ""}</li>`).join("")}</ol></div>`;
   }
   const pinStateOf = (empId) => Promise.resolve(sb.rpc("employee_pin_state", { p_employee: empId })).then((r) => (r.error ? null : r.data), () => null);
   // the job application page: where the new employee's ID card is
