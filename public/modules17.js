@@ -191,7 +191,7 @@
     holder.innerHTML = `<div class="ol-dash">
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
       ${dayCandles(mm.sales, monthNow(), "Retail Sales Flow", outlets)}
-      ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span>${r.today ? `<em>Today ₱ ${peso(r.today)}</em>` : ""}<small class="${r.pool < 0 ? "neg" : ""}">Net Balance ₱ ${peso(r.pool)}</small></a>`).join("")}</div>`;
+      ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span>${r.today ? `<em>Today PHP ${peso(r.today)}</em>` : ""}<small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small></a>`).join("")}</div>`;
     rankCards(holder, monthNow());
   };
   // 3.99.178: the month's rank (Top 10 by net sales) on each shop
@@ -207,7 +207,7 @@
     const tips = [], codes = new Map(stores.map((o) => [o.id, o.code]));
     for (let i = 1; i <= n; i++) { const r = sales.filter((x) => x.sale_date === key(i)); vals.push(sum(r, "total")); empty.push(!r.length); labels.push(`${mon} ${i}`);
       const ids = [...new Set(r.map((x) => x.outlet_id))]; // 3.99.448: a day of more than one store: each store's part
-      tips.push(ids.length > 1 ? ids.map((id) => `${codes.get(id) || "Store"} ₱ ${peso(sum(r.filter((x) => x.outlet_id === id), "total"))}`).join(" + ") : ""); }
+      tips.push(ids.length > 1 ? ids.map((id) => `${codes.get(id) || "Store"} PHP ${peso(sum(r.filter((x) => x.outlet_id === id), "total"))}`).join(" + ") : ""); }
     return vals.some((v) => v > 0) ? E.candles(vals, { labels, empty, tips, title, sub: E.monthText(m) }) : "";
   };
   // 3.99.437: each store's net sales this month, side by side (green on / above the stores' average, red below)
@@ -215,10 +215,10 @@
     if (act.length < 1) return "";
     const top = Math.max(1, ...act.map((r) => r.net)), avg = act.reduce((s, r) => s + r.net, 0) / act.length;
     return `<div class="cdl stb"><div class="cdl-h"><b>Store Sales</b><small>${esc(E.monthText(m))}</small><span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span></span></div>
-      ${[...act].sort((a, b) => b.net - a.net).map((r) => `<a class="stb-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}</b><span class="stb-bar"><i class="${r.net >= avg ? "up" : "dn"}" style="width:${Math.max(2, (r.net / top) * 100)}%"></i></span><em>₱ ${peso(r.net)}</em><small>Today ₱ ${peso(r.today)}</small></a>`).join("")}
-      ${act.length > 1 ? `<div class="stb-row stb-tot"><b>TOTAL</b><span></span><em>₱ ${peso(act.reduce((s, r) => s + r.net, 0))}</em><small>Today ₱ ${peso(act.reduce((s, r) => s + r.today, 0))}</small></div>` : ""}</div>`;
+      ${[...act].sort((a, b) => b.net - a.net).map((r) => `<a class="stb-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}</b><span class="stb-bar"><i class="${r.net >= avg ? "up" : "dn"}" style="width:${Math.max(2, (r.net / top) * 100)}%"></i></span><em>PHP ${peso(r.net)}</em><small>Today PHP ${peso(r.today)}</small></a>`).join("")}
+      ${act.length > 1 ? `<div class="stb-row stb-tot"><b>TOTAL</b><span></span><em>PHP ${peso(act.reduce((s, r) => s + r.net, 0))}</em><small>Today PHP ${peso(act.reduce((s, r) => s + r.today, 0))}</small></div>` : ""}</div>`;
   };
-  const kpi = (k, v, cls = "") => `<div class="ol-kpi ${cls}${num(v) < 0 ? " neg" : ""}"><small>${esc(k)}</small><b>₱ ${peso(v)}</b></div>`;
+  const kpi = (k, v, cls = "") => `<div class="ol-kpi ${cls}${num(v) < 0 ? " neg" : ""}"><small>${esc(k)}</small><b>PHP ${peso(v)}</b></div>`;
 
   // ---------- Outlets: the list of the shops ----------
   V.outlets = async () => {
@@ -246,8 +246,8 @@
           ${r.o.address ? `<div class="ol-card-a">${ic("pin")} ${esc(r.o.address)}</div>` : ""}
           ${hoursOf(r.o) ? `<div class="ol-card-t">${ic("clock")}<span class="ol-hours" data-oid="${esc(r.o.id)}">${esc(hoursOf(r.o))}</span>${r.o.status !== "closed" && storeNow(r.o) ? `<span class="ol-live st-${storeNow(r.o).k}" data-oid="${esc(r.o.id)}">${cardLive(r.o)}</span>` : ""}</div>` : ""}
           </div>
-          <div class="ol-card-n"${r.hasActivity ? "" : " hidden"}><div><small>Today</small><b>₱ ${peso(r.today)}</b></div><div><small>Net Sales</small><b>₱ ${peso(r.net)}</b></div><div><small>Expenses</small><b>₱ ${peso(r.op)}</b></div>
-            <div><small>Cash Out</small><b>₱ ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>₱ ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>₱ ${peso(r.pool)}</b></div></div></a>`;
+          <div class="ol-card-n"${r.hasActivity ? "" : " hidden"}><div><small>Today</small><b>PHP ${peso(r.today)}</b></div><div><small>Net Sales</small><b>PHP ${peso(r.net)}</b></div><div><small>Expenses</small><b>PHP ${peso(r.op)}</b></div>
+            <div><small>Cash Out</small><b>PHP ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>PHP ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(r.pool)}</b></div></div></a>`;
       }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>⋯</b> at the top right, then <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>`;
     rankCards($("#olBody"), m);
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
@@ -379,7 +379,7 @@
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
     const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH LEFT</th><th></th></tr></thead><tbody>
-        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ ₱ ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b></td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b></td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
+        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b></td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b></td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
         <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Left">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
       : empty("No sales recorded this month.");
     const xps = exps.filter((r) => r.kind !== "cashout"), cos = exps.filter((r) => r.kind === "cashout");
@@ -392,9 +392,9 @@
         ${cos.map((r) => `<tr><td><b>${esc(mdy(r.exp_date))}</b></td><td><b>${esc(r.payee || "—")}</b></td><td>${esc(r.note || "")}</td><td class="num"><b class="os-co">${peso(r.amount)}</b></td><td>${tools("outlet_expenses", r)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="3">TOTAL CASH OUT</td><td class="num">${peso(cash)}</td><td></td></tr></tfoot></table></div>`
       : empty("No cash out this month.");
-    const invRows = invs.map((r) => `<a class="ol-li link" href="#invoice/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.invoice_no)}</b><small>${esc(mdy(r.invoice_date))} · due ${esc(mdy(r.due_date))}</small></div><em class="ol-amt out">₱ ${peso(r.balance)}</em></a>`).join("");
-    const payRows = pays.map((r) => `<a class="ol-li link" href="#payment/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.receipt_no)}</b><small>${esc(mdy(r.paid_date))}</small></div><em class="ol-amt out">₱ ${peso(r.amount)}</em></a>`).join("");
-    const stockTab = cust ? `<a class="ol-acct" href="#customer/${esc(cust.id)}">${ic("user")}<div><b>${esc(E.fullName(cust))}</b><small>${esc(cust.account_no || "")}</small></div><em>To pay ₱ ${peso(owed)}</em></a>
+    const invRows = invs.map((r) => `<a class="ol-li link" href="#invoice/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.invoice_no)}</b><small>${esc(mdy(r.invoice_date))} · due ${esc(mdy(r.due_date))}</small></div><em class="ol-amt out">PHP ${peso(r.balance)}</em></a>`).join("");
+    const payRows = pays.map((r) => `<a class="ol-li link" href="#payment/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.receipt_no)}</b><small>${esc(mdy(r.paid_date))}</small></div><em class="ol-amt out">PHP ${peso(r.amount)}</em></a>`).join("");
+    const stockTab = cust ? `<a class="ol-acct" href="#customer/${esc(cust.id)}">${ic("user")}<div><b>${esc(E.fullName(cust))}</b><small>${esc(cust.account_no || "")}</small></div><em>To pay PHP ${peso(owed)}</em></a>
         <div class="os-two"><div><div class="ol-sub">Unpaid Invoices</div>${invRows || empty("No unpaid invoice.")}</div>
           <div><div class="ol-sub">Payments ${esc(E.monthText(m))} <small>taken off the balance</small></div>${payRows || empty("No payment this month.")}</div></div>
         ${E.canWrite("payments") || E.canWrite("invoices") ? `<div class="btnrow"><a class="btn primary small" href="#newpayment/${esc(cust.id)}">${ic("wallet")} Record Payment</a></div>` : ""}`
@@ -402,7 +402,7 @@
     const docTab = `${docs.length ? E.filesHtml(docs) : empty(`No document yet.${isAdmin() ? " Add the <b>Contract of Lease</b>." : ""}`)}
       ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn small primary" id="olLeaseBtn">${ic("doc")} Contract of Lease</button><label class="btn small" for="olDocUp">${ic("upload")} Upload</label><input type="file" id="olDocUp" accept="image/*,application/pdf" multiple hidden></div>` : ""}
       ${o.notes ? `<div class="ol-sub">Notes</div><p class="ol-notes">${esc(o.notes)}</p>` : ""}`;
-    const box = (cls, k, v, sub = "") => `<div class="os-kpi ${cls}"><small>${k}</small><b>₱ ${peso(v)}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+    const box = (cls, k, v, sub = "") => `<div class="os-kpi ${cls}"><small>${k}</small><b>PHP ${peso(v)}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
     const monthLink = (target, icon, label) => target
       ? `<a href="#outlet/${esc(id)}/${esc(target)}" aria-label="${label}, ${esc(E.monthText(target))}">${ic(icon)}</a>`
       : '<span aria-hidden="true"></span>';
@@ -412,7 +412,7 @@
     const tabs = [["Expenses", xps.length, expTab], ["Cash Out", cos.length, cashTab], ...(mine ? [] : [["Stock Account", invs.length, stockTab]]), ["Employees", st.length, staffHtml(st, o)], ["Achieved", 0, `<div id="osAchTab" data-oid="${esc(o.id)}">${busy()}</div>`], ["Documents", docs.length, docTab], ...(mine ? [] : [["Monthly SOA", soaMonths?.length || 0, soaTab]])];
     const moreBtns = [`<button type="button" id="olInfo">${ic("folder")} Info</button>`, mapQuery(o) ? `<button type="button" id="olMapOpen">${ic("pin")} Location</button>` : "", edit ? `<button type="button" id="olCash">${ic("wallet")} Cash Out</button><button type="button" id="olExp">${ic("plus")} Expense / Bill</button>` : "",
       edit && !mine ? `<button type="button" id="olDep">${ic("building")} Bank Deposit</button>` : "",
-      edit && !mine && (rs.k === "unpaid" || rs.k === "overdue") ? `<button type="button" id="olPayRent">${ic("receipt")} Pay Rent ₱ ${peso(rs.left)}</button>` : "",
+      edit && !mine && (rs.k === "unpaid" || rs.k === "overdue") ? `<button type="button" id="olPayRent">${ic("receipt")} Pay Rent PHP ${peso(rs.left)}</button>` : "",
       mine || !hasActivity ? "" : `<button type="button" id="olSoa">${ic("print")} Monthly Statement</button>`,
       mine || !hasActivity ? "" : `<button type="button" id="olMrep">${ic("print")} Sales Report & Profit / Loss</button>`, // 3.99.432
       isAdmin() || edit ? `<button type="button" id="olHours">${ic("clock")} Today's Hours</button><button type="button" id="olNwd">${ic("clock")} Non-Working Days</button>` : ""].join("");
@@ -429,8 +429,8 @@
       </section>
       ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store is closed and opens again tomorrow.</span></div>` : ""}
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
-      <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} ₱ ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, "This month")}
-        <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>₱ ${peso(pool)}</b><span>Cash out not used yet · used this month ₱ ${peso(usedM)} (rent · stock · bank · bills)</span></div></div>
+      <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, "This month")}
+        <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Cash out not used yet · used this month PHP ${peso(usedM)} (rent · stock · bank · bills)</span></div></div>
       <div class="os-actions">${edit ? `<button type="button" class="btn primary" id="olSale">${ic("plus")} Add Daily Sales</button>` : ""}</div>
       ${mine || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
       <section class="os-daily"><div class="os-daily-h"><b>Daily Sales · ${esc(E.monthText(m))}</b>${mine || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
@@ -547,11 +547,11 @@
         <div><label for="os_gcash">GCash</label><input id="os_gcash" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.gcash) ? esc(row.gcash) : ""}" placeholder="0.00"></div>
         <div><label for="os_cash">${ic("lock")} Cash</label><input id="os_cash" class="locked" type="number" readonly tabindex="-1" value="${row ? esc(num(row.cash)) : ""}" placeholder="0.00"></div>
 
-        ${row ? "" : `<div class="span2 ol-prev">${ic("lock")} Cash Left from Yesterday <b id="osPrev">₱ 0.00</b></div>
+        ${row ? "" : `<div class="span2 ol-prev">${ic("lock")} Cash Left from Yesterday <b id="osPrev">PHP 0.00</b></div>
         <div class="span2"><label for="osExp">Daily Operation</label><input id="osExp" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOut">Cash Out <button type="button" class="linkbtn os-all" id="osAll">All</button></label><input id="osOut" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
-        <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">₱ 0.00</b></div>`}
+        <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
         <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note and photos</summary>
         <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div>
@@ -574,9 +574,9 @@
       const net = num($("#osNet", m.el).value), gc = gcashAmount(); // 3.99.337: Cash = Net Sales − GCash (locked)
       $("#os_cash", m.el).value = (Math.max(0, net - gc - otherPayments())).toFixed(2);
       $("#os_gcash", m.el).classList.toggle("bad", gc + otherPayments() > net + 0.004);
-      if ($("#osPrev", m.el)) $("#osPrev", m.el).textContent = `₱ ${peso(prev())}`;
+      if ($("#osPrev", m.el)) $("#osPrev", m.el).textContent = `PHP ${peso(prev())}`;
       if ($("#osOutEdit", m.el)) $("#osOutEdit", m.el).hidden = !(val("osOut") > 0); // 3.99.338
-      if ($("#osLeft", m.el)) { const left = avail() - val("osOut"); $("#osLeft", m.el).textContent = `₱ ${peso(left)}`; $("#osLeft", m.el).classList.toggle("neg", left < 0); }
+      if ($("#osLeft", m.el)) { const left = avail() - val("osOut"); $("#osLeft", m.el).textContent = `PHP ${peso(left)}`; $("#osLeft", m.el).classList.toggle("neg", left < 0); }
     };
     if (allCash) allCash.onchange = () => { gcash.disabled = allCash.checked; show(); };
     $$(".os-amt", m.el).forEach((i) => (i.oninput = show)); show();
@@ -631,7 +631,7 @@
       const failed = pics.length ? await E.uploadRecords("outlet_sales", r.data.id, "sales_report", pics) : 0;
       m.close();
       const why = bad ? (bad.code === "23514" || /kind_check/.test(bad.message || "") ? "run the database update 113 on the updates page, then add them with Expense / Bill" : bad.message || "try again with Expense / Bill") : "";
-      toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${failed} photo(s) could not be uploaded.` : `Sales saved: ₱ ${peso(r.data.total)}${outs.length ? ` · out ₱ ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
+      toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${failed} photo(s) could not be uploaded.` : `Sales saved: PHP ${peso(r.data.total)}${outs.length ? ` · out PHP ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
       const destination = `#outlet/${o.id}/${date.slice(0, 7)}`;
       const currentMonth = location.hash.split("/")[2] || monthNow();
       if (date.slice(0, 7) !== currentMonth) location.hash = destination;
@@ -647,7 +647,7 @@
     const kinds = Object.entries(KIND).filter(([k]) => k !== "cashout");
     const m = E.modal(`${o.code} · ${isCash ? (row ? "Edit Cash Out" : "Cash Out") : row ? "Edit Expense" : "Expense / Bill"}`, `<div class="formgrid ol-form">
         <div><label for="oxDate">Date *</label><input id="oxDate" type="date" value="${row ? v("exp_date") : esc(pre?.date || today())}"></div>
-        ${isCash ? `<input type="hidden" id="oxKind" value="cashout">${!row && pre?.cashNow != null ? `<div class="span2 ol-prev">${ic("wallet")} Cash in the Shop <b>₱ ${peso(pre.cashNow)}</b><small>less than all: the rest goes on to the next day</small></div>` : ""}<div><label for="oxAmt">Amount *</label>${row && pre?.suggested > 0 ? `<button type="button" class="linkbtn" id="oxSuggest">Use that day’s remaining sales cash (₱ ${peso(pre.suggested)})</button>` : ""}<input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
+        ${isCash ? `<input type="hidden" id="oxKind" value="cashout">${!row && pre?.cashNow != null ? `<div class="span2 ol-prev">${ic("wallet")} Cash in the Shop <b>PHP ${peso(pre.cashNow)}</b><small>less than all: the rest goes on to the next day</small></div>` : ""}<div><label for="oxAmt">Amount *</label>${row && pre?.suggested > 0 ? `<button type="button" class="linkbtn" id="oxSuggest">Use that day’s remaining sales cash (PHP ${peso(pre.suggested)})</button>` : ""}<input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
         <div class="span2"><label for="oxPayee">Cash Out To *</label><input id="oxPayee" maxlength="120" placeholder="e.g. EMON HASAN / bank deposit" value="${v("payee")}"></div>`
         : `<div><label for="oxKind">Type *</label><select id="oxKind">${kinds.map(([k, l]) => `<option value="${k}"${row?.kind === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
         <div><label for="oxPayee">Paid To</label><input id="oxPayee" maxlength="120" placeholder="Supplier / landlord / company" value="${v("payee")}"></div>
@@ -679,7 +679,7 @@
       if (r.error) { e.target.disabled = false; return fail(r.error, /kind_check|23514/.test(`${r.error.code} ${r.error.message}`) ? "Bank Deposit needs the database update 135 (updates page)" : /outlet_expense_edit|PGRST202|schema cache/.test(r.error.message || "") ? "Run the database update 147 first (updates page)" : "Could not save"); }
       const pics = Array.from($("#oxPic", m.el).files || []);
       const failed = pics.length ? await E.uploadRecords("outlet_expense", once ? row.id : r.data.id, "receipt", pics) : 0;
-      m.close(); toast(failed ? `Saved; ${failed} photo(s) could not be uploaded.` : `${KIND[data.kind]} ${row ? "changed" : "saved"}: ₱ ${peso(data.amount)}.`, !!failed); E.route();
+      m.close(); toast(failed ? `Saved; ${failed} photo(s) could not be uploaded.` : `${KIND[data.kind]} ${row ? "changed" : "saved"}: PHP ${peso(data.amount)}.`, !!failed); E.route();
     };
   }
 
@@ -868,7 +868,7 @@
     const total = daySales.reduce((a, b) => a + b, 0), avg = total / N;
     const hi = Math.max(...daySales), hiD = daySales.indexOf(hi) + 1;
     const recVals = daySales.filter((_, i) => recorded[i]), lo = Math.min(...recVals), loD = daySales.findIndex((v, i) => recorded[i] && v === lo) + 1;
-    const P = (n, d = 2) => { const t = "₱" + Math.abs(n).toLocaleString("en-PH", { minimumFractionDigits: d, maximumFractionDigits: d }); return n < 0 ? `(${t})` : t; };
+    const P = (n, d = 2) => { const t = "PHP " + Math.abs(n).toLocaleString("en-PH", { minimumFractionDigits: d, maximumFractionDigits: d }); return n < 0 ? `(${t})` : t; };
     const n0 = (n) => Number(n).toLocaleString("en-PH", { maximumFractionDigits: 0 }), n2 = (n) => Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const kind = (k) => sum(exps.filter((x) => x.kind === k), "amount");
     const rent = Math.max(num(o.monthly_rent), kind("rent"));
@@ -912,11 +912,11 @@
     const half = Math.ceil(N / 2), days = Array.from({ length: N }, (_, i) => i);
     const sTitle = `SALES REPORT — ${monName.toUpperCase()} ${yy}`, sFoot = `${C.company.name} · ${o.code} · Sales Report · ${monName} ${yy}`;
     const colS = (v, i) => (!recorded[i] ? LINE : v >= avg ? GREEN : RED); // 3.99.433: green = on / above the daily average, red = below
-    const sTable = (idx, tot) => `<table class="mr-t"><thead><tr><th>Date</th><th class="r">Sales (₱)</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r${daySales[i] === hi ? " up" : recorded[i] && daySales[i] === lo ? " dn" : ""}">${recorded[i] ? n0(daySales[i]) : "NOT RECORDED"}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td></tr></tfoot>` : ""}</table>`;
+    const sTable = (idx, tot) => `<table class="mr-t"><thead><tr><th>Date</th><th class="r">Sales (PHP)</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r${daySales[i] === hi ? " up" : recorded[i] && daySales[i] === lo ? " dn" : ""}">${recorded[i] ? n0(daySales[i]) : "NOT RECORDED"}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td></tr></tfoot>` : ""}</table>`;
     const first15 = daySales.slice(0, 15).reduce((a, b) => a + b, 0);
     const sales1 = `<div class="mr">${head(sTitle)}<div class="mr-body">
       ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}`, NAVY], ["DAYS RECORDED", `${nRec} / ${N}`, nRec === N ? "All days" : `${N - nRec} missing`, NAVY], ["AVERAGE / DAY", P(avg, 0), "", GOLD], ["HIGHEST DAY", P(hi, 0), `${mon} ${hiD}`, GREEN], ["LOWEST DAY", P(lo, 0), `${mon} ${loD}`, RED]])}
-      <div class="mr-ch"><h4>Daily Sales (₱)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Above <i style="background:${RED}"></i>Below <i class="ln"></i>AVG</span></div>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;
+      <div class="mr-ch"><h4>Daily Sales (PHP)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Above <i style="background:${RED}"></i>Below <i class="ln"></i>AVG</span></div>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;
     const sales2 = `<div class="mr">${head(sTitle)}<div class="mr-body mr-cols">
       <div class="mr-two"><h3>Daily Sales</h3><div class="mr-tt">${sTable(days.slice(0, half))}${sTable(days.slice(half), true)}</div></div>
       <div class="mr-side"><h3>Summary</h3><table class="mr-t mr-sum"><thead><tr><th>Item</th><th class="r">Value</th></tr></thead><tbody>
@@ -929,13 +929,13 @@
     const gap = breakeven - avg;
     const pl1 = `<div class="mr">${head(pTitle)}<div class="mr-body">
       ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}`, NAVY], [`GROSS PROFIT`, P(Tgp, 0), `${pct} of sales`, NAVY], ["EXPENSES", P(Tcost, 0), "", GOLD], [Tnet < 0 ? "NET LOSS" : "NET PROFIT", P(Tnet, 0), "", Tnet >= 0 ? GREEN : RED, Tnet < 0], ["BREAK-EVEN / DAY", P(breakeven, 0), `${profDays} of ${N} days reached`, GOLD]])}
-      <div class="mr-pl"><div class="mr-pls"><h4>Statement</h4><table class="mr-t mr-plt"><thead><tr><th>Item</th><th class="r">Amount (₱)</th></tr></thead><tbody>
+      <div class="mr-pl"><div class="mr-pls"><h4>Statement</h4><table class="mr-t mr-plt"><thead><tr><th>Item</th><th class="r">Amount (PHP)</th></tr></thead><tbody>
         ${plRows.map(([l, v, b]) => `<tr class="${b === 2 ? (v < 0 ? "lossrow" : "winrow") : b ? "bold" : ""}"><td>${esc(l)}</td><td class="r${b === 2 ? (v < 0 ? " dn" : " up") : ""}">${v == null ? "" : P(v)}</td></tr>`).join("")}</tbody></table>
         <div class="mr-be"><span>Average sales / day</span><b>${P(avg, 0)}</b><span>Break-even / day</span><b>${P(breakeven, 0)}</b><span>${gap > 0 ? "Short by" : "Above by"}</span><b class="${gap > 0 ? "dn" : "up"}">${P(Math.abs(gap), 0)}</b></div></div>
-        <div class="mr-plg"><div class="mr-ch"><h4>Daily Profit / Loss (₱)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Profit <i style="background:${RED}"></i>Loss</span></div>${chart(net, { cols: (v) => (v > 0 ? GREEN : RED), labels: [bestD, worstD], signed: true, Wc: 640, Hc: 500 })}</div></div></div>${foot(pFoot, 1)}</div>`;
-    const pTable = (idx, tot) => `<table class="mr-t mr-pt"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Cost*</th><th class="r">Net</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r">${n0(daySales[i])}</td><td class="r">${n2(gp[i])}</td><td class="r">${n2(DAILY)}</td><td class="r b ${net[i] > 0 ? "up" : "dn"}">${P(net[i]).replace("₱", "")}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td><td class="r">${n2(Tgp)}</td><td class="r">${n2(Tcost)}</td><td class="r">${P(Tnet).replace("₱", "")}</td></tr></tfoot>` : ""}</table>`;
+        <div class="mr-plg"><div class="mr-ch"><h4>Daily Profit / Loss (PHP)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Profit <i style="background:${RED}"></i>Loss</span></div>${chart(net, { cols: (v) => (v > 0 ? GREEN : RED), labels: [bestD, worstD], signed: true, Wc: 640, Hc: 500 })}</div></div></div>${foot(pFoot, 1)}</div>`;
+    const pTable = (idx, tot) => `<table class="mr-t mr-pt"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Cost*</th><th class="r">Net</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r">${n0(daySales[i])}</td><td class="r">${n2(gp[i])}</td><td class="r">${n2(DAILY)}</td><td class="r b ${net[i] > 0 ? "up" : "dn"}">${P(net[i]).replace("PHP", "")}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td><td class="r">${n2(Tgp)}</td><td class="r">${n2(Tcost)}</td><td class="r">${P(Tnet).replace("PHP", "")}</td></tr></tfoot>` : ""}</table>`;
     const pl2 = `<div class="mr">${head(pTitle)}<div class="mr-body"><h3>Daily Profit & Loss</h3><div class="mr-tt">${pTable(days.slice(0, half))}${pTable(days.slice(half), true)}</div>
-      <p class="mr-small">* Cost per day = expenses ₱${n0(Tcost)} ÷ ${N} days. Brackets = loss.</p>
+      <p class="mr-small">* Cost per day = expenses PHP ${n0(Tcost)} ÷ ${N} days. Brackets = loss.</p>
       <div class="mr-sign-r">${sign(true)}</div></div>${foot(pFoot, 2)}</div>`;
     E.openPreview(`Sales Report and Profit & Loss ${o.code} ${E.monthText(m)}`, [sales1, sales2, pl1, pl2], { landscape: true, bare: true });
   }
@@ -1041,7 +1041,7 @@
   // The lower verification block reads vertically: sales record number, PDF417, then TRX ID.
   const dsrSign = (bossId, when, stamp = "", reportCode = "", trx = "", received = {}) => {
     const boss = E.stampHtml?.(bossStamp(bossId)) || `<b>${esc(BOSS)}</b>`;
-    const ack = received.total ? `<div class="dsr-ack"><b>ACKNOWLEDGMENT OF RECEIPT</b><p>I acknowledge and confirm that I received <strong>Cash ₱ ${esc(received.cash)}</strong> and <strong>GCash ₱ ${esc(received.gcash)}</strong>, for a total amount of <strong class="ack-total">₱ ${esc(received.total)}</strong>, for this sales report dated <strong>${esc(when)}</strong>.</p></div>` : "";
+    const ack = received.total ? `<div class="dsr-ack"><b>ACKNOWLEDGMENT OF RECEIPT</b><p>I acknowledge and confirm that I received <strong>Cash PHP ${esc(received.cash)}</strong> and <strong>GCash PHP ${esc(received.gcash)}</strong>, for a total amount of <strong class="ack-total">PHP ${esc(received.total)}</strong>, for this sales report dated <strong>${esc(when)}</strong>.</p></div>` : "";
     // 3.99.374: one clean close: the acknowledgment; the cash plate | the signing line and the Director's stamp; then
     // a full-width strip: sales record no · PDF417 · TRX ID (nothing overlaps the bars)
     return `<div class="dsr-close">${ack}<div class="dc-row"><div class="dc-stamp">${stamp}</div><div class="dc-sign"><small>RECEIVED AND ACKNOWLEDGED BY</small><div class="dc-line"></div>${boss}</div></div>${reportCode && trx ? `<div class="dc-verify"><div class="dc-l"><small>SALES RECORD NO</small><b>${esc(String(reportCode.serial || ""))}</b></div><img src="${esc(reportCode.image || reportCode)}" alt="Sales record barcode"><div class="dc-r"><small>TRX ID</small><b>${esc(String(trx).toUpperCase())}</b></div></div>` : ""}</div>`;
@@ -1081,7 +1081,7 @@
     // 3.99.229: the CASH LEFT stamp: nothing left: VERIFIED; cash left: VERIFIED once the next sales record took it (its date,
     // record no, TRX ID and system time), PENDING until then; less than nothing: CASH SHORT
     const vst = (cls, lines) => `<div class="dsr-cash"><span class="eo-stamp vst ${cls}">${lines}</span></div>`;
-    const stampAmount = `<span class="st-rows"><em class="st-out"><i>CASH OUT</i><u>₱ ${P(paidOut)}</u></em><em class="st-left"><i>CASH LEFT</i><u>₱ ${P(left)}</u></em></span>`; // 3.99.375: out green, left red; label left, amount right
+    const stampAmount = `<span class="st-rows"><em class="st-out"><i>CASH OUT</i><u>PHP ${P(paidOut)}</u></em><em class="st-left"><i>CASH LEFT</i><u>PHP ${P(left)}</u></em></span>`; // 3.99.375: out green, left red; label left, amount right
     const cashStamp = !r.id ? "" : left < 0 ? vst("bad", `<b>CASH SHORT</b>${stampAmount}`)
       : Math.abs(left) < 0.005 || after ? vst("ok", `<b><svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>VERIFIED</b>${stampAmount}`)
       : vst("wait", `<b>PENDING</b>${stampAmount}`);
@@ -1092,7 +1092,7 @@
         <div class="dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(`${resp.first_name || ""} ${resp.last_name || ""}`.trim().toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
         <div class="dsr-resp w2"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${r.note ? `<div class="w3"><small>Note</small><b>${esc(r.note)}</b></div>` : ""}</div>
-      <div class="soa-tiles t5">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>₱ ${P(v)}</b></div>`).join("")}</div>
+      <div class="soa-tiles t5">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
       <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}</tbody></table></div>
       ${list("Expenses", xp.map((x) => `<tr><td>DAILY OPERATION COST</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Description"], ["Amount", 1]])}
       ${list("Cash Out", co.map((x) => `<tr><td>${esc(x.payee || "—")}</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Cash Out To"], ["Amount", 1]])}
@@ -1103,11 +1103,11 @@
       ${(() => { // 3.99.226: every activity of the day, each with its TRX ID; the employees on duty
         const tm = (at) => (at ? new Date(at).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) : "—");
         const acts = [
-          ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash left from ${mdy(before.sale_date)} added · ₱ ${P(prev)}`, by: "SYSTEM", id: before.id }] : []),
-          ...(r.id ? [{ at: r.created_at, what: `Sales recorded · ₱ ${P(tot)}`, by: r.created_by_name, id: r.id }] : []),
+          ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash left from ${mdy(before.sale_date)} added · PHP ${P(prev)}`, by: "SYSTEM", id: before.id }] : []),
+          ...(r.id ? [{ at: r.created_at, what: `Sales recorded · PHP ${P(tot)}`, by: r.created_by_name, id: r.id }] : []),
           ...(r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? [{ at: r.updated_at, what: "Sales changed", by: "", id: r.id }] : []),
-          ...xp.map((x) => ({ at: x.created_at, what: `Daily operation cost · ₱ ${P(x.amount)}`, by: x.created_by_name, id: x.id })),
-          ...co.map((x) => ({ at: x.created_at, what: `Cash out to ${x.payee || "—"} · ₱ ${P(x.amount)}`, by: x.created_by_name, id: x.id })),
+          ...xp.map((x) => ({ at: x.created_at, what: `Daily operation cost · PHP ${P(x.amount)}`, by: x.created_by_name, id: x.id })),
+          ...co.map((x) => ({ at: x.created_at, what: `Cash out to ${x.payee || "—"} · PHP ${P(x.amount)}`, by: x.created_by_name, id: x.id })),
           ...(dh ? [{ at: dh.updated_at, what: `Hours of the day · ${dh.opens || "—"} – ${dh.closes || "—"}${dh.note ? ` · ${dh.note}` : ""}`, by: dh.set_by_name, id: "" }] : [])
         ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
         const duty = onDuty;
@@ -1149,13 +1149,13 @@
         <div><small>Period</small><b>${esc(E.monthText(m))}</b></div>
         <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div>
         <div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
-        <div><small>Monthly Rental</small><b>₱ ${P(o.monthly_rent)}</b></div>
+        <div><small>Monthly Rental</small><b>PHP ${P(o.monthly_rent)}</b></div>
         ${d.cust ? `<div class="w2"><small>Stock Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}
         <div class="w2 dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(`${resp.first_name || ""} ${resp.last_name || ""}`.trim().toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
         <div class="w2 dsr-resp"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div></div>`; // 3.99.305
-    const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>₱ ${P(v)}</b></div>`;
+    const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
     const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
-      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>₱ ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.owed != null ? `<span>Stock to pay <b>₱ ${P(d.owed)}</b></span>` : ""}</div>`;
+      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.owed != null ? `<span>Stock to pay <b>PHP ${P(d.owed)}</b></span>` : ""}</div>`;
     blocks.push(head + info + tiles);
     // a table: its title, its head, its rows (split over pages) and its total
     const table = (title, cols, rows, foot) => {

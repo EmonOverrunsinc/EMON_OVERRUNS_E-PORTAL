@@ -678,7 +678,7 @@
     const pays = pay.data || [];
     const monthPaid = (month.data || []).reduce((s, p) => s + num(p.amount), 0);
     const waiting = cs.filter((c) => ["pending", "verified"].includes(c.status)), waitCount = waitN.count ?? waiting.length;
-    const vals = [["ok", activeN.count || 0], [waitCount ? "warn" : "", waitCount], [due > 0 ? "warn" : "ok", "₱ " + peso(due)], ["ok", "₱ " + peso(monthPaid)]];
+    const vals = [["ok", activeN.count || 0], [waitCount ? "warn" : "", waitCount], [due > 0 ? "warn" : "ok", "PHP " + peso(due)], ["ok", "PHP " + peso(monthPaid)]];
     $$("#dTiles .tile").forEach((tile, i) => {
       if (sources[i].error) {
         $(".v", tile).textContent = "—";
@@ -1029,14 +1029,12 @@
 
   // 3.80 Customer Details: the approved account's record, made by the E-Portal; no signatures (they are on the application form)
   async function detailsPage(c, att, reqs) {
-    // 3.99.453: more of the account on the paper: the money summary, the invoices, overdue and the last payment
-    const [ev, balR, invR, payR] = await Promise.all([
-      sb.from("customer_events").select("action, actor_name, created_at").eq("customer_id", c.id).in("action", ["approve"]).order("created_at", { ascending: false }),
-      sb.from("customer_balances").select("*").eq("customer_id", c.id).maybeSingle().then((r) => r, () => ({ data: null })),
-      sb.from("invoice_balances").select("id, balance, due_date").eq("customer_id", c.id).then((r) => r, () => ({ data: [] })),
-      sb.from("payments_received").select("amount, paid_date").eq("customer_id", c.id).order("paid_date", { ascending: false }).limit(1).then((r) => r, () => ({ data: [] }))]);
-    const apr = (ev.data || []).find((x) => x.action === "approve"), b = balR.data, invs = invR.data || [], lastPay = (payR.data || [])[0];
-    const over = invs.filter((r) => num(r.balance) > 0 && r.due_date && r.due_date < isoToday()), overAmt = over.reduce((t, r) => t + num(r.balance), 0);
+    // 3.99.454: the FIRST PURCHASE: the customer's first invoice (its date and number), found by the system
+    const [ev, firstR] = await Promise.all([sb.from("customer_events").select("action, actor_name, created_at").eq("customer_id", c.id).in("action", ["approve"]).order("created_at", { ascending: false }),
+      sb.from("customer_invoices").select("invoice_no, invoice_date").eq("customer_id", c.id).order("invoice_date", { ascending: true }).order("created_at", { ascending: true }).limit(1).then((r) => r, () => ({ data: [] }))]);
+    const apr = (ev.data || []).find((x) => x.action === "approve"), first = (firstR.data || [])[0];
+    // who approved: the approval log first, else the account's reviewer (the profile), else who issued the account
+    const aprBy = apr?.actor_name || (c.reviewed_by ? (await sb.from("profiles").select("full_name").eq("id", c.reviewed_by).maybeSingle().then((r) => r.data?.full_name, () => "")) : "") || c.issued_by_name || "";
     const paper = att.filter((a) => a.kind === "signed_form" || a.kind === "application").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     const no = c.account_no || c.application_no;
     return `${printHead("CUSTOMER DETAILS", `<img src="${E.pdf417DataUrl(no)}" alt="Account number barcode" class="ph-bar"><div class="mono">${esc(no)}</div>`)}
@@ -1046,18 +1044,18 @@
         <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
           ${cell("Last Name", c.last_name)}${cell("Phone Number", c.phone)}
           ${cell("Email Address", c.email, c.middle_name ? "span2" : "")}
-          ${c.business_name ? cell("Business Name", c.business_name, c.business_start_date ? "" : "span2") : ""}${c.business_name && c.business_start_date ? cell("Business Start Date", mdy(c.business_start_date)) : ""}
-          ${c.facebook_name ? cell("Facebook Name", c.facebook_name, "span2") : ""}
+          ${c.business_name ? cell("Business Name", c.business_name, "span2") : ""}
           ${cell("Delivery Address", c.address, "span2")}</div></div>`)}
       ${box("Account", `<div class="pgrid2">${cell("Status", String(c.status).toUpperCase())}${cell("Issued By", c.issued_by_name)}
-        ${cell("Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : "")}${cell("Opening Balance (PHP)", peso(c.opening_balance))}</div>`)}
-      ${box("Account Summary", `<div class="pgrid2 pgrid3">${cell("Total Invoiced (PHP)", peso(b?.total_invoiced))}${cell("Total Paid (PHP)", peso(b?.total_paid))}${cell("Credits / Discounts (PHP)", peso(b?.total_credits))}
-        ${cell("Balance Due (PHP)", peso(b?.balance_due))}${cell("Invoices", `${invs.length} · ${invs.filter((r) => num(r.balance) > 0).length} unpaid`)}${cell("Overdue (PHP)", over.length ? `${peso(overAmt)} · ${over.length} invoice${over.length === 1 ? "" : "s"}` : "None")}
-        ${cell("Last Payment", lastPay ? `${mdy(lastPay.paid_date)} · PHP ${peso(lastPay.amount)}` : "None yet", "span3")}</div>`)}
-      ${box("Approval Record", `<div class="pgrid2">${cell("Approved By", apr?.actor_name || "")}${cell("Approval Date", mdy(apr?.created_at || c.reviewed_at))}
+        ${cell("Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : "")}${cell("Opening Balance (PHP)", peso(c.opening_balance))}
+        ${cell("First Purchase", first ? `${mdy(first.invoice_date)} · ${first.invoice_no || ""}` : "No purchase yet", "span2")}</div>`)}
+      ${box("Business & Social", `<div class="pgrid2">${cell("Business Start Date", c.business_start_date ? mdy(c.business_start_date) : "")}${cell("Public Identification", c.public_ident || "")}
+        ${cell("Facebook Name", c.facebook_name || "")}${cell("Additional Facebook", c.has_extra_facebook ? c.extra_facebook_name || "YES" : "NO")}
+        ${cell("Facebook Account Link", c.facebook_link || "", "span2")}</div>`)}
+      ${box("Approval Record", `<div class="pgrid2">${cell("Approved By", String(aprBy).toUpperCase())}${cell("Approval Date", mdy(apr?.created_at || c.reviewed_at))}
         ${cell("E-Portal Record Date", mdy(c.created_at))}${cell("Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file")}</div>`)}
       ${box("Requirements Submitted", `<div class="pv preq">${reqs.length ? reqs.map((r) => `<div><span class="ok-mark">✔</span> ${esc(r.file_name)}</div>`).join("") : "None uploaded"}</div>`)}
-      <div class="ja-appr">( APPROVED )${apr?.actor_name ? ` by ${esc(apr.actor_name)}` : ""} · ${esc(E.dateTime(apr?.created_at || c.reviewed_at))}</div>
+      <div class="ja-appr">( APPROVED )${aprBy ? ` by ${esc(String(aprBy).toUpperCase())}` : ""} · ${esc(E.dateTime(apr?.created_at || c.reviewed_at))}</div>
       <div class="rp-foot"><span>System generated by the ${esc(E.APP)} · no signature needed · scan the QR code to check it</span><span>${esc(no)}</span></div>`;
   }
 
@@ -1147,12 +1145,12 @@
           <div class="ch-name"><h2 class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</h2>${pill(c.status)}${isStaff() ? `<span class="pf-rank" id="pfRank" data-cid="${esc(c.id)}" hidden></span><span class="pf-mmedal" id="pfMonthMedal" data-cid="${esc(c.id)}" hidden></span>` : ""}${c.hide_identity ? `<span class="hid-chip" title="Printed and downloaded papers show ${esc(c.public_ident || "")} instead of the name">${ic("lock")} IDENTITY HIDDEN</span>` : ""}</div>
           <div class="ch-sub">${c.email ? `<span class="ch-mail">${esc(c.email)}</span>` : ""}</div>
           <div class="ch-ids">
-            ${idBox("Account No", c.account_no)}${E.uidBox(c.uid)}${idBox("Application No", c.application_no)}${idBox("Opened", mdy(c.application_date))}${c.credit_limit != null ? idBox("Credit Limit", "₱ " + peso(c.credit_limit)) : ""}
+            ${idBox("Account No", c.account_no)}${E.uidBox(c.uid)}${idBox("Application No", c.application_no)}${idBox("Opened", mdy(c.application_date))}${c.credit_limit != null ? idBox("Credit Limit", "PHP " + peso(c.credit_limit)) : ""}
           </div>
         </div>
       </section>
-      <div class="due-card ${num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">₱ ${peso(b.balance_due)}</div></div>
-        <small>${num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · ₱ ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>
+      <div class="due-card ${num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
+        <small>${num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
@@ -1252,7 +1250,7 @@
       const el = $("#pfFree"); if (!el || error || !data?.length) return;
       el.hidden = false;
       const sum = data.reduce((t, r) => t + num(r.available), 0);
-      el.innerHTML = `<h4>${ic("wallet")} Payments not linked to an invoice</h4><div class="pay-free"><b>₱ ${peso(sum)}</b> · ${data.length} payment${data.length === 1 ? "" : "s"} (${data.slice(0, 6).map((r) => esc(r.receipt_no || "")).join(", ")}${data.length > 6 ? " …" : ""})${num(b.balance_due) < 0 ? ` · Overpaid credit <b>₱ ${peso(-num(b.balance_due))}</b>` : ""}</div>`;
+      el.innerHTML = `<h4>${ic("wallet")} Payments not linked to an invoice</h4><div class="pay-free"><b>PHP ${peso(sum)}</b> · ${data.length} payment${data.length === 1 ? "" : "s"} (${data.slice(0, 6).map((r) => esc(r.receipt_no || "")).join(", ")}${data.length > 6 ? " …" : ""})${num(b.balance_due) < 0 ? ` · Overpaid credit <b>PHP ${peso(-num(b.balance_due))}</b>` : ""}</div>`;
     }, () => {});
     E.bindGrid($('[data-p="4"]'), cms, (r) => (location.hash = "creditmemo/" + r.id));
     E.bindGrid($('[data-p="7"]'), overdue, (r) => (location.hash = "invoice/" + r.id));
@@ -1333,7 +1331,7 @@
       if (!m.el.isConnected) return;
       box.innerHTML = list.length ? `<p class="rank-note">${ic("clock")} ${esc(note)}</p>
         <div class="rank-board">${list.map((r) => { const c = names.get(r.customer_id) || {};
-          return `<a class="rank-row rr${Math.min(r.rank, 6)}" href="#customer/${esc(r.customer_id)}">${E.rankNo(r.rank, `lg${r.rank <= 10 ? " customer-rank-live" : ""}`, r.tier || null)}<div><b>${esc(fullName(c) || "—")}</b><small>${esc([c.account_no, c.business_name].filter(Boolean).join(" · "))}</small></div>${r.net != null ? `<em>₱ ${peso(r.net)}</em>` : ""}</a>`; }).join("")}</div>`
+          return `<a class="rank-row rr${Math.min(r.rank, 6)}" href="#customer/${esc(r.customer_id)}">${E.rankNo(r.rank, `lg${r.rank <= 10 ? " customer-rank-live" : ""}`, r.tier || null)}<div><b>${esc(fullName(c) || "—")}</b><small>${esc([c.account_no, c.business_name].filter(Boolean).join(" · "))}</small></div>${r.net != null ? `<em>PHP ${peso(r.net)}</em>` : ""}</a>`; }).join("")}</div>`
         : `<div class="empty">No customer has net purchases ${kind === "week" ? "this week" : kind === "month" ? "this month" : "yet"}.</div>`;
       box.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => m.close()));
     };
@@ -1345,7 +1343,7 @@
   // The details of a customer application as [label, text, html] rows, for the Details tab and the Director's Review (3.35)
   const appRows = (c) => ({
     phone: ["Phone", c.phone], email: ["Email", c.email], address: ["Full Address", c.address],
-    credit: ["Credit Limit", c.credit_limit != null ? "₱ " + peso(c.credit_limit) : ""], opening: ["Opening Balance", "₱ " + peso(c.opening_balance)],
+    credit: ["Credit Limit", c.credit_limit != null ? "PHP " + peso(c.credit_limit) : ""], opening: ["Opening Balance", "PHP " + peso(c.opening_balance)],
     business: ["Business Name", c.business_name], start: ["Business Start Date", mdy(c.business_start_date)],
     fb: ["Facebook Name", c.facebook_name], fbLink: ["Facebook Account Link", c.facebook_link, fbLinkHtml(c.facebook_link)],
     fbExtra: ["Additional Facebook", c.has_extra_facebook ? "Yes — " + (c.extra_facebook_name || "") : "No"], issued: ["Issued By", c.issued_by_name]
@@ -1357,9 +1355,9 @@
   });
   function detailsTable(c, b = null) {
     const st = b ? num(b.total_settlement) : 0;
-    const money = b ? [["Total Invoiced", "₱ " + peso(b.total_invoiced)], ["Additional Charge", "₱ " + peso(b.total_charges)],
-      ["Settlement Adjustment", `${st < 0 ? "− " : st > 0 ? "+ " : ""}₱ ${peso(Math.abs(st))}`], ["Total Paid", "₱ " + peso(b.total_paid)],
-      ["Credits / Discounts", "₱ " + peso(b.total_credits)], ["Balance Due", "₱ " + peso(b.balance_due)]] : [];
+    const money = b ? [["Total Invoiced", "PHP " + peso(b.total_invoiced)], ["Additional Charge", "PHP " + peso(b.total_charges)],
+      ["Settlement Adjustment", `${st < 0 ? "− " : st > 0 ? "+ " : ""}PHP ${peso(Math.abs(st))}`], ["Total Paid", "PHP " + peso(b.total_paid)],
+      ["Credits / Discounts", "PHP " + peso(b.total_credits)], ["Balance Due", "PHP " + peso(b.balance_due)]] : [];
     const a = appRows(c);
     const rows = [ // 3.99.220: the account figures only (the bio data is in the Director's Info tab)
       ["Full Name", fullName(c).toUpperCase()], ["Account No", c.account_no], ...(c.uid ? [["UID", E.uidText(c.uid)]] : []), a.credit, a.opening, ...money, // 3.99.262: the full name first
@@ -1561,7 +1559,7 @@
         ${rows.map((x) => `<tr><td>${mdy(x.date)}</td><td>${esc(x.ref)}</td><td>${esc(x.desc)}</td><td class="num">${x.debit ? peso(x.debit) : ""}</td><td class="num">${x.credit ? peso(x.credit) : ""}</td><td class="num">${peso(x.bal)}</td></tr>`).join("")}
         <tr class="soa-end"><td>${mdy(p.end)}</td><td></td><td>ENDING BALANCE</td><td></td><td></td><td class="num">${peso(closing)}</td></tr>
         <tr class="soa-total"><td><b>TOTAL</b></td><td>${rows.length} TRANSACTION${rows.length === 1 ? "" : "S"}</td><td>${esc(copiesSummary(images))}</td><td class="num">${peso(deb)}</td><td class="num">${peso(cre)}</td><td></td></tr></tbody></table>
-      <div class="soa-due"><span>AMOUNT DUE</span><b>₱ ${peso(closing)}</b><small>${esc(closing < 0 ? `OVERPAID — ${words(-closing)}` : words(closing))}</small></div>
+      <div class="soa-due"><span>AMOUNT DUE</span><b>PHP ${peso(closing)}</b><small>${esc(closing < 0 ? `OVERPAID — ${words(-closing)}` : words(closing))}</small></div>
       <div class="soa-sys">SYSTEM-GENERATED STATEMENT. NO SIGNATURE REQUIRED.</div>
       <div class="soa-thanks">THANK YOU FOR YOUR BUSINESS.</div>`;
     const pages = [page1];
@@ -1569,7 +1567,7 @@
       const chunk = images.slice(i, i + 4);
       pages.push(`<div class="soa-pg">Page ${pages.length + 1}</div><div class="ph-title" style="text-align:left">ATTACHED DOCUMENTS — ${esc(monthText(p.start))}</div>
         <div class="soa-imgs">${chunk.map((im) => `<figure>${im.url ? `<img src="${esc(im.url)}" alt="${esc(im.label)} ${esc(im.no)}">` : `<div class="soa-pdf">${esc(im.label)} ${esc(im.no)} — COPY ON FILE (PDF)</div>`}
-          <figcaption>ACCOUNT NO. ${esc(c.account_no)} &nbsp;·&nbsp; ${esc(im.label)} ${esc(im.no)} &nbsp;·&nbsp; ₱ ${peso(im.amount)}</figcaption></figure>`).join("")}</div>`);
+          <figcaption>ACCOUNT NO. ${esc(c.account_no)} &nbsp;·&nbsp; ${esc(im.label)} ${esc(im.no)} &nbsp;·&nbsp; PHP ${peso(im.amount)}</figcaption></figure>`).join("")}</div>`);
     }
     return pages;
   }
@@ -1687,7 +1685,7 @@
     box.innerHTML = busy();
     const ids = [...new Set(over.map((r) => r.customer_id))];
     const [cs, ps] = await Promise.all([
-      sb.from("customers").select("id, phone, email, address").in("id", ids).then((r) => r.data || [], () => []),
+      sb.from("customers").select("id, phone, email, address, uid").in("id", ids).then((r) => r.data || [], () => []),
       sb.from("payments_received").select("customer_id, paid_date, amount").in("customer_id", ids).order("paid_date", { ascending: false }).then((r) => r.data || [], () => [])]);
     if (!$("#ivRes")) return;
     const groups = ids.map((id) => {
@@ -1699,36 +1697,36 @@
     const rowHtml = (g) => { const r0 = g.inv[0];
       return `<div class="fu-row fu-${band(g.days)}" data-fu="${esc(g.id)}">
         <div class="fu-who"><a href="#customer/${esc(g.id)}"><b>${esc(E.shortName(r0))}</b></a><small class="mono">${esc(r0.account_no || "")}</small></div>
-        <div class="fu-amt"><b>₱ ${peso(g.total)}</b><small>${g.inv.length} invoice${g.inv.length === 1 ? "" : "s"}</small></div>
-        <div class="fu-days"><b>${g.days}</b><small>days late</small></div>
-        <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · ₱ ${peso(g.last.amount)}` : "None"}</b></div>
+        <div class="fu-amt"><b>PHP ${peso(g.total)}</b><small>${g.inv.length} invoice${g.inv.length === 1 ? "" : "s"}</small></div>
+        <div class="fu-meta"><div class="fu-days"><b>${g.days}</b><small>days late</small></div>
+        <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div></div>
         <div class="fu-act">${g.c.phone ? `<a class="btn small" href="tel:${esc(String(g.c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}<button type="button" class="btn small primary" data-rem="${esc(g.id)}">${ic("print")} Reminder</button></div></div>`; };
     const filt = (k) => groups.filter((g) => (k === "60" ? g.days > 60 : k === "30" ? g.days > 30 && g.days <= 60 : k === "1" ? g.days <= 30 : true));
-    box.innerHTML = `<div class="tiles fu-tiles"><div class="tile"><div class="k">Overdue</div><div class="v">₱ ${peso(total)}</div><div class="s">${over.length} invoice${over.length === 1 ? "" : "s"}</div></div>
+    box.innerHTML = `<div class="tiles fu-tiles"><div class="tile"><div class="k">Overdue</div><div class="v">PHP ${peso(total)}</div><div class="s">${over.length} invoice${over.length === 1 ? "" : "s"}</div></div>
         <div class="tile"><div class="k">Customers</div><div class="v">${groups.length}</div><div class="s">To follow up</div></div>
-        <div class="tile ${late60.length ? "bad" : "ok"}"><div class="k">Over 60 Days</div><div class="v">${late60.length}</div><div class="s">₱ ${peso(late60.reduce((s, g) => s + g.total, 0))}</div></div></div>
+        <div class="tile ${late60.length ? "bad" : "ok"}"><div class="k">Over 60 Days</div><div class="v">${late60.length}</div><div class="s">PHP ${peso(late60.reduce((s, g) => s + g.total, 0))}</div></div></div>
       <div class="seg fu-seg" id="fuF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="1">1–30 days</button><button type="button" data-k="30">31–60 days</button><button type="button" data-k="60">60+ days</button></div>
       <div class="fu-list" id="fuList"></div>`;
     const paint = (k) => { $("#fuList").innerHTML = filt(k).map(rowHtml).join("") || `<div class="empty">None in this group.</div>`;
       $$("[data-rem]", box).forEach((b) => (b.onclick = () => reminder(groups.find((g) => g.id === b.dataset.rem)))); };
     $$("#fuF button").forEach((b) => (b.onclick = () => { $$("#fuF button").forEach((x) => x.classList.toggle("on", x === b)); paint(b.dataset.k); }));
     paint("");
-    E.setRecords(`Follow-up: ${groups.length} customer(s) · ₱ ${peso(total)}`);
+    E.setRecords(`Follow-up: ${groups.length} customer(s) · PHP ${peso(total)}`);
   }
   // the PAYMENT REMINDER paper for one customer: the overdue invoices, the total, a short polite note
   async function reminder(g) {
     if (!g) return;
-    await E.loadSignatures().catch(() => {});
+    await Promise.all([E.loadSignatures().catch(() => {}), loadSigners([S.profile.id]).catch(() => {})]);
     const r0 = g.inv[0], no = `REM-${String(r0.account_no || "").replace(/\W/g, "")}-${isoToday().replace(/-/g, "")}`;
-    const page = `${printHead("PAYMENT REMINDER", `<div class="soa-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>${esc(no)}</small></div>`)}
-      <div class="rem-to"><small>TO</small><b>${esc(fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase())}</b>${r0.business_name ? `<span>${esc(String(r0.business_name).toUpperCase())}</span>` : ""}<span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}</span></div>
+    const page = `${printHead("PAYMENT REMINDER", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>NOTICE REF NO</small><b class="mono">${esc(no)}</b></div>`)}
+      <div class="rem-to"><small>TO</small><b>${esc(fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase())}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
       <p class="rem-p">Dear Customer,</p>
       <p class="rem-p">Our records show that the invoices below are past their due date. The total amount due is <b>PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this reminder.</p>
       <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
         <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="4">TOTAL AMOUNT DUE</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
       <p class="rem-p">Thank you for your business.</p>
-      ${sigs("Prepared by", "Approved by")}`;
+      <div class="rem-sign"><div class="rem-st">${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div><div class="rem-line"></div><small>ISSUED BY</small></div>`;
     E.openPreview(`Payment Reminder ${r0.account_no || ""}`, [page], { customerId: g.id });
   }
   V.newinvoice = async (custId) => {
@@ -1768,7 +1766,7 @@
       el.innerHTML = "";
       const { data } = await sb.from("customer_balances").select("balance_due").eq("customer_id", c.id).maybeSingle();
       if (cust?.id !== c.id || !el.isConnected) return;
-      if (data && num(data.balance_due) < 0) el.innerHTML = `<div class="credit-note">${fullName(c)} has overpaid: <b>₱ ${peso(-num(data.balance_due))}</b> is ready for this invoice. It is used by itself, oldest invoice first.</div>`;
+      if (data && num(data.balance_due) < 0) el.innerHTML = `<div class="credit-note">${fullName(c)} has overpaid: <b>PHP ${peso(-num(data.balance_due))}</b> is ready for this invoice. It is used by itself, oldest invoice first.</div>`;
     };
     customerPicker($("#niCust"), { statuses: ["active"], onPick: (c) => { cust = c; showCredit(c); }, preset: (await getCustomer(custId)) || undefined });
     if (cust && cust.status !== "active") { toast(`${fullName(cust)}'s account is ${cust.status.toUpperCase()} — invoices are blocked.`, true); cust = null; $("#niCust .pk-chosen").innerHTML = ""; }
@@ -1841,9 +1839,9 @@
     const need = num(inv.total_amount) - returned - active.reduce((s, l) => s + num(l.amount), 0);
     $(".band h1").textContent = `Invoice › ${inv.invoice_no}`;
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(inv.invoice_no)} ${payPill(inv)}<span id="invInsMini"></span></div><div class="wbody">
-      <div class="rec-tiles"><div class="rec-tile"><small>Total Amount</small><b>₱ ${peso(inv.total_amount)}</b></div>
-        <div class="rec-tile ok"><small>Paid</small><b>₱ ${peso(inv.amount_paid)}</b></div>
-        <div class="rec-tile ${bal > 0 ? "warn" : "ok"}"><small>Balance</small><b>₱ ${peso(bal)}</b></div>
+      <div class="rec-tiles"><div class="rec-tile"><small>Total Amount</small><b>PHP ${peso(inv.total_amount)}</b></div>
+        <div class="rec-tile ok"><small>Paid</small><b>PHP ${peso(inv.amount_paid)}</b></div>
+        <div class="rec-tile ${bal > 0 ? "warn" : "ok"}"><small>Balance</small><b>PHP ${peso(bal)}</b></div>
         <div class="rec-tile sm"><small>Due Date</small><b>${mdy(inv.due_date).replace(/\u00a0(\d{4})$/, " $1") || "—"}</b></div></div>
       <div class="formgrid"><div class="fields wide">
         <span>Customer</span><span><a href="#customer/${inv.customer_id}"><b>${esc(fullName(inv))}</b> (${esc(inv.account_no)})</a> ${inv.customer_status !== "active" ? pill(inv.customer_status) : ""}</span>
@@ -1852,24 +1850,24 @@
         <span>Terms of Payment</span><span>${esc(inv.payment_terms || "—")}</span><span>Due Date</span><span>${mdy(inv.due_date) || "—"}${ins?.status === "active" && inv.due_date ? " (EXTENDED BY COVERAGE)" : ""}</span>
         <span>Recorded By</span><span>${esc(inv.created_by_name || "")}</span></div>
       <div class="fields wide"><span>Total Boxes</span><b>${qtyText(inv.total_boxes)}</b><span>Total Pcs</span><b>${qtyText(inv.total_pcs)}</b>
-        ${returned > 0 ? `<span>Returned</span><b>− ₱ ${peso(returned)}</b>` : ""}
-        <span>Payment Status</span><span>${payPill(inv)}${isOverdue(inv) ? ` <small class="muted">${daysOver(inv)} day(s) overdue</small>` : ""}${bal < 0 ? ` <small class="muted">overpaid ₱ ${peso(-bal)}</small>` : ""}</span></div></div>
+        ${returned > 0 ? `<span>Returned</span><b>− PHP ${peso(returned)}</b>` : ""}
+        <span>Payment Status</span><span>${payPill(inv)}${isOverdue(inv) ? ` <small class="muted">${daysOver(inv)} day(s) overdue</small>` : ""}${bal < 0 ? ` <small class="muted">overpaid PHP ${peso(-bal)}</small>` : ""}</span></div></div>
       ${ord ? `<div class="linked-pays"><div class="lp-head"><b>Order Items · ${esc(ord.order_no)}</b></div>${orderItems(ord, false)}</div>` : ""}
 ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="linked-pays"><div class="lp-head"><b>Returns</b>${canReturn ? `<button type="button" class="btn small" id="ivReturn">${ic("back")} Record Return</button>` : ""}</div>
-        ${rets.length ? rets.map((r) => `<div class="lp-row lp-ret"><a href="#creditmemo/${r.id}"><b>${esc(r.memo_no || "")}</b></a><span>${mdy(r.memo_date)} · ${esc(r.serial_no || "")}${r.qty ? ` · ${r.qty} pcs` : ""}</span><b>− ₱ ${peso(r.request_amount)}</b>
+        ${rets.length ? rets.map((r) => `<div class="lp-row lp-ret"><a href="#creditmemo/${r.id}"><b>${esc(r.memo_no || "")}</b></a><span>${mdy(r.memo_date)} · ${esc(r.serial_no || "")}${r.qty ? ` · ${r.qty} pcs` : ""}</span><b>− PHP ${peso(r.request_amount)}</b>
           ${r.status === "pending" ? `<span class="pill pending">WAITING FOR APPROVAL</span>` : r.status === "rejected" ? pill("rejected") : `<span class="pill active">TAKEN OFF</span>`}${r.warehouse_status ? ` <span class="pill ${r.warehouse_status === "received" ? "active" : "pending"}">${WAREHOUSE[r.warehouse_status] || ""}</span>` : ""}</div>`).join("")
           : `<div class="empty small">No returns on this invoice.</div>`}</div>
       <div class="linked-pays"><div class="lp-head"><b>Linked Payments</b>${canLink && need > 0.004 ? `<button type="button" class="btn small" id="ivLink">${ic("plus")} Link a Payment</button>` : ""}</div>
         ${!linksOn ? `<div class="empty small">Linking payments needs the database update 022_update_2_9.sql.</div>`
           // 3.22: an unlinked payment leaves no trace on the invoice
           : active.length ? active.map((l) => `<div class="lp-row"><a href="#payment/${l.payment_id}"><b>${esc(l.payments_received?.receipt_no || "")}</b></a>
-            <span>Paid ${mdy(l.payments_received?.paid_date)} · ₱ ${peso(l.payments_received?.amount)}<small>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</small></span>
-            <b>₱ ${peso(l.amount)}</b>${canLink ? `<button type="button" class="linkbtn" data-unlink="${l.id}">Unlink</button>` : `<span class="pill active">LINKED</span>`}</div>`).join("")
+            <span>Paid ${mdy(l.payments_received?.paid_date)} · PHP ${peso(l.payments_received?.amount)}<small>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</small></span>
+            <b>PHP ${peso(l.amount)}</b>${canLink ? `<button type="button" class="linkbtn" data-unlink="${l.id}">Unlink</button>` : `<span class="pill active">LINKED</span>`}</div>`).join("")
           : `<div class="empty small">No payment is linked to this invoice.</div>`}
-        ${linksOn && active.length ? `<div class="lp-sum"><span>Linked to this invoice</span><b>₱ ${peso(active.reduce((s, l) => s + num(l.amount), 0))}</b>${need > 0.004 ? `<span>Still needed from a payment</span><b>₱ ${peso(need)}</b>` : ""}</div>` : ""}</div>
+        ${linksOn && active.length ? `<div class="lp-sum"><span>Linked to this invoice</span><b>PHP ${peso(active.reduce((s, l) => s + num(l.amount), 0))}</b>${need > 0.004 ? `<span>Still needed from a payment</span><b>PHP ${peso(need)}</b>` : ""}</div>` : ""}</div>
       ${ins && E.insBox ? E.insBox(ins) : ""}
-      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the E-Portal · ₱ ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: ₱ ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await Promise.all([E.sealCode("invoice", inv.invoice_no), loadSignatures()]); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id }); }) })}
+      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the E-Portal · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await Promise.all([E.sealCode("invoice", inv.invoice_no), loadSignatures()]); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id }); }) })}
         ${copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", sub: "Upload the invoice", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form" })}</div>
       <div><b>Other Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No other files.")}</div>
       </div>
@@ -1923,7 +1921,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         const ls = lines(), amt = num($("#rtAmt", m.el).value);
         if (!ls.length || ls.some((l) => !l.item && !l.desc)) return toast("Write the item or description on every line.", true);
         if (!(amt > 0)) return toast("Enter the return amount.", true);
-        if (amt > left + 0.001) return toast(`The return cannot be more than ₱ ${peso(left)}.`, true);
+        if (amt > left + 0.001) return toast(`The return cannot be more than PHP ${peso(left)}.`, true);
         const b = $("#rtSave", m.el); b.disabled = true;
         const items = ls.map((l) => l.item || l.desc).join(", ");
         const { error } = await sb.rpc("record_return", { p_invoice: inv.id, p_amount: amt, p_date: $("#rtDate", m.el).value || null, p_items: items.slice(0, 300),
@@ -1936,7 +1934,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // 2.9: unlink one link (its amount is available again; 3.22: it leaves the list)
     $$("[data-unlink]").forEach((b) => (b.onclick = async () => {
       const l = links.find((x) => x.id === b.dataset.unlink);
-      if (!l || !(await E.confirmBox(`Unlink receipt <b>${esc(l.payments_received?.receipt_no || "")}</b> (₱ ${peso(l.amount)}) from ${esc(inv.invoice_no)}? The amount becomes available to link again.`, { ok: "Unlink" }))) return;
+      if (!l || !(await E.confirmBox(`Unlink receipt <b>${esc(l.payments_received?.receipt_no || "")}</b> (PHP ${peso(l.amount)}) from ${esc(inv.invoice_no)}? The amount becomes available to link again.`, { ok: "Unlink" }))) return;
       b.disabled = true;
       const { error } = await sb.rpc("unlink_payment", { p_link: l.id });
       if (error) { b.disabled = false; return fail(error, "Could not unlink the payment"); }
@@ -1948,22 +1946,22 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (error) return fail(error, "Could not load the payments");
       const opts = av || [];
       const m = E.modal(`Link a Payment — ${inv.invoice_no}`, opts.length
-        ? `<p class="muted" style="margin-top:0">Needs <b>₱ ${peso(need)}</b></p>
-          <div class="pay-free">All payments of this customer with money left (any date): ${opts.length} · <b>₱ ${peso(opts.reduce((t, r) => t + num(r.available), 0))}</b> ready for invoices.</div>
-          <div class="lp-pick">${opts.map((p) => `<div class="lp-opt" data-pay="${p.id}"><b>${esc(p.receipt_no || "")}</b><span>${mdy(p.paid_date)}</span><b>₱ ${peso(p.amount)}</b>
-            <small>Available to link: <b>₱ ${peso(p.available)}</b>${num(p.linked) > 0 ? ` (₱ ${peso(p.linked)} already linked to other invoices)` : ""}</small>
+        ? `<p class="muted" style="margin-top:0">Needs <b>PHP ${peso(need)}</b></p>
+          <div class="pay-free">All payments of this customer with money left (any date): ${opts.length} · <b>PHP ${peso(opts.reduce((t, r) => t + num(r.available), 0))}</b> ready for invoices.</div>
+          <div class="lp-pick">${opts.map((p) => `<div class="lp-opt" data-pay="${p.id}"><b>${esc(p.receipt_no || "")}</b><span>${mdy(p.paid_date)}</span><b>PHP ${peso(p.amount)}</b>
+            <small>Available to link: <b>PHP ${peso(p.available)}</b>${num(p.linked) > 0 ? ` (PHP ${peso(p.linked)} already linked to other invoices)` : ""}</small>
             <div class="lp-amt"><label for="lpA${p.id}">Amount to link</label><input type="number" id="lpA${p.id}" min="0.01" step="0.01" inputmode="decimal" value="${Math.min(num(p.available), need).toFixed(2)}">
               <button type="button" class="btn small primary" data-go="${p.id}">${ic("check")} Link</button></div></div>`).join("")}</div>`
         : `<div class="empty">No payment to link</div>`);
       $$("[data-go]", m.el).forEach((b) => (b.onclick = async () => {
         const p = opts.find((x) => x.id === b.dataset.go), amt = num($(`#lpA${p.id}`, m.el).value);
         if (!(amt > 0)) return toast("Enter the amount to link.", true);
-        if (amt > num(p.available) + 0.004) return toast(`Only ₱ ${peso(p.available)} of ${p.receipt_no} is available.`, true);
-        if (amt > need + 0.004) return toast(`This invoice needs only ₱ ${peso(need)}.`, true);
+        if (amt > num(p.available) + 0.004) return toast(`Only PHP ${peso(p.available)} of ${p.receipt_no} is available.`, true);
+        if (amt > need + 0.004) return toast(`This invoice needs only PHP ${peso(need)}.`, true);
         b.disabled = true;
         const { error: e2 } = await sb.rpc("link_payment", { p_payment: p.id, p_invoice: inv.id, p_amount: amt });
         if (e2) { b.disabled = false; return fail(e2, /link_payment|payment_links/.test(e2.message || "") ? "Run the database update 022_update_2_9.sql first" : "Could not link the payment"); }
-        m.close(); toast(`₱ ${peso(amt)} of ${p.receipt_no} linked to this invoice.`); V.invoice(id);
+        m.close(); toast(`PHP ${peso(amt)} of ${p.receipt_no} linked to this invoice.`); V.invoice(id);
       }));
     };
     E.setRecords(`Invoice: ${inv.invoice_no}`);
@@ -2079,7 +2077,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (cust !== c || !$("#npDue")) return;
       const due = error || !data ? null : Number(data.balance_due || 0);
       box.hidden = due == null;
-      if (due != null) box.innerHTML = `<span>TOTAL TO PAY</span><b>₱ ${due.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`;
+      if (due != null) box.innerHTML = `<span>TOTAL TO PAY</span><b>PHP ${due.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`;
     };
     customerPicker($("#npCust"), { statuses: ["active", "suspended", "closed"], onPick: (c) => { cust = c; showDue(c); }, preset: (await getCustomer(custId)) || undefined });
     const methodUi = () => { const m = $("#npMethod").value; $$(".npb").forEach((x) => (x.hidden = m === "cash")); };
@@ -2131,17 +2129,17 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="window"><div class="wtitle">${esc(p.receipt_no)}</div><div class="wbody">
       <div class="formgrid"><div class="fields wide">
         <span>Customer</span><span><a href="#customer/${p.customer_id}"><b>${esc(fullName(p.customers))}</b> (${esc(p.customers.account_no)})</a> ${p.customers.status !== "active" ? pill(p.customers.status) : ""}</span>
-        <span>Amount</span><b>₱ ${peso(p.amount)}</b><span>In Words</span><span>${esc(words(p.amount))}</span>
+        <span>Amount</span><b>PHP ${peso(p.amount)}</b><span>In Words</span><span>${esc(words(p.amount))}</span>
         <span>Date Paid</span><span>${mdy(p.paid_date)}</span></div>
       <div class="fields wide"><span>Method</span><span>${esc(METHOD[p.method])}</span><span>Bank</span><span>${esc(p.bank_name || "—")}</span>
         <span>Deposit Account</span><span>${esc(p.bank_account || "—")}</span><span>Reference No</span><span>${esc(p.reference_no || "—")}</span>
         <span>Description</span><span>PAYMENT RECEIVED</span>
         <span>Verified By</span><span>${esc(p.created_by_name || "")}</span></div></div>
       ${lk.error ? "" : `<div class="linked-pays"><div class="lp-head"><b>Linked to Invoices</b></div>
-        ${links.length ? links.map((l) => `<div class="lp-row"><a href="#invoice/${l.invoice_id}"><b>${esc(l.customer_invoices?.invoice_no || "")}</b></a><span>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</span><b>₱ ${peso(l.amount)}</b><span class="pill active">LINKED</span></div>`).join("")
+        ${links.length ? links.map((l) => `<div class="lp-row"><a href="#invoice/${l.invoice_id}"><b>${esc(l.customer_invoices?.invoice_no || "")}</b></a><span>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</span><b>PHP ${peso(l.amount)}</b><span class="pill active">LINKED</span></div>`).join("")
           : `<div class="empty small">Not linked</div>`}
-        <div class="lp-sum"><span>Available to link</span><b>₱ ${peso(num(p.amount) - linked)}</b></div></div>`}
-      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `₱ ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => { await E.sealCode("receipt", p.receipt_no); E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id }); }), uploadLabel: "Upload Copy", copyName: "Copy" })}</div>
+        <div class="lp-sum"><span>Available to link</span><b>PHP ${peso(num(p.amount) - linked)}</b></div></div>`}
+      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => { await E.sealCode("receipt", p.receipt_no); E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id }); }), uploadLabel: "Upload Copy", copyName: "Copy" })}</div>
       <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No receipts uploaded.")}</div>
       </div>
       <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}<a class="btn" href="#payments">Close</a></div></div>`;
@@ -2253,7 +2251,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     customerPicker($("#cmCust"), { statuses: ["active", "suspended"], onPick: (c) => { cust = c; loadPays(); }, preset: (await getCustomer(custId)) || undefined });
     const calc = () => {
       const q = num($("#cmQty").value), r = num($("#cmRate").value);
-      if (r > 0) { $("#cmAmt").value = (q * r).toFixed(2); $("#cmCalc").textContent = `${q} × ₱${peso(r)} = ₱${peso(q * r)}`; } else $("#cmCalc").textContent = "";
+      if (r > 0) { $("#cmAmt").value = (q * r).toFixed(2); $("#cmCalc").textContent = `${q} × PHP ${peso(r)} = PHP ${peso(q * r)}`; } else $("#cmCalc").textContent = "";
     };
     $("#cmQty").oninput = calc; $("#cmRate").oninput = calc;
     // Settle By: none for a replacement; a refund is always handed back (no account credit)
@@ -2304,15 +2302,15 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <span>Qty</span><span>${m.qty}</span><span>Purchase Date</span><span>${mdy(m.purchase_date) || "—"}</span></div>
       <div class="fields wide">
         <span>Defect</span><span>${esc(DEFECT[m.defect_category])}${m.defect_detail ? " — " + esc(m.defect_detail) : ""}</span>
-        <span>Request</span><span>${m.is_return ? `Return of invoice ${m.invoice_id ? `<a href="#invoice/${m.invoice_id}">${esc(m.po_number || "")}</a>` : esc(m.po_number || "")}` : esc(ACTION[m.requested_action])}${m.rate > 0 ? ` (₱${peso(m.rate)} / pc)` : ""}</span>
-        <span>Requested Amount</span><b>₱ ${peso(m.request_amount)}</b>
+        <span>Request</span><span>${m.is_return ? `Return of invoice ${m.invoice_id ? `<a href="#invoice/${m.invoice_id}">${esc(m.po_number || "")}</a>` : esc(m.po_number || "")}` : esc(ACTION[m.requested_action])}${m.rate > 0 ? ` (PHP ${peso(m.rate)} / pc)` : ""}</span>
+        <span>Requested Amount</span><b>PHP ${peso(m.request_amount)}</b>
         ${settleOf(m) ? `<span>Settle By</span><span><b>${esc(SETTLE[settleOf(m)].toUpperCase())}</b> · ${offBalance(m) ? "taken off the customer's balance" : "given back to the customer; the balance does not change"}</span>` : ""}
         <span>Assigned By</span><span>${esc(m.assigned_by || "—")}</span><span>Inspection Notes</span><span>${esc(m.inspection_notes || "")}</span>
         <span>Factory Status</span><span>${esc(m.factory_status || "—")}</span>
         <span>Approved By</span><span>${esc(m.approved_by_name || "—")} ${m.approved_at ? mdy(m.approved_at) : ""}</span>
         <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>
       ${m.is_return ? returnBox(m) : ""}
-      <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `₱ ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id }),
+      <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `PHP ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id }),
         approved: memoApproved(m) ? { name: m.approved_by_name, at: m.approved_at } : null })}</div>
       <div><b>Proof</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No proof uploaded.")}</div>
       ${isAdmin() && ["pending", "approved"].includes(m.status) ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend>
@@ -2434,7 +2432,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const parts = [];
     for (let i = 0; i < boxes.length; i += 150) parts.push(boxes.slice(i, i + 150).map((b) => b.serial_no));
     const BX = E.boxStatus;
-    // 3.99.52: the cost of one box (EVA AI page; ₱3,200 when not set)
+    // 3.99.52: the cost of one box (EVA AI page; PHP 3,200 when not set)
     const [arr, costRow] = await Promise.all([BX ? BX.hasArrival() : false, sb.from("ai_settings").select("value").eq("key", "box_cost").maybeSingle().then((r) => r.data, () => null)]);
     const boxCost = num(costRow?.value?.amount) || 3200;
     const got = await Promise.all(parts.map((ch) => Promise.all([
@@ -2477,7 +2475,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ["Shipping Date", span((r) => r.ship_date)], ["Released Date", span((r) => r.release_date)], ["Arrival Date", span((r) => r.arrival_date)], ["Date Sold", span((r) => (r.st === "sold" ? r.soldOn : ""))]]
       .filter(([, v], i) => i === 0 || v);
     const counts = [["Boxes", qtyText(rows.length)], ["Pcs", qtyText(pcs)], ["Sold Boxes", qtyText(soldRows.length), "ok"],
-      ["In Stock", qtyText(of("stock").length), "bad"], ...(avgPrice ? [["Avg Price", peso(avgPrice)]] : []), ["Total Cost", `₱ ${peso(totalCost)}`, "cost"], ["On Order", qtyText(of("order").length)], ...(arr ? [["Shipped", qtyText(of("shipped").length)]] : [])];
+      ["In Stock", qtyText(of("stock").length), "bad"], ...(avgPrice ? [["Avg Price", peso(avgPrice)]] : []), ["Total Cost", `PHP ${peso(totalCost)}`, "cost"], ["On Order", qtyText(of("order").length)], ...(arr ? [["Shipped", qtyText(of("shipped").length)]] : [])];
     const cols = [{ label: "#", num: true, get: (r) => String(rows.indexOf(r) + 1) }, { label: "Serial No", key: "serial", html: (r) => `<b class="mono nw">${esc(r.serial_no)}</b>` },
       { label: "Product", wrap: true, get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN", phone: false, get: (r) => r.ctn || "" },
       { label: "Pcs", key: "pcs", num: true, get: (r) => qtyText(r.qty) }, { label: "Price", key: "price", num: true, get: (r) => (r.price ? peso(r.price) : "") },
@@ -2519,7 +2517,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ].filter(([, v]) => v); // 3.99.72: no other sheet columns
       const link = (k, v) => (k === "Invoice No" && r.sale?.invoice_id ? `<a class="nw" href="#invoice/${esc(r.sale.invoice_id)}">${esc(v)}</a>` : k === "Order No" && r.order ? `<a class="nw" href="#custorder/${esc(r.order.id)}">${esc(v)}</a>`
         : k === "Return" && ret ? `<a class="nw" href="#creditmemo/${esc(ret.id)}">${esc(v)}</a>` : esc(v));
-      const big = r.amount > 0 ? ["Amount Sold", `₱ ${peso(r.amount)}`] : ["Pcs", qtyText(r.qty)]; // 3.99.62: the suggested price is no amount
+      const big = r.amount > 0 ? ["Amount Sold", `PHP ${peso(r.amount)}`] : ["Pcs", qtyText(r.qty)]; // 3.99.62: the suggested price is no amount
       E.shell("find", `Search: ${t}`, "");
       $("#main").innerHTML = `<div class="bxr bx1">
         <div class="bxr-head bx1-${r.st}"><div>${ic("box")} <span>Box</span> <b class="mono nw">${esc(r.serial_no)}</b> ${stPill(r.st)}</div>
@@ -2553,7 +2551,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     E.shell("find", `Search: ${t}`, "");
     $("#main").innerHTML = `<div class="bxr">
       <div class="bxr-head"><div>${ic("box")} <span>${kind === "serial" ? "Box" : kind === "match" ? "Boxes" : "Batch"}</span> <b class="mono nw">${esc(key)}</b></div>
-        <div class="bxr-amt"><small>Total Amount Sold</small><b>₱ ${peso(soldAmt)}</b></div></div>
+        <div class="bxr-amt"><small>Total Amount Sold</small><b>PHP ${peso(soldAmt)}</b></div></div>
       <div class="bxr-counts">${counts.map(([k, v, c]) => `<div class="${c || ""}"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
       ${facts.length > 1 ? `<div class="bxr-facts">${facts.slice(1).filter(([k]) => !["Product", "Brand"].includes(k)).map(([k, v]) => `<div><small>${esc(k)}</small><b>${/ – /.test(v) ? v.split(" – ").map((x) => `<span class="nw">${esc(x)}</span>`).join(" – ") : esc(v)}</b></div>`).join("")}</div>` : ""}
       <div class="btnrow"><button type="button" class="btn primary" id="fbPrint">${ic("print")} Print / Download</button>

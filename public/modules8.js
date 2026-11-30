@@ -21,8 +21,8 @@
     const limit = c.credit_limit == null ? null : num(c.credit_limit);
     const reasons = [];
     if (c.status !== "active") reasons.push(`The account is ${String(c.status || "").toUpperCase()}, not open.`);
-    if (overdue.length) reasons.push(`${overdue.length} overdue invoice${overdue.length === 1 ? "" : "s"} (₱ ${peso(owed)}): ${overdue.slice(0, 4).map((i) => i.invoice_no).join(", ")}${overdue.length > 4 ? " …" : ""}.`);
-    if (limit != null && bal > limit + 0.004) reasons.push(`Over the credit limit: balance ₱ ${peso(bal)} is above the limit ₱ ${peso(limit)}.`);
+    if (overdue.length) reasons.push(`${overdue.length} overdue invoice${overdue.length === 1 ? "" : "s"} (PHP ${peso(owed)}): ${overdue.slice(0, 4).map((i) => i.invoice_no).join(", ")}${overdue.length > 4 ? " …" : ""}.`);
+    if (limit != null && bal > limit + 0.004) reasons.push(`Over the credit limit: balance PHP ${peso(bal)} is above the limit PHP ${peso(limit)}.`);
     return { ok: !reasons.length, reasons, overdue, owed, bal, limit, today };
   }
   const stampNo = (c) => {
@@ -105,7 +105,7 @@
     if (late.length && !overdueNow.length) notes.push(`Paid late before (${late.length} invoice${late.length === 1 ? "" : "s"}, at most ${Math.max(...late.map((r) => r.late))} days late), but nothing is overdue now.`);
     if (!late.length && paid.length) notes.push(`Every invoice was paid on or before its due date (${paid.length} paid).`);
     if (sinceLast > 60) notes.push(`No payment for ${sinceLast} days (last payment ${mdy(lastPay)}).`);
-    if (retApproved > 0) notes.push(`Returns approved: ₱ ${peso(retApproved)}.`);
+    if (retApproved > 0) notes.push(`Returns approved: PHP ${peso(retApproved)}.`);
     // 3.16: a trusted customer (old, buys regularly, keeps paying) is cleared by itself even with a recent overdue or over the
     // credit limit; a new account never is (it goes to the Director)
     const since = [c.application_date, invs[0]?.invoice_date].filter(Boolean).sort()[0] || today;
@@ -118,7 +118,7 @@
       [`At least ${TRUST.paidInvoices} invoices paid`, paid.length >= TRUST.paidInvoices, `${paid.length} paid`],
       [`Paid in the last ${TRUST.lastPayDays} days`, sinceLast != null && sinceLast <= TRUST.lastPayDays, lastPay ? `last payment ${mdy(lastPay)}` : "no payment yet"],
       [`Overdue not older than ${TRUST.overdueDays} days`, oldestOver <= TRUST.overdueDays, overdueNow.length ? `oldest ${oldestOver} days` : "nothing overdue"],
-      [`Balance not above ${TRUST.limitPct}% of the credit limit`, g.limit == null || g.bal <= (g.limit * TRUST.limitPct) / 100 + 0.004, g.limit == null ? "no limit set" : `balance ₱ ${peso(g.bal)} · limit ₱ ${peso(g.limit)}`]
+      [`Balance not above ${TRUST.limitPct}% of the credit limit`, g.limit == null || g.bal <= (g.limit * TRUST.limitPct) / 100 + 0.004, g.limit == null ? "no limit set" : `balance PHP ${peso(g.bal)} · limit PHP ${peso(g.limit)}`]
     ].map(([label, ok, why]) => ({ label, ok, why }));
     const trusted = c.status === "active" && trust.every((x) => x.ok);
     return { ...g, ok: g.ok || trusted, byTrust: !g.ok && trusted, trust, trusted, since, months,
@@ -129,12 +129,12 @@
   function analysisHtml(a) {
     const daysTxt = (n) => (n == null ? "—" : `${n} day${n === 1 ? "" : "s"}`);
     return `<div class="ga-tiles">
-        ${tile("Rating", esc(a.rating))}${tile("Invoices", String(a.invs.length), `₱ ${peso(a.invoiced)}`)}${tile("Paid", String(a.paid.length), `₱ ${peso(a.paidTotal)} received`)}
-        ${tile("Overdue Now", String(a.overdueNow.length), a.overdueNow.length ? `₱ ${peso(a.owed)}` : "none")}
+        ${tile("Rating", esc(a.rating))}${tile("Invoices", String(a.invs.length), `PHP ${peso(a.invoiced)}`)}${tile("Paid", String(a.paid.length), `PHP ${peso(a.paidTotal)} received`)}
+        ${tile("Overdue Now", String(a.overdueNow.length), a.overdueNow.length ? `PHP ${peso(a.owed)}` : "none")}
         ${tile("Average Days to Pay", daysTxt(a.avgDays))}${tile("Paid on Time", a.onTime == null ? "—" : a.onTime + "%", a.late.length ? `${a.late.length} late` : "")}
         ${tile("Average Gap Between Payments", daysTxt(a.avgGap))}${tile("Last Payment", a.lastPay ? esc(mdy(a.lastPay)) : "—", a.lastPay ? `${a.sinceLast} days ago` : "")}
-        ${tile("Balance Due", `₱ ${peso(a.bal)}`, a.limit != null ? `limit ₱ ${peso(a.limit)}` : "no credit limit")}
-        ${tile("Credit Memos", String(a.cms.length), `₱ ${peso(a.cmApproved)} approved`)}${tile("Returns", String(a.rets.length), `₱ ${peso(a.retApproved)} approved`)}</div>
+        ${tile("Balance Due", `PHP ${peso(a.bal)}`, a.limit != null ? `limit PHP ${peso(a.limit)}` : "no credit limit")}
+        ${tile("Credit Memos", String(a.cms.length), `PHP ${peso(a.cmApproved)} approved`)}${tile("Returns", String(a.rets.length), `PHP ${peso(a.retApproved)} approved`)}</div>
       <div class="ga-h">Trusted Customer Check ${a.trusted ? `<span class="pill approved">TRUSTED CUSTOMER</span>` : `<span class="pill pending">NOT YET</span>`}</div>
       <ul class="ga-trust">${a.trust.map((t) => `<li class="${t.ok ? "ok" : "no"}"><b>${t.ok ? "✔" : "✖"}</b> ${esc(t.label)} <small>${esc(t.why)}</small></li>`).join("")}</ul>
       ${a.notes.length ? `<ul class="ga-notes">${a.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
@@ -326,7 +326,7 @@
   function updatePage(c, r, no) {
     const keys = Object.keys(r.changes || {}), ok = r.atOnce || r.req?.status === "approved";
     const sign = ok ? E.approvedBy(S.session?.user?.id, S.profile?.full_name, new Date().toISOString()) : null;
-    const val = (k, v) => esc(E.showVal(k === "credit_limit" && v != null ? `₱ ${peso(v)}` : v));
+    const val = (k, v) => esc(E.showVal(k === "credit_limit" && v != null ? `PHP ${peso(v)}` : v));
     return `${E.printHead("CUSTOMER INFORMATION UPDATE FORM", codes(c, no))}
       <div class="cert-no"><span>Request No: <b>${esc(no)}</b></span><span>Date: <b>${esc(mdy(isoToday()))}</b></span></div>
       <div class="uf-state ${ok ? "ok" : "wait"}">${ok ? "APPROVED — THE PROFILE SHOWS THE NEW INFORMATION" : "WAITING FOR THE DIRECTOR'S APPROVAL"}</div>
@@ -385,7 +385,7 @@
   function statusForm(c, kind, ctx) {
     const x = STATUS_REQ[kind], bal = num(ctx.b?.balance_due);
     const m = E.modal(`${x.title} — ${fullName(c)}`, `<div class="summary-box"><div class="fields wide"><span>Account</span><b>${esc(c.account_no || "")} · ${esc(String(c.status).toUpperCase())}</b>
-        <span>Becomes</span><b>${esc(x.to)}</b><span>Balance Due</span><b class="${bal < 0 ? "neg" : ""}">₱ ${peso(bal)}</b></div></div>
+        <span>Becomes</span><b>${esc(x.to)}</b><span>Balance Due</span><b class="${bal < 0 ? "neg" : ""}">PHP ${peso(bal)}</b></div></div>
       <div class="fields wide" style="margin-top:10px"><label for="rqWhy">Reason *</label><input type="text" id="rqWhy" maxlength="200" placeholder="${kind === "suspension" ? "e.g. overdue invoices not paid" : kind === "closure" ? "e.g. customer asked to close the account" : "e.g. balance settled"}">
         <label for="rqNote">Note</label><textarea id="rqNote" rows="2" maxlength="600" placeholder="Optional"></textarea></div>
       <p class="muted" style="margin:8px 0 0">${isAdmin() ? "As EMON HASAN, the account changes as soon as you send it." : "EMON HASAN is told and approves or rejects it on this profile."}</p>`,

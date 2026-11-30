@@ -79,7 +79,7 @@
       const q = $("#sbQ").value.trim().toUpperCase();
       rows = q ? all.filter((r) => [r.serial_no, r.product, r.code, r.batch, r.invoice_no, r.order_no, r.customer_name].some((v) => String(v || "").toUpperCase().includes(q))) : all;
       const pcs = rows.reduce((s, r) => s + num(r.pcs), 0), tot = rows.reduce((s, r) => s + num(r.total), 0);
-      $("#sbTiles").innerHTML = `<div class="rec-tile"><small>Boxes</small><b>${qtyText(rows.length)}</b></div><div class="rec-tile"><small>Pcs</small><b>${qtyText(pcs)}</b></div><div class="rec-tile ok"><small>Total</small><b>₱ ${peso(tot)}</b></div>`;
+      $("#sbTiles").innerHTML = `<div class="rec-tile"><small>Boxes</small><b>${qtyText(rows.length)}</b></div><div class="rec-tile"><small>Pcs</small><b>${qtyText(pcs)}</b></div><div class="rec-tile ok"><small>Total</small><b>PHP ${peso(tot)}</b></div>`;
       $("#sbGrid").innerHTML = E.grid({ cols, rows, empty: all.length ? "No sold box matches." : "No sold box yet: boxes become SOLD when their order is completed and invoiced." });
     };
     $("#sbQ").oninput = show;
@@ -382,7 +382,7 @@
       $(".cN", row).value = [b.product, b.brand && b.brand !== "-" ? b.brand : ""].filter(Boolean).join(" · ").toUpperCase();
       $(".cR", row).value = price > 0 ? price : "";
       $(".cR", row).placeholder = !(price > 0) && hint > 0 ? `≈ ${hint.toFixed(2)}` : ""; $(".cR", row).dataset.hint = hint > 0 ? hint : "";
-      $(".cR", row).title = hint > 0 ? `Suggested price ₱ ${hint.toFixed(2)} (from your past prices)` : "";
+      $(".cR", row).title = hint > 0 ? `Suggested price PHP ${hint.toFixed(2)} (from your past prices)` : "";
       sum(); return true;
     };
     // 3.99.56: the suggested prices written in the box lines that have no price yet
@@ -625,7 +625,7 @@
     $("#main").innerHTML = `${guide}${asgBar}${head}<div id="coIns"></div><div class="og-old">
       ${isAdmin() && o.status === "approved" && o.delivery_request_at ? `<fieldset class="opt review"><legend>Delivery Approval</legend><p class="muted" style="margin:0 0 8px">${vsText(o.total_boxes, nBoxes(boxes), false)} · ${(o.delivery_photos || []).length} photo(s): see the Boxes and Delivery tabs.</p><div class="btnrow"><button type="button" class="btn ok" id="coDvOk">${ic("check")} Approve Delivery · COMPLETE</button><button type="button" class="btn danger" id="coDvNo">Reject</button></div></fieldset>` : ""}
       ${isAdmin() && o.status === "pending" ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="btnrow"><button type="button" class="btn ok" id="coApprove">${ic("check")} Approve · CONFIRM</button><button type="button" class="btn danger" id="coCancelO">Cancel Order</button></div></fieldset>` : ""}
-      </div><div class="due-card co-amt"><div><div class="k">Order Amount</div><div class="v">₱ ${peso(o.total_amount)}</div></div><small>${esc(E.words(o.total_amount))}${o.note ? ` · Note: ${esc(o.note)}` : ""}</small></div>
+      </div><div class="due-card co-amt"><div><div class="k">Order Amount</div><div class="v">PHP ${peso(o.total_amount)}</div></div><small>${esc(E.words(o.total_amount))}${o.note ? ` · Note: ${esc(o.note)}` : ""}</small></div>
       <div class="co-trackbar"><button type="button" class="btn ok" id="coTrack">${ic("pin")} Tracking</button></div>
       <div class="actionbar">
         <button type="button" class="btn primary" id="coAll">${ic("download")} Download All Details (PDF)</button>
@@ -661,7 +661,7 @@
       toast(lock ? `Boxes of ${o.order_no} verified and locked.` : `Boxes of ${o.order_no} unlocked.`); reload();
     }; });
     if ($("#coApprove")) $("#coApprove").onclick = async (e) => {
-      if (!(await E.confirmBox(`Approve order <b>${esc(o.order_no)}</b> for <b>${esc(fullName(c))}</b> (₱ ${peso(o.total_amount)}, ${esc(boxesText(o.total_boxes))})? It becomes CONFIRMED and your signature goes on the printed order.`, { ok: "Approve Order" }))) return;
+      if (!(await E.confirmBox(`Approve order <b>${esc(o.order_no)}</b> for <b>${esc(fullName(c))}</b> (PHP ${peso(o.total_amount)}, ${esc(boxesText(o.total_boxes))})? It becomes CONFIRMED and your signature goes on the printed order.`, { ok: "Approve Order" }))) return;
       e.target.disabled = true;
       const { error } = await sb.rpc("decide_customer_order", { p_id: o.id, p_action: "approve", p_note: null });
       if (error) { e.target.disabled = false; return fail(error, "Could not approve"); }
@@ -672,7 +672,7 @@
     // 3.45: a delivery submitted by the order paper (not signed in with EO-Office): the Director approves or rejects it
     const decideDelivery = async (e, action) => {
       const ok = action === "approve"
-        ? await E.confirmBox(`${chargeSays(o, boxes)}Approve the delivery of <b>${esc(o.order_no)}</b>?<br><br>The order becomes COMPLETED and the invoice is made and billed to <b>${esc(custName(o))}</b>: <b>₱ ${peso(o._dl?.has_pcs && nBoxes(boxes) ? o._dl.amount : o.total_amount)}</b>.`, { title: "Approve Delivery", ok: "Approve Delivery" })
+        ? await E.confirmBox(`${chargeSays(o, boxes)}Approve the delivery of <b>${esc(o.order_no)}</b>?<br><br>The order becomes COMPLETED and the invoice is made and billed to <b>${esc(custName(o))}</b>: <b>PHP ${peso(o._dl?.has_pcs && nBoxes(boxes) ? o._dl.amount : o.total_amount)}</b>.`, { title: "Approve Delivery", ok: "Approve Delivery" })
         : await E.confirmBox(`Reject the delivery submitted for <b>${esc(o.order_no)}</b>? The order stays CONFIRMED and the delivery can be done again.`, { ok: "Reject", danger: true });
       if (!ok) return;
       e.target.disabled = true;
@@ -791,13 +791,13 @@
   // 3.55: ORDER against DELIVERED (SCANNED while the order is open), boxes and pcs, ✅ when they match, ❌ when not
   const matchMark = (want, got) => (num(got) === num(want) ? `<span class="cm-ok">✅</span>` : `<span class="cm-bad">❌ ${num(got) > num(want) ? "+" : ""}${qtyText(num(got) - num(want))}</span>`);
   // 3.56: the invoice charges the pcs delivered: each box at the price of the order line with its batch no and code
-  const amtMark = (want, got) => (Math.abs(num(got) - num(want)) < 0.005 ? `<span class="cm-ok">✅</span>` : `<span class="cm-bad">❌ ${num(got) > num(want) ? "+" : "−"}₱ ${peso(Math.abs(num(got) - num(want)))}</span>`);
+  const amtMark = (want, got) => (Math.abs(num(got) - num(want)) < 0.005 ? `<span class="cm-ok">✅</span>` : `<span class="cm-bad">❌ ${num(got) > num(want) ? "+" : "−"}PHP ${peso(Math.abs(num(got) - num(want)))}</span>`);
   const countMatch = (o, boxes, pcs) => {
     const got = o.status === "completed" ? "DELIVERED" : "SCANNED", dl = o._dl;
     return `<table class="co-match"><thead><tr><th></th><th>ORDER</th><th>${got}</th><th></th></tr></thead><tbody>
       <tr><th>BOX</th><td>${qtyText(o.total_boxes)}</td><td>${nBoxes(boxes)}</td><td>${matchMark(o.total_boxes, nBoxes(boxes))}</td></tr>
       <tr><th>PCS</th><td>${qtyText(o.total_pcs)}</td><td>${qtyText(pcs)}</td><td>${matchMark(o.total_pcs, pcs)}</td></tr>
-      ${dl?.has_pcs ? `<tr class="cm-amt"><th>AMOUNT</th><td>₱ ${peso(o.total_amount)}</td><td>₱ ${peso(dl.amount)}</td><td>${amtMark(o.total_amount, dl.amount)}</td></tr>` : ""}</tbody></table>${modifiedNote(o)}${chargeTable(o)}`;
+      ${dl?.has_pcs ? `<tr class="cm-amt"><th>AMOUNT</th><td>PHP ${peso(o.total_amount)}</td><td>PHP ${peso(dl.amount)}</td><td>${amtMark(o.total_amount, dl.amount)}</td></tr>` : ""}</tbody></table>${modifiedNote(o)}${chargeTable(o)}`;
   };
   // 3.74: a completed order is modified as delivered (081): what was first ordered, and the change
   const modifiedNote = (o) => {
@@ -805,8 +805,8 @@
     const da = num(o.total_amount) - num(o.ordered_total_amount), dp = num(o.total_pcs) - num(o.ordered_total_pcs ?? o.total_pcs);
     if (Math.abs(da) < 0.005 && !dp) return "";
     const sg = (n) => (n > 0 ? "+" : n < 0 ? "−" : "");
-    return `<div class="banner ok co-mod">✏️ <b>ORDER MODIFIED AS DELIVERED</b> — first ordered ${qtyText(o.ordered_total_pcs ?? 0)} pcs · ₱ ${peso(o.ordered_total_amount)} → delivered <b>${qtyText(o.total_pcs)} pcs · ₱ ${peso(o.total_amount)}</b>
-      (${dp ? `${sg(dp)}${qtyText(Math.abs(dp))} pcs · ` : ""}${sg(da)}₱ ${peso(Math.abs(da))}). The invoice is charged the same.</div>`;
+    return `<div class="banner ok co-mod">✏️ <b>ORDER MODIFIED AS DELIVERED</b> — first ordered ${qtyText(o.ordered_total_pcs ?? 0)} pcs · PHP ${peso(o.ordered_total_amount)} → delivered <b>${qtyText(o.total_pcs)} pcs · PHP ${peso(o.total_amount)}</b>
+      (${dp ? `${sg(dp)}${qtyText(Math.abs(dp))} pcs · ` : ""}${sg(da)}PHP ${peso(Math.abs(da))}). The invoice is charged the same.</div>`;
   };
   const chargeTable = (o) => {
     const dl = o._dl;
@@ -820,7 +820,7 @@
     if (!ls.some((l) => num(l.ordered) !== num(l.delivered)) && !odd.length) return "";
     const done = o.status === "completed", diff = (l) => num(l.delivered) - num(l.ordered);
     const dt = (n) => (n ? `<b class="${n > 0 ? "cm-plus" : "cm-bad"}">${n > 0 ? "+" : ""}${qtyText(n)}</b>` : "✅");
-    return `<div class="co-charge"><div class="cc-h">${done ? "CHARGED AS DELIVERED — the invoice" : "WILL BE CHARGED AS SCANNED"}: ₱ ${peso(o.total_amount)} ordered → <b>₱ ${peso(dl.amount)}</b> ${amtMark(o.total_amount, dl.amount)}</div>
+    return `<div class="co-charge"><div class="cc-h">${done ? "CHARGED AS DELIVERED — the invoice" : "WILL BE CHARGED AS SCANNED"}: PHP ${peso(o.total_amount)} ordered → <b>PHP ${peso(dl.amount)}</b> ${amtMark(o.total_amount, dl.amount)}</div>
       <div class="grid-scroll"><table class="bx-table cc-table"><thead><tr><th>PRODUCT</th><th>BATCH NO</th><th>CODE</th><th class="num">PRICE</th><th class="num">ORDER PCS</th><th class="num">${done ? "DELIVERED" : "SCANNED"} PCS</th><th class="num">DIFFERENCE</th><th class="num">AMOUNT</th></tr></thead><tbody>
       ${ls.map((l) => `<tr><td>${esc(l.product || "")}</td><td>${esc(l.lot || "—")}</td><td>${esc(l.code || "—")}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.ordered)}</td><td class="num">${qtyText(l.delivered)}</td><td class="num">${dt(diff(l))}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}
       <tr class="cc-tot"><td colspan="4">TOTAL</td><td class="num">${qtyText(o.total_pcs)}</td><td class="num">${qtyText(dl.pcs)}</td><td class="num">${dt(num(dl.pcs) - num(o.total_pcs))}</td><td class="num">${peso(dl.amount)}</td></tr></tbody></table></div>${oddHtml}</div>`;
@@ -831,11 +831,11 @@
       const tr = b.closest("[data-odd]"), g = (o._dl?.odd || [])[Number(tr.dataset.odd)], price = num($(".odd-price", tr).value);
       if (!g) return;
       if (!(price > 0)) return toast("Enter the price.", true);
-      if (!(await E.confirmBox(`Add <b>${esc(g.items || "these items")}</b> (${esc(qtyText(g.pcs))} pcs × ₱ ${esc(peso(price))} = <b>₱ ${esc(peso(num(g.pcs) * price))}</b>) to order <b>${esc(o.order_no)}</b>?${o.status === "completed" ? "<br><br>The invoice is charged too." : ""}`, { ok: "Add Price" }))) return;
+      if (!(await E.confirmBox(`Add <b>${esc(g.items || "these items")}</b> (${esc(qtyText(g.pcs))} pcs × PHP ${esc(peso(price))} = <b>PHP ${esc(peso(num(g.pcs) * price))}</b>) to order <b>${esc(o.order_no)}</b>?${o.status === "completed" ? "<br><br>The invoice is charged too." : ""}`, { ok: "Add Price" }))) return;
       b.disabled = true;
       const { error } = await sb.rpc("price_not_ordered", { p_order: o.id, p_code: g.code || "", p_lot: g.lot || "", p_items: g.items || "", p_price: price });
       if (error) { b.disabled = false; return fail(error, /price_not_ordered/.test(error.message || "") ? "Run the database update RUN_062_TO_067.sql first" : "Could not add the price"); }
-      toast(`Added to ${o.order_no}: ₱ ${peso(num(g.pcs) * price)}.${o.status === "completed" ? " The invoice was charged." : ""}`);
+      toast(`Added to ${o.order_no}: PHP ${peso(num(g.pcs) * price)}.${o.status === "completed" ? " The invoice was charged." : ""}`);
       reload();
     }));
   }
@@ -844,8 +844,8 @@
     ? `<div class="banner ok co-lock">🔒 BOXES VERIFIED &amp; LOCKED by <b>${esc(o.boxes_verified_by_name || "")}</b> · ${esc(E.dateTime(o.boxes_verified_at))}${isAdmin() ? ` <button type="button" class="btn small" id="cbUnlock">Unlock</button>` : ""}</div>`
     : isAdmin() && nBoxes(boxes) ? `<div class="btnrow"><button type="button" class="btn ok" id="cbLock">${ic("check")} Verify &amp; Lock Boxes</button><small class="muted">Locked after</small></div>` : "";
   const chargeSays = (o, boxes) => !nBoxes(boxes)
-    ? `<div class="co-warn0">⚠ NO BOX ADDED (0 boxes)<br><small>If you go on, the invoice is the ORDER AMOUNT: ₱ ${peso(o.total_amount)}. Add the boxes first to charge the delivery list.</small></div>`
-    : o._dl?.has_pcs ? `<div class="co-ok0">✅ ${esc(boxesText(nBoxes(boxes)))} with serial no: the invoice charges the delivery list — <b>₱ ${peso(o._dl.amount)}</b></div>` : "";
+    ? `<div class="co-warn0">⚠ NO BOX ADDED (0 boxes)<br><small>If you go on, the invoice is the ORDER AMOUNT: PHP ${peso(o.total_amount)}. Add the boxes first to charge the delivery list.</small></div>`
+    : o._dl?.has_pcs ? `<div class="co-ok0">✅ ${esc(boxesText(nBoxes(boxes)))} with serial no: the invoice charges the delivery list — <b>PHP ${peso(o._dl.amount)}</b></div>` : "";
   const boxOpen = (o) => fixable(o) && !o.boxes_verified_at;
   // 3.99.145: ONE clear ORDER CHECK card: boxes, pcs and amount (order → scanned), each line with the pcs to adjust,
   // and the NOT ORDERED boxes (the Director adds their price). Without pcs on the boxes: the old box check.
@@ -863,13 +863,13 @@
     // 3.99.146: a line corrected from its box (the box is the true record): what was typed before
     const fx = (l) => { const f = (o.lines || [])[l.i]?.fixed; return f ? `<small class="mv-fix">✎ Corrected from the box · was ${esc([f.product, f.lot, f.code ? "CODE " + f.code : ""].filter(Boolean).join(" · "))}</small>` : ""; };
     return `<section class="mv"><div class="mv-head"><b>ORDER CHECK</b><small>Order → ${got.toLowerCase()}</small>${st}</div>
-      <div class="mv-tiles">${tile("BOXES", qtyText(o.total_boxes), qtyText(nBoxes(boxes)), dBox, `${sg(dBox)}${qtyText(Math.abs(dBox))}`)}${tile("PCS", qtyText(o.total_pcs), qtyText(dl.pcs), dPcs, `${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS`)}${tile("AMOUNT", `₱ ${peso(o.total_amount)}`, `₱ ${peso(dl.amount)}`, dAmt, `${sg(dAmt)}₱ ${peso(Math.abs(dAmt))}`)}</div>
+      <div class="mv-tiles">${tile("BOXES", qtyText(o.total_boxes), qtyText(nBoxes(boxes)), dBox, `${sg(dBox)}${qtyText(Math.abs(dBox))}`)}${tile("PCS", qtyText(o.total_pcs), qtyText(dl.pcs), dPcs, `${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS`)}${tile("AMOUNT", `PHP ${peso(o.total_amount)}`, `PHP ${peso(dl.amount)}`, dAmt, `${sg(dAmt)}PHP ${peso(Math.abs(dAmt))}`)}</div>
       <div class="grid-scroll"><table class="mv-t"><thead><tr><th>PRODUCT</th><th class="num">PRICE</th><th class="num">BOXES</th><th class="num">ORDER PCS</th><th class="num">${got} PCS</th><th>CHECK</th><th class="num">AMOUNT</th></tr></thead><tbody>
       ${ls.map((l) => `<tr><td><b>${esc(l.product || "")}</b><small>${esc([l.lot, l.code ? "CODE " + l.code : ""].filter(Boolean).join(" · "))}</small>${fx(l)}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.boxes)} / ${nb(l) ? qtyText(nb(l)) : "—"}</td><td class="num">${qtyText(l.ordered)}</td><td class="num"><b>${qtyText(l.delivered)}</b></td><td>${lineSt(l)}</td><td class="num"><b>${peso(l.amount)}</b></td></tr>`).join("")}</tbody>
-      <tfoot><tr><td>TOTAL</td><td></td><td class="num">${qtyText(nBoxes(boxes))} / ${qtyText(o.total_boxes)}</td><td class="num">${qtyText(o.total_pcs)}</td><td class="num">${qtyText(dl.pcs)}</td><td>${dPcs ? `<span class="mv-chip ${dPcs < 0 ? "bad" : "plus"}">${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS</span>` : ""}</td><td class="num">₱ ${peso(dl.amount)}</td></tr></tfoot></table></div>
+      <tfoot><tr><td>TOTAL</td><td></td><td class="num">${qtyText(nBoxes(boxes))} / ${qtyText(o.total_boxes)}</td><td class="num">${qtyText(o.total_pcs)}</td><td class="num">${qtyText(dl.pcs)}</td><td>${dPcs ? `<span class="mv-chip ${dPcs < 0 ? "bad" : "plus"}">${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS</span>` : ""}</td><td class="num">PHP ${peso(dl.amount)}</td></tr></tfoot></table></div>
       ${odd.length ? `<div class="mv-odd"><div class="mv-odd-h">NOT ORDERED — not charged yet. ${isAdmin() ? "Add the price: it is added to the order and charged." : "EMON HASAN adds the price."}</div>
         ${odd.map((g, i) => `<div class="mv-odd-r" data-odd="${i}"><div><b>${esc(g.items || "—")}</b><small>${esc([g.lot, g.code ? "CODE " + g.code : "", `${qtyText(g.boxes || g.lines)} box`, `${qtyText(g.pcs)} pcs`].filter(Boolean).join(" · "))}</small><small class="mono">${esc(g.serials || "")}</small></div>
-          ${isAdmin() ? `<input type="number" class="odd-price" min="0" step="0.01" placeholder="Price ₱" aria-label="Price"><button type="button" class="btn small primary odd-add">${ic("check")} Add Price</button>` : ""}</div>`).join("")}</div>` : ""}
+          ${isAdmin() ? `<input type="number" class="odd-price" min="0" step="0.01" placeholder="Price PHP" aria-label="Price"><button type="button" class="btn small primary odd-add">${ic("check")} Add Price</button>` : ""}</div>`).join("")}</div>` : ""}
       ${modifiedNote(o)}</section>`;
   }
   function boxesHtml(o, boxes, sumPcs, w) {
@@ -1046,7 +1046,7 @@
     return `${plateField("dv", o.plate_no, o.vehicle_type)}<h4 class="co-h4">Proof of Delivery Photo (optional, up to ${MAX_PHOTOS})</h4>${photos}
       <div class="btnrow"><label class="btn" for="dvPic" id="dvPicL" ${pics.length >= MAX_PHOTOS ? "hidden" : ""}>${ic("camera")} Add Photo</label><input type="file" id="dvPic" accept="image/*" multiple hidden></div>
       <div class="co-done"><button type="button" class="btn ok big" id="dvDone">${ic("check")} Complete Delivery</button>
-        <small>Plate no · photo optional · invoice ₱ ${peso(o.total_amount)}</small></div>`;
+        <small>Plate no · photo optional · invoice PHP ${peso(o.total_amount)}</small></div>`;
   }
   const canFixDelivery = (o) => o.status === "completed" && (isAdmin() || (!!o.completed_by && o.completed_by === meId()));
   function bindDelivery(o, boxes, urls, reload) {
@@ -1081,7 +1081,7 @@
     if ($("#dvPlateSave")) $("#dvPlateSave").onclick = (e) => savePlate(e, "dv", (plate, type) => sb.rpc("set_order_car", { p_id: o.id, p_plate: plate, p_type: type }), (plate) => sb.rpc("set_order_plate", { p_id: o.id, p_plate: plate }), reload);
     if ($("#dvDone")) $("#dvDone").onclick = async (e) => {
       const short = nBoxes(boxes) !== num(o.total_boxes);
-      const msg = `${chargeSays(o, boxes)}Complete the delivery of <b>${esc(o.order_no)}</b>?<br><br>The invoice is made and billed to <b>${esc(custName(o))}</b> by itself${o._dl?.has_pcs && nBoxes(boxes) ? "" : `: <b>₱ ${peso(o.total_amount)}</b>, ${esc(boxesText(o.total_boxes))}, ${qtyText(o.total_pcs)} pcs`}${o.payment_terms ? `, ${esc(o.payment_terms)}` : ""}.`
+      const msg = `${chargeSays(o, boxes)}Complete the delivery of <b>${esc(o.order_no)}</b>?<br><br>The invoice is made and billed to <b>${esc(custName(o))}</b> by itself${o._dl?.has_pcs && nBoxes(boxes) ? "" : `: <b>PHP ${peso(o.total_amount)}</b>, ${esc(boxesText(o.total_boxes))}, ${qtyText(o.total_pcs)} pcs`}${o.payment_terms ? `, ${esc(o.payment_terms)}` : ""}.`
         + (short ? `<br><br><b>Note:</b> ${nBoxes(boxes)} box(es) were scanned, the order has ${qtyText(o.total_boxes)}.` : "") + "<br><br>This cannot be undone.";
       if (!(await E.confirmBox(msg, { title: "Complete Delivery", ok: "Complete Delivery" }))) return;
       e.target.disabled = true;
@@ -1361,7 +1361,7 @@
       // 3.59: no box - the invoice is the ORDER AMOUNT; with boxes (serial no) it charges the boxes delivered
       const amt = inside && !nBoxes(boxes) ? await sb.from("customer_orders").select("total_amount").eq("id", d.id).maybeSingle().then((r) => r.data?.total_amount, () => null) : null;
       const msg = (nBoxes(boxes) ? `<div class="co-ok0">✅ ${esc(boxesText(nBoxes(boxes)))} with serial no: the invoice charges the boxes delivered.</div>`
-        : `<div class="co-warn0">⚠ NO BOX ADDED (0 boxes)<br><small>If you go on, the invoice is the ORDER AMOUNT${amt != null ? `: ₱ ${peso(amt)}` : ""}. Scan the boxes first to charge the delivery list.</small></div>`)
+        : `<div class="co-warn0">⚠ NO BOX ADDED (0 boxes)<br><small>If you go on, the invoice is the ORDER AMOUNT${amt != null ? `: PHP ${peso(amt)}` : ""}. Scan the boxes first to charge the delivery list.</small></div>`)
         + `Complete the delivery of <b>${esc(d.order_no)}</b> for <b>${esc(d.customer)}</b>?`
         + (short ? `<br><br><b>Note:</b> ${nBoxes(boxes)} box(es) were scanned, the order has ${qtyText(d.total_boxes)}.` : "")
         + (submitOnly ? "<br><br>The delivery is SUBMITTED and waits for EMON HASAN's approval." : "<br><br>The order becomes COMPLETED and the invoice is made. This cannot be undone.");

@@ -392,7 +392,7 @@
   // ======================================================================
   // The answers (each reads the server now). An answer: { html, chips: [[label, question]], cust }
   // ======================================================================
-  const money = (v) => `₱ ${peso(v)}`;
+  const money = (v) => `PHP ${peso(v)}`;
   const nameOf = (c) => fullName(c || {}).toUpperCase();
   const custLink = (c) => `<a href="#customer/${esc(c.id)}">${esc(nameOf(c))}</a>${c.account_no ? ` <small class="mono">${esc(c.account_no)}</small>` : ""}`;
   const daysBetween = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 864e5);
@@ -429,7 +429,7 @@
   async function aTopDue() {
     const owing = (await balances()).filter((x) => x.due > 0.004).sort((a, b) => b.due - a.due);
     if (!owing.length) return { html: "No customer owes anything now." };
-    return { html: `The customers who owe the most (${owing.length} owe something):${table(["#", "Customer", "Due ₱"], owing.slice(0, 10).map((x, i) => [String(i + 1), custLink(x.c), peso(x.due)]))}`, chips: [["Total due", "total due"], ["Overdue", "overdue customers"]] };
+    return { html: `The customers who owe the most (${owing.length} owe something):${table(["#", "Customer", "Due PHP"], owing.slice(0, 10).map((x, i) => [String(i + 1), custLink(x.c), peso(x.due)]))}`, chips: [["Total due", "total due"], ["Overdue", "overdue customers"]] };
   }
   async function aOverdue(c) {
     const q = sb.from("invoice_balances").select("id, invoice_no, customer_id, first_name, last_name, account_no, due_date, balance, pay_status").neq("pay_status", "paid").gt("balance", 0).lt("due_date", isoToday());
@@ -437,14 +437,14 @@
     if (c) {
       if (!list.length) return { cust: c, html: `${custLink(c)} has no overdue invoice.` };
       return { cust: c, html: `${custLink(c)} — ${list.length} overdue invoice${list.length === 1 ? "" : "s"}, <b class="eva-amt">${money(list.reduce((s, i) => s + num(i.balance), 0))}</b>:
-        ${table(["Invoice", "Due Date", "Days Late", "Balance ₱"], list.slice(0, 10).map((i) => [`<a href="#invoice/${esc(i.id)}">${esc(i.invoice_no)}</a>`, esc(mdy(i.due_date)), String(daysBetween(i.due_date, isoToday())), peso(i.balance)]))}` };
+        ${table(["Invoice", "Due Date", "Days Late", "Balance PHP"], list.slice(0, 10).map((i) => [`<a href="#invoice/${esc(i.id)}">${esc(i.invoice_no)}</a>`, esc(mdy(i.due_date)), String(daysBetween(i.due_date, isoToday())), peso(i.balance)]))}` };
     }
     if (!list.length) return { html: "No invoice is overdue now. 👍" };
     const g = new Map();
     for (const i of list) { const x = g.get(i.customer_id) || { c: { id: i.customer_id, first_name: i.first_name, last_name: i.last_name, account_no: i.account_no }, amt: 0, n: 0, days: 0 }; x.amt += num(i.balance); x.n++; x.days = Math.max(x.days, daysBetween(i.due_date, isoToday())); g.set(i.customer_id, x); }
     const top = [...g.values()].sort((a, b) => b.amt - a.amt);
     return { html: `Overdue now: <b class="eva-amt">${money(list.reduce((s, i) => s + num(i.balance), 0))}</b> on ${list.length} invoice${list.length === 1 ? "" : "s"} of ${top.length} customer${top.length === 1 ? "" : "s"}.
-      ${table(["Customer", "Invoices", "Oldest Days", "Overdue ₱"], top.slice(0, 10).map((x) => [custLink(x.c), String(x.n), String(x.days), peso(x.amt)]))}` };
+      ${table(["Customer", "Invoices", "Oldest Days", "Overdue PHP"], top.slice(0, 10).map((x) => [custLink(x.c), String(x.n), String(x.days), peso(x.amt)]))}` };
   }
   async function aLastPayment(c) {
     if (c) {
@@ -456,7 +456,7 @@
     }
     const list = await one(sb.from("payments_received").select("id, receipt_no, paid_date, amount, customers(id, first_name,middle_name, last_name, account_no)").order("paid_date", { ascending: false }).order("created_at", { ascending: false }).limit(5));
     if (!list?.length) return { html: "No payment recorded yet." };
-    return { html: `The last payments received:${table(["Date", "Customer", "Receipt", "Amount ₱"], list.map((p) => [esc(mdy(p.paid_date)), p.customers ? custLink(p.customers) : "", `<a href="#payment/${esc(p.id)}">${esc(p.receipt_no || "")}</a>`, peso(p.amount)]))}` };
+    return { html: `The last payments received:${table(["Date", "Customer", "Receipt", "Amount PHP"], list.map((p) => [esc(mdy(p.paid_date)), p.customers ? custLink(p.customers) : "", `<a href="#payment/${esc(p.id)}">${esc(p.receipt_no || "")}</a>`, peso(p.amount)]))}` };
   }
   const monthPeriod = () => periodOf("this month");
   async function sumIn(table_, dateCol, amtCol, p) {
@@ -469,7 +469,7 @@
       const inP = period ? list.filter((p) => p.paid_date >= period.from && p.paid_date <= period.to) : list;
       if (!list.length) return { cust: c, html: `${custLink(c)} has not paid yet (no payment recorded).` };
       return { cust: c, html: `${custLink(c)} paid <b class="eva-amt">${money(inP.reduce((s, p) => s + num(p.amount), 0))}</b> ${period ? `in ${esc(period.label)}` : "in all"} (${inP.length} payment${inP.length === 1 ? "" : "s"}).
-        ${inP.length ? table(["Date", "Receipt", "Amount ₱"], inP.slice(0, 8).map((p) => [esc(mdy(p.paid_date)), `<a href="#payment/${esc(p.id)}">${esc(p.receipt_no || "")}</a>`, peso(p.amount)])) : ""}` };
+        ${inP.length ? table(["Date", "Receipt", "Amount PHP"], inP.slice(0, 8).map((p) => [esc(mdy(p.paid_date)), `<a href="#payment/${esc(p.id)}">${esc(p.receipt_no || "")}</a>`, peso(p.amount)])) : ""}` };
     }
     const p = period || monthPeriod(), r = await sumIn("payments_received", "paid_date", "amount", p);
     const t = p.label === "today" ? null : await sumIn("payments_received", "paid_date", "amount", periodOf("today"));
@@ -496,7 +496,7 @@
     if (c) {
       if (!list.length) return { cust: c, html: `${custLink(c)} has no unpaid invoice.` };
       return { cust: c, html: `${custLink(c)} — ${list.length} unpaid invoice${list.length === 1 ? "" : "s"}, balance <b class="eva-amt">${money(list.reduce((s, i) => s + num(i.balance), 0))}</b>:
-        ${table(["Invoice", "Date", "Due Date", "Balance ₱"], list.slice(0, 10).map((i) => [`<a href="#invoice/${esc(i.id)}">${esc(i.invoice_no)}</a>${isOver(i) ? " ⚠" : ""}`, esc(mdy(i.invoice_date)), esc(mdy(i.due_date) || ""), peso(i.balance)]))}` };
+        ${table(["Invoice", "Date", "Due Date", "Balance PHP"], list.slice(0, 10).map((i) => [`<a href="#invoice/${esc(i.id)}">${esc(i.invoice_no)}</a>${isOver(i) ? " ⚠" : ""}`, esc(mdy(i.invoice_date)), esc(mdy(i.due_date) || ""), peso(i.balance)]))}` };
     }
     return { html: `${list.length} unpaid invoice${list.length === 1 ? "" : "s"} now, balance <b class="eva-amt">${money(list.reduce((s, i) => s + num(i.balance), 0))}</b> (${list.filter(isOver).length} overdue).`, chips: [["Overdue", "overdue customers"], ["Top due", "who has most due"]] };
   }
@@ -518,7 +518,7 @@
     if (!list.length) return { cust: c || undefined, html: c ? `${custLink(c)} has no customer order${period ? ` in ${esc(period.label)}` : ""}.` : period ? `No customer order in ${esc(period.label)}.` : "No customer order is open now (nothing waits for approval or delivery)." };
     const pend = list.filter((o) => o.status === "pending").length, prep = list.filter((o) => o.status === "approved").length;
     return { cust: c || undefined, html: `${c ? `${custLink(c)} — ` : ""}${list.length} order${list.length === 1 ? "" : "s"}${period ? ` in ${esc(period.label)}` : c ? "" : " open"}${pend || prep ? ` (${pend} wait${pend === 1 ? "s" : ""} for your approval, ${prep} prepared to deliver)` : ""}:
-      ${table(["Order", "Customer", "Status", "Boxes", "Amount ₱"], shown.map(row))}` };
+      ${table(["Order", "Customer", "Status", "Boxes", "Amount PHP"], shown.map(row))}` };
   }
   // what EVA's network says about a gate pass for the customer (the same idea as in the Gate Pass window)
   async function aGate(c) {
@@ -611,7 +611,7 @@
     const withSlip = new Set(bal.rows.filter((s) => s.pay_type === "salary" && String(s.period_month).slice(0, 10) === month).map((s) => s.employee_id));
     return { html: `Salary paid ${during(p)}: <b class="eva-amt">${money(sumOf(pays.rows, "amount") + sumOf(made.rows, "net_pay"))}</b> (${plural(pays.rows.length + made.rows.length, "payment")}).
       <br>Unpaid salary (payslips issued, not paid yet): <b class="eva-amt">${money(top.reduce((s, [, v]) => s + v, 0))}</b>${top.length ? ` · ${plural(top.length, "employee")}` : " · nothing unpaid"}
-      ${top.length ? table(["Employee", "Unpaid ₱"], top.slice(0, 10).map(([id, v]) => [byId.get(id) ? empLink(byId.get(id)) : "", peso(v)])) : ""}
+      ${top.length ? table(["Employee", "Unpaid PHP"], top.slice(0, 10).map(([id, v]) => [byId.get(id) ? empLink(byId.get(id)) : "", peso(v)])) : ""}
       ${staff.length ? `<br>Salary payslips of ${esc(E.monthText(month))}: <b>${staff.filter((e) => withSlip.has(e.id)).length} of ${staff.length}</b> employees · monthly salaries ${money(sumOf(staff, "monthly_salary"))}` : ""}`,
       chips: [["All employees", "how many employees"], ["Salary last month", "salary paid last month"]] };
   }
@@ -625,7 +625,7 @@
     const parts = [[by("active"), "active"], [by("waiting"), "waiting to sign up"], [by("suspended"), "suspended"], [by("inactive"), "inactive"], [by("terminated"), "terminated"]].filter(([n]) => n);
     return { html: `<b>${list.length}</b> employee${list.length === 1 ? "" : "s"}: ${parts.map(([n, l]) => `${n} ${l}`).join(", ")}${pend ? ` · <b>${pend} waiting for your approval</b>` : ""}.
       <br>Monthly salaries of the working employees: ${money(sumOf(work, "monthly_salary"))}
-      ${work.length ? table(["Employee", "Position", "Salary ₱"], work.slice(0, 12).map((e) => [empLink(e), esc(e.position || ""), peso(e.monthly_salary)])) : ""}`,
+      ${work.length ? table(["Employee", "Position", "Salary PHP"], work.slice(0, 12).map((e) => [empLink(e), esc(e.position || ""), peso(e.monthly_salary)])) : ""}`,
       chips: [["Payroll", "payroll"], ["Unpaid salary", "unpaid salary"]] };
   }
   // a billing company (or one of its bank accounts): paid in all and in the time asked, its accounts, e-bills, last vouchers
@@ -713,7 +713,7 @@
     if (!list.length) return { html: "No project yet." };
     const open = list.filter((p) => ["pending", "approved"].includes(p.status));
     return { html: `${plural(list.length, "project")} (${open.length} open): budget ${money(sumOf(list, "total_cost"))} · paid ${money(sumOf(list, "total_paid"))} · remaining on the open ones <b class="eva-amt">${money(sumOf(open, "remaining"))}</b>
-      ${table(["Project", "Title", "Status", "Remaining ₱"], (open.length ? open : list).slice(0, 10).map((p) => [prjLink(p), esc(p.title), esc(PRJ_ST[p.status] || p.status), peso(p.remaining)]))}` };
+      ${table(["Project", "Title", "Status", "Remaining PHP"], (open.length ? open : list).slice(0, 10).map((p) => [prjLink(p), esc(p.title), esc(PRJ_ST[p.status] || p.status), peso(p.remaining)]))}` };
   }
   async function aMemos(period, c = null) {
     if (!E.hasModule("creditmemos")) return noAccess("Credit Memo");
@@ -722,7 +722,7 @@
     const by = (s) => list.filter((m) => m.status === s), pend = by("pending"), inP = period ? list.filter((m) => inPeriod(m.memo_date, period)) : null;
     return { cust: c || undefined, html: `${c ? `${custLink(c)} — ` : ""}${plural(list.length, "credit memo")}: <b>${pend.length} waiting for approval</b>${pend.length ? ` (${money(sumOf(pend, "request_amount"))})` : ""} · ${by("approved").length} approved · ${by("paid").length} settled · ${by("rejected").length} not approved
       ${inP ? `<br>In ${esc(period.label)}: ${plural(inP.length, "credit memo")} · ${money(sumOf(inP, "request_amount"))}` : ""}
-      ${table([pend.length ? "Waiting" : "Latest", "Customer", "Status", "Amount ₱"], (pend.length ? pend : list).slice(0, 8).map((m) => [`<a href="#creditmemo/${esc(m.id)}">${esc(m.memo_no)}</a>`, m.customers ? custLink(m.customers) : "", esc(MEMO_ST[m.status] || m.status), peso(m.request_amount)]))}` };
+      ${table([pend.length ? "Waiting" : "Latest", "Customer", "Status", "Amount PHP"], (pend.length ? pend : list).slice(0, 8).map((m) => [`<a href="#creditmemo/${esc(m.id)}">${esc(m.memo_no)}</a>`, m.customers ? custLink(m.customers) : "", esc(MEMO_ST[m.status] || m.status), peso(m.request_amount)]))}` };
   }
   // what waits for the Director (the same list as the dashboard's Waiting for you)
   async function aTodo() {
@@ -883,7 +883,7 @@
   }
   const STOCK_STOP = new Set(["how", "what", "which", "the", "of", "in", "for", "this", "brand", "product", "by", "have", "has", "are", "there", "show", "much", "pcs", "piece", "pieces", "now"]);
   // 3.99.58: prices: the average price per pc (by pcs) of a list of boxes, and the SUGGESTED price of a box (the boxes of
-  // the same product + brand with a price, else of the same product); the cost of one box (EVA Records, ₱3,200)
+  // the same product + brand with a price, else of the same product); the cost of one box (EVA Records, PHP 3,200)
   const avgPrice = (list) => { const l = list.filter((x) => num(x.price) > 0), q = l.reduce((a, x) => a + (num(x.qty) || 1), 0); return q ? l.reduce((a, x) => a + num(x.price) * (num(x.qty) || 1), 0) / q : 0; };
   function suggestFor(b, stock) {
     const pr = String(b.product || "").toUpperCase(), br = String(b.brand || "").toUpperCase();
@@ -901,14 +901,14 @@
     const o = (on || []).map((x) => x.customer_orders).find((x) => x && x.status !== "cancelled");
     if (!b && !o) return { html: `Box <b class="mono">${esc(serial)}</b> is not in the box database. If it is in your Google Sheet, press <b>Read Sheet</b> on the <a href="#evadata">EVA Records</a> page.` };
     const st = boxState(o, b, sale, arr);
-    const soldTxt = sale ? ` · invoice <a href="#invoice/${esc(sale.invoice_id)}">${esc(sale.invoice_no || "")}</a> · ${qtyText(sale.pcs)} pcs × ₱ ${peso(sale.price)} = <b>₱ ${peso(sale.total)}</b>` : "";
+    const soldTxt = sale ? ` · invoice <a href="#invoice/${esc(sale.invoice_id)}">${esc(sale.invoice_no || "")}</a> · ${qtyText(sale.pcs)} pcs × PHP ${peso(sale.price)} = <b>PHP ${peso(sale.total)}</b>` : "";
     // 3.99.58: the price of the box: its price x pcs = total, else the suggested price (3.99.62: a guide only, no amount)
     let priceTxt = "";
     if (b && !sale) {
-      if (num(b.price) > 0) priceTxt = `<br>Price: <b>₱ ${peso(b.price)}</b> × ${qtyText(b.qty)} pcs = <b class="eva-amt">₱ ${peso(num(b.price) * num(b.qty))}</b>`;
+      if (num(b.price) > 0) priceTxt = `<br>Price: <b>PHP ${peso(b.price)}</b> × ${qtyText(b.qty)} pcs = <b class="eva-amt">PHP ${peso(num(b.price) * num(b.qty))}</b>`;
       else {
         const sg = suggestFor(b, (await boxData()).stock);
-        priceTxt = sg.price ? `<br>No price in the sheet yet. <b>Suggested price: ₱ ${peso(sg.price)}</b> (the average of ${qtyText(sg.n)} box${sg.n === 1 ? "" : "es"} of ${esc(sg.label)}): a guide only, no amount is counted from it.`
+        priceTxt = sg.price ? `<br>No price in the sheet yet. <b>Suggested price: PHP ${peso(sg.price)}</b> (the average of ${qtyText(sg.n)} box${sg.n === 1 ? "" : "es"} of ${esc(sg.label)}): a guide only, no amount is counted from it.`
           : "<br>No price in the sheet yet, and no box of the same product has a price to suggest one.";
       }
     }
@@ -958,8 +958,8 @@
       if (!sg && noPrice.length) { const x = suggestFor(noPrice[0], d.stock); sg = x.price; }
       const wantPrice = PRICE_WORDS.test(q.text || "") || q.rest.some((w) => PRICE_WORDS.test(w));
       if (priced.length || wantPrice) {
-        html += `<br><b>Prices of ${esc(label)}:</b> ${priced.length ? `average price <b>₱ ${peso(avg)}</b> (${qtyText(priced.length)} box${priced.length === 1 ? "" : "es"} with a price) · total ${qtyText(priced.reduce((t, b) => t + num(b.qty), 0))} pcs × price = <b class="eva-amt">₱ ${peso(total)}</b>` : "no box has a price in the sheet yet"}
-          · total cost ₱ ${peso(cost)} × ${qtyText(pick.length)} boxes = <b>₱ ${peso(cost * pick.length)}</b>${noPrice.length && sg ? ` · <b>suggested price ₱ ${peso(sg)}</b> for the ${qtyText(noPrice.length)} box${noPrice.length === 1 ? "" : "es"} without a price (a guide only, not counted)` : ""}`;
+        html += `<br><b>Prices of ${esc(label)}:</b> ${priced.length ? `average price <b>PHP ${peso(avg)}</b> (${qtyText(priced.length)} box${priced.length === 1 ? "" : "es"} with a price) · total ${qtyText(priced.reduce((t, b) => t + num(b.qty), 0))} pcs × price = <b class="eva-amt">PHP ${peso(total)}</b>` : "no box has a price in the sheet yet"}
+          · total cost PHP ${peso(cost)} × ${qtyText(pick.length)} boxes = <b>PHP ${peso(cost * pick.length)}</b>${noPrice.length && sg ? ` · <b>suggested price PHP ${peso(sg)}</b> for the ${qtyText(noPrice.length)} box${noPrice.length === 1 ? "" : "es"} without a price (a guide only, not counted)` : ""}`;
       }
     }
     // 3.60: the e-bill of the batch
@@ -1407,7 +1407,7 @@
       if (!(v > 0)) return toast("Write the cost of one box.", true);
       const { error } = await sb.from("ai_settings").upsert({ key: "box_cost", value: { amount: v }, updated_by_name: S.profile?.full_name || null, updated_at: new Date().toISOString() });
       if (error) return fail(error, "Could not save the cost");
-      toast(`Cost per box saved: ₱ ${peso(v)}`);
+      toast(`Cost per box saved: PHP ${peso(v)}`);
     };
     $("#bsRead").onclick = async (e) => {
       const urls = sheetLinks($("#bsUrl").value), tab = $("#bsTab").value.trim();

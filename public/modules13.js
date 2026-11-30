@@ -444,8 +444,8 @@
       <table class="grid cust-tbl"><tbody>
         <tr><th>Account No</th><td>${esc(d.account_no || "")}</td></tr><tr><th>Account Status</th><td>${E.pill(d.status)}</td></tr>
         <tr><th>Customer Since</th><td>${esc(E.mdy(d.opened) || "")}</td></tr>
-        ${d.credit_limit != null ? `<tr><th>Credit Limit</th><td>₱ ${peso(d.credit_limit)}</td></tr>` : ""}
-        ${d.balance_due != null ? `<tr><th>Balance Due</th><td><b>₱ ${peso(d.balance_due)}</b></td></tr>` : ""}</tbody></table>
+        ${d.credit_limit != null ? `<tr><th>Credit Limit</th><td>PHP ${peso(d.credit_limit)}</td></tr>` : ""}
+        ${d.balance_due != null ? `<tr><th>Balance Due</th><td><b>PHP ${peso(d.balance_due)}</b></td></tr>` : ""}</tbody></table>
       <div id="chHist" class="cust-hist">${busy()}</div>
       <p class="hint small">If anything here is wrong, contact the office of ${esc(co())} immediately: ${esc(addr())} · ${esc(C.company.email)}.</p>
       <div class="btnrow"><button type="button" class="btn primary" id="chOut">Sign Out</button></div></div>`);
