@@ -2951,8 +2951,36 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <small>PNG · transparent</small></div></div>
       <div class="window bk-win"><div class="wtitle">Data Backup</div><div class="wbody">
         <p class="muted" style="margin-top:0">All records · one Excel file</p>
-        <button type="button" class="btn primary" id="bkGo">${ic("download")} Download Backup (Excel)</button><div id="bkMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
+        <button type="button" class="btn primary" id="bkGo">${ic("download")} Download Backup (Excel)</button><div id="bkMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>
+      <div class="window"><div class="wtitle">Clean Unused Files</div><div class="wbody">
+        <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
+        <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
+    // 3.99.488: the replaced signatures and photos no record uses (SQL 202): listed, then deleted after the Director confirms
+    $("#cuGo").onclick = async (e) => {
+      const btn = e.currentTarget, msg = $("#cuMsg");
+      btn.disabled = true; msg.textContent = "Checking…";
+      const { data, error } = await sb.rpc("unused_files");
+      btn.disabled = false;
+      if (error) { msg.textContent = ""; return fail(error, "Could not check (database update 202 needed)"); }
+      const list = data || [], size = list.reduce((t, f) => t + Number(f.size || 0), 0);
+      const mb = (size / 1048576).toFixed(1) + " MB";
+      if (!list.length) { msg.textContent = "Nothing to clean."; return; }
+      msg.textContent = `${list.length} file(s) · ${mb}`;
+      if (!(await E.confirmBox(`<b>Delete ${list.length} unused file(s) (${mb})?</b><br><br>Old signatures and photos that were replaced by a newer one. No record uses them. This cannot be undone.`, { title: "Clean Unused Files", ok: "Delete", danger: true }))) return;
+      btn.disabled = true; msg.textContent = "Deleting…";
+      let done = 0;
+      for (const bucket of [...new Set(list.map((f) => f.bucket))]) {
+        const names = list.filter((f) => f.bucket === bucket).map((f) => f.name);
+        for (let i = 0; i < names.length; i += 50) {
+          const { data: gone, error: e2 } = await sb.storage.from(bucket).remove(names.slice(i, i + 50));
+          if (e2) { btn.disabled = false; msg.textContent = `${done} deleted`; return fail(e2, "Could not delete all files"); }
+          done += (gone || []).length;
+        }
+      }
+      btn.disabled = false; msg.textContent = `${done} file(s) deleted · ${mb} free.`;
+      toast(`${done} unused file(s) deleted.`);
+    };
     $("#lgFile").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       const path = `Logo_${Date.now()}.${extOf(f)}`;
