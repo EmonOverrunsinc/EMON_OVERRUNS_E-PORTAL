@@ -1029,9 +1029,14 @@
 
   // 3.80 Customer Details: the approved account's record, made by the E-Portal; no signatures (they are on the application form)
   async function detailsPage(c, att, reqs) {
-    const ev = await sb.from("customer_events").select("action, actor_name, created_at").eq("customer_id", c.id).in("action", ["verify", "approve"]).order("created_at", { ascending: false });
-    const last = (a) => (ev.data || []).find((x) => x.action === a);
-    const ver = last("verify"), apr = last("approve");
+    // 3.99.453: more of the account on the paper: the money summary, the invoices, overdue and the last payment
+    const [ev, balR, invR, payR] = await Promise.all([
+      sb.from("customer_events").select("action, actor_name, created_at").eq("customer_id", c.id).in("action", ["approve"]).order("created_at", { ascending: false }),
+      sb.from("customer_balances").select("*").eq("customer_id", c.id).maybeSingle().then((r) => r, () => ({ data: null })),
+      sb.from("invoice_balances").select("id, balance, due_date").eq("customer_id", c.id).then((r) => r, () => ({ data: [] })),
+      sb.from("payments_received").select("amount, paid_date").eq("customer_id", c.id).order("paid_date", { ascending: false }).limit(1).then((r) => r, () => ({ data: [] }))]);
+    const apr = (ev.data || []).find((x) => x.action === "approve"), b = balR.data, invs = invR.data || [], lastPay = (payR.data || [])[0];
+    const over = invs.filter((r) => num(r.balance) > 0 && r.due_date && r.due_date < isoToday()), overAmt = over.reduce((t, r) => t + num(r.balance), 0);
     const paper = att.filter((a) => a.kind === "signed_form" || a.kind === "application").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     const no = c.account_no || c.application_no;
     return `${printHead("CUSTOMER DETAILS", `<img src="${E.pdf417DataUrl(no)}" alt="Account number barcode" class="ph-bar"><div class="mono">${esc(no)}</div>`)}
@@ -1041,12 +1046,15 @@
         <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
           ${cell("Last Name", c.last_name)}${cell("Phone Number", c.phone)}
           ${cell("Email Address", c.email, c.middle_name ? "span2" : "")}
-          ${c.business_name ? cell("Business Name", c.business_name, "span2") : ""}
+          ${c.business_name ? cell("Business Name", c.business_name, c.business_start_date ? "" : "span2") : ""}${c.business_name && c.business_start_date ? cell("Business Start Date", mdy(c.business_start_date)) : ""}
+          ${c.facebook_name ? cell("Facebook Name", c.facebook_name, "span2") : ""}
           ${cell("Delivery Address", c.address, "span2")}</div></div>`)}
       ${box("Account", `<div class="pgrid2">${cell("Status", String(c.status).toUpperCase())}${cell("Issued By", c.issued_by_name)}
         ${cell("Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : "")}${cell("Opening Balance (PHP)", peso(c.opening_balance))}</div>`)}
-      ${box("Approval Record", `<div class="pgrid2">${cell("Verified By", ver?.actor_name || (!ver ? "Approved directly by EMON HASAN" : ""))}${cell("Date of Verification", ver ? mdy(ver.created_at) : "")}
-        ${cell("Approved By", apr?.actor_name || "")}${cell("Approval Date", mdy(apr?.created_at || c.reviewed_at))}
+      ${box("Account Summary", `<div class="pgrid2 pgrid3">${cell("Total Invoiced (PHP)", peso(b?.total_invoiced))}${cell("Total Paid (PHP)", peso(b?.total_paid))}${cell("Credits / Discounts (PHP)", peso(b?.total_credits))}
+        ${cell("Balance Due (PHP)", peso(b?.balance_due))}${cell("Invoices", `${invs.length} · ${invs.filter((r) => num(r.balance) > 0).length} unpaid`)}${cell("Overdue (PHP)", over.length ? `${peso(overAmt)} · ${over.length} invoice${over.length === 1 ? "" : "s"}` : "None")}
+        ${cell("Last Payment", lastPay ? `${mdy(lastPay.paid_date)} · PHP ${peso(lastPay.amount)}` : "None yet", "span3")}</div>`)}
+      ${box("Approval Record", `<div class="pgrid2">${cell("Approved By", apr?.actor_name || "")}${cell("Approval Date", mdy(apr?.created_at || c.reviewed_at))}
         ${cell("E-Portal Record Date", mdy(c.created_at))}${cell("Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file")}</div>`)}
       ${box("Requirements Submitted", `<div class="pv preq">${reqs.length ? reqs.map((r) => `<div><span class="ok-mark">✔</span> ${esc(r.file_name)}</div>`).join("") : "None uploaded"}</div>`)}
       <div class="ja-appr">( APPROVED )${apr?.actor_name ? ` by ${esc(apr.actor_name)}` : ""} · ${esc(E.dateTime(apr?.created_at || c.reviewed_at))}</div>
