@@ -6643,3 +6643,8 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 #ovRows .grid tbody tr { cursor: pointer; }
 #ovRows .btn.icon-only { min-width: 36px; padding: 0 9px; }
 .ov-new { flex-wrap: wrap; }
+/* 3.99.462: the notice: the signature over the stamp, not on it; the follow-up message box */
+.page .rem-sign { display: grid; justify-items: center; gap: 0; }
+.page .rem-sign .rem-sig { position: static !important; transform: none !important; height: 12mm; max-width: 50mm; object-fit: contain; margin-bottom: -2mm; }
+.page .rem-sign .rem-st { min-height: 0 !important; }
+.fu-msg { width: 100%; font: 14px/1.5 inherit; }
