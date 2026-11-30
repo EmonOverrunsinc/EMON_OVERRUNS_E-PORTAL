@@ -174,7 +174,7 @@
         .gte("paid_date", String(outlet.created_at).slice(0, 10)).order("paid_date").order("id")) : { data: [] }
     ]);
     if (results.some((result) => result.error)) return null;
-    return [...new Set(results.flatMap(({ data }) => data.map((row) => (row.sale_date || row.exp_date || row.paid_date).slice(0, 7))))].sort().reverse();
+    return [...new Set(results.flatMap(({ data }) => (data || []).map((row) => String(row.sale_date || row.exp_date || row.paid_date || "").slice(0, 7)).filter(Boolean)))].sort().reverse();
   }
 
   // ---------- the Dashboard box: all the shops ----------

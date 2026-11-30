@@ -6596,3 +6596,16 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 :where(*):not(.spin, .dl-bar i, .dl-ring, .eva-dots i, .scan-frame i, .scan-prog .ring > svg), *::before, *::after { animation: none !important; }
 #main .loading.sk, .loading.sk { opacity: 1 !important; }
 #main .todo { border-left: 1px solid #e3e9f4 !important; border-right: 1px solid #e3e9f4; border-bottom: 1px solid #e3e9f4; }
+/* 3.99.485: the same clean look on the Stores pages and every other kind of number card: no coloured top edge, no line
+   under the number */
+.os-kpi, .ol-kpi, .mv-tile, .reg-card, .ol-card { border-top: 1px solid #e3e9f4 !important; }
+.os-kpi > span, .ol-kpi > span, .ol-kpi small + b + span { display: none !important; }
+.os-kpi.bal, .ol-kpi.bal { background: #f5f8ff; }
+/* 3.99.485: the last coloured edges: gold bars and thick coloured edges on cards, banners, review boxes, record tiles,
+   coverage, QC, devices, corrections; the status still shows by its word / colour inside (no thick edge) */
+.ins-mini, .ins-head, .ins-amt, .qcl-hero, .og-now, .cr-card, .dv-card, #main .rec-tile, #main .due-card, #main .banner, fieldset > legend { border-left-width: 1px !important; border-top-width: 1px !important; border-bottom-width: 1px !important; }
+.ins-mini, .ins-head, .ins-amt, .qcl-hero, .og-now, .cr-card, .dv-card, #main .rec-tile, #main .due-card, #main .banner { border-color: #e3e9f4 !important; }
+fieldset > legend { border-color: transparent !important; }
+.qcl-hero, .ins-head { border-bottom-color: transparent !important; }
+.cdl-avg { border-top-color: #9aa9c7 !important; }
+.os-hero, #main .os-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
