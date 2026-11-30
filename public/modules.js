@@ -1644,8 +1644,8 @@
   ];
   // 2.4.3: the tabs are All, Unpaid, Partial Payment and Paid. What is paid comes from the database (invoice_balances): everything paid to the customer's account pays the oldest
   // invoices first (payments are never for one invoice).
-  const INV_TABS = [["", "All"], ["unpaid", "Unpaid"], ["partial", "Partial"], ["overdue", "Overdue"], ["paid", "Paid"]];
-  const invPick = (all, f) => (f === "overdue" ? all.filter(isOverdue) : f ? all.filter((r) => r.pay_status === f) : all);
+  const INV_TABS = [["", "All"], ["unpaid", "Unpaid"], ["partial", "Partial"], ["overdue", "Overdue"], ["paid", "Paid"], ["follow", "Follow-up"]];
+  const invPick = (all, f) => (f === "overdue" || f === "follow" ? all.filter(isOverdue) : f ? all.filter((r) => r.pay_status === f) : all);
   V.invoices = async () => {
     E.shell("invoices", "Invoices", `
       <div class="tabs" id="ivTabs">${INV_TABS.map(([f, l], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${f}">${l} <span data-n="${f}"></span></button>`).join("")}</div>
@@ -1660,6 +1660,7 @@
     if (S.hideMoney) $("#ivRes").insertAdjacentHTML("beforebegin", `<div class="banner info">${ic("shield")} Your invoices only</div>`);
     $$("#ivTabs [data-n]").forEach((x) => (x.textContent = `(${invPick(all, x.dataset.n).length})`));
     const run = (f) => {
+      if (f === "follow") return followUp(invPick(all, "overdue")); // 3.99.443
       const rows = invPick(all, f);
       const sum = (k) => peso(rows.reduce((s, r) => s + num(r[k]), 0));
       $("#ivRes").innerHTML = E.grid({ cols: INV_COLS, rows, onRow: true, foot: { total_amount: sum("total_amount"), amount_returned: sum("amount_returned"), amount_paid: sum("amount_paid"), balance: sum("balance") }, empty: "No invoices here." });
@@ -1670,6 +1671,58 @@
     run("");
   };
 
+  // 3.99.443: OVERDUE FOLLOW-UP: one row per customer with overdue invoices: how much, how late, the last payment, a tap
+  // to call, and a printable payment reminder
+  async function followUp(over) {
+    const box = $("#ivRes"); if (!box) return;
+    if (!over.length) { box.innerHTML = `<div class="empty">No overdue invoices. ${ic("check")}</div>`; E.setRecords("Follow-up: 0"); return; }
+    box.innerHTML = busy();
+    const ids = [...new Set(over.map((r) => r.customer_id))];
+    const [cs, ps] = await Promise.all([
+      sb.from("customers").select("id, phone, email, address").in("id", ids).then((r) => r.data || [], () => []),
+      sb.from("payments_received").select("customer_id, paid_date, amount").in("customer_id", ids).order("paid_date", { ascending: false }).then((r) => r.data || [], () => [])]);
+    if (!$("#ivRes")) return;
+    const groups = ids.map((id) => {
+      const inv = over.filter((r) => r.customer_id === id).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+      return { id, inv, c: cs.find((x) => x.id === id) || {}, last: ps.find((p) => p.customer_id === id), total: inv.reduce((s, r) => s + num(r.balance), 0), days: Math.max(...inv.map(daysOver)) };
+    }).sort((a, b) => b.total - a.total);
+    const total = groups.reduce((s, g) => s + g.total, 0), late60 = groups.filter((g) => g.days > 60);
+    const band = (d) => (d > 60 ? "bad" : d > 30 ? "warn" : "ok");
+    const rowHtml = (g) => { const r0 = g.inv[0];
+      return `<div class="fu-row fu-${band(g.days)}" data-fu="${esc(g.id)}">
+        <div class="fu-who"><a href="#customer/${esc(g.id)}"><b>${esc(E.shortName(r0))}</b></a><small class="mono">${esc(r0.account_no || "")}</small></div>
+        <div class="fu-amt"><b>₱ ${peso(g.total)}</b><small>${g.inv.length} invoice${g.inv.length === 1 ? "" : "s"}</small></div>
+        <div class="fu-days"><b>${g.days}</b><small>days late</small></div>
+        <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · ₱ ${peso(g.last.amount)}` : "None"}</b></div>
+        <div class="fu-act">${g.c.phone ? `<a class="btn small" href="tel:${esc(String(g.c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}<button type="button" class="btn small primary" data-rem="${esc(g.id)}">${ic("print")} Reminder</button></div></div>`; };
+    const filt = (k) => groups.filter((g) => (k === "60" ? g.days > 60 : k === "30" ? g.days > 30 && g.days <= 60 : k === "1" ? g.days <= 30 : true));
+    box.innerHTML = `<div class="tiles fu-tiles"><div class="tile"><div class="k">Overdue</div><div class="v">₱ ${peso(total)}</div><div class="s">${over.length} invoice${over.length === 1 ? "" : "s"}</div></div>
+        <div class="tile"><div class="k">Customers</div><div class="v">${groups.length}</div><div class="s">To follow up</div></div>
+        <div class="tile ${late60.length ? "bad" : "ok"}"><div class="k">Over 60 Days</div><div class="v">${late60.length}</div><div class="s">₱ ${peso(late60.reduce((s, g) => s + g.total, 0))}</div></div></div>
+      <div class="seg fu-seg" id="fuF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="1">1–30 days</button><button type="button" data-k="30">31–60 days</button><button type="button" data-k="60">60+ days</button></div>
+      <div class="fu-list" id="fuList"></div>`;
+    const paint = (k) => { $("#fuList").innerHTML = filt(k).map(rowHtml).join("") || `<div class="empty">None in this group.</div>`;
+      $$("[data-rem]", box).forEach((b) => (b.onclick = () => reminder(groups.find((g) => g.id === b.dataset.rem)))); };
+    $$("#fuF button").forEach((b) => (b.onclick = () => { $$("#fuF button").forEach((x) => x.classList.toggle("on", x === b)); paint(b.dataset.k); }));
+    paint("");
+    E.setRecords(`Follow-up: ${groups.length} customer(s) · ₱ ${peso(total)}`);
+  }
+  // the PAYMENT REMINDER paper for one customer: the overdue invoices, the total, a short polite note
+  async function reminder(g) {
+    if (!g) return;
+    await E.loadSignatures().catch(() => {});
+    const r0 = g.inv[0], no = `REM-${String(r0.account_no || "").replace(/\W/g, "")}-${isoToday().replace(/-/g, "")}`;
+    const page = `${printHead("PAYMENT REMINDER", `<div class="soa-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>${esc(no)}</small></div>`)}
+      <div class="rem-to"><small>TO</small><b>${esc(fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase())}</b>${r0.business_name ? `<span>${esc(String(r0.business_name).toUpperCase())}</span>` : ""}<span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}</span></div>
+      <p class="rem-p">Dear Customer,</p>
+      <p class="rem-p">Our records show that the invoices below are past their due date. The total amount due is <b>PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this reminder.</p>
+      <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
+        <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td colspan="4">TOTAL AMOUNT DUE</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
+      <p class="rem-p">Thank you for your business.</p>
+      ${sigs("Prepared by", "Approved by")}`;
+    E.openPreview(`Payment Reminder ${r0.account_no || ""}`, [page], { customerId: g.id });
+  }
   V.newinvoice = async (custId) => {
     if (!E.canWrite("invoices")) { toast("Only EMON HASAN and employees with Invoice access can record invoices.", true); location.hash = "invoices"; return; }
     E.shell("newinvoice", "New Invoice", `

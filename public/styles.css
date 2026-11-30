@@ -6477,3 +6477,19 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .sales-entry-form .os-more summary { cursor: pointer; color: #134299; font-weight: 700; font-size: 13.5px; }
 .sales-entry-form .os-more > div { margin-top: 10px; }
 @media (max-width: 700px) { .sales-entry-form .os-amt { font-size: 22px; } }
+/* 3.99.443: OVERDUE FOLLOW-UP (Invoices › Follow-up) and the Payment Reminder paper */
+.fu-tiles { margin-bottom: 14px; }
+.fu-seg { margin-bottom: 12px; }
+.fu-list { display: grid; gap: 10px; }
+.fu-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) 1fr .6fr 1.2fr auto; align-items: center; gap: 10px 16px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 12px; }
+.fu-row.fu-warn { border-left-color: #f2b705; } .fu-row.fu-bad { border-left-color: #d23b3b; }
+.fu-row small { display: block; font-size: 11.5px; color: #7183a6; } .fu-row b { color: #0f2a66; }
+.fu-who a { text-decoration: none; } .fu-amt b { font-size: 16px; }
+.fu-days b { font-size: 18px; } .fu-bad .fu-days b { color: #d23b3b; } .fu-warn .fu-days b { color: #a07a00; }
+.fu-act { display: flex; gap: 6px; justify-content: flex-end; }
+@media (max-width: 760px) { .fu-row { grid-template-columns: 1fr auto; } .fu-last { grid-column: 1 / -1; } .fu-act { grid-column: 1 / -1; justify-content: flex-start; } }
+.page .rem-to { display: grid; gap: 2px; margin: 4mm 0; padding: 3mm 4mm; border: .3mm solid #b9c7e2; border-left: 1.2mm solid #134299; border-radius: 1.5mm; }
+.page .rem-to small { font-size: 7pt; color: #5b6b8c; letter-spacing: .1em; } .page .rem-to b { font-size: 11pt; color: #0f2a66; } .page .rem-to span { font-size: 8.5pt; }
+.page .rem-p { font-size: 9.5pt; line-height: 1.55; margin: 2.5mm 0; }
+.page .rem-t { margin: 4mm 0; } .page .rem-t tfoot td { font-weight: 800; border-top: .5mm solid #134299; }
+#main .fu-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } @media (max-width: 700px) { #main .fu-tiles .tile .v { font-size: 17px; } #main .fu-tiles .tile { padding: 12px; } }
