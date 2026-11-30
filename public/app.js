@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.465"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.466"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.465"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.466"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3561,6 +3561,24 @@
     if (document.readyState === "complete") resolve();
     else document.addEventListener("DOMContentLoaded", resolve, { once: true });
   });
+  // 3.99.466: E-SIGNATURE (SQL 193): a record page shows who signed it and whether it is still exactly as signed;
+  // an employee without an active E-Signature sees VIEW ONLY
+  const ESIGN_T = { customer: "customers", invoice: "customer_invoices", payment: "payments_received", creditmemo: "credit_memos", custorder: "customer_orders",
+    collection: "collection_vouchers", employee: "employees", payslip: "payslips", stockbill: "stock_bills", voucher: "pay_vouchers", project: "projects", po: "purchase_orders" };
+  let esignMe = null;
+  async function esignAfterPage(h) {
+    const [key, id] = h.slice(1).split("/");
+    if (S.profile && S.profile.role !== "admin" && isStaff()) {
+      if (esignMe === null) esignMe = await Promise.resolve(sb.rpc("esign_ok")).then((r) => (r.error ? true : !!r.data), () => true);
+      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Your E-Signature is not active. Activate your ID card at the office.</span></div>`);
+    }
+    const t = ESIGN_T[key]; if (!t || !id || !isStaff()) return;
+    const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
+    if (error || !data?.signed || (location.hash || "") !== h || $("#esSig")) return;
+    const ok = data.state === "VALID";
+    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${data.count} signature(s)`)}">${ic(ok ? "check" : "x")}<b>E-SIGNED</b><span>${esc(String(data.by || "").toUpperCase())} · ${esc(data.serial || "")} · ${esc(mdy(String(data.at).slice(0, 10)))}</span><em>${ok ? "VALID" : data.state === "CHANGED" ? "CHANGED AFTER SIGNING" : "INVALID"}</em></div>`;
+    const hero = $("#main .cust-hero, #main .os-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
+  }
   async function route() {
     await modulesReady;
     const navigation = ++navs;
@@ -3571,6 +3589,7 @@
     navDir = back ? "back" : "fwd";
     await routePage();
     if (navigation !== navs || (location.hash || "#dashboard") !== h) return;
+    esignAfterPage(h);
     const again = shownHash === h;
     shownHash = h;
     if (back && !again) restorePage(h);

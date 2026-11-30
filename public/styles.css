@@ -6653,3 +6653,9 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .cvr-main:has(.cvr-pay) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .cvr-pay img { image-rendering: auto; }
 .cvr-pay small { color: #c8102e; font-weight: 800; }
+/* 3.99.466: E-SIGNATURE chip on record pages and the VIEW ONLY notice */
+.es-chip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; background: #e9f6ef; color: #17794a; border: 1px solid #bfe3cd; }
+.es-chip svg { width: 15px; height: 15px; } .es-chip b { letter-spacing: .08em; } .es-chip span { color: #1d4fb0; font-weight: 700; } .es-chip em { font-style: normal; font-weight: 900; margin-left: auto; letter-spacing: .06em; }
+.es-chip.warn { background: #fdecea; color: #c8102e; border-color: #f3c1bd; }
+.es-view { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #fff6dc; border: 1px solid #e2b33c; color: #7a5600; font-size: 13px; }
+.es-view svg { width: 16px; height: 16px; } .es-view b { letter-spacing: .1em; }
