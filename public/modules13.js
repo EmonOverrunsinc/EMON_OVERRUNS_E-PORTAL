@@ -487,7 +487,7 @@
   const sendLoc = (l) => Promise.resolve(sb.rpc("record_location", { p_lat: l.lat ?? null, p_lng: l.lng ?? null, p_accuracy: l.accuracy_m ?? null,
     p_status: l.status === "allowed" ? "allowed" : "off", p_device: device().split(" · ").slice(0, 3).join(" · ") })).then(() => {}, () => {});
   async function locationGate() {
-    if (!S.session || !["staff", "coadmin"].includes(S.profile?.role) || locOn || $(".loc-ov")) return;
+    if (!S.session || !S.profile?.role || S.profile.role === "admin" || locOn || $(".loc-ov")) return; // 3.99.494: every employee login (staff, co-admin, view only)
     const l = await getLocation(); sendLoc(l);
     if (!locTimer) locTimer = setInterval(async () => { if (document.visibilityState !== "visible" || !S.session) return; const x = await getLocation(); sendLoc(x); if (x.status !== "allowed") locWin(); }, 5 * 60 * 1000);
     if (l.status === "allowed") { locOn = true; return; }

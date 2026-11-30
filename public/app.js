@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.493"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.494"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.493"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.494"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1623,7 +1623,7 @@
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
     // 3.99.57: EVA AI opens only as the chat panel (the EVA button at the top), not from the menu
-    ["legal", "Legal Terms", () => true, "doc"], // 3.69: the terms every login accepts; EMON HASAN sees every acceptance
+    ["legal", "Legal Terms", () => !isAdmin(), "doc"], // 3.69: the terms every login accepts; EMON HASAN: in Settings (3.99.494)
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   // 3.99.156: the pages inside REGIONAL OFFICE (Purchase Order only for EMON OVERRUNS staff, as before)
@@ -3619,6 +3619,53 @@
     shownHash = h;
     if (back && !again) restorePage(h);
   }
+  // 3.99.494: THE VAULT: Settings and the sensitive tools open only with the Director's 6-digit PIN (checked on the server,
+  // SQL 204). The first time the PIN is created; then it is asked again after 10 minutes. Before 204 is run: open as before.
+  const VAULT_KEYS = new Set(["settings", "logins", "devices", "evadata", "printreqs", "legal"]);
+  let vaultUntil = 0;
+  async function vaultGate() {
+    if (Date.now() < vaultUntil) return true;
+    const { data: st, error } = await Promise.resolve(sb.rpc("vault_state")).then((r) => r, () => ({ error: true }));
+    if (error) return true;
+    const first = !st?.set;
+    return new Promise((resolve) => {
+      let ok = false;
+      const pin = (id, ph) => `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" id="${id}" class="vp-in" placeholder="${ph}" aria-label="${ph}">`;
+      const m = modal(first ? "Create Settings PIN" : "Settings PIN", `<div class="vp">
+          <span class="vp-ic">${ic("lock")}</span>
+          <p>${first ? "Choose a <b>6-digit PIN</b>. It opens Settings and the sensitive tools." : "Enter your <b>6-digit PIN</b>."}</p>
+          ${pin("vpA", first ? "New PIN" : "PIN")}${first ? pin("vpB", "Same PIN again") : ""}
+          <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
+        `<button type="button" class="btn" id="vpNo">Cancel</button><button type="button" class="btn primary" id="vpGo">${ic("check")} ${first ? "Create PIN" : "Open"}</button>`,
+        { onClose: () => { if (!ok) resolve(false); }, cls: "vp-modal" });
+      const msg = (t) => { $("#vpMsg", m.el).textContent = t; };
+      setTimeout(() => $("#vpA", m.el)?.focus(), 60);
+      $("#vpNo", m.el).onclick = () => m.close();
+      const go = async () => {
+        const a = $("#vpA", m.el).value.trim(), b = first ? $("#vpB", m.el).value.trim() : a;
+        if (!/^\d{6}$/.test(a)) return msg("The PIN is 6 digits.");
+        if (first && a !== b) return msg("The two PINs are not the same.");
+        const btn = $("#vpGo", m.el); btn.disabled = true; msg("Checking…");
+        if (first) {
+          const { error: e1 } = await sb.rpc("vault_set", { p_pin: a, p_old: null });
+          btn.disabled = false;
+          if (e1) return msg(String(e1.message || "Could not save the PIN."));
+          toast("Settings PIN created.");
+        } else {
+          const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: a });
+          btn.disabled = false;
+          if (e2) return msg("Could not check the PIN. Try again.");
+          if (!data?.ok) {
+            $("#vpA", m.el).value = "";
+            return msg(data?.reason === "locked" ? `Locked after 5 wrong tries. Try again after ${new Date(data.until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.` : `Wrong PIN. ${data?.left ?? ""} tries left.`);
+          }
+        }
+        ok = true; vaultUntil = Date.now() + 10 * 60 * 1000; m.close(); resolve(true);
+      };
+      $("#vpGo", m.el).onclick = go;
+      m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    });
+  }
   async function routePage() {
     justSaved = null; // a page drawn by the router (Remove, a correction, another page) is not the save's redraw
     takeLinkError();
@@ -3672,6 +3719,7 @@
     }
     if (key === "careers") { location.replace("#" + (isAdmin() ? "positions" : "dashboard")); return; }
     if (!canOpen(key)) { location.replace("#dashboard"); return; } // 3.31: no red message (for example a page left open by the person before)
+    if (VAULT_KEYS.has(key) && isAdmin() && !(await vaultGate())) { location.replace("#dashboard"); return; } // 3.99.494
     const view = V[key] || BUILTIN[key];
     if (view) return view(arg, extra);
     return V.dashboard ? V.dashboard() : shell("dashboard", "Dashboard", "");
