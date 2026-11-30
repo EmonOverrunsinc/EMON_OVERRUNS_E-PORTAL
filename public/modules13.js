@@ -21,7 +21,7 @@
   const TYPES = { portal: "PORTAL TERMS OF USE", employee: "EMPLOYEE AGREEMENT", customer: "CUSTOMER AGREEMENT" };
   const VER = (t) => `${t.toUpperCase()} ${REL}`;
   const typeOf = (v) => (/^EMPLOYEE /.test(v || "") ? "employee" : /^CUSTOMER /.test(v || "") ? "customer" : "portal");
-  const needsOf = (p) => (p?.role === "staff" ? ["portal", "employee"] : ["portal"]);
+  const needsOf = (p) => (["staff", "coadmin"].includes(p?.role) ? ["portal", "employee"] : ["portal"]);
   const co = () => C.company.name;
   const addr = () => C.company.address.join(", ");
 
@@ -366,7 +366,7 @@
       const list = people.filter((r) => !q || [...r.all.map((x) => x.ref_no), r.full_name, r.email, r.ip_address, r.device, r.role, r.kinds].some((x) => String(x || "").toLowerCase().includes(q)));
       $("#lgList").innerHTML = E.grid({ cols: [
         { label: "Acceptance No", get: (r) => r.ref_no || "" }, { label: "Name", get: (r) => r.full_name || "" }, { label: "Email", get: (r) => r.email || "" },
-        { label: "Role", get: (r) => (r.role === "admin" ? "Full Access" : r.role || "") }, { label: "Agreement", get: (r) => r.kinds },
+        { label: "Role", get: (r) => E.roleName(r.role) }, { label: "Agreement", get: (r) => r.kinds },
         { label: "Accepted On", get: (r) => E.dateTime(r.accepted_at) }, { label: "IP Address", get: (r) => r.ip_address || "" },
         { label: "Location", get: (r) => (r.location?.status === "allowed" ? "✔ FOUND" : "") },
         { label: "Device", get: (r) => String(r.device || "").split(" · ").slice(0, 3).join(" · ") }], rows: list, onRow: true, empty: "No acceptance matches." });
@@ -380,9 +380,9 @@
       <div class="btnrow"><input type="search" id="lgQ" placeholder="Find by name, email, acceptance no, agreement, IP or device" style="flex:1;min-width:200px"></div>
       <div id="lgList"></div>
       ${waiting.length ? `<h3 class="sec">Not Yet Accepted</h3><p class="muted">They see the agreements the next time they sign in; the portal opens for them only after they submit.</p>
-        <table class="grid"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Still to Accept</th></tr></thead><tbody>${waiting.map((p) => `<tr><td>${esc(p.full_name || "")}</td><td>${esc(p.email || "")}</td><td>${esc(p.role === "admin" ? "Full Access" : p.role || "")}</td><td>${esc(missingOf(p).map((t) => TYPES[t]).join(", "))}</td></tr>`).join("")}</tbody></table>` : ""}`;
+        <table class="grid"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Still to Accept</th></tr></thead><tbody>${waiting.map((p) => `<tr><td>${esc(p.full_name || "")}</td><td>${esc(p.email || "")}</td><td>${escE.roleName(p.role)}</td><td>${esc(missingOf(p).map((t) => TYPES[t]).join(", "))}</td></tr>`).join("")}</tbody></table>` : ""}`;
     if (rejected.length) $("#lgRes").insertAdjacentHTML("beforeend", `<h3 class="sec">Rejected (${rejected.length})</h3><p class="muted">They were signed out at once and cannot use the portal until they agree.</p>
-      <table class="grid"><thead><tr><th>Date / Time</th><th>Name</th><th>Email</th><th>Role</th><th>Agreement</th><th>IP Address</th><th>Device</th></tr></thead><tbody>${rejected.map((r) => `<tr><td>${esc(E.dateTime(r.rejected_at))}</td><td>${esc(r.full_name || "")}</td><td>${esc(r.email || "")}</td><td>${esc(r.role === "admin" ? "Full Access" : r.role || "")}</td><td>${esc(TYPES[typeOf(r.terms_version)])}</td><td>${esc(r.ip_address || "")}</td><td>${esc(String(r.device || "").split(" · ").slice(0, 3).join(" · "))}</td></tr>`).join("")}</tbody></table>`);
+      <table class="grid"><thead><tr><th>Date / Time</th><th>Name</th><th>Email</th><th>Role</th><th>Agreement</th><th>IP Address</th><th>Device</th></tr></thead><tbody>${rejected.map((r) => `<tr><td>${esc(E.dateTime(r.rejected_at))}</td><td>${esc(r.full_name || "")}</td><td>${esc(r.email || "")}</td><td>${escE.roleName(r.role)}</td><td>${esc(TYPES[typeOf(r.terms_version)])}</td><td>${esc(r.ip_address || "")}</td><td>${esc(String(r.device || "").split(" · ").slice(0, 3).join(" · "))}</td></tr>`).join("")}</tbody></table>`);
     $$("#lgRes [data-pt]").forEach((b) => (b.onclick = () => printTerms(null, b.dataset.pt)));
     $("#lgQ").oninput = draw;
     draw();
