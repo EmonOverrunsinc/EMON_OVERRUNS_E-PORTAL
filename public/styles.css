@@ -6634,3 +6634,12 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .esig-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .esig-pad .esig-line { position: absolute; left: 8%; right: 8%; bottom: 44px; border-top: 1.5px solid #1d4fb0; pointer-events: none; }
 .esig-pad small { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #7183a6; font-size: 12px; pointer-events: none; }
+/* 3.99.461: the stamp's date in the stamp's red; money in the tiles on one line (PHP and the number together); the voucher list
+   fits the page and a row opens on a tap */
+.eo-stamp.st-boss .st-date { color: #c8102e !important; }
+.page .rem-sign .rem-st { min-height: 18mm; }
+.tile .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .tiles .tile .v { font-size: clamp(17px, 3.1vw, 26px); } }
+#ovRows .grid tbody tr { cursor: pointer; }
+#ovRows .btn.icon-only { min-width: 36px; padding: 0 9px; }
+.ov-new { flex-wrap: wrap; }
