@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.468"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.469"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.468"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.469"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3630,6 +3630,7 @@
     if (window.EO.deviceGate && !(await window.EO.deviceGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     // 3.70: nothing of the portal opens until this login has agreed (Reject signs them out)
     if (window.EO.legalGate && !(await window.EO.legalGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
+    window.EO.locationGate?.(); // 3.99.469: employees: location ON (SQL 194)
     if (S.profile.status !== "active") {
       if (key === "verify" && V.verify) return V.verify(arg);
       if (key === "delivery" && V.delivery) return V.delivery(arg, extra);
