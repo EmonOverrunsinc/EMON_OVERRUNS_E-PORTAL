@@ -307,11 +307,11 @@
       waiting_print: act("idfArrived", "Arrived Office", "check", "primary"),
       arrived: act("idfReceived", "Received Office", "check", "primary"),
       received: `${act("idfRecord", "Collection Record", "print")}<label class="btn primary" for="idfUp">${ic("upload")} Upload Signed Record</label><input type="file" id="idfUp" accept="image/*,application/pdf" hidden>`,
-      collected: act("idfActivate", "Activate Card", "check", "primary"),
-      old: act("idfActivate", "Activate Card", "check", "primary") }[at] || "";
+      collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
+      old: `${act("idfRecord", "Collection Record", "print")}<label class="btn primary" for="idfUp">${ic("upload")} Upload Signed Record</label><input type="file" id="idfUp" accept="image/*,application/pdf" hidden>` }[at] || "";
     const nextText = !card ? (ready ? "Generate the ID card" : "Add the photo and the approved signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
-        received: "Print the collection record, have it signed and upload it", collected: "Activate the card", old: "Activate the card" }[at]
+        received: "Print the collection record, have it signed and upload it", collected: "Scan the back of the printed card to activate it", old: "Print the collection record, have it signed and upload it" }[at]
         || (at === "active" && !pin?.set ? (pin?.one_time ? "The employee types the one-time PIN and chooses a PIN" : "Give the employee a one-time PIN") : "");
     const nextBtns = !card ? (em.status !== "terminated" && ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : at === "active" && !pin?.set ? act("idfOtp", "New One-Time PIN", "key", "primary") : stepBtns;
@@ -381,9 +381,18 @@
       if (!att) return toast("The record could not be found after upload.", true);
       step("card_collected", { p_card: card.id, p_attachment: att.id }, "Signed record saved. The card can now be activated.");
     };
-    if ($("#idfActivate", el)) $("#idfActivate", el).onclick = async () => {
-      step("activate_employee_card", { p_card: card.id, p_fee: card.fee_method ? null : "auto" }, `Card ${card.card_no} is ACTIVE.`,
-        `Activate card <b>${esc(card.card_no)}</b>? ${esc(fullName(em))} can use it at once.${card.fee_method ? "" : " The PHP 150 fee is taken from unpaid salary (or the next payslip)."}`); };
+    // 3.99.458: ACTIVATE needs the card in hand: scan the QR on the back of the printed card; the server checks it is this card (SQL 190)
+    if ($("#idfActivate", el)) $("#idfActivate", el).onclick = () => {
+      toast(`Scan the QR code on the back of card ${card.card_no}.`);
+      E.scanDialog(async (t) => {
+        const code = String(t || "").trim();
+        if (!/^EMONID\|EOID-/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
+        if (code.split("|")[1]?.toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
+        const { error } = await sb.rpc("activate_employee_card", { p_card: card.id, p_fee: card.fee_method ? null : "auto", p_code: code });
+        if (error) return fail(error, /p_code|function|PGRST202/.test(error.message || "") ? "Run the database update 190 first" : "Could not activate the card");
+        toast(`Card ${card.card_no} matched and is ACTIVE.`); again();
+      });
+    };
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;
