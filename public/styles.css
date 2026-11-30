@@ -4208,21 +4208,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   background-repeat: no-repeat, repeat, no-repeat; background-size: 260px 260px, 60px 14px, auto; background-position: right 120px center, 0 0, 0 0; border-bottom: 3px solid #e2b33c; }
 #main .cust-hero::after { content: "EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · EMON OVERRUNS · "; position: absolute; left: 0; right: 0; top: 4px; height: 8px; overflow: hidden; white-space: nowrap; font: 700 6.5px/8px Arial, Helvetica, sans-serif; letter-spacing: .14em; color: rgba(255, 255, 255, .12); pointer-events: none; z-index: 0; }
 #main .cust-hero .ch-pic, #main .cust-hero > .ch-photo, #main .cust-hero .ch-qr { margin-top: -70px; }
-/* the AUTHENTIC sticker: holographic, it shines slowly */
-.auth-st { position: absolute; z-index: 2; top: 10px; right: 16px; width: 62px; height: 62px; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from 0deg, #f3c94b, #fff3c4, #9be7ff, #c4b5fd, #f9a8d4, #f3c94b); box-shadow: 0 4px 14px rgba(0, 0, 0, .25), inset 0 0 0 2px rgba(255, 255, 255, .7); animation: asSpin 9s linear infinite; overflow: hidden; }
-.auth-st svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: asSpin 9s linear infinite reverse; }
-.auth-st .as-out { fill: rgba(255, 255, 255, .25); stroke: rgba(29, 79, 176, .55); stroke-width: 1.2; }
-.auth-st .as-in { fill: #1d4fb0; stroke: #e2b33c; stroke-width: 2; }
-.auth-st .as-ring { font: 800 8.4px Arial, Helvetica, sans-serif; letter-spacing: .5px; fill: #1d4fb0; }
-.auth-st .as-tick { fill: none; stroke: #f3c94b; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.auth-st .as-word { font: 800 6.5px Arial, Helvetica, sans-serif; letter-spacing: .6px; fill: #fff; }
-.auth-st .as-shine { position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .75) 50%, transparent 60%); animation: asShine 3.6s ease-in-out infinite; }
 
-#main .cust-hero:has(.ch-qr) .auth-st { right: 176px; }
-@media (max-width: 760px) { #main .cust-hero:has(.ch-qr) .auth-st { right: 14px; } .auth-st { width: 54px; height: 54px; top: 12px; } #main .cust-hero::before { background-position: right -60px center, 0 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .auth-st, .auth-st svg, .auth-st .as-shine { animation: none; } }
-@media print { .auth-st { display: none; } }
+@media (max-width: 760px) {   #main .cust-hero::before { background-position: right -60px center, 0 0, 0 0; } }
+
 /* ===================== 3.99.167: the COVERAGE CERTIFICATE in a clear business layout ===================== */
 .cv3 { position: relative; overflow: hidden; height: 100%; padding: 9mm 10mm 8mm; box-sizing: border-box; font-family: Inter, Arial, Helvetica, sans-serif; color: #111827; font-size: 10px; border: 1.5px solid #1d4fb0; border-radius: 4mm;
   background: #fffdf7 repeating-linear-gradient(45deg, rgba(29, 79, 176, .025) 0 .15mm, transparent .15mm 1.2mm); -webkit-print-color-adjust: exact; print-color-adjust: exact; display: flex; flex-direction: column; gap: 3.2mm; }
@@ -4385,7 +4373,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 /* the status labels of a list all the same width */
 .grid td .pill, .os-t td .pill { min-width: 104px; text-align: center; display: inline-block; box-sizing: border-box; }
 /* the AUTHENTIC sticker never sits over a QR code */
-#main .cust-hero:has(.ch-qr) .auth-st { display: none; }
+
 /* the Box List line: SOLD · IN STOCK · TOTAL */
 /* ===================== 3.99.175: a MINIMAL security layer on the documents (ink-saving, fast to print) =====================
    no lines at the top and the bottom any more; only one light band across the middle of the writing: 6 fine guilloche waves
@@ -5091,7 +5079,7 @@ body.os-info-open > .band-back { display: none !important; }
 .wp-badge .wp-logo { width: 34px; height: 34px; flex: 0 0 auto; font-size: 0; } .wp-badge .wp-logo * { max-width: 100%; }
 .wp-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--soft, #eef3fd); color: var(--nv, #1d4fb0); flex: 0 0 auto; } .wp-ic svg { width: 16px; height: 16px; }
 .wp-office { border-color: #c9b26a; } .wp-badge.sm { padding: 2px 10px 2px 3px; } .wp-badge.sm .wp-logo { width: 26px; height: 26px; } .wp-badge.sm .wp-ic { width: 24px; height: 24px; }
-.auth-st { display: none !important; }
+
 /* 3.99.235: the prize pool on the dashboard */
 #dPrize.prize-pool { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 14px; border-radius: 16px; background: linear-gradient(110deg, #1d4fb0, #1d4fd6); color: #fff; }
 #dPrize.prize-pool .pz-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .14); color: #f2c94c; } .prize-pool .pz-ic svg { width: 22px; height: 22px; }
@@ -5148,11 +5136,7 @@ body.os-info-open > .band-back { display: none !important; }
 .idc-sign { padding-left: 0 !important; }
 .idc-sign .eo-stamp i { display: block; width: auto; margin: 0; border: 0; }
  /* 3.99.246: the stamp centred on the frame edge */
-/* 3.99.247: the ID card front: no stamp; a small round hologram inside the photo, bottom right */
 
-/* 3.99.248: the photo hologram is the round EMON OVERRUNS logo stamp on a rainbow hologram */
-
- /* 3.99.249: a small hologram */
 /* 3.99.249: the back: room between the Director's EOID and the note below */
 .idc-sigpic { height: 7mm; } .idc-sigpic img { max-height: 6.8mm; }
 .idc-sign { top: 44.8mm; } /* 3.99.249: higher, clear of the note */
@@ -5188,12 +5172,10 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.256: medium speed for the title badges */
 .tb-gold { animation: vipGold 3s ease-in-out infinite; } .tb-gold::after { animation: rkShine 3.2s ease-in-out infinite; } .tb-gold .ic { animation: vipCrown 3s ease-in-out infinite; }
 .tb-silver::after { animation: rkShine 4s ease-in-out infinite; } .tb-bronze::after { animation: rkShine 5s ease-in-out infinite; }
-/* 3.99.258: the photo hologram: no white ring, see-through rainbow, the logo lines on top */
 
 /* 3.99.259: every box stamp (VERIFIED, PENDING, CASH SHORT) as wide as the signing line, straight */
 
  .dsr-cash .eo-stamp.vst { display: grid; width: 100%; box-sizing: border-box; transform: none; justify-items: center; white-space: normal; }
-/* 3.99.260: the photo hologram moves: the rainbow turns slowly and a light passes over it (medium speed) */
 
 /* 3.99.261: OPEN and its countdown: 2 chips side by side, nothing cut */
 .os-chips .os-live, .os-chips .os-next { white-space: nowrap; flex: none; }
@@ -5224,13 +5206,11 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.269: EMON OVERRUNS E-PORTAL in one colour; the Download Log button */
 
 .log-row { justify-content: flex-end; margin: 0 0 8px; }
-/* 3.99.271: the photo hologram further left and lower, more see-through; the back name block clear of the note */
 
 .idc-sign { top: 43.4mm !important; }
 /* 3.99.272: the card front: name and position a little higher, clear space under the photo */
 .idc-name { top: 48.6mm; } .idc-pos { top: 55.2mm; }
  /* 3.99.273: in the photo corner where marked */
-/* 3.99.274: the hologram right in the photo corner; the position badge just under the name */
 
 .idc-pos { top: 53.8mm; }
 /* 3.99.276: card back: the signature below the QR text (smaller), clear of VALID UNTIL; card front: the photo fills its frame */
@@ -5388,7 +5368,7 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.312: the medals in the blue band, on the right */
 #main .cust-hero { position: relative; }
 #main .cust-hero > .ch-medals { position: absolute; right: 18px; top: 22px; margin: 0; z-index: 3; }
-#main .cust-hero:has(.auth-st) > .ch-medals { right: 84px; }
+
 #main .cust-hero > .ch-medals .md-mini { background: rgba(255, 255, 255, .96); border-color: rgba(255, 255, 255, .6); padding: 5px 10px; gap: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
 #main .cust-hero > .ch-medals .md-mini .mm > :first-child { width: 22px !important; height: 22px !important; min-width: 22px; }
 #main .cust-hero > .ch-medals .md-mini .mm b { font-size: 13px; }
@@ -5414,7 +5394,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .cv-note .cv-text br { display: none; }
 /* 3.99.316: the customer's standing (NEW ACCOUNT / REGULAR / TRUSTED) in the blue band, on the right */
 #main .cust-hero > .ch-band-tag { position: absolute; right: 18px; top: 46px; z-index: 3; }
-#main .cust-hero:has(.auth-st) > .ch-band-tag { right: 84px; }
+
 #main .cust-hero > .ch-band-tag:not(:has(*:not(:empty))) { display: none; }
 #main .cust-hero > .ch-band-tag * { font-size: 10px !important; line-height: 1.2 !important; } #main .cust-hero > .ch-band-tag > span > * { padding: 3px 9px !important; min-height: 0 !important; height: auto !important; } #main .cust-hero > .ch-band-tag svg { width: 11px !important; height: 11px !important; }
 #main .cust-hero > .ch-band-tag { display: flex; align-items: center; justify-content: flex-end; gap: 7px; max-width: calc(100% - 130px); }

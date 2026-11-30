@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.486"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.487"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.486"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.487"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -202,9 +202,8 @@
     if (n.nodeType !== 1) return;
     if (n.matches?.('input[type="number"]')) commaBox(n); else commaAll(n);
   }))).observe(document.documentElement, { childList: true, subtree: true });
-  // 3.99.166: every profile head gets a small holographic seal that slowly shines (our own design). 3.99.192: it carries the
-  // record's own ID number (the first number box of the head: account no, order no, employee no …) with EMON OVERRUNS, and the
-  // fine line of the head repeats them; no other words
+  // every profile head carries a fine line (microtext) with EMON OVERRUNS and the record's own ID number (the first number
+  // box of the head: account no, order no, employee no …); no hologram, no sticker
   // 3.99.198: the record's number: the head's title when it is a number (an order: OR-202608-0004), else the first "… No" box
   const headId = (h) => {
     const t = (el) => String(el?.textContent || "").trim().replace(/\s+/g, " ");
