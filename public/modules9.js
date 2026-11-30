@@ -300,7 +300,7 @@
   }
   async function idCardTab(em, el, reload) {
     if (!isAdmin() || !el) return;
-    if (em.approval_status === "pending") { el.innerHTML = `<div class="hint warn">The ID card can be generated after the employee is approved: press <b>Approve Employee</b> at the top of this page.</div>`; return; }
+    if (em.approval_status === "pending") { el.innerHTML = `<div class="empty">Approve the employee first.</div>`; return; }
     el.innerHTML = busy("Loading the ID card");
     const [cards, prof] = await Promise.all([sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: false }),
       em.profile_id ? sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle() : Promise.resolve({ data: null })]);
@@ -466,7 +466,7 @@
       const months = await new Promise((done) => {
         let ok = false;
         const md = E.modal("Generate New ID", `<p style="margin-top:0">${card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>? Card <b>${esc(card.card_no)}</b> stops working at once.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`} The card shows the employee's details as they are now.</p>
-          <div class="fields wide"><label for="idcVal">ID Card Valid</label><select id="idcVal"><option value="6" selected>6 months</option><option value="12">12 months</option></select></div><p class="muted">The valid date cannot be changed after the card is made. When it expires, generate a new card.</p>`,
+          <div class="fields wide"><label for="idcVal">ID Card Valid</label><select id="idcVal"><option value="6" selected>6 months</option><option value="12">12 months</option></select></div>`,
           `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcGo">${ic("plus")} Generate New ID</button>`, { onClose: () => { if (!ok) done(null); } });
         if (em.card_valid_months) $("#idcVal", md.el).value = String(em.card_valid_months === 12 ? 12 : 6);
         $("[data-x]", md.el).onclick = () => md.close();

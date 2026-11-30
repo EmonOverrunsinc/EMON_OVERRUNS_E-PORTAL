@@ -1748,7 +1748,7 @@
       <form class="window" id="niForm" novalidate>
         <div class="wtitle">Record Invoice</div>
         <div class="wbody">
-          <fieldset class="opt"><legend>Customer (ACTIVE accounts only)</legend><div id="niCust"></div><div id="niCredit"></div></fieldset>
+          <fieldset class="opt"><legend>Customer</legend><div id="niCust"></div><div id="niCredit"></div></fieldset>
           <fieldset class="opt"><legend>Invoice</legend><div class="formgrid">
             <div class="fields wide">
               <label for="niDate">Invoice Date</label><input type="date" id="niDate" value="${isoToday()}" max="${isoToday()}">
@@ -2244,7 +2244,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
               <small id="cmCalc"></small>
               <div id="cmSettle"><b>Settle By</b> <small>(how the money goes back to the customer)</small>${Object.entries(SETTLE).map(([k, v]) => `<label class="rline"><input type="radio" name="cmSet" value="${k}" ${k === "account_credit" ? "checked" : ""}> ${v}</label>`).join("")}
                 <small id="cmSetNote"></small></div></div></div></fieldset>
-          <fieldset class="opt"><legend>Warehouse Verification (Internal Office Use)</legend><div class="fields wide">
+          <fieldset class="opt"><legend>Warehouse Verification</legend><div class="fields wide">
             <label for="cmAssign">Assigned By</label><input type="text" id="cmAssign" value="${esc(myName())}">
             <label for="cmNotes">Inspection Notes</label><textarea id="cmNotes" rows="3" placeholder="e.g. PROOF OF VIDEO 60% GREEN SUBMITTED"></textarea>
             <label for="cmFactory">Factory Status</label><textarea id="cmFactory" rows="2" placeholder="e.g. PENDING REVIEW FACTORY — MODINA APPARELS PVT, DHAKA"></textarea>
@@ -2839,11 +2839,11 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <fieldset class="opt dev-card" id="mpDev" hidden></fieldset>
       </div>
       ${emp ? `<div id="mpCard"></div>` : ""}
-      <fieldset class="opt stampset"><legend>My Stamp</legend><div class="stamp-show">${stampHtml({ name: S.profile.full_name || "", pos: E.personTitle?.(S.profile.role, emp?.position) || "", eoid: emp?.employee_no || "", boss: isAdmin() })}</div><p class="muted">The portal adds this stamp to your documents.</p></fieldset>
+      <fieldset class="opt stampset"><legend>My Stamp</legend><div class="stamp-show">${stampHtml({ name: S.profile.full_name || "", pos: E.personTitle?.(S.profile.role, emp?.position) || "", eoid: emp?.employee_no || "", boss: isAdmin() })}</div></fieldset>
       <fieldset class="opt sigset" id="mpSigBox"><legend>My Signature</legend>
         ${myPic ? `<div class="sig-show"><img src="${esc(myPic)}" alt="My signature"></div><div class="sig-st">${sigPill(sp.signature_status)}${sp.signature_status === "approved" && sp.signature_approved_by_name ? ` <small>by ${esc(sp.signature_approved_by_name)} on ${mdy(sp.signature_approved_at)}</small>` : ""}</div>` : `<p><b>No signature yet.</b></p>`}
         ${sp.signature_status === "rejected" && sp.signature_note ? `<div class="hint err">Not approved: ${esc(sp.signature_note)}. Upload a clearer signature.</div>` : ""}
-        <p class="muted">Sign on white paper in dark ink, then upload a clear photo.</p>
+        
         <div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
           ${sp.signature_path ? `<button type="button" class="btn" id="mpSigForm">${ic("print")} Signature Verification Form</button><button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>`
             : `<button type="button" class="btn" id="mpSigBlank">${ic("print")} Blank Signature Verification Form</button>`}</div>
@@ -2972,7 +2972,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
       <small>PNG · transparent</small></div></div>
       <div class="window bk-win"><div class="wtitle">Data Backup</div><div class="wbody">
-        <p class="muted" style="margin-top:0">All records in one Excel file: one sheet each for customers, invoices, payments, orders, vouchers, employees, payroll, stores and more. Keep it safe.</p>
+        <p class="muted" style="margin-top:0">All records · one Excel file</p>
         <button type="button" class="btn primary" id="bkGo">${ic("download")} Download Backup (Excel)</button><div id="bkMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
     $("#lgFile").onchange = async (e) => {

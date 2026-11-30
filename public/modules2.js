@@ -202,7 +202,7 @@
     const [{ data: shops }, { data: cos }] = await Promise.all([sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] })),
       sb.from("pay_companies").select("id, name, address").order("name").then((r) => r, () => ({ data: [] }))]); // 3.99.294: a company too
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Transfer · ${fullName(em)}`, `<p class="muted">Choose the new workplace. The employee is told, and the move is kept in the Transfer History.</p><div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "MANILA OFFICE", "Regional office · Manila")}${opt("dhaka", "", "DHAKA OFFICE", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail outlet")).join("")}${(cos || []).map((c) => opt("company", c.id, c.name, c.address || "Company")).join("")}</div>`,
+    const m = E.modal(`Transfer · ${fullName(em)}`, `<div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "MANILA OFFICE", "Regional office · Manila")}${opt("dhaka", "", "DHAKA OFFICE", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail store")).join("")}${(cos || []).map((c) => opt("company", c.id, c.name, c.address || "Company")).join("")}</div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
@@ -283,7 +283,7 @@
           ${["active", "inactive"].includes(em.status) ? `<label for="emStatus">Login</label><select id="emStatus"><option value="active" ${em.status === "active" ? "selected" : ""}>Active — can sign in</option><option value="inactive" ${em.status === "inactive" ? "selected" : ""}>Inactive — blocked</option></select>` : ""}</div>
           <div class="btnrow"><button type="button" class="btn primary" id="emSave">Save Access</button></div></fieldset>
           <fieldset class="opt"><legend>Messages</legend><div class="fields wide"><label for="emLang">Message language</label><select id="emLang"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select></div>
-            <p class="muted">The portal's notices to ${esc(em.first_name || "this employee")} come in this language.</p></fieldset>
+            </fieldset>
           <fieldset class="opt"><legend>Login Account</legend>${em.profile_id ? `<p>${ic("check")} Linked to a login account. The link cannot be removed, and this employee cannot be deleted.</p>`
             : em.status === "terminated" ? `<p class="muted">A terminated employee cannot be linked.</p>`
             : `<p class="muted" style="margin-top:0">No login · link once</p>
@@ -642,7 +642,7 @@
         <label for="paEmp">Employee *</label><select id="paEmp"><option value="">— Choose the employee —</option>${list.map((e) => `<option value="${e.id}" ${pre?.employee?.id === e.id ? "selected" : ""}>${esc(fullName(e))} · ${esc(e.employee_no || "")} · unpaid PHP ${peso(owe.get(e.id))}</option>`).join("")}</select>
         <label for="paDate">Pay Date</label><input type="date" id="paDate" value="${isoToday()}" max="${isoToday()}">
       </div></div>
-      <fieldset class="opt"><legend>Payslip to pay</legend><div id="paSlips" class="pa-slips"><p class="muted">Choose the employee.</p></div></fieldset>
+      <fieldset class="opt"><legend>Payslip to Pay</legend><div id="paSlips" class="pa-slips"><p class="muted">Choose the employee.</p></div></fieldset>
       <div class="formgrid"><div class="fields wide">
         <label for="paAmt">Amount to Pay *</label><input type="number" id="paAmt" min="0" step="0.01">
         <label for="paMethod">Method</label><select id="paMethod"><option>Cash</option><option>Bank Transfer</option><option>GCash</option><option>Online Transfer</option></select>
@@ -1296,8 +1296,8 @@
           <label for="pcAddr">Address</label><input type="text" id="pcAddr" placeholder="e.g. Gulshan 1, Dhaka, Bangladesh">
           <label for="pcNotes">Notes</label><input type="text" id="pcNotes"></div>
           <div class="fields wide"><label for="pcPhoto">Profile Photo</label><input type="file" id="pcPhoto" accept="image/*"><span></span><div id="pcPrev" class="rcpt-prev">No photo chosen</div></div></div>
-        <fieldset class="opt"><legend>Currency — shown on every record of this company</legend>${curChoice("pcCur")}</fieldset>
-        <fieldset class="opt"><legend>First Account (optional — you can add more later)</legend><div class="formgrid">
+        <fieldset class="opt"><legend>Currency</legend>${curChoice("pcCur")}</fieldset>
+        <fieldset class="opt"><legend>First Account</legend><div class="formgrid">
           <div class="fields wide"><label for="paName">Account Name</label><input type="text" id="paName"><label for="paNo">Account Number</label><input type="text" id="paNo"></div>
           <div class="fields wide"><label for="paBank">Bank Name</label><input type="text" id="paBank"><label for="paBranch">Branch</label><input type="text" id="paBranch"></div></div></fieldset>
       </div><div class="wfoot"><a class="btn" href="#${O.list}">Cancel</a><button type="submit" class="btn primary">Save Company</button></div></form>`);

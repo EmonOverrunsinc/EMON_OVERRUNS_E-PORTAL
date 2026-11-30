@@ -191,7 +191,7 @@
       };
     };
     if ($("#ovNew")) $("#ovNew").onclick = () => {
-      const m = E.modal("New Collection + Cash Voucher", `<p class="muted" style="margin-top:0">One step makes both: a <b>Collection Voucher</b> (money received, PAID) and a <b>Cash Voucher</b> (the same money paid out).</p>
+      const m = E.modal("New Collection + Cash Voucher", `
         <div class="fields wide">
           <label for="ovDate">Date</label><input id="ovDate" type="date" value="${E.isoToday()}" max="${E.isoToday()}">
           <label for="ovAmt">Amount</label><input id="ovAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00">
@@ -543,7 +543,7 @@
       </div>
       ${r.remarks ? `<section class="qcl-card"><h3>${ic("doc")} Notes</h3><p class="qcl-notes">${esc(r.remarks)}</p></section>` : ""}
       <section class="qcl-card"><h3>${ic("upload")} QC Form (paper copy)</h3>
-        <p class="muted" style="margin-top:0">Stick a result sticker on the paper QC TEST form, then upload it (up to 6 files). Press the logo to open.</p>
+        
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></section>
       <div class="qcl-foot"><span class="qcl-note">${ic("key")} Submitted QC tests are locked: the result cannot be changed.</span>
@@ -601,7 +601,7 @@
       <fieldset class="opt"><legend>Notes</legend>
         <textarea id="qcNotes" rows="3" maxlength="1000" placeholder="Notes about the goods or the check, e.g. DOMINANT: 50 OF WHITE" aria-label="Notes">${esc(r.remarks || "")}</textarea></fieldset>
       ${isNew ? "" : `<fieldset class="opt"><legend>Upload the Form</legend>
-        <p class="muted" style="margin-top:0">Stick a result sticker on the QC TEST form, then upload it (up to 6 files). Only the form logo is shown; press it to open.</p>
+        
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></fieldset>`}
     </div><div class="wfoot">${isNew ? `<button type="button" class="btn" id="qcCancel">Cancel</button><button type="button" class="btn primary" id="qcSave">${ic("check")} Submit QC Test</button>`
