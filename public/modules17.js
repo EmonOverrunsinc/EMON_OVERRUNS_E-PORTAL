@@ -1054,6 +1054,29 @@
   // 3.99.309: dates on the shop papers read NOV-11-2026
   const shopDate = (d) => { const t = String(d || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return mdy(d); const x = new Date(t + "T00:00:00");
     return `${x.toLocaleDateString("en-US", { month: "short" }).toUpperCase()}-${String(x.getDate()).padStart(2, "0")}-${x.getFullYear()}`; };
+  // 3.99.490: LAST 30 DAYS on the sales papers: one bar a day up to the paper's day (green: at or above the average of the
+  // days with sales, red: below), the dashed average line and a line joining the days, like the store's Sales Flow chart
+  async function last30(o, end) {
+    const e = String(end || today()).slice(0, 10), [y, mo, d] = e.split("-").map(Number);
+    const days = Array.from({ length: 30 }, (_, i) => { const x = new Date(y, mo - 1, d - 29 + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; });
+    const { data } = await Promise.resolve(sb.from("outlet_sales").select("sale_date, total").eq("outlet_id", o.id).gte("sale_date", days[0]).lte("sale_date", e)).then((r) => r, () => ({ data: [] }));
+    const by = new Map((data || []).map((r) => [String(r.sale_date).slice(0, 10), num(r.total)]));
+    const vals = days.map((k) => by.get(k) || 0), on = vals.filter((v) => v > 0);
+    if (!on.length) return "";
+    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length, max = Math.max(...vals, avg) || 1;
+    const W = 600, H = 120, top = 8, bw = W / 30, y0 = (v) => top + (H - top) * (1 - v / max);
+    const bars = vals.map((v, i) => v > 0 ? `<rect x="${(i * bw + bw * 0.18).toFixed(1)}" y="${y0(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${(H - y0(v)).toFixed(1)}" rx="1.5" fill="${v >= avg ? "#1b7a3d" : "#c0262d"}"/>` : "").join("");
+    const pts = vals.map((v, i) => `${(i * bw + bw / 2).toFixed(1)},${y0(v).toFixed(1)}`).join(" ");
+    const lab = days.map((k, i) => `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${H + 13}" text-anchor="middle">${+k.slice(8)}</text>`).join("");
+    const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(Math.round(n)));
+    return `<div class="soa-sec s30"><h4>Last 30 Days <span>${esc(shopDate(days[0]))} – ${esc(shopDate(e))} · Total PHP ${peso(total)} · Average PHP ${peso(avg)} · ${on.length} sales days</span></h4>
+      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" preserveAspectRatio="none" role="img" aria-label="Sales of the last 30 days">
+        <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${bars}
+        <line x1="0" x2="${W}" y1="${y0(avg).toFixed(1)}" y2="${y0(avg).toFixed(1)}" stroke="#1d4fb0" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <polyline points="${pts}" fill="none" stroke="#10203f" stroke-width="1.6" stroke-linejoin="round"/>
+        <text class="s30-avg" x="${W - 2}" y="${(y0(avg) - 4).toFixed(1)}" text-anchor="end">AVG ${k(avg)}</text>${lab}</svg>
+      <div class="s30-key"><span><i style="background:#1b7a3d"></i>Above average</span><span><i style="background:#c0262d"></i>Below average</span><span><i class="dash"></i>Average</span></div></div>`;
+  }
   async function printDay(o, date, sales, exps, mine, prev = 0, staff = []) {
     const mdy = shopDate; // 3.99.309
     const r = sales.find((x) => x.sale_date === date) || {}, day = exps.filter((x) => x.exp_date === date);
@@ -1073,6 +1096,7 @@
     const left = cashAfterCost - paidOut;
     const no = dsrNo(o, date);
     const reportCode = E.pdf417DataUrl(no);
+    const chart30 = await last30(o, date).catch(() => "");
     const row = (k, v, cls = "") => `<tr class="${cls}"><td>${k}</td><td class="num">${v}</td></tr>`;
     // 3.99.229: the CASH LEFT stamp: nothing left: VERIFIED; cash left: VERIFIED once the next sales record took it (its date,
     // record no, TRX ID and system time), PENDING until then; less than nothing: CASH SHORT
@@ -1089,6 +1113,7 @@
         <div class="dsr-resp w2"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${r.note ? `<div class="w3"><small>Note</small><b>${esc(r.note)}</b></div>` : ""}</div>
       <div class="soa-tiles t5">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
+      ${chart30}
       <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}</tbody></table></div>
       ${list("Expenses", xp.map((x) => `<tr><td>DAILY OPERATION COST</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Description"], ["Amount", 1]])}
       ${list("Cash Out", co.map((x) => `<tr><td>${esc(x.payee || "—")}</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Cash Out To"], ["Amount", 1]])}
@@ -1152,7 +1177,7 @@
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
     const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
       <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.owed != null ? `<span>Stock to pay <b>PHP ${P(d.owed)}</b></span>` : ""}</div>`;
-    blocks.push(head + info + tiles);
+    blocks.push(head + info + tiles + await last30(o, m === monthNow() ? today() : monthEnd(m)).catch(() => ""));
     // a table: its title, its head, its rows (split over pages) and its total
     const table = (title, cols, rows, foot) => {
       const th = `<tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr>`;

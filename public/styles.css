@@ -6561,3 +6561,18 @@ fieldset > legend { border-color: transparent !important; }
 .drawer a.sub { font-size: 13px !important; min-height: 38px; padding-top: 6px !important; padding-bottom: 6px !important; }
 .drawer a.sub .num { transform: scale(.85); transform-origin: center; }
 .drawer .drawer-sep { font-size: 10.5px !important; }
+
+/* 3.99.490: LAST 30 DAYS chart on the sales papers */
+.page .s30 h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2mm 4mm; }
+.page .s30 h4 span { font-size: 7pt; font-weight: 600; letter-spacing: .02em; color: #56627a; text-transform: none; }
+.page .s30-svg { display: block; width: 100%; height: 30mm; }
+.page .s30-svg text { font: 700 8px Arial, Helvetica, sans-serif; fill: #56627a; }
+.page .s30-svg .s30-avg { fill: #1d4fb0; font-size: 9px; }
+.page .s30-key { display: flex; gap: 5mm; margin-top: 1mm; font-size: 6.8pt; color: #56627a; font-weight: 700; }
+.page .s30-key i { display: inline-block; width: 2.6mm; height: 2.6mm; border-radius: .6mm; margin-right: 1.2mm; vertical-align: -.3mm; }
+.page .s30-key i.dash { height: 0; border-top: .4mm dashed #1d4fb0; border-radius: 0; vertical-align: .6mm; width: 4mm; }
+.drawer .drawer-sep { margin-top: auto; } /* 3.99.490: OTHER sits at the bottom of the menu */
+/* 3.99.490: no gold edges on the papers either: the boxes and section titles take a thin royal blue edge */
+.page .soa-tile, .page .soa-tile.in, .page .soa-tile.pay, .page .soa-tile.out, .page .soa-tile.co { border-top-color: #1d4fb0 !important; border-top-width: .4mm !important; }
+.page .soa-sec h4, .page h4 { border-left-color: #1d4fb0 !important; }
+.page .dsr-ack { border-left-color: #1d4fb0 !important; }
