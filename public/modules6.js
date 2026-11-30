@@ -88,6 +88,10 @@
       <table class="ovp-t"><tbody>${rows}</tbody></table>
       <div class="ovp-amt"><small>AMOUNT</small><b>${money}</b>${inWords ? `<i>${esc(inWords)}</i>` : ""}</div>
       <div class="ovp-sign"><div><div class="ovp-who">${nameA ? `<b>${esc(String(nameA).toUpperCase())}</b>` : ""}</div><div class="sl"></div><small>${signA}</small></div><div><div class="ovp-who">${stampB}</div><div class="sl"></div><small>${signB}</small></div></div></div>`;
+    if (!v) return `<div class="ovp">${E.printHead("PETTY CASH VOUCHER", `<div class="soa-no"><small>DATE</small><b>${esc(E.mdy(c.csh_date).toUpperCase())}</b><small>PETTY CASH</small></div>`)}
+      ${box("PETTY CASH · MONEY PAID OUT", c.csh_no, row("PAID TO", c.paid_to) + row("METHOD", String(c.method || "").toUpperCase()) + row("REFERENCE NO", c.reference_no) + row("PURPOSE", c.purpose) + row("PREPARED BY", c.created_by_name), "RECEIVED BY (PAYEE) · SIGNATURE", "APPROVED BY · DIRECTOR IN CHARGE", c.paid_to,
+        E.isAdmin() && E.stampHtml ? E.stampHtml({ ...E.stampOf(E.S.profile.id, E.S.profile.full_name || "", "", true), date: E.mdy(c.csh_date) }) : "")}
+      ${c.status === "cancelled" ? `<div class="ovp-void">CANCELLED${c.cancel_note ? ` · ${esc(String(c.cancel_note).toUpperCase())}` : ""}</div>` : ""}</div>`; // 3.99.461
     return `<div class="ovp">${E.printHead("OFFICE VOUCHERS", `<div class="soa-no"><small>DATE</small><b>${esc(E.mdy(c.csh_date || v?.cv_date).toUpperCase())}</b><small>COLLECTION + CASH</small></div>`)}
       ${box("COLLECTION VOUCHER · MONEY RECEIVED", v?.cv_no || "", row("RECEIVED FROM", v?.received_from) + row("METHOD", String(v?.method || "").toUpperCase()) + row("REFERENCE NO", v?.reference_no) + row("PURPOSE", v?.note) + row("RECEIVED BY", v?.received_by), "PAID BY (PAYER)", "RECEIVED BY · EMON OVERRUNS")}
       ${box("CASH VOUCHER · MONEY PAID OUT", c.csh_no, row("PAID TO", c.paid_to) + row("METHOD", String(c.method || "").toUpperCase()) + row("REFERENCE NO", c.reference_no) + row("PURPOSE", c.purpose) + row("PREPARED BY", c.created_by_name), "RECEIVED BY (PAYEE) · SIGNATURE", "APPROVED BY · DIRECTOR IN CHARGE", c.paid_to, // 3.99.456: the payee signs; the Director in charge of the office approves
@@ -97,7 +101,7 @@
   };
   V.officevouchers = async () => {
     const can = E.isAdmin() || E.canWrite("eooffice");
-    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow">${can ? `<button type="button" class="btn primary" id="ovNew">${ic("plus")} New Collection + Cash Voucher</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
+    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn primary" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button><button type="button" class="btn" id="ovNew">${ic("plus")} Collection + Cash</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
     const here = E.stillHere();
     if (E.isAdmin()) E.loadSigners?.([E.S.profile.id]).catch(() => {}); // the Director's stamp for the Cash Voucher
     // 3.99.456: the office's money in one place: statistics, the month's chart and every Collection Voucher and Cash Voucher
@@ -127,19 +131,23 @@
       <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="x">Cancelled</button></div>
       <div id="ovRows"></div>`;
     const pillOf = (r) => r.status === "cancelled" ? `<span class="pill rejected">CANCELLED</span>` : r.status === "unpaid" ? `<span class="pill pending">UNPAID</span>` : `<span class="pill approved">PAID</span>`;
+    const openRow = (r) => { // 3.99.461: a tap opens the voucher
+      if (r.kind === "col") { location.hash = `collection/${r.id}`; return; }
+      const c = cash.find((x) => x.id === r.id); E.openPreview(`${c.collection_id ? "OFFICE VOUCHERS" : "PETTY CASH VOUCHER"} ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter" });
+    };
     const paint = (k) => {
       const list = rows.filter((r) => (k === "x" ? r.status === "cancelled" : !k || r.kind === k));
       $("#ovRows").innerHTML = list.length ? E.grid({ cols: [
         { label: "Date", get: (r) => E.mdy(r.date) },
         { label: "Voucher", html: (r) => `<b class="mono">${esc(r.no || "")}</b><small class="ov-k ${r.kind}">${r.kind === "cash" ? "CASH" : "COLLECTION"}</small>` },
         { label: "Name", get: (r) => String(r.who || "").toUpperCase() },
-        { label: "Purpose", get: (r) => r.what || "" },
         { label: "Amount", get: (r) => E.peso(r.amount), num: true },
         { label: "Status", html: pillOf },
-        { label: "", html: (r) => r.kind === "cash" ? `<button type="button" class="btn small" data-ovp="${esc(r.id)}">${ic("print")} Paper</button>${E.isAdmin() && r.status !== "cancelled" ? `<button type="button" class="btn small danger" data-ovx="${esc(r.id)}">${ic("x")} Cancel</button>` : ""}`
-            : `<a class="btn small" href="#collection/${esc(r.id)}">${ic("receipt")} Open</a>` }], rows: list, limit: 60 }) : `<div class="empty">No vouchers here.</div>`;
-      $$("[data-ovp]").forEach((b) => (b.onclick = () => { const c = cash.find((r) => r.id === b.dataset.ovp); E.openPreview(`OFFICE VOUCHERS ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter" }); }));
-      $$("[data-ovx]").forEach((b) => (b.onclick = async () => {
+        { label: "", html: (r) => r.kind === "cash" && E.isAdmin() && r.status !== "cancelled" ? `<button type="button" class="btn small danger icon-only" data-ovx="${esc(r.id)}" aria-label="Cancel ${esc(r.no)}" title="Cancel">${ic("x")}</button>` : "" }],
+        rows: list, limit: 60, onRow: openRow }) : `<div class="empty">No vouchers here.</div>`;
+      E.bindGrid($("#ovRows"), list, openRow);
+      $$("[data-ovx]").forEach((b) => (b.onclick = async (ev) => {
+        ev.stopPropagation();
         const c = cash.find((r) => r.id === b.dataset.ovx); if (!c) return;
         const note = await new Promise((done) => {
           let ok = false;
@@ -159,6 +167,29 @@
     $$("#ovF button").forEach((b) => (b.onclick = () => { $$("#ovF button").forEach((x) => x.classList.toggle("on", x === b)); paint(b.dataset.k); }));
     paint("");
     E.setRecords?.(`Vouchers: ${rows.length}`);
+    // 3.99.461: PETTY CASH VOUCHER: money paid out of the office cash on its own (SQL 191)
+    if ($("#ovPetty")) $("#ovPetty").onclick = () => {
+      const m = E.modal("New Petty Cash Voucher", `<div class="fields wide">
+          <label for="pcDate">Date</label><input id="pcDate" type="date" value="${E.isoToday()}" max="${E.isoToday()}">
+          <label for="pcAmt">Amount</label><input id="pcAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00">
+          <label for="pcTo">Paid To</label><input id="pcTo" type="text" maxlength="120" placeholder="Who the money is paid to">
+          <label for="pcPurpose">Purpose</label><input id="pcPurpose" type="text" maxlength="200" placeholder="e.g. WATER DELIVERY">
+          <label for="pcMethod">Method</label><select id="pcMethod">${OV_METHODS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+          <label for="pcRef">Reference No</label><input id="pcRef" type="text" maxlength="80" placeholder="Optional"></div>`,
+        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="pcSave">${ic("check")} Save Petty Cash Voucher</button>`);
+      $("[data-x]", m.el).onclick = () => m.close();
+      $("#pcSave", m.el).onclick = async () => {
+        const v = (id) => $("#" + id, m.el).value.trim();
+        if (!(Number(v("pcAmt")) > 0)) return toast("Type the amount.", true);
+        if (!v("pcTo")) return toast("Type who the money is paid to.", true);
+        if (!v("pcPurpose")) return toast("Type the purpose.", true);
+        const btn = $("#pcSave", m.el); btn.disabled = true;
+        const { data: r, error: err } = await sb.rpc("create_petty_cash", { p_data: { date: v("pcDate"), amount: v("pcAmt"), paid_to: v("pcTo"), purpose: v("pcPurpose"), method: v("pcMethod"), reference_no: v("pcRef") } });
+        btn.disabled = false;
+        if (err) return E.fail(err, /create_petty_cash|schema cache|PGRST202/.test(err.message || "") ? "Run the database update 191 first" : "Could not save the voucher");
+        m.close(); toast(`Saved: ${r.csh_no}.`); V.officevouchers();
+      };
+    };
     if ($("#ovNew")) $("#ovNew").onclick = () => {
       const m = E.modal("New Collection + Cash Voucher", `<p class="muted" style="margin-top:0">One step makes both: a <b>Collection Voucher</b> (money received, PAID) and a <b>Cash Voucher</b> (the same money paid out).</p>
         <div class="fields wide">

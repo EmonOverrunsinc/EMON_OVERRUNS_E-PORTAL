@@ -1726,7 +1726,7 @@
         <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="4">TOTAL AMOUNT DUE</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
       <p class="rem-p">Thank you for your business.</p>
-      <div class="rem-sign"><div class="rem-st">${sigPicOf(S.profile.id) ? `<img class="rem-sig" src="${sigPicOf(S.profile.id)}" alt="Signature">` : ""}${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div><div class="rem-line"></div><small>ISSUED BY</small></div>`;
+      <div class="rem-sign"><div class="rem-st">${sigPicOf(S.profile.id) ? `<img class="rem-sig" src="${sigPicOf(S.profile.id)}" alt="Signature">` : ""}${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div></div>`;
     E.openPreview(`Payment Reminder ${r0.account_no || ""}`, [page], { customerId: g.id });
   }
   V.newinvoice = async (custId) => {
