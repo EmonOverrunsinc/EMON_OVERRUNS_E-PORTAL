@@ -610,7 +610,7 @@
   }
   V.contacts = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("contacts", "Contact Messages", `
+    E.shell("contacts", "Inbox", `
       <div class="tabs" id="ctF"><button type="button" class="on" data-f="new">New</button><button type="button" data-f="replied">Replied</button><button type="button" data-f="">All</button></div>
       <div id="ctRes">${busy()}</div>`);
     const fresh = E.loadGuard();

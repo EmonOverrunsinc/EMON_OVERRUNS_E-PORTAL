@@ -22,7 +22,7 @@
   const KIND = { daily: "Daily Operation Cost", rent: "Monthly Rental", supplier: "Supplier Payment", bills: "Bills / Utilities", salary: "Salary", other: "Other Expense", deposit: "Bank Deposit", cashout: "Cash Out" };
   const USE = ["rent", "supplier", "bills", "salary", "other", "deposit"]; // 3.99.221: paid from the cash taken out (Net Balance)
   const missing = (e) => /outlet|does not exist|schema cache|PGRST20[25]|42P01/.test(`${e?.message || ""} ${e?.code || ""}`);
-  const needSql = `<div class="empty">The Outlets need the database update <b>109</b>. Run it on the updates page, then open this page again.</div>`;
+  const needSql = `<div class="empty">The Stores need the database update <b>109</b>. Run it on the updates page, then open this page again.</div>`;
   const today = () => E.isoToday();
   const monthNow = () => today().slice(0, 7);
   const monthEnd = (m) => { const [y, mo] = m.split("-").map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, "0")}`; };
@@ -203,11 +203,18 @@
     for (let i = 1; i <= n; i++) { const r = sales.filter((x) => x.sale_date === key(i)); vals.push(sum(r, "total")); empty.push(!r.length); labels.push(`${mon} ${i}`); }
     return vals.some((v) => v > 0) ? E.candles(vals, { labels, empty, title, sub: E.monthText(m) }) : "";
   };
+  // 3.99.437: each store's net sales this month, side by side (green on / above the stores' average, red below)
+  const storeBars = (act, m) => {
+    if (act.length < 1) return "";
+    const top = Math.max(1, ...act.map((r) => r.net)), avg = act.reduce((s, r) => s + r.net, 0) / act.length;
+    return `<div class="cdl stb"><div class="cdl-h"><b>Store Sales</b><small>${esc(E.monthText(m))}</small><span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span></span></div>
+      ${[...act].sort((a, b) => b.net - a.net).map((r) => `<a class="stb-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}</b><span class="stb-bar"><i class="${r.net >= avg ? "up" : "dn"}" style="width:${Math.max(2, (r.net / top) * 100)}%"></i></span><em>₱ ${peso(r.net)}</em><small>Today ₱ ${peso(r.today)}</small></a>`).join("")}</div>`;
+  };
   const kpi = (k, v, cls = "") => `<div class="ol-kpi ${cls}${num(v) < 0 ? " neg" : ""}"><small>${esc(k)}</small><b>₱ ${peso(v)}</b></div>`;
 
   // ---------- Outlets: the list of the shops ----------
   V.outlets = async () => {
-    E.shell("outlets", "Retail Outlets", `<div id="olBody">${busy()}</div>`);
+    E.shell("outlets", "Stores", `<div id="olBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: outlets, error } = await sb.from("outlets").select("*").order("code");
     if (!here()) return;
@@ -221,6 +228,7 @@
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
+      ${S.hideMoney && !isAdmin() ? "" : `${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow")}${storeBars(act, m)}`}
       ${isAdmin() ? `<div class="pg-more"><button type="button" class="pg-more-btn" id="olMore" aria-label="More" aria-haspopup="true">⋯</button><div class="pg-more-list" id="olMoreList" hidden><button type="button" id="olNew">${ic("plus")} Add Store</button></div></div>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
@@ -232,7 +240,7 @@
           </div>
           <div class="ol-card-n"${r.hasActivity ? "" : " hidden"}><div><small>Today</small><b>₱ ${peso(r.today)}</b></div><div><small>Net Sales</small><b>₱ ${peso(r.net)}</b></div><div><small>Expenses</small><b>₱ ${peso(r.op)}</b></div>
             <div><small>Cash Out</small><b>₱ ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>₱ ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>₱ ${peso(r.pool)}</b></div></div></a>`;
-      }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>⋯</b> at the top right, then <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the outlet's page."}</div>`}</div>`;
+      }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>⋯</b> at the top right, then <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>`;
     rankCards($("#olBody"), m);
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
       const o = outlets.find((x) => x.id === h.outlet_id); if (!o) return;
@@ -260,7 +268,7 @@
       $("#olMore").onclick = () => { list.hidden = !list.hidden; if (!list.hidden) document.addEventListener("click", away, true); };
       $("#olNew").onclick = () => { close(); editOutlet(null, outlets.length, nextCode(outlets)); };
     }
-    E.setRecords(`Outlets: ${outlets.length}`);
+    E.setRecords(`Stores: ${outlets.length}`);
   };
 
   // ---------- add or change a shop ----------
@@ -304,7 +312,7 @@
       e.target.disabled = false;
       if (r.error) return fail(r.error, /duplicate|unique/i.test(r.error.message) ? `The code ${row.code} is already used.` : "Could not save the outlet");
       const lease = o ? [] : Array.from($("#olLease", m.el)?.files || []);
-      m.close(); toast(o ? "Outlet saved." : `${row.code} added.`);
+      m.close(); toast(o ? "Store saved." : `${row.code} added.`);
       if (lease.length) await saveLease(r.data, lease);
       location.hash = "outlet/" + r.data.id; if (o) E.route();
     };
@@ -314,12 +322,12 @@
   // 3.99.224: leaving the page closes an open INFO sheet
   window.addEventListener("hashchange", () => { document.querySelectorAll("body > .os-info").forEach((x) => x.remove()); document.body.classList.remove("os-info-open"); });
   V.outlet = async (id, month) => {
-    E.shell("outlets", "Retail Outlets", `<div id="olBody">${busy()}</div>`);
+    E.shell("outlets", "Stores", `<div id="olBody">${busy()}</div>`);
     const here = E.stillHere();
     const m = /^\d{4}-\d{2}$/.test(month || "") ? month : monthNow();
     const { data: o, error } = await sb.from("outlets").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
-    if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This outlet was not found. <a href="#outlets">Back to Outlets</a></div>`; return; }
+    if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
     const first = `${m}-01`, last = monthEnd(m), start = String(o.created_at).slice(0, 10);
     const mine = !!S.hideMoney && !isAdmin();
     const [st, sales, exps, pays, invs, cust, soaMonths, clos, dayH] = await Promise.all([
@@ -499,7 +507,7 @@
     if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
     if ($("#olMrep")) $("#olMrep").onclick = () => monthReports(o, m, sales, exps); // 3.99.432
     if ($("#olSoa")) $("#olSoa").onclick = () => printSoa(o, m, { sales, exps, pays, net, out, cash, paid, cust, owed: cust ? owed : null, op: opCost, used: usedM, pool, drawer, staff: st });
-    E.setRecords(`Outlet: ${o.code}`);
+    E.setRecords(`Store: ${o.code}`);
     document.body.classList.remove("os-info-open");
     let want = ""; try { want = sessionStorage.getItem("eoSoaPrint") || ""; } catch (_) {}
     if (want === `${id}:${m}`) { try { sessionStorage.setItem("eoSoaPrint", ""); } catch (_) {} setTimeout(() => $("#olSoa")?.click(), 200); }
@@ -781,7 +789,7 @@
   }
   E.assignStaff = assignForm; E.staffHtml = staffHtml; E.bindStaff = bindStaff; E.STAFF_SEL = STAFF_SEL;
   // 3.99.326: the ASSIGNED EMPLOYEES of a regional office (Manila / Dhaka), on top of its page; the Director assigns
-  const OFFICE_NAME = { manila: "REGIONAL OFFICE MANILA", dhaka: "REGIONAL OFFICE DHAKA" };
+  const OFFICE_NAME = { manila: "MANILA OFFICE", dhaka: "DHAKA OFFICE" };
   async function officeStaff(el, office) {
     if (!el) return;
     const [{ data, error }, post] = await Promise.all([
@@ -1057,7 +1065,7 @@
       : vst("wait", `<b>PENDING</b>${stampAmount}`);
     const list = (title, rows, cols) => `<div class="soa-sec"><h4>${title}</h4>${rows.length ? `<table class="soa-t"><thead><tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>` : `<div class="soa-none">None this day.</div>`}</div>`;
     const page = `<div class="soa-doc">${E.printHead("DAILY SALES REPORT", `<div class="soa-no"><small>Sales Record No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(date))}</small>${r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? `<small class="soa-corr">CORRECTED ${esc(mdy(new Date(r.updated_at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })))}</small>` : ""}</div>`)}
-      <div class="soa-info"><div><small>Outlet</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Date</small><b>${esc(mdy(date))}</b></div>
+      <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Date</small><b>${esc(mdy(date))}</b></div>
         <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div><div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
         <div class="dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(`${resp.first_name || ""} ${resp.last_name || ""}`.trim().toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
         <div class="dsr-resp w2"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
@@ -1115,7 +1123,7 @@
     const blocks = [];
     const head = `${E.printHead("OUTLET STATEMENT", `<div class="soa-no"><small>Statement No</small><b class="mono">${esc(soaNo)}</b><small>${esc(E.monthText(m))}</small></div>`)}`;
     const info = `<div class="soa-info">
-        <div><small>Outlet</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div>
+        <div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div>
         <div><small>Period</small><b>${esc(E.monthText(m))}</b></div>
         <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div>
         <div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
@@ -1148,7 +1156,7 @@
     // the signatures
     blocks.push(dsrSign(bossId, mdy(isoNow()))); // no Store Responsible signature; the tiles show the sums
     const html = [`<div class="soa-doc">${blocks.join("")}</div>`];
-    E.openPreview(`Outlet Statement ${o.code} ${E.monthText(m)}`, html, { trx: null });
+    E.openPreview(`Store Statement ${o.code} ${E.monthText(m)}`, html, { trx: null });
     storeHead(o);
     $$(".preview .page").forEach((pg) => pg.classList.add("dsr-page")); // 3.99.374: the same clean close as the daily report; no barcode in the letterhead
   }
@@ -1156,14 +1164,14 @@
   // ======================================================================
   // 3.99.156: REGIONAL OFFICE: one menu item with Purchase Order, Billing and E-Bill inside
   // ======================================================================
-  E.regTabs = (on) => { const it = E.regionalItems(); return it.length > 1 ? `<nav class="subnav reg-nav" aria-label="Dhaka office sections"><a href="#regional" class="${on === "regional" ? "on" : ""}">${ic("globe")} Regional Office Dhaka</a>${it.map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${esc(l)}</a>`).join("")}</nav>` : ""; };
+  E.regTabs = (on) => { const it = E.regionalItems(); return it.length > 1 ? `<nav class="subnav reg-nav" aria-label="Dhaka office sections"><a href="#regional" class="${on === "regional" ? "on" : ""}">${ic("globe")} Dhaka Office</a>${it.map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${esc(l)}</a>`).join("")}</nav>` : ""; };
   const REG_SAY = { purchase: "Purchase requests, negotiations and approvals", billing: "Company payments and vouchers", inventory: "Shipment bills, release status and payments" };
   V.regional = async () => {
     const it = E.regionalItems();
 
-    E.shell("regional", "Regional Office Dhaka", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
+    E.shell("regional", "Dhaka Office", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
     const here = E.stillHere();
-    officeStaff($("#offStaff"), "dhaka"); E.officeReport?.("Regional Office Dhaka"); // 3.99.326
+    officeStaff($("#offStaff"), "dhaka"); E.officeReport?.("Dhaka Office"); // 3.99.326
     const cnt = (q) => q.then((r) => (r.error ? null : r.count), () => null);
     const ask = {
       purchase: () => cnt(sb.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "negotiation"])).then((n) => (n == null ? "" : n ? `${n} waiting for approval` : "Nothing waiting")),
@@ -1171,6 +1179,6 @@
       inventory: () => cnt(sb.from("stock_bills").select("id", { count: "exact", head: true }).neq("status", "paid")).then((n) => (n == null ? "" : n ? `${n} not paid yet` : "All paid"))
     };
     await Promise.all(it.map(([k]) => (ask[k] ? ask[k]().then((t) => { if (here() && $(`#regN-${k}`)) $(`#regN-${k}`).textContent = t; }) : null)));
-    E.setRecords(`Regional Office Dhaka: ${it.length}`);
+    E.setRecords(`Dhaka Office: ${it.length}`);
   };
 })();
