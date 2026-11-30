@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.479"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.480"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.479"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.480"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -101,7 +101,7 @@
   const amt = (v) => Number(v || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const achHtml = (a, kind) => {
     if (!a) return `<div class="empty">No achievement yet. It needs the database updates <b>126</b> and <b>130</b>.</div>`;
-    const shop = kind === "outlet", when = (p) => (shop ? mdy(p) : `WEEK OF ${mdy(p)}`), list = a.medals || [];
+    const shop = kind === "outlet", list = a.medals || [];
     const pool = shop ? "" : (() => {
       const y = a.year || new Date().getFullYear(), lines = [1, 2, 3].map((k) => [k, num(a[`${MKEY[k]}_y`])]), tot = lines.reduce((s, [k, n]) => s + n * PRIZE[k], 0);
       return `<div class="prize-pool"><div class="pp-h">${ic("crown")} PRIZE POOL ${y}</div>
@@ -348,7 +348,7 @@
   }
   // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
-  // 3.99.479: what replaces a loader fades in softly (no sudden jump)
+  // 3.99.480: what replaces a loader fades in softly (no sudden jump)
   new MutationObserver((list) => {
     for (const m of list) {
       if (![...m.removedNodes].some((n) => n.nodeType === 1 && (n.classList.contains("loading") || n.querySelector?.(".loading.sk")))) continue;
@@ -1631,7 +1631,7 @@
   const REGIONAL = [["purchase", "Purchase Orders", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
   const regionalItems = () => REGIONAL.filter(([k]) => (k === "purchase" ? isStaff() && hasModule("purchase") : hasModule(k)));
   const REG_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"];
-  const ACTIVE_OF = { officevouchers: "eooffice", employees: "eooffice", newemployee: "eooffice", editemployee: "eooffice", employee: "eooffice", payroll: "eooffice", payslip: "eooffice", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "eooffice", jobapp: "eooffice", positions: "eooffice", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
+  const ACTIVE_OF = { officevouchers: "eooffice", employees: "eooffice", newemployee: "eooffice", editemployee: "eooffice", employee: "eooffice", payroll: "eooffice", payslip: "eooffice", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "eooffice", jobapp: "eooffice", positions: "eooffice", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);

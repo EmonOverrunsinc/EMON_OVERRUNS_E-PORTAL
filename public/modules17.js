@@ -334,7 +334,7 @@
     const { data: o, error } = await sb.from("outlets").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
     if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
-    const first = `${m}-01`, last = monthEnd(m), start = String(o.created_at).slice(0, 10);
+    const first = `${m}-01`, last = monthEnd(m);
     const mine = !!S.hideMoney && !isAdmin();
     const [st, sales, exps, pays, invs, cust, soaMonths, clos, dayH] = await Promise.all([
       sb.from("outlet_staff").select(STAFF_SEL).eq("outlet_id", id).then((r) => r.data || []),
