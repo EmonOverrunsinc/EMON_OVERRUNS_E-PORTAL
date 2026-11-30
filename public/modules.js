@@ -1721,12 +1721,12 @@
     const page = `${printHead("PAYMENT REMINDER", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>NOTICE REF NO</small><b class="mono">${esc(no)}</b></div>`)}
       <div class="rem-to"><small>TO</small><b>${esc(fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase())}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
       <p class="rem-p">Dear Customer,</p>
-      <p class="rem-p">Our records show that the invoices below are past their due date. The total amount due is <b>PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this reminder.</p>
+      <p class="rem-p">Our records show that the invoices below are past their due date. The total amount due is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this reminder.</p>
       <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
         <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="4">TOTAL AMOUNT DUE</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
       <p class="rem-p">Thank you for your business.</p>
-      <div class="rem-sign"><div class="rem-st">${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div><div class="rem-line"></div><small>ISSUED BY</small></div>`;
+      <div class="rem-sign"><div class="rem-st">${sigPicOf(S.profile.id) ? `<img class="rem-sig" src="${sigPicOf(S.profile.id)}" alt="Signature">` : ""}${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div><div class="rem-line"></div><small>ISSUED BY</small></div>`;
     E.openPreview(`Payment Reminder ${r0.account_no || ""}`, [page], { customerId: g.id });
   }
   V.newinvoice = async (custId) => {
