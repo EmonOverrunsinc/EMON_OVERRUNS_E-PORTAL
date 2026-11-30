@@ -6570,3 +6570,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .pin-box .pin-act { display: flex; align-items: center; }
 @media (max-width: 600px) { .pin-box { grid-template-columns: auto minmax(0, 1fr); } .pin-box .pin-act { grid-column: 1 / -1; } }
 .pphoto.pqr .key { max-width: none; font-size: 9px; white-space: nowrap; letter-spacing: .04em; }
+/* 3.99.453: Customer Details: the Account Summary in 3 columns */
+.page .pgrid2.pgrid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.page .pgrid2.pgrid3 .span3 { grid-column: 1 / -1; }
