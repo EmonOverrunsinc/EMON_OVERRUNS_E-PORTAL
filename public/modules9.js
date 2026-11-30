@@ -125,7 +125,7 @@
         ${E.stampHtml ? E.stampHtml(E.stampOf ? E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
       <div class="idc-bsec">${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${em.employee_no} `.repeat(14))}</span></div>` : ""}
-        <div class="idc-miniseal">${E.secSeal ? E.secSeal(d.card.card_no, { code: d.seal || "", trx: d.card.id || "", by: E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN")) || "", lines: [fullName(em).toUpperCase(), em.employee_no || "", (em.position || "EMPLOYEE").toUpperCase()].filter(Boolean) }) : ""}</div></div>
+        <div class="idc-miniseal">${E.secSeal ? E.secSeal(em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no, { code: d.seal || "", trx: d.card.id || "", by: E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN")) || "", lines: [fullName(em).toUpperCase(), em.employee_no || "", (em.position || "EMPLOYEE").toUpperCase()].filter(Boolean) }) : ""}</div></div>
       <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(em.employee_no)}</b></div>
     </div>`;
   }
@@ -336,7 +336,7 @@
           </div>
           <details class="idf-more"><summary>More</summary><div class="btnrow">
             ${card && at === "active" && pin?.set ? act("idfOtp", "New One-Time PIN", "key") : ""}
-            ${card ? `<button type="button" class="btn" id="idcExp">${ic("edit")} Edit Expiration Date</button><button type="button" class="btn danger" id="idcBlock">${ic("x")} Block Card</button>
+            ${card ? `<button type="button" class="btn danger" id="idcBlock">${ic("x")} Block Card</button>
               <button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button><button type="button" class="btn danger" id="idcCancel">${ic("x")} Cancel Card</button>` : ""}
             ${em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Access</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Access</button>`) : ""}
           </div></details>
@@ -414,22 +414,21 @@
     if ($("#idcUnfreeze", el)) $("#idcUnfreeze", el).onclick = async () => { if (!(await E.confirmBox(`Unfreeze <b>${esc(fullName(em))}</b>? The employee can sign in again.`, { title: "Unfreeze Access", ok: "Unfreeze" }))) return; run("unfreeze_employee", { p_employee: em.id }, `${fullName(em)} is unfrozen.`); };
     if ($("#idcBlack", el)) $("#idcBlack", el).onclick = async () => { const n = await why("Blacklist Card", `Blacklist card <b>${esc(card.card_no)}</b>? It can never be used again.`, "Blacklist"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "blacklisted", p_note: n }, `Card ${card.card_no} blacklisted.`); };
     if ($("#idcCancel", el)) $("#idcCancel", el).onclick = async () => { const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops at once.`, "Cancel Card"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled.`); };
-    if ($("#idcExp", el)) $("#idcExp", el).onclick = () => {
-      const m = E.modal("Edit Expiration Date", `<label for="idcExpD">Valid Until</label><input id="idcExpD" type="date" min="${E.isoToday()}" value="${esc(card.valid_until)}">`,
-        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcExpS">${ic("check")} Save</button>`);
-      $("[data-x]", m.el).onclick = () => m.close();
-      $("#idcExpS", m.el).onclick = async () => {
-        const v = $("#idcExpD", m.el).value;
-        if (!v) return toast("Choose the date.", true);
-        const { error } = await sb.rpc("set_card_expiry", { p_card: card.id, p_date: v });
-        if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 111 first" : "Could not change the date");
-        m.close(); toast(`Card ${card.card_no} is valid until ${mdy(v)}. Print the card again.`); again();
-      };
-    };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
-      if (!(await E.confirmBox(card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>?<br><br>Card <b>${esc(card.card_no)}</b> stops working at once. The new card goes through the steps: printing (PHP 150 fee), office, collection, activation.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`, { ok: "Generate New ID" }))) return;
-      const { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id });
+      // 3.99.457: how long the card is valid is chosen here, before the card; after it is made the dates are locked (SQL 189)
+      const months = await new Promise((done) => {
+        let ok = false;
+        const md = E.modal("Generate New ID", `<p style="margin-top:0">${card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>? Card <b>${esc(card.card_no)}</b> stops working at once.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`} The card shows the employee's details as they are now.</p>
+          <div class="fields wide"><label for="idcVal">ID Card Valid</label><select id="idcVal"><option value="6" selected>6 months</option><option value="12">12 months</option></select></div><p class="muted">The valid date cannot be changed after the card is made. When it expires, generate a new card.</p>`,
+          `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcGo">${ic("plus")} Generate New ID</button>`, { onClose: () => { if (!ok) done(null); } });
+        if (em.card_valid_months) $("#idcVal", md.el).value = String(em.card_valid_months === 12 ? 12 : 6);
+        $("[data-x]", md.el).onclick = () => md.close();
+        $("#idcGo", md.el).onclick = () => { ok = true; const v = Number($("#idcVal", md.el).value) || 6; md.close(); done(v); };
+      });
+      if (!months) return;
+      let { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id, p_months: months });
+      if (error && /p_months|function|PGRST202/.test(error.message || "")) ({ data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id })); // before SQL 189
       if (error) return fail(error, "Could not generate the ID card");
       toast(`ID card ${data.card_no} generated. Next: Send to Printing.`); again();
     };
