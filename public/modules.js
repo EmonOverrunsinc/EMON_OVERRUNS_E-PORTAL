@@ -2833,12 +2833,43 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
     draw();
   }
+  // 3.99.441: DATA BACKUP: every main table in one Excel file (one sheet each), read page by page (the Director sees all)
+  const BACKUP = [["Customers", "customers"], ["Invoices", "invoice_balances"], ["Payments", "payments_received"], ["Credit Memos", "credit_memos"],
+    ["Customer Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
+    ["Purchase Orders", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
+    ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
+    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"]];
+  async function dataBackup(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true; const msg = $("#bkMsg"), sheets = [], skipped = [];
+    try {
+      for (const [name, table] of BACKUP) {
+        if (msg) msg.textContent = `Reading ${name}…`;
+        const r = await E.allRows(() => sb.from(table).select("*")).catch((e) => ({ error: e }));
+        if (r.error) { skipped.push(name); continue; }
+        const rows = r.data || [], keys = [...new Set(rows.flatMap((o) => Object.keys(o)))];
+        const cell = (v) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : typeof v === "number" ? v : /^-?\d+(\.\d+)?$/.test(String(v)) && String(v).length < 15 && !/^0\d/.test(String(v)) ? Number(v) : String(v));
+        sheets.push({ name: `${name} (${rows.length})`.slice(0, 31), rows: [keys.length ? keys.map((k) => k.toUpperCase()) : ["NO RECORDS"], ...rows.map((o) => keys.map((k) => cell(o[k])))] });
+      }
+      if (msg) msg.textContent = "Making the Excel file…";
+      const blob = await E.xlsxBlob(sheets), day = E.isoToday();
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `EMON-OVERRUNS-Backup-${day}.xlsx`; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      if (msg) msg.textContent = `Downloaded · ${sheets.length} sheets · ${sheets.reduce((s, x) => s + x.rows.length - 1, 0)} records${skipped.length ? ` · not included: ${skipped.join(", ")}` : ""}`;
+      toast("Backup downloaded.");
+    } catch (e) { if (msg) msg.textContent = ""; fail(e, "Could not make the backup"); }
+    btn.disabled = false;
+  }
   V.settings = () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
-      <small>PNG · transparent</small></div></div>`);
+      <small>PNG · transparent</small></div></div>
+      <div class="window bk-win"><div class="wtitle">Data Backup</div><div class="wbody">
+        <p class="muted" style="margin-top:0">All records in one Excel file: one sheet each for customers, invoices, payments, orders, vouchers, employees, payroll, stores and more. Keep it safe.</p>
+        <button type="button" class="btn primary" id="bkGo">${ic("download")} Download Backup (Excel)</button><div id="bkMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
+    $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
     $("#lgFile").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       const path = `Logo_${Date.now()}.${extOf(f)}`;
