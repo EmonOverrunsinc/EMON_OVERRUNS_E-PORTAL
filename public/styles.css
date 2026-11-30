@@ -6648,3 +6648,4 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .rem-sign .rem-sig { position: static !important; transform: none !important; height: 12mm; max-width: 50mm; object-fit: contain; margin-bottom: -2mm; }
 .page .rem-sign .rem-st { min-height: 0 !important; }
 .fu-msg { width: 100%; font: 14px/1.5 inherit; }
+.fu-invs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; } .fu-invs a { font-size: 12px; font-weight: 700; color: #1d4fb0; text-decoration: underline; }

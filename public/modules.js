@@ -1697,7 +1697,7 @@
     const rowHtml = (g) => { const r0 = g.inv[0];
       return `<div class="fu-row fu-${band(g.days)}" data-fu="${esc(g.id)}">
         <div class="fu-who"><a href="#customer/${esc(g.id)}"><b>${esc(E.shortName(r0))}</b></a><small class="mono">${esc(r0.account_no || "")}</small></div>
-        <div class="fu-amt"><b>PHP ${peso(g.total)}</b><small>${g.inv.length} invoice${g.inv.length === 1 ? "" : "s"}</small></div>
+        <div class="fu-amt"><b>PHP ${peso(g.total)}</b><small class="fu-invs">${g.inv.map((r) => `<a class="mono" href="#invoice/${esc(r.id)}">${esc(r.invoice_no)}</a>`).join(" ")}</small></div>
         <div class="fu-meta"><div class="fu-days"><b>${g.days}</b><small>days late</small></div>
         <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div></div>
         <div class="fu-act">${g.c.phone ? `<a class="btn small" href="tel:${esc(String(g.c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}<button type="button" class="btn small" data-msg="${esc(g.id)}">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" data-rem="${esc(g.id)}">${ic("print")} Notice</button></div></div>`; };
