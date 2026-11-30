@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.488"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.489"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.488"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.489"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1639,6 +1639,8 @@
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   const isPhone = () => window.innerWidth < 900;
 
+  // 3.99.489: the X at the top of the menu closes it (one listener for the whole page, so it works after the menu is drawn again)
+  document.addEventListener("click", (e) => { if (e.target.closest?.("#drawerX")) drawerOpen(false); });
   function drawerOpen(open) {
     document.body.classList.toggle("drawer-open", open);
     const b = $("#tbMenu"); if (b) b.setAttribute("aria-expanded", String(open));
@@ -1787,7 +1789,6 @@
     bindSwipe();
     bindBack("#dashboard");
     $("#tbMenu").onclick = () => drawerOpen(!document.body.classList.contains("drawer-open"));
-    if ($("#drawerX")) $("#drawerX").onclick = () => drawerOpen(false); // 3.99.4: the X at the top of the menu
     $("#scrim").onclick = () => drawerOpen(false);
     $$("#drawer a").forEach((a) => (a.onclick = () => { if (isPhone()) drawerOpen(false); }));
     $("#signOut").onclick = signOut;

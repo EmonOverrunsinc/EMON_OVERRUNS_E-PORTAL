@@ -6554,3 +6554,10 @@ fieldset > legend { border-color: transparent !important; }
 .qcl-hero, .ins-head { border-bottom-color: transparent !important; }
 .cdl-avg { border-top-color: #9aa9c7 !important; }
 .os-hero, #main .os-hero { border-bottom: 0 !important; box-shadow: 0 6px 18px rgba(16, 32, 63, .12) !important; }
+/* 3.99.489: the pop-up message sits under the top bar (it no longer covers the bar or the menu's X) and taps go through it;
+   the OTHER part of the menu is smaller */
+.toast { top: calc(84px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; pointer-events: none; }
+.drawer-x { position: relative; z-index: 3; touch-action: manipulation; }
+.drawer a.sub { font-size: 13px !important; min-height: 38px; padding-top: 6px !important; padding-bottom: 6px !important; }
+.drawer a.sub .num { transform: scale(.85); transform-origin: center; }
+.drawer .drawer-sep { font-size: 10.5px !important; }
