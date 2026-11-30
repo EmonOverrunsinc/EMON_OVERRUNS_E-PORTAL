@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.439"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.440"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.439"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.440"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -248,7 +248,8 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const isAdmin = () => S.profile?.role === "admin";
-  const isStaff = () => ["admin", "staff"].includes(S.profile?.role);
+  const isStaff = () => ["admin", "coadmin", "staff"].includes(S.profile?.role); // 3.99.440: + CO-ADMIN
+  const isCoAdmin = () => S.profile?.role === "coadmin";
   const meId = () => S.session?.user?.id;
   // a "label | value" table; a row [label, value, html] shows html as it is instead of the value; an empty value shows —
   const kvTable = (rows) => `<div class="grid-wrap"><table class="grid kv-table"><tbody>${rows.map(([k, v, html]) => `<tr><th scope="row">${esc(k)}</th><td>${html || esc(v || "—")}</td></tr>`).join("")}</tbody></table></div>`;
@@ -271,7 +272,7 @@
   const ebillStep = (s) => EBILL_STEP[s] || String(s || "").toUpperCase();
   const ebillPill = (s) => pill(s, ebillStep(s));
   // The top role is called Director in the portal (stored as "admin"); everyone else is shown with their job position.
-  const roleName = (r) => ({ admin: "Full Access", staff: "Employee", viewer: "Viewer" })[r] || r || "";
+  const roleName = (r) => ({ admin: "Admin", coadmin: "Co-Admin", staff: "User", viewer: "User" })[r] || r || ""; // 3.99.440: ADMIN · CO-ADMIN · USER
   const personTitle = (role, position) => role === "admin" ? position || "Operational Director" : position || roleName(role); // 3.99.232: the Director's own Position first
   // 3.99.253: the level of a position: 2 silver (manager, officer, director, head, accountant), 3 bronze (supervisor, lead,
   // in-charge, coordinator, cashier), else plain
@@ -826,7 +827,7 @@
     S.mainDirector = md === true; S.position = pos;
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
     // 3.63: a staff login sees amounts only with "13 See Balances & History"; the screen carries the login's name (against screenshots)
-    S.hideMoney = !!data && data.role !== "admin" && Array.isArray(data.modules) && !data.modules.includes("money");
+    S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && Array.isArray(data.modules) && !data.modules.includes("money");
     S.hideMoneyBase = S.hideMoney;
     staffMark(data);
   }
@@ -1601,11 +1602,11 @@
   };
   // Admins see everything; NULL modules = all (older accounts).
   // 3.31: Employees, Payroll and Job Applications come with EO-Office (there is no Employee (HR) access any more)
-  const hasModule = (m) => !m || isAdmin() || !S.profile?.modules || S.profile.modules.includes(m === "employees" ? "eooffice" : m);
+  const hasModule = (m) => !m || isAdmin() || isCoAdmin() || !S.profile?.modules || S.profile.modules.includes(m === "employees" ? "eooffice" : m);
   // 3.96: the statements of account only for those who see the money history (EMON HASAN, or "13 See Balances & History")
   const canOpen = (key) => { if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
   // Staff may add records in the sections they can open; viewers only look.
-  const canWrite = (m) => isAdmin() || (isStaff() && hasModule(m));
+  const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
   // 3.43: EVA AI for the Director and the staff the Director ticked "12 EVA AI" for (never given by the old all-access)
   const canAI = () => isAdmin() || (isStaff() && (S.profile?.modules || []).includes("ai"));
   const OTHER = [
@@ -3408,7 +3409,7 @@
       const cols = [
         { label: "Name", get: (r) => r.full_name || "" }, { label: "Username", get: (r) => r.username ? "@" + r.username : "" }, { label: "Email", get: (r) => r.email || "" },
         { label: "Position", get: (r) => personTitle(r.role, posOf.get(r.id)) },
-        { label: "Access Level", html: (r) => sel(r.id, "role", r.role, ["admin", "staff", "viewer"], roleName) },
+        { label: "Access Level", html: (r) => sel(r.id, "role", r.role, ["admin", "coadmin", "staff", "viewer"], (x) => (x === "viewer" ? "User (view only)" : roleName(x))) },
         { label: "Status", html: (r) => sel(r.id, "status", r.status, ["pending", "active", "disabled"], (o) => o[0].toUpperCase() + o.slice(1)) + " " + pill(r.status) },
         { label: "Last Seen", html: (r) => r.status === "active" && online(r.last_seen_at) ? `<span class="dot-on"></span> Active now` : esc(r.last_seen_at ? timeAgo(r.last_seen_at) : "—") },
         { label: "Joined", get: (r) => mdy(r.created_at) },
@@ -3682,7 +3683,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { candles, uidBox, uidText, officeText,
+  Object.assign(window.EO, { isCoAdmin, candles, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, pushAlert, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
