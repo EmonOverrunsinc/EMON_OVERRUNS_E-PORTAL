@@ -381,7 +381,7 @@
       : empty("No expense this month.");
     const cashTab = cash > 0 ? `<div class="grid-scroll"><table class="os-t"><thead><tr><th>DATE</th><th>CASH OUT TO</th><th>NOTE</th><th class="num">AMOUNT</th><th></th></tr></thead><tbody>
         ${sales.filter((r) => nonCash(r) > 0).map((r) => `<tr class="os-gc"><td><b>${esc(mdy(r.sale_date))}</b></td><td><b>GCash</b></td><td>—</td><td class="num"><b class="os-co">${peso(nonCash(r))}</b></td><td></td></tr>`).join("")}
-        ${cos.map((r) => `<tr><td><b>${esc(mdy(r.exp_date))}</b></td><td><b>${esc(r.payee || "—")}</b></td><td>${esc(r.note || "—")}</td><td class="num"><b class="os-co">${peso(r.amount)}</b></td><td>${tools("outlet_expenses", r)}</td></tr>`).join("")}</tbody>
+        ${cos.map((r) => `<tr><td><b>${esc(mdy(r.exp_date))}</b></td><td><b>${esc(r.payee || "—")}</b></td><td>${esc(r.note || "")}</td><td class="num"><b class="os-co">${peso(r.amount)}</b></td><td>${tools("outlet_expenses", r)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="3">TOTAL CASH OUT</td><td class="num">${peso(cash)}</td><td></td></tr></tfoot></table></div>`
       : empty("No cash out this month.");
     const invRows = invs.map((r) => `<a class="ol-li link" href="#invoice/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.invoice_no)}</b><small>${esc(mdy(r.invoice_date))} · due ${esc(mdy(r.due_date))}</small></div><em class="ol-amt out">₱ ${peso(r.balance)}</em></a>`).join("");
@@ -907,7 +907,7 @@
     const first15 = daySales.slice(0, 15).reduce((a, b) => a + b, 0);
     const sales1 = `<div class="mr">${head(sTitle)}<div class="mr-body">
       ${cards([["TOTAL SALES", P(total, 0), `${mon} 1 – ${N}`, NAVY], ["DAYS RECORDED", `${nRec} / ${N}`, nRec === N ? "All days" : `${N - nRec} missing`, NAVY], ["AVERAGE / DAY", P(avg, 0), "", GOLD], ["HIGHEST DAY", P(hi, 0), `${mon} ${hiD}`, GREEN], ["LOWEST DAY", P(lo, 0), `${mon} ${loD}`, RED]])}
-      <div class="mr-ch"><h4>Daily Sales (₱)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Above average <i style="background:${RED}"></i>Below average <i class="ln"></i>Average</span></div>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;
+      <div class="mr-ch"><h4>Daily Sales (₱)</h4><span class="mr-key"><i style="background:${GREEN}"></i>Above <i style="background:${RED}"></i>Below <i class="ln"></i>AVG</span></div>${chart(daySales, { cols: colS, labels: [hiD, loD], avgLine: avg })}</div>${foot(sFoot, 1)}</div>`;
     const sales2 = `<div class="mr">${head(sTitle)}<div class="mr-body mr-cols">
       <div class="mr-two"><h3>Daily Sales</h3><div class="mr-tt">${sTable(days.slice(0, half))}${sTable(days.slice(half), true)}</div></div>
       <div class="mr-side"><h3>Summary</h3><table class="mr-t mr-sum"><thead><tr><th>Item</th><th class="r">Value</th></tr></thead><tbody>
