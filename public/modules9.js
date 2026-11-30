@@ -483,7 +483,7 @@
   // ---------- the employee's ID card in My Profile (3.28: signs in with the card and the account password, no PIN) ----------
   async function cardInfoBox(el, employee) {
     if (!el) return;
-    setTimeout(() => pinBox(el), 0); // 3.99.391 / 3.99.450: the authorization PIN (one-time PIN first, change with the old PIN)
+    setTimeout(() => pinBox(el).then(() => esignBox(el)), 0); // 3.99.391 / 3.99.450: the PIN; 3.99.466: the E-Signature
     el.innerHTML = `<fieldset class="opt"><legend>My ID Card</legend><div class="own-id-page" aria-live="polite">Loading card…</div></fieldset>`;
     const box = el.querySelector(".own-id-page");
     const { data: card, error } = await sb.rpc("my_id_card");
@@ -525,6 +525,15 @@
   }
 
   // 3.99.391: the Director's authorization PIN (to print / download ID cards), set or changed in My Profile
+  // 3.99.466: MY E-SIGNATURE: the serial no, valid date and how many records it signed (SQL 193)
+  async function esignBox(el) {
+    if (!el?.isConnected || el.querySelector(".es-box")) return;
+    const { data, error } = await Promise.resolve(sb.rpc("my_esign")).then((r) => r, () => ({ error: true }));
+    if (error || !el.isConnected) return;
+    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>E-Signature</b>
+      ${data?.serial ? `<small class="mono">${esc(data.serial)} · valid until ${esc(mdy(data.valid_until))} · ${Number(data.signed || 0)} records signed</small>` : `<small>Issued when your ID card is activated.</small>`}
+      <span class="pill ${data?.active ? "approved" : "pending"}">${data?.active ? "ACTIVE" : "NOT ACTIVE · VIEW ONLY"}</span></div></section>`);
+  }
   async function pinBox(el) {
     if (!el?.isConnected || el.querySelector(".pin-box")) return;
     const [{ data: set }, { data: st }] = await Promise.all([sb.rpc("my_pin_set").then((r) => r, () => ({ data: null })), Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }))]);
