@@ -66,7 +66,7 @@
       ${edgeWave("#c9a227")}
     </svg>`;
   const band = (k) => `<svg class="idc-bandbg" viewBox="0 0 ${W} 15" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="bd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#134299"/><stop offset=".6" stop-color="#1d4fb0"/><stop offset="1" stop-color="#2f6fd6"/></linearGradient></defs>
+      <defs><linearGradient id="bd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4fb0"/><stop offset=".6" stop-color="#1d4fb0"/><stop offset="1" stop-color="#2f6fd6"/></linearGradient></defs>
       <rect width="${W}" height="15" fill="url(#bd${k})"/>
       <g opacity=".22">${waves("#ffffff", 1, 14, 8, 0.9, 11, 0.8, 0.06)}</g></svg>`;
 
@@ -82,7 +82,7 @@
     // each side its own line of whole words (never cut at a corner)
     const w = 26.8, h = 30.8, p = 0.55, unit = words.join(" · "), uw = unit.length * 0.37 + 1.1;
     const side = (id, d, len) => { const n = Math.max(1, Math.floor((len + 1.1) / uw)); const t = Array(n).fill(unit).join(" · ");
-      return `<path id="${id}" d="${d}"/><text font-family="Arial, sans-serif" font-size=".8" font-weight="700" fill="#134299"><textPath href="#${id}" textLength="${n2(len)}" lengthAdjust="spacing">${esc(t)}</textPath></text>`; };
+      return `<path id="${id}" d="${d}"/><text font-family="Arial, sans-serif" font-size=".8" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="${n2(len)}" lengthAdjust="spacing">${esc(t)}</textPath></text>`; };
     const lx = w - 2 * p - 2.4, ly = h - 2 * p - 2.4;
     return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true">
       <rect x=".12" y=".12" width="${w - .24}" height="${h - .24}" rx="1.4" fill="#fff" stroke="#c9a227" stroke-width=".18"/>
