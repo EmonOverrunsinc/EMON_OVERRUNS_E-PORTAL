@@ -11,11 +11,6 @@
     "not_found_handling": "none",
     "binding": "ASSETS"
   },
-  // 3.99.443: the company domain and www are this worker's own domains (Cloudflare makes their DNS when it deploys)
-  "routes": [
-    { "pattern": "emonoverruns.online", "custom_domain": true },
-    { "pattern": "www.emonoverruns.online", "custom_domain": true }
-  ],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true }
