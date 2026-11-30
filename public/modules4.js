@@ -258,7 +258,7 @@
     const autoGap = Math.max(0, autoSales - num(b.net_sales));
     const opCost = entries.filter((x) => x.entry_type === "operational").reduce((t, x) => t + num(x.amount), 0);
     const reload = () => V.stockbill(id);
-    $(".band h1").textContent = `E-Bill ${b.bill_no}`;
+    $(".band h1").textContent = `E-Bill › ${b.bill_no}`;
     const banner = st === "paid" ? `<div class="banner ok">✔ PAID · ${esc(b.paid_by_name || "")} · ${mdy(b.paid_at)}</div>` : "";
     const profitTile = st === "paid"
       ? [profitOf(b) < 0 ? "bad" : "ok", "Net Balance (BDT)", peso(Math.abs(profitOf(b)))]
@@ -452,7 +452,7 @@
         <table class="kv-sum"><tbody><tr><th>Net Sales</th><td>${bdt(b.net_sales)}</td></tr><tr><th>Total Cost (bill + released charge + shipping fee)</th><td>− ${bdt(totalCost(b))}</td></tr>
           <tr><th>EOO Fees, Other Fees and Penalties</th><td>− ${bdt(feesOf(b))}</td></tr><tr class="${p < 0 ? "loss" : "gain"}"><th>${p < 0 ? "Net Loss" : "Net Profit"}</th><td>${bdt(Math.abs(p))}</td></tr></tbody></table>
 
-        ${bal > 0 ? `<div class="hint">Paid so far: ${bdt(b.paid_bdt)} · balance ${bdt(bal)}.</div>` : ""}`
+        ${bal > 0 ? `<div class="muted">Paid so far: ${bdt(b.paid_bdt)} · balance ${bdt(bal)}.</div>` : ""}`
       : `<p>Mark <b>${esc(b.bill_no)}</b> as <b>SALES</b>? Net sales so far: <b>${bdt(b.net_sales)}</b>.</p>`;
     const m = E.modal(`Mark as ${what} — ${b.bill_no}`, `${body}<label class="fl" for="stNote">Note (optional)</label><input type="text" id="stNote">`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>Mark as ${what}</button>`);

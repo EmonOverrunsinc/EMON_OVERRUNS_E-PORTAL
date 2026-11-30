@@ -400,7 +400,7 @@
         <label class="fl" for="cuPin">Private PIN</label>
         <input type="password" id="cuPin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" inputmode="text">
         <button class="btn primary big" type="submit">Sign In</button></div>
-      <div class="hint small">Scan the QR code of your <b>Public ID</b> (on your customer papers), then type your <b>Private PIN</b> given by ${esc(co())}. Keep your Private PIN secret.</div>
+      
       <div class="login-links"><button type="button" class="linkbtn" id="cuBack">Back to Sign In</button></div></form>`);
     const take = (t) => {
       const m = String(t || "").match(CUST_KEY);
@@ -447,7 +447,7 @@
         ${d.credit_limit != null ? `<tr><th>Credit Limit</th><td>PHP ${peso(d.credit_limit)}</td></tr>` : ""}
         ${d.balance_due != null ? `<tr><th>Balance Due</th><td><b>PHP ${peso(d.balance_due)}</b></td></tr>` : ""}</tbody></table>
       <div id="chHist" class="cust-hist">${busy()}</div>
-      <p class="hint small">If anything here is wrong, contact the office of ${esc(co())} immediately: ${esc(addr())} · ${esc(C.company.email)}.</p>
+      
       <div class="btnrow"><button type="button" class="btn primary" id="chOut">Sign Out</button></div></div>`);
     $("#chOut").onclick = out;
     if (key.pub && key.pin && d.agreed) custHistory(key);

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.464"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.465"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.464"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.465"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -939,7 +939,7 @@
   // after a password sign-in: save a passkey on this device? (asked again after 30 days when "Not now")
   async function askPasskey() {
     if (!PK_OK() || pkMem.get("eoPasskey") === "1" || Date.now() - Number(pkMem.get("eoPasskeyNo") || 0) < 30 * 864e5) return;
-    const m = modal("Save a Passkey?", `<p>Sign in next time with <b>Face ID, your fingerprint or your phone PIN</b>, with no password to type.</p><p class="muted">The passkey stays on this device (or in your iCloud / Google account). You can remove it on My Profile.</p>`,
+    const m = modal("Save a Passkey?", `<p>Sign in next time with <b>Face ID, your fingerprint or your phone PIN</b>, with no password to type.</p>`,
       `<button type="button" class="btn" data-no>Not now</button><button type="button" class="btn primary" data-yes>${ic("key")} Save Passkey</button>`);
     $("[data-no]", m.el).onclick = () => { pkMem.set("eoPasskeyNo", String(Date.now())); m.close(); };
     $("[data-yes]", m.el).onclick = async (e) => {
@@ -1165,7 +1165,7 @@
       <div class="uname-msg" id="suUserMsg" aria-live="polite"></div>
       <label class="lg-agree su-agree"><input type="checkbox" id="suAgree"> <span><b>I agree</b> to the <button type="button" class="linkbtn" id="suTerms">Portal Terms of Use</button> (data privacy, confidentiality, e-signature and records).</span></label>
       <button class="btn primary big" type="submit">Create Account</button>
-      <div class="hint small center">No email code needed. Next: sign in with your username and password.</div>
+      
     </form>`);
     bindEyes();
     $("#suName").focus();
@@ -3338,16 +3338,16 @@
   async function viewForms() {
     const admin = isAdmin();
     const BUILT = [
-      { key: "signature", title: "SIGNATURE VERIFICATION FORM", note: "A4 form to collect a person's signature: boxes for three specimen signatures and the initials, and EMON HASAN's approval",
+      { key: "signature", title: "SIGNATURE VERIFICATION FORM", note: "Signature specimens · A4",
         act: `<a class="btn primary" id="fmSvfPdf" href="forms/EMON-OVERRUNS-Signature-Verification-Form.pdf" download="EMON-OVERRUNS-Signature-Verification-Form.pdf">${ic("download")} Download PDF</a>
           <button type="button" class="btn" id="fmSvfPrint">${ic("print")} Print</button>`, run: () => window.EO.openBlankSignatureForm() },
-      { key: "jobapp", title: "EMPLOYEE JOB APPLICATION FORM", note: "Empty A4 form for a new employee to fill in by hand: photo, address, emergency contact, personal information, work experience, position and signatures",
+      { key: "jobapp", title: "EMPLOYEE JOB APPLICATION FORM", note: "New employee · fill by hand · A4",
         act: `<button type="button" class="btn primary" id="fmJaPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printBlankJobApp() },
-      { key: "qc", title: "QC TEST FORM", note: "Plain A4 form to check the goods by hand (no barcode): goods, Qty by color, the 10 checks, result, notes and a box for the result sticker",
+      { key: "qc", title: "QC TEST FORM", note: "QC check by hand · A4",
         act: `<button type="button" class="btn primary" id="fmQcPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printBlankQc() }
     ];
     shell("forms", "Forms", `
-      ${admin ? `<form class="options" id="fmForm"><fieldset class="opt" style="flex:1 1 100%"><legend>Upload New Form (EMON HASAN)</legend>
+      ${admin ? `<form class="options" id="fmForm"><fieldset class="opt" style="flex:1 1 100%"><legend>Upload New Form</legend>
         <div class="formgrid"><div class="fields wide">
           <label for="fmTitle">Title</label><input type="text" id="fmTitle" required placeholder="e.g. Leave Application Form">
           <label for="fmCat">Category</label><input type="text" id="fmCat" list="fmCats" value="General">

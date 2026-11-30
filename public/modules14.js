@@ -161,7 +161,7 @@
 
   function settingsHtml(s) {
     const q = qrUrl(s);
-    return `<fieldset class="opt"><legend>Coverage Settings (EMON HASAN)</legend><div class="ins-set">
+    return `<fieldset class="opt"><legend>Coverage Settings</legend><div class="ins-set">
       <div class="fields"><label for="isBp">Price per Box</label><input type="number" id="isBp" min="0" step="0.01" value="${esc(s.ins_box_price ?? 50)}">
         <label for="isRate">Rate of the Order Value (%)</label><input type="number" id="isRate" min="0" max="100" step="0.001" value="${esc(s.ins_rate_pct ?? 0.5)}">
         ${s.ins_due_days != null ? `<label for="isDue">Payment Due Extension (days after the invoice due date)</label><input type="number" id="isDue" min="0" max="120" step="1" value="${esc(s.ins_due_days)}">` : ""}
@@ -491,7 +491,7 @@
     const { data: o, error } = await sb.from("customer_orders").select("id").eq("invoice_id", invoiceId).limit(1);
     return error || !o?.[0] ? null : insForOrder(o[0].id);
   }
-  const insNote = "Paid separately · fixed when issued · not added to this invoice (stays the same if the order changes)";
+  const insNote = "Paid separately · not in this invoice";
   const insBox = (i) => !i ? "" : `<a class="ins-strip valid ins-inv" href="#insurance/${i.id}"><span class="ins-seal">${ic("shield")}</span><span><small>COVERAGE ${esc(i.ins_no)} · STATUS: ${i.collection_vouchers?.status === "unpaid" ? `UNPAID · VOUCHER ${esc(i.collection_vouchers.cv_no)} · PAY BEFORE ${esc(mdy(i.collection_vouchers.pay_by))}` : "PAID"}</small>
       <b>Coverage PHP ${peso(i.amount)}</b><span class="ins-note">${esc(insNote)}</span></span><span class="ins-exp"><small>BENEFITS EXPIRE</small><b>${esc(stateOf(i).short || "")}</b><small>PAYMENT DUE +${DUE} DAYS</small></span></a>`;
   const insPrintBox = (i) => !i ? "" : E.box("Coverage", `<div class="prow3">${E.cell("Certificate No", i.ins_no)}${E.cell("Coverage Amount", peso(i.amount))}${E.cell("Benefits Expire", i.valid_until ? mdy(i.valid_until) : "15 DAYS AFTER DELIVERY")}</div><div class="prow3">${E.cell("Payment Due Extension", `+${DUE} DAYS AFTER THE DUE DATE`)}</div>
