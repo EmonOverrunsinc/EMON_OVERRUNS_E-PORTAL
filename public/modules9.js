@@ -66,7 +66,7 @@
       ${edgeWave("#c9a227")}
     </svg>`;
   const band = (k) => `<svg class="idc-bandbg" viewBox="0 0 ${W} 15" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="bd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a2463"/><stop offset=".6" stop-color="#1f4fa3"/><stop offset="1" stop-color="#2f6fd6"/></linearGradient></defs>
+      <defs><linearGradient id="bd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#134299"/><stop offset=".6" stop-color="#1d4fb0"/><stop offset="1" stop-color="#2f6fd6"/></linearGradient></defs>
       <rect width="${W}" height="15" fill="url(#bd${k})"/>
       <g opacity=".22">${waves("#ffffff", 1, 14, 8, 0.9, 11, 0.8, 0.06)}</g></svg>`;
 
