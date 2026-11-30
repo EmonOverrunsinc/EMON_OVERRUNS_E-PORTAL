@@ -6605,3 +6605,21 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 #main .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 @media (max-width: 520px) { #main .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 .ovf-chart { padding-top: 34px; } .ovf-bars { height: 88%; align-self: end; }
+
+/* 3.99.496: Manila Office · NET FLOW chart */
+.nf-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .nf-head h3 { margin: 0; } .nf-head .muted { font-size: 12.5px; }
+.nf-sum { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 22px; margin: 10px 0 4px; }
+.nf-sum small { display: block; font-size: 12px; color: #56627a; font-weight: 600; }
+.nf-sum b { display: block; font-size: 19px; color: #10203f; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nf-sum .r { text-align: right; } .nf-sum b.neg { color: #c0262d; } .nf-sum b.pos { color: #1b7a3d; }
+.nf-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: 3px; margin-left: 4px; } .nf-dot.in { background: #1b9e5a; } .nf-dot.out { background: #e0334a; }
+.nf-svg { display: block; width: 100%; height: auto; max-height: 300px; }
+.nf-grid { stroke: #e3e9f4; stroke-width: 1; } .nf-zero { stroke: #9aa9c7; stroke-width: 1; }
+.nf-ax { font: 600 10.5px Arial, Helvetica, sans-serif; fill: #6b7a99; }
+.nf-in { fill: #1b9e5a; } .nf-out { fill: #e0334a; } .nf-flat { stroke: #1b9e5a; stroke-width: 2; }
+.nf-line { fill: none; stroke: #6b7487; stroke-width: 1.6; stroke-linejoin: round; }
+.nf-hit { fill: transparent; cursor: pointer; } .nf-sel { fill: rgba(29, 79, 176, .08); stroke: rgba(29, 79, 176, .35); stroke-width: 1; pointer-events: none; }
+.nf-sub { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 10px; font-size: 12.5px; font-weight: 700; color: #56627a; }
+.nf-sub .in { color: #1b7a3d; } .nf-sub .out { color: #c0262d; }
+.nf-seg { display: flex; } .nf-seg button { flex: 1; }
+@media (max-width: 520px) { .nf-sum { grid-template-columns: 1fr 1fr; } .nf-sum .r { grid-column: 1 / -1; text-align: left; } .nf-sum b { font-size: 17px; } }
