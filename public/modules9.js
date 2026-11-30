@@ -327,7 +327,7 @@
       : `${act("idfRecord", "Release", "print", released ? "" : "primary")}${released ? `<label class="btn primary" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
         <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>` : ""}`;
     const stepBtns = !card ? "" : {
-      generated: act("idfPrint", "Send to Printing", "send", "primary"),
+      generated: `${act("idfPrint", "Send to Printing", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
       waiting_print: act("idfArrived", "Arrived Office", "check", "primary"),
       arrived: act("idfReceived", "Received Office", "check", "primary"),
       received: relBtns,
@@ -353,7 +353,7 @@
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
-            ${em.status !== "terminated" ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
+            ${em.status !== "terminated" && (!card || expired) ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
           </div>
           <details class="idf-more"><summary>More</summary><div class="btnrow">
             ${card && at === "active" && pin?.set ? act("idfOtp", "New One-Time PIN", "key") : ""}
@@ -367,6 +367,13 @@
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
     const again = () => idCardTab(em, el, reload);
     if ($("#idcNew2", el)) $("#idcNew2", el).onclick = () => $("#idcNew", el)?.click();
+    // 3.99.470: a new card made by mistake: back to the earlier card, ACTIVE (SQL 195)
+    if ($("#idfUndo", el)) $("#idfUndo", el).onclick = async () => {
+      if (!(await E.confirmBox(`Undo new card <b>${esc(card.card_no)}</b>? The earlier card comes back <b>ACTIVE</b>.`, { title: "Undo New ID", ok: "Undo" }))) return;
+      const { data: r, error } = await sb.rpc("restore_previous_card", { p_employee: em.id });
+      if (error) return fail(error, /restore_previous_card|function|PGRST202/.test(error.message || "") ? "Run the database update 195 first" : "Could not undo");
+      toast(`Card ${r.card_no} is ACTIVE again.`); again();
+    };
     // 3.99.450: a new ONE-TIME PIN for the employee (first PIN or a forgotten PIN): shown once, given by hand
     if ($("#idfOtp", el)) $("#idfOtp", el).onclick = async () => {
       if (!(await E.confirmBox(`Make a new one-time PIN for <b>${esc(fullName(em))}</b>?<br><br>Their PIN stops working until they type the one-time PIN and choose a new PIN.`, { title: "One-Time PIN", ok: "Make PIN" }))) return;
