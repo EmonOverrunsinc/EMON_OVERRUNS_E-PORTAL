@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.450"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.451"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.450"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.451"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2216,6 +2216,13 @@
     if (/#verify\//i.test(t)) { location.hash = "verify/" + encodeURIComponent(t.replace(/^.*#verify\//i, "")); return; }
     // 3.21: an employee ID card: whose it is and whether it is valid (its private code never goes into the address bar)
     if (/^EMONID\|/i.test(t)) { window.EO.showCardCheck?.(t); return true; }
+    // 3.99.451: a customer's UID QR (EMONUID|12 digits) opens that customer (or employee) for the office
+    const uq = /^EMONUID\|(\d{12})$/i.exec(t);
+    if (uq) {
+      const { data: hit } = await Promise.resolve(sb.rpc("uid_find", { p_q: uq[1] })).then((r) => r, () => ({ data: null }));
+      if (hit?.id) { location.hash = hit.kind === "customer" ? `customer/${hit.id}` : `employee/${hit.id}`; return true; }
+      toast("This UID is not found.", true); return true;
+    }
     const key = isCustKey(t);
     if (key || t.startsWith("EMONCUST|")) {
       const q = sb.from("customers").select("id");

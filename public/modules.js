@@ -16,7 +16,7 @@
   const settleOf = (m) => (m.requested_action === "replacement" ? null : m.settle_by || (m.requested_action === "refund" ? null : "account_credit"));
   const offBalance = (m) => ["credit", "discount"].includes(m.requested_action) && (m.settle_by || "account_credit") === "account_credit";
   // The customer's QR code is the Public ID key itself, like a crypto wallet address.
-  const custQr = (c) => c.public_id || c.account_no;
+  const custQr = (c) => (c.uid ? `EMONUID|${String(c.uid).replace(/\D/g, "")}` : c.public_id || c.account_no); // 3.99.451: the QR holds the UID (SQL 183)
   const cleanQ = (q) => String(q || "").replace(/[,%()*\\]/g, " ").trim();
   const myName = () => S.profile.full_name || S.session.user.email;
   // randomUUID needs a secure context; fall back to getRandomValues elsewhere.
@@ -1004,7 +1004,7 @@
     return `${printHead("CUSTOMER ACCOUNT APPLICATION", `<img src="${bar}" alt="Application number barcode" class="ph-bar"><div class="mono">${esc(c.application_no)}</div>`)}
       <div class="prow3 prow4">${cell("Application No", c.application_no)}${cell("Account No", c.account_no)}${cell("UID", E.uidText(c.uid))}${cell("Application Date", mdy(c.application_date))}</div>
       ${box("Customer Information", `<div class="pgrid">
-        <div class="pphoto pqr"><img src="${qr}" alt="Customer QR code"><div class="mono key">${esc(c.public_id)}</div></div>
+        <div class="pphoto pqr"><img src="${qr}" alt="Customer UID QR code"><div class="mono key">${c.uid ? `UID ${esc(E.uidText(c.uid))}` : esc(c.public_id)}</div></div>
         <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
           ${cell("Last Name", c.last_name)}${cell("Phone Number", c.phone)}
           ${cell("Email Address", c.email, c.middle_name ? "span2" : "")}
@@ -1037,7 +1037,7 @@
     return `${printHead("CUSTOMER DETAILS", `<img src="${E.pdf417DataUrl(no)}" alt="Account number barcode" class="ph-bar"><div class="mono">${esc(no)}</div>`)}
       <div class="prow3 prow4">${cell("Account No", c.account_no)}${cell("UID", E.uidText(c.uid))}${cell("Application No", c.application_no)}${cell("Opening Date", mdy(c.application_date))}</div>
       ${box("Customer Information", `<div class="pgrid">
-        <div class="pphoto pqr"><img src="${E.qrDataUrl(custQr(c))}" alt="Customer QR code"><div class="mono key">${esc(c.public_id)}</div></div>
+        <div class="pphoto pqr"><img src="${E.qrDataUrl(custQr(c))}" alt="Customer UID QR code"><div class="mono key">${c.uid ? `UID ${esc(E.uidText(c.uid))}` : esc(c.public_id)}</div></div>
         <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
           ${cell("Last Name", c.last_name)}${cell("Phone Number", c.phone)}
           ${cell("Email Address", c.email, c.middle_name ? "span2" : "")}

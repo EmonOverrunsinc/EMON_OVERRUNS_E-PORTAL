@@ -6569,3 +6569,4 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .pin-box .pin-m { display: grid; gap: 4px; justify-items: start; min-width: 0; } .pin-box .pin-m b { color: #1d4fb0; font-size: 16px; } .pin-box .pin-m small { color: #5b6b8c; font-size: 13px; }
 .pin-box .pin-act { display: flex; align-items: center; }
 @media (max-width: 600px) { .pin-box { grid-template-columns: auto minmax(0, 1fr); } .pin-box .pin-act { grid-column: 1 / -1; } }
+.pphoto.pqr .key { max-width: none; font-size: 9px; white-space: nowrap; letter-spacing: .04em; }
