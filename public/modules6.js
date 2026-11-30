@@ -262,23 +262,15 @@
   // 3.99.496: NET FLOW (Manila Office dashboard), like a market net-flow chart: one bar a day around the zero line (green up:
   // more money in than out; red down: more out than in), a grey line for the running total, the amounts on the left and the
   // dates below. IN = Collection Vouchers paid; OUT = Petty Cash Vouchers + salary paid. A tap on a day shows that day.
-  async function officeNetFlow(el, span = 30) {
+  async function netFlow(el, opts = {}) {
+    const span = opts.span || 30;
     if (!el || E.S?.hideMoney) { if (el) el.hidden = true; return; }
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const [y, mo, d] = E.isoToday().split("-").map(Number);
     const days = Array.from({ length: span }, (_, i) => iso(new Date(y, mo - 1, d - span + 1 + i)));
     const from = days[0], to = days[days.length - 1];
-    const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
-    const [cvs, cash, sal] = await Promise.all([
-      safe(sb.from("collection_vouchers").select("cv_date, amount, status").gte("cv_date", from).lte("cv_date", to)),
-      safe(sb.from("cash_vouchers").select("csh_date, amount, status").gte("csh_date", from).lte("csh_date", to)),
-      safe(sb.from("salary_payments").select("pay_date, amount").gte("pay_date", from).lte("pay_date", to))]);
+    const { inM, outM } = await opts.load(from, to);
     if (!el.isConnected) return;
-    const add = (map, k, v) => map.set(k, (map.get(k) || 0) + num(v));
-    const inM = new Map(), outM = new Map();
-    cvs.filter((v) => v.status === "paid").forEach((v) => add(inM, v.cv_date, v.amount));
-    cash.filter((c) => c.status !== "cancelled").forEach((c) => add(outM, c.csh_date, c.amount));
-    sal.forEach((x) => add(outM, x.pay_date, x.amount));
     const ins = days.map((k) => inM.get(k) || 0), outs = days.map((k) => outM.get(k) || 0), net = days.map((_, i) => ins[i] - outs[i]);
     const run = []; net.reduce((t, v, i) => (run[i] = t + v), 0);
     if (!ins.some(Boolean) && !outs.some(Boolean)) { el.innerHTML = `<h3>Net Flow</h3><div class="empty">No money in or out in the last ${span} days.</div>`; return; }
@@ -296,7 +288,7 @@
     const xl = days.map((s, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step / 2) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(s)}</text>` : "").join("");
     const hits = days.map((_, i) => `<rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
     const total = net.reduce((a, b) => a + b, 0);
-    el.innerHTML = `<div class="nf-head"><h3>Net Flow</h3><span class="muted">Manila Office · last ${span} days</span></div>
+    el.innerHTML = `<div class="nf-head"><h3>Net Flow</h3><span class="muted">${esc(opts.place || "")} · last ${span} days</span></div>
       <div class="nf-sum"><div><small>Date</small><b id="nfDate"></b></div><div><small id="nfWord"></small><b id="nfVal"></b></div><div class="r"><small>Total Net · ${span} days</small><b class="${total < 0 ? "neg" : "pos"}">PHP ${peso(total)}</b></div></div>
       <svg class="nf-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Net flow of the last ${span} days">${grid}<line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="nf-zero"/>${bars}${line}${xl}${hits}<rect class="nf-sel" x="0" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" hidden/></svg>
       <div class="nf-sub" id="nfSub"></div>
@@ -310,10 +302,24 @@
       const sel = $(".nf-sel", el); sel.setAttribute("x", (L + i * cw).toFixed(1)); sel.hidden = false;
     };
     $$(".nf-hit", el).forEach((r) => (r.onclick = () => show(+r.dataset.i)));
-    $$(".nf-seg button", el).forEach((b) => (b.onclick = () => officeNetFlow(el, +b.dataset.n)));
+    $$(".nf-seg button", el).forEach((b) => (b.onclick = () => netFlow(el, { ...opts, span: +b.dataset.n })));
     let last = span - 1; while (last > 0 && !ins[last] && !outs[last]) last--;
     show(last);
   }
+  E.netFlow = netFlow;
+  // the Manila Office: IN = Collection Vouchers paid; OUT = Petty Cash Vouchers + salary paid
+  const officeNetFlow = (el) => netFlow(el, { place: "Manila Office", load: async (from, to) => {
+    const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
+    const [cvs, cash, sal] = await Promise.all([
+      safe(sb.from("collection_vouchers").select("cv_date, amount, status").gte("cv_date", from).lte("cv_date", to)),
+      safe(sb.from("cash_vouchers").select("csh_date, amount, status").gte("csh_date", from).lte("csh_date", to)),
+      safe(sb.from("salary_payments").select("pay_date, amount").gte("pay_date", from).lte("pay_date", to))]);
+    const add = (map, k, v) => map.set(k, (map.get(k) || 0) + num(v)), inM = new Map(), outM = new Map();
+    cvs.filter((v) => v.status === "paid").forEach((v) => add(inM, v.cv_date, v.amount));
+    cash.filter((c) => c.status !== "cancelled").forEach((c) => add(outM, c.csh_date, c.amount));
+    sal.forEach((x) => add(outM, x.pay_date, x.amount));
+    return { inM, outM };
+  } });
   V.eooffice = async (tab, month) => {
     const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (x[4] !== "eooffice" || E.isStaff())));
     E.shell("eooffice", "Manila Office", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
