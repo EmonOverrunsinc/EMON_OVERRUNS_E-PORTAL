@@ -1002,7 +1002,7 @@
     const bar = E.pdf417DataUrl(c.application_no);
     // 3.2: no photo box; the customer's QR code with the public key stands in that place (left of the customer details)
     return `${printHead("CUSTOMER ACCOUNT APPLICATION", `<img src="${bar}" alt="Application number barcode" class="ph-bar"><div class="mono">${esc(c.application_no)}</div>`)}
-      <div class="prow3 prow4">${cell("Application No", c.application_no)}${cell("Account No", c.account_no)}${cell("UID", c.uid || "")}${cell("Application Date", mdy(c.application_date))}</div>
+      <div class="prow3 prow4">${cell("Application No", c.application_no)}${cell("Account No", c.account_no)}${cell("UID", E.uidText(c.uid))}${cell("Application Date", mdy(c.application_date))}</div>
       ${box("Customer Information", `<div class="pgrid">
         <div class="pphoto pqr"><img src="${qr}" alt="Customer QR code"><div class="mono key">${esc(c.public_id)}</div></div>
         <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
@@ -1035,7 +1035,7 @@
     const paper = att.filter((a) => a.kind === "signed_form" || a.kind === "application").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     const no = c.account_no || c.application_no;
     return `${printHead("CUSTOMER DETAILS", `<img src="${E.pdf417DataUrl(no)}" alt="Account number barcode" class="ph-bar"><div class="mono">${esc(no)}</div>`)}
-      <div class="prow3 prow4">${cell("Account No", c.account_no)}${cell("UID", c.uid || "")}${cell("Application No", c.application_no)}${cell("Opening Date", mdy(c.application_date))}</div>
+      <div class="prow3 prow4">${cell("Account No", c.account_no)}${cell("UID", E.uidText(c.uid))}${cell("Application No", c.application_no)}${cell("Opening Date", mdy(c.application_date))}</div>
       ${box("Customer Information", `<div class="pgrid">
         <div class="pphoto pqr"><img src="${E.qrDataUrl(custQr(c))}" alt="Customer QR code"><div class="mono key">${esc(c.public_id)}</div></div>
         <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
@@ -1354,7 +1354,7 @@
       ["Credits / Discounts", "₱ " + peso(b.total_credits)], ["Balance Due", "₱ " + peso(b.balance_due)]] : [];
     const a = appRows(c);
     const rows = [ // 3.99.220: the account figures only (the bio data is in the Director's Info tab)
-      ["Full Name", fullName(c).toUpperCase()], ["Account No", c.account_no], ...(c.uid ? [["UID", c.uid]] : []), a.credit, a.opening, ...money, // 3.99.262: the full name first
+      ["Full Name", fullName(c).toUpperCase()], ["Account No", c.account_no], ...(c.uid ? [["UID", E.uidText(c.uid)]] : []), a.credit, a.opening, ...money, // 3.99.262: the full name first
       [["pending", "verified", "rejected"].includes(c.status) ? "Application Date" : "Opening Date", mdy(c.application_date)], ["Account Status", c.status.toUpperCase()], ["Status Note", c.status_note]
     ];
     return E.kvTable(rows);
@@ -1545,7 +1545,7 @@
     const closing = p.closing ?? (p.opening + deb - cre);
     const head = `${printHead("STATEMENT OF ACCOUNT")}
       <div class="soa-top"><div class="soa-cust"><b>${esc(fullName(c).toUpperCase())}</b></div>
-        <div class="soa-acct"><span>Statement No :</span><b>${esc(p.no || "—")}</b><span>Account No :</span><b>${esc(c.account_no)}</b>${c.uid ? `<span>UID :</span><b>${esc(c.uid)}</b>` : ""}
+        <div class="soa-acct"><span>Statement No :</span><b>${esc(p.no || "—")}</b><span>Account No :</span><b>${esc(c.account_no)}</b>${c.uid ? `<span>UID :</span><b>${esc(E.uidText(c.uid))}</b>` : ""}
           <span>Period Covered :</span><b>${mdy(p.from || p.start)} - ${mdy(p.end)}</b></div></div>`;
     const page1 = `${head}
       <table class="soa-table"><thead><tr><th>DATE</th><th>REFERENCE NO.</th><th>TRANSACTION DESCRIPTION</th><th class="num">DEBIT</th><th class="num">CREDIT</th><th class="num">BALANCE</th></tr></thead>

@@ -1,9 +1,8 @@
 -- 3.99.435: A UID FOR EVERY CUSTOMER AND EVERY EMPLOYEE
---  * customers: C-UID 4827-1593-0264 · employees: E-UID 7316-0482-5591 (12 random digits)
+--  * a plain UID: 12 random digits (shown 4827 1593 0264), the same style for customers and employees
 --  * given at once to everyone who has none, and to every new customer and employee
 --  * it never changes, and a UID is never given twice (also after a delete): the register of UIDs is kept forever
---  * uid_find(): the top search finds the person from the UID written any way (C-UID 4827-1593-0264, cuid482715930264,
---    482715930264)
+--  * uid_find(): the top search finds the person from the 12 digits (with or without spaces)
 -- Safe to run again.
 
 create table if not exists public.person_uids (
@@ -23,7 +22,7 @@ alter table public.employees add column if not exists uid text;
 create unique index if not exists customers_uid_uq on public.customers(uid) where uid is not null;
 create unique index if not exists employees_uid_uq on public.employees(uid) where uid is not null;
 
--- a new UID: C-UID / E-UID and 12 random digits in 3 groups, written in the register (never twice)
+-- a new UID: 12 random digits, written in the register (never twice)
 create or replace function private.new_uid(p_kind text, p_person uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 declare d text; u text; tries int := 0;
@@ -34,7 +33,7 @@ begin
     tries := tries + 1;
     d := lpad((floor(random() * 1e12))::bigint::text, 12, '0');
     continue when left(d, 1) = '0';
-    u := case when p_kind = 'customer' then 'C' else 'E' end || '-UID ' || substr(d, 1, 4) || '-' || substr(d, 5, 4) || '-' || substr(d, 9, 4);
+    u := d;
     begin
       insert into public.person_uids (uid, kind, person_id) values (u, p_kind, p_person);
       return u;
@@ -81,12 +80,11 @@ end $$;
 -- the top search: the person from a UID written any way (staff only; the page itself still checks who may open it)
 create or replace function public.uid_find(p_q text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  with q as (select right(regexp_replace(coalesce(p_q, ''), '\D', '', 'g'), 12) as d,
-                    upper(left(regexp_replace(coalesce(p_q, ''), '[^A-Za-z]', '', 'g'), 1)) as k)
+  with q as (select right(regexp_replace(coalesce(p_q, ''), '\D', '', 'g'), 12) as d)
   select case when not public.is_staff() or length((select d from q)) <> 12 then null else (
     select jsonb_build_object('kind', u.kind, 'id', u.person_id, 'uid', u.uid)
       from public.person_uids u, q
-     where regexp_replace(u.uid, '\D', '', 'g') = q.d and (q.k not in ('C', 'E') or left(u.uid, 1) = q.k)
+     where u.uid = q.d
      limit 1) end;
 $$;
 revoke execute on function public.uid_find(text) from public, anon;
