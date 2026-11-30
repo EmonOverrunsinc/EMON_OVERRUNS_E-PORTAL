@@ -30,9 +30,9 @@
   const calcHtml = (boxes, value, bp, rate) => {
     const c = calc(boxes, value, bp, rate);
     return `<table class="grid ins-calc"><tbody>
-      <tr><td>${E.qtyText(boxes)} box(es) × ₱ ${peso(bp)}</td><td class="num">₱ ${peso(c.a)}</td></tr>
-      <tr><td>Order value ₱ ${peso(value)} × ${num(rate)}%</td><td class="num">₱ ${peso(c.b)}</td></tr>
-      <tr class="tot"><td><b>COVERAGE PREMIUM</b></td><td class="num"><b>₱ ${peso(c.total)}</b></td></tr></tbody></table>`;
+      <tr><td>${E.qtyText(boxes)} box(es) × PHP ${peso(bp)}</td><td class="num">PHP ${peso(c.a)}</td></tr>
+      <tr><td>Order value PHP ${peso(value)} × ${num(rate)}%</td><td class="num">PHP ${peso(c.b)}</td></tr>
+      <tr class="tot"><td><b>COVERAGE PREMIUM</b></td><td class="num"><b>PHP ${peso(c.total)}</b></td></tr></tbody></table>`;
   };
   // ---------- 3.72: EVA reads the payment slip (text reading runs on this device; nothing is sent away) ----------
   let ocrLib = null;
@@ -119,7 +119,7 @@
         <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Valid Coverages</div><div class="v">${n("valid")}</div></div>
         <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Payment in Review</div><div class="v">${rows.filter((r) => r.status === "review").length}</div></div>
         <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Waiting for Payment</div><div class="v">${rows.filter((r) => r.status === "unpaid" || r.status === "rejected").length}</div></div>
-        ${S.hideMoney ? "" : `<div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">Premiums Collected</div><div class="v">₱ ${peso(collected)}</div></div>`}</div>
+        ${S.hideMoney ? "" : `<div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">Premiums Collected</div><div class="v">PHP ${peso(collected)}</div></div>`}</div>
       ${canW() ? `<fieldset class="opt"><legend>New Coverage</legend><div class="ins-find"><input type="text" id="insNo" placeholder="Order No, e.g. PO-202611-0002" autocapitalize="characters" spellcheck="false">
         <button type="button" class="btn" id="insScan">${ic("camera")} Scan</button><button type="button" class="btn primary" id="insFind">${ic("search")} Find Order</button></div><div id="insOrder"></div></fieldset>` : ""}
       ${isAdmin() ? settingsHtml(s) : ""}
@@ -145,7 +145,7 @@
         ${open?.length ? `<div class="banner warn">Order ${esc(o.order_no)} already has coverage <a href="#insurance/${open[0].id}">${esc(open[0].ins_no)}</a>.</div>`
           : o.status === "pending" ? `<div class="banner warn">Order ${esc(o.order_no)} waits for EMON HASAN's approval: the coverage is added when it is CONFIRMED.</div>`
           : !eligible(o) ? `<div class="banner warn">Order ${esc(o.order_no)} is already delivered or ${esc(String(o.status).toUpperCase())}: coverage is added only before delivery.</div>`
-          : `<div class="btnrow"><button type="button" class="btn primary" id="insAdd">${ic("shield")} Add Coverage · ₱ ${peso(c.total)}</button></div>`}`;
+          : `<div class="btnrow"><button type="button" class="btn primary" id="insAdd">${ic("shield")} Add Coverage · PHP ${peso(c.total)}</button></div>`}`;
       if ($("#insAdd")) $("#insAdd").onclick = async (e) => { e.currentTarget.disabled = true; addFor(o.id); };
     };
     $("#insFind").onclick = find;
@@ -212,45 +212,45 @@
         ${i.status === "rejected" ? `<div class="banner warn"><b>Payment not accepted</b>${i.review_note ? `: ${esc(i.review_note)}` : ""}. Submit the right proof again.</div>` : ""}
         ${i.pay_by && i.status === "unpaid" ? `<div class="banner warn ins-payby">${ic("clock")} <b>PAY BY ${esc(mdy(i.pay_by))}</b> — not paid within 3 days, this coverage is <b>CANCELLED automatically</b>.</div>` : ""}
         <div class="ins-choice"><div><b>1 · PAY NOW</b><small>QR code + payment slip below → a collection voucher is issued</small></div>
-          <div><b>2 · ADD TO ACCOUNT</b><small>an UNPAID voucher of ₱ ${peso(i.amount)} is issued (no invoice): the customer pays within 1 month (cash or transfer); the coverage is issued now</small>
+          <div><b>2 · ADD TO ACCOUNT</b><small>an UNPAID voucher of PHP ${peso(i.amount)} is issued (no invoice): the customer pays within 1 month (cash or transfer); the coverage is issued now</small>
           <button type="button" class="btn" id="ipAcct">${ic("doc")} Add to Customer Account</button></div></div>
         <div class="ins-paygrid"><div class="ins-qr"><button type="button" class="ins-qr-btn" id="ipQrBig" aria-label="Show the QR code big"><img src="${esc(q)}" alt="EMON OVERRUNS payment QR code"></button>
           <div class="btnrow center"><button type="button" class="btn small" id="ipQrZoom">${ic("eye")} Big QR</button><a class="btn small" href="${esc(q)}" download="EMON-OVERRUNS-InstaPay-QR.png">${ic("download")} Save QR</a></div>
-          <div class="ins-amt"><small>SCAN WITH ANY BANK OR E-WALLET APP (INSTAPAY) · AMOUNT TO PAY</small><b>₱ ${peso(i.amount)}</b>${s.pay_qr_note ? `<span>${esc(s.pay_qr_note)}</span>` : ""}<span class="mono">Ref: ${esc(i.ins_no)}</span></div></div>
-          <div><ol class="ins-steps"><li>Scan · Pay <b>₱ ${peso(i.amount)}</b></li><li>Screenshot</li><li>Proof of Payment · Submit</li></ol>
+          <div class="ins-amt"><small>SCAN WITH ANY BANK OR E-WALLET APP (INSTAPAY) · AMOUNT TO PAY</small><b>PHP ${peso(i.amount)}</b>${s.pay_qr_note ? `<span>${esc(s.pay_qr_note)}</span>` : ""}<span class="mono">Ref: ${esc(i.ins_no)}</span></div></div>
+          <div><ol class="ins-steps"><li>Scan · Pay <b>PHP ${peso(i.amount)}</b></li><li>Screenshot</li><li>Proof of Payment · Submit</li></ol>
             <div id="ipEva"></div>
             <div class="fields wide"><label for="ipFile">Proof of Payment *</label><input type="file" id="ipFile" accept="image/*,application/pdf" data-scan="1">
               <label for="ipMethod">Paid By</label><select id="ipMethod">${Object.entries(METHODS).map(([k, l]) => `<option value="${k}" ${k === (i.pay_method || "gcash") ? "selected" : ""}>${l}</option>`).join("")}</select>
               <label for="ipRef">Reference No</label><input type="text" id="ipRef" maxlength="60" value="${esc(i.pay_ref || "")}" placeholder="e.g. GCash ref no"></div>
             <div class="btnrow"><button type="button" class="btn primary" id="ipSend">${ic("send")} Submit for Review</button></div></div></div></fieldset>` : "";
     const proofBox = i.proof_path ? `<fieldset class="opt"><legend>Proof of Payment</legend><div class="pgrid2 qc-head">${E.cell("Paid By", METHODS[i.pay_method] || i.pay_method || "")}${E.cell("Reference No", i.pay_ref || "")}${E.cell("Submitted", i.proof_at ? `${E.dateTime(i.proof_at)} · ${i.proof_by_name || ""}` : "")}${E.cell("Amount", peso(i.amount), "hl")}</div>
-        ${i.eva_amount != null || i.issued_by_eva ? `<div class="banner ${i.issued_by_eva ? "ok" : "warn"}">${ic("ai")} <b>EVA AI</b> read <b>₱ ${peso(i.eva_amount)}</b> on the payment slip${i.issued_by_eva ? `${num(i.eva_amount) > num(i.amount) ? ` (₱ ${peso(i.amount)} + ₱ ${peso(num(i.eva_amount) - num(i.amount))} transfer fee, not counted)` : ""} — <b>STATUS: PAID</b>. The coverage was issued by itself.` : ` — STATUS: NOT PAID (premium ₱ ${peso(i.amount)}): EMON HASAN checks it.`}</div>` : i.status === "review" && i.proof_path ? `<div class="banner warn">${ic("ai")} EVA AI could not read the amount on this proof: EMON HASAN checks it.</div>` : ""}
+        ${i.eva_amount != null || i.issued_by_eva ? `<div class="banner ${i.issued_by_eva ? "ok" : "warn"}">${ic("ai")} <b>EVA AI</b> read <b>PHP ${peso(i.eva_amount)}</b> on the payment slip${i.issued_by_eva ? `${num(i.eva_amount) > num(i.amount) ? ` (PHP ${peso(i.amount)} + PHP ${peso(num(i.eva_amount) - num(i.amount))} transfer fee, not counted)` : ""} — <b>STATUS: PAID</b>. The coverage was issued by itself.` : ` — STATUS: NOT PAID (premium PHP ${peso(i.amount)}): EMON HASAN checks it.`}</div>` : i.status === "review" && i.proof_path ? `<div class="banner warn">${ic("ai")} EVA AI could not read the amount on this proof: EMON HASAN checks it.</div>` : ""}
         ${proof ? (isPdf ? `<button type="button" class="btn" id="ipOpen">${ic("eye")} Open the Proof (PDF)</button>` : `<button type="button" class="cv-receipt" id="ipOpen" aria-label="Open the proof"><img src="${esc(proof)}" alt="Proof of payment"></button>`) : ""}
         ${i.status === "review" && isAdmin() ? `<div class="fields wide" style="margin-top:10px"><label for="ipNote">EMON HASAN's note</label><input type="text" id="ipNote" maxlength="300" placeholder="needed to reject"></div>
           <div class="btnrow"><button type="button" class="btn danger" id="ipNo">${ic("x")} Reject</button><button type="button" class="btn ok" id="ipOk">${ic("check")} Payment Received · Issue Coverage</button></div>` : i.status === "review" ? `<div class="banner info">Waiting for EMON HASAN to check the payment.</div>` : ""}</fieldset>` : "";
     $("#main").innerHTML = `${E.eoTabs("insurance")}<div class="insx">
       <div class="ins-head ${st.k}"><div class="ins-seal">${ic("shield")}</div><div><small>${esc(i.ins_no)} · ORDER ${esc(i.order_no || "")}</small><b>${esc(st.label)}</b>
-        <span>${esc(i.customer_name || "")} · ${E.qtyText(i.boxes)} box(es) · premium ₱ ${peso(i.amount)}</span></div>${i.status === "active" ? (cv?.status === "unpaid" ? `<span class="ins-paidchip unpaid">${ic("clock")} STATUS: UNPAID · PAY BEFORE ${esc(mdy(cv.pay_by))}</span>` : `<span class="ins-paidchip">${ic("check")} STATUS: PAID</span>`) : ""}</div>
+        <span>${esc(i.customer_name || "")} · ${E.qtyText(i.boxes)} box(es) · premium PHP ${peso(i.amount)}</span></div>${i.status === "active" ? (cv?.status === "unpaid" ? `<span class="ins-paidchip unpaid">${ic("clock")} STATUS: UNPAID · PAY BEFORE ${esc(mdy(cv.pay_by))}</span>` : `<span class="ins-paidchip">${ic("check")} STATUS: PAID</span>`) : ""}</div>
       ${i.status === "active" ? `<div class="btnrow"><button type="button" class="btn primary" id="ipCert">${ic("download")} Coverage Certificate (PDF)</button>${cv ? `<a class="btn${cv.status === "unpaid" ? " primary" : ""}" href="#collection/${cv.id}">${ic("doc")} Collection Voucher ${esc(cv.cv_no)}${cv.status === "unpaid" ? " · UNPAID" : ""}</a>` : ""}${prem ? `<a class="btn" href="#invoice/${prem.id}">${ic("doc")} Premium Invoice ${esc(prem.invoice_no)} (billed to the account)</a>` : ""}</div>` : ""}
       ${prem && isAdmin() ? `<div class="banner info">${ic("doc")} This coverage was billed by <b>invoice ${esc(prem.invoice_no)}</b> (the old way). Change it to an <b>unpaid voucher</b>: the invoice is removed from the customer's account (only when nothing was paid on it). <button type="button" class="btn small primary" id="ipMove">Change to Unpaid Voucher</button></div>` : ""}
       <fieldset class="opt"><legend>Order</legend><div class="pgrid2 qc-head">
         <div class="pcell"><div class="pl">Order No</div><div class="pv">${o ? `<a href="#custorder/${o.id}"><b>${esc(o.order_no)}</b></a>` : esc(i.order_no || "")}</div></div>
         ${E.cell("Customer", i.customer_name || "")}${E.cell("Account No", o?.customers?.account_no || "")}${E.cell("Order Status", o ? String(o.status).toUpperCase() : "")}
-        ${E.cell("Delivered", o?.delivered_at ? E.dateTime(o.delivered_at) : "NOT YET")}${E.cell("Invoice No", invoice?.invoice_no || "")}${o?.status === "completed" ? E.cell("Covered Value (₱, as delivered)", peso(o.total_amount), "hl") : ""}
+        ${E.cell("Delivered", o?.delivered_at ? E.dateTime(o.delivered_at) : "NOT YET")}${E.cell("Invoice No", invoice?.invoice_no || "")}${o?.status === "completed" ? E.cell("Covered Value (PHP, as delivered)", peso(o.total_amount), "hl") : ""}
         ${o ? E.cell("Boxes (order now)", E.qtyText(o.total_boxes)) + (o.status === "completed" ? "" : E.cell("Order Amount now", peso(o.total_amount))) : ""}</div></fieldset>
       <fieldset class="opt"><legend>Coverage Charge (fixed)</legend>${calcHtml(i.boxes, i.order_amount, i.box_price, i.rate_pct)}<p class="muted">${esc(E.words(i.amount, "PESOS"))}</p>
         <div class="ins-due"><small>PAYMENT DUE WITH THIS COVERAGE</small><b>${esc(dueSum(o?.payment_terms))}</b><span>counted from the invoice date · benefits expire 15 days after the delivery</span></div>
-        ${o && (num(o.total_amount) !== num(i.order_amount) || num(o.total_boxes) !== num(i.boxes)) ? `<div class="banner info">Order changed: ${E.qtyText(o.total_boxes)} box(es) · ₱ ${peso(o.total_amount)} · charge fixed ₱ ${peso(i.amount)}</div>` : ""}</fieldset>
+        ${o && (num(o.total_amount) !== num(i.order_amount) || num(o.total_boxes) !== num(i.boxes)) ? `<div class="banner info">Order changed: ${E.qtyText(o.total_boxes)} box(es) · PHP ${peso(o.total_amount)} · charge fixed PHP ${peso(i.amount)}</div>` : ""}</fieldset>
       ${payBox}${proofBox}
       <fieldset class="opt"><legend>Benefits and Terms</legend>${benefitsHtml(i)}</fieldset>
       <div class="btnrow">${isAdmin() && i.status !== "active" && i.status !== "cancelled" ? `<button type="button" class="btn danger" id="ipCancel">${ic("trash")} Cancel</button>` : ""}<a class="btn" href="#insurance">Back</a></div></div>`;
-    const bigQr = () => { const m = E.modal("Scan to Pay — InstaPay", `<div class="ins-qr-full"><img src="${esc(q)}" alt="Payment QR code"><b>₱ ${peso(i.amount)}</b><span>${esc(s.pay_qr_note || "")}</span><span class="mono">Ref: ${esc(i.ins_no)}</span></div>`, `<button type="button" class="btn primary" data-x>Close</button>`, { wide: true }); $("[data-x]", m.el).onclick = m.close; };
+    const bigQr = () => { const m = E.modal("Scan to Pay — InstaPay", `<div class="ins-qr-full"><img src="${esc(q)}" alt="Payment QR code"><b>PHP ${peso(i.amount)}</b><span>${esc(s.pay_qr_note || "")}</span><span class="mono">Ref: ${esc(i.ins_no)}</span></div>`, `<button type="button" class="btn primary" data-x>Close</button>`, { wide: true }); $("[data-x]", m.el).onclick = m.close; };
     if ($("#ipQrBig")) { $("#ipQrBig").onclick = bigQr; $("#ipQrZoom").onclick = bigQr; }
     if ($("#ipOpen")) $("#ipOpen").onclick = () => E.viewFile({ storage_path: i.proof_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${i.ins_no} Proof of Payment` });
     if ($("#ipCert")) $("#ipCert").onclick = () => printCert(i, o, invoice, cv);
     if ($("#ipMove")) $("#ipMove").onclick = async (e) => { // 3.91: the old way (an invoice) to an unpaid voucher
       const btn = e.currentTarget;
-      if (!(await E.confirmBox(`Change coverage <b>${esc(i.ins_no)}</b> to an <b>unpaid voucher</b>?<br><br>Invoice <b>${esc(prem.invoice_no)}</b> (₱ ${esc(peso(i.amount))}) is <b>removed</b> from ${esc(i.customer_name || "the customer")}'s account and an unpaid voucher is issued (pay before 1 month after the invoice date).`, { title: "Change to Unpaid Voucher", ok: "Change", danger: true }))) return;
+      if (!(await E.confirmBox(`Change coverage <b>${esc(i.ins_no)}</b> to an <b>unpaid voucher</b>?<br><br>Invoice <b>${esc(prem.invoice_no)}</b> (PHP ${esc(peso(i.amount))}) is <b>removed</b> from ${esc(i.customer_name || "the customer")}'s account and an unpaid voucher is issued (pay before 1 month after the invoice date).`, { title: "Change to Unpaid Voucher", ok: "Change", danger: true }))) return;
       btn.disabled = true;
       const { data: r, error } = await sb.rpc("ins_move_to_voucher", { p_id: i.id });
       if (error) { btn.disabled = false; return fail(error, /ins_move_to_voucher|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 091_coverage_voucher.sql first" : "Could not change it"); }
@@ -258,7 +258,7 @@
     };
     if ($("#ipAcct")) $("#ipAcct").onclick = async (e) => { // 3.77: ADD TO ACCOUNT: an invoice of the premium; issued now
       const btn = e.currentTarget;
-      if (!(await E.confirmBox(`Add the coverage <b>₱ ${esc(peso(i.amount))}</b> of <b>${esc(i.ins_no)}</b> to <b>${esc(i.customer_name || "the customer")}</b>'s account?<br><br>An <b>UNPAID voucher</b> is issued (no invoice): the customer pays within <b>1 month</b>. It is counted when the payment is received. The coverage is issued now.`, { title: "Add to Customer Account", ok: "Add to Account" }))) return;
+      if (!(await E.confirmBox(`Add the coverage <b>PHP ${esc(peso(i.amount))}</b> of <b>${esc(i.ins_no)}</b> to <b>${esc(i.customer_name || "the customer")}</b>'s account?<br><br>An <b>UNPAID voucher</b> is issued (no invoice): the customer pays within <b>1 month</b>. It is counted when the payment is received. The coverage is issued now.`, { title: "Add to Customer Account", ok: "Add to Account" }))) return;
       btn.disabled = true;
       const { data: r, error } = await sb.rpc("ins_bill_account", { p_id: i.id });
       if (error) { btn.disabled = false; return fail(error, /ins_bill_account|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 091_coverage_voucher.sql first" : "Could not add it to the account"); }
@@ -280,7 +280,7 @@
         eva = { ...r, matched: hit != null, amount: hit ?? (r.amounts.length ? Math.max(...r.amounts) : null), fee: hit != null ? fee(hit) : 0 };
         if (r.ref) { $("#ipRef").value = r.ref.slice(0, 60); $("#ipRef").classList.add("eva-filled"); }
         $("#ipEva").innerHTML = `<div class="eva-read ${eva.matched ? "ok" : "no"}"><img src="${esc(url)}" alt="Payment slip"><div>
-          <b>${ic(eva.matched ? "check" : "x")} ${eva.matched ? `EVA READ ₱ ${peso(hit)}${eva.fee ? ` (₱ ${peso(i.amount)} + ₱ ${peso(eva.fee)} transfer fee)` : ""} — STATUS: PAID` : r.amounts.length ? `EVA READ ₱ ${r.amounts.map(peso).join(", ₱ ")} — STATUS: NOT PAID (premium ₱ ${peso(i.amount)})` : "EVA COULD NOT READ AN AMOUNT — STATUS: TO CHECK"}</b>
+          <b>${ic(eva.matched ? "check" : "x")} ${eva.matched ? `EVA READ PHP ${peso(hit)}${eva.fee ? ` (PHP ${peso(i.amount)} + PHP ${peso(eva.fee)} transfer fee)` : ""} — STATUS: PAID` : r.amounts.length ? `EVA READ PHP ${r.amounts.map(peso).join(", PHP ")} — STATUS: NOT PAID (premium PHP ${peso(i.amount)})` : "EVA COULD NOT READ AN AMOUNT — STATUS: TO CHECK"}</b>
           <small>${eva.matched ? "Press Submit: the coverage is issued at once." : "You can still submit: EMON HASAN checks the payment."}${r.ref ? ` · Reference no <b>${esc(r.ref)}</b> filled in by EVA` : " · Reference no not found: type it"}</small></div></div>`;
       } catch (err) { if ($("#ipEva")) $("#ipEva").innerHTML = `<div class="banner warn">${ic("ai")} EVA could not read it (${esc(err.message)}). Submit it: EMON HASAN checks the payment.</div>`; }
     };
@@ -305,7 +305,7 @@
     const paidCard = (r) => {
       const st2 = stateOf(r);
       const m = E.modal("Payment Received", `<div class="ins-paid"><div class="ins-seal big">${ic("check")}</div><b>PAYMENT RECEIVED</b>
-        <span>₱ ${peso(r.amount)}${num(r.eva_amount) > num(r.amount) ? ` (slip ₱ ${peso(r.eva_amount)} with ₱ ${peso(num(r.eva_amount) - num(r.amount))} transfer fee)` : ""} · read and verified by EVA AI</span><div class="ins-paid-cov">${ic("shield")} YOUR COVERAGE IS ISSUED<small>${esc(r.ins_no)} · ORDER ${esc(r.order_no || "")}</small><em>${r.valid_until ? `EXPIRES ${esc(mdy(r.valid_until))}` : "VALID UNTIL 15 DAYS AFTER DELIVERY"}</em></div>
+        <span>PHP ${peso(r.amount)}${num(r.eva_amount) > num(r.amount) ? ` (slip PHP ${peso(r.eva_amount)} with PHP ${peso(num(r.eva_amount) - num(r.amount))} transfer fee)` : ""} · read and verified by EVA AI</span><div class="ins-paid-cov">${ic("shield")} YOUR COVERAGE IS ISSUED<small>${esc(r.ins_no)} · ORDER ${esc(r.order_no || "")}</small><em>${r.valid_until ? `EXPIRES ${esc(mdy(r.valid_until))}` : "VALID UNTIL 15 DAYS AFTER DELIVERY"}</em></div>
         <small class="muted">A collection voucher was made by itself. EMON HASAN can see what EVA read.</small></div>`,
         `<button type="button" class="btn primary" data-x>${ic("download")} Open the Coverage</button>`);
       $("[data-x]", m.el).onclick = () => { m.close(); insPage(r.id); };
@@ -314,7 +314,7 @@
     const decide = async (action) => {
       const note = $("#ipNote").value.trim();
       if (action === "reject" && !note) { $("#ipNote").focus(); return toast("Write why the payment is not accepted.", true); }
-      if (action === "approve" && !(await E.confirmBox(`Payment of <b>₱ ${peso(i.amount)}</b> received for <b>${esc(i.ins_no)}</b>?<br><br>The coverage is issued now (certificate with your signature) and a collection voucher is made by itself.`, { title: "Issue Coverage", ok: "Issue Coverage" }))) return;
+      if (action === "approve" && !(await E.confirmBox(`Payment of <b>PHP ${peso(i.amount)}</b> received for <b>${esc(i.ins_no)}</b>?<br><br>The coverage is issued now (certificate with your signature) and a collection voucher is made by itself.`, { title: "Issue Coverage", ok: "Issue Coverage" }))) return;
       const { error: e2 } = await sb.rpc("decide_insurance", { p_id: i.id, p_action: action, p_note: note || null });
       if (e2) return fail(e2, "Could not save");
       E.refreshNotifications();
@@ -440,7 +440,7 @@
     const s = await settings(); if (!el.isConnected) return;
     const c = calc(o.total_boxes, o.total_amount, s.ins_box_price, s.ins_rate_pct);
     el.innerHTML = `<div class="ins-strip none"><span class="ins-seal">${ic("shield")}</span><span><small>NO COVERAGE</small><b>Protect this order before delivery</b></span>
-      <button type="button" class="btn primary small" id="coInsAdd">${ic("shield")} Add Coverage · ₱ ${peso(c.total)}</button></div>`;
+      <button type="button" class="btn primary small" id="coInsAdd">${ic("shield")} Add Coverage · PHP ${peso(c.total)}</button></div>`;
     $("#coInsAdd").onclick = async (e) => { e.currentTarget.disabled = true; addFor(o.id); };
   }
 
@@ -467,13 +467,13 @@
     if (error || !s || !el.isConnected) return; // the server has not 077 yet
     el.innerHTML = `<label class="ins-offer" for="coInsOn"><input type="checkbox" id="coInsOn"><span class="ins-seal">${ic("shield")}</span>
       <span class="ins-offer-txt"><b>ADD COVERAGE <i>recommended</i></b><small>Free exchange of mistaken items · free return of a mistaken delivery (shipping fee covered) · exchange of unsold sealed boxes · valid until 15 days after delivery</small>
-        <small class="ins-offer-calc" id="coInsCalc"></small></span><span class="ins-offer-amt" id="coInsAmt">₱ 0.00</span></label>`;
+        <small class="ins-offer-calc" id="coInsCalc"></small></span><span class="ins-offer-amt" id="coInsAmt">PHP 0.00</span></label>`;
     const update = () => {
       const ls = readLines() || [];
       const boxes = ls.reduce((t, l) => t + num(l.boxes), 0), value = ls.reduce((t, l) => t + (num(l.amount) || num(l.qty) * num(l.price)), 0);
       const c = calc(boxes, value, s.ins_box_price, s.ins_rate_pct);
-      $("#coInsAmt").textContent = `₱ ${peso(c.total)}`;
-      $("#coInsCalc").textContent = `${E.qtyText(boxes)} box(es) × ₱ ${peso(s.ins_box_price)} + ${num(s.ins_rate_pct)}% of ₱ ${peso(value)}`;
+      $("#coInsAmt").textContent = `PHP ${peso(c.total)}`;
+      $("#coInsCalc").textContent = `${E.qtyText(boxes)} box(es) × PHP ${peso(s.ins_box_price)} + ${num(s.ins_rate_pct)}% of PHP ${peso(value)}`;
     };
     update();
     const form = el.closest("form"); ["input", "change", "click"].forEach((ev) => form?.addEventListener(ev, () => setTimeout(update, 0)));
@@ -493,7 +493,7 @@
   }
   const insNote = "Paid separately · fixed when issued · not added to this invoice (stays the same if the order changes)";
   const insBox = (i) => !i ? "" : `<a class="ins-strip valid ins-inv" href="#insurance/${i.id}"><span class="ins-seal">${ic("shield")}</span><span><small>COVERAGE ${esc(i.ins_no)} · STATUS: ${i.collection_vouchers?.status === "unpaid" ? `UNPAID · VOUCHER ${esc(i.collection_vouchers.cv_no)} · PAY BEFORE ${esc(mdy(i.collection_vouchers.pay_by))}` : "PAID"}</small>
-      <b>Coverage ₱ ${peso(i.amount)}</b><span class="ins-note">${esc(insNote)}</span></span><span class="ins-exp"><small>BENEFITS EXPIRE</small><b>${esc(stateOf(i).short || "")}</b><small>PAYMENT DUE +${DUE} DAYS</small></span></a>`;
+      <b>Coverage PHP ${peso(i.amount)}</b><span class="ins-note">${esc(insNote)}</span></span><span class="ins-exp"><small>BENEFITS EXPIRE</small><b>${esc(stateOf(i).short || "")}</b><small>PAYMENT DUE +${DUE} DAYS</small></span></a>`;
   const insPrintBox = (i) => !i ? "" : E.box("Coverage", `<div class="prow3">${E.cell("Certificate No", i.ins_no)}${E.cell("Coverage Amount", peso(i.amount))}${E.cell("Benefits Expire", i.valid_until ? mdy(i.valid_until) : "15 DAYS AFTER DELIVERY")}</div><div class="prow3">${E.cell("Payment Due Extension", `+${DUE} DAYS AFTER THE DUE DATE`)}</div>
       <div class="pcell"><div class="pl">Note</div><div class="pv">STATUS: PAID · ${esc(insNote.toUpperCase())}</div></div>`);
 

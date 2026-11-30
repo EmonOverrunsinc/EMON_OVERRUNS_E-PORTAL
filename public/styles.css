@@ -6481,7 +6481,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .fu-tiles { margin-bottom: 14px; }
 .fu-seg { margin-bottom: 12px; }
 .fu-list { display: grid; gap: 10px; }
-.fu-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) 1fr .6fr 1.2fr auto; align-items: center; gap: 10px 16px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 12px; }
+.fu-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) 1fr .6fr 1.2fr auto; grid-template-areas: none; align-items: center; gap: 10px 16px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 12px; }
 .fu-row.fu-warn { border-left-color: #f2b705; } .fu-row.fu-bad { border-left-color: #d23b3b; }
 .fu-row small { display: block; font-size: 11.5px; color: #7183a6; } .fu-row b { color: #1d4fb0; }
 .fu-who a { text-decoration: none; } .fu-amt b { font-size: 16px; }
@@ -6573,3 +6573,33 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 /* 3.99.453: Customer Details: the Account Summary in 3 columns */
 .page .pgrid2.pgrid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .page .pgrid2.pgrid3 .span3 { grid-column: 1 / -1; }
+/* 3.99.454: PAPER HEADER: the title sits in the middle of the head box, the gold line a clear gap under the letters */
+.page .ph2 .ph-mid { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
+.page .ph2 .ph-title, .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { text-decoration: none !important; display: inline-block; width: auto; align-self: flex-end; line-height: 1.2 !important; padding-bottom: 1.4mm !important; border-bottom: .7mm solid var(--gd, #e2b33c); }
+.page .ph2:has(.ph-right) .ph-mid .ph-title, .page .ph2 .ph-mid.long .ph-title { align-self: center; }
+.eos .eos-logo { background: #fff; border-radius: 50%; } /* 3.99.454: no see-through gap at the ring edge */
+/* 3.99.454: Payment Reminder: NOTICE NO in the head box; one PREPARED BY with the stamp; the Director's stamp a stronger red */
+.page .rem-no b.mono { font-size: 8pt; letter-spacing: .02em; white-space: nowrap; }
+.page .rem-sign { width: 70mm; margin: 10mm 0 0; display: grid; justify-items: center; gap: 1mm; }
+.page .rem-sign .rem-st { min-height: 14mm; display: grid; place-items: end center; }
+.page .rem-sign .rem-line { width: 100%; border-top: .3mm solid #1d4fb0; }
+.page .rem-sign small { font-size: 7.5pt; letter-spacing: .1em; color: #1d4fb0; font-weight: 700; }
+.eo-stamp.st-boss { --ink: #c8102e !important; } .eo-stamp.st-boss b { font-weight: 900; }
+/* 3.99.454: OVERDUE FOLLOW-UP: a compact, clean card on iPad and phone (name + amount on top; days late, last payment and
+   the buttons in one tidy line under it) */
+@media (max-width: 900px) {
+  .fu-list { gap: 8px; }
+  .fu-row { grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "who amt" "meta act"; gap: 8px 12px; padding: 12px 14px; }
+  .fu-row .fu-who { grid-area: who; } .fu-row .fu-amt { grid-area: amt; text-align: right; }
+  .fu-row .fu-meta { grid-area: meta; display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; min-width: 0; }
+  .fu-row .fu-days { display: inline-flex; align-items: baseline; gap: 4px; align-self: center; }
+  .fu-row .fu-days small { display: inline; }
+  .fu-row .fu-last { display: flex; align-items: baseline; gap: 5px; align-self: center; min-width: 0; }
+  .fu-row .fu-last small { display: inline; white-space: nowrap; } .fu-row .fu-last b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fu-row .fu-days b { font-size: 16px; } .fu-row .fu-amt b { font-size: 16px; }
+  .fu-row .fu-act { grid-area: act; grid-column: auto !important; justify-content: flex-end !important; }
+  .fu-row .fu-act .btn { min-height: 36px; padding: 0 12px; }
+}
+@media (max-width: 520px) { .fu-row { grid-template-areas: "who amt" "meta meta" "act act"; } .fu-row .fu-act { justify-content: flex-start !important; } }
+.fu-meta { display: contents; } /* desktop: days and last payment stay in their own columns */
+@media (max-width: 900px) { .fu-row .fu-meta { display: flex; } }

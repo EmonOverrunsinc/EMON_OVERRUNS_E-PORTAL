@@ -220,7 +220,7 @@
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
   // 3.99.450: THE ID CARD JOURNEY, step by step, from the job application to the employee's own PIN (done: green with the
   // date; the next step: gold with NEXT)
-  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING · ₱150"],
+  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING · PHP 150"],
     ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"], ["pin", "PIN SET"]];
   function journeyHtml({ sub, appr, ready, card, pin }) {
     const at = stepOf(card), k = !card ? -1 : at === "old" ? 4 : STEPS.findIndex(([v]) => v === at), log = Array.isArray(card?.steps) ? card.steps : [];
@@ -324,13 +324,13 @@
             ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],
             ["Issued", `${mdy(card.issued_at)}${card.issued_by_name ? ` · by ${card.issued_by_name}` : ""}`],
             ["Valid Until", mdy(card.valid_until)],
-            ...(card.fee_cv_id ? [["ID Card Fee", "", `<a href="#collection/${esc(card.fee_cv_id)}">₱ 150.00 · PAID</a>`]] : card.fee_method === "salary" ? [["ID Card Fee", "", card.fee_deducted_at ? `₱ 150.00 · <span class="pill approved">DEDUCTED</span>` : `₱ 150.00 · <span class="pill pending">SALARY DEDUCTION · PENDING</span>`]] : []),
+            ...(card.fee_cv_id ? [["ID Card Fee", "", `<a href="#collection/${esc(card.fee_cv_id)}">PHP 150.00 · PAID</a>`]] : card.fee_method === "salary" ? [["ID Card Fee", "", card.fee_deducted_at ? `PHP 150.00 · <span class="pill approved">DEDUCTED</span>` : `PHP 150.00 · <span class="pill pending">SALARY DEDUCTION · PENDING</span>`]] : []),
             ...(card.activated_at ? [["Activated", `${mdy(card.activated_at)}${card.activated_by_name ? ` · by ${card.activated_by_name}` : ""}`]] : []),
             ["Portal Account", "", em.profile_id ? `<span class="pill approved">LINKED</span>` : `<span class="pill pending">NOT LINKED</span>`],
             ["Printed", card.print_count ? `${card.print_count} time${card.print_count === 1 ? "" : "s"} · last ${mdy(card.last_printed_at)}` : "Not printed yet"]]) : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
-            ${card?.fee_cv_id ? `<a class="btn" href="#collection/${esc(card.fee_cv_id)}">${ic("receipt")} Fee Voucher ₱150</a>` : ""}
+            ${card?.fee_cv_id ? `<a class="btn" href="#collection/${esc(card.fee_cv_id)}">${ic("receipt")} Fee Voucher PHP 150</a>` : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
           </div>
@@ -361,12 +361,12 @@
       if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 170 first" : "Could not save this step");
       toast(okText); again();
     };
-    // 3.99.452: the ₱150 fee is settled by itself: from unpaid salary (PAID at once) or else from the next payslip (SQL 186)
+    // 3.99.452: the PHP 150 fee is settled by itself: from unpaid salary (PAID at once) or else from the next payslip (SQL 186)
     if ($("#idfPrint", el)) $("#idfPrint", el).onclick = async () => {
-      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to printing?<br><br>The ₱150 ID card fee is taken from ${esc(fullName(em))}'s unpaid salary. If no salary is unpaid, it is taken from the next payslip.`, { title: "Send to Printing", ok: "Send to Printing" }))) return;
+      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to printing?<br><br>The PHP 150 ID card fee is taken from ${esc(fullName(em))}'s unpaid salary. If no salary is unpaid, it is taken from the next payslip.`, { title: "Send to Printing", ok: "Send to Printing" }))) return;
       const { data, error } = await sb.rpc("card_send_printing", { p_card: card.id, p_fee: "auto" });
       if (error) return fail(error, "Could not send the card to printing");
-      toast(data?.fee_deducted_at ? "Sent to printing. ₱150 taken from unpaid salary · fee PAID." : data?.fee_cv_id ? "Sent to printing. The ₱150 fee is paid." : "Sent to printing. ₱150 will be taken from the next payslip.");
+      toast(data?.fee_deducted_at ? "Sent to printing. PHP 150 taken from unpaid salary · fee PAID." : data?.fee_cv_id ? "Sent to printing. The PHP 150 fee is paid." : "Sent to printing. PHP 150 will be taken from the next payslip.");
       again();
     };
     if ($("#idfArrived", el)) $("#idfArrived", el).onclick = () => step("card_arrived", { p_card: card.id }, "Card arrived at the office.");
@@ -383,7 +383,7 @@
     };
     if ($("#idfActivate", el)) $("#idfActivate", el).onclick = async () => {
       step("activate_employee_card", { p_card: card.id, p_fee: card.fee_method ? null : "auto" }, `Card ${card.card_no} is ACTIVE.`,
-        `Activate card <b>${esc(card.card_no)}</b>? ${esc(fullName(em))} can use it at once.${card.fee_method ? "" : " The ₱150 fee is taken from unpaid salary (or the next payslip)."}`); };
+        `Activate card <b>${esc(card.card_no)}</b>? ${esc(fullName(em))} can use it at once.${card.fee_method ? "" : " The PHP 150 fee is taken from unpaid salary (or the next payslip)."}`); };
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;
@@ -428,7 +428,7 @@
     };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
-      if (!(await E.confirmBox(card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>?<br><br>Card <b>${esc(card.card_no)}</b> stops working at once. The new card goes through the steps: printing (₱150 fee), office, collection, activation.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`, { ok: "Generate New ID" }))) return;
+      if (!(await E.confirmBox(card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>?<br><br>Card <b>${esc(card.card_no)}</b> stops working at once. The new card goes through the steps: printing (PHP 150 fee), office, collection, activation.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`, { ok: "Generate New ID" }))) return;
       const { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id });
       if (error) return fail(error, "Could not generate the ID card");
       toast(`ID card ${data.card_no} generated. Next: Send to Printing.`); again();

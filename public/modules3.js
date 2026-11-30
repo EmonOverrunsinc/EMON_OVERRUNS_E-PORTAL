@@ -279,7 +279,7 @@
       </section>
       ${list.length ? `<h3 class="home-h">Open Positions <span class="muted">(${list.length})</span></h3>
         <div class="pos-grid">${list.map((p) => `<article class="pos-card"><h4>${esc(p.title)}</h4><div class="pos-co">${esc(p.company_name || C.company.name)}</div>
-          <div class="pos-meta">${num(p.monthly_salary) ? `<span>₱ ${peso(p.monthly_salary)} / month</span>` : ""}${p.duty_hours ? `<span>${esc(p.duty_hours)}</span>` : ""}</div>
+          <div class="pos-meta">${num(p.monthly_salary) ? `<span>PHP ${peso(p.monthly_salary)} / month</span>` : ""}${p.duty_hours ? `<span>${esc(p.duty_hours)}</span>` : ""}</div>
           ${p.description ? `<p>${esc(p.description)}</p>` : "<p></p>"}<button type="button" class="btn primary" data-join="${p.id}">Apply Now</button></article>`).join("")}</div>`
       : `<div class="join-empty"><div class="je-ic">${ic("doc")}</div><h3>No open positions right now</h3>
           <p>We post new jobs here first. Please check again soon — or send us a message and we will keep you in mind for the next opening.</p>

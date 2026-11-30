@@ -301,14 +301,14 @@
     switch (k) {
       case "age": return `Business with us ${r.months} month${r.months === 1 ? "" : "s"}`;
       case "invoices": return `${r.nInv} invoice${r.nInv === 1 ? "" : "s"} so far`;
-      case "overdue": return r.nOver ? `${r.nOver} overdue invoice${r.nOver === 1 ? "" : "s"} (₱ ${peso(r.overAmt)})` : "No overdue invoice";
+      case "overdue": return r.nOver ? `${r.nOver} overdue invoice${r.nOver === 1 ? "" : "s"} (PHP ${peso(r.overAmt)})` : "No overdue invoice";
       case "overdueShare": return r.nOver ? `${pct(r.overAmt / Math.max(r.invoiced, 1))} of all invoiced is overdue` : "No overdue invoice";
       case "oldest": return r.nOver ? `The oldest overdue is ${r.oldest} day${r.oldest === 1 ? "" : "s"} late` : "No overdue invoice";
-      case "balance": return r.limit != null ? `Balance ₱ ${peso(r.bal)} is ${r.limit > 0 ? pct(r.bal / r.limit) : "over"} of the credit limit ₱ ${peso(r.limit)}` : `Balance ₱ ${peso(r.bal)} (no credit limit)`;
+      case "balance": return r.limit != null ? `Balance PHP ${peso(r.bal)} is ${r.limit > 0 ? pct(r.bal / r.limit) : "over"} of the credit limit PHP ${peso(r.limit)}` : `Balance PHP ${peso(r.bal)} (no credit limit)`;
       case "lastPay": return r.lastPay ? `Last payment ${r.sinceLast} day${r.sinceLast === 1 ? "" : "s"} ago (${mdy(r.lastPay)})` : "No payment yet";
       case "onTime": return r.paidN ? `${pct(r.onTime / r.paidN)} of paid invoices were paid on time (${r.onTime} of ${r.paidN})` : "No invoice paid yet";
       case "daysToPay": return r.paidN ? `Pays in ${r.avgDays} day${r.avgDays === 1 ? "" : "s"} on average` : "No invoice paid yet";
-      case "returns": return r.returned > 0 ? `Returns ₱ ${peso(r.returned)} (${pct(r.returned / Math.max(r.invoiced, 1))} of invoiced)` : "No returns";
+      case "returns": return r.returned > 0 ? `Returns PHP ${peso(r.returned)} (${pct(r.returned / Math.max(r.invoiced, 1))} of invoiced)` : "No returns";
       case "recent": return `Invoices in ${r.recent} of the last 6 months`;
       case "active": return `The account is ${String(r.status || "").toUpperCase()}`;
       case "warnings": {
@@ -316,7 +316,7 @@
         const p = [r.holds && n(r.holds, "gate pass hold", "gate pass holds"), r.susp && n(r.susp, "suspension or closure", "suspensions or closures"), r.collect && n(r.collect, "collection letter", "collection letters")].filter(Boolean);
         return p.length ? `Before: ${p.join(", ")}` : "No holds, suspensions or collection letters before";
       }
-      case "openOrders": return r.openN ? `${r.openN} customer order${r.openN === 1 ? "" : "s"} still open (₱ ${peso(r.openAmt)})` : "No customer order open";
+      case "openOrders": return r.openN ? `${r.openN} customer order${r.openN === 1 ? "" : "s"} still open (PHP ${peso(r.openAmt)})` : "No customer order open";
       default: return "";
     }
   }

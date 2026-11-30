@@ -63,7 +63,7 @@
     // 3.99.418: Office Vouchers: today's pairs and their total (SQL 175)
     officevouchers: () => sb.from("cash_vouchers").select("amount").eq("csh_date", E.isoToday()).then((r) => { if (r.error) return "";
       const n = (r.data || []).length, t = (r.data || []).reduce((x, v) => x + Number(v.amount || 0), 0);
-      return n ? `${n} today · ₱ ${E.peso(t)}` : "None today"; }),
+      return n ? `${n} today · PHP ${E.peso(t)}` : "None today"; }),
     insurance: () => sb.from("order_insurance").select("id", { count: "exact", head: true }).in("status", ["unpaid", "review"]).then((r) => (r.error ? "" : r.count ? `${r.count} to check` : "Nothing to check"))
   };
   // 3.99.279: DOCUMENT REGISTER (the Director): every paper the portal made, newest first; search, type, open, download
@@ -82,7 +82,7 @@
   // money paid out right away), linked; one paper shows both
   const OV_METHODS = [["cash", "Cash"], ["gcash", "GCash"], ["bank", "Bank"], ["check", "Check"], ["other", "Other"]];
   const pairPaper = (c, v) => {
-    const amt = Number(c.amount || 0), money = `₱ ${E.peso(amt)}`, inWords = E.words ? String(E.words(amt) || "").toUpperCase() : "";
+    const amt = Number(c.amount || 0), money = `PHP ${E.peso(amt)}`, inWords = E.words ? String(E.words(amt) || "").toUpperCase() : "";
     const row = (k, val) => `<tr><th>${k}</th><td>${esc(val || "—")}</td></tr>`;
     const box = (title, code, rows, signA, signB) => `<div class="ovp-box"><div class="ovp-h"><b>${title}</b><span class="mono">${esc(code)}</span></div>
       <table class="ovp-t"><tbody>${rows}</tbody></table>
@@ -205,8 +205,8 @@
     E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets")); E.officeStaff?.($("#offStaff"), "manila"); // 3.99.326: the office's assigned employees on top
     if ($("#dPrize")) sb.rpc("prize_pool").then(({ data: p }) => { // 3.99.250: the prize pool, on the office page
       const el = $("#dPrize"); if (!el || !p) return;
-      el.innerHTML = `<div class="pz-ic">${ic("crown")}</div><div class="pz-main"><small>PRIZE POOL</small><b>₱ ${peso(p.redeemed)}</b><em>REDEEMED · ${p.redeemed_n} TIME${p.redeemed_n === 1 ? "" : "S"}</em></div>
-        <div class="pz-main pz-open"><small>TO REDEEM</small><b>₱ ${peso(p.open)}</b><em>${p.gold} GOLD · ${p.silver} SILVER · ${p.bronze} BRONZE</em></div>`;
+      el.innerHTML = `<div class="pz-ic">${ic("crown")}</div><div class="pz-main"><small>PRIZE POOL</small><b>PHP ${peso(p.redeemed)}</b><em>REDEEMED · ${p.redeemed_n} TIME${p.redeemed_n === 1 ? "" : "S"}</em></div>
+        <div class="pz-main pz-open"><small>TO REDEEM</small><b>PHP ${peso(p.open)}</b><em>${p.gold} GOLD · ${p.silver} SILVER · ${p.bronze} BRONZE</em></div>`;
       el.hidden = false;
     }, () => {});
     const here = E.stillHere();
@@ -238,8 +238,8 @@
           <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">Collection Last Month</div><div class="v">${peso(sum(byMonth.get(last) || []))}</div><small>${monthText(last)}</small></div>
           ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">Unpaid Vouchers · To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${toCollect.length} voucher(s)${toCollect.filter(overdue).length ? ` · ${toCollect.filter(overdue).length} expired` : ""} · not counted until paid</small></div>` : ""}
         </div>
-        <div class="eo-bars" aria-label="Collection by month">${six.map((x) => `<button type="button" class="eo-bar${x.m === now ? " now" : ""} ${x.total >= six.reduce((a, y) => a + y.total, 0) / 6 ? "up" : "dn"}" data-m="${x.m}" title="${esc(monthText(x.m))}: ₱ ${peso(x.total)}">
-          <span class="eo-fill" style="height:${Math.max(3, Math.round((x.total / top) * 100))}%"></span><small>₱ ${short(x.total)}</small><b>${monthShort(x.m)}</b></button>`).join("")}</div>
+        <div class="eo-bars" aria-label="Collection by month">${six.map((x) => `<button type="button" class="eo-bar${x.m === now ? " now" : ""} ${x.total >= six.reduce((a, y) => a + y.total, 0) / 6 ? "up" : "dn"}" data-m="${x.m}" title="${esc(monthText(x.m))}: PHP ${peso(x.total)}">
+          <span class="eo-fill" style="height:${Math.max(3, Math.round((x.total / top) * 100))}%"></span><small>PHP ${short(x.total)}</small><b>${monthShort(x.m)}</b></button>`).join("")}</div>
       </div>
       <div class="tabs" id="eoTabs"><button type="button" data-t="qc" class="${t === "qc" ? "on" : ""}">QC Test</button><button type="button" data-t="cv" class="${t === "cv" ? "on" : ""}">Collection Voucher</button></div>
       <div id="eoTab"></div>`;
@@ -291,14 +291,14 @@
         box.innerHTML = `<div class="btnrow"><button type="button" class="btn small" id="cvBack">${ic("back")} All months</button><b class="po-mh">${esc(monthText(m))}</b>
           <button type="button" class="btn small" id="cvPrintM">${ic("print")} PDF</button></div>
           ${E.grid({ cols: cvCols, rows: rs, onRow: true, empty: "No collection this month." })}
-          <div class="lp-sum"><span>Vouchers</span><b>${rs.length}</b><span>Total collected</span><b>₱ ${peso(sum(rs))}</b></div>`;
+          <div class="lp-sum"><span>Vouchers</span><b>${rs.length}</b><span>Total collected</span><b>PHP ${peso(sum(rs))}</b></div>`;
         E.bindGrid(box, rs, (r) => (location.hash = "collection/" + r.id));
         $("#cvBack").onclick = () => show("cv");
         $("#cvPrintM").onclick = () => E.openPreview(`Collection ${monthText(m)}`, monthPages(m, rs));
         return;
       }
       box.innerHTML = `${canW() ? `<div class="btnrow"><a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a></div>` : ""}
-        ${toCollect.length ? `<h3 class="sec">${ic("clock")} Unpaid — To Collect (${toCollect.length}) · ₱ ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div><h3 class="sec">Collected — by month</h3>` : ""}
+        ${toCollect.length ? `<h3 class="sec">${ic("clock")} Unpaid — To Collect (${toCollect.length}) · PHP ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div><h3 class="sec">Collected — by month</h3>` : ""}
         <div id="cvMonths">${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m) }, { label: "Vouchers", num: true, get: (r) => r.n }, { label: "Total Collected", num: true, get: (r) => peso(r.total) }],
           rows: monthRows, onRow: true, empty: "No collection recorded yet." })}</div>`;
       if ($("#cvUnpaid")) E.bindGrid($("#cvUnpaid"), toCollect, (r) => (location.hash = "collection/" + r.id));
@@ -818,7 +818,7 @@
     const verBox = vers.length ? `<fieldset class="opt cv-vers"><legend>Versions</legend><ol class="cv-vlist">${vers.map((r, i) => `<li><b>VERSION ${i + 2}</b> · ${esc(E.dateTime(r.created_at))} · ${esc(r.actor_name || "")}
         <span>${Object.keys(r.changes || {}).filter((k) => FIELD[k]).map((k) => `${esc(FIELD[k])}: <s>${esc(shown(k, r.previous?.[k]))}</s> → <b>${esc(shown(k, r.changes[k]))}</b>`).join(" · ") || "details changed"}</span></li>`).join("")}</ol></fieldset>` : "";
     $(".band h1") && ($(".band h1").textContent = `Collection Voucher › ${v.cv_no}`);
-    $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · ₱ ${peso(v.amount)} ${cvState(v)}${ver?.version > 1 ? ` <span class="pill">VERSION ${ver.version}</span>` : ""}${ver?.printed ? ` <span class="pill cv-lock">${ic("lock")} PRINTED · LOCKED</span>` : ""}</div><div class="wbody">
+    $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · PHP ${peso(v.amount)} ${cvState(v)}${ver?.version > 1 ? ` <span class="pill">VERSION ${ver.version}</span>` : ""}${ver?.printed ? ` <span class="pill cv-lock">${ic("lock")} PRINTED · LOCKED</span>` : ""}</div><div class="wbody">
       ${unpaid(v) ? `<div class="banner ${overdue(v) ? "closed" : "warn"}">${ic("clock")} <b>UNPAID${overdue(v) ? " — EXPIRED" : ""}</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Not counted in the collection until the payment is received: press <b>Receive Payment</b> and scan the QR code of the printed voucher (no scan for the Customer Account).</div>`
         : v.paid_at ? `<div class="banner ok">${ic("check")} <b>PAID</b> on ${esc(mdy(v.cv_date))}${v.received_by ? ` · received by ${esc(v.received_by)}` : ""} · recorded by ${esc(v.paid_by_name || "")} · issued ${esc(mdy(v.issued_on))}</div>` : ""}
       <div class="pgrid2 qc-head">${E.cell("Voucher No", v.cv_no)}${E.cell(unpaid(v) ? "Issued" : "Date", mdy(unpaid(v) ? v.issued_on || v.cv_date : v.cv_date))}${E.cell("Received From", v.received_from)}${E.cell(unpaid(v) ? "Amount to Collect" : "Amount", peso(v.amount), "hl")}
@@ -835,7 +835,7 @@
     $("#cvPdf").onclick = async () => E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, size: "letter" });
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
     if ($("#cvDel")) $("#cvDel").onclick = async () => {
-      if (!(await E.confirmBox(`Delete collection voucher <b>${esc(v.cv_no)}</b> (₱ ${peso(v.amount)} from ${esc(v.received_from)})? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
+      if (!(await E.confirmBox(`Delete collection voucher <b>${esc(v.cv_no)}</b> (PHP ${peso(v.amount)} from ${esc(v.received_from)})? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
       const { data: gone, error: e2 } = await sb.rpc("delete_collection", { p_id: v.id });
       if (e2) return fail(e2, "Could not delete");
       if (gone) sb.storage.from("records").remove([gone]).then(() => {}, () => {});
@@ -899,7 +899,7 @@
         if (!up.error) { const r = await sb.rpc("set_collection_receipt", { p_id: v.id, p_path: path }); if (r.data) sb.storage.from("records").remove([r.data]).then(() => {}, () => {}); }
         else toast("The receipt could not be uploaded: " + up.error.message, true);
       }
-      m.close(); toast(`${row.cv_no} PAID · ₱ ${peso(row.amount)} · counted in ${monthText(monthOf(row.cv_date))}.`); V.collection(v.id);
+      m.close(); toast(`${row.cv_no} PAID · PHP ${peso(row.amount)} · counted in ${monthText(monthOf(row.cv_date))}.`); V.collection(v.id);
     };
   }
 
@@ -947,7 +947,7 @@
     return `<div class="${cls} vf-cv"><div class="vf-seal">${s === "PAID" ? ic("check") : s === "EXPIRED" ? "!" : ic("clock")}</div><div class="vf-title">${esc(s)}</div>
       <div class="vf-sub"><b>COLLECTION VOUCHER ${esc(data.cv_no)} · ${esc(s === "PAID" ? `PAID ON ${mdy(data.paid_on)}` : s === "EXPIRED" ? `NOT PAID · WAS DUE ${mdy(data.pay_by)}` : `NOT PAID YET · PAY BEFORE ${mdy(data.pay_by)}`)}</b></div>
       <table class="vf-fields"><tbody><tr><th>Voucher No</th><td>${esc(data.cv_no)}</td></tr><tr><th>Purpose</th><td>${esc(data.purpose)}</td></tr>
-        <tr><th>Amount</th><td>₱ ${peso(data.amount)}</td></tr><tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
+        <tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr><tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
         <tr><th>Status</th><td>${esc(s === "PAID" ? `PAID · ${mdy(data.paid_on)}` : s === "EXPIRED" ? `EXPIRED · WAS DUE ${mdy(data.pay_by)}` : `UNPAID · PAY BEFORE ${mdy(data.pay_by)}`)}</td></tr></tbody></table>
       <small class="vf-checked">Checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
   }

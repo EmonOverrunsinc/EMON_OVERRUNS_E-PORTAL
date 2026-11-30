@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.453"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.454"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.453"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.454"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -105,16 +105,16 @@
     const pool = shop ? "" : (() => {
       const y = a.year || new Date().getFullYear(), lines = [1, 2, 3].map((k) => [k, num(a[`${MKEY[k]}_y`])]), tot = lines.reduce((s, [k, n]) => s + n * PRIZE[k], 0);
       return `<div class="prize-pool"><div class="pp-h">${ic("crown")} PRIZE POOL ${y}</div>
-        ${lines.map(([k, n]) => `<div class="pp-row md${k}">${medalHtml(k)}<span class="pp-n">${MEDAL_NAME[k]}</span><span class="pp-x">${n} × ₱ ${amt(PRIZE[k])}</span><b>₱ ${amt(n * PRIZE[k])}</b></div>`).join("")}
-        <div class="pp-tot"><span>TOTAL PRIZE ${y}</span><b>₱ ${amt(tot)}</b></div>
+        ${lines.map(([k, n]) => `<div class="pp-row md${k}">${medalHtml(k)}<span class="pp-n">${MEDAL_NAME[k]}</span><span class="pp-x">${n} × PHP ${amt(PRIZE[k])}</span><b>PHP ${amt(n * PRIZE[k])}</b></div>`).join("")}
+        <div class="pp-tot"><span>TOTAL PRIZE ${y}</span><b>PHP ${amt(tot)}</b></div>
         ${(() => { const u = [1, 2, 3].reduce((s, k) => s + num(a[`${MKEY[k]}_u`]) * PRIZE[k], 0);
-          return u > 0 ? `<div class="pp-redeem"><div><small>TO REDEEM</small><b>₱ ${amt(u)}</b></div>${isAdmin() ? `<button type="button" class="btn primary" data-redeem="${esc(String(u))}">${ic("check")} Redeem to Account</button>` : ""}</div>`
+          return u > 0 ? `<div class="pp-redeem"><div><small>TO REDEEM</small><b>PHP ${amt(u)}</b></div>${isAdmin() ? `<button type="button" class="btn primary" data-redeem="${esc(String(u))}">${ic("check")} Redeem to Account</button>` : ""}</div>`
             : `<div class="pp-redeem done"><small>ALL PRIZES CLAIMED ✔</small></div>`; })()}</div>`;
     })();
     return `<div class="ach-head">
         <div class="ach-stars"><b>MEDALS ACHIEVED</b><small>${num(a.gold) + num(a.silver) + num(a.bronze)} in all</small></div>
         ${shop ? `<div class="ach-count">${[1, 2, 3].map((k) => `<div class="ach-c md${k}">${medalHtml(k)}<b>${num(a[MKEY[k]])}</b><small>${MEDAL_NAME[k]}</small></div>`).join("")}</div>` : ""}</div>
-      ${list.length ? `<div class="ach-list">${list.map((x, n) => `<div class="ach-row md${x.rank}${x.claimed ? " claimed" : ""}"><span class="ach-no">${n + 1}</span>${medalHtml(x.rank)}<div><b>${MEDAL_NAME[x.rank]} MEDAL · ${shop ? (x.monthly ? `#${x.rank} OF THE MONTH` : `#${x.rank} OF THE DAY`) : esc(weekOf(x.period))}</b><small>${x.monthly ? `${esc(monthText(String(x.period).slice(0, 7)))}${x.given ? ` · given ${esc(mdy(x.given))}` : ""}` : `Date of activity: ${esc(mdy(x.period))}`}</small></div><span class="ach-end">${x.amount != null ? `<em>₱ ${peso(x.amount)}</em>` : ""}${x.claimed ? `<span class="ach-claim" title="${esc(x.ref || "")}">CLAIMED ✔</span>` : ""}</span></div>`).join("")}</div>` : `<div class="empty">No medal yet.</div>`}
+      ${list.length ? `<div class="ach-list">${list.map((x, n) => `<div class="ach-row md${x.rank}${x.claimed ? " claimed" : ""}"><span class="ach-no">${n + 1}</span>${medalHtml(x.rank)}<div><b>${MEDAL_NAME[x.rank]} MEDAL · ${shop ? (x.monthly ? `#${x.rank} OF THE MONTH` : `#${x.rank} OF THE DAY`) : esc(weekOf(x.period))}</b><small>${x.monthly ? `${esc(monthText(String(x.period).slice(0, 7)))}${x.given ? ` · given ${esc(mdy(x.given))}` : ""}` : `Date of activity: ${esc(mdy(x.period))}`}</small></div><span class="ach-end">${x.amount != null ? `<em>PHP ${peso(x.amount)}</em>` : ""}${x.claimed ? `<span class="ach-claim" title="${esc(x.ref || "")}">CLAIMED ✔</span>` : ""}</span></div>`).join("")}</div>` : `<div class="empty">No medal yet.</div>`}
       ${pool}
 `;
   };
@@ -124,19 +124,19 @@
   // 3.99.204: WEEK 2 OF NOVEMBER (the week a medal is for); the Redeem button of a customer's Achieved tab
   const weekOf = (p) => { const d = new Date(`${String(p).slice(0, 10)}T00:00:00`); return `WEEK ${Math.ceil(d.getDate() / 7)} OF ${MON[d.getMonth()]}`; };
   const bindAch = (el, customerId, reload) => el?.querySelectorAll("[data-redeem]").forEach((b) => (b.onclick = async () => {
-    if (!(await confirmBox(`Redeem the medal prizes <b>₱ ${amt(b.dataset.redeem)}</b> to this customer's account? The amount is taken off the balance due (a settlement on the statement) and these medals are marked <b>CLAIMED</b>; they cannot be redeemed again.`, { title: "Redeem to Account", ok: "Redeem" }))) return;
+    if (!(await confirmBox(`Redeem the medal prizes <b>PHP ${amt(b.dataset.redeem)}</b> to this customer's account? The amount is taken off the balance due (a settlement on the statement) and these medals are marked <b>CLAIMED</b>; they cannot be redeemed again.`, { title: "Redeem to Account", ok: "Redeem" }))) return;
     b.disabled = true;
     const { data, error } = await sb.rpc("redeem_medal_prizes", { p_customer: customerId });
     if (error) { b.disabled = false; return fail(error, /redeem_medal|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 131 first" : "Could not redeem"); }
-    toast(`₱ ${amt(data?.amount)} taken off the balance (${data?.order_no || ""}).`); reload?.();
+    toast(`PHP ${amt(data?.amount)} taken off the balance (${data?.order_no || ""}).`); reload?.();
   }));
   // 3.99.208: the medal rules, shown once in the customer's Info tab (not under the medals)
   const medalRules = () => `<table class="mr-tab"><thead><tr><th>Medal</th><th>Weekly minimum</th><th>Prize</th></tr></thead><tbody>
-    ${[[1, "GOLD", "100,000", "10,000"], [2, "SILVER", "60,000", "6,000"], [3, "BRONZE", "25,000", "3,000"]].map(([k, n, m, p]) => `<tr><td><span class="mr-dot ${MKEY[k]}"></span>#${k} ${n}</td><td>₱ ${m}</td><td>₱ ${p}</td></tr>`).join("")}</tbody></table>
+    ${[[1, "GOLD", "100,000", "10,000"], [2, "SILVER", "60,000", "6,000"], [3, "BRONZE", "25,000", "3,000"]].map(([k, n, m, p]) => `<tr><td><span class="mr-dot ${MKEY[k]}"></span>#${k} ${n}</td><td>PHP ${m}</td><td>PHP ${p}</td></tr>`).join("")}</tbody></table>
     <p class="mr-small">Week = Monday to Sunday · saved on Monday · a redeemed prize is taken off the balance due</p>`;
   const achievements = (kind, id) => Promise.resolve().then(() => sb.rpc("sales_achievements", { p_kind: kind, p_owner: id })).then((r) => (r.error ? null : r.data)).catch(() => null);
-  // 3.99.386: VIP = a customer with a credit limit of ₱1,000,000 or more: the gold animated badge near the name (back again)
-  const vipBox = (limit) => (num(limit) >= 1000000 ? `<span class="vip-box" title="VIP · credit limit ₱ ${peso(limit)}">${ic("crown")}<b>VIP</b></span>` : "");
+  // 3.99.386: VIP = a customer with a credit limit of PHP 1,000,000 or more: the gold animated badge near the name (back again)
+  const vipBox = (limit) => (num(limit) >= 1000000 ? `<span class="vip-box" title="VIP · credit limit PHP ${peso(limit)}">${ic("crown")}<b>VIP</b></span>` : "");
   const customerRanks = () => rankList("c-all", () => sb.rpc("customer_ranks"));
   const customerWeeklyWinner = () => rankList("c-weekly-winner", () => sb.rpc("customer_weekly_winner"));
   const shortName = (r, max = 22) => {
@@ -773,7 +773,7 @@
     return `<div class="eos ${cls}" role="img" aria-label="Security seal ${esc(no)}">
       <div class="eos-head"><b>${esc(C.company.name)}</b></div>${line("b", 8)}
       <div class="eos-logo"><svg class="eos-ring" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="${id}" d="M50,50 m-40.4,0 a40.4,40.4 0 1,1 80.8,0 a40.4,40.4 0 1,1 -80.8,0"/></defs>
-        <circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#b8901e" stroke-width=".8"/>
+        <circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#b8901e" stroke-width=".8"/>
         <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
         <div class="eos-logo-in">${logoHtml("eos-img")}</div></div>
       <div class="eos-mid"><div class="eos-no">${esc(no)}</div>
@@ -2820,8 +2820,8 @@
     const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
     const k = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}K` : `${Math.round(v)}`).replace(/\.0([KM])$/, "$1");
     const many = vals.length > 16;
-    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span class="cdl-avgtag"><i class="ln"></i>AVG ₱ ${k(avg)}</span></span><span class="cdl-tot">Total ₱ ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
-      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" data-tip="${esc(tips[i] || "")}" aria-label="${esc(labels[i] || "")}: ₱ ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div><div class="cdl-tip" aria-live="polite">Tap a day to see its sales</div></div>`;
+    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span class="cdl-avgtag"><i class="ln"></i>AVG PHP ${k(avg)}</span></span><span class="cdl-tot">Total PHP ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
+      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" data-tip="${esc(tips[i] || "")}" aria-label="${esc(labels[i] || "")}: PHP ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div><div class="cdl-tip" aria-live="polite">Tap a day to see its sales</div></div>`;
   }
   // tap a day: its date and amount (and each store's part) under the chart
   document.addEventListener("click", (ev) => {
