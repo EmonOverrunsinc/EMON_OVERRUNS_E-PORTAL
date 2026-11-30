@@ -992,6 +992,7 @@
         <li><b>Print</b> · applicant signs</li>
         <li><b>Upload the form signed by the applicant:</b> ${signed ? `<span class="ok-txt">✔ Uploaded.</span>` : `<span class="bad-txt">not uploaded yet</span> — press <b>Upload Signed Copy</b> on the form card.`}</li>
         <li><b>Choose access</b> for the new employee:<div class="fields wide" style="margin-top:6px">${accessFields("staff", ["customers"])}</div></li>
+        <li><b>ID card valid</b> (locked once the card is made):<div class="fields wide" style="margin-top:6px"><label for="jaValid">ID Card Valid</label><select id="jaValid"><option value="6" selected>6 months</option><option value="12">12 months</option></select></div></li>
         <li><b>Decide:</b><div class="fields wide"><label for="jaNote">Note</label><input type="text" id="jaNote" placeholder="Optional"></div>
           <div class="btnrow"><button type="button" class="btn ok" id="jaApprove" ${signed ? "" : 'disabled title="Upload the signed application form first"'}>Approve — Create Employee</button><button type="button" class="btn danger" id="jaReject">Reject</button></div></li>
       </ol></fieldset>` : ""}
@@ -1012,6 +1013,7 @@
       btn.disabled = true; // 3.35: one employee is made, never two
       const { data, error } = await sb.rpc("review_job_application", { p_id: id, p_action: "approve", p_role: acc.role, p_modules: acc.modules, p_note: $("#jaNote").value.trim() || null });
       if (error) { btn.disabled = false; return fail(error, "Could not approve"); }
+      if (data.employee_id && $("#jaValid")) await sb.rpc("set_employee_card_validity", { p_employee: data.employee_id, p_months: Number($("#jaValid").value) || 6 }).then(() => {}, () => {}); // 3.99.457 (SQL 189)
       toast(`Approved ${data.approval_no}. Saving the ID card PDF…`);
       if (await E.saveApprovedCard(data.employee_id)) toast("ID card PDF saved.");
       V.jobapp(id);
