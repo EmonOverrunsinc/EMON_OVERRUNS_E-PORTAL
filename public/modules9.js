@@ -218,12 +218,36 @@
   // (the employee is told to collect it) → collected (signed record uploaded) → active (the Director). Older cards: activate directly.
   const STEPS = [["generated", "GENERATED"], ["waiting_print", "WAITING FOR PRINTING"], ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]];
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
-  const stepper = (c) => {
-    const at = stepOf(c), k = STEPS.findIndex(([v]) => v === at), log = Array.isArray(c.steps) ? c.steps : [];
-    if (at === "old") return `<div class="idf-old">${ic("clock")}<div><b>ISSUED BEFORE THE NEW STEPS · NOT ACTIVATED</b><small>The printed card stays as it is. It works again once the Director activates it.</small></div></div>`;
-    return `<ol class="idf-steps">${STEPS.map(([v, l], n) => { const e = log.filter((x) => x.step === v).pop();
-      return `<li class="${n < k ? "done" : n === k ? (v === "active" ? "done now" : "now") : ""}"><span class="idf-dot">${n < k || v === at && v === "active" ? ic("check") : n + 1}</span><b>${l}</b>${e ? `<small>${esc(mdy(e.at))}${e.by ? ` · ${esc(String(e.by).toUpperCase())}` : ""}</small>` : ""}</li>`; }).join("")}</ol>`;
-  };
+  // 3.99.450: THE ID CARD JOURNEY, step by step, from the job application to the employee's own PIN (done: green with the
+  // date; the next step: gold with NEXT)
+  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING · ₱150"],
+    ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"], ["pin", "PIN SET"]];
+  function journeyHtml({ sub, appr, ready, card, pin }) {
+    const at = stepOf(card), k = !card ? -1 : at === "old" ? 4 : STEPS.findIndex(([v]) => v === at), log = Array.isArray(card?.steps) ? card.steps : [];
+    const when = { sub: sub?.at, appr: appr?.at, pin: pin?.set ? pin.set_at : null }, done = { sub: !!sub, appr: !!appr, ready: !!card || !!ready, pin: !!pin?.set };
+    STEPS.forEach(([v], i) => { done[v] = k >= i; const e = log.filter((x) => x.step === v).pop(); if (e) when[v] = e.at; });
+    if (card && !when.generated) when.generated = card.issued_at;
+    const next = JSTEPS.findIndex(([v]) => !done[v]);
+    return `<ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${done[v] ? ic("check") : i + 1}</span><b>${l}</b>
+      <small>${done[v] && when[v] ? esc(mdy(String(when[v]).slice(0, 10))) : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : ""}</small></li>`).join("")}</ol>`;
+  }
+  const pinStateOf = (empId) => Promise.resolve(sb.rpc("employee_pin_state", { p_employee: empId })).then((r) => (r.error ? null : r.data), () => null);
+  // the job application page: where the new employee's ID card is
+  async function cardJourneyBox(a, el) {
+    if (!el || !isAdmin()) return;
+    let em = null, card = null, sig = null, pin = null;
+    if (a.employee_id) {
+      const [e, c] = await Promise.all([sb.from("employees").select("id, photo_path, approval_status, approved_at, first_name, last_name, position, profile_id").eq("id", a.employee_id).maybeSingle(),
+        sb.from("employee_cards").select("*").eq("employee_id", a.employee_id).eq("status", "active").maybeSingle()]);
+      em = e.data; card = c.data;
+      if (em?.profile_id) sig = (await sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle()).data;
+      pin = await pinStateOf(a.employee_id);
+    }
+    if (!el.isConnected) return;
+    const ready = !!(em && em.photo_path && sig?.signature_status === "approved");
+    el.innerHTML = `<section class="idj-box"><div class="idj-h"><h3>${ic("user")} Identification Card</h3>${em ? `<a class="btn small" href="#employee/${esc(em.id)}">Open ID Card</a>` : ""}</div>
+      ${journeyHtml({ sub: { at: a.created_at }, appr: a.status === "approved" ? { at: a.approved_at } : null, ready, card, pin })}</section>`;
+  }
   // the paper the employee signs when the card is handed over: all the card data, a coded QR, front and back
   async function collectionRecord(em, card, d) {
     const seal = E.sealCode ? await E.sealCode("idcard", card.card_no).catch(() => "") : "";
@@ -270,7 +294,7 @@
     const list = cards.data || [], card = list.find((c) => c.status === "active"), at = stepOf(card);
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
-    const d = card ? await cardData(em, card) : null;
+    const [d, pin] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id)]);
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
     // what Generate New ID needs: a photo, an approved signature, the name and the position
@@ -285,7 +309,15 @@
       received: `${act("idfRecord", "Collection Record", "print")}<label class="btn primary" for="idfUp">${ic("upload")} Upload Signed Record</label><input type="file" id="idfUp" accept="image/*,application/pdf" hidden>`,
       collected: act("idfActivate", "Activate Card", "check", "primary"),
       old: act("idfActivate", "Activate Card", "check", "primary") }[at] || "";
-    el.innerHTML = `${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}${card ? stepper(card) : ""}<div class="idc-panel">
+    const nextText = !card ? (ready ? "Generate the ID card" : "Add the photo and the approved signature, then generate the ID card")
+      : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
+        received: "Print the collection record, have it signed and upload it", collected: "Activate the card", old: "Activate the card" }[at]
+        || (at === "active" && !pin?.set ? (pin?.one_time ? "The employee types the one-time PIN and chooses a PIN" : "Give the employee a one-time PIN") : "");
+    const nextBtns = !card ? (em.status !== "terminated" && ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
+      : at === "active" && !pin?.set ? act("idfOtp", "New One-Time PIN", "key", "primary") : stepBtns;
+    const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
+      ${nextText ? `<div class="idj-next"><div><small>NEXT STEP</small><b>${esc(nextText)}</b></div><div class="btnrow">${nextBtns}</div></div>` : ""}`;
+    el.innerHTML = `${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
         ${card ? `<div class="idc-pair screen">${front(d)}${back(d)}</div>` : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">
           ${card ? E.kvTable([
@@ -298,19 +330,31 @@
             ["Printed", card.print_count ? `${card.print_count} time${card.print_count === 1 ? "" : "s"} · last ${mdy(card.last_printed_at)}` : "Not printed yet"]]) : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
-            ${stepBtns}
             ${card?.fee_cv_id ? `<a class="btn" href="#collection/${esc(card.fee_cv_id)}">${ic("receipt")} Fee Voucher ₱150</a>` : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
+          </div>
+          <details class="idf-more"><summary>More</summary><div class="btnrow">
+            ${card && at === "active" && pin?.set ? act("idfOtp", "New One-Time PIN", "key") : ""}
             ${card ? `<button type="button" class="btn" id="idcExp">${ic("edit")} Edit Expiration Date</button><button type="button" class="btn danger" id="idcBlock">${ic("x")} Block Card</button>
               <button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button><button type="button" class="btn danger" id="idcCancel">${ic("x")} Cancel Card</button>` : ""}
             ${em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Access</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Access</button>`) : ""}
-          </div>
+          </div></details>
         </div></div>
       ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
         { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
     const again = () => idCardTab(em, el, reload);
+    if ($("#idcNew2", el)) $("#idcNew2", el).onclick = () => $("#idcNew", el)?.click();
+    // 3.99.450: a new ONE-TIME PIN for the employee (first PIN or a forgotten PIN): shown once, given by hand
+    if ($("#idfOtp", el)) $("#idfOtp", el).onclick = async () => {
+      if (!(await E.confirmBox(`Make a new one-time PIN for <b>${esc(fullName(em))}</b>?<br><br>Their PIN stops working until they type the one-time PIN and choose a new PIN.`, { title: "One-Time PIN", ok: "Make PIN" }))) return;
+      const { data, error } = await sb.rpc("card_temp_pin", { p_card: card.id });
+      if (error) return fail(error, "Could not make the one-time PIN");
+      const m = E.modal("One-Time PIN", `<div class="otp-show"><small>ONE-TIME PIN FOR ${esc(fullName(em).toUpperCase())}</small><b class="mono">${esc(String(data || ""))}</b>
+        <p>Give it by hand. After sign-in ${esc(em.first_name || "the employee")} types it once and chooses a new 4-number PIN. It is shown only now.</p></div>`, `<button type="button" class="btn primary" data-x>Done</button>`);
+      $("[data-x]", m.el).onclick = () => { m.close(); again(); };
+    };
     const step = async (rpc, args, okText, ask) => {
       if (ask && !(await E.confirmBox(ask, { title: "ID Card" }))) return;
       const { error } = await sb.rpc(rpc, args);
@@ -388,7 +432,7 @@
   // ---------- the employee's ID card in My Profile (3.28: signs in with the card and the account password, no PIN) ----------
   async function cardInfoBox(el, employee) {
     if (!el) return;
-    if (isAdmin()) setTimeout(() => pinBox(el), 0); // 3.99.391: the Director's authorization PIN
+    setTimeout(() => pinBox(el), 0); // 3.99.391 / 3.99.450: the authorization PIN (one-time PIN first, change with the old PIN)
     el.innerHTML = `<fieldset class="opt"><legend>My ID Card</legend><div class="own-id-page" aria-live="polite">Loading card…</div></fieldset>`;
     const box = el.querySelector(".own-id-page");
     const { data: card, error } = await sb.rpc("my_id_card");
@@ -432,22 +476,35 @@
   // 3.99.391: the Director's authorization PIN (to print / download ID cards), set or changed in My Profile
   async function pinBox(el) {
     if (!el?.isConnected || el.querySelector(".pin-box")) return;
-    const { data: set } = await sb.rpc("my_pin_set").then((r) => r, () => ({ data: null }));
+    const [{ data: set }, { data: st }] = await Promise.all([sb.rpc("my_pin_set").then((r) => r, () => ({ data: null })), Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }))]);
     if (!el.isConnected || set === null) return;
-    el.insertAdjacentHTML("beforeend", `<fieldset class="opt pin-box"><legend>Authorization PIN</legend><p class="muted" style="margin-top:0">Printing or downloading any ID card needs your ID card (scanned) and this PIN.</p>
-      <div class="btnrow"><span class="pill ${set ? "approved" : "pending"}">${set ? "PIN SET" : "NO PIN YET"}</span><button type="button" class="btn" data-pin>${ic("key")} ${set ? "Change PIN" : "Set PIN"}</button></div></fieldset>`);
-    el.querySelector("[data-pin]").onclick = () => {
-      const m = E.modal("Authorization PIN", `<label for="pn1">New PIN (4 numbers)</label><input id="pn1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
-        <label for="pn2">Type it again</label><input id="pn2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">`,
+    // 3.99.450: a ONE-TIME PIN first (from the Director, on the release paper), then your own PIN; a change needs the old PIN (SQL 185)
+    const oneTime = !!st?.must_change, has = set && !oneTime;
+    const word = oneTime ? ["pending", "ONE-TIME PIN GIVEN"] : has ? ["approved", "PIN SET"] : ["pending", "NO PIN YET"];
+    const btn = oneTime ? `<button type="button" class="btn primary" data-pin="otp">${ic("key")} Enter One-Time PIN</button>`
+      : has ? `<button type="button" class="btn" data-pin="change">${ic("key")} Change PIN</button>`
+      : isAdmin() ? `<button type="button" class="btn primary" data-pin="set">${ic("key")} Set PIN</button>` : `<span class="muted">Ask the Director for a one-time PIN.</span>`;
+    el.insertAdjacentHTML("beforeend", `<section class="pin-box"><span class="pin-ic">${ic("lock")}</span><div class="pin-m"><b>Authorization PIN</b>
+      <small>Printing or downloading any ID card needs your ID card (scanned) and this PIN.</small><span class="pill ${word[0]}">${word[1]}</span></div><div class="pin-act">${btn}</div></section>`);
+    const redo = () => { el.querySelector(".pin-box")?.remove(); pinBox(el); };
+    const b = el.querySelector("[data-pin]"); if (!b) return;
+    b.onclick = () => {
+      if (b.dataset.pin === "otp") return openTempPin(st, redo);
+      const change = b.dataset.pin === "change";
+      const m = E.modal(change ? "Change PIN" : "Set PIN", `${change ? `<label for="pn0">Old PIN</label><input id="pn0" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password">` : ""}
+        <label for="pn1">New PIN (4 numbers)</label><input id="pn1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
+        <label for="pn2">New PIN again</label><input id="pn2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"><div id="pnMsg" class="muted" role="status"></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="pnOk">${ic("check")} Save PIN</button>`);
       $("[data-x]", m.el).onclick = () => m.close();
       $("#pnOk", m.el).onclick = async () => {
-        const a = $("#pn1", m.el).value.trim(), b = $("#pn2", m.el).value.trim();
-        if (!/^[0-9]{4}$/.test(a)) return toast("The PIN is 4 numbers.", true);
-        if (a !== b) return toast("The two PINs are not the same.", true);
-        const { error } = await sb.rpc("set_card_pin", { p_pin: a });
-        if (error) return fail(error, "Could not save the PIN");
-        m.close(); toast("PIN saved."); el.querySelector(".pin-box")?.remove(); pinBox(el);
+        const o = change ? $("#pn0", m.el).value.trim() : "", a = $("#pn1", m.el).value.trim(), c = $("#pn2", m.el).value.trim(), say = (t) => ($("#pnMsg", m.el).textContent = t);
+        if (change && !/^[0-9]{4}$/.test(o)) return say("Type your old 4-number PIN.");
+        if (!/^[0-9]{4}$/.test(a)) return say("The new PIN is 4 numbers.");
+        if (a !== c) return say("The two new PINs are not the same.");
+        const r = change ? await sb.rpc("change_card_pin", { p_old: o, p_new: a }) : await sb.rpc("set_card_pin", { p_pin: a });
+        if (r.error) return say(/function|schema cache|PGRST202/.test(r.error.message || "") ? "Run the database update 185 first." : r.error.message || "Could not save the PIN.");
+        if (change && !r.data?.ok) return say(r.data?.why || "Could not save the PIN.");
+        m.close(); toast(change ? "PIN changed." : "PIN saved."); redo();
       };
     };
   }
@@ -458,6 +515,9 @@
     if (pinAsked) return; pinAsked = true;
     const { data: st } = await Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }));
     if (!st?.must_change) return;
+    openTempPin(st);
+  }
+  function openTempPin(st, after) {
     const m = E.modal("Set Your New PIN", `<p style="margin-top:0">Your ID card <b class="mono">${esc(st.card_no || "")}</b> has a <b>temporary PIN</b> (on your collection paper). Type it, then choose your own 4-number PIN.</p>
       <label for="tpOld">Temporary PIN</label><input id="tpOld" type="password" inputmode="numeric" maxlength="4" autocomplete="one-time-code">
       <label for="tpNew">New PIN</label><input id="tpNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
@@ -478,6 +538,7 @@
         <table class="pin-ok-t"><tr><th>EOID</th><td class="mono">${esc(data.employee_no || "—")}</td></tr><tr><th>CARD NO</th><td class="mono">${esc(data.card_no || "—")}</td></tr><tr><th>TRX ID</th><td class="mono">${esc(String(data.trx || "").toUpperCase())}</td></tr></table>
         <small>For more information, please email <a href="mailto:emonoverruns@gmail.com">emonoverruns@gmail.com</a></small></div>`, `<button type="button" class="btn primary" data-x>OK</button>`);
       $("[data-x]", done.el).onclick = () => done.close();
+      after?.();
     };
   }
 
@@ -567,5 +628,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, directorAuth, tempPinCheck }); // idCardSheet: for the print checks
+  Object.assign(E, { cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, directorAuth, tempPinCheck }); // idCardSheet: for the print checks
 })();
