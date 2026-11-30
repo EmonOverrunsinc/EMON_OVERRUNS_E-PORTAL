@@ -6586,3 +6586,22 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .vp-in:focus { outline: 3px solid rgba(29, 79, 176, .25); border-color: #1d4fb0; }
 .vp-msg { min-height: 1.3em; color: #c0262d; font-weight: 700; font-size: 13px; }
 button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%; }
+
+/* 3.99.495: Office Vouchers · Money Flow (IN green, OUT red) */
+.ovf h3 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ovf h3 .muted { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+.ovf-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 2px 0 12px; font-size: 13px; font-weight: 700; color: #56627a; }
+.ovf-key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.ovf-key b { color: #10203f; margin-left: 4px; }
+.ovf-key i.in, .ovf-bars i.in { background: #1b7a3d; } .ovf-key i.out, .ovf-bars i.out { background: #c0262d; }
+.ovf-chart { display: flex; align-items: flex-end; gap: 3px; height: 190px; padding-top: 18px; border-bottom: 1px solid #dfe5ef; overflow-x: auto; }
+.ovf-day { flex: 1 0 18px; display: grid; grid-template-rows: 1fr auto; height: 100%; min-width: 18px; }
+.ovf-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
+.ovf-bars i { position: relative; width: 42%; max-width: 14px; min-height: 0; border-radius: 3px 3px 0 0; }
+.ovf-bars i em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%) rotate(-90deg); transform-origin: center; margin-bottom: 12px; font: 800 9.5px/1 Arial, sans-serif; font-style: normal; white-space: nowrap; }
+.ovf-bars i.in em { color: #1b7a3d; } .ovf-bars i.out em { color: #c0262d; }
+.ovf-day small { text-align: center; font-size: 10px; color: #56627a; padding-top: 4px; }
+.ov-k.sal { color: #c0262d; } .ov-k.cash { color: #c0262d; }
+#main .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+@media (max-width: 520px) { #main .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+.ovf-chart { padding-top: 34px; } .ovf-bars { height: 88%; align-self: end; }

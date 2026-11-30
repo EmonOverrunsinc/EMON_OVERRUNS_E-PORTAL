@@ -101,45 +101,56 @@
   };
   V.officevouchers = async () => {
     const can = E.isAdmin() || E.canWrite("eooffice");
-    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn primary" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button><button type="button" class="btn" id="ovNew">${ic("plus")} Collection + Cash</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
+    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn primary" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
     const here = E.stillHere();
     if (E.isAdmin()) E.loadSigners?.([E.S.profile.id]).catch(() => {}); // the Director's stamp for the Cash Voucher
     // 3.99.456: the office's money in one place: statistics, the month's chart and every Collection Voucher and Cash Voucher
-    const [cashR, colR] = await Promise.all([sb.from("cash_vouchers").select("*").order("created_at", { ascending: false }).limit(500),
-      sb.from("collection_vouchers").select("*").order("created_at", { ascending: false }).limit(500)]);
+    const [cashR, colR, salR] = await Promise.all([sb.from("cash_vouchers").select("*").order("created_at", { ascending: false }).limit(500),
+      sb.from("collection_vouchers").select("*").order("created_at", { ascending: false }).limit(500),
+      sb.from("salary_payments").select("id, payment_no, employee_id, amount, pay_date, created_at, employees(first_name, last_name)").order("created_at", { ascending: false }).limit(500).then((r) => r, () => ({ data: [] }))]); // 3.99.495: salary = money out
     if (!here()) return;
     if (cashR.error && colR.error) { $("#ovList").innerHTML = `<div class="empty">${esc(cashR.error.message || colR.error.message)}</div>`; return; }
-    const cash = cashR.data || [], cols = colR.data || [], cvOf = new Map(cols.map((v) => [v.id, v]));
+    const cash = (cashR.data || []).filter((c) => c.status !== "cancelled"), cols = (colR.data || []).filter((v) => v.status !== "cancelled"), cvOf = new Map(cols.map((v) => [v.id, v])); // 3.99.495: cancelled ones are not listed
+    const sal = salR.data || [];
     const m = E.isoToday().slice(0, 7), inM = (d) => String(d || "").slice(0, 7) === m, live = (r) => r.status !== "cancelled";
     const sum = (rows) => rows.reduce((t, r) => t + Number(r.amount || 0), 0);
-    const colM = cols.filter((v) => live(v) && v.status === "paid" && inM(v.cv_date)), cashM = cash.filter((c) => live(c) && inM(c.csh_date));
-    const cancelled = [...cash, ...cols].filter((r) => r.status === "cancelled").length;
+    const colM = cols.filter((v) => live(v) && v.status === "paid" && inM(v.cv_date)), cashM = cash.filter((c) => live(c) && inM(c.csh_date)), salM = sal.filter((x) => inM(x.pay_date));
+    const outM = sum(cashM) + sum(salM);
     const tile = (k, v, sub, cls = "") => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
-    // the month's chart: money received each day (Collection Vouchers)
-    const dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), today = +E.isoToday().slice(8, 10), mon = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString("en-US", { month: "short" });
-    const vals = [], empty = [], labels = [];
-    for (let i = 1; i <= Math.min(dim, today); i++) { const d = `${m}-${String(i).padStart(2, "0")}`, r = colM.filter((v) => v.cv_date === d); vals.push(sum(r)); empty.push(!r.length); labels.push(`${mon} ${i}`); }
-    const chart = vals.some((v) => v > 0) && E.candles ? E.candles(vals, { labels, empty, title: "Collection Flow", sub: E.monthText ? E.monthText(m) : m }) : "";
+    // 3.99.495: the month's money flow: IN = Collection Vouchers (green), OUT = Petty Cash Vouchers + salary paid (red)
+    const dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), today = +E.isoToday().slice(8, 10);
+    const days = Array.from({ length: Math.min(dim, today) }, (_, i) => `${m}-${String(i + 1).padStart(2, "0")}`);
+    const ins = days.map((d) => sum(colM.filter((v) => v.cv_date === d))), outs = days.map((d) => sum(cashM.filter((c) => c.csh_date === d)) + sum(salM.filter((x) => x.pay_date === d)));
+    const chart = (() => {
+      const top = Math.max(...ins, ...outs, 0); if (!top) return "";
+      const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(Math.round(n)));
+      const col = (d, i) => `<div class="ovf-day" title="${esc(E.mdy(d))} · IN PHP ${E.peso(ins[i])} · OUT PHP ${E.peso(outs[i])}">
+          <div class="ovf-bars">${ins[i] ? `<i class="in" style="height:${(ins[i] / top * 100).toFixed(1)}%"><em>${k(ins[i])}</em></i>` : "<i></i>"}${outs[i] ? `<i class="out" style="height:${(outs[i] / top * 100).toFixed(1)}%"><em>${k(outs[i])}</em></i>` : "<i></i>"}</div><small>${+d.slice(8)}</small></div>`;
+      return `<section class="box ovf"><h3>Money Flow <span class="muted">${esc(E.monthText ? E.monthText(m) : m)}</span></h3>
+        <div class="ovf-key"><span><i class="in"></i>IN · Collection <b>PHP ${E.peso(sum(colM))}</b></span><span><i class="out"></i>OUT · Petty Cash + Salary <b>PHP ${E.peso(outM)}</b></span></div>
+        <div class="ovf-chart">${days.map(col).join("")}</div></section>`;
+    })();
     const rows = [...cols.map((v) => ({ kind: "col", id: v.id, no: v.cv_no, date: v.cv_date, who: v.received_from, what: v.note, amount: v.amount, status: v.status, r: v })),
-      ...cash.map((c) => ({ kind: "cash", id: c.id, no: c.csh_no, date: c.csh_date, who: c.paid_to, what: c.purpose, amount: c.amount, status: c.status, r: c }))]
+      ...cash.map((c) => ({ kind: "cash", id: c.id, no: c.csh_no, date: c.csh_date, who: c.paid_to, what: c.purpose, amount: c.amount, status: c.status, r: c })),
+      ...sal.map((x) => ({ kind: "sal", id: x.id, no: x.payment_no, date: x.pay_date, who: `${x.employees?.first_name || ""} ${x.employees?.last_name || ""}`.trim(), what: "SALARY", amount: x.amount, status: "paid", r: x }))]
       .sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.r.created_at).localeCompare(String(x.r.created_at)));
     $("#ovList").innerHTML = `<div class="tiles ov-tiles">${tile("Collected", `PHP ${E.peso(sum(colM))}`, `${colM.length} collection voucher${colM.length === 1 ? "" : "s"} · ${E.monthText ? E.monthText(m) : m}`, "ok")}
-        ${tile("Paid Out", `PHP ${E.peso(sum(cashM))}`, `${cashM.length} cash voucher${cashM.length === 1 ? "" : "s"}`)}
-        ${tile("Net", `PHP ${E.peso(sum(colM) - sum(cashM))}`, "Collected − paid out", sum(colM) - sum(cashM) < 0 ? "bad" : "")}
-        ${tile("Cancelled", String(cancelled), "Kept on record", cancelled ? "warn" : "")}</div>
+        ${tile("Paid Out", `PHP ${E.peso(outM)}`, "Petty cash + salary")}
+        ${tile("Net", `PHP ${E.peso(sum(colM) - outM)}`, "Collected − paid out", sum(colM) - outM < 0 ? "bad" : "")}</div>
       ${chart}
-      <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="x">Cancelled</button></div>
+      <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="sal">Salary</button></div>
       <div id="ovRows"></div>`;
     const pillOf = (r) => r.status === "cancelled" ? `<span class="pill rejected">CANCELLED</span>` : r.status === "unpaid" ? `<span class="pill pending">UNPAID</span>` : `<span class="pill approved">PAID</span>`;
     const openRow = (r) => { // 3.99.461: a tap opens the voucher
       if (r.kind === "col") { location.hash = `collection/${r.id}`; return; }
+      if (r.kind === "sal") { if (r.r.employee_id) location.hash = `employee/${r.r.employee_id}`; return; }
       const c = cash.find((x) => x.id === r.id); E.openPreview(`${c.collection_id ? "OFFICE VOUCHERS" : "PETTY CASH VOUCHER"} ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter" });
     };
     const paint = (k) => {
-      const list = rows.filter((r) => (k === "x" ? r.status === "cancelled" : !k || r.kind === k));
+      const list = rows.filter((r) => !k || r.kind === k);
       $("#ovRows").innerHTML = list.length ? E.grid({ cols: [
         { label: "Date", get: (r) => E.mdy(r.date) },
-        { label: "Voucher", html: (r) => `<b class="mono">${esc(r.no || "")}</b><small class="ov-k ${r.kind}">${r.kind === "cash" ? "CASH" : "COLLECTION"}</small>` },
+        { label: "Voucher", html: (r) => `<b class="mono">${esc(r.no || "")}</b><small class="ov-k ${r.kind}">${r.kind === "cash" ? "PETTY CASH" : r.kind === "sal" ? "SALARY" : "COLLECTION"}</small>` },
         { label: "Name", get: (r) => String(r.who || "").toUpperCase() },
         { label: "Amount", get: (r) => E.peso(r.amount), num: true },
         { label: "Status", html: pillOf },
@@ -188,30 +199,6 @@
         btn.disabled = false;
         if (err) return E.fail(err, /create_petty_cash|schema cache|PGRST202/.test(err.message || "") ? "Run the database update 191 first" : "Could not save the voucher");
         m.close(); toast(`Saved: ${r.csh_no}.`); V.officevouchers();
-      };
-    };
-    if ($("#ovNew")) $("#ovNew").onclick = () => {
-      const m = E.modal("New Collection + Cash Voucher", `
-        <div class="fields wide">
-          <label for="ovDate">Date</label><input id="ovDate" type="date" value="${E.isoToday()}" max="${E.isoToday()}">
-          <label for="ovAmt">Amount</label><input id="ovAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00">
-          <label for="ovFrom">Received From</label><input id="ovFrom" type="text" maxlength="120" placeholder="Who gave the money">
-          <label for="ovTo">Paid To</label><input id="ovTo" type="text" maxlength="120" placeholder="Who the money is paid to">
-          <label for="ovMethod">Method</label><select id="ovMethod">${OV_METHODS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-          <label for="ovRef">Reference No</label><input id="ovRef" type="text" maxlength="80" placeholder="Optional">
-          <label for="ovPurpose">Purpose</label><input id="ovPurpose" type="text" maxlength="200" placeholder="e.g. ELECTRIC BILL">
-        </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="ovSave">${ic("check")} Save Both Vouchers</button>`);
-      $("[data-x]", m.el).onclick = () => m.close();
-      $("#ovSave", m.el).onclick = async () => {
-        const v = (id) => $("#" + id, m.el).value.trim();
-        if (!(Number(v("ovAmt")) > 0)) return toast("Type the amount.", true);
-        if (!v("ovFrom")) return toast("Type who the money is received from.", true);
-        if (!v("ovTo")) return toast("Type who the money is paid to.", true);
-        const btn = $("#ovSave", m.el); btn.disabled = true;
-        const { data: r, error: err } = await sb.rpc("create_office_pair", { p_data: { date: v("ovDate"), amount: v("ovAmt"), received_from: v("ovFrom"), paid_to: v("ovTo"), method: v("ovMethod"), reference_no: v("ovRef"), purpose: v("ovPurpose") } });
-        btn.disabled = false;
-        if (err) return E.fail(err, /create_office_pair|schema cache|PGRST202/.test(err.message || "") ? "Run the database update 175 first" : "Could not save the vouchers");
-        m.close(); toast(`Saved: ${r.cln || r.cv_no} and ${r.csh_no}.`); V.officevouchers();
       };
     };
   };
