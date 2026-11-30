@@ -20,7 +20,6 @@
   const STATUS_AT = { shipped: "created_at", arrived: "arrived_at", released: "released_at", sold: "sold_at", paid: "paid_at" };
   const stepOf = (st) => (st === "arrived" ? 0 : STATUS.indexOf(st));
   const ENTRY = { sales: "Net Sales", eoo_fee: "EOO Fee", fee: "Other Fee", penalty: "Penalty", operational: "Operational Cost" };
-  const MAX_COLS = 10;
   const isOpen = (st) => st === "shipped" || st === "arrived";
   // The Released Notice of an e-bill: older ones are order letters; since 3.7 it is written on the e-bill itself.
   const noticesOf = (b, orders) => (orders && orders.length ? orders : b.release_bdt != null

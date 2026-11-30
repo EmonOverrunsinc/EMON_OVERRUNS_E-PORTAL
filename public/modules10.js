@@ -559,9 +559,9 @@
     const bar = `<ol class="og-steps">${steps.map(([t, d], i) => `<li class="${d ? "done" : i === at ? "on" : ""}"><span>${d ? "✔" : i + 1}</span>${esc(t)}</li>`).join("")}</ol>`;
     const big = (attrs, label, cls = "primary", icon = "check") => `<button type="button" class="btn ${cls} big og-go" ${attrs}>${ic(icon)} ${esc(label)}</button>`;
     const more = ser && ser < total && !waiting && w ? `<button type="button" class="btn og-more" data-trk-go="1">${ic("box")} Add More (${ser} of ${qtyText(total)})</button>` : "";
-    let n = at + 1, title, say, btn = "";
-    if (cancelled) { n = "✖"; title = "Cancelled"; say = o.cancel_note ? esc(o.cancel_note) : ""; }
-    else if (done) { n = "✔"; title = "Finished"; say = `Delivered${o.delivered_at ? " " + esc(mdy(o.delivered_at)) : ""}`;
+    let title, say, btn = "";
+    if (cancelled) { title = "Cancelled"; say = o.cancel_note ? esc(o.cancel_note) : ""; }
+    else if (done) { title = "Finished"; say = `Delivered${o.delivered_at ? " " + esc(mdy(o.delivered_at)) : ""}`;
       btn = inv && E.canOpen("invoice") ? `<a class="btn primary big og-go" href="#invoice/${inv.id}">${ic("doc")} Open Invoice</a>` : ""; }
     else if (o.status === "pending") {
       if (isAdmin()) { title = "Approve Order"; say = "Check lines"; btn = big('data-og="#coApprove"', "Approve Order", "ok") + `<button type="button" class="btn og-more" data-og="#coCancelO">Cancel Order</button>`; }

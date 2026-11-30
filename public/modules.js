@@ -425,7 +425,7 @@
   async function personMatches(args) {
     const r = await sb.rpc("customer_person_check", args);
     if (r.error?.code !== "PGRST202") return r;
-    const { p_phone, ...older } = args;
+    const { p_phone: _phone, ...older } = args;
     return sb.rpc("customer_person_check", older);
   }
   // Why a match stops the application (the database says the same when the form is sent).
@@ -1093,7 +1093,7 @@
     E.shell("customer", "Customer", busy());
     const here = E.stillHere();
     // 3.0: the customer and everything on the page are asked for at the same time (all need only the id)
-    const [c, att, bal, invs, pays, memos, ev, secret, ords, aiLog] = await Promise.all([
+    const [c, att, bal, invs, pays, memos, ev, ords, aiLog] = await Promise.all([
       getCustomer(id),
       attachmentsOf("customer", id),
       sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
@@ -1101,7 +1101,6 @@
       sb.from("payments_received").select("*, payment_links(invoice_id, amount, removed_at)").eq("customer_id", id).order("paid_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("credit_memos").select("*").eq("customer_id", id).order("memo_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("customer_events").select("*").eq("customer_id", id).order("created_at"),
-      Promise.resolve({ data: null }), // 3.99.199: no Private ID any more (the customer portal is closed)
       sb.from("order_letters").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
       E.canAI?.() ? sb.from("ai_gate_log").select("id, suggestion, p_clear, reasons, decision, decided_by_name, created_at").eq("customer_id", id).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] })
     ]);
@@ -1109,7 +1108,6 @@
     if (!c) { $("#main").innerHTML = `<div class="empty">Customer not found. <a href="#customers">Back to Customers</a></div>`; return; }
     if (extra === "submitted") return renderSubmitted(c);
     const b = bal.data || { total_invoiced: 0, total_paid: 0, total_credits: 0, balance_due: 0, total_charges: 0, total_settlement: 0 };
-    const photoUrl = c.photo_path ? await signedUrl(c.photo_path) : "";
     if (!here()) return;
     const signed = att.filter((a) => a.kind === "signed_form" || a.kind === "application");
     const orders = ords.data || [];
