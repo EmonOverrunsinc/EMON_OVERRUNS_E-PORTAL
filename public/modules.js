@@ -196,7 +196,8 @@
   // approves it (User). A document the Director approves prints the Director's approved signature by itself.
   const SIG = { list: null, at: 0, pics: new Map() };
   // A stored signature as a picture (a data URL, kept), so a print can show it at once.
-  async function signaturePic(path) {
+  async function signaturePic(path, who = "") {
+    if (isBoss(who) || (path && BOSS_PATHS.has(path))) { await bossSignReady; if (bossSign) return bossSign; } // 3.99.483: EMON HASAN: always the red signature
     if (!path) return "";
     if (!SIG.pics.has(path)) {
       let pic = "";
@@ -211,7 +212,7 @@
     return SIG.pics.get(path);
   }
   // 3.99.482: EMON HASAN's own signature in red (brand/director-sign.png) stands wherever the Director's signature goes
-  const BOSS_NAME = "EMON HASAN";
+  const BOSS_NAME = "EMON HASAN", BOSS_PATHS = new Set();
   let bossSign = "";
   const bossSignReady = fetch("brand/director-sign.png?v=1").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossSign = /^data:image\//.test(u || "") ? u : ""; }, () => {});
   const isBoss = (name) => String(name || "").trim().toUpperCase() === BOSS_NAME;
@@ -224,6 +225,7 @@
     const { data, error } = await sb.rpc("director_signatures");
     if (error) return SIG.list || []; // 3.35: not kept for 5 minutes, so the next print asks again
     SIG.list = data || []; SIG.at = Date.now();
+    SIG.list.forEach((d) => { if (isBoss(d.full_name) && d.signature_path) BOSS_PATHS.add(d.signature_path); });
     await Promise.all([...SIG.list.map((x) => signaturePic(x.signature_path)), loadSigners(SIG.list.map((x) => x.id))]);
     return SIG.list;
   }
@@ -2726,7 +2728,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   // One person's form (from My Profile or User): the signature on record and, once approved, the Director's signature.
   async function openSignatureForm(prof, emp = null) {
-    const [, pic] = await Promise.all([loadSignatures(), signaturePic(prof.signature_path)]);
+    const [, pic] = await Promise.all([loadSignatures(), signaturePic(prof.signature_path, prof.full_name)]);
     E.openPreview(`Signature Verification Form ${prof.full_name || ""}`.trim(), [signatureFormPage({
       id: prof.id, full_name: prof.full_name, email: prof.email, username: prof.username, position: E.personTitle(prof.role, emp?.position),
       employee_no: emp?.employee_no || "", phone: emp?.phone || "", signature_pic: pic, signature_status: prof.signature_status,
@@ -2792,7 +2794,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (fresh) Object.assign(S.profile, fresh);
     const sp = S.profile;
     const [myPic, slips0, myBal, myPays] = await Promise.all([
-      signaturePic(sp.signature_path),
+      signaturePic(sp.signature_path, sp.full_name),
       emp ? sb.from("payslips").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false }).then((r) => r.data || []) : [],
       emp ? E.readPay(sb.from("payslip_balances").select("*").eq("employee_id", emp.id)) : { rows: [] },
       emp ? E.readPay(sb.from("salary_payments").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false })) : { rows: [] }
