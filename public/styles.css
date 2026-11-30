@@ -6590,3 +6590,11 @@ fieldset > legend { border-color: transparent !important; }
 .set-tool .set-ic .ic { width: 20px; height: 20px; }
 .set-tool b { flex: 1; font-size: 14.5px; }
 .set-tool > .ic { width: 18px; height: 18px; color: #8090ad; }
+
+/* 3.99.493: the DIGITAL SIGNATURE VERIFIED mark on a record page: one small line */
+.es-chip { display: flex !important; flex-wrap: nowrap !important; width: fit-content; max-width: 100%; gap: 6px !important; padding: 5px 10px !important; margin: 0 0 12px !important; border-radius: 999px !important; font-size: 11px !important; line-height: 1.3; }
+.es-chip svg { width: 13px !important; height: 13px !important; flex: none; }
+.es-chip b { flex: none; letter-spacing: .06em !important; font-weight: 900; }
+.es-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.es-chip em { display: none !important; }
+@media (max-width: 480px) { .es-chip { flex-wrap: wrap !important; border-radius: 12px !important; row-gap: 1px !important; } .es-chip span { flex-basis: 100%; padding-left: 19px; font-size: 10.5px; } }
