@@ -231,10 +231,23 @@
     if (!here()) return;
     const rows = outlets.map((o) => ({ o, ...shopMoney(o, mm) }));
     const act = rows.filter((r) => r.o.status === "active");
+    // 3.99.497: NET FLOW of the active stores (the same chart as the Manila Office): IN = daily sales; OUT = the expenses
+    // (daily operation cost, rent, supplier, bills, salary, other), not Cash Out or Bank Deposit (that money only moves)
+    const flowIds = act.map((r) => r.o.id);
+    const storeFlow = () => E.netFlow?.($("#olFlow"), { place: "All Stores", load: async (from, to) => {
+      const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
+      const [sl, ex] = flowIds.length ? await Promise.all([
+        safe(sb.from("outlet_sales").select("outlet_id, sale_date, total").in("outlet_id", flowIds).gte("sale_date", from).lte("sale_date", to)),
+        safe(sb.from("outlet_expenses").select("outlet_id, exp_date, amount, kind").in("outlet_id", flowIds).gte("exp_date", from).lte("exp_date", to))]) : [[], []];
+      const add = (map, k, v) => map.set(String(k).slice(0, 10), (map.get(String(k).slice(0, 10)) || 0) + num(v)), inM = new Map(), outM = new Map();
+      sl.forEach((r) => add(inM, r.sale_date, r.total));
+      ex.filter((x) => !["cashout", "deposit"].includes(x.kind)).forEach((x) => add(outM, x.exp_date, x.amount));
+      return { inM, outM };
+    } }).catch(() => {});
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
-      ${S.hideMoney && !isAdmin() ? "" : `${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
+      ${S.hideMoney && !isAdmin() ? "" : `<section class="box nf" id="olFlow"><h3>Net Flow</h3><div class="loading">Loading…</div></section>${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
       ${isAdmin() ? `<div class="pg-more"><button type="button" class="pg-more-btn" id="olMore" aria-label="More" aria-haspopup="true">⋯</button><div class="pg-more-list" id="olMoreList" hidden><button type="button" id="olNew">${ic("plus")} Add Store</button></div></div>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
@@ -248,6 +261,7 @@
             <div><small>Cash Out</small><b>PHP ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>PHP ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(r.pool)}</b></div></div></a>`;
       }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>⋯</b> at the top right, then <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>`;
     rankCards($("#olBody"), m);
+    storeFlow(); // 3.99.497
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
       const o = outlets.find((x) => x.id === h.outlet_id); if (!o) return;
       o._today = h;
