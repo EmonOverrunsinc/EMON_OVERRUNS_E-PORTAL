@@ -112,12 +112,29 @@
       setIt({ p_on: !on, p_end_grace: false });
     };
     const rows = data || [];
-    $("#dvRes").innerHTML = E.grid({ cols: [{ label: "Login", get: (r) => r.full_name || r.email || "" }, { label: "Access", get: (r) => E.roleName(r.role).toUpperCase() },
-      { label: "Device", html: (r) => `${esc(r.name || "UNKNOWN DEVICE")}${r.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}` },
-      { label: "Status", html: (r) => pill(r.status) }, { label: "How", get: (r) => r.how || "" }, { label: "IP Address", get: (r) => r.ip_address || "" },
-      { label: "First Seen", get: (r) => fmt(r.first_seen) }, { label: "Last Seen", get: (r) => fmt(r.last_seen) }],
-      rows, onRow: true, empty: filter === "pending" ? "No device is waiting for approval." : "No devices here." });
-    E.bindGrid($("#dvRes"), rows, (r) => open(r, () => V.devices(filter)));
+    // 3.99.469: one clean card per device: who, the device, status, last seen, IP; Approve / Block on the card
+    const allQ = await sb.from("user_devices_list").select("status").limit(2000).then((r) => r.data || [], () => []);
+    const cnt = (k) => allQ.filter((x) => x.status === k).length;
+    const ico = (n) => (/IPHONE|ANDROID|IPAD|TABLET/i.test(n || "") ? "device" : "globe");
+    const ago = (t) => { if (!t) return ""; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? "online now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : E.mdy(String(t).slice(0, 10)); };
+    $("#dvRes").innerHTML = `<div class="tiles dv-tiles"><div class="tile ${cnt("pending") ? "warn" : ""}"><div class="k">Waiting</div><div class="v">${cnt("pending")}</div></div>
+        <div class="tile ok"><div class="k">Approved</div><div class="v">${cnt("approved")}</div></div><div class="tile ${cnt("blocked") ? "bad" : ""}"><div class="k">Blocked</div><div class="v">${cnt("blocked")}</div></div></div>
+      ${rows.length ? `<div class="dv-list">${rows.map((r, i) => `<div class="dv-card st-${esc(r.status)}" data-i="${i}" tabindex="0">
+        <span class="dv-ic">${ic(ico(r.name))}</span>
+        <div class="dv-m"><b>${esc(r.name || "UNKNOWN DEVICE")}${r.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
+          <span>${esc(r.full_name || r.email || "")} · ${esc(E.roleName(r.role).toUpperCase())}</span>
+          <small>${esc(ago(r.last_seen))}${r.ip_address ? ` · IP ${esc(r.ip_address)}` : ""}</small></div>
+        <div class="dv-act">${pill(r.status)}${r.status === "pending" ? `<button type="button" class="btn small ok" data-q="approve" data-i="${i}">${ic("check")} Approve</button><button type="button" class="btn small danger" data-q="block" data-i="${i}" aria-label="Block">${ic("x")}</button>` : ""}</div></div>`).join("")}</div>`
+        : `<div class="empty">${filter === "pending" ? "No device is waiting for approval." : "No devices here."}</div>`}`;
+    $$("#dvRes .dv-card").forEach((c) => (c.onclick = (e) => { if (!e.target.closest("button")) open(rows[+c.dataset.i], () => V.devices(filter)); }));
+    $$("#dvRes [data-q]").forEach((b) => (b.onclick = async () => {
+      const r = rows[+b.dataset.i], a = b.dataset.q;
+      if (a === "block" && !(await E.confirmBox(`Block <b>${esc(r.name || "this device")}</b> of ${esc(r.full_name || "")}?`, { ok: "Block", danger: true }))) return;
+      b.disabled = true;
+      const { error: er } = await sb.rpc("device_decide", { p_id: r.id, p_action: a });
+      if (er) { b.disabled = false; return fail(er, "Could not save"); }
+      toast(a === "approve" ? "Device approved." : "Device blocked."); V.devices(filter);
+    }));
     E.setRecords?.(`Devices: ${rows.length}`);
   };
   function open(r, after) {

@@ -26,134 +26,94 @@
   const addr = () => C.company.address.join(", ");
 
   // ---------- the terms (one text: what is shown, printed and fingerprinted) ----------
+  // 3.99.469: THE TERMS, SHORT AND PLAIN (key words in bold); a new version (SQL 194) = everyone agrees again
   const SECTIONS = () => [
-    ["SUMMARY", `<div class="lg-warn"><b>IMPORTANT.</b> Everything in this portal is <b>CONFIDENTIAL</b> property of ${esc(co())}. You must <b>NOT</b> leak, share, copy, photograph,
-      screenshot, forward or sell any data from it. Doing so is a <b>crime punishable by law</b> in the Philippines (Data Privacy Act of 2012, Cybercrime Prevention Act of 2012,
-      Revised Penal Code) and in other countries, with imprisonment and fines, besides dismissal and damages. Your approved signatures are your <b>electronic signature</b>
-      and are as valid as your handwritten signature on every document made in this portal.
-      Every record made in the portal — invoices, payments, charges and all other data — is <b>valid as an original</b>; if you see any mistake, <b>contact the office
-      immediately</b>; failure to pay allows legal action. All information you give must be <b>true</b>, and an employee is <b>responsible for every record they submit</b>.</div>`],
-    ["1. ABOUT THE PORTAL AND THESE TERMS", `<p>The EMON OVERRUNS E-PORTAL (the "Portal"), its website, Windows and Android apps are owned and run by <b>${esc(co())}</b>, ${esc(addr())}, Philippines,
-      managed by <b>EMON HASAN</b>, Managing Director, who is the Personal Information Controller and Data Protection Officer (${esc(C.company.email)}).</p>
-      <p>These terms bind every person who signs in: the Managing Director, employees, staff, applicants, customers, billing companies and any other user ("you").
-      By ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> you accept all of them. If you do not agree, sign out and do not use the Portal.</p>`],
-    ["2. TERMS OF USE", `<ol>
-      <li>Use the Portal only for your work or business with ${esc(co())} and only in the menus given to you.</li>
-      <li>Your login, password and ID card are personal. Never share them or let another person use them. Everything done with your login is your act.</li>
-      <li>Every action is recorded on the server: who, what, date and time, device and internet (IP) address. Screens carry your name and every print carries
-        "Printed by" with your name. Printing and downloading of protected records needs the approval of EMON HASAN.</li>
-      <li>It is forbidden to: get into records or menus not given to you; try to break, test or go around the security; copy or export data in bulk; take photos or
-        screenshots of screens; send data to personal email, chat or social media; or use any data for yourself, another business or a competitor.</li>
-      <li>${esc(co())} may stop or remove any login at any time to protect the business and its customers.</li></ol>`],
-    ["3. DATA PRIVACY NOTICE AND CONSENT (REPUBLIC ACT No. 10173)", `<p><b>What we collect:</b> names, addresses, phone numbers, email, birth date, photos, IDs and documents, specimen and approved signatures,
-      employment and payroll data, customer accounts and money records (orders, invoices, payments, balances, statements), delivery records and photos, location
-      checks, and for every login: device, browser, IP address and the time of each action.</p>
-      <p><b>Why:</b> to run the business (customer accounts, orders, delivery, billing and collection, payroll and human resources), to check and verify documents,
-      to keep the Portal secure, to prevent fraud, and to follow the law (for example tax and labor rules).</p>
-      <p><b>Legal basis:</b> your consent, the contract with you, legal obligations and the legitimate interests of ${esc(co())} (Sections 12 and 13 of the Data Privacy Act of 2012).</p>
-      <p><b>Where and how long:</b> on secure cloud servers in Singapore with encrypted connections and access only by menu. ${esc(co())} stays responsible for this
-      transfer (Section 21). Records are kept while needed for these purposes and as long as the law requires (for example books of accounts for the Bureau of
-      Internal Revenue), then deleted or made anonymous.</p>
-      <p><b>Your rights:</b> to be informed, to access, to object, to correct, to erasure or blocking, to data portability, to damages, and to complain to the
-      National Privacy Commission (privacy.gov.ph). Write to EMON HASAN at ${esc(C.company.email)}. Some records cannot be erased while the law requires
-      them to be kept.</p>
-      <p><b>Other countries:</b> where a user, customer or record is under the laws of another country, the stricter rule applies, including where applicable the
-      EU General Data Protection Regulation (EU) 2016/679, the UK GDPR, the Singapore Personal Data Protection Act 2012, the data protection and cyber security laws
-      of Bangladesh, and the privacy laws of the United States and of any other country concerned.</p>`],
-    ["4. CONFIDENTIALITY AND NON-DISCLOSURE", `<ol>
-      <li>All information in the Portal is confidential and belongs to ${esc(co())}: customers and their accounts, balances, purchase history, prices, suppliers,
-        stock, orders, deliveries, payroll, employees and every document.</li>
-      <li>You must <b>NOT</b> leak, disclose, share, copy, photograph, screenshot, record, print without approval, forward, sell or use it for any purpose other
-        than your work — during your work and <b>after it ends</b>, with no time limit.</li>
-      <li><b>Leaking or sharing data is punishable by law</b>, including: Republic Act No. 10173 (Data Privacy Act of 2012), Sections 25 to 33 — unauthorized processing,
-        access due to negligence, unauthorized purposes, intentional breach, malicious and unauthorized disclosure — with imprisonment of up to six (6) years and fines
-        of up to five million pesos (PHP 5,000,000) per offense; Republic Act No. 10175 (Cybercrime Prevention Act of 2012) — illegal access, data interference and misuse
-        of devices; the Revised Penal Code, Articles 290 to 292 — discovery and revelation of secrets, including industrial secrets; and the laws of any other country
-        where the act is done or felt.</li>
-      <li>A breach is also a just cause for dismissal (Labor Code, Article 297: serious misconduct, fraud or willful breach of trust) and makes you liable for all
-        damages, costs and attorney's fees under the Civil Code.</li>
-      <li>Report at once to EMON HASAN any loss, leak, wrong access or lost phone or ID card (within 24 hours). When your work ends, return or delete all company data.</li></ol>`],
-    ["5. ELECTRONIC SIGNATURE CONSENT", `<ol>
-      <li>Under Republic Act No. 8792 (Electronic Commerce Act of 2000, Sections 7 and 8) and the Rules on Electronic Evidence (A.M. No. 01-7-01-SC), an electronic
-        signature has the same legal effect as a handwritten signature.</li>
-      <li>You agree that your <b>three (3) specimen signatures</b> given on your application or Signature Verification Form, and your signature submitted and
-        approved by EMON HASAN in the Portal, are <b>your electronic signature</b>.</li>
-      <li>Every document made, submitted or approved in the Portal that carries your signature or your name as the person who made, submitted, approved, completed,
-        received or printed it — orders, invoices, receipts, vouchers, delivery records, gate passes, payslips, certificates, requests, acknowledgments and all
-        others — is <b>valid and binding like a document signed by your own hand</b>, and you will not deny it.</li>
-      <li>Pressing Submit, Approve, Complete or any similar button with your login is your signed act.</li>
-      <li>This consent is also given under the laws of other countries where they apply, including the US ESIGN Act and UETA, the EU eIDAS Regulation (EU) No 910/2014,
-        the Singapore Electronic Transactions Act and the Bangladesh Information and Communication Technology Act 2006.</li>
-      <li>You may withdraw this consent in writing to EMON HASAN; you then stop using the Portal. Documents signed before stay valid.</li></ol>`],
-    ["6. RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT", `<ol>
-      <li>Every record that ${esc(co())} or EMON HASAN makes, adds or approves in the Portal — customer accounts, orders, delivery records, invoices, payments received,
-        receipts, credit memos and returns, additional charges, settlement adjustments, statements of account, balance certificates, gate passes, e-bills, vouchers,
-        payroll and every other record or system data — is an <b>official business record</b> of ${esc(co())}, made in the regular course of business, and is
-        <b>valid and binding as an original document</b> (Republic Act No. 8792 and the Rules on Electronic Evidence), also when it is printed, downloaded, sent by
-        email or checked by its QR code or barcode.</li>
-      <li>You agree that the amounts, charges, quantities, dates and balances in these records are <b>true and correct</b>, and that the balance shown on your account
-        and statement of account is the amount you owe.</li>
-      <li><b>If there is any mistake or issue</b> in a record, you must <b>contact the office of ${esc(co())} IMMEDIATELY</b> (${esc(addr())} · ${esc(C.company.email)}) so it can be
-        checked and fixed. A record not questioned in writing within seven (7) days from the day you receive or can see it is taken as correct and accepted by you.</li>
-      <li>Every invoice and charge must be paid in full on or before its due date. <b>If you fail to pay</b>, ${esc(co())} may, without further notice: hold or stop
-        deliveries (gate pass FREEZE ACCOUNT), suspend or close the account, add the charges and adjustments allowed by the agreement, send collection letters, refer
-        the account to collection, and <b>take legal action against you</b> — including a civil case or small claims case for the amount due, with interest, damages,
-        costs of collection and attorney's fees — and file a criminal complaint where the law allows (for example under Batas Pambansa Blg. 22 for a bounced check,
-        or for estafa under the Revised Penal Code).</li>
-      <li>These records may be used as evidence before any barangay, office, agency or court in the Philippines or in another country.</li></ol>`],
-    ["7. THE INFORMATION YOU GIVE IS TRUE", `<ol>
-      <li>You declare that <b>all information and documents you give</b> to ${esc(co())} — in your application, IDs, address, phone, business details, photos,
-        signatures, orders, payments, receipts and every message — are <b>true, correct and complete</b>, and are yours or given with the owner's permission.</li>
-      <li>You will tell the office at once when any of it changes (address, phone, business, authorized persons).</li>
-      <li>Giving false, misleading or incomplete information is a ground to refuse, suspend or close your account and to stop deliveries, and may be punishable
-        by law (for example falsification or estafa under the Revised Penal Code). You are responsible for any loss it causes.</li></ol>`],
-    ["8. FOR EMPLOYEES AND STAFF: RESPONSIBILITY FOR WHAT YOU RECORD", `<ol>
-      <li>Before you submit any record — customer, order, delivery, box, invoice, payment, receipt, charge, credit memo, purchase order, QC test, payroll, upload
-        or any other data — <b>you check it</b>. Pressing Submit, Save, Approve or Complete means <b>you have verified that it is true, correct and complete</b>.</li>
-      <li>If a record you made is <b>misleading, has missing information or is mistaken</b>, you <b>directly agree that you are responsible for it</b> and accept the
-        blame for that record and for any problem it causes, including liability for the loss as allowed by law, disciplinary action under the company rules and the
-        Labor Code, and legal action where the law allows.</li>
-      <li>Every record keeps your name, the date and time, your device and IP address (made by, submitted by, completed by, printed by). This is proof of who
-        recorded it, and you will not deny a record made with your login.</li>
-      <li>When you find a mistake, report it at once to EMON HASAN and ask for a correction in the portal. Never change, hide or delete a record to cover a mistake.</li></ol>`],
-    ["9. RECORD OF YOUR ACCEPTANCE", `<p>When you press Submit, the server keeps for good: your name, email, role, the date and time, your device and browser, your IP address, the version of these
-      terms and the fingerprint (SHA-256) of their exact text, with an acceptance number (LT-…). Nobody can change or delete it. It is proof of your consent and
-      may be used by ${esc(co())} before any office or court. You can see and print your acceptance any time in the menu <b>Legal Terms</b>.</p>`],
-    ["10. CHANGES AND GOVERNING LAW", `<p>When these terms change, a new version is shown and must be accepted again. These terms are governed by the laws of the Republic of the Philippines;
-      the courts of Pasay City, Metro Manila, have jurisdiction. If one part is held invalid, the rest stays in force.</p>`]
+    ["SUMMARY", `<div class="lg-warn"><ul class="lg-keys">
+      <li><b>CONFIDENTIAL:</b> all data in this portal belongs to ${esc(co())}. Do not share, copy, photo or screenshot it.</li>
+      <li><b>LEAKING DATA IS A CRIME</b> (Data Privacy Act, Cybercrime Act): jail, fines, dismissal and damages.</li>
+      <li><b>YOUR E-SIGNATURE</b> and every button you press with your login are your signature.</li>
+      <li><b>RECORDS ARE ORIGINALS:</b> invoices, payments and all portal records are valid documents.</li>
+      <li><b>MISTAKE?</b> Tell the office within <b>7 days</b>. <b>Not paying</b> allows legal action.</li>
+      <li><b>LOCATION:</b> employees' location is recorded while the portal is open.</li></ul></div>`],
+    ["1. ABOUT THE PORTAL AND THESE TERMS", `<ul>
+      <li>The EMON OVERRUNS E-PORTAL (website and apps) belongs to <b>${esc(co())}</b>, ${esc(addr())}.</li>
+      <li>Managed by <b>EMON HASAN</b>, Managing Director and Data Protection Officer (${esc(C.company.email)}).</li>
+      <li>Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> means you accept all of these terms.</li></ul>`],
+    ["2. TERMS OF USE", `<ul>
+      <li>Use the portal <b>only for your work</b> and only the menus given to you.</li>
+      <li>Your <b>login, password, PIN and ID card are personal</b>. Never share them. Everything done with your login is your act.</li>
+      <li>Every action is <b>recorded</b>: who, what, when, device, IP address and location.</li>
+      <li><b>Forbidden:</b> opening menus not given to you, breaking the security, bulk copying, photos or screenshots, sending data outside.</li>
+      <li>${esc(co())} may <b>stop any login at any time</b>.</li></ul>`],
+    ["3. DATA PRIVACY NOTICE AND CONSENT (REPUBLIC ACT No. 10173)", `<ul>
+      <li><b>We keep:</b> names, contacts, IDs, photos, signatures, payroll, accounts, orders, payments, device, IP address and location.</li>
+      <li><b>Why:</b> to run the business, pay salaries, deliver, collect, keep the portal secure and follow the law.</li>
+      <li><b>Where:</b> secure encrypted cloud servers. Kept as long as the business and the law need.</li>
+      <li><b>Your rights:</b> to know, see, correct, object and complain to the National Privacy Commission. Write to ${esc(C.company.email)}.</li></ul>`],
+    ["4. CONFIDENTIALITY AND NON-DISCLOSURE", `<ul>
+      <li><b>Everything in the portal is confidential:</b> customers, balances, prices, stock, payroll, employees and documents.</li>
+      <li><b>Never</b> leak, share, copy, photo, screenshot, forward or sell it — <b>during and after</b> your work.</li>
+      <li><b>Punishable by law:</b> Data Privacy Act of 2012 (up to 6 years in jail, up to PHP 5,000,000 fine), Cybercrime Prevention Act of 2012, Revised Penal Code.</li>
+      <li>A breach is a <b>just cause for dismissal</b> and you pay all damages.</li>
+      <li>Report a leak, wrong access, lost phone or lost ID card <b>within 24 hours</b>.</li></ul>`],
+    ["5. ELECTRONIC SIGNATURE CONSENT", `<ul>
+      <li>Under the <b>E-Commerce Act (RA 8792)</b>, an electronic signature is as valid as a handwritten one.</li>
+      <li>Your <b>approved signature, your E-Signature and every Submit, Save or Approve</b> with your login are your signature.</li>
+      <li>Every portal document with your name is <b>binding</b>, and you will not deny it.</li></ul>`],
+    ["6. RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT", `<ul>
+      <li>Every portal record — invoices, payments, charges, statements, vouchers, payroll — is an <b>official original record</b>, also when printed or downloaded.</li>
+      <li>The <b>balance shown is the amount owed</b>.</li>
+      <li><b>Mistake?</b> Contact the office <b>within 7 days</b> (${esc(C.company.email)}). After 7 days the record is taken as correct.</li>
+      <li><b>Not paid on time:</b> deliveries stop, the account can be closed, and <b>legal action</b> can be taken (civil case, small claims, BP 22 for bounced checks, estafa).</li>
+      <li>These records can be used as <b>evidence</b> in any office or court.</li></ul>`],
+    ["7. THE INFORMATION YOU GIVE IS TRUE", `<ul>
+      <li>All information and documents you give are <b>true, correct and complete</b>.</li>
+      <li>Tell the office <b>at once</b> when your address, phone or details change.</li>
+      <li><b>False information</b> can close your account and may be punishable by law.</li></ul>`],
+    ["8. FOR EMPLOYEES AND STAFF: RESPONSIBILITY FOR WHAT YOU RECORD", `<ul>
+      <li><b>Check every record before you submit.</b> Submitting means it is true, correct and complete.</li>
+      <li>A <b>wrong, missing or misleading record is your responsibility</b>: loss, discipline and legal action where the law allows.</li>
+      <li>Every record keeps your name, E-Signature, time, device and IP address. <b>You cannot deny it.</b></li>
+      <li>Found a mistake? <b>Report it and ask for a correction.</b> Never hide or delete a record.</li></ul>`],
+    ["9. LOCATION", `<ul>
+      <li><b>Employees must allow location</b> on every device used for the portal.</li>
+      <li>The location is <b>recorded while the portal is open</b> (when you sign in and every few minutes).</li>
+      <li><b>Only the Director</b> can see it, to check work and security.</li>
+      <li>If location is off, the portal asks again <b>every time</b> until it is allowed.</li></ul>`],
+    ["10. RECORD OF YOUR ACCEPTANCE", `<ul>
+      <li>When you press <b>Submit</b>, the server keeps for good: your name, date and time, IP address, device, location and the fingerprint (SHA-256) of this exact text, with an acceptance no (LT-…).</li>
+      <li><b>Nobody can change or delete it.</b> It is proof that you read and agreed.</li></ul>`],
+    ["11. CHANGES AND GOVERNING LAW", `<ul>
+      <li>A <b>new version must be agreed again</b>.</li>
+      <li>Philippine law applies; courts of <b>Pasay City</b>.</li></ul>`]
   ];
-  const WHO = { portal: "every person who signs in to the Portal: the Managing Director, employees, staff, applicants and any other user",
-    employee: "every employee and staff member of " + co() + " who uses the Portal, during the work and after it ends",
-    customer: "every customer of " + co() + ", its owners and authorized persons, and anyone who signs in with the customer's Public ID and Private PIN" };
+  const WHO = { portal: "every person who signs in", employee: "every employee of " + co(), customer: "every customer of " + co() + " and its authorized persons" };
   const SUMMARY = {
     portal: () => SECTIONS()[0][1],
-    employee: () => `<div class="lg-warn"><b>IMPORTANT FOR EVERY EMPLOYEE.</b> <b>Check every record before you submit it.</b> By submitting you confirm it is <b>true, correct and complete</b>;
-      if it is <b>misleading, missing information or mistaken, you are responsible and accept the blame</b> for it. Everything in the portal is <b>CONFIDENTIAL</b>: leaking or sharing
-      it is a <b>crime punishable by law</b>, besides dismissal and damages. Your approved signatures and every action with your login are your <b>electronic signature</b>, valid like
-      your handwritten signature.</div>`,
-    customer: () => `<div class="lg-warn"><b>IMPORTANT FOR EVERY CUSTOMER.</b> All information you give must be <b>true</b>. Every record of your account — orders, deliveries,
-      invoices, payments, charges, adjustments and statements — is <b>valid as an original document</b>. If you see any mistake, <b>contact the office of ${esc(co())} IMMEDIATELY</b>.
-      Pay every invoice on time: <b>failure to pay allows legal action</b>. Your signatures and everything done with your Public ID and Private PIN bind you. Your personal data is
-      protected under the Data Privacy Act of 2012.</div>` };
-  const about = (t) => `<p>The EMON OVERRUNS E-PORTAL (the "Portal"), its website, Windows and Android apps are owned and run by <b>${esc(co())}</b>, ${esc(addr())}, Philippines,
-      managed by <b>EMON HASAN</b>, Managing Director, who is the Personal Information Controller and Data Protection Officer (${esc(C.company.email)}).</p>
-      <p>This <b>${esc(TYPES[t])}</b> binds ${esc(WHO[t])} ("you"). By ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> you accept all of it.
-      If you do not agree, sign out and do not use the Portal.</p>`;
-  const PIN = () => `<ol><li>Your <b>Public ID</b> (QR code) and your <b>Private PIN</b> open your account. Keep your Private PIN secret; never give it to another person.</li>
-      <li>Every sign in, agreement and confirmation made with your Public ID and Private PIN is <b>your act</b>.</li>
-      <li>If you lose your papers or someone knows your Private PIN, tell the office at once to get a new one. 5 wrong Private PINs lock the sign in for 15 minutes.</li></ol>`;
-  const ESIGN_CUST = () => `<ol><li>Under Republic Act No. 8792 (Electronic Commerce Act of 2000) and the Rules on Electronic Evidence (A.M. No. 01-7-01-SC), an electronic signature has the same
-      legal effect as a handwritten signature.</li>
-      <li>Your signatures on your <b>Customer Application Form</b> and on orders, delivery receipts and other papers, kept in the Portal, and every agreement or confirmation you
-      make with your Public ID and Private PIN, are <b>valid and binding like your handwritten signature</b>, and you will not deny them.</li></ol>`;
+    employee: () => `<div class="lg-warn"><ul class="lg-keys">
+      <li><b>CHECK BEFORE YOU SUBMIT:</b> a wrong record is your responsibility.</li>
+      <li><b>CONFIDENTIAL:</b> leaking data is a crime, plus dismissal and damages.</li>
+      <li><b>YOUR E-SIGNATURE</b> and every action with your login are your signature.</li>
+      <li><b>LOCATION:</b> recorded while the portal is open; only the Director sees it.</li></ul></div>`,
+    customer: () => `<div class="lg-warn"><ul class="lg-keys">
+      <li><b>TRUE INFORMATION</b> only.</li>
+      <li><b>YOUR RECORDS ARE ORIGINALS:</b> orders, invoices, payments and statements.</li>
+      <li><b>MISTAKE?</b> Tell the office within 7 days.</li>
+      <li><b>PAY ON TIME:</b> not paying allows legal action.</li></ul></div>` };
+  const about = (t) => `<ul><li>The EMON OVERRUNS E-PORTAL belongs to <b>${esc(co())}</b>, ${esc(addr())}, managed by <b>EMON HASAN</b> (${esc(C.company.email)}).</li>
+      <li>This <b>${esc(TYPES[t])}</b> binds ${esc(WHO[t])}. Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> accepts all of it.</li></ul>`;
+  const PIN = () => `<ul><li>Your <b>Public ID</b> (QR) and <b>Private PIN</b> open your account. <b>Keep the PIN secret.</b></li>
+      <li>Everything done with them is <b>your act</b>.</li>
+      <li>Lost papers or PIN known by others? <b>Tell the office at once.</b> 5 wrong PINs lock it for 15 minutes.</li></ul>`;
+  const ESIGN_CUST = () => `<ul><li>Under the <b>E-Commerce Act (RA 8792)</b>, your signatures on forms, orders and receipts, and every confirmation with your Public ID and PIN, are <b>binding like your handwritten signature</b>.</li></ul>`;
   function sectionsFor(t) {
     const x = Object.fromEntries(SECTIONS().map(([h, b]) => [h.replace(/^\d+\.\s*/, ""), b]));
     const k = (name) => [name, x[name]];
     const list = {
       portal: [["ABOUT THE PORTAL AND THESE TERMS", about(t)], k("TERMS OF USE"), k("DATA PRIVACY NOTICE AND CONSENT (REPUBLIC ACT No. 10173)"), k("CONFIDENTIALITY AND NON-DISCLOSURE"),
-        k("ELECTRONIC SIGNATURE CONSENT"), k("RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT"), k("THE INFORMATION YOU GIVE IS TRUE"), k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")],
+        k("ELECTRONIC SIGNATURE CONSENT"), k("RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT"), k("THE INFORMATION YOU GIVE IS TRUE"), k("LOCATION"), k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")],
       employee: [["ABOUT THE PORTAL AND THIS AGREEMENT", about(t)], ["RESPONSIBILITY FOR WHAT YOU RECORD", x["FOR EMPLOYEES AND STAFF: RESPONSIBILITY FOR WHAT YOU RECORD"]],
-        k("CONFIDENTIALITY AND NON-DISCLOSURE"), k("ELECTRONIC SIGNATURE CONSENT"), k("RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT"), k("THE INFORMATION YOU GIVE IS TRUE"),
+        k("CONFIDENTIALITY AND NON-DISCLOSURE"), k("ELECTRONIC SIGNATURE CONSENT"), k("THE INFORMATION YOU GIVE IS TRUE"), k("LOCATION"),
         k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")],
       customer: [["ABOUT THE PORTAL AND THIS AGREEMENT", about(t)], k("THE INFORMATION YOU GIVE IS TRUE"), ["YOUR ACCOUNT RECORDS, CHARGES AND PAYMENT", x["RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT"]],
         ["YOUR PUBLIC ID AND PRIVATE PIN", PIN()], k("DATA PRIVACY NOTICE AND CONSENT (REPUBLIC ACT No. 10173)"), ["ELECTRONIC SIGNATURE CONSENT", ESIGN_CUST()],
@@ -260,7 +220,7 @@
       <div class="legal-body" id="lgBody" tabindex="0">${termsHtml(t)}<p class="lg-end">— END OF THE ${esc(TYPES[t])} —</p></div>
       <div class="legal-foot">
         <label class="lg-agree"><input type="checkbox" id="lgAgree"> <span><b>I have read all and I agree</b> to all of this ${esc(TYPES[t])}.</span></label>
-        <small class="muted">${ic("shield")} When you submit, your IDs, device, IP address and location (if your device allows it) are kept with your agreement.</small>
+        <small class="muted">${ic("shield")} Kept as proof: date and time, IP address, device and location.</small>
         <div class="btnrow"><button type="button" class="btn" id="lgPrint">${ic("print")} Print / Download</button><button type="button" class="btn danger" id="lgOut">${ic("x")} Reject</button>
           <button type="button" class="btn primary" id="lgSubmit" disabled>${ic("check")} Submit</button></div>
         <small class="muted">Signed in as ${esc(who)}. ${opts.onSubmit ? "Your account opens only after you agree." : "The portal opens only after you agree."} <b>Reject</b> signs you out; the agreement shows again at your next sign in. <b class="lg-strict">Not agreed in <span class="lg-timer">3:00</span> = signed out.</b></small></div></div>`;
@@ -521,5 +481,29 @@
     const m = E.modal(TYPES[t], `<div class="legal-body page-like">${termsHtml(t)}</div>`, `<button type="button" class="btn primary" data-x>Close</button>`, { wide: true });
     $("[data-x]", m.el).onclick = m.close;
   };
-  Object.assign(E, { legalGate, showTerms, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
+  // 3.99.469: EMPLOYEE LOCATION (SQL 194): recorded when the portal opens and every 5 minutes while it is open; location off =
+  // a window that stays until it is allowed (Co-Admin and User; the Director is not asked)
+  let locTimer = null, locOn = false;
+  const sendLoc = (l) => Promise.resolve(sb.rpc("record_location", { p_lat: l.lat ?? null, p_lng: l.lng ?? null, p_accuracy: l.accuracy_m ?? null,
+    p_status: l.status === "allowed" ? "allowed" : "off", p_device: device().split(" · ").slice(0, 3).join(" · ") })).then(() => {}, () => {});
+  async function locationGate() {
+    if (!S.session || !["staff", "coadmin"].includes(S.profile?.role) || locOn || $(".loc-ov")) return;
+    const l = await getLocation(); sendLoc(l);
+    if (!locTimer) locTimer = setInterval(async () => { if (document.visibilityState !== "visible" || !S.session) return; const x = await getLocation(); sendLoc(x); if (x.status !== "allowed") locWin(); }, 5 * 60 * 1000);
+    if (l.status === "allowed") { locOn = true; return; }
+    locWin();
+  }
+  function locWin() {
+    if ($(".loc-ov")) return; locOn = false;
+    const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
+    ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locT"><div class="loc-ic">${ic("pin")}</div><b id="locT">Allow Location</b>
+      <p>Location must be ON to use the portal (Terms · Location).</p>
+      <ol><li>Phone or iPad: <b>Settings › Privacy › Location</b> › your browser › <b>Allow</b></li><li>Browser: tap the <b>lock icon</b> beside the address › <b>Location › Allow</b></li></ol>
+      <div class="btnrow"><button type="button" class="btn primary" id="locTry">${ic("check")} Try Again</button><button type="button" class="btn" id="locOut">${ic("x")} Sign Out</button></div></div>`;
+    document.body.appendChild(ov);
+    $("#locTry", ov).onclick = async (e) => { const b = e.currentTarget; b.disabled = true; const l = await getLocation(); b.disabled = false; sendLoc(l);
+      if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location allowed. Thank you."); } else toast("Location is still off.", true); };
+    $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
+  }
+  Object.assign(E, { locationGate, legalGate, showTerms, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
 })();
