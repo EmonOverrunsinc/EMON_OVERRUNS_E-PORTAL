@@ -2740,6 +2740,37 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
   }
 
+  // 3.99.460: E-SIGNATURE: the person signs on the screen with a finger (or the mouse); saved like an uploaded signature
+  function drawSignature(userId, title, save) {
+    const m = E.modal(title, `<div class="esig-pad"><canvas id="esigC" aria-label="Sign here"></canvas><span class="esig-line"></span><small>Sign here with your finger</small></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn" id="esigClr">${ic("x")} Clear</button><button type="button" class="btn primary" id="esigOk">${ic("check")} Save E-Signature</button>`);
+    const cv = $("#esigC", m.el), ctx = cv.getContext("2d"), dpr = Math.max(1, window.devicePixelRatio || 1);
+    const fit = () => { const r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); ctx.scale(dpr, dpr); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0b1a3a"; ctx.lineWidth = 2.6; };
+    setTimeout(fit, 30);
+    let drawing = false, any = false, last = null;
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    cv.onpointerdown = (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pt(e); ctx.beginPath(); ctx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = "#0b1a3a"; ctx.fill(); any = true; };
+    cv.onpointermove = (e) => { if (!drawing) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.quadraticCurveTo(last.x, last.y, (last.x + p.x) / 2, (last.y + p.y) / 2); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; };
+    cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#esigClr", m.el).onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); any = false; };
+    $("#esigOk", m.el).onclick = async () => {
+      if (!any) return toast("Sign in the box first.", true);
+      // cut the empty space round the signature
+      const W = cv.width, H = cv.height, px = ctx.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const pad = Math.round(8 * dpr), cw = Math.min(W, x1 - x0 + pad * 2), ch = Math.min(H, y1 - y0 + pad * 2);
+      const out = document.createElement("canvas"); out.width = cw; out.height = ch;
+      out.getContext("2d").drawImage(cv, Math.max(0, x0 - pad), Math.max(0, y0 - pad), cw, ch, 0, 0, cw, ch);
+      const blob = await new Promise((r) => out.toBlob(r, "image/png"));
+      const b = $("#esigOk", m.el); b.disabled = true;
+      const path = `signature/${userId}/ESignature_${Date.now()}.png`;
+      const up = await sb.storage.from("records").upload(path, blob, { contentType: "image/png" });
+      if (up.error) { b.disabled = false; return fail(up.error, "Upload failed"); }
+      if (await save(path)) m.close(); else b.disabled = false;
+    };
+  }
+
   // ======================================================================
   // My Profile (photo, username, employee record, payslip history) and Company Logo
   // ======================================================================
@@ -2800,7 +2831,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${myPic ? `<div class="sig-show"><img src="${esc(myPic)}" alt="My signature"></div><div class="sig-st">${sigPill(sp.signature_status)}${sp.signature_status === "approved" && sp.signature_approved_by_name ? ` <small>by ${esc(sp.signature_approved_by_name)} on ${mdy(sp.signature_approved_at)}</small>` : ""}</div>` : `<p><b>No signature yet.</b></p>`}
         ${sp.signature_status === "rejected" && sp.signature_note ? `<div class="hint err">Not approved: ${esc(sp.signature_note)}. Upload a clearer signature.</div>` : ""}
         <p class="muted">Sign on white paper in dark ink, then upload a clear photo.</p>
-        <div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
+        <div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview"><button type="button" class="btn primary" id="mpSigDraw">${ic("edit")} Draw E-Signature</button>
           ${sp.signature_path ? `<button type="button" class="btn" id="mpSigForm">${ic("print")} Signature Verification Form</button><button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>`
             : `<button type="button" class="btn" id="mpSigBlank">${ic("print")} Blank Signature Verification Form</button>`}</div>
       </fieldset>
@@ -2827,13 +2858,15 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (!ref) { $("#mpDel").disabled = false; return; }
       $("#mpDelDone").innerHTML = `<div class="hint ok">Sent · Ref <b class="mono">${esc(ref)}</b> · within 30 days</div>`;
     };
-    pickSignature($("#mpSig"), sp.id, "My Signature", async (path) => {
+    const saveSig = async (path) => {
       const r = await sb.rpc("set_my_signature", { p_path: path });
       if (r.error) { fail(r.error, "Could not save the signature"); return false; }
       if (isAdmin()) await loadSignatures(true);
       toast(isAdmin() ? "Signature saved. It is printed on the documents you approve." : "Signature saved. It waits for EMON HASAN's approval.");
       V.profile(); return true;
-    });
+    };
+    pickSignature($("#mpSig"), sp.id, "My Signature", saveSig);
+    if ($("#mpSigDraw")) $("#mpSigDraw").onclick = () => drawSignature(sp.id, "My E-Signature", saveSig);
     if ($("#mpSigForm")) $("#mpSigForm").onclick = () => openSignatureForm(S.profile, emp);
     if ($("#mpSigBlank")) $("#mpSigBlank").onclick = openBlankSignatureForm;
     if ($("#mpSigRm")) $("#mpSigRm").onclick = async () => {
