@@ -128,9 +128,9 @@
       <div class="co-top-search"><input type="search" id="coFind" class="co-find" placeholder="Search every order: order no, customer, account no, batch no" aria-label="Search orders" autocomplete="off">
         <button type="button" class="btn" id="coScan">${ic("scan")} Scan</button><a class="btn" href="#soldboxes">${ic("box")} Sold Boxes</a></div>
       <div class="tiles co-tiles">
-        <div class="tile ${count(["pending"]) ? "warn" : ""}"><span class="tile-ic">${ic("clock")}</span><div class="k">Waiting for Approval</div><div class="v">${count(["pending"])}</div></div>
-        <div class="tile"><span class="tile-ic">${ic("box")}</span><div class="k">Confirmed · To Deliver</div><div class="v">${count(["approved"])}</div></div>
-        <div class="tile ok"><span class="tile-ic">${ic("check")}</span><div class="k">Completed This Month</div><div class="v">${peso(doneM.reduce((s, o) => s + num(o.total_amount), 0))}</div><small>${doneM.length} order(s)</small></div>
+        <div class="tile ${count(["pending"]) ? "warn" : ""}"><span class="tile-ic">${ic("clock")}</span><div class="k">To Approve</div><div class="v">${count(["pending"])}</div></div>
+        <div class="tile"><span class="tile-ic">${ic("box")}</span><div class="k">To Deliver</div><div class="v">${count(["approved"])}</div></div>
+        <div class="tile ok"><span class="tile-ic">${ic("check")}</span><div class="k">Completed</div><div class="v">${peso(doneM.reduce((s, o) => s + num(o.total_amount), 0))}</div><small>${doneM.length} order(s)</small></div>
       </div>
       <div class="co-months" id="coMonths"><button type="button" data-m="" class="on">All Orders <small>${rows.length}</small></button>${months.map((k) => `<button type="button" data-m="${k}">${esc(mLabel(k))} <small>${rows.filter((o) => String(o.order_date).startsWith(k)).length}</small></button>`).join("")}</div>
       <div id="coGrid"></div>`;

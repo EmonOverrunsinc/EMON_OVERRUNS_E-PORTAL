@@ -332,9 +332,9 @@
         { label: "Device", get: (r) => String(r.device || "").split(" · ").slice(0, 3).join(" · ") }], rows: list, onRow: true, empty: "No acceptance matches." });
       E.bindGrid($("#lgList"), list, printAll);
     };
-    $("#lgRes").innerHTML = `<div class="tiles"><div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Logins Fully Accepted</div><div class="v">${done.size}</div><small>portal + employee agreements</small></div>
-        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Not Yet Accepted</div><div class="v">${waiting.length}</div><small>active logins</small></div>
-        <div class="tile"><span class="tile-ic">${ic("check")}</span><div class="k">Customers Verified</div><div class="v">${custOk}</div><small>customer agreement</small></div>
+    $("#lgRes").innerHTML = `<div class="tiles"><div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Accepted</div><div class="v">${done.size}</div><small>portal + employee agreements</small></div>
+        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Not Accepted</div><div class="v">${waiting.length}</div><small>active logins</small></div>
+        <div class="tile"><span class="tile-ic">${ic("check")}</span><div class="k">Customers</div><div class="v">${custOk}</div><small>customer agreement</small></div>
         <div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">People Agreed</div><div class="v">${people.length}</div></div></div>
       <div class="btnrow">${Object.entries(TYPES).map(([t, n]) => `<button type="button" class="btn" data-pt="${t}">${ic("print")} ${esc(n)}</button>`).join("")}</div>
       <div class="btnrow"><input type="search" id="lgQ" placeholder="Find by name, email, acceptance no, agreement, IP or device" style="flex:1;min-width:200px"></div>

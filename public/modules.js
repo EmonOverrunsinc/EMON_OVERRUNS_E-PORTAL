@@ -611,8 +611,8 @@
     const hr = now.getHours(), greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
     const first = String(myName() || "").trim().replace(/\s+/g, " "); // 3.99.251: the full name on the dashboard
     // the key numbers: [name, icon, the list it opens, the line under the number]
-    const tiles = [["Active Customers", "users", "customers", "Open accounts"], ["Pending Applications", "order", "customers", "Awaiting approval"],
-      ["Unpaid This Month", "wallet", "invoices", `Billed in ${now.toLocaleDateString("en-US", { month: "long" })}`], ["Collections This Month", "check", "payments", `Received in ${now.toLocaleDateString("en-US", { month: "long" })}`]];
+    const tiles = [["Customers", "users", "customers", ""], ["Applications", "order", "customers", ""],
+      ["Unpaid", "wallet", "invoices", ""], ["Collected", "check", "payments", ""]];
     const tile = ([k, icon, page, sub]) => {
       const tag = E.canOpen(page) ? "a" : "div";
       return `<${tag} class="tile"${tag === "a" ? ` href="#${page}"` : ""}><div class="tile-top"><span class="k">${k}</span><span class="tile-ic">${ic(icon)}</span></div>
@@ -623,7 +623,7 @@
       <section class="hero home-hero">${E.logoHtml("hero-logo")}<div>
         <p class="hero-date">${esc(today)}</p>
         <h2>${esc(greet)}${first ? `, ${esc(first.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()))}` : ""}</h2>
-        <p class="welcome"><span class="hero-tag">${esc(C.company.name)} E-PORTAL</span> <b>${E.titleHtml(S.profile.role, S.position)}</b></p><div id="dPlace" class="ch-place"></div></div></section>
+        <p class="welcome"><b>${E.titleHtml(S.profile.role, S.position)}</b></p><div id="dPlace" class="ch-place"></div></div></section>
       ${H("outlets") ? `<section class="nwd-notice" id="dClosed" hidden></section>` : ""}
       ${isAdmin() ? `<section class="todo" id="dTodo" hidden></section>` : ""}
       <section class="box my-dlv" id="dDlv" hidden></section>
