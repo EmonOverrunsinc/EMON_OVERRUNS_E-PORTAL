@@ -2299,7 +2299,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <span>Request</span><span>${m.is_return ? `Return of invoice ${m.invoice_id ? `<a href="#invoice/${m.invoice_id}">${esc(m.po_number || "")}</a>` : esc(m.po_number || "")}` : esc(ACTION[m.requested_action])}${m.rate > 0 ? ` (₱${peso(m.rate)} / pc)` : ""}</span>
         <span>Requested Amount</span><b>₱ ${peso(m.request_amount)}</b>
         ${settleOf(m) ? `<span>Settle By</span><span><b>${esc(SETTLE[settleOf(m)].toUpperCase())}</b> · ${offBalance(m) ? "taken off the customer's balance" : "given back to the customer; the balance does not change"}</span>` : ""}
-        <span>Assigned By</span><span>${esc(m.assigned_by || "—")}</span><span>Inspection Notes</span><span>${esc(m.inspection_notes || "—")}</span>
+        <span>Assigned By</span><span>${esc(m.assigned_by || "—")}</span><span>Inspection Notes</span><span>${esc(m.inspection_notes || "")}</span>
         <span>Factory Status</span><span>${esc(m.factory_status || "—")}</span>
         <span>Approved By</span><span>${esc(m.approved_by_name || "—")} ${m.approved_at ? mdy(m.approved_at) : ""}</span>
         <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>

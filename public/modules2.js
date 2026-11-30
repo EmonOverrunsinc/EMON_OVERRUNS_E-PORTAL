@@ -1067,7 +1067,6 @@
           <div class="fields wide"><label for="pjStart">Start Date</label><input type="date" id="pjStart">
             <label for="pjEnd">Target End Date</label><input type="date" id="pjEnd"></div></div></fieldset>
         <fieldset class="opt"><legend>Project Budget</legend>
-          <div class="hint small">Write each budget line with its amount. The qty is optional.</div>
           <div class="grid-scroll"><table class="grid budget"><thead><tr><th>Description *</th><th class="num">Qty (optional)</th><th class="num">Amount *</th><th></th></tr></thead><tbody id="pjLines"></tbody>
           <tfoot><tr><td colspan="2" class="num">Total Project Cost</td><td class="num" id="pjTotal">0.00</td><td></td></tr></tfoot></table></div>
           <div class="btnrow"><button type="button" class="btn" id="pjAdd">+ Add Budget Line</button></div>
@@ -1140,7 +1139,7 @@
         <div class="formgrid"><div class="fields wide"><span>Location</span><span>${esc(pr.location || "—")}</span><span>Description</span><span>${esc(pr.description || "—")}</span>
           <span>Start / End</span><span>${mdy(pr.start_date) || "—"} → ${mdy(pr.end_date) || "—"}</span></div>
           <div class="fields wide"><span>Submitted By</span><span>${esc(pr.created_by_name || "")}</span><span>Approved By</span><span>${esc(pr.approved_by_name || "—")} ${pr.approved_at ? mdy(pr.approved_at) : ""}</span>
-          <span>Note</span><span>${esc(pr.status_note || "—")}</span></div></div>
+          <span>Note</span><span>${esc(pr.status_note || "")}</span></div></div>
         <div class="tiles"><div class="tile"><div class="k">Total Project Cost</div><div class="v">₱ ${peso(pr.total_cost)}</div></div>
           <div class="tile ok"><div class="k">Paid</div><div class="v">₱ ${peso(pr.total_paid)}</div></div>
           <div class="tile ${num(pr.remaining) > 0 ? "warn" : "ok"}"><div class="k">Remaining</div><div class="v">₱ ${peso(pr.remaining)}</div></div></div>

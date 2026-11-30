@@ -261,8 +261,8 @@
     $(".band h1").textContent = `E-Bill ${b.bill_no}`;
     const banner = st === "paid" ? `<div class="banner ok">✔ PAID · ${esc(b.paid_by_name || "")} · ${mdy(b.paid_at)}</div>` : "";
     const profitTile = st === "paid"
-      ? [profitOf(b) < 0 ? "bad" : "ok", profitOf(b) < 0 ? "Net Loss (BDT)" : "Net Profit (BDT)", peso(Math.abs(profitOf(b)))]
-      : ["muted", "Net Profit / Loss", "Shown after PAID"];
+      ? [profitOf(b) < 0 ? "bad" : "ok", "Net Balance (BDT)", peso(Math.abs(profitOf(b)))]
+      : ["muted", "Net Balance", "Shown after PAID"];
     const tiles = [["", "Bill Cost (BDT)", peso(b.total_cost)], ["", "Shipping Fee (BDT)", b.release_bdt == null && b.shipping_cost == null ? "—" : peso(num(b.release_bdt) + num(b.shipping_cost))], ["", "Total Cost (BDT)", peso(totalCost(b))],
       ["ok", "Paid (BDT)", peso(paid)], [balance > 0 ? "warn" : "ok", "Balance (BDT)", peso(balance)],
       ["warn", "Fees and Penalties (BDT)", peso(feesOf(b))], ["ok", "Net Sales (BDT)", peso(b.net_sales)], profitTile];
@@ -437,11 +437,11 @@
       <div class="ol-sec">E-BILL</div>
       <table class="ol-grid"><tbody>${row("E-Bill No", esc(b.bill_no))}${row("Batch No", esc(b.batch_no || "—"))}${row("Company", esc(b.company_name || "—"))}${row("Shipment", esc([b.shipment_no, b.shipment_date ? mdy(b.shipment_date) : ""].filter(Boolean).join(" · ") || "—"))}
         ${row("Total Boxes", String(num(b.total_boxes)))}${row("Bill Cost (BDT)", peso(b.total_cost))}</tbody></table>
-      <div class="ol-sec">RELEASED CHARGE</div>
+      <div class="ol-sec">SHIPPING FEE</div>
       <table class="ol-grid"><tbody>${row("Price per Box (PHP)", peso(n?.price_per_box))}${row("Total (PHP)", `${num(b.total_boxes)} boxes × ${peso(n?.price_per_box)} = <b>${peso(n?.release_php)}</b>`)}
-        ${row("Exchange Rate (BDT for 1 PHP)", rate(n?.exchange_rate))}${row("Released Charge (BDT)", `<b>${peso(n?.release_bdt)}</b>`)}${row("Shipping Fee (BDT)", peso(n?.shipping_cost))}
+        ${row("Exchange Rate (BDT for 1 PHP)", rate(n?.exchange_rate))}${row("Box Fee (BDT)", `<b>${peso(n?.release_bdt)}</b>`)}${row("Shipping Bill (BDT)", peso(n?.shipping_cost))}
         ${n?.shipping_bill_no ? row("Shipping Bill No", esc(n.shipping_bill_no)) : ""}${row("Total Cost (BDT)", `<b>${peso(num(b.total_cost) + num(n?.release_bdt) + num(n?.shipping_cost))}</b>`)}</tbody></table>
-      <p class="pdecl">The released charge and the shipping fee are added to the total cost of this e-bill.</p>
+      <p class="pdecl">The shipping fee is added to the total cost of this e-bill.</p>
       ${E.sigs("Prepared by", "Approved by")}`;
   }
 
