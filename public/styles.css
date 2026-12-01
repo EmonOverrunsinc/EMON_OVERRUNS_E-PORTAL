@@ -6623,3 +6623,9 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .nf-sub .in { color: #1b7a3d; } .nf-sub .out { color: #c0262d; }
 .nf-seg { display: flex; } .nf-seg button { flex: 1; }
 @media (max-width: 520px) { .nf-sum { grid-template-columns: 1fr 1fr; } .nf-sum .r { grid-column: 1 / -1; text-align: left; } .nf-sum b { font-size: 17px; } }
+
+/* 3.99.500: Stores Daily Collection key */
+.nf-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 2px; font-size: 12.5px; font-weight: 700; color: #56627a; }
+.nf-key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.nf-key i.ln { height: 0; border-top: 2px solid #6b7487; border-radius: 0; vertical-align: 3px; width: 14px; }
+.nf-key b { color: #10203f; margin-left: 3px; }
