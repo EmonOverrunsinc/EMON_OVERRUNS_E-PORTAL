@@ -254,7 +254,7 @@
       // 3.99.501: ONE bar a day = both stores together (the day total): each store a part of the bar, in its own colour
       const bars = days.map((_, i) => { let acc = 0; return ser.map((v, si) => { const x = v[i]; if (!x) return ""; const y1 = Y(acc + x), y2 = Y(acc); acc += x;
         return `<rect x="${(L + i * cw + cw * 0.18).toFixed(1)}" y="${y1.toFixed(1)}" width="${(cw * 0.64).toFixed(1)}" height="${Math.max(0.8, y2 - y1).toFixed(1)}" fill="${SHOP_COL[si % SHOP_COL.length]}"/>`; }).join(""); }).join("");
-      const line = "";
+      const line = `<polyline points="${tot.map((v, i) => `${(L + i * cw + cw / 2).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" class="nf-line sf-line"/>`; // the day totals joined (the tops of the bars)
       const step = Math.max(1, Math.round(span / (W < 500 ? 4 : 6))), mmdd = (t) => `${t.slice(5, 7)}/${t.slice(8, 10)}`;
       const xl = days.map((t, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step / 2) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(t)}</text>` : "").join("");
       const hits = days.map((_, i) => `<rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
@@ -978,7 +978,9 @@
     const pl2 = `<div class="mr">${head(pTitle)}<div class="mr-body"><h3>Daily Profit & Loss</h3><div class="mr-tt">${pTable(days.slice(0, half))}${pTable(days.slice(half), true)}</div>
       <p class="mr-small">* Cost per day = expenses PHP ${n0(Tcost)} ÷ ${N} days. Brackets = loss.</p>
       <div class="mr-sign-r">${sign(true)}</div></div>${foot(pFoot, 2)}</div>`;
-    E.openPreview(`Sales Report and Profit & Loss ${o.code} ${E.monthText(m)}`, [sales1, sales2, pl1, pl2], { landscape: true, bare: true });
+    // 3.99.502: the four pages stand upright (portrait A4): the side-by-side parts go one under the other
+    const upright = (h) => h.replace('<div class="mr">', '<div class="mr pt">');
+    E.openPreview(`Sales Report and Profit & Loss ${o.code} ${E.monthText(m)}`, [sales1, sales2, pl1, pl2].map(upright), { bare: true });
   }
   // ---------- the monthly statement (SOA): a ledger of the month ----------
   // 3.99.175: the DAILY SALES REPORT of one shop for ONE day: the sales (cash, GCash), the day's expenses and cash out, the cash
