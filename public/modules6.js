@@ -117,19 +117,7 @@
     const colM = cols.filter((v) => live(v) && v.status === "paid" && inM(v.cv_date)), cashM = cash.filter((c) => live(c) && inM(c.csh_date)), salM = sal.filter((x) => inM(x.pay_date));
     const outM = sum(cashM) + sum(salM);
     const tile = (k, v, sub, cls = "") => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
-    // 3.99.495: the month's money flow: IN = Collection Vouchers (green), OUT = Petty Cash Vouchers + salary paid (red)
-    const dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), today = +E.isoToday().slice(8, 10);
-    const days = Array.from({ length: Math.min(dim, today) }, (_, i) => `${m}-${String(i + 1).padStart(2, "0")}`);
-    const ins = days.map((d) => sum(colM.filter((v) => v.cv_date === d))), outs = days.map((d) => sum(cashM.filter((c) => c.csh_date === d)) + sum(salM.filter((x) => x.pay_date === d)));
-    const chart = (() => {
-      const top = Math.max(...ins, ...outs, 0); if (!top) return "";
-      const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(Math.round(n)));
-      const col = (d, i) => `<div class="ovf-day" title="${esc(E.mdy(d))} · IN PHP ${E.peso(ins[i])} · OUT PHP ${E.peso(outs[i])}">
-          <div class="ovf-bars">${ins[i] ? `<i class="in" style="height:${(ins[i] / top * 100).toFixed(1)}%"><em>${k(ins[i])}</em></i>` : "<i></i>"}${outs[i] ? `<i class="out" style="height:${(outs[i] / top * 100).toFixed(1)}%"><em>${k(outs[i])}</em></i>` : "<i></i>"}</div><small>${+d.slice(8)}</small></div>`;
-      return `<section class="box ovf"><h3>Money Flow <span class="muted">${esc(E.monthText ? E.monthText(m) : m)}</span></h3>
-        <div class="ovf-key"><span><i class="in"></i>IN · Collection <b>PHP ${E.peso(sum(colM))}</b></span><span><i class="out"></i>OUT · Petty Cash + Salary <b>PHP ${E.peso(outM)}</b></span></div>
-        <div class="ovf-chart">${days.map(col).join("")}</div></section>`;
-    })();
+    // 3.99.502: the money flow is the NET FLOW chart (bars around zero and the running-total line), like the Manila Office
     const rows = [...cols.map((v) => ({ kind: "col", id: v.id, no: v.cv_no, date: v.cv_date, who: v.received_from, what: v.note, amount: v.amount, status: v.status, r: v })),
       ...cash.map((c) => ({ kind: "cash", id: c.id, no: c.csh_no, date: c.csh_date, who: c.paid_to, what: c.purpose, amount: c.amount, status: c.status, r: c })),
       ...sal.map((x) => ({ kind: "sal", id: x.id, no: x.payment_no, date: x.pay_date, who: `${x.employees?.first_name || ""} ${x.employees?.last_name || ""}`.trim(), what: "SALARY", amount: x.amount, status: "paid", r: x }))]
@@ -137,7 +125,7 @@
     $("#ovList").innerHTML = `<div class="tiles ov-tiles">${tile("Collected", `PHP ${E.peso(sum(colM))}`, `${colM.length} collection voucher${colM.length === 1 ? "" : "s"} · ${E.monthText ? E.monthText(m) : m}`, "ok")}
         ${tile("Paid Out", `PHP ${E.peso(outM)}`, "Petty cash + salary")}
         ${tile("Net", `PHP ${E.peso(sum(colM) - outM)}`, "Collected − paid out", sum(colM) - outM < 0 ? "bad" : "")}</div>
-      ${chart}
+      <section class="box nf" id="ovFlow"><h3>Net Flow</h3><div class="loading">Loading…</div></section>
       <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="sal">Salary</button></div>
       <div id="ovRows"></div>`;
     const pillOf = (r) => r.status === "cancelled" ? `<span class="pill rejected">CANCELLED</span>` : r.status === "unpaid" ? `<span class="pill pending">UNPAID</span>` : `<span class="pill approved">PAID</span>`;
@@ -177,6 +165,7 @@
     };
     $$("#ovF button").forEach((b) => (b.onclick = () => { $$("#ovF button").forEach((x) => x.classList.toggle("on", x === b)); paint(b.dataset.k); }));
     paint("");
+    officeNetFlow($("#ovFlow")).catch(() => {});
     E.setRecords?.(`Vouchers: ${rows.length}`);
     // 3.99.461: PETTY CASH VOUCHER: money paid out of the office cash on its own (SQL 191)
     if ($("#ovPetty")) $("#ovPetty").onclick = () => {

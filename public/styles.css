@@ -6629,3 +6629,22 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .nf-key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .nf-key i.ln { height: 0; border-top: 2px solid #6b7487; border-radius: 0; vertical-align: 3px; width: 14px; }
 .nf-key b { color: #10203f; margin-left: 3px; }
+.nf-line.sf-line { stroke: #10203f; stroke-width: 1.8; }
+
+/* 3.99.502: the Sales Report and Profit & Loss in PORTRAIT (210 x 297 mm) */
+.page.bare:has(> .mr.pt) { padding: 0; width: 210mm; height: 297mm; min-height: 297mm; overflow: hidden; }
+.mr.pt { width: 210mm; height: 297mm; }
+.mr.pt .mr-head { padding: 0 10mm; height: 26mm; }
+.mr.pt .mr-head b { font-size: 17pt; } .mr.pt .mr-ht b { font-size: 12pt; } .mr.pt .mr-head small { font-size: 8.5pt; }
+.mr.pt .mr-body { padding: 5mm 10mm 0; }
+.mr.pt .mr-cards { grid-template-columns: repeat(3, 1fr); gap: 3.5mm; }
+.mr.pt .mr-card { height: 22mm; } .mr.pt .mr-card b { font-size: 14pt; margin-top: 2mm; }
+.mr.pt .mr-cols, .mr.pt .mr-pl { grid-template-columns: 1fr; gap: 5mm; }
+.mr.pt .mr-tt { gap: 4mm; }
+.mr.pt .mr-chart { max-height: 92mm; } .mr.pt .mr-plg .mr-chart { max-height: 96mm; }
+.mr.pt .mr-foot { left: 10mm; right: 10mm; }
+.mr.pt .mr-sign { margin-top: 6mm; }
+.mr.pt .mr-sign-r { width: 60%; }
+.mr.pt .mr-cols, .mr.pt .mr-pl { grid-template-columns: 1fr !important; gap: 5mm !important; }
+.mr.pt .mr-plg .mr-chart { max-height: 72mm !important; } .mr.pt .mr-chart { max-height: 88mm !important; }
+.mr.pt .mr-side .mr-sum { width: 100%; } .mr.pt .mr-side .mr-sign { max-width: 110mm; margin-left: auto; }
