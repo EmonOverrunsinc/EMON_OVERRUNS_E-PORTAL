@@ -251,14 +251,15 @@
       const hi = Math.max(...tot) * 1.08 || 1, Y = (v) => T + (H - T - B) * (1 - v / hi);
       const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : String(Math.round(n)));
       const grid = Array.from({ length: 6 }, (_, i) => hi * (5 - i) / 5).map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="nf-grid"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" class="nf-ax">${k(v)}</text>`).join("");
-      const bw = (cw * 0.72) / shops.length;
-      const bars = ser.map((v, si) => v.map((x, i) => x ? `<rect x="${(L + i * cw + cw * 0.14 + si * bw).toFixed(1)}" y="${Y(x).toFixed(1)}" width="${Math.max(1, bw - 0.6).toFixed(1)}" height="${(Y(0) - Y(x)).toFixed(1)}" fill="${SHOP_COL[si % SHOP_COL.length]}" rx="1"/>` : "").join("")).join("");
-      const line = `<polyline points="${tot.map((v, i) => `${(L + i * cw + cw / 2).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" class="nf-line"/>`;
+      // 3.99.501: ONE bar a day = both stores together (the day total): each store a part of the bar, in its own colour
+      const bars = days.map((_, i) => { let acc = 0; return ser.map((v, si) => { const x = v[i]; if (!x) return ""; const y1 = Y(acc + x), y2 = Y(acc); acc += x;
+        return `<rect x="${(L + i * cw + cw * 0.18).toFixed(1)}" y="${y1.toFixed(1)}" width="${(cw * 0.64).toFixed(1)}" height="${Math.max(0.8, y2 - y1).toFixed(1)}" fill="${SHOP_COL[si % SHOP_COL.length]}"/>`; }).join(""); }).join("");
+      const line = "";
       const step = Math.max(1, Math.round(span / (W < 500 ? 4 : 6))), mmdd = (t) => `${t.slice(5, 7)}/${t.slice(8, 10)}`;
       const xl = days.map((t, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step / 2) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(t)}</text>` : "").join("");
       const hits = days.map((_, i) => `<rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
       el.innerHTML = `<div class="nf-head"><h3>Stores Daily Flow</h3><span class="muted">last ${span} days</span></div>
-        <div class="nf-key">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(ser[si].reduce((a, b) => a + b, 0))}</b></span>`).join("")}<span><i class="ln"></i>Day total</span></div>
+        <div class="nf-key">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(ser[si].reduce((a, b) => a + b, 0))}</b></span>`).join("")}</div>
         <div class="nf-sum"><div><small>Date</small><b id="sfDate"></b></div><div><small>Day Total</small><b id="sfTot"></b></div><div class="r"><small>Total · ${span} days</small><b class="pos">PHP ${peso(tot.reduce((a, b) => a + b, 0))}</b></div></div>
         <svg class="nf-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales of each store, last ${span} days">${grid}<line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="nf-zero"/>${bars}${line}${xl}${hits}<rect class="nf-sel" x="0" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" hidden/></svg>
         <div class="nf-sub" id="sfSub"></div>
