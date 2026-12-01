@@ -231,23 +231,53 @@
     if (!here()) return;
     const rows = outlets.map((o) => ({ o, ...shopMoney(o, mm) }));
     const act = rows.filter((r) => r.o.status === "active");
-    // 3.99.497: NET FLOW of the active stores (the same chart as the Manila Office): IN = daily sales; OUT = the expenses
-    // (daily operation cost, rent, supplier, bills, salary, other), not Cash Out or Bank Deposit (that money only moves)
-    const flowIds = act.map((r) => r.o.id);
-    const storeFlow = () => E.netFlow?.($("#olFlow"), { place: "All Stores", load: async (from, to) => {
-      const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
-      const [sl, ex] = flowIds.length ? await Promise.all([
-        safe(sb.from("outlet_sales").select("outlet_id, sale_date, total").in("outlet_id", flowIds).gte("sale_date", from).lte("sale_date", to)),
-        safe(sb.from("outlet_expenses").select("outlet_id, exp_date, amount, kind").in("outlet_id", flowIds).gte("exp_date", from).lte("exp_date", to))]) : [[], []];
-      const add = (map, k, v) => map.set(String(k).slice(0, 10), (map.get(String(k).slice(0, 10)) || 0) + num(v)), inM = new Map(), outM = new Map();
-      sl.forEach((r) => add(inM, r.sale_date, r.total));
-      ex.filter((x) => !["cashout", "deposit"].includes(x.kind)).forEach((x) => add(outM, x.exp_date, x.amount));
-      return { inM, outM };
-    } }).catch(() => {});
+    // 3.99.500: STORES DAILY COLLECTION (Stores dashboard): one bar a day for each store side by side (each store its own
+    // colour), a grey line for the day's total, the amounts on the left and the dates below; a tap shows that day's sales
+    const SHOP_COL = ["#1d4fb0", "#d9a400", "#1b9e5a", "#c0262d", "#7c3aed", "#0e7490"];
+    const storeFlow = async (span = 30) => {
+      const el = $("#olFlow"); if (!el) return;
+      const shops = act.map((r) => r.o);
+      if (!shops.length) { el.hidden = true; return; }
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const [y, mo, dd] = today().split("-").map(Number);
+      const days = Array.from({ length: span }, (_, i) => iso(new Date(y, mo - 1, dd - span + 1 + i)));
+      const { data } = await Promise.resolve(sb.from("outlet_sales").select("outlet_id, sale_date, total").in("outlet_id", shops.map((o) => o.id)).gte("sale_date", days[0]).lte("sale_date", days[span - 1])).then((r) => r, () => ({ data: [] }));
+      if (!el.isConnected) return;
+      const val = new Map((data || []).map((r) => [`${r.outlet_id}|${String(r.sale_date).slice(0, 10)}`, num(r.total)]));
+      const ser = shops.map((o) => days.map((k) => val.get(`${o.id}|${k}`) || 0));
+      const tot = days.map((_, i) => ser.reduce((t, v) => t + v[i], 0));
+      if (!tot.some(Boolean)) { el.innerHTML = `<h3>Stores Daily Flow</h3><div class="empty">No sales in the last ${span} days.</div>`; return; }
+      const W = Math.max(300, Math.min(1000, Math.round(el.clientWidth - 32) || 640)), H = W < 500 ? 230 : 250, L = 52, R = 6, T = 10, B = 24, cw = (W - L - R) / span;
+      const hi = Math.max(...tot) * 1.08 || 1, Y = (v) => T + (H - T - B) * (1 - v / hi);
+      const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : String(Math.round(n)));
+      const grid = Array.from({ length: 6 }, (_, i) => hi * (5 - i) / 5).map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="nf-grid"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" class="nf-ax">${k(v)}</text>`).join("");
+      const bw = (cw * 0.72) / shops.length;
+      const bars = ser.map((v, si) => v.map((x, i) => x ? `<rect x="${(L + i * cw + cw * 0.14 + si * bw).toFixed(1)}" y="${Y(x).toFixed(1)}" width="${Math.max(1, bw - 0.6).toFixed(1)}" height="${(Y(0) - Y(x)).toFixed(1)}" fill="${SHOP_COL[si % SHOP_COL.length]}" rx="1"/>` : "").join("")).join("");
+      const line = `<polyline points="${tot.map((v, i) => `${(L + i * cw + cw / 2).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" class="nf-line"/>`;
+      const step = Math.max(1, Math.round(span / (W < 500 ? 4 : 6))), mmdd = (t) => `${t.slice(5, 7)}/${t.slice(8, 10)}`;
+      const xl = days.map((t, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step / 2) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(t)}</text>` : "").join("");
+      const hits = days.map((_, i) => `<rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
+      el.innerHTML = `<div class="nf-head"><h3>Stores Daily Flow</h3><span class="muted">last ${span} days</span></div>
+        <div class="nf-key">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(ser[si].reduce((a, b) => a + b, 0))}</b></span>`).join("")}<span><i class="ln"></i>Day total</span></div>
+        <div class="nf-sum"><div><small>Date</small><b id="sfDate"></b></div><div><small>Day Total</small><b id="sfTot"></b></div><div class="r"><small>Total · ${span} days</small><b class="pos">PHP ${peso(tot.reduce((a, b) => a + b, 0))}</b></div></div>
+        <svg class="nf-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales of each store, last ${span} days">${grid}<line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="nf-zero"/>${bars}${line}${xl}${hits}<rect class="nf-sel" x="0" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" hidden/></svg>
+        <div class="nf-sub" id="sfSub"></div>
+        <div class="seg nf-seg">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n} Days</button>`).join("")}</div>`;
+      const show = (i) => {
+        $("#sfDate", el).textContent = mdy(days[i]);
+        $("#sfTot", el).textContent = `PHP ${peso(tot[i])}`;
+        $("#sfSub", el).innerHTML = shops.map((o, si) => `<span style="color:${SHOP_COL[si % SHOP_COL.length]}">${esc(o.code)} PHP ${peso(ser[si][i])}</span>`).join("");
+        const sel = $(".nf-sel", el); sel.setAttribute("x", (L + i * cw).toFixed(1)); sel.hidden = false;
+      };
+      $$(".nf-hit", el).forEach((r) => (r.onclick = () => show(+r.dataset.i)));
+      $$(".nf-seg button", el).forEach((b) => (b.onclick = () => storeFlow(+b.dataset.n)));
+      let last = span - 1; while (last > 0 && !tot[last]) last--;
+      show(last);
+    };
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
-      ${S.hideMoney && !isAdmin() ? "" : `<section class="box nf" id="olFlow"><h3>Net Flow</h3><div class="loading">Loading…</div></section>${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
+      ${S.hideMoney && !isAdmin() ? "" : `<section class="box nf" id="olFlow"><h3>Stores Daily Flow</h3><div class="loading">Loading…</div></section>${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
       ${isAdmin() ? `<div class="pg-more"><button type="button" class="pg-more-btn" id="olMore" aria-label="More" aria-haspopup="true">⋯</button><div class="pg-more-list" id="olMoreList" hidden><button type="button" id="olNew">${ic("plus")} Add Store</button></div></div>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
@@ -261,7 +291,7 @@
             <div><small>Cash Out</small><b>PHP ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>PHP ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(r.pool)}</b></div></div></a>`;
       }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>⋯</b> at the top right, then <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>`;
     rankCards($("#olBody"), m);
-    storeFlow(); // 3.99.497
+    storeFlow().catch(() => {}); // 3.99.500
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
       const o = outlets.find((x) => x.id === h.outlet_id); if (!o) return;
       o._today = h;
