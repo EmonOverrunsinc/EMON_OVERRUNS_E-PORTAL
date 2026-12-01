@@ -630,7 +630,7 @@
         : await sb.from("outlet_sales").insert(data).select().single();
       if (r.error || !r.data) {
         button.disabled = false;
-        return showError(r.error?.code === "23505" ? occupied : r.error ? "Could not save the sales report. Check your connection and try again." : "This report changed or you no longer have permission to edit it. Reopen it and try again.");
+        return showError(r.error?.code === "23505" ? occupied : r.error && E.refused?.(r.error) ? `Not saved: ${E.refusedText()}` : r.error ? "Could not save the sales report. Check your connection and try again." : "This report changed or you no longer have permission to edit it. Reopen it and try again.");
       }
       // 3.99.140: the day's expenses and the cash taken out, saved with the sales
       const outs = row ? [] : [["daily", val("osExp"), null, "DAILY OPERATION COST"], ["cashout", val("osOut"), $("#osOutN", m.el).value.trim().toUpperCase() || null, null]].filter((x) => x[1] > 0);

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.497"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.498"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.497"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.498"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -428,9 +428,13 @@
   // 3.29.1: a server that does not answer in time (HTTP 502 / 503 / 504; for sign-up and code emails: the email server)
   // gives no message of its own
   const timedOut = (error) => [502, 503, 504].includes(error?.status);
+  // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active E-Signature (the ID card
+  // activated at the office) a login may view but not save (SQL 193)
+  const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|not allowed/i.test(String(e.message || "")));
+  const refusedText = () => (S.profile?.role === "admin" ? "the server refused it (no permission)." : "your E-Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
   function fail(error, what) {
     console.error(error);
-    toast(`${what}: ${timedOut(error) ? `the server did not answer in time (HTTP ${error.status}). Please try again in a few minutes.` : error?.message || error}`, true);
+    toast(`${what}: ${timedOut(error) ? `the server did not answer in time (HTTP ${error.status}). Please try again in a few minutes.` : refused(error) ? refusedText() : error?.message || error}`, true);
   }
 
   // A dialog window over the page. Returns { el, close }.
@@ -3820,7 +3824,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();
