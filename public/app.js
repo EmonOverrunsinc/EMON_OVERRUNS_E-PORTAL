@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.511"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.512"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.511"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.512"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3665,7 +3665,7 @@
       const pin = (id, ph) => `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" id="${id}" class="vp-in" placeholder="${ph}" aria-label="${ph}">`;
       const m = modal(first ? "Create Your PIN" : "Enter Your PIN", `<div class="vp">
           <span class="vp-ic">${ic("lock")}</span>
-          <p>${first ? "Choose a <b>6-digit PIN</b>. One PIN for Settings, private details and Director Authorization." : "Enter your <b>6-digit PIN</b>."}</p>
+          <p>${first ? "Choose a <b>6-digit PIN</b>. One PIN for Settings, private details and Authorization." : "Enter your <b>6-digit PIN</b>."}</p>
           ${pin("vpA", first ? "New PIN" : "PIN")}${first ? pin("vpB", "Same PIN again") : ""}
           <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" id="vpNo">Cancel</button><button type="button" class="btn primary" id="vpGo">${ic("check")} ${first ? "Create PIN" : "Open"}</button>`,

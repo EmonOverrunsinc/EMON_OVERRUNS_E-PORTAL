@@ -6701,3 +6701,9 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.511: the ID card front and back with a gap between them (cut each side along its dashed line) */
 .idc-pair.print { width: 116mm; gap: 8mm; }
 .idc-pair.print .idc-fold { left: 54mm; width: 8mm; border-left: .25mm dashed #8a96ad; border-right: .25mm dashed #8a96ad; }
+/* 3.99.512: Authorization done: the word AUTHORIZED and the name */
+.da-ok { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px; text-align: center; }
+.da-ok .ic { width: 44px; height: 44px; padding: 9px; border-radius: 50%; background: #1f9d55; color: #fff; }
+.da-ok b { font-size: 20px; letter-spacing: .14em; color: #1f9d55; }
+.da-ok span { font-size: 16px; font-weight: 800; color: #1d4fb0; }
+#daCard .bad { color: #c62828; }
