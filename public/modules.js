@@ -2392,7 +2392,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // The return's own printed form (system generated, in the company form style).
   function returnPage(m) {
     const c = m.customers, ls = retLines(m), sign = memoApproved(m) ? approvedBy(m.approved_by, m.approved_by_name, m.approved_at) : null;
-    const wh = m.warehouse_status ? WAREHOUSE[m.warehouse_status] : "NO GOODS RETURNED";
+    const wh = m.warehouse_status ? WAREHOUSE[m.warehouse_status] || String(m.warehouse_status).toUpperCase() : "NO GOODS RETURNED";
     const sum = (k) => ls.reduce((s2, l) => s2 + num(l[k]), 0);
     return E.pagedDoc({
       head: printHead("RETURN", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`),
