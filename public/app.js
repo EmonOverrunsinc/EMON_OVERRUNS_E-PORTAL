@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.503"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.504"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.503"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.504"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3670,6 +3670,17 @@
       m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     });
   }
+  // 3.99.504: PRIVATE DETAILS behind the same PIN (the Director): employee personal data and customer bio data show a lock
+  // until the PIN is entered (then open for 10 minutes, like Settings). Other logins see the details as before.
+  function vaultBox(title, html) {
+    if (!isAdmin() || Date.now() < vaultUntil) return html;
+    return `<div class="vault-box"><template>${html}</template><span class="vp-ic">${ic("lock")}</span><div><b>${esc(title)}</b><small>Locked · enter your PIN to see</small></div>
+      <button type="button" class="btn small primary" data-vault>${ic("key")} Show</button></div>`;
+  }
+  document.addEventListener("click", async (e) => {
+    if (!e.target.closest?.(".vault-box [data-vault]") || !(await vaultGate())) return;
+    $$(".vault-box").forEach((x) => x.replaceWith(x.querySelector("template").content.cloneNode(true)));
+  });
   async function routePage() {
     justSaved = null; // a page drawn by the router (Remove, a correction, another page) is not the save's redraw
     takeLinkError();
@@ -3824,7 +3835,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    refused, refusedText, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, vaultBox, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();

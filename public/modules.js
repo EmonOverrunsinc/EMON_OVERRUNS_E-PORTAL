@@ -1186,7 +1186,7 @@
         ${showOrders ? `<div data-p="10" hidden id="pfOrders">${busy()}</div>` : ""}
         ${achAt >= 0 ? `<div data-p="${achAt}" hidden id="pfAchTab" data-cid="${esc(c.id)}">${busy()}</div>` : ""}
         ${boss ? `<div data-p="${infoAt}" hidden class="pf-info">
-          <div class="info-sec"><h4>${ic("user")} Bio Data</h4>${bioTable(c)}</div>
+          <div class="info-sec"><h4>${ic("user")} Bio Data</h4>${E.vaultBox("Bio Data", bioTable(c))}</div>
           <div class="docgrid">${docCard({ key: "app", title: isApprovedAccount(c) ? "Customer Details" : "Customer Application Form", tag: "System Generated",
         sub: isApprovedAccount(c) ? `${c.account_no || c.application_no} · System`: `${c.application_no} · Print · Sign`, ownerType: "customer", ownerId: c.id, att, kind: "__system", canUpload: false, print: () => printApplication(c),
         approved: isApprovedAccount(c) ? (() => { const a = [...(ev.data || [])].reverse().find((x) => x.action === "approve"); return { name: a?.actor_name || "", at: a?.created_at || c.reviewed_at }; })() : null })}</div>
