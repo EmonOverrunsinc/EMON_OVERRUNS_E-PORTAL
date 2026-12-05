@@ -656,7 +656,7 @@
     const right = `<div class="sb-heads"><div class="sb-no"><small>Batch No</small><b>${esc(b.batch_no || "—")}</b>${b.supplier_bill_no ? `<small>Bill No: ${esc(b.supplier_bill_no)}</small>` : ""}</div>
       <div class="sb-no eb"><small>E-Bill No</small><img src="${E.pdf417DataUrl("EMONEB|" + b.bill_no)}" alt=""><b class="mono">${esc(ebRef)}</b></div></div>`;
     const words2 = (n) => (n < 0 ? `OVERPAID — ${words(-n, "TAKA")}` : words(n, "TAKA"));
-    const first = `${E.printHead(`E-BILL${b.batch_no ? " " + b.batch_no : ""}`, right)}
+    const first = `${E.printHead(`E\u2011BILL${b.batch_no ? " " + b.batch_no : ""}`, right)}
       <div class="vno-row"><span>E-Bill No: <b>${esc(b.bill_no)}</b></span><span>Bill Date: <b>${esc(mdy(b.bill_date))}</b></span><span>Status: <b>${esc(ebillStep(b.status))}</b></span><span>Prepared By: <b>${esc(b.created_by_name || "")}</b></span></div>
       ${E.box("Company and Shipment", `<div class="pgrid2">${E.cell("Company", d.co.name || b.company_name, "hl")}${E.cell("Contact Person", d.co.contact_person)}${E.cell("Address", d.co.address || d.co.country)}${E.cell("Phone / Email", d.co.contact)}</div>
         <div class="pgrid4">${E.cell("Batch No", b.batch_no)}${E.cell("Bill No", b.supplier_bill_no)}${E.cell("System Record No", b.shipment_no)}${E.cell("Shipment Date", mdy(b.shipment_date))}

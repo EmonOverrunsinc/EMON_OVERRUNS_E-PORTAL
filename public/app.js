@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.509"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.510"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.509"; // the same in index.html (?v=) and in version.json
+  const BUILD = "2026-12-05-510"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3194,6 +3194,19 @@
     }
   }
 
+  // 3.99.510: the 2-column boxes of a paper: each box's place (left, right or the whole row) is counted with the wide
+  // boxes (span2) too, so the middle line never breaks and a lone last box fills its row (CSS alone counted it wrong)
+  function gridPlaces(root) {
+    root.querySelectorAll(".page .pgrid2").forEach((g) => {
+      const kids = [...g.children]; let col = 0;
+      kids.forEach((c, i) => {
+        c.classList.toggle("g-l", false); c.classList.toggle("g-r", false); c.classList.toggle("g-w", false);
+        if (c.classList.contains("span2")) { if (col === 1) { kids[i - 1].classList.toggle("g-l", false); kids[i - 1].classList.toggle("g-w", true); } c.classList.toggle("g-w", true); col = 0; return; }
+        if (col === 0 && i === kids.length - 1) { c.classList.toggle("g-w", true); return; }
+        c.classList.toggle(col === 0 ? "g-l" : "g-r", true); col = 1 - col;
+      });
+    });
+  }
   function openPreview(title, pages, opts = {}) {
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
     pages = pages.map((p) => String(p).replace(/>(\s|&nbsp;)*[—–-](\s|&nbsp;)*</g, "><")); // 3.99.228: nothing written: nothing printed
@@ -3223,6 +3236,7 @@
       </div>
       <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div></div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
+    gridPlaces(pv);
     const footers = $$(".page", pv).map(page => {
       const footer = page.querySelector(":scope > .pg-trx") || document.createElement("div");
       footer.className = "pg-trx"; page.appendChild(footer);
