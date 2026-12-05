@@ -211,6 +211,26 @@
     }
     return SIG.pics.get(path);
   }
+  // 3.99.508: the signature EXACTLY as it was uploaded (the ID card): never the red signature in its place
+  const RAWSIG = new Map();
+  function uploadedSignature(path) {
+    if (!path) return Promise.resolve("");
+    if (!RAWSIG.has(path)) RAWSIG.set(path, (async () => {
+      try {
+        const u = await signedUrl(path, 300), blob = u ? await (await fetch(u)).blob() : null;
+        const pic = blob ? await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(""); r.readAsDataURL(blob); }) : "";
+        if (/^data:image\//.test(pic)) return pic;
+      } catch { /* not loaded */ }
+      RAWSIG.delete(path); return "";
+    })());
+    return RAWSIG.get(path);
+  }
+  // a Director's uploaded signature (by id or name), exactly as uploaded
+  async function directorSignatureRaw(id, name) {
+    await loadSignatures();
+    const x = (SIG.list || []).find((d) => (id ? d.id === id : d.full_name === name));
+    return x?.signature_path ? uploadedSignature(x.signature_path) : "";
+  }
   // 3.99.482: EMON HASAN's own signature in red (brand/director-sign.png) stands wherever the Director's signature goes
   const BOSS_NAME = "EMON HASAN", BOSS_PATHS = new Set();
   let bossSign = "";
@@ -3018,7 +3038,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   Object.assign(E, {
     extOf, viewFile, latestSigned, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxTop, cxSec, cxKv, uuid, cleanQ, idBox, METHOD,
-    loadSignatures, approvedBy, signaturePic, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, signatureFormPage, openSignatureForm, openBlankSignatureForm, editCustomer, custSoa
+    loadSignatures, approvedBy, signaturePic, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, signatureFormPage, openSignatureForm, openBlankSignatureForm, editCustomer, custSoa
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
 })();
