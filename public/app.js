@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.516"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.517"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.516"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.517"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2890,7 +2890,7 @@
       pdf.rect(x + width - insetX, y + insetY, insetX, height - 2 * insetY, "F");
       pdf.setDrawColor("#c9a227");
       pdf.setLineWidth(.18);
-      pdf.roundedRect(x + .12, y + .12, width - .24, height - .24, 1.4, 1.4, "S");
+      pdf.rect(x + .12, y + .12, width - .24, height - .24, "S"); // 3.99.517: square corners (no corner cut)
     }
     // 3.99.509: the photo frame words: each side centred at its own spot, at the font's own spacing (never squeezed)
     for (const text of page.querySelectorAll(".idc-pframe text")) {
