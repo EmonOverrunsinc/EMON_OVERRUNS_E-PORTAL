@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.518"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.519"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.518"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.519"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2494,8 +2494,21 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeActions(); });
   // the open tab is always in view in the row of tabs (one line that slides sideways)
   document.addEventListener("click", (e) => { const t = e.target.closest(".tabs button"); if (t) t.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); });
+  // 3.99.519: a big amount in a small tile gets a smaller font (on a phone it is never cut with "…")
+  const fitTiles = () => {
+    for (const v of $$("#main .tile .v")) {
+      if (!v.offsetParent) continue;
+      const key = v.textContent + "|" + v.clientWidth;
+      if (v.dataset.fit === key) continue;
+      v.style.fontSize = "";
+      let fs = parseFloat(getComputedStyle(v).fontSize);
+      const min = Math.max(11, fs * 0.55);
+      while (v.scrollWidth > v.clientWidth + 1 && fs > min) { fs -= 1; v.style.fontSize = fs + "px"; }
+      v.dataset.fit = key;
+    }
+  };
   let wideT = 0, amT = 0;
-  const wideSoon = () => { clearTimeout(wideT); wideT = setTimeout(markWide, 150); clearTimeout(amT); amT = setTimeout(actionMenus, 0); };
+  const wideSoon = () => { clearTimeout(wideT); wideT = setTimeout(() => { markWide(); fitTiles(); }, 150); clearTimeout(amT); amT = setTimeout(actionMenus, 0); };
   new MutationObserver(wideSoon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"] });
   window.addEventListener("resize", wideSoon);
   document.addEventListener("click", wideSoon, true); // a tab opened (shown by its class)
