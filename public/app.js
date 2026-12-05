@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.520"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.521"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.520"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.521"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2930,7 +2930,6 @@
     const [h2c, lib] = await Promise.all([need("h2c"), need("jspdf")]);
     await Promise.all([document.fonts?.ready, ...$$("img", desk).map((im) => im.decode().catch(() => {}))]);
     let pdf = null;
-    fitPaperNames(desk); // 3.99.520: names that do not fit their box: middle names as initials
     for (const pg of $$(".page", desk)) {
       const [w, h] = pg.matches(".a4l,.landscape") ? [297, 210] : pg.classList.contains("letter") ? [215.9, 279.4] : pg.classList.contains("a5l") ? [210, 148] : [210, 297];
       // Cap the pixel count for mobile canvas limits while preserving fine print.
@@ -3220,40 +3219,6 @@
 
   // 3.99.510: the 2-column boxes of a paper: each box's place (left, right or the whole row) is counted with the wide
   // boxes (span2) too, so the middle line never breaks and a lone last box fills its row (CSS alone counted it wrong)
-  // 3.99.520: a person's name of 3 words or more that does not fit its box on a paper: the middle names become initials
-  // (EMON HASAN OVERRUNS → EMON H. OVERRUNS; MARIA CRISTINA SANTOS DELA CRUZ → MARIA C. S. DELA CRUZ). A name that fits stays full.
-  const PERSON = /^[A-ZÑ][A-ZÑ.'-]*(?: [A-ZÑ][A-ZÑ.'-]*){2,7}$/;
-  const NAME_PARTS = new Set(["DE", "DEL", "DELA", "DELOS", "DELAS", "LA", "LAS", "LOS", "SAN", "STA", "STA.", "STO", "STO.", "VAN", "VON", "DI", "DA", "DOS", "DAS", "BIN", "BINTI"]);
-  const ONE_LINE_NAMES = ".eo-stamp b, .idc-name, .idc-er b, .idc-sign b, .sig-on b";
-  const middleInitials = (name) => {
-    const w = name.split(" ");
-    let end = w.length - 1;
-    while (end > 1 && /^(JR|SR|II|III|IV)\.?$/.test(w[end])) end--; // a suffix stays with the last name
-    let last = end;
-    while (last - 1 > 0 && NAME_PARTS.has(w[last - 1])) last--; // DELA CRUZ, SAN JUAN … stay whole
-    if (last <= 1) return name;
-    return [w[0], ...w.slice(1, last).map((x) => (x.endsWith(".") && x.length <= 3 ? x : x[0] + ".")), ...w.slice(last)].join(" ");
-  };
-  function fitPaperNames(root) {
-    for (const el of root.querySelectorAll(".page *, .idc-pair *")) {
-      if (el.children.length || el.closest("svg")) continue;
-      const text = el.textContent.replace(/\s+/g, " ").trim();
-      if (!PERSON.test(text)) continue;
-      const cs = getComputedStyle(el), inline = cs.display === "inline";
-      const box = inline ? el.parentElement : el;
-      if (!box || !box.clientWidth) continue;
-      const wide = box.scrollWidth > box.clientWidth + 1;
-      const tall = cs.overflow !== "visible" && box.scrollHeight > box.clientHeight + 2;
-      let wraps = false;
-      if (!wide && !tall && el.matches(ONE_LINE_NAMES)) {
-        const r = document.createRange(); r.selectNodeContents(el);
-        wraps = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1;
-      }
-      if (!wide && !tall && !wraps) continue;
-      const short = middleInitials(text);
-      if (short !== text) { el.textContent = short; el.title = text; }
-    }
-  }
   function gridPlaces(root) {
     root.querySelectorAll(".page .pgrid2").forEach((g) => {
       const kids = [...g.children]; let col = 0;
@@ -3295,7 +3260,6 @@
       <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div></div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     gridPlaces(pv);
-    fitPaperNames(pv); document.fonts?.ready.then(() => fitPaperNames(pv)); // 3.99.520
     const footers = $$(".page", pv).map(page => {
       const footer = page.querySelector(":scope > .pg-trx") || document.createElement("div");
       footer.className = "pg-trx"; page.appendChild(footer);
