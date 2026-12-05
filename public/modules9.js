@@ -78,15 +78,14 @@
     return `<path d="M${pts.join("L")}Z" fill="none" stroke="${color}" stroke-width=".12"/><path d="M${pts.join("L")}Z" fill="none" stroke="#1f4fa3" stroke-width=".05" transform="translate(.35 .35)" opacity=".7"/>`;
   }
   function photoFrame(k, words) {
-    // each side its own line of whole words (never cut at a corner)
-    const w = 26.8, h = 30.8, p = 0.55, unit = words.join(" · "), uw = unit.length * 0.37 + 1.1;
-    const side = (id, d, len) => { const n = Math.max(1, Math.floor((len + 1.1) / uw)); const t = Array(n).fill(unit).join(" · ");
-      return `<path id="${id}" d="${d}"/><text font-family="Arial, sans-serif" font-size=".8" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="${n2(len)}" lengthAdjust="spacing">${esc(t)}</textPath></text>`; };
+    // 3.99.509: each side: whole words at their NORMAL spacing (never squeezed), in the MIDDLE of the side
+    const w = 26.8, h = 30.8, p = 0.55, fs = 0.8, unit = words.join(" · "), cw = fs * 0.62; // cw: the width of one letter (bold capitals)
+    const fit = (len) => { let t = unit; while ((t + " · " + unit).length * cw <= len) t += " · " + unit; return t; };
+    const side = (cx, cy, ang, len) => `<text x="${n2(cx)}" y="${n2(cy)}" text-anchor="middle" dominant-baseline="central"${ang ? ` transform="rotate(${ang} ${n2(cx)} ${n2(cy)})"` : ""} data-ang="${ang}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="700" fill="#1d4fb0">${esc(fit(len))}</text>`;
     const lx = w - 2 * p - 2.4, ly = h - 2 * p - 2.4;
-    return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true" data-k="${k}">
       <rect x=".12" y=".12" width="${w - .24}" height="${h - .24}" rx="1.4" fill="#fff" stroke="#c9a227" stroke-width=".18"/>
-      ${side(`pft${k}`, `M${p + 1.2} ${p + .65}H${w - p - 1.2}`, lx)}${side(`pfb${k}`, `M${p + 1.2} ${h - p - .05}H${w - p - 1.2}`, lx)}
-      ${side(`pfr${k}`, `M${w - p - .65} ${p + 1.2}V${h - p - 1.2}`, ly)}${side(`pfl${k}`, `M${p + .65} ${h - p - 1.2}V${p + 1.2}`, ly)}</svg>`;
+      ${side(w / 2, p + .4, 0, lx)}${side(w / 2, h - p - .4, 0, lx)}${side(w - p - .4, h / 2, 90, ly)}${side(p + .4, h / 2, -90, ly)}</svg>`;
   }
 
   // ---------- the card ----------
