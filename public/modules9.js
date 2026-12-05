@@ -175,7 +175,7 @@
   }
 
   // ---------- the Director's ID Card tab on the employee profile ----------
-  async function storeIssuedCard(employeeId) {
+  async function storeIssuedCard(employeeId, fresh = false) {
     const { data: employee, error: empError } = await sb.from("employees").select("*").eq("id", employeeId).single();
     if (empError) throw empError;
     const { data: card, error: cardError } = await sb.from("employee_cards").select("*").eq("employee_id", employeeId).eq("status", "active").single();
@@ -183,10 +183,10 @@
     const bucket = sb.storage.from("eoid-originals"), path = card.card_no + ".pdf";
     const { data: files, error: listError } = await bucket.list("", { search: path });
     if (listError) throw listError;
-    // 3.99.511: the ID card PDF is made ONCE when the card is generated and is never changed or redrawn. New data or a fix:
-    // apply for a reissue (a new card). Only a card file saved before 3.99.514 (the old frame words) is made again one last time.
-    const old = files.find(file => file.name === path), saved = !!old;
-    if (saved && (!E.isAdmin() || String(old.updated_at || old.created_at || "") >= "2026-12-05T13:00:00Z")) return;
+    // 3.99.515: until the card is marked ARRIVED OFFICE the saved card follows the employee's data (made again when it is
+    // printed); from ARRIVED OFFICE on it is FINAL: never changed again (new data: a reissue, a new card)
+    const saved = files.some(file => file.name === path), live = ["generated", "waiting_print"].includes(card.stage || "");
+    if (saved && (!fresh || !live || !E.isAdmin())) return;
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
@@ -472,7 +472,11 @@
       toast(data?.fee_deducted_at ? "Sent to printing. PHP 150 taken from unpaid salary · fee PAID." : data?.fee_cv_id ? "Sent to printing. The PHP 150 fee is paid." : "Sent to printing. PHP 150 will be taken from the next payslip.");
       again();
     };
-    if ($("#idfArrived", el)) $("#idfArrived", el).onclick = () => step("card_arrived", { p_card: card.id }, "Card arrived at the office.");
+    if ($("#idfArrived", el)) $("#idfArrived", el).onclick = async () => { // 3.99.515: the last copy of the card file (with the latest data), then it is final
+      if (!(await E.confirmBox(`Mark card <b>${esc(card.card_no)}</b> ARRIVED at the office?<br><br>From now on the card cannot change. New data needs a reissue (a new card).`, { title: "ID Card", ok: "Arrived" }))) return;
+      try { await storeIssuedCard(em.id, true); } catch (e) { return fail(e, "Could not save the card file"); }
+      step("card_arrived", { p_card: card.id }, "Card arrived at the office. The card is final now.");
+    };
     if ($("#idfReceived", el)) $("#idfReceived", el).onclick = () => step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`,
       `The office received card <b>${esc(card.card_no)}</b>?<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`);
     const settle = async (how) => {
@@ -517,14 +521,20 @@
       const { data: res, error } = await sb.rpc("card_print_code", { p_card: card.id, p_code: auth.code, p_pin: auth.pin });
       if (error) return fail(error, "Could not print the ID card");
       if (!res?.ok) return toast(res?.why || "Not authorized.", true);
-      // 3.99.511: the card's own PDF, saved once when it was generated: printed exactly as it is (never drawn again)
-      await saveApprovedCard(em.id);
-      const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
-      if (!file) return toast("The ID card PDF is not ready yet. Reopen this page and try again.", true);
-      const name = `${fullName(em).toUpperCase()} ${card.card_no}.pdf`; // 3.99.275: the file is named NAME EOID
-      const url = URL.createObjectURL(new File([file], name, { type: "application/pdf" }));
-      E.modal(`ID Card ${card.card_no}`, `<p>The ID card PDF made when the card was generated. It never changes: for new data, apply for a reissue (a new card).</p>
-        <div class="btnrow"><a class="btn primary" href="${url}" download="${esc(name)}">${ic("download")} Download PDF</a><a class="btn" href="${url}" target="_blank" rel="noopener">${ic("print")} Open / Print</a></div>`);
+      // 3.99.515: the print preview opens AT ONCE. Before ARRIVED OFFICE: the card with the current data (the saved file is
+      // made again in the background). From ARRIVED OFFICE on: the saved card file itself, exactly as it is (final).
+      const title = `${fullName(em).toUpperCase()} ${card.card_no}`; // 3.99.275: the file is named NAME EOID
+      if (["generated", "waiting_print"].includes(at)) {
+        const seal = E.sealCode ? await E.sealCode("idcard", card.card_no) : ""; // 3.99.123: the card's unique seal no
+        E.openPreview(title, [sheet({ ...d, seal, qr: E.qrDataUrl(res.code) })], { bare: true, trx: "" });
+        storeIssuedCard(em.id, true).catch(() => {});
+      } else {
+        const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
+        if (!file) return toast("The saved ID card file is not found. Apply for a reissue.", true);
+        const pic = await pagePng(file).catch(() => "");
+        if (!pic) return toast("The saved ID card file could not be opened.", true);
+        E.openPreview(title, [`<div class="idc-saved"><img src="${pic}" alt="ID card ${esc(card.card_no)}"></div>`], { bare: true, trx: "" });
+      }
       again();
     };
     if ($("#idcBlock", el)) $("#idcBlock", el).onclick = async () => {
@@ -705,6 +715,17 @@
   }
 
   // 3.99.391: the saved card PDF as a PNG of the two card sides (no white page, no crop marks, no TRX line)
+  async function pagePng(file) {
+    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
+    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
+    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+    try {
+      const page = await (await task.promise).getPage(1), base = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2480 / base.width });
+      const canvas = document.createElement("canvas"); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      return canvas.toDataURL("image/png");
+    } finally { task.destroy(); }
+  }
   async function cardPng(file, wantWidth = 900) {
     const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
     renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
@@ -766,7 +787,8 @@
         // 3.99.512: AUTHORIZED with the person's name, then the window closes
         $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span></div>`;
         $("#daOk", m.el).hidden = true; done = true;
-        setTimeout(() => { m.close(); resolve({ code: me ? "" : code, pin }); }, 1400);
+        resolve({ code: me ? "" : code, pin }); // 3.99.515: the next step opens at once (no waiting)
+        setTimeout(() => m.close(), 1500);
       };
       $("#daOk", m.el).onclick = go;
       m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });

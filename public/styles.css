@@ -6710,3 +6710,6 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.513: Coverage Certificate border words: whole words only, kept clear of the round corners and centred */
 .cv3-micro { left: 6mm; right: 6mm; top: 1.1mm; height: 2.4mm; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 4mm; }
 .cv3-micro span { line-height: 1.3; }
+/* 3.99.515: the saved (final) ID card file in the print preview: the whole A4 page as it was saved */
+.page.bare:has(> .idc-saved) { padding: 0; }
+.idc-saved img { display: block; width: 210mm; height: 297mm; }
