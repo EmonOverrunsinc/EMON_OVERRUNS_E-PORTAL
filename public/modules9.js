@@ -144,8 +144,10 @@
       card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null
     ]);
     const sigPath = prof.data?.signature_status === "approved" ? prof.data.signature_path : em.signature_path; // 3.99.505: or the one the Director added (SQL 207)
-    const sig = sigPath ? await E.signaturePic(sigPath, `${em.first_name || ""} ${em.last_name || ""}`) : "";
-    return { em, card, photo, holderSig: sig, dirSig: E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || "", blood: app.data?.blood_group || em.blood_group || "", appNo: app.data?.application_no || "",
+    // 3.99.508: the ID card shows the signatures EXACTLY as uploaded (the holder's and the Director's), never the red one
+    const sig = sigPath ? (await E.uploadedSignature(sigPath)) || (await E.signaturePic(sigPath, `${em.first_name || ""} ${em.last_name || ""}`)) : "";
+    const dirRaw = card.issued_by || card.issued_by_name ? await E.directorSignatureRaw(card.issued_by, card.issued_by_name).catch(() => "") : "";
+    return { em, card, photo, holderSig: sig, dirSig: dirRaw || E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || "", blood: app.data?.blood_group || em.blood_group || "", appNo: app.data?.application_no || "",
       dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
   }
 
@@ -158,7 +160,9 @@
     const bucket = sb.storage.from("eoid-originals"), path = card.card_no + ".pdf";
     const { data: files, error: listError } = await bucket.list("", { search: path });
     if (listError) throw listError;
-    if (files.some(file => file.name === path)) return;
+    // 3.99.508: a card saved before (with the red signature) is made again ONCE by the Director, with the uploaded signatures
+    const redoKey = "eoCardSig508:" + card.card_no, saved = files.some(file => file.name === path);
+    if (saved) { let done = true; try { done = localStorage.getItem(redoKey) === "1"; } catch { /* no storage */ } if (done || !E.isAdmin()) return; }
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
@@ -177,8 +181,9 @@
       await E.documentCards(desk, card.issued_at);
       await Promise.all(Array.from(desk.querySelectorAll("img[src]"), image => image.decode()));
       const file = await E.renderPdf(desk);
-      const { error: uploadError } = await bucket.upload(path, file, { contentType: "application/pdf", upsert: false });
+      const { error: uploadError } = await bucket.upload(path, file, { contentType: "application/pdf", upsert: saved });
       if (uploadError && String(uploadError.statusCode) !== "409" && uploadError.error !== "Duplicate") throw uploadError;
+      try { localStorage.setItem(redoKey, "1"); } catch { /* no storage */ }
     } finally {
       desk.remove();
     }
