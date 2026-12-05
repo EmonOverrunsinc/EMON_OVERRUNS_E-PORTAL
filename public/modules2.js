@@ -235,7 +235,7 @@
       ${em.status === "terminated" ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login disabled</div>` : ""}
       ${em.status === "suspended" ? `<div class="banner warn">SUSPENDED · Login blocked until the employee is reactivated</div>` : ""}
       ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · Check the Details and Access &amp; Status. ${isAdmin() ? "Then press <b>Approve Employee</b> · the login opens and the ID card can be generated." : "EMON HASAN approves it."}</div>` : ""}
-      ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · Create Account with <b>${esc(em.email)}</b></div>` : ""}
+      ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · the login is made when the employee first signs in with the ID card</div>` : ""}
       <section class="cust-hero st-${esc(em.status)}">${photoBox(photo, (em.first_name[0] || "") + (em.last_name[0] || ""))}
         <div class="ch-main"><div class="ch-name"><h2>${esc(fullName(em))}</h2>${verifiedBadge(verified)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
           <div class="ch-sub">${E.titleHtml(em.role, em.position)} · ${esc(em.email)}${em.phone ? " · " + esc(em.phone) : ""}</div>

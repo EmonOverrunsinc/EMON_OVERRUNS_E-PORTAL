@@ -143,7 +143,8 @@
       // 3.99.124: the title of the Director who approved (issued) the card, for its back
       card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null
     ]);
-    const sig = prof.data?.signature_status === "approved" ? await E.signaturePic(prof.data.signature_path, `${em.first_name || ""} ${em.last_name || ""}`) : "";
+    const sigPath = prof.data?.signature_status === "approved" ? prof.data.signature_path : em.signature_path; // 3.99.505: or the one the Director added (SQL 207)
+    const sig = sigPath ? await E.signaturePic(sigPath, `${em.first_name || ""} ${em.last_name || ""}`) : "";
     return { em, card, photo, holderSig: sig, dirSig: E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || "", blood: app.data?.blood_group || em.blood_group || "", appNo: app.data?.application_no || "",
       dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
   }
@@ -238,14 +239,14 @@
     if (!el || !isAdmin()) return;
     let em = null, card = null, sig = null, pin = null;
     if (a.employee_id) {
-      const [e, c] = await Promise.all([sb.from("employees").select("id, photo_path, approval_status, approved_at, first_name, last_name, position, profile_id").eq("id", a.employee_id).maybeSingle(),
+      const [e, c] = await Promise.all([sb.from("employees").select("*").eq("id", a.employee_id).maybeSingle(),
         sb.from("employee_cards").select("*").eq("employee_id", a.employee_id).eq("status", "active").maybeSingle()]);
       em = e.data; card = c.data;
       if (em?.profile_id) sig = (await sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle()).data;
       pin = await pinStateOf(a.employee_id);
     }
     if (!el.isConnected) return;
-    const ready = !!(em && em.photo_path && sig?.signature_status === "approved");
+    const ready = !!(em && em.photo_path && (sig?.signature_status === "approved" || em.signature_path));
     el.innerHTML = `<section class="idj-box"><div class="idj-h"><h3>${ic("user")} Identification Card</h3>${em ? `<a class="btn small" href="#employee/${esc(em.id)}">Open ID Card</a>` : ""}</div>
       ${journeyHtml({ sub: { at: a.created_at }, appr: a.status === "approved" ? { at: a.approved_at } : null, ready, card, pin })}</section>`;
   }
@@ -344,7 +345,9 @@
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
     // what Generate New ID needs: a photo, an approved signature, the name and the position
-    const need = [[!!em.photo_path, "Photo"], [prof.data?.signature_status === "approved", "Approved signature"], [!!(em.first_name && em.last_name), "Name"], [!!em.position, "Position"]];
+    // 3.99.505: no login needed: the signature of the login, or the one the Director adds here (SQL 207)
+    const hasSig = prof.data?.signature_status === "approved" || !!em.signature_path;
+    const need = [[!!em.photo_path, "Photo"], [hasSig, "Signature"], [!!(em.first_name && em.last_name), "Name"], [!!em.position, "Position"]];
     const ready = need.every(([ok]) => ok);
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
@@ -367,7 +370,7 @@
       old: relBtns }[at] || "";
     const relText = !feePaid ? (fee?.cv_status === "unpaid" ? `Card fee PHP 150 · UNPAID · pay at the office` : "Card fee PHP 150 · choose how it is paid")
       : released ? "Scan or upload the signed paper · 1 to 3 pages" : "Fee PAID · release the card";
-    const nextText = riOpen ? `Reissue ${ri.ref_no} · ${ri.reason} · review it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the approved signature, then generate the ID card")
+    const nextText = riOpen ? `Reissue ${ri.ref_no} · ${ri.reason} · review it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
         received: relText, collected: "Scan the back of the card to activate it", old: relText }[at]
         || (at === "active" && !pin?.set ? (pin?.one_time ? "The employee types the one-time PIN and chooses a PIN" : "Give the employee a one-time PIN") : "");
@@ -384,6 +387,7 @@
             ["Card Fee", "", feePaid ? `PHP 150.00 · <span class="pill approved">PAID</span>` : fee?.cv_status === "unpaid" ? `<a href="#collection/${esc(fee.cv_id)}">PHP 150.00 · ${esc(fee.cv_no || "")}</a> <span class="pill pending">UNPAID</span>` : `PHP 150.00 · <span class="pill pending">NOT PAID</span>`]]) : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
+            ${!card && !hasSig && em.status !== "terminated" ? `<label class="btn primary" for="idcSig">${ic("upload")} Add Signature</label><input type="file" id="idcSig" accept="image/*" hidden>` : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
             ${card && !riOpen && em.status !== "terminated" ? act("riApply", "Reissue Application", "plus") : ""}
@@ -510,6 +514,12 @@
     if ($("#idcUnfreeze", el)) $("#idcUnfreeze", el).onclick = async () => { if (!(await E.confirmBox(`Unfreeze <b>${esc(fullName(em))}</b>? The employee can sign in again.`, { title: "Unfreeze Access", ok: "Unfreeze" }))) return; run("unfreeze_employee", { p_employee: em.id }, `${fullName(em)} is unfrozen.`); };
     if ($("#idcBlack", el)) $("#idcBlack", el).onclick = async () => { const n = await why("Blacklist Card", `Blacklist card <b>${esc(card.card_no)}</b>? It can never be used again.`, "Blacklist"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "blacklisted", p_note: n }, `Card ${card.card_no} blacklisted.`); };
     if ($("#idcCancel", el)) $("#idcCancel", el).onclick = async () => { const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops at once.`, "Cancel Card"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled.`); };
+    // 3.99.505: the employee's signature, added by the Director before any login (approved at once, SQL 207)
+    if ($("#idcSig", el)) E.pickSignature($("#idcSig", el), em.id, `Signature — ${fullName(em)}`, async (path) => {
+      const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
+      if (error) { fail(error, /set_employee_signature|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 207 first" : "Could not save the signature"); return false; }
+      em.signature_path = path; toast("Signature saved."); again(); return true;
+    });
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
       // 3.99.457: how long the card is valid is chosen here, before the card; after it is made the dates are locked (SQL 189)

@@ -6655,3 +6655,8 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .vault-box small { color: var(--muted, #6b778c); font-size: 12.5px; }
 .vault-box .vp-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
 .vault-box .vp-ic .ic { width: 20px; height: 20px; }
+
+/* 3.99.505: Sign In · passkey, ID card, or EOID */
+.lg-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; color: var(--muted, #6b778c); font-size: 12.5px; }
+.lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--line, #d9e1ef); }
+#lgScanId { margin-top: 8px; }
