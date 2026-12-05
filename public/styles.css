@@ -6713,3 +6713,8 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.515: the saved (final) ID card file in the print preview: the whole A4 page as it was saved */
 .page.bare:has(> .idc-saved) { padding: 0; }
 .idc-saved img { display: block; width: 210mm; height: 297mm; }
+/* 3.99.516: every word on the ID card in Arimo (bundled, the same widths as Arial) so the card PDF is the same on every phone */
+.idc-pair, .idc-pair * { font-family: Arimo, Arial, "Liberation Sans", Helvetica, sans-serif !important; }
+/* 3.99.516: the "Property of" line darker and bold (easy to read on the printed card) */
+.idc-note { color: #1d2740; font-weight: 700; }
+.idc-note b { font-weight: 800; }
