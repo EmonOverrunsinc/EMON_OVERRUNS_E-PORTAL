@@ -1248,6 +1248,7 @@
     const { data: d, error } = await sb.rpc("delivery_order", args);
     if (!here() || !$("#pdBody")) return;
     if (error) { $("#pdBody").innerHTML = `<div class="empty">${notSet(error) ? "The Complete Delivery page needs the database update <b>048_delivery_paper.sql</b>." : esc(error.message)}</div>`; return; }
+    if (!d) { $("#pdBody").innerHTML = `<div class="empty">This delivery link is not valid. Check the order no and the code on the paper.</div>`; return; } // 3.99.518
     const photos = d.delivery_photos || [];
     const urls = photos.length && d.status === "approved" ? await E.signedMap(photos).catch(() => new Map()) : new Map();
     if (!here() || !$("#pdBody")) return;
