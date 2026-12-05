@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.504"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.505"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.504"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.505"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -965,25 +965,26 @@
   }
 
   function renderLogin(mode = "signin", preset = "") {
-    if (mode === "signup") return renderSignup();
+    // 3.99.505: no Create Account: a login is made from the employee ID card
+    // 3.99.505: SIGN IN with the PASSKEY, the employee ID CARD, or the EOID and password (no username, no Create Account):
+    // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      <div class="seg" role="tablist"><button type="button" class="on" role="tab" aria-selected="true">Sign In</button><button type="button" role="tab" id="toSignup">Create Account</button></div>
-      <label class="fl" for="lgId">Email</label>
-      <div class="in-scan"><input type="text" id="lgId" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(preset)}" required>
-        <button type="button" class="in-scan-btn" id="lgScanId" title="Scan your employee ID card or your customer Public ID" aria-label="Sign in by scanning your ID card or Public ID">${ic("scan")}</button></div>
+      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Passkey</button><small class="pk-say">Face ID, fingerprint or phone PIN · no password</small>` : ""}
+      <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
+      <div class="lg-or"><span>or with your EOID</span></div>
+      <label class="fl" for="lgId">EOID</label>
+      <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EO-20260601" value="${esc(preset)}" required>
       ${pwField("lgPass", "Password", "current-password")}
-      <button class="btn primary big" type="submit">Sign In</button>
-      ${PK_OK() ? `<button type="button" class="btn big pk-btn" id="lgPasskey">${ic("key")} Sign In with Passkey</button><small class="pk-say">Face ID, fingerprint or phone PIN · no password</small>` : ""}
+      <button class="btn${PK_OK() ? "" : " primary"} big" type="submit">Sign In</button>
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot password?</button></div>
     </form>`);
     bindEyes();
     if (linkError) {
-      $("#lgForm .seg").insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
+      $("#lgForm .lg-or").insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
       linkError = "";
     }
     $(preset ? "#lgPass" : "#lgId").focus();
-    $("#toSignup").onclick = () => renderSignup();
     $("#toForgot").onclick = () => renderForgot($("#lgId").value.trim());
     if ($("#lgPasskey")) {
       const pkBtn = $("#lgPasskey"), pkIdle = pkBtn.innerHTML;
@@ -998,7 +999,7 @@
         if (!ok && pkBtn.isConnected) { pkBtn.innerHTML = pkIdle; if ($("#lgProblem")?.classList.contains("info") && /passkey window is open/.test($("#lgProblem").textContent)) $("#lgProblem").remove(); }
       };
       // 3.99.95: no passkey used (none on this device, the window closed): a short grey line, the password form stays
-      const pkNone = (w) => (w ? lgFail(w, true) : lgSay("info", "No passkey used. Sign in with your email and password."));
+      const pkNone = (w) => (w ? lgFail(w, true) : lgSay("info", "No passkey used. Sign in with your ID card, or your EOID and password."));
       pkBtn.onclick = () => {
         if (pkRun) return toast(window.EOApp?.windows ? "Enter your PIN in the Windows Security window." : "Use your face, fingerprint or PIN in the passkey window.");
         $("#lgProblem")?.remove(); pkWait(pkSignIn(false, pkNone));
@@ -1024,9 +1025,10 @@
       e.preventDefault();
       $("#lgProblem")?.remove();
       const form = e.target, id = $("#lgId").value.trim(), password = $("#lgPass").value;
-      if (!id) fieldErr("lgId", "Type your email or username.");
+      if (!id) fieldErr("lgId", "Type your EOID.");
       if (!password) fieldErr("lgPass", "Type your password.");
-      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your email or username and your password."); }
+      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your EOID and your password."); }
+      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EO-20260601."); $("#lgId").focus(); return lgFail("Type your EOID, like EO-20260601. It is on your ID card."); }
       setBusy(form, true, "Signing in");
       const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
@@ -1034,7 +1036,7 @@
       if (!id.includes("@")) {
         const { data, error } = await within(30000, sb.rpc("login_email", { p_login: id }), { error: late });
         if (error) { setBusy(form, false); console.error(error); return lgFail("The server did not answer. Check your internet, then press Sign In again.", `${error.message || ""}${error.status ? ` (HTTP ${error.status})` : ""}`); }
-        if (!data) { setBusy(form, false); fieldErr("lgId", "No account has this username."); $("#lgId").focus(); return lgFail(`No account uses the username “${id}”. Check it, or sign in with your email.`); }
+        if (!data) { setBusy(form, false); fieldErr("lgId", "No login has this EOID."); $("#lgId").focus(); return lgFail(`No login uses the EOID “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
         email = data;
       }
       const { error } = await within(30000, sb.auth.signInWithPassword({ email, password }), { error: late });
@@ -1053,7 +1055,7 @@
       }
       if (/invalid login|invalid credentials/i.test(m)) {
         $("#lgPass").value = ""; fieldErr("lgPass", "Wrong password."); $("#lgPass").focus();
-        return lgFail(id.includes("@") ? `Wrong password, or no account uses ${email}. Check Caps Lock, or press “Forgot password?”.` : `Wrong password for “${id}”. Check Caps Lock, or press “Forgot password?”.`);
+        return lgFail(id.includes("@") ? `Wrong password, or no account uses ${email}. Check Caps Lock, or press “Forgot password?”.` : `Wrong password for “${id.toUpperCase()}”. Check Caps Lock, or press “Forgot password?”.`);
       }
       const why = timedOut(error) ? "The server did not answer. Check your internet, then press Sign In again."
         : error.status === 429 || /rate limit|too many|security purposes/i.test(m) ? "Too many tries. Wait 5 minutes, then sign in again."
@@ -1084,7 +1086,7 @@
         ${pwField("clNew2", "Confirm Password", "new-password")}
         <button class="btn primary big" type="submit">Save Password and Sign In</button>
       </div>
-      <div class="login-links"><button type="button" class="linkbtn" id="clBack">Sign in with email and password</button></div>
+      <div class="login-links"><button type="button" class="linkbtn" id="clBack">Back to Sign In</button></div>
     </form>`);
     bindEyes();
     let st = null;
@@ -3700,7 +3702,7 @@
       if (key === "delivery" && V.delivery) return V.delivery(arg, extra); // 3.39: Complete Delivery by the order paper, no login
       if (key === "contact" && V.contact) return V.contact();
       if (key === "careers" && V.careers) return V.careers();
-      if (key === "signup") return renderLogin("signup");
+      if (key === "signup") return renderLogin("signin");
       return renderLogin();
     }
     if (recovering) { recovering = false; return renderSetPassword(true); }
