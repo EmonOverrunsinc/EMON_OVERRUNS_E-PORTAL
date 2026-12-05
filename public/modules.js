@@ -2382,7 +2382,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   function returnBox(m) {
     const ls = retLines(m), can = (E.canWrite("invoices") || E.canWrite("creditmemos")) && m.warehouse_status === "not_received" && m.status !== "rejected";
     return `<div class="linked-pays"><div class="lp-head"><b>Returned Items · ${esc(RET_KIND[m.return_kind] || "Return of Items")}</b>
-        ${m.warehouse_status ? `<span class="pill ${m.warehouse_status === "received" ? "active" : "pending"}">${WAREHOUSE[m.warehouse_status]}</span>` : `<span class="pill">NO GOODS RETURNED</span>`}</div>
+        ${m.warehouse_status ? `<span class="pill ${m.warehouse_status === "received" ? "active" : "pending"}">${esc(WAREHOUSE[m.warehouse_status] || String(m.warehouse_status).toUpperCase())}</span>` : `<span class="pill">NO GOODS RETURNED</span>`}</div>
       <div class="grid-wrap"><table class="grid"><thead><tr><th>#</th><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount</th></tr></thead><tbody>
         ${ls.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item || "")}</td><td>${esc(l.desc || "")}</td><td class="num">${num(l.boxes)}</td><td class="num">${num(l.pcs)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="3">TOTAL</td><td class="num">${ls.reduce((s, l) => s + num(l.boxes), 0)}</td><td class="num">${ls.reduce((s, l) => s + num(l.pcs), 0)}</td><td class="num">${peso(m.request_amount)}</td></tr></tfoot></table></div>

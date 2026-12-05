@@ -84,7 +84,8 @@
     N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611 }; // Arial Bold widths (per 1000)
   const textW = (t, fs) => [...t].reduce((s, ch) => s + (AW[ch] ?? (/[0-9]/.test(ch) ? 556 : 667)), 0) * fs / 1000;
   function photoFrame(k, words) {
-    const w = 26.8, h = 30.8, fs = 0.7, band = 0.95, inset = 1.75, minGap = 0.45;
+    // 3.99.518: drawn 10 times bigger inside (1 unit = 0.1 mm): a phone's own Print spreads the letters of very small words
+    const w = 268, h = 308, fs = 7, band = 7.55, inset = 17.5, minGap = 4.5; // band: the words in the middle between the gold line and the photo line
     const cycle = words.flatMap((x) => [String(x).toUpperCase(), "·"]);
     const tokens = (len) => {
       let best = [cycle[0]];
@@ -98,18 +99,21 @@
       return best;
     };
     // the words of one side: from (x0, y0) along (dx, dy), each word turned by ang
+    const printed = []; // 3.99.518: the same words for the phone's own Print (see .idc-pwords)
     const side = (x0, y0, dx, dy, len, ang) => {
       const t = tokens(len), ws = t.map((x) => textW(x, fs)), gap = t.length > 1 ? (len - ws.reduce((a, b) => a + b, 0)) / (t.length - 1) : 0;
       let at = t.length > 1 ? 0 : (len - ws[0]) / 2;
       return t.map((x, i) => {
         const c = at + ws[i] / 2, cx = x0 + dx * c, cy = y0 + dy * c; at += ws[i] + gap;
+        printed.push(`<span style="left:${n2(cx)}mm;top:${n2(cy)}mm;transform:translate(-50%,-50%)${ang ? ` rotate(${ang}deg)` : ""};color:${x === "·" ? "#c9a227" : "#1d4fb0"}">${esc(x)}</span>`);
         return `<text x="${n2(cx)}" y="${n2(cy + fs * 0.35)}" text-anchor="middle"${ang ? ` transform="rotate(${ang} ${n2(cx)} ${n2(cy)})"` : ""} data-ang="${ang}" data-cx="${n2(cx)}" data-cy="${n2(cy)}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="700" fill="${x === "·" ? "#c9a227" : "#1d4fb0"}">${esc(x)}</text>`;
       }).join("");
     };
     const lx = w - 2 * inset, ly = h - 2 * inset;
-    return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true" data-k="${k}">
-      <rect x=".12" y=".12" width="${w - .24}" height="${h - .24}" fill="#fff" stroke="#c9a227" stroke-width=".18"/>
-      ${side(inset, band, 1, 0, lx, 0)}${side(inset, h - band, 1, 0, lx, 0)}${side(w - band, inset, 0, 1, ly, 90)}${side(band, h - inset, 0, -1, ly, -90)}</svg>`;
+    return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true" data-k="${k}" text-rendering="geometricPrecision">
+      <rect x="1.2" y="1.2" width="${w - 2.4}" height="${h - 2.4}" fill="#fff" stroke="#c9a227" stroke-width="1.8"/>
+      ${side(inset, band, 1, 0, lx, 0)}${side(inset, h - band, 1, 0, lx, 0)}${side(w - band, inset, 0, 1, ly, 90)}${side(band, h - inset, 0, -1, ly, -90)}</svg>
+      <div class="idc-pwords" aria-hidden="true"><div>${printed.join("")}</div></div>`;
   }
 
   // ---------- the card ----------
