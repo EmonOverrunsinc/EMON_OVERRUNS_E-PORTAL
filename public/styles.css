@@ -6718,3 +6718,5 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.516: the "Property of" line darker and bold (easy to read on the printed card) */
 .idc-note { color: #1d2740; font-weight: 700; }
 .idc-note b { font-weight: 800; }
+/* 3.99.517: the photo and its frame with square corners (no corner cut) */
+.idc-photo, .idc-photo .idc-pic { border-radius: 0 !important; }

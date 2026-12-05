@@ -108,7 +108,7 @@
     };
     const lx = w - 2 * inset, ly = h - 2 * inset;
     return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true" data-k="${k}">
-      <rect x=".12" y=".12" width="${w - .24}" height="${h - .24}" rx="1.4" fill="#fff" stroke="#c9a227" stroke-width=".18"/>
+      <rect x=".12" y=".12" width="${w - .24}" height="${h - .24}" fill="#fff" stroke="#c9a227" stroke-width=".18"/>
       ${side(inset, band, 1, 0, lx, 0)}${side(inset, h - band, 1, 0, lx, 0)}${side(w - band, inset, 0, 1, ly, 90)}${side(band, h - inset, 0, -1, ly, -90)}</svg>`;
   }
 
