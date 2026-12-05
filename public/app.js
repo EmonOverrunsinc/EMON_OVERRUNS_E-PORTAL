@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.513"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.514"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.513"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.514"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2895,7 +2895,7 @@
     // 3.99.509: the photo frame words: each side centred at its own spot, at the font's own spacing (never squeezed)
     for (const text of page.querySelectorAll(".idc-pframe text")) {
       const value = text.textContent, m = text.getScreenCTM(); if (!value || !m) continue;
-      const cx = Number(text.getAttribute("x")), cy = Number(text.getAttribute("y")), ang = Number(text.dataset.ang || 0);
+      const cx = Number(text.dataset.cx ?? text.getAttribute("x")), cy = Number(text.dataset.cy ?? text.getAttribute("y")), ang = Number(text.dataset.ang || 0); // 3.99.514: the word's own centre
       const sx = m.a * cx + m.c * cy + m.e, sy = m.b * cx + m.d * cy + m.f; // the centre on the screen (a rotation keeps it)
       const scale = Math.hypot(m.a, m.b) || Math.hypot(m.c, m.d), sizeMm = Number(text.getAttribute("font-size")) * scale * mmPerPixel;
       pdf.setFont("helvetica", "bold"); pdf.setFontSize(sizeMm * 72 / 25.4); pdf.setTextColor(text.getAttribute("fill") || "#1d4fb0");
