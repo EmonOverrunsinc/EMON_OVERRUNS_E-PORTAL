@@ -248,15 +248,14 @@
       const tot = days.map((_, i) => ser.reduce((t, v) => t + v[i], 0));
       if (!tot.some(Boolean)) { el.innerHTML = `<h3>Stores Daily Flow</h3><div class="empty">No sales in the last ${span} days.</div>`; return; }
       const W = Math.max(300, Math.min(1000, Math.round(el.clientWidth - 32) || 640)), H = W < 500 ? 230 : 250, L = 52, R = 6, T = 10, B = 24, cw = (W - L - R) / span;
-      const hi = Math.max(...tot) * 1.08 || 1, Y = (v) => T + (H - T - B) * (1 - v / hi);
-      const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : String(Math.round(n)));
-      const grid = Array.from({ length: 6 }, (_, i) => hi * (5 - i) / 5).map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="nf-grid"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" class="nf-ax">${k(v)}</text>`).join("");
+      const sc = E.niceTicks(0, Math.max(...tot), W < 500 ? 4 : 5), hi = sc.top, Y = (v) => T + (H - T - B) * (1 - v / hi), k = E.kNum; // 3.99.506: round axis numbers
+      const grid = sc.ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="nf-grid"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" class="nf-ax">${k(v)}</text>`).join("");
       // 3.99.501: ONE bar a day = both stores together (the day total): each store a part of the bar, in its own colour
       const bars = days.map((_, i) => { let acc = 0; return ser.map((v, si) => { const x = v[i]; if (!x) return ""; const y1 = Y(acc + x), y2 = Y(acc); acc += x;
         return `<rect x="${(L + i * cw + cw * 0.18).toFixed(1)}" y="${y1.toFixed(1)}" width="${(cw * 0.64).toFixed(1)}" height="${Math.max(0.8, y2 - y1).toFixed(1)}" fill="${SHOP_COL[si % SHOP_COL.length]}"/>`; }).join(""); }).join("");
       const line = `<polyline points="${tot.map((v, i) => `${(L + i * cw + cw / 2).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" class="nf-line sf-line"/>`; // the day totals joined (the tops of the bars)
       const step = Math.max(1, Math.round(span / (W < 500 ? 4 : 6))), mmdd = (t) => `${t.slice(5, 7)}/${t.slice(8, 10)}`;
-      const xl = days.map((t, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step / 2) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(t)}</text>` : "").join("");
+      const xl = days.map((t, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step * 0.8) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(t)}</text>` : "").join("");
       const hits = days.map((_, i) => `<rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
       el.innerHTML = `<div class="nf-head"><h3>Stores Daily Flow</h3><span class="muted">last ${span} days</span></div>
         <div class="nf-key">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(ser[si].reduce((a, b) => a + b, 0))}</b></span>`).join("")}</div>
@@ -1111,13 +1110,13 @@
     const vals = days.map((k) => by.get(k) || 0), on = vals.filter((v) => v > 0);
     if (!on.length) return "";
     const total = on.reduce((a, b) => a + b, 0), avg = total / on.length, max = Math.max(...vals, avg) || 1;
-    const W = 600, H = 120, top = 8, bw = W / 30, y0 = (v) => top + (H - top) * (1 - v / max);
+    const W = 860, H = 120, top = 8, bw = W / 30, y0 = (v) => top + (H - top) * (1 - v / max); // 3.99.506: the paper's shape: no stretched numbers
     const bars = vals.map((v, i) => v > 0 ? `<rect x="${(i * bw + bw * 0.18).toFixed(1)}" y="${y0(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${(H - y0(v)).toFixed(1)}" rx="1.5" fill="${v >= avg ? "#1b7a3d" : "#c0262d"}"/>` : "").join("");
     const pts = vals.map((v, i) => `${(i * bw + bw / 2).toFixed(1)},${y0(v).toFixed(1)}`).join(" ");
     const lab = days.map((k, i) => `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${H + 13}" text-anchor="middle">${+k.slice(8)}</text>`).join("");
     const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(Math.round(n)));
     return `<div class="soa-sec s30"><h4>Last 30 Days <span>${esc(shopDate(days[0]))} – ${esc(shopDate(e))} · Total PHP ${peso(total)} · Average PHP ${peso(avg)} · ${on.length} sales days</span></h4>
-      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" preserveAspectRatio="none" role="img" aria-label="Sales of the last 30 days">
+      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" role="img" aria-label="Sales of the last 30 days">
         <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${bars}
         <line x1="0" x2="${W}" y1="${y0(avg).toFixed(1)}" y2="${y0(avg).toFixed(1)}" stroke="#1d4fb0" stroke-width="1.4" stroke-dasharray="6 4"/>
         <polyline points="${pts}" fill="none" stroke="#10203f" stroke-width="1.6" stroke-linejoin="round"/>

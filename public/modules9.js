@@ -349,6 +349,9 @@
     const hasSig = prof.data?.signature_status === "approved" || !!em.signature_path;
     const need = [[!!em.photo_path, "Photo"], [hasSig, "Signature"], [!!(em.first_name && em.last_name), "Name"], [!!em.position, "Position"]];
     const ready = need.every(([ok]) => ok);
+    // 3.99.506: Upload Photo and Upload Signature right here (no login needed)
+    const upBtn = { Photo: (ok) => `<label class="btn small${ok ? "" : " primary"}" for="idcPhoto">${ic("camera")} ${ok ? "Change" : "Upload Photo"}</label><input type="file" id="idcPhoto" accept="image/*" hidden>`,
+      Signature: (ok) => `<label class="btn small${ok ? "" : " primary"}" for="idcSig">${ic("upload")} ${ok ? "Change" : "Upload Signature"}</label><input type="file" id="idcSig" accept="image/*" hidden>` };
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
     // 3.99.464: RELEASE: the PHP 150 fee is paid first (salary now, or an UNPAID voucher for cash / GCash); then Release prints
@@ -385,9 +388,8 @@
             ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],
             ["Valid Until", mdy(card.valid_until)],
             ["Card Fee", "", feePaid ? `PHP 150.00 · <span class="pill approved">PAID</span>` : fee?.cv_status === "unpaid" ? `<a href="#collection/${esc(fee.cv_id)}">PHP 150.00 · ${esc(fee.cv_no || "")}</a> <span class="pill pending">UNPAID</span>` : `PHP 150.00 · <span class="pill pending">NOT PAID</span>`]]) : ""}
-          ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} ${l}</li>`).join("")}</ul>` : ""}
+          ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
-            ${!card && !hasSig && em.status !== "terminated" ? `<label class="btn primary" for="idcSig">${ic("upload")} Add Signature</label><input type="file" id="idcSig" accept="image/*" hidden>` : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
             ${card && !riOpen && em.status !== "terminated" ? act("riApply", "Reissue Application", "plus") : ""}
@@ -518,8 +520,18 @@
     if ($("#idcSig", el)) E.pickSignature($("#idcSig", el), em.id, `Signature — ${fullName(em)}`, async (path) => {
       const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
       if (error) { fail(error, /set_employee_signature|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 207 first" : "Could not save the signature"); return false; }
-      em.signature_path = path; toast("Signature saved."); again(); return true;
+      em.signature_path = path; toast("Signature saved."); reload ? reload() : again(); return true;
     });
+    if ($("#idcPhoto", el)) $("#idcPhoto", el).onchange = async (e) => {
+      const raw = e.target.files[0]; e.target.value = ""; if (!raw) return;
+      toast("Uploading the photo…");
+      const f = await E.slimFile(raw, "photo"), path = `employee/${em.id}/Photo_${Date.now()}.${E.extOf(f)}`;
+      const up = await sb.storage.from("records").upload(path, f, { contentType: f.type });
+      if (up.error) return fail(up.error, "The photo could not be uploaded");
+      const { error } = await sb.rpc("set_employee_photo", { p_id: em.id, p_path: path });
+      if (error) return fail(error, "Could not save the photo");
+      em.photo_path = path; toast("Photo saved."); reload ? reload() : again();
+    };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
       // 3.99.457: how long the card is valid is chosen here, before the card; after it is made the dates are locked (SQL 189)

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.505"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.506"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.505"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.506"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2835,6 +2835,15 @@
     });
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
+  // 3.99.506: round axis numbers for the charts: from lo to hi in about n steps of 1, 2, 2.5 or 5 × 10^k
+  function niceTicks(lo, hi, n = 5) {
+    if (hi === lo) hi = lo + 1;
+    const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= raw);
+    const bot = Math.floor(lo / step) * step, top = Math.ceil(hi / step) * step, ticks = [];
+    for (let v = top; v >= bot - step / 2; v -= step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
+    return { ticks, top, bot };
+  }
+  const kNum = (n) => { const a = Math.abs(n), sg = n < 0 ? "−" : ""; return (a >= 1e6 ? `${sg}${+(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `${sg}${+(a / 1e3).toFixed(1)}K` : `${sg}${Math.round(a)}`); };
   function candles(vals, { labels = [], title = "", sub = "", empty = [], tips = [] } = {}) { // 3.99.448: the month total in the head; a tap on a day shows that day (tips: each store's part)
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
     const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
@@ -3837,7 +3846,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, vaultBox, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();
