@@ -159,9 +159,10 @@
     const bucket = sb.storage.from("eoid-originals"), path = card.card_no + ".pdf";
     const { data: files, error: listError } = await bucket.list("", { search: path });
     if (listError) throw listError;
-    // 3.99.508: a card saved before (with the red signature) is made again ONCE by the Director, with the uploaded signatures
-    const redoKey = "eoCardSig508:" + card.card_no, saved = files.some(file => file.name === path);
-    if (saved) { let done = true; try { done = localStorage.getItem(redoKey) === "1"; } catch { /* no storage */ } if (done || !E.isAdmin()) return; }
+    // 3.99.511: the ID card PDF is made ONCE when the card is generated and is never changed or redrawn. New data or a fix:
+    // apply for a reissue (a new card). Only a card file saved before 3.99.511 (the old frame words) is made again one last time.
+    const old = files.find(file => file.name === path), saved = !!old;
+    if (saved && (!E.isAdmin() || String(old.updated_at || old.created_at || "") >= "2026-12-05T12:40:00Z")) return;
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
@@ -174,7 +175,7 @@
     desk.className = "pv-desk";
     desk.style.cssText = "position:fixed;top:0;left:-320mm;width:210mm;pointer-events:none";
     desk.setAttribute("aria-hidden", "true");
-    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, qr })}<div class="pg-trx">TRX ID ${esc(card.id.toUpperCase())}</div></div>`;
+    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, qr })}</div>`; // 3.99.511: no TRX ID on the ID card
     document.body.appendChild(desk);
     try {
       await E.documentCards(desk, card.issued_at);
@@ -182,7 +183,6 @@
       const file = await E.renderPdf(desk);
       const { error: uploadError } = await bucket.upload(path, file, { contentType: "application/pdf", upsert: saved });
       if (uploadError && String(uploadError.statusCode) !== "409" && uploadError.error !== "Duplicate") throw uploadError;
-      try { localStorage.setItem(redoKey, "1"); } catch { /* no storage */ }
     } finally {
       desk.remove();
     }
@@ -396,14 +396,11 @@
           <div class="btnrow">
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn${card ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
-            ${card && !riOpen && em.status !== "terminated" ? act("riApply", "Reissue Application", "plus") : ""}
+            ${card && !riOpen && em.status !== "terminated" ? act("riApply", "Reissue", "plus") : ""}
+            ${card && em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Card</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Card</button>`) : ""}
+            ${card ? `<button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button>` : ""}
           </div>
-          <details class="idf-more"><summary>More</summary><div class="btnrow">
-            ${card && at === "active" && pin?.set ? act("idfOtp", "New One-Time PIN", "key") : ""}
-            ${card ? `<button type="button" class="btn danger" id="idcBlock">${ic("x")} Block Card</button>
-              <button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button><button type="button" class="btn danger" id="idcCancel">${ic("x")} Cancel Card</button>` : ""}
-            ${em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Access</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Access</button>`) : ""}
-          </div></details>
+          ${card && at === "active" && pin?.set ? `<details class="idf-more"><summary>More</summary><div class="btnrow">${act("idfOtp", "New One-Time PIN", "key")}</div></details>` : ""}
         </div></div>
       ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
         { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
@@ -496,9 +493,14 @@
       const { data: res, error } = await sb.rpc("card_print_code", { p_card: card.id, p_code: auth.code, p_pin: auth.pin });
       if (error) return fail(error, "Could not print the ID card");
       if (!res?.ok) return toast(res?.why || "Not authorized.", true);
-      const code = res.code;
-      const seal = E.sealCode ? await E.sealCode("idcard", card.card_no) : ""; // 3.99.123: the card's unique seal no
-      E.openPreview(`${fullName(em).toUpperCase()} ${card.card_no}`, [sheet({ ...d, seal, qr: E.qrDataUrl(code) })], { bare: true, trx: card.id }); // 3.99.275: the file is named NAME EOID
+      // 3.99.511: the card's own PDF, saved once when it was generated: printed exactly as it is (never drawn again)
+      await saveApprovedCard(em.id);
+      const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
+      if (!file) return toast("The ID card PDF is not ready yet. Reopen this page and try again.", true);
+      const name = `${fullName(em).toUpperCase()} ${card.card_no}.pdf`; // 3.99.275: the file is named NAME EOID
+      const url = URL.createObjectURL(new File([file], name, { type: "application/pdf" }));
+      E.modal(`ID Card ${card.card_no}`, `<p>The ID card PDF made when the card was generated. It never changes: for new data, apply for a reissue (a new card).</p>
+        <div class="btnrow"><a class="btn primary" href="${url}" download="${esc(name)}">${ic("download")} Download PDF</a><a class="btn" href="${url}" target="_blank" rel="noopener">${ic("print")} Open / Print</a></div>`);
       again();
     };
     if ($("#idcBlock", el)) $("#idcBlock", el).onclick = async () => {
