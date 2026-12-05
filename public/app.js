@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.515"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.516"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.515"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.516"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2922,9 +2922,19 @@
       // Cap the pixel count for mobile canvas limits while preserving fine print.
       const scale = Math.min(4, Math.sqrt(15000000 / (pg.offsetWidth * pg.offsetHeight)));
       const card = pg.querySelector(".idc-pair.print");
+      // 3.99.516: the ID card's words are drawn with the bundled Arimo font (the same on every phone and computer), loaded
+      // first, and letter by letter at the places the page gave them, so the words never run together (no lost spaces)
+      const arimo = (doc) => Promise.all(["400 10px Arimo", "700 10px Arimo"].map((f) => doc.fonts?.load(f).catch(() => {})));
+      if (card) await arimo(document);
       const canvas = await h2c(pg, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false,
-        onclone: card ? (_, clone) => {
+        onclone: card ? async (doc, clone) => {
           for (const text of clone.querySelectorAll(".idc-pframe, .idc-foot .idc-micro")) text.style.visibility = "hidden";
+          await arimo(doc);
+          const view = doc.defaultView;
+          for (const el of clone.querySelectorAll(".idc-pair *")) {
+            const ls = view.getComputedStyle(el).letterSpacing;
+            if (ls === "normal" || ls === "0px") el.style.letterSpacing = "0.01px";
+          }
         } : undefined });
       const cw = canvas.width, perSheet = Math.round((cw * h) / w);
       // where each sheet ends: a white line a little above the sheet's end (not through a row of writing)
