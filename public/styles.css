@@ -6648,3 +6648,10 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .mr.pt .mr-cols, .mr.pt .mr-pl { grid-template-columns: 1fr !important; gap: 5mm !important; }
 .mr.pt .mr-plg .mr-chart { max-height: 72mm !important; } .mr.pt .mr-chart { max-height: 88mm !important; }
 .mr.pt .mr-side .mr-sum { width: 100%; } .mr.pt .mr-side .mr-sign { max-width: 110mm; margin-left: auto; }
+
+/* 3.99.504: private details behind the PIN */
+.vault-box { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--line, #cfd8ea); border-radius: 12px; background: rgba(29, 79, 176, .04); }
+.vault-box > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.vault-box small { color: var(--muted, #6b778c); font-size: 12.5px; }
+.vault-box .vp-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
+.vault-box .vp-ic .ic { width: 20px; height: 20px; }
