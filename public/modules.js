@@ -2492,13 +2492,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const exTable = ex.filter((k) => !["COMPANY", "SUPPLIER"].includes(k)); // company is in the summary
     const title = kind === "serial" ? key : kind === "match" ? `Boxes ${key}` : `Batch ${key}`; // 3.99.102: the PDF of a box is named by its serial no
     // the details of the search (screen and print): only those the sheet has
-    const facts = [[kind === "batch" ? "Batch No" : "Serial No", key, "hl"], ["Product", words((r) => r.product)], ["Brand", words((r) => (r.brand && r.brand !== "-" ? r.brand : ""))], ["Company", company],
+    const facts = [[kind === "batch" ? "Batch No" : "Serial No", key, "hl"], ["Product", words((r) => r.product)], ["Brand", words((r) => (r.brand && r.brand !== "-" ? r.brand : ""))], ["Style No", words((r) => (r.style && r.style !== "-" ? r.style : ""))], ["CTN No", words((r) => r.ctn)], ["Company", company],
       ["Shipping Date", span((r) => r.ship_date)], ["Released Date", span((r) => r.release_date)], ["Arrival Date", span((r) => r.arrival_date)], ["Date Sold", span((r) => (r.st === "sold" ? r.soldOn : ""))]]
       .filter(([, v], i) => i === 0 || v);
     const counts = [["Boxes", qtyText(rows.length)], ["Pcs", qtyText(pcs)], ["Sold Boxes", qtyText(soldRows.length), "ok"],
       ["In Stock", qtyText(of("stock").length), "bad"], ...(avgPrice ? [["Avg Price", peso(avgPrice)]] : []), ["Total Cost", `PHP ${peso(totalCost)}`, "cost"], ["On Order", qtyText(of("order").length)], ...(arr ? [["Shipped", qtyText(of("shipped").length)]] : [])];
     const cols = [{ label: "#", num: true, get: (r) => String(rows.indexOf(r) + 1) }, { label: "Serial No", key: "serial", html: (r) => `<b class="mono nw">${esc(r.serial_no)}</b>` },
-      { label: "Product", wrap: true, get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN", phone: false, get: (r) => r.ctn || "" },
+      { label: "Product", wrap: true, get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN No", get: (r) => r.ctn || "" }, { label: "Style No", get: (r) => (r.style && r.style !== "-" ? r.style : "") }, // 3.99.506
       { label: "Pcs", key: "pcs", num: true, get: (r) => qtyText(r.qty) }, { label: "Price", key: "price", num: true, get: (r) => (r.price ? peso(r.price) : "") },
       { label: "Amount", key: "amount", num: true, get: (r) => (r.amount ? peso(r.amount) : "") },
       { label: "Status", html: (r) => stPill(r.st) },
@@ -2529,7 +2529,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       let lastDone = -1; steps.forEach(([, v], i) => { if (v.length) lastDone = i; });
       if (lastDone < 0 && r.st === "stock") lastDone = 2; // in stock: it has arrived
       const track = `<div class="bxtrack">${steps.map(([k, v], i) => `<div class="bt${i <= lastDone ? " done" : ""}${i === lastDone ? " now bt-" + k.split(" ")[0].toLowerCase() : ""}"><i></i><b>${esc(k.toUpperCase())}</b><small>${v.length ? v.map((x) => `<span class="${/^[A-Z]{3} \d{2} \d{4}$/.test(x) ? "dt" : "nw"}">${esc(x)}</span>`).join("<br>") : i <= lastDone ? "—" : ""}</small></div>`).join("")}</div>`;
-      const det = [["Product", pr], ["Brand", br], ["Batch No", r.batch], ["CTN", r.ctn], ["Style", r.style && r.style !== "-" ? r.style : ""], ["Pcs", qtyText(r.qty)],
+      const det = [["Product", pr], ["Brand", br], ["Batch No", r.batch], ["CTN No", r.ctn], ["Style No", r.style && r.style !== "-" ? r.style : ""], ["Pcs", qtyText(r.qty)],
         ["Company", coName(r)], ["Cost per Box", peso(boxCost)],
         // 3.99.118: a sold box: what is left after the cost of the box; a box not sold: when it arrived
         ["Net Sales", sold1 && r.amount ? peso(r.amount - boxCost) : ""], ["Arrived Date", sold1 ? "" : day(r.arrival_date) || "—"],
@@ -2600,10 +2600,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const soldBox = few ? E.box("Sold Boxes", `<table class="ptl"><thead>${soldHead}</thead><tbody>${soldRows.map(soldRow).join("")}${soldTot}</tbody></table>`) : "";
       const room = few ? soldRows.length + 4 : 0;
       let pages = E.pagedDoc({ head, contHead: cont, top: sumHtml + E.box("Details", `<div class="pgrid2">${det.map(([k, v, c]) => E.cell(k, v, c || "")).join("")}</div>`),
-        boxTitle: "Boxes", thead: `<tr><th class="num">#</th><th>Serial No</th><th>Product</th><th>CTN</th><th class="num">Pcs</th><th>Status</th></tr>`,
-        rows, rowHtml: (r, i) => `<tr${r.st === "sold" ? ' class="bxrow-sold"' : ""}><td class="num">${i + 1}</td><td class="nw">${esc(r.serial_no)}</td><td>${esc([r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · "))}</td><td>${esc(r.ctn || "")}</td>
+        boxTitle: "Boxes", thead: `<tr><th class="num">#</th><th>Serial No</th><th>Product</th><th>CTN No</th><th>Style No</th><th class="num">Pcs</th><th>Status</th></tr>`,
+        rows, rowHtml: (r, i) => `<tr${r.st === "sold" ? ' class="bxrow-sold"' : ""}><td class="num">${i + 1}</td><td class="nw">${esc(r.serial_no)}</td><td>${esc([r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · "))}</td><td class="nw">${esc(r.ctn || "")}</td><td class="nw">${esc(r.style && r.style !== "-" ? r.style : "")}</td>
           <td class="num">${qtyText(r.qty)}</td><td class="bxp-${r.st} nw">${LBL[r.st]}</td></tr>`,
-        totalRow: `<tr class="ptl-tot"><td colspan="4">TOTAL · ${qtyText(rows.length)} BOX${rows.length === 1 ? "" : "ES"}</td><td class="num">${qtyText(pcs)}</td><td></td></tr>`,
+        totalRow: `<tr class="ptl-tot"><td colspan="5">TOTAL · ${qtyText(rows.length)} BOX${rows.length === 1 ? "" : "ES"}</td><td class="num">${qtyText(pcs)}</td><td></td></tr>`,
         bottom: soldBox, caps: { single: 22 - room, first: 26, next: 34, last: 32 - room } });
       if (soldRows.length > 8) pages = pages.concat(E.pagedDoc({ head, contHead: head,
         top: "", boxTitle: "Sold Boxes", thead: soldHead, rows: soldRows, rowHtml: soldRow, totalRow: soldTot, bottom: "", caps: { single: 34, first: 34, next: 36, last: 36 } }));

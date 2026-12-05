@@ -263,24 +263,25 @@
     const ins = days.map((k) => inM.get(k) || 0), outs = days.map((k) => outM.get(k) || 0), net = days.map((_, i) => ins[i] - outs[i]);
     const run = []; net.reduce((t, v, i) => (run[i] = t + v), 0);
     if (!ins.some(Boolean) && !outs.some(Boolean)) { el.innerHTML = `<h3>Net Flow</h3><div class="empty">No money in or out in the last ${span} days.</div>`; return; }
-    const W = Math.max(300, Math.min(1000, Math.round(el.clientWidth - 32) || 640)), H = W < 500 ? 230 : 250, L = 52, R = 6, T = 10, B = 24, cw = (W - L - R) / span; // drawn at the real width: labels stay readable
-    const hi = Math.max(0, ...net), lo = Math.min(0, ...net), pad = (hi - lo || 1) * 0.08, top = hi + pad, bot = lo - pad;
+    // 3.99.506: round axis numbers; the running total (grey line) has its own numbers on the right, so it reads right
+    const W = Math.max(300, Math.min(1000, Math.round(el.clientWidth - 32) || 640)), H = W < 500 ? 230 : 250, L = 48, R = 46, T = 10, B = 24, cw = (W - L - R) / span; // drawn at the real width: labels stay readable
+    const k = E.kNum, sc = E.niceTicks(Math.min(0, ...net), Math.max(0, ...net), W < 500 ? 4 : 5), top = sc.top, bot = sc.bot;
     const Y = (v) => T + (H - T - B) * (top - v) / (top - bot);
-    const rHi = Math.max(...run), rLo = Math.min(...run), RY = (v) => T + 6 + (H - T - B - 12) * (rHi === rLo ? 0.5 : (rHi - v) / (rHi - rLo));
-    const k = (n) => { const a = Math.abs(n), sg = n < 0 ? "-" : ""; return a >= 1e6 ? `${sg}${(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `${sg}${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}K` : `${sg}${Math.round(a)}`; };
-    const ticks = Array.from({ length: 6 }, (_, i) => top - (top - bot) * i / 5);
-    const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="nf-grid"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" class="nf-ax">${k(v)}</text>`).join("");
+    const rs = E.niceTicks(Math.min(0, ...run), Math.max(0, ...run), sc.ticks.length - 1), RY = (v) => T + (H - T - B) * (rs.top - v) / (rs.top - rs.bot);
+    const grid = sc.ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="nf-grid"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" class="nf-ax">${k(v)}</text>`).join("")
+      + rs.ticks.map((v) => `<text x="${W - R + 6}" y="${(RY(v) + 3.5).toFixed(1)}" class="nf-ax nf-axr">${k(v)}</text>`).join("");
     const bars = net.map((v, i) => { if (!v) return `<line x1="${(L + i * cw + cw * 0.2).toFixed(1)}" x2="${(L + i * cw + cw * 0.8).toFixed(1)}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="nf-flat"/>`;
       const y1 = Y(Math.max(0, v)), y2 = Y(Math.min(0, v)); return `<rect x="${(L + i * cw + cw * 0.2).toFixed(1)}" y="${y1.toFixed(1)}" width="${(cw * 0.6).toFixed(1)}" height="${Math.max(1, y2 - y1).toFixed(1)}" class="${v > 0 ? "nf-in" : "nf-out"}" data-i="${i}"/>`; }).join("");
     const line = `<polyline points="${run.map((v, i) => `${(L + i * cw + cw / 2).toFixed(1)},${RY(v).toFixed(1)}`).join(" ")}" class="nf-line"/>`;
     const step = Math.max(1, Math.round(span / (W < 500 ? 4 : 6))), mmdd = (s) => `${s.slice(5, 7)}/${s.slice(8, 10)}`;
-    const xl = days.map((s, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step / 2) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(s)}</text>` : "").join("");
+    const xl = days.map((s, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step * 0.8) ? `<text x="${i === span - 1 ? W - R : (L + i * cw + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(s)}</text>` : "").join("");
     const hits = days.map((_, i) => `<rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
     const total = net.reduce((a, b) => a + b, 0);
     el.innerHTML = `<div class="nf-head"><h3>Net Flow</h3><span class="muted">${esc(opts.place || "")} · last ${span} days</span></div>
       <div class="nf-sum"><div><small>Date</small><b id="nfDate"></b></div><div><small id="nfWord"></small><b id="nfVal"></b></div><div class="r"><small>Total Net · ${span} days</small><b class="${total < 0 ? "neg" : "pos"}">PHP ${peso(total)}</b></div></div>
       <svg class="nf-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Net flow of the last ${span} days">${grid}<line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="nf-zero"/>${bars}${line}${xl}${hits}<rect class="nf-sel" x="0" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" hidden/></svg>
       <div class="nf-sub" id="nfSub"></div>
+      <div class="nf-key nf-legend"><span><i class="in"></i>Money in</span><span><i class="out"></i>Money out</span><span><i class="ln"></i>Running total (right numbers)</span></div>
       <div class="seg nf-seg">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n} Days</button>`).join("")}</div>`;
     const show = (i) => {
       const v = net[i];

@@ -125,8 +125,9 @@
     const mLabel = (k) => E.monthText ? E.monthText(k) : k;
     let month = "";
     $("#coBody").innerHTML = `
-      <div class="co-top-search"><input type="search" id="coFind" class="co-find" placeholder="Search every order: order no, customer, account no, batch no" aria-label="Search orders" autocomplete="off">
-        <button type="button" class="btn" id="coScan">${ic("scan")} Scan</button><a class="btn" href="#soldboxes">${ic("box")} Sold Boxes</a></div>
+      <div class="co-top-search"><label class="co-q">${ic("search")}<input type="search" id="coFind" class="co-find" placeholder="Order no, customer, batch no, style no, product, pcs" aria-label="Search orders" autocomplete="off"></label>
+        <button type="button" class="btn icon-only" id="coScan" aria-label="Scan" title="Scan">${ic("scan")}</button><a class="btn" href="#soldboxes">${ic("box")} Sold Boxes</a></div>
+      <div class="co-found" id="coFound" hidden></div>
       <div class="tiles co-tiles">
         <div class="tile ${count(["pending"]) ? "warn" : ""}"><span class="tile-ic">${ic("clock")}</span><div class="k">To Approve</div><div class="v">${count(["pending"])}</div></div>
         <div class="tile"><span class="tile-ic">${ic("box")}</span><div class="k">To Deliver</div><div class="v">${count(["approved"])}</div></div>
@@ -134,16 +135,43 @@
       </div>
       <div class="co-months" id="coMonths"><button type="button" data-m="" class="on">All Orders <small>${rows.length}</small></button>${months.map((k) => `<button type="button" data-m="${k}">${esc(mLabel(k))} <small>${rows.filter((o) => String(o.order_date).startsWith(k)).length}</small></button>`).join("")}</div>
       <div id="coGrid"></div>`;
-    const hay = rows.map((o) => [o.order_no, custName(o), o.customers?.account_no, o.reference, STATUS[o.status]?.[1], TRACK[lastTrack(o)?.step] || ""].join(" ").toLowerCase());
+    // 3.99.506: the search finds the order no, customer, account no, batch no, style no, product and pcs (a dash or space does
+    // not matter: QQ-13 = QQ13). Words of a line (batch, style, product, pcs) must be on the SAME line; the boxes and pcs shown
+    // are those of the lines found (a search by order no or customer counts the whole order).
+    const ordTxt = rows.map((o) => [o.order_no, custName(o), o.customers?.account_no, o.reference, STATUS[o.status]?.[1], TRACK[lastTrack(o)?.step] || ""].map(keyOf).join(" "));
+    const lineTxt = (l) => [l.lot, l.code, l.product, l.items].map(keyOf).join(" ");
+    const lineHit = (l, kw) => (/^\d+$/.test(kw) && String(num(l.qty)) === kw) || lineTxt(l).includes(kw);
+    const find = (o, i, kws) => {
+      const lines = Array.isArray(o.lines) ? o.lines : [];
+      const lw = kws.filter((kw) => lines.some((l) => lineHit(l, kw)));
+      if (kws.some((kw) => !lw.includes(kw) && !ordTxt[i].includes(kw))) return null;
+      let hit = lw.length ? lines.filter((l) => lw.every((kw) => lineHit(l, kw))) : lines;
+      if (!hit.length) { if (lw.every((kw) => ordTxt[i].includes(kw))) hit = lines; else return null; } // batch and style of different lines: no match
+      const whole = hit === lines;
+      return { o, whole, lines: hit, boxes: whole ? num(o.total_boxes) : hit.reduce((s, l) => s + num(l.boxes), 0), pcs: whole ? num(o.total_pcs) : hit.reduce((s, l) => s + num(l.qty), 0) };
+    };
+    const uniq = (list, f) => { const v = [...new Set(list.map(f).filter(Boolean).map((x) => String(x).toUpperCase()))]; return v.length > 2 ? `${v.slice(0, 2).join(", ")} +${v.length - 2}` : v.join(", "); };
     const cols = [{ label: "Order No", get: (o) => o.order_no }, { label: "Date", get: (o) => mdy(o.order_date) }, { label: "Customer", html: (o) => `<b>${esc(custName(o))}</b><br><small class="mono">${esc(o.customers?.account_no || "")}</small>` },
       { label: "Batch No", get: (o) => o.reference || "" }, { label: "Boxes", num: true, get: (o) => qtyText(o.total_boxes) }, { label: "Pcs", num: true, get: (o) => qtyText(o.total_pcs) }, { label: "Amount", num: true, get: (o) => peso(o.total_amount) },
       { label: "Status", html: stPill }];
+    const fcols = [{ label: "Order No", get: (f) => f.o.order_no }, { label: "Date", get: (f) => mdy(f.o.order_date) }, { label: "Customer", html: (f) => `<b>${esc(custName(f.o))}</b><br><small class="mono">${esc(f.o.customers?.account_no || "")}</small>` },
+      { label: "Batch No", get: (f) => uniq(f.lines, (l) => l.lot) || f.o.reference || "" }, { label: "Style No", get: (f) => uniq(f.lines, (l) => l.code) }, { label: "Product", wrap: true, get: (f) => uniq(f.lines, (l) => l.product) },
+      { label: "Boxes", num: true, get: (f) => qtyText(f.boxes) }, { label: "Pcs", num: true, html: (f) => `<b>${qtyText(f.pcs)}</b>` }, { label: "Amount", num: true, get: (f) => peso(f.o.total_amount) }, { label: "Status", html: (f) => stPill(f.o) }];
     const paint = () => {
-      const w = $("#coFind").value.trim().toLowerCase();
-      // a search looks in every month; a month shows its orders
-      const shown = rows.filter((o, i) => (w ? hay[i].includes(w) : !month || String(o.order_date).startsWith(month)));
-      $("#coGrid").innerHTML = (w ? `<p class="muted">${shown.length} order(s) match “${esc(w)}” (every month)</p>` : month ? `<h3 class="sec">${esc(mLabel(month))} · ${shown.length} order(s)</h3>` : "")
-        + E.grid({ cols, rows: shown, onRow: true, empty: w ? "No order matches that." : "No orders here." });
+      const w = $("#coFind").value.trim(), kws = [...new Set(w.split(/\s+/).map(keyOf).filter(Boolean))];
+      const fb = $("#coFound");
+      if (kws.length) { // a search looks in every month
+        const found = rows.map((o, i) => find(o, i, kws)).filter(Boolean);
+        const bx = found.reduce((s, f) => s + f.boxes, 0), pc = found.reduce((s, f) => s + f.pcs, 0);
+        fb.hidden = false;
+        fb.innerHTML = `<div><small>Orders</small><b>${qtyText(found.length)}</b></div><div><small>Boxes</small><b>${qtyText(bx)}</b></div><div class="pc"><small>Pcs</small><b>${qtyText(pc)}</b></div><p>Found “${esc(w)}” in every month</p>`;
+        $("#coGrid").innerHTML = E.grid({ cols: fcols, rows: found, onRow: true, empty: "No order matches that." });
+        E.bindGrid($("#coGrid"), found, (f) => (location.hash = "custorder/" + f.o.id));
+        return;
+      }
+      fb.hidden = true;
+      const shown = rows.filter((o) => !month || String(o.order_date).startsWith(month));
+      $("#coGrid").innerHTML = (month ? `<h3 class="sec">${esc(mLabel(month))} · ${shown.length} order(s)</h3>` : "") + E.grid({ cols, rows: shown, onRow: true, empty: "No orders here." });
       E.bindGrid($("#coGrid"), shown, (o) => (location.hash = "custorder/" + o.id));
     };
     $$("#coMonths button").forEach((b) => (b.onclick = () => { month = b.dataset.m; $("#coFind").value = ""; $$("#coMonths button").forEach((x) => x.classList.toggle("on", x === b)); paint(); }));

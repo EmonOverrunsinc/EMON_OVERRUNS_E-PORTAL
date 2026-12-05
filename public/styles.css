@@ -6660,3 +6660,33 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .lg-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; color: var(--muted, #6b778c); font-size: 12.5px; }
 .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--line, #d9e1ef); }
 #lgScanId { margin-top: 8px; }
+
+/* 3.99.506: ID card · what is needed, each with its Upload button */
+.idf-need li { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.idf-need li > span { flex: 1; min-width: 0; }
+.idf-need li .btn.small { flex: none; }
+
+/* 3.99.506: Customer Orders · the search */
+.co-top-search { gap: 8px; flex-wrap: nowrap; padding: 10px 0; }
+.co-q { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border: 1.5px solid #c9d6ee; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(16, 32, 63, .06); }
+.co-q:focus-within { border-color: #1d4fb0; box-shadow: 0 0 0 3px rgba(29, 79, 176, .15); }
+.co-q .ic { flex: none; width: 18px; height: 18px; color: #1d4fb0; }
+.co-q .co-find { flex: 1; min-width: 0; max-width: none; height: 100%; margin: 0; padding: 0; border: 0 !important; background: none; box-shadow: none !important; outline: none; font-size: 15px; }
+.co-top-search > .btn { flex: none; height: 46px; }
+.co-found { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 10px; }
+.co-found > div { padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid #dce3f0; border-top: 3px solid #1d4fb0; }
+.co-found > div.pc { border-top-color: #f2b705; }
+.co-found small { display: block; color: #6b778c; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.co-found b { font-size: 20px; color: #10203f; font-variant-numeric: tabular-nums; }
+.co-found p { grid-column: 1 / -1; margin: 0; color: #6b778c; font-size: 12.5px; }
+@media (max-width: 560px) { .co-top-search > a.btn { padding-inline: 12px; } .co-top-search > a.btn { font-size: 0; gap: 0; } .co-top-search > a.btn .ic { margin: 0; } }
+
+/* 3.99.506: charts · the right numbers of the running total, the key; bar numbers stay readable over the average line */
+.nf-svg .nf-axr { fill: #8a94a8; }
+.nf-legend { margin-top: 6px; }
+.nf-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.nf-legend i.in { background: #1e8e4e; } .nf-legend i.out { background: #d23b3b; }
+.nf-legend i.ln { height: 0; width: 14px; border-radius: 0; border-top: 2px solid #6b778c; vertical-align: 3px; }
+.cdl-c span strong { text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; z-index: 2; }
+.cdl-avg { z-index: 1; }
+.page .s30-svg { height: auto; }
