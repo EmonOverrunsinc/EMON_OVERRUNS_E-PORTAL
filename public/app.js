@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.508"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.509"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.508"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.509"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2892,15 +2892,18 @@
       pdf.setLineWidth(.18);
       pdf.roundedRect(x + .12, y + .12, width - .24, height - .24, 1.4, 1.4, "S");
     }
-    for (const text of page.querySelectorAll(".idc-pframe textPath")) {
-      const path = page.querySelector(text.getAttribute("href"));
-      const matrix = path.getScreenCTM();
-      const start = path.getPointAtLength(0).matrixTransform(matrix);
-      const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(matrix);
-      const dx = end.x - start.x, dy = end.y - start.y;
-      line(text.textContent, start.x, start.y, Math.hypot(dx, dy),
-        Number(text.parentElement.getAttribute("font-size")) * Math.hypot(matrix.a, matrix.b),
-        -Math.atan2(dy, dx) * 180 / Math.PI, text.parentElement.getAttribute("fill"));
+    // 3.99.509: the photo frame words: each side centred at its own spot, at the font's own spacing (never squeezed)
+    for (const text of page.querySelectorAll(".idc-pframe text")) {
+      const value = text.textContent, m = text.getScreenCTM(); if (!value || !m) continue;
+      const cx = Number(text.getAttribute("x")), cy = Number(text.getAttribute("y")), ang = Number(text.dataset.ang || 0);
+      const sx = m.a * cx + m.c * cy + m.e, sy = m.b * cx + m.d * cy + m.f; // the centre on the screen (a rotation keeps it)
+      const scale = Math.hypot(m.a, m.b) || Math.hypot(m.c, m.d), sizeMm = Number(text.getAttribute("font-size")) * scale * mmPerPixel;
+      pdf.setFont("helvetica", "bold"); pdf.setFontSize(sizeMm * 72 / 25.4); pdf.setTextColor(text.getAttribute("fill") || "#1d4fb0");
+      const tw = pdf.getTextWidth(value), r = ang * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r);
+      const X = left + (sx - bounds.left) * mmPerPixel, Y = top + (sy - bounds.top) * mmPerPixel, off = sizeMm * 0.35;
+      const bx = X - dx * tw / 2 - dy * off, by = Y - dy * tw / 2 + dx * off; // the start of the baseline
+      if (by < 0 || by >= sheetHeight) continue;
+      pdf.text(value, bx, by, { angle: -ang });
     }
     for (const text of page.querySelectorAll(".idc-foot .idc-micro")) {
       const rect = text.getBoundingClientRect();
