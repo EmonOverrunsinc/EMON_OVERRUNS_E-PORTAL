@@ -611,7 +611,7 @@
     if (!el?.isConnected || el.querySelector(".pin-box")) return;
     if (isAdmin()) { // 3.99.507: ONE PIN: the Settings PIN also authorizes (SQL 208)
       el.insertAdjacentHTML("beforeend", `<section class="pin-box"><span class="pin-ic">${ic("lock")}</span><div class="pin-m"><b>Your PIN</b>
-        <small>One 6-digit PIN for Settings, private details and Director Authorization.</small></div><div class="pin-act"><a class="btn" href="#settings">${ic("key")} Change PIN</a></div></section>`);
+        <small>One 6-digit PIN for Settings, private details and Authorization.</small></div><div class="pin-act"><a class="btn" href="#settings">${ic("key")} Change PIN</a></div></section>`);
       return;
     }
     const [{ data: set }, { data: st }] = await Promise.all([sb.rpc("my_pin_set").then((r) => r, () => ({ data: null })), Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }))]);
@@ -710,9 +710,10 @@
     const me = isAdmin();
     return new Promise((resolve) => {
       let code = "", done = false;
-      const m = E.modal("Director Authorization", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
-        <p>${esc(what)}.<br>${me ? "Enter your <b>6-digit PIN</b> (the same PIN as Settings)." : "Scan the Director's ID card and type the Director's <b>6-digit PIN</b>."}</p>
-        ${me ? "" : `<div class="btnrow"><button type="button" class="btn" id="daScan">${ic("camera")} Scan Director's ID Card</button><span id="daCard" class="muted">No card scanned</span></div>`}
+      // 3.99.512: the word is AUTHORIZATION only; after the card scan the card holder's name shows
+      const m = E.modal("Authorization", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
+        <p>${esc(what)}.<br>${me ? "Enter your <b>6-digit PIN</b> (the same PIN as Settings)." : "Scan the ID card and type its <b>6-digit PIN</b>."}</p>
+        ${me ? "" : `<div class="btnrow"><button type="button" class="btn" id="daScan">${ic("camera")} Scan ID Card</button><span id="daCard" class="muted">No card scanned</span></div>`}
         <input id="daPin" class="vp-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="PIN" aria-label="6-digit PIN">
         <div id="daMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="daOk">${ic("check")} Authorize</button>`, { onClose: () => { if (!done) resolve(null); }, cls: "vp-modal" });
@@ -720,11 +721,17 @@
       const say = (t) => ($("#daMsg", m.el).textContent = t);
       setTimeout(() => $("#daPin", m.el)?.focus(), 60);
       $("[data-x]", m.el).onclick = () => end(null);
-      if ($("#daScan", m.el)) $("#daScan", m.el).onclick = () => E.scanDialog((t) => { code = String(t || "").trim(); $("#daCard", m.el).textContent = /^EMONID\|EOID-/i.test(code) ? `Card ${code.split("|")[1]}` : "Not an ID card QR"; $("#daPin", m.el).focus(); },
-        { title: "Scan the Director's ID Card", hint: "Hold the back of the Director's ID card (the QR code) in front of the camera.", photo: false });
+      if ($("#daScan", m.el)) $("#daScan", m.el).onclick = () => E.scanDialog(async (t) => {
+        code = String(t || "").trim(); const out = $("#daCard", m.el);
+        if (!/^EMONID\|EOID-/i.test(code)) { out.textContent = "Not an ID card QR"; code = ""; return; }
+        out.textContent = `Card ${code.split("|")[1]} · checking…`;
+        const { data: cd } = await sb.rpc("check_employee_card", { p_code: code }).then((r) => r, () => ({ data: null }));
+        out.innerHTML = cd?.found ? `<b>${esc(String(cd.name || "").toUpperCase())}</b> · ${esc(cd.card_no || code.split("|")[1])}${cd.state && cd.state !== "VALID" ? ` · <b class="bad">${esc(cd.state)}</b>` : ""}` : `Card ${esc(code.split("|")[1])}`;
+        $("#daPin", m.el).focus();
+      }, { title: "Scan ID Card", hint: "Hold the back of the ID card (the QR code) in front of the camera.", photo: false });
       const go = async () => {
         const pin = $("#daPin", m.el).value.trim();
-        if (!me && !code) return say("Scan the Director's ID card first.");
+        if (!me && !code) return say("Scan the ID card first.");
         if (!/^[0-9]{6}$/.test(pin)) return say("Type the 6-digit PIN.");
         $("#daOk", m.el).disabled = true; say("Checking…");
         const { data, error } = await sb.rpc("director_authorize", { p_code: me ? "" : code, p_pin: pin });
@@ -732,7 +739,10 @@
         if (error) { say(""); return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 208 first" : "Could not check the authorization"); }
         if (!data?.ok) { say(data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
         if (me) E.vaultOpened?.(); // the same PIN: Settings stays open for 10 minutes too
-        toast(`Authorized by ${data.name}.`); end({ code: me ? "" : code, pin });
+        // 3.99.512: AUTHORIZED with the person's name, then the window closes
+        $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span></div>`;
+        $("#daOk", m.el).hidden = true; done = true;
+        setTimeout(() => { m.close(); resolve({ code: me ? "" : code, pin }); }, 1400);
       };
       $("#daOk", m.el).onclick = go;
       m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
