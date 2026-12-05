@@ -6698,3 +6698,6 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .page .pgrid2 > .g-l { grid-column: auto !important; border-right: 1px solid var(--doc-line, #ccc) !important; }
 .page .pgrid2 > .g-r { grid-column: auto !important; border-right: 0 !important; }
 .page .pgrid2 > .g-w { grid-column: 1 / -1 !important; border-right: 0 !important; }
+/* 3.99.511: the ID card front and back with a gap between them (cut each side along its dashed line) */
+.idc-pair.print { width: 116mm; gap: 8mm; }
+.idc-pair.print .idc-fold { left: 54mm; width: 8mm; border-left: .25mm dashed #8a96ad; border-right: .25mm dashed #8a96ad; }
