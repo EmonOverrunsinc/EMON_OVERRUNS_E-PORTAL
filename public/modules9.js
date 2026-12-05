@@ -77,15 +77,39 @@
     run(x0, y0, x1, y0, 0, 1); run(x1, y0, x1, y1, -1, 0); run(x1, y1, x0, y1, 0, -1); run(x0, y1, x0, y0, 1, 0);
     return `<path d="M${pts.join("L")}Z" fill="none" stroke="${color}" stroke-width=".12"/><path d="M${pts.join("L")}Z" fill="none" stroke="#1f4fa3" stroke-width=".05" transform="translate(.35 .35)" opacity=".7"/>`;
   }
+  // 3.99.514: the photo frame: each side FILLED from corner to corner with whole words (EMON OVERRUNS · the EOID card no),
+  // spaced evenly (the letters never squeezed), no dots in the corners. Every word is centred on its own spot (no
+  // dominant-baseline: the same on every phone), so the words never touch the gold line or the photo.
+  const AW = { " ": 278, "·": 333, "-": 333, ".": 278, A: 722, B: 722, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 556, K: 722, L: 611, M: 833,
+    N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611 }; // Arial Bold widths (per 1000)
+  const textW = (t, fs) => [...t].reduce((s, ch) => s + (AW[ch] ?? (/[0-9]/.test(ch) ? 556 : 667)), 0) * fs / 1000;
   function photoFrame(k, words) {
-    // 3.99.509: each side: whole words at their NORMAL spacing (never squeezed), in the MIDDLE of the side
-    const w = 26.8, h = 30.8, p = 0.55, fs = 0.8, unit = words.join(" · "), cw = fs * 0.62; // cw: the width of one letter (bold capitals)
-    const fit = (len) => { let t = unit; while ((t + " · " + unit).length * cw <= len) t += " · " + unit; return t; };
-    const side = (cx, cy, ang, len) => `<text x="${n2(cx)}" y="${n2(cy)}" text-anchor="middle" dominant-baseline="central"${ang ? ` transform="rotate(${ang} ${n2(cx)} ${n2(cy)})"` : ""} data-ang="${ang}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="700" fill="#1d4fb0">${esc(fit(len))}</text>`;
-    const lx = w - 2 * p - 2.4, ly = h - 2 * p - 2.4;
+    const w = 26.8, h = 30.8, fs = 0.7, band = 0.95, inset = 1.75, minGap = 0.45;
+    const cycle = words.flatMap((x) => [String(x).toUpperCase(), "·"]);
+    const tokens = (len) => {
+      let best = [cycle[0]];
+      for (let n = 1; n < 40; n++) {
+        const t = Array.from({ length: n }, (_, i) => cycle[i % cycle.length]);
+        if (t[t.length - 1] === "·") continue;
+        const sum = t.reduce((s, x) => s + textW(x, fs), 0);
+        if (sum + (t.length - 1) * minGap > len) break;
+        best = t;
+      }
+      return best;
+    };
+    // the words of one side: from (x0, y0) along (dx, dy), each word turned by ang
+    const side = (x0, y0, dx, dy, len, ang) => {
+      const t = tokens(len), ws = t.map((x) => textW(x, fs)), gap = t.length > 1 ? (len - ws.reduce((a, b) => a + b, 0)) / (t.length - 1) : 0;
+      let at = t.length > 1 ? 0 : (len - ws[0]) / 2;
+      return t.map((x, i) => {
+        const c = at + ws[i] / 2, cx = x0 + dx * c, cy = y0 + dy * c; at += ws[i] + gap;
+        return `<text x="${n2(cx)}" y="${n2(cy + fs * 0.35)}" text-anchor="middle"${ang ? ` transform="rotate(${ang} ${n2(cx)} ${n2(cy)})"` : ""} data-ang="${ang}" data-cx="${n2(cx)}" data-cy="${n2(cy)}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="700" fill="${x === "·" ? "#c9a227" : "#1d4fb0"}">${esc(x)}</text>`;
+      }).join("");
+    };
+    const lx = w - 2 * inset, ly = h - 2 * inset;
     return `<svg class="idc-pframe" viewBox="0 0 ${w} ${h}" aria-hidden="true" data-k="${k}">
       <rect x=".12" y=".12" width="${w - .24}" height="${h - .24}" rx="1.4" fill="#fff" stroke="#c9a227" stroke-width=".18"/>
-      ${side(w / 2, p + .4, 0, lx)}${side(w / 2, h - p - .4, 0, lx)}${side(w - p - .4, h / 2, 90, ly)}${side(p + .4, h / 2, -90, ly)}</svg>`;
+      ${side(inset, band, 1, 0, lx, 0)}${side(inset, h - band, 1, 0, lx, 0)}${side(w - band, inset, 0, 1, ly, 90)}${side(band, h - inset, 0, -1, ly, -90)}</svg>`;
   }
 
   // ---------- the card ----------
@@ -97,7 +121,7 @@
     return `<div class="idc-face idc-front">${bg(k, true)}
       <div class="idc-top">${band(k)}${E.logoHtml("idc-logo")}<div class="idc-co"><b>${esc(C.company.name)}</b><small>EMPLOYEE IDENTIFICATION CARD</small></div></div>
       <div class="idc-gold"></div>
-      ${photoFrame(k, [C.company.name, d.em.employee_no])}
+      ${photoFrame(k, [C.company.name, d.card?.card_no || d.em.employee_no])}
       <div class="idc-photo">${d.photo ? `<img class="idc-pic" src="${esc(d.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
       ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.em.employee_no} `.repeat(14))}</span></div>` : ""}
       <div class="idc-name" style="font-size:${nameSize(name)}mm">${esc(name)}</div>
@@ -160,9 +184,9 @@
     const { data: files, error: listError } = await bucket.list("", { search: path });
     if (listError) throw listError;
     // 3.99.511: the ID card PDF is made ONCE when the card is generated and is never changed or redrawn. New data or a fix:
-    // apply for a reissue (a new card). Only a card file saved before 3.99.511 (the old frame words) is made again one last time.
+    // apply for a reissue (a new card). Only a card file saved before 3.99.514 (the old frame words) is made again one last time.
     const old = files.find(file => file.name === path), saved = !!old;
-    if (saved && (!E.isAdmin() || String(old.updated_at || old.created_at || "") >= "2026-12-05T12:40:00Z")) return;
+    if (saved && (!E.isAdmin() || String(old.updated_at || old.created_at || "") >= "2026-12-05T13:00:00Z")) return;
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
