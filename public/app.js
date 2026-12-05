@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.506"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.507"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.506"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.507"; // the same in index.html (?v=) and in version.json
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3646,9 +3646,9 @@
     return new Promise((resolve) => {
       let ok = false;
       const pin = (id, ph) => `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" id="${id}" class="vp-in" placeholder="${ph}" aria-label="${ph}">`;
-      const m = modal(first ? "Create Settings PIN" : "Settings PIN", `<div class="vp">
+      const m = modal(first ? "Create Your PIN" : "Enter Your PIN", `<div class="vp">
           <span class="vp-ic">${ic("lock")}</span>
-          <p>${first ? "Choose a <b>6-digit PIN</b>. It opens Settings and the sensitive tools." : "Enter your <b>6-digit PIN</b>."}</p>
+          <p>${first ? "Choose a <b>6-digit PIN</b>. One PIN for Settings, private details and Director Authorization." : "Enter your <b>6-digit PIN</b>."}</p>
           ${pin("vpA", first ? "New PIN" : "PIN")}${first ? pin("vpB", "Same PIN again") : ""}
           <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" id="vpNo">Cancel</button><button type="button" class="btn primary" id="vpGo">${ic("check")} ${first ? "Create PIN" : "Open"}</button>`,
@@ -3688,6 +3688,7 @@
     return `<div class="vault-box"><template>${html}</template><span class="vp-ic">${ic("lock")}</span><div><b>${esc(title)}</b><small>Locked · enter your PIN to see</small></div>
       <button type="button" class="btn small primary" data-vault>${ic("key")} Show</button></div>`;
   }
+  const vaultOpened = () => { vaultUntil = Date.now() + 10 * 60 * 1000; }; // 3.99.507: the same PIN given for a Director Authorization
   document.addEventListener("click", async (e) => {
     if (!e.target.closest?.(".vault-box [data-vault]") || !(await vaultGate())) return;
     $$(".vault-box").forEach((x) => x.replaceWith(x.querySelector("template").content.cloneNode(true)));
@@ -3846,7 +3847,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();

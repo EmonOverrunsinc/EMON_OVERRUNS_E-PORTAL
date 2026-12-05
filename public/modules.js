@@ -2950,7 +2950,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
         ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}
-        <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Settings PIN</b>${ic("next")}</button></div></div>
+        <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change PIN</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -2965,7 +2965,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // 3.99.494: change the Settings PIN (the old PIN is needed; SQL 204)
     $("#vpChange").onclick = () => {
       const pin = (id, ph) => `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" id="${id}" class="vp-in" placeholder="${ph}" aria-label="${ph}">`;
-      const m = E.modal("Change Settings PIN", `<div class="vp">${pin("vcOld", "Old PIN")}${pin("vcA", "New PIN")}${pin("vcB", "New PIN again")}<div id="vcMsg" class="vp-msg" role="status"></div></div>`,
+      const m = E.modal("Change PIN", `<div class="vp">${pin("vcOld", "Old PIN")}${pin("vcA", "New PIN")}${pin("vcB", "New PIN again")}<div id="vcMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" id="vcNo">Cancel</button><button type="button" class="btn primary" id="vcGo">${ic("check")} Change PIN</button>`, { cls: "vp-modal" });
       const v = (id) => $("#" + id, m.el).value.trim(), say = (t) => { $("#vcMsg", m.el).textContent = t; };
       $("#vcNo", m.el).onclick = () => m.close();
