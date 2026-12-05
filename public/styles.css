@@ -6733,3 +6733,11 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
    the words in the position box in the middle of the box */
 .idc-name { top: 49.4mm; } .idc-pos { top: 54.6mm; }
 .idc-pos span { line-height: 1; padding: .7mm 2.6mm; }
+/* 3.99.519: a phone: a page title that is only words (e.g. PA-2026-0123 · a long name) wraps like a sentence, inside the screen */
+@media (max-width: 700px) {
+  #main .window > .wtitle:not(:has(> :not(.nw))) { display: block; white-space: normal; overflow-wrap: anywhere; }
+}
+/* 3.99.519: a details table uses two columns only when its own box is wide (a narrow side box: one column, never a letter per line) */
+#main div:has(> table.kv-table) { container-type: inline-size; }
+@media (min-width: 1100px) { #main .kv-table tbody { grid-template-columns: 1fr; } }
+@container (min-width: 640px) { #main .kv-table tbody { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
