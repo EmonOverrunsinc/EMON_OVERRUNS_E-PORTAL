@@ -1034,17 +1034,22 @@
       const [q, old, em] = await Promise.all([sb.from("card_reissue_requests").select("*").eq("new_card_id", c.id).limit(1),
         sb.from("employee_cards").select("id", { count: "exact", head: true }).eq("employee_id", c.employee_id).lt("issued_at", c.issued_at),
         sb.from("employees").select("*").eq("id", c.employee_id).maybeSingle()]);
-      const r = q.data?.[0], e = em.data || {};
-      // the application no: the renewal / reissue application, else the employee's job application (a new card)
-      const [ja, prof] = await Promise.all([!c.application_no && !r && e.job_application_id ? sb.from("job_applications").select("application_no").eq("id", e.job_application_id).maybeSingle().then((x) => x.data, () => null) : null,
-        e.profile_id ? sb.from("profiles").select("signature_path, signature_status").eq("id", e.profile_id).maybeSingle().then((x) => x.data, () => null) : null,
-        E.loadSignatures?.().catch(() => {})]);
-      out.app_no = c.application_no || r?.ref_no || ja?.application_no || ""; // 3.99.526: e.g. 2026EMP12001 (SQL 212)
+      const r = q.data?.[0];
+      let e = em.data || {};
+      // 3.99.537: THE EMPLOYEE'S NEW DATA from the EOID application: a card made from a job application before the
+      // employee's record was complete takes the photo, the signature and the employee from that application
+      const ja = c.application_no || e.job_application_id ? await (c.application_no ? sb.from("job_applications").select("*").eq("application_no", c.application_no) : sb.from("job_applications").select("*").eq("id", e.job_application_id)).maybeSingle().then((x) => x.data, () => null) : null;
+      if (!e.id && ja?.employee_id) e = await sb.from("employees").select("*").eq("id", ja.employee_id).maybeSingle().then((x) => x.data || {}, () => ({}));
+      const profId = e.profile_id || ja?.profile_id;
+      const [prof] = await Promise.all([profId ? sb.from("profiles").select("signature_path, signature_status").eq("id", profId).maybeSingle().then((x) => x.data, () => null) : null, E.loadSignatures?.().catch(() => {})]);
       out.kind = r ? (r.kind === "renewal" || /RENEW|EXPIR/i.test(r.reason || "") ? "RENEWAL" : "REISSUE") : old.count > 0 ? "RENEWAL" : "NEW";
-      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.kind === "renewal" ? "" : r?.reason || "", valid_until: c.valid_until, issued_at: c.issued_at, name: fullName(e), employee_no: e.employee_no, position: e.position });
-      // 3.99.526: the employee's signature (in its box under the photo)
+      // the card's end date; a card not made yet: how long it will be valid (6 or 12 months from the day it is made)
+      const months = e.card_valid_months === 12 ? 12 : 6;
+      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.kind === "renewal" ? "" : r?.reason || "", valid_until: c.valid_until ? mdy(c.valid_until) : `${months} MONTHS FROM ISSUE`, issued_at: c.issued_at,
+        name: fullName(e) || ja?.full_name || "", employee_no: e.employee_no || "" });
       const sigPath = prof?.signature_status === "approved" ? prof.signature_path : e.signature_path;
-      const [photo, sig] = await Promise.all([e.photo_path ? E.signedMap([e.photo_path]).then((x) => x.get(e.photo_path) || "", () => "") : "", sigPath ? E.uploadedSignature?.(sigPath).catch(() => "") : ""]);
+      const photoPath = e.photo_path || ja?.photo_path || "";
+      const [photo, sig] = await Promise.all([photoPath ? E.signedMap([photoPath]).then((x) => x.get(photoPath) || "", () => "") : "", sigPath ? E.uploadedSignature?.(sigPath).catch(() => "") : ""]);
       Object.assign(out, { photo, sig: sig || "" });
     } catch (_) {}
     return out;
@@ -1052,9 +1057,9 @@
   // the EOID APPLICATION box on the receipt (fills the A5 copy): the photo with the employee's signature under it and the
   // applicant's card details
   const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b) => `<span>${esc(a)}</span><b>${esc(b || "—")}</b>`;
-    // 3.99.526: APPLICANT · EMPLOYEE NO on the first line, then POSITION · EOID CARD NO, APPLICATION · VALID UNTIL
-    const two = [["Applicant", k.name || v.received_from], ["Employee No", k.employee_no], ["Position", String(k.position || "").toUpperCase()], ["EOID Card No", k.card_no],
-      ["Application", `${k.kind || "NEW"} EOID CARD`], ["Valid Until", k.valid_until ? mdy(k.valid_until) : ""], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
+    // 3.99.537: APPLICANT · EMPLOYEE NO, EOID CARD NO · APPLICATION, VALID UNTIL (no position, no application no)
+    const two = [["Applicant", k.name || v.received_from], ["Employee No", k.employee_no], ["EOID Card No", k.card_no], ["Application", `${k.kind || "NEW"} EOID CARD`],
+      ["Valid Until", k.valid_until], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
     if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
     return `<div class="cvr-eoid"><div class="cvr-eoid-me"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
         <div class="cvr-eoid-sig">${k.sig ? `<img src="${esc(k.sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div>
@@ -1064,10 +1069,10 @@
     const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "EXPIRED", `WAS DUE ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
     const purpose = cvPurpose(v), payer = payerOf(v);
     // 3.99.525: the ID card fee: the particulars name the card and the APPLICATION NO (not the EOID twice)
-    const what = isCardFee(v) ? ["EMPLOYEE ID CARD FEE", v._card?.card_no || String(v.note).split(" · ")[1], v._card?.app_no ? "APPLICATION NO " + v._card.app_no : ""].filter(Boolean).join(" · ") : String(v.note || "").trim() || purpose;
+    const what = isCardFee(v) ? ["EMPLOYEE ID CARD FEE", v._card?.card_no || String(v.note).split(" · ")[1]].filter(Boolean).join(" · ") : String(v.note || "").trim() || purpose;
     const dates = unpaid(v) ? [["Issue Date", mdy(v.issued_on || v.cv_date)], ["Pay Before", mdy(v.pay_by)]]
       : v.issued_on && v.issued_on !== v.cv_date ? [["Issue Date", mdy(v.issued_on)], ["Payment Date", mdy(v.cv_date)]] : [["Payment Date", mdy(v.cv_date)]];
-    const fields = [["Voucher No", v.cv_no], ["Reference No", v.reference_no], ...dates, isCardFee(v) ? ["Application No", v._card?.app_no || "—", "purpose"] : ["Purpose", purpose, "purpose"], ...(payer ? [payer] : []),
+    const fields = [["Voucher No", v.cv_no], ["Reference No", v.reference_no], ...dates, ...(isCardFee(v) ? [] : [["Purpose", purpose, "purpose"]]), ...(payer ? [payer] : []),
       ["Status", !unpaid(v) ? `PAID BY ${methodLabel(v.method).toUpperCase()}` : overdue(v) ? "EXPIRED · NOT PAID ON TIME" : "UNPAID · TO COLLECT", "st-" + st[0], true],
       ["Received From", v.received_from, "", true]];
     const sign = unpaid(v) ? ["ISSUED BY", v.created_by_name] : ["RECEIVED BY", v.received_by || v.paid_by_name || v.created_by_name];
@@ -1098,7 +1103,7 @@
   // 3.99.523: the ID card fee receipt is the applicant's: APPLICANT COPY and OFFICE COPY (every other voucher: CUSTOMER COPY)
   const cvCopies = (v) => (isCardFee(v) ? ["APPLICANT COPY", "OFFICE COPY"] : ["CUSTOMER COPY", "OFFICE COPY"]);
   // the ID card fee receipt: A4 with each copy an exact A5 half (APPLICANT COPY · OFFICE COPY), the cut line between them
-  const cvTwo = (v, key) => `<div class="cv2${isCardFee(v) ? " eo2" : ""}">${cvCopies(v).map((c) => `<div class="cv2-half"><span class="cv2-tag">${c}</span>${cvPage(v, key)}</div>`).join(`<div class="cv2-cut"><span>✂ CUT HERE</span></div>`)}</div>`;
+  const cvTwo = (v, key) => `<div class="cv2${isCardFee(v) ? " eo2" : ""}">${cvCopies(v).map((c) => `<div class="cv2-half"><span class="cv2-tag">${c}</span>${cvPage(v, key)}</div>`).join(isCardFee(v) ? `<div class="cv2-cut"></div>` : `<div class="cv2-cut"><span>✂ CUT HERE</span></div>`)}</div>`; // 3.99.537: the EOID receipt: no CUT HERE
   // 3.95: the Verification page: a collection voucher's few details and PAID / UNPAID / EXPIRED (for anyone; no name)
   async function cvVerify(code) {
     const { data, error } = await sb.rpc("cv_verify", { p_code: code });
