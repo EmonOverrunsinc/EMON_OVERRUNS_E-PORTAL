@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const E = window.EO, V = (window.EO_VIEWS = window.EO_VIEWS || {});
-  const { sb, S, C, esc, $, $$, isAdmin, toast, fail, ic, busy } = E;
+  const { sb, S, C, esc, mdy, $, $$, isAdmin, toast, fail, ic, busy } = E;
 
   // 3 agreements: PORTAL TERMS OF USE (every login), EMPLOYEE AGREEMENT (employees and staff, besides the portal terms) and
   // CUSTOMER AGREEMENT (customers, by Public ID + Private PIN). Each has its own version and record.
@@ -159,28 +159,58 @@
   });
   const locText = (l) => (!l ? "—" : l.status === "allowed" ? `${l.lat}, ${l.lng} (within ${l.accuracy_m} m) · maps.google.com/?q=${l.lat},${l.lng}` : String(l.status || "—").toUpperCase());
   // ---------- the print: the terms, and the acceptance when there is one ----------
-  function pages(acc, t = "portal") {
+  // 3.99.523: THE PROOF THAT THE PERSON AGREED (pr = proofOf(acc)): the record of the server, the check that this printed text
+  // is the very text agreed (SHA-256), the person's signature and stamp with the date, and a QR anyone can scan to see
+  // the acceptance on the server (SQL 210). The text alone (no person) is printed as a SPECIMEN, never as an acceptance.
+  function pages(acc, t = "portal", pr = null) {
     if (acc) t = typeOf(acc.terms_version);
-    const head = E.printHead(TYPES[t], `<div class="mono">${esc(acc?.ref_no || "VERSION " + VER(t))}</div>`);
+    const head = E.printHead(TYPES[t], acc ? `<div class="mono">${esc(acc.ref_no || "")}</div>` : `<div class="mono">${esc("VERSION " + VER(t))}</div><b class="lg-spec">SPECIMEN · NOT SIGNED</b>`);
     const secs = sectionsFor(t);
-    const one = (list, first) => `${first ? head : ""}<div class="lg-print">${list.map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("")}</div>`;
     const d = acc?.details || {};
     const accBox = acc ? `<div class="lg-print"><section class="lg-sec lg-acc"><h4>AGREEMENT RECORD</h4><table class="ol-grid"><tbody>
         ${[["Acceptance No", acc.ref_no], ["Agreement", TYPES[t]], ["Version", acc.terms_version], ["Name", acc.full_name], ["Role", acc.role === "admin" ? "Managing Director (full access)" : acc.role === "staff" ? "Employee (staff)" : acc.role],
           ["Email", acc.email || d.email], ["Username", d.username], ["Employee No", d.employee_no], ["Position", d.position], ["Account No", d.account_no], ["Application No", d.application_no],
           ["Business Name", d.business_name], ["Phone", d.phone], ["Public ID", d.public_id], ["Login ID", d.login_id || acc.user_id], ["Customer ID", d.customer_id || acc.customer_id],
           ["Agreed On (Date and Time)", `${E.dateTime(acc.accepted_at)} (Philippine time)`], ["Agreed", "YES — \"I have read all and I agree\" ticked and submitted"],
+          ["Text Check", pr?.match ? "MATCHES: THIS PRINTED TEXT IS EXACTLY THE TEXT AGREED (SAME SHA-256 FINGERPRINT)" : ""],
           ["Location", acc.location?.status === "allowed" ? locText(acc.location) : ""], ["IP Address", acc.ip_address || "—"], ["Device", d.device || String(acc.device || "").split(" · ").slice(0, 3).join(" · ")],
           ["Screen · Language · Time Zone", [d.screen, d.language, d.time_zone].filter(Boolean).join(" · ")], ["Device Local Time", d.local_time], ["Browser", d.user_agent || acc.device],
-          ["Text Fingerprint (SHA-256)", acc.terms_hash]].filter(([, v]) => v != null && v !== "").map(([k, v]) => `<tr><th>${esc(String(k).toUpperCase())}</th><td>${esc(String(v).toUpperCase())}</td></tr>`).join("")}
+          ["Text Fingerprint (SHA-256)", acc.terms_hash]].filter(([, v]) => v != null && v !== "").reduce((rows, [k, v]) => {
+            const cell = `<th>${esc(String(k).toUpperCase())}</th><td${String(v).length > 34 ? ' colspan="3"' : ""}>${esc(String(v).toUpperCase())}</td>`, last = rows[rows.length - 1];
+            if (String(v).length <= 34 && last && last.n === 1) { last.h += cell; last.n = 2; } else rows.push({ h: cell, n: String(v).length > 34 ? 2 : 1 });
+            return rows; }, []).map((r) => `<tr>${r.h}${r.n === 1 ? "<th></th><td></td>" : ""}</tr>`).join("")}
       </tbody></table>
-      <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS E-PORTAL SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p></section></div>` : "";
-    const out = [one(secs.slice(0, 3), true)];
-    for (let i = 3; i < secs.length; i += 2) out.push(one(secs.slice(i, i + 2), false));
-    out[out.length - 1] += accBox;
-    return out;
+      <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS E-PORTAL SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
+      <div class="lg-proof"><div class="lgp-sig">${pr?.pic ? `<img src="${esc(pr.pic)}" alt="Signature">` : ""}<i></i><b>${esc(String(acc.full_name || "").toUpperCase())}</b><small>SIGNED ELECTRONICALLY · ${esc(E.dateTime(acc.accepted_at))}</small></div>
+        <div class="lgp-stamp">${E.stampHtml ? E.stampHtml({ name: acc.full_name || "", eoid: d.employee_no || d.account_no || "", date: mdy(acc.accepted_at).toUpperCase() }) : ""}</div>
+        <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(acc.ref_no || "")}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
+      : `<p class="lg-specnote">SPECIMEN: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE E-SIGNATURE AND A QR TO VERIFY.</p>`;
+    // 3.99.523: ONE PAGE WHEN IT FITS: the terms in two columns, the summary across the top; never a half empty page
+    // (before, every page held only two parts); a long one goes on to the next page by itself
+    return [`${head}<div class="lg-print lg-cols">${secs.map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("")}</div>${accBox}`];
   }
-  const printTerms = (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t));
+  // the proof for the print: does the text of today match the fingerprint agreed (same version only), and the person's signature
+  async function proofOf(acc) {
+    if (!acc) return null;
+    const t = typeOf(acc.terms_version);
+    const [h, pic] = await Promise.all([isCurrent(acc.terms_version) ? sha256(plain(t)).catch(() => "") : "",
+      acc.user_id && E.loadSigners ? E.loadSigners([acc.user_id]).then(() => E.sigPicOf?.(acc.user_id) || "", () => "") : ""]);
+    return { match: !!h && h === acc.terms_hash, pic };
+  }
+  const printTerms = async (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t, await proofOf(acc)));
+  // 3.99.523: the Verification page: an LT- acceptance no (or the QR of a signed agreement): found or not, few details (SQL 210)
+  async function legalVerify(code) {
+    const { data, error } = await sb.rpc("legal_verify", { p_ref: code }).then((r) => r, (e) => ({ error: e }));
+    if (error) return null;
+    if (!data?.found) return `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NOT FOUND</div><div class="vf-sub">No agreement was accepted with the no <b>${esc(String(code).toUpperCase())}</b>. The paper may be a copy: contact us.</div></div>`;
+    const t = typeOf(data.terms_version);
+    return `<div class="vf-ok vf-cv"><div class="vf-seal">${ic("check")}</div><div class="vf-title">AGREED</div>
+      <div class="vf-sub"><b>${esc(TYPES[t])} · ACCEPTED ON ${esc(E.dateTime(data.accepted_at))}</b></div>
+      <table class="vf-fields"><tbody><tr><th>Acceptance No</th><td>${esc(data.ref_no)}</td></tr><tr><th>Agreement</th><td>${esc(TYPES[t])}</td></tr>
+        <tr><th>Version</th><td>${esc(data.terms_version)}</td></tr><tr><th>Accepted By</th><td>${esc(data.name || "")}</td></tr>
+        <tr><th>Accepted On</th><td>${esc(E.dateTime(data.accepted_at))}</td></tr><tr><th>Text Fingerprint</th><td class="mono">${esc(data.hash)}…</td></tr></tbody></table>
+      <small class="vf-checked">Kept on the server for good · cannot be changed or deleted · checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
+  }
 
   // ---------- the popup after signing in ----------
   let checking = null, warm = null;
@@ -325,7 +355,7 @@
     const custOk = new Set(rows.filter((r) => r.customer_id && r.terms_version === VER("customer")).map((r) => r.customer_id)).size;
     const byWho = new Map(); rows.forEach((r) => { const k = who(r); if (!byWho.has(k)) byWho.set(k, []); byWho.get(k).push(r); });
     const people = [...byWho.values()].map((all) => ({ ...all[0], all, kinds: all.map((r) => TYPES[typeOf(r.terms_version)]).reverse().join(" + ") }));
-    const printAll = (p) => E.openPreview(`${p.kinds} ${p.full_name || ""}`, p.all.slice().reverse().flatMap((r) => pages(r)));
+    const printAll = async (p) => { const all = p.all.slice().reverse(), prs = await Promise.all(all.map(proofOf)); E.openPreview(`${p.kinds} ${p.full_name || ""}`, all.flatMap((r, i) => pages(r, undefined, prs[i]))); };
     const draw = () => {
       const q = ($("#lgQ")?.value || "").trim().toLowerCase();
       const list = people.filter((r) => !q || [...r.all.map((x) => x.ref_no), r.full_name, r.email, r.ip_address, r.device, r.role, r.kinds].some((x) => String(x || "").toLowerCase().includes(q)));
@@ -510,5 +540,5 @@
       if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location allowed. Thank you."); } else toast("Location is still off.", true); };
     $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
   }
-  Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
+  Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, printTerms, legalVerify, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
 })();

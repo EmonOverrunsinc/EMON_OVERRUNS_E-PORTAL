@@ -2823,21 +2823,25 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const slips = E.withBalance(slips0, myBal);
     // 3.67: an employee always sees their OWN salary, unpaid salary and payslips (also without "13 See Balances & History")
     const hid = S.hideMoney; S.hideMoney = false;
+    // 3.99.523: MY PROFILE REDESIGNED: the same blue header as the employee page, then the boxes in clear groups
+    // (Account & Security · My ID Card · Signature & Stamp · Salary), every box the same card style
     $("#main").innerHTML = `
-      <section class="me-card">
-        <div class="me-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}
+      <section class="cust-hero me-hero st-active">
+        <div class="ch-pic"><div class="ch-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>
           <label class="btn small" for="mpFile">${ic("camera")} Change Photo</label><input type="file" id="mpFile" accept="image/*" hidden></div>
-        <div class="me-main"><h2>${esc(myName())}</h2>
-          <div class="me-sub">${esc(S.session.user.email)} · ${E.titleHtml(S.profile.role, emp?.position)}</div>
+        <div class="ch-main"><div class="ch-name"><h2>${esc(myName())}</h2></div>
+          <div class="ch-sub">${E.titleHtml(S.profile.role, emp?.position)} · ${esc(S.session.user.email)}</div>
           ${emp ? `<div class="ch-ids">${idBox("Employee No", emp.employee_no)}${idBox("Position", emp.position)}${idBox("Date Hired", mdy(emp.date_hired))}${idBox("Monthly Salary", peso(emp.monthly_salary))}</div>` : ""}
         </div>
       </section>
-      <div class="cols">
-
-        <fieldset class="opt"><legend>Password</legend><p>Change the password you sign in with.</p><div class="btnrow"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></fieldset>
-        <fieldset class="opt dev-card" id="mpDev" hidden></fieldset>
+      <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
+      <div class="me-grid" id="mpSec">
+        <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
       </div>
-      ${emp ? `<div id="mpCard"></div>` : ""}
+      <div class="me-grid me-two"><fieldset class="opt dev-card" id="mpDev" hidden></fieldset><div id="mpPk" hidden></div></div>
+      ${emp ? `<h3 class="me-h">${ic("idcard")} My ID Card</h3><div id="mpCard"></div>` : ""}
+      <h3 class="me-h">${ic("edit")} Signature &amp; Stamp</h3>
+      <div class="me-grid me-two me-sig">
       <fieldset class="opt stampset"><legend>My Stamp</legend><div class="stamp-show">${stampHtml({ name: S.profile.full_name || "", pos: E.personTitle?.(S.profile.role, emp?.position) || "", eoid: emp?.employee_no || "", boss: isAdmin() })}</div></fieldset>
       <fieldset class="opt sigset" id="mpSigBox"><legend>My Signature</legend>
         ${myPic ? `<div class="sig-show"><img src="${esc(myPic)}" alt="My signature"></div><div class="sig-st">${sigPill(sp.signature_status)}${sp.signature_status === "approved" && sp.signature_approved_by_name ? ` <small>by ${esc(sp.signature_approved_by_name)} on ${mdy(sp.signature_approved_at)}</small>` : ""}</div>` : `<p><b>No signature yet.</b></p>`}
@@ -2846,21 +2850,21 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
           ${sp.signature_path ? `<button type="button" class="btn" id="mpSigForm">${ic("print")} Signature Verification Form</button><button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>`
             : `<button type="button" class="btn" id="mpSigBlank">${ic("print")} Blank Signature Verification Form</button>`}</div>
-      </fieldset>
+      </fieldset></div>
+      ${emp ? `<h3>My Salary</h3>${E.salaryTiles(emp, E.salaryTotals(slips, myPays.rows))}
+        <h3>My Payslips</h3><div id="mpSlips">${E.slipGrid(slips, "No payslips yet.")}</div>
+        <h3>My Salary Payments</h3><div id="mpPays">${E.payGrid(myPays.rows, slips, "No salary paid yet.")}</div>` : ""}
       ${isAdmin() ? "" : `<fieldset class="opt" id="mpDelBox"><legend>Delete My Account</legend>
         <p>Ask EMON HASAN to delete your E-Portal account. Your login, name, photo, signature and messages are deleted.
           Business records the law requires us to keep (such as invoices, receipts and payslips) stay, shown as <b>Deleted User</b>.
           <a href="/delete-account" target="_blank" rel="noopener">More about deleting an account</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
         <div class="btnrow"><button type="button" class="btn danger" id="mpDel">${ic("trash")} Request Account Deletion</button></div>
-        <div id="mpDelDone"></div></fieldset>`}
-      ${emp ? `<h3>My Salary</h3>${E.salaryTiles(emp, E.salaryTotals(slips, myPays.rows))}
-        <h3>My Payslips</h3><div id="mpSlips">${E.slipGrid(slips, "No payslips yet.")}</div>
-        <h3>My Salary Payments</h3><div id="mpPays">${E.payGrid(myPays.rows, slips, "No salary paid yet.")}</div>` : ""}`;
-    E.profileBadgeMotion($(".me-card"), emp);
+        <div id="mpDelDone"></div></fieldset>`}`;
+    E.profileBadgeMotion($(".me-hero"), emp);
     E.documentCards?.($(".stamp-show"));
     S.hideMoney = hid;
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
-    if (emp && E.cardInfoBox) E.cardInfoBox($("#mpCard"), emp); // the ID card (3.28: no PIN)
+    if (emp && E.cardInfoBox) E.cardInfoBox($("#mpCard"), emp, $("#mpSec")); // the ID card (3.28: no PIN); its PIN and E-Signature boxes join Account & Security
     $("#mpPw").onclick = () => E.changePassword();
     E.myDevices?.($("#mpDev")); // 3.80: the devices this login signs in on
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
@@ -2911,7 +2915,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // 3.99.75: My Profile › Passkeys: the passkeys of this login (sign in with Face ID / fingerprint), add one, remove one
   async function passkeyBox() {
     if (!E.pkOk?.() || !sb.auth.passkey || !$("#main")) return;
-    $("#main").insertAdjacentHTML("beforeend", `<div class="window" id="pkBox"><div class="wtitle">${ic("key")} Passkeys</div><div class="wbody" id="pkBody">${busy()}</div></div>`);
+    const host = $("#mpPk"); // 3.99.523: beside My Devices
+    if (host) { host.hidden = false; host.innerHTML = `<fieldset class="opt pk-card" id="pkBox"><legend>Passkeys</legend><div id="pkBody">${busy()}</div></fieldset>`; }
+    else $("#main").insertAdjacentHTML("beforeend", `<div class="window" id="pkBox"><div class="wtitle">${ic("key")} Passkeys</div><div class="wbody" id="pkBody">${busy()}</div></div>`);
     const draw = async () => {
       const { data, error } = await sb.auth.passkey.list().then((r) => r, (e) => ({ error: e }));
       if (!$("#pkBody")) return;

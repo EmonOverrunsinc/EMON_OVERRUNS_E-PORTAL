@@ -6761,3 +6761,164 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .idc-sheet { padding-top: 12mm !important; }
 /* 3.99.522: a month box is wide enough for the longest month (SEPTEMBER 2026), never cut "DECEMBER 20…" */
 #main input[type="month"] { min-width: 184px; }
+/* 3.99.522: the candle chart: the average line at the right height (the bars' own area), a blue dashed line with its
+   amount on it ("AVG 15.6K"); the key in words: Above average / Below average / Average PHP … / day */
+.cdl-plot { --pt: 26px; --pb: 18px; padding-top: var(--pt) !important; padding-bottom: var(--pb) !important; }
+@media (max-width: 700px) { .cdl-plot.many { --pb: 22px; } }
+.cdl-avg { left: 0 !important; right: 0 !important; height: 0; bottom: calc(var(--pb) + (100% - var(--pt) - var(--pb)) * var(--avg)) !important; border-top: 2px dashed #1d4fb0 !important; z-index: 3 !important; }
+.cdl-plot { padding-right: 50px !important; } /* the AVG tag has its own place at the end of the line (never over a bar) */
+.cdl-avg b { position: absolute; right: 0; top: 0; left: auto; transform: translateY(-50%); width: 44px; max-width: none; padding: 3px 0; border-radius: 8px; background: #1d4fb0; color: #fff; font: 800 10px/1.1 Inter, Arial, sans-serif; text-align: center; white-space: nowrap; box-shadow: 0 0 0 2px #fff; overflow: visible; box-sizing: border-box; }
+.cdl-avg b small { display: block; font-size: 7.5px; font-weight: 700; letter-spacing: .08em; color: #f2c94c; }
+.cdl-key .cdl-avgtag { background: #eef3fc; color: #1d4fb0; border: 1px solid #c9d7f2; }
+.cdl-key .cdl-avgtag i.ln { border-top: 2px dashed #1d4fb0; }
+.cdl-c span strong { z-index: 4; }
+/* 3.99.522: the microtext lines along the left and right edges of every paper (in the margin, never over a word) */
+.page > .pg-edge { position: absolute; top: 12mm; bottom: 12mm; width: 2.6mm; z-index: 4; pointer-events: none; background-repeat: repeat-y; background-size: 2.6mm auto; background-position: 0 0;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page > .pg-edge.l { left: 4.6mm; } .page > .pg-edge.r { right: 4.6mm; }
+.page.a5l > .pg-edge, .page.a4l > .pg-edge { top: 7mm; bottom: 7mm; }
+.page.a4l > .pg-edge.l, .page.a5l > .pg-edge.l { left: 3.6mm; } .page.a4l > .pg-edge.r, .page.a5l > .pg-edge.r { right: 3.6mm; }
+/* 3.99.522: CASH LEFT (the cash in the shop) with a soft gold highlight: the store page box, the store card and each day */
+#main .os-kpi.left { border-top-color: #f2b705 !important; background: linear-gradient(135deg, #fffaf0 0%, #fff3cf 100%) !important; box-shadow: 0 0 0 1px #f3dc8f inset, 0 4px 14px rgba(242, 183, 5, .16); }
+#main .os-kpi.left small { color: #8a6400; }
+#main .os-kpi.left b { color: #1d4fb0; }
+#main .os-kpi.left > span { color: #8a6400; }
+#main .ol-card-n > div:nth-child(5) { background: linear-gradient(135deg, #fffaf0 0%, #fff1c4 100%) !important; border-left-color: #f2b705 !important; box-shadow: 0 0 0 1px #f3dc8f inset; }
+#main .ol-card-n > div:nth-child(5) small { color: #8a6400; }
+#main .os-days td[data-label="Cash Left"] > b:not(.os-neg) { display: inline-block; padding: 1px 7px; border-radius: 7px; background: #fff3cf; box-shadow: 0 0 0 1px #f3dc8f inset; color: #1d4fb0; }
+/* 3.99.523: THE AGREEMENTS ON ONE PAGE: two columns of small clear text, the summary across the top, no empty half pages */
+.lg-print.lg-cols { column-count: 2; column-gap: 7mm; font-size: 8.4pt; line-height: 1.3; }
+.lg-cols .lg-sec { break-inside: avoid; margin: 0 0 5px; }
+.lg-cols .lg-sec:first-child { column-span: all; margin-bottom: 7px; }
+.lg-cols .lg-sec:first-child h4 { display: none; }
+.lg-cols .lg-sec:first-child .lg-keys { columns: 2; column-gap: 7mm; margin: 0; }
+.lg-print.lg-cols .lg-sec h4 { font-size: 8.8pt; margin: 0 0 2px; padding: 2px 6px; background: #e4ecfa; border-radius: 3px; break-after: avoid; }
+.lg-cols ul { margin: 0; padding-left: 13px; }
+.lg-cols .lg-sec li { margin: 0 0 1.5px; }
+.lg-print .lg-acc { margin-top: 8px; }
+.lg-print .lg-acc h4 { font-size: 9pt; margin: 0 0 3px; padding: 2px 6px; background: #e4ecfa; border-radius: 3px; color: #1d4fb0; }
+.lg-print .lg-acc table { font-size: 7.6pt; }
+.lg-print .lg-acc th { width: 17%; }
+.lg-print .lg-acc td { width: 33%; }
+.lg-print .lg-acc .pdecl { font-size: 7.4pt; margin: 4px 0 0; }
+/* 3.99.523: MY PROFILE: the blue header of the employee page, groups with a small title, every box one card style */
+#main .me-hero { margin-bottom: 6px; }
+#main .me-hero .ch-pic .btn { margin-top: 6px; }
+#main h3.me-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 15px; color: #1d4fb0; letter-spacing: .01em; }
+#main h3.me-h svg { width: 18px; height: 18px; padding: 5px; box-sizing: content-box; border-radius: 9px; background: #e4ecfa; color: #1d4fb0; }
+#main .me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: stretch; margin-bottom: 12px; }
+#main .me-grid > .pin-box, #main .me-grid > .me-tile { margin: 0; }
+#main .me-tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid #e3e9f4; }
+#main .me-tile .pin-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #1d4fb0, #2f6fd6); color: #fff; }
+#main .me-tile .pin-ic svg { width: 22px; height: 22px; }
+#main .me-tile .pin-m { display: grid; gap: 4px; min-width: 0; } #main .me-tile .pin-m b { color: #1d4fb0; font-size: 16px; } #main .me-tile .pin-m small { color: #5b6b8c; font-size: 13px; }
+#main .me-grid > .pin-box, #main .me-tile { box-shadow: 0 4px 14px rgba(29, 79, 176, .06); }
+#main .me-two > fieldset.opt, #main .me-two > div > fieldset.opt { margin: 0; height: 100%; box-sizing: border-box; border: 1px solid #e3e9f4; box-shadow: 0 4px 14px rgba(29, 79, 176, .06); }
+#main .me-two > div[hidden], #main .me-two > fieldset[hidden] { display: none !important; }
+#main .pk-card .empty { padding: 10px 0; }
+#main .pk-card p.muted { margin: 0 0 6px; }
+#main #mpCard > fieldset.opt { border: 1px solid #e3e9f4; box-shadow: 0 4px 14px rgba(29, 79, 176, .06); }
+#main #mpDelBox { margin-top: 18px; border: 1px solid #f3c9c4; background: #fffafa; }
+#main #mpDelBox legend { color: #b3261e; }
+@media (max-width: 700px) {
+  #main .me-tile, #main .me-grid > .pin-box { grid-template-columns: auto minmax(0, 1fr); }
+  #main .me-tile .pin-act, #main .me-grid > .pin-box .pin-act { grid-column: 1 / -1; }
+  #main .me-tile .pin-act .btn, #main .me-grid > .pin-box .pin-act .btn { width: 100%; justify-content: center; }
+}
+#main .me-grid > .pin-box, #main .me-tile { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
+#main .me-grid > .pin-box .pin-act, #main .me-tile .pin-act { grid-column: 2; }
+#main .me-hero .ch-pic .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+#main #mpCard > fieldset.opt > legend { display: none; }
+@media (min-width: 901px) { #main .me-sig { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
+#main .me-sig .stampset { display: flex; flex-direction: column; }
+#main .me-sig .stampset .stamp-show { flex: 1; display: grid; place-items: center; min-height: 120px; }
+@media (max-width: 700px) { #main .me-grid > .pin-box .pin-act, #main .me-tile .pin-act { grid-column: 1 / -1; } }
+/* 3.99.523: THE NEW CARD APPLICATION (like the portal's applications): a blue head, 3 numbered steps, the reason as big buttons */
+.ria { display: grid; gap: 12px; }
+.ria-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(100deg, #1d4fb0, #2f6fd6); color: #fff; border-bottom: 3px solid #f2b705; }
+.ria-head b { display: block; font-size: 15px; letter-spacing: .03em; } .ria-head small { opacity: .9; font-size: 12px; }
+.ria-ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgba(255, 255, 255, .16); flex: none; } .ria-ic svg { width: 22px; height: 22px; }
+.ria-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ria-steps li { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 4px; border-radius: 10px; background: #f3f6fb; color: #7a879f; font-size: 12.5px; }
+.ria-steps li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #dfe6f3; font-style: normal; font-weight: 800; font-size: 11px; }
+.ria-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .35); } .ria-steps li.now i { background: #f2b705; color: #3d2a00; }
+.ria-steps li.done { background: #e9f6ef; color: #17794a; } .ria-steps li.done i { background: #17794a; color: #fff; }
+.ria-sec { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid #e3e9f4; border-radius: 14px; background: #fff; }
+.ria-sec h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: #1d4fb0; }
+.ria-sec h4 i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #e4ecfa; font-style: normal; font-size: 12px; }
+.ria-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.ria-two label, .ria-full { display: grid; gap: 4px; font-size: 12.5px; font-weight: 700; color: #5b6577; }
+.ria-two input, .ria-full textarea { width: 100%; box-sizing: border-box; font-weight: 400; }
+.ria-sec .btnrow { margin: 0; }
+.ria-reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.ria-r { position: relative; cursor: pointer; } .ria-r input { position: absolute; opacity: 0; pointer-events: none; }
+.ria-r span { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #dfe5f0; background: #f8fafd; color: #33415c; font-size: 12.5px; }
+.ria-r span svg { width: 16px; height: 16px; color: #1d4fb0; flex: none; }
+.ria-r input:checked + span { border-color: #1d4fb0; background: #e9f0fd; color: #1d4fb0; box-shadow: 0 0 0 3px rgba(29, 79, 176, .12); }
+.ria-r input:focus-visible + span { outline: 2px solid #f2b705; outline-offset: 2px; }
+.ria-fee { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 12px; background: #fffaf0; border: 1px solid #f3dc8f; font-size: 12.5px; color: #5b4a12; }
+.ria-fee div { display: grid; flex: none; } .ria-fee small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #8a6400; } .ria-fee div b { font-size: 18px; color: #1d4fb0; }
+.ria-decl { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; } .ria-decl input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
+.ri-th .btn[data-riprint] { justify-self: start; margin-top: 4px; }
+@media (max-width: 520px) { .ria-fee { flex-direction: column; align-items: flex-start; gap: 4px; } }
+/* 3.99.523: THE PROOF ON A SIGNED AGREEMENT: signature, stamp and the QR to verify; the text alone is a SPECIMEN */
+.lg-print .lg-proof { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 8px; padding: 8px 10px; border: 1px solid #c9d6ee; border-radius: 6px; text-transform: none; }
+.lgp-sig { display: grid; justify-items: center; text-align: center; gap: 2px; }
+.lgp-sig img { max-height: 15mm; max-width: 60mm; object-fit: contain; margin-bottom: -4mm; }
+.lgp-sig i { display: block; width: 100%; border-top: .3mm solid #1d2433; }
+.lgp-sig b { font-size: 8.4pt; color: #1d4fb0; } .lgp-sig small, .lgp-qr small { font-size: 6.8pt; color: #5b6577; letter-spacing: .03em; }
+.lgp-stamp { display: grid; place-items: center; }
+.lgp-qr { display: grid; justify-items: center; gap: 1px; } .lgp-qr img { width: 22mm; height: 22mm; }
+.ph-right .lg-spec, .lg-spec { display: block; margin-top: 3px; font-size: 8pt; color: #b3261e; letter-spacing: .06em; }
+.lg-specnote { margin: 8px 0 0; padding: 5px 8px; border: 1px dashed #b3261e; border-radius: 5px; color: #b3261e; font-size: 7.6pt; text-align: center; }
+/* 3.99.523: THE PAYSLIP AS 2 A5 COPIES ON ONE A4 (EMPLOYEE COPY · OFFICE COPY), no cut line, the collection voucher style */
+.cv2.ps2 .cv2-half { height: 148.5mm; padding: 6.5mm 10mm 5.5mm; }
+.psv { font-size: 8.2pt; }
+.psv .cvr-title { margin-top: 1.4mm; font-size: 13pt; letter-spacing: .36em; }
+.psv .cvr-sub { font-size: 8pt; margin-top: .6mm; }
+.psv .cvr-dash { margin: 1.6mm 0; }
+.psv .cvr-main { grid-template-columns: 1fr 25mm; }
+.psv .cvr-qr img { width: 24mm; height: 24mm; }
+.psv .cvr-f.two { gap: .5mm 3mm; } .psv .cvr-f b { font-size: 8.4pt; }
+.psv .cvr-dot { margin: 1.4mm 0 .6mm; }
+.psv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.psv .cvr-tbl th { font-size: 7.2pt; padding: .5mm 0; } .psv .cvr-tbl td { font-size: 8.2pt; padding: .45mm 0; }
+.psv .cvr-tbl tr.sub td { border-top: .25mm solid #7f9ed8; font-weight: 800; font-size: 7.6pt; letter-spacing: .03em; }
+.psv .cvr-nf { margin: .8mm 0 1mm; }
+.psv .cvr-total span { font-size: 9pt; } .psv .cvr-total b { font-size: 12pt; }
+.psv-paid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1mm 6mm; margin-top: 1.4mm; font-size: 7pt; letter-spacing: .05em; color: #3c4a66; }
+.psv-paid b { color: #1d4fb0; font-size: 7.8pt; letter-spacing: 0; }
+.psv-note { margin-top: 1mm; font-size: 7pt; color: #3c4a66; text-align: center; overflow-wrap: anywhere; }
+.psv .cvr-sign { gap: 18mm; padding-top: 1.5mm; } .psv .cvr-sign i { height: 7mm; }
+.psv .cvr-sign b .eo-stamp { margin: 0 auto; }
+.psv .cvr-foot { padding-top: 1.4mm; } .psv .cvr-bar img { height: 9mm; width: 52mm; }
+.page.bare:has(> .cv2.ps2) { padding: 0; min-height: 297mm; }
+.psv-cols { align-items: start; }
+.cv2.ps2 .cv2-half:last-child { padding-bottom: 8mm; }
+.psv .cvr-logo { width: 11mm; height: 11mm; }
+.psv .cvr-qr img { width: 20mm; height: 20mm; } .psv .cvr-main { grid-template-columns: 1fr 21mm; }
+.psv .cvr-sign { padding-top: .5mm; } .psv .cvr-sign i { height: 5mm; }
+.psv .cvr-foot { padding-top: .6mm; }
+/* 3.99.523: the ID card fee receipt: EOID APPLICATION and the PAYMENT FOR box */
+.cvr-sub.cvr-box { display: table; margin: 1.2mm auto 0; padding: .8mm 4mm; border: .3mm solid #1d4fb0; border-radius: 1.2mm; color: #1d4fb0; letter-spacing: .08em; }
+.cvr-sub.cvr-box b { font-weight: 800; }
+/* 3.99.523: the EOID APPLICATION receipt: A4, 2 copies each an exact A5 half; the applicant's card details box fills the copy */
+.cv2.eo2 .cv2-half { height: 148.5mm; padding: 7mm 10mm 6mm; }
+.cv2.eo2 .cv2-cut { height: 0; border-top-width: .25mm; }
+.cvr-eoid { display: grid; grid-template-columns: 24mm 1fr; gap: 4mm; align-items: center; margin-top: 2.6mm; padding: 2.4mm 3mm; border: .3mm solid #b9cbee; border-radius: 1.6mm; }
+.cvr-eoid-pic { width: 24mm; height: 28mm; border: .3mm solid #7f9ed8; border-radius: 1mm; overflow: hidden; display: grid; place-items: center; background: #f4f7fd; }
+.cvr-eoid-pic img { width: 100%; height: 100%; object-fit: cover; }
+.cvr-eoid-pic span { font: 800 6pt Arial, sans-serif; letter-spacing: .12em; color: #7f9ed8; }
+.cvr-eoid-h { font: 800 7pt Arial, sans-serif; letter-spacing: .14em; color: #3c4a66; margin-bottom: 1.2mm; padding-bottom: .8mm; border-bottom: .25mm dashed #b9cbee; }
+.cvr-eoid .cvr-f b { font-size: 8.4pt; }
+.eo2 .cvr-title { margin-top: 1.2mm; font-size: 13pt; } .eo2 .cvr-sub.cvr-box { margin-top: .8mm; font-size: 8pt; }
+.eo2 .cvr-dash { margin: 1.6mm 0; }
+.eo2 .cvr-main { grid-template-columns: 1fr 23mm; } .eo2 .cvr-qr img { width: 21mm; height: 21mm; }
+.eo2 .cvr-f.two { gap: .4mm 3mm; } .eo2 .cvr-f b { font-size: 8.4pt; }
+.eo2 .cvr-dot { margin: 1.2mm 0 .5mm; }
+.eo2 .cvr-nf { margin: .6mm 0 .8mm; }
+.eo2 .cvr-eoid { grid-template-columns: 18mm 1fr; gap: 3.5mm; margin-top: 1.8mm; padding: 1.6mm 3mm; }
+.eo2 .cvr-eoid-pic { width: 18mm; height: 22mm; }
+.eo2 .cvr-eoid-h { margin-bottom: .8mm; padding-bottom: .5mm; font-size: 6.6pt; }
+.eo2 .cvr-sign { gap: 18mm; padding-top: 1.2mm; } .eo2 .cvr-sign i { height: 7mm; }
+.eo2 .cvr-foot { padding-top: 1.2mm; } .eo2 .cvr-bar img { height: 9mm; width: 52mm; }
