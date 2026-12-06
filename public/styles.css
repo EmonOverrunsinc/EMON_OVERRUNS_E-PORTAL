@@ -7242,3 +7242,12 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
   .cx-tf button { padding: 6px 10px; }
   .cx-wm { font-size: 20px; }
 }
+
+/* 3.99.538: the EOID card fee receipt on Letter (8.5 × 11 in), each copy half the page */
+.page.letter .cv2.eo2 .cv2-half { height: 139.7mm; padding: 6.4mm 12mm 5mm; }
+.page.letter .cv2.eo2 .cv2-half { padding: 5.6mm 12mm 4mm; }
+.page.letter .eo2 .cvr-title { margin-top: .4mm; font-size: 12pt; }
+.page.letter .eo2 .cvr-dash { margin: .9mm 0; } .page.letter .eo2 .cvr-dot { margin: .7mm 0 .3mm; } .page.letter .eo2 .cvr-nf { margin: .4mm 0 .5mm; }
+.page.letter .eo2 .cvr-eoid { margin-top: .9mm; padding: 1mm 2.6mm; }
+.page.letter .eo2 .cvr-sign { padding-top: .6mm; } .page.letter .eo2 .cvr-sign i { height: 4.5mm; }
+.page.letter .eo2 .cvr-foot { padding-top: .6mm; } .page.letter .eo2 .cvr-bar img { height: 8mm; }
