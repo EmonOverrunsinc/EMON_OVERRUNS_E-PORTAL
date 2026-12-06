@@ -7181,3 +7181,10 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .dob-age:empty { display: none; }
 .dob-out .btn { margin-left: auto; }
 @media (max-width: 560px) { .cap-steps li.now b { display: inline; } }
+/* 3.99.530: yesterday's (and today's) sales on each shop of the Dashboard's Retail Stores */
+.ol-row em.ol-dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; font-style: normal; font-weight: 700; }
+.ol-dd i { font-style: normal; font-size: 10.5px; letter-spacing: .06em; color: #6b7a99; white-space: nowrap; }
+.ol-dd i b { margin-left: 3px; font-size: 12.5px; letter-spacing: 0; color: #1d4fb0; }
+.ol-dd i.no b { color: #9aa6bd; }
+@media (max-width: 600px) { .ol-row em.ol-dd { justify-content: flex-start; } }
+.cdl-key .cdl-avgtag { padding: 2px 9px; } /* 3.99.530: the chip without the line mark */

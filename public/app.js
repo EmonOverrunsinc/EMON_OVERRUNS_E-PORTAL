@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.529"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.530"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.529"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.530"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2895,7 +2895,7 @@
     const many = vals.length > 16, unit = labels.some((l) => /^[A-Z]+ \d{4}$/.test(String(l))) ? "month" : "day";
     // 3.99.522: THE AVERAGE LINE, CLEAR: drawn at the right height (it was too high), in blue with its amount on the line;
     // the key says what green and red mean
-    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above average</span><span><i class="dn"></i>Below average</span><span class="cdl-avgtag"><i class="ln"></i>Average PHP ${peso(avg)} / ${unit}</span></span><span class="cdl-tot">Total PHP ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
+    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above average</span><span><i class="dn"></i>Below average</span><span class="cdl-avgtag">Average PHP ${peso(avg)} / ${unit}</span></span><span class="cdl-tot">Total PHP ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
       <div class="cdl-plot${many ? " many" : ""}" style="--avg:${(pct(avg) / 100).toFixed(4)}">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" data-tip="${esc(tips[i] || "")}" aria-label="${esc(labels[i] || "")}: PHP ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"><b><small>AVG</small>${k(avg)}</b></i></div><div class="cdl-tip" aria-live="polite">Tap a day to see its sales</div></div>`;
   }
   // tap a day: its date and amount (and each store's part) under the chart

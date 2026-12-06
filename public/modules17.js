@@ -184,12 +184,16 @@
     const { data: outlets, error } = await sb.from("outlets").select("*").eq("status", "active").order("code");
     if (error || !outlets?.length) return gone();
     let mm; try { mm = await monthMoney(outlets, monthNow()); } catch (_) { return gone(); }
-    const rows = outlets.map((o) => ({ o, ...shopMoney(o, mm) }));
+    // 3.99.530: YESTERDAY'S SALES on each shop (on the 1st of a month, yesterday is read from last month)
+    const yd = (() => { const d = new Date(today() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+    const ySales = yd.slice(0, 7) === monthNow() ? mm.sales : await Promise.resolve(sb.from("outlet_sales").select("outlet_id, total, sale_date").eq("sale_date", yd)).then((r) => r.data || [], () => []);
+    if (!holder.isConnected) return;
+    const rows = outlets.map((o) => ({ o, ...shopMoney(o, mm), yday: sum(ySales.filter((x) => x.outlet_id === o.id && x.sale_date === yd), "total") }));
     const T = (f) => rows.reduce((s, r) => s + f(r), 0);
     holder.innerHTML = `<div class="ol-dash">
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
       ${dayCandles(mm.sales, monthNow(), "Retail Sales Flow", outlets)}
-      ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span>${r.today ? `<em>Today PHP ${peso(r.today)}</em>` : ""}<small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small></a>`).join("")}</div>`;
+      ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span><em class="ol-dd"><i class="${r.yday ? "" : "no"}">YESTERDAY <b>PHP ${peso(r.yday)}</b></i>${r.today ? `<i>TODAY <b>PHP ${peso(r.today)}</b></i>` : ""}</em><small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small></a>`).join("")}</div>`;
     rankCards(holder, monthNow());
   };
   // 3.99.178: the month's rank (Top 10 by net sales) on each shop
