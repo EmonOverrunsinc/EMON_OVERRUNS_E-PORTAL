@@ -7251,3 +7251,9 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .page.letter .eo2 .cvr-eoid { margin-top: .9mm; padding: 1mm 2.6mm; }
 .page.letter .eo2 .cvr-sign { padding-top: .6mm; } .page.letter .eo2 .cvr-sign i { height: 4.5mm; }
 .page.letter .eo2 .cvr-foot { padding-top: .6mm; } .page.letter .eo2 .cvr-bar img { height: 8mm; }
+/* 3.99.539: EOID CARD APPLICATIONS on Office Vouchers */
+.box.ovx { padding: 14px 16px; } .box.ovx h3 { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 8px; text-align: left; }
+.ovx-n { background: #1d4fb0; color: #fff; border-radius: 20px; padding: 1px 9px; font-size: 12px; }
+.ovx-sum { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: 12.5px; font-weight: 700; color: #56627a; }
+.ovx-sum b { color: #10203f; font-size: 15px; margin-right: 3px; } .ovx-sum .w b, .ovx-sum .w { color: #c0262d; }
+.ica-k.nw { background: #1b7a3d; }

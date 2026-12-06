@@ -98,6 +98,32 @@
       <p class="ovp-note">THE TWO VOUCHERS ARE LINKED: THE MONEY RECEIVED ABOVE WAS PAID OUT BELOW ON THE SAME DAY.</p>
       ${c.status === "cancelled" ? `<div class="ovp-void">CANCELLED${c.cancel_note ? ` · ${esc(String(c.cancel_note).toUpperCase())}` : ""}</div>` : ""}</div>`;
   };
+  // 3.99.539: EOID CARD APPLICATIONS on Office Vouchers (instead of the Net Flow chart, the Director only): every employee's
+  // card application, newest first: NEW (the first card), RENEWAL and REISSUE, with the card, the fee and the state
+  async function eoidApps(el) {
+    if (!el) return;
+    const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
+    const [reqs, cards, emps] = await Promise.all([safe(sb.from("card_reissue_requests").select("*").order("filed_at", { ascending: false }).limit(500)),
+      safe(sb.from("employee_cards").select("id, employee_id, card_no, status, stage, issued_at, valid_until, fee_cv_id, fee_deducted_at").order("issued_at", { ascending: true })),
+      safe(sb.from("employees").select("id, first_name, last_name, employee_no"))]);
+    if (!el.isConnected) return;
+    const emOf = new Map(emps.map((e) => [e.id, e])), cardOf = new Map(cards.map((c) => [c.id, c])), fromReq = new Set(reqs.map((r) => r.new_card_id).filter(Boolean));
+    const fee = (c) => (!c ? "" : c.fee_cv_id || c.fee_deducted_at ? "PAID" : "NOT PAID");
+    const state = (c) => (!c ? "" : c.status === "active" ? "ACTIVE" : c.status === "blocked" ? "ON HOLD" : String(c.stage || c.status || "").replace(/_/g, " ").toUpperCase());
+    const first = new Map(); cards.forEach((c) => { if (!first.has(c.employee_id)) first.set(c.employee_id, c); });
+    const rows = [...reqs.map((r) => { const c = cardOf.get(r.new_card_id);
+        return { kind: r.kind === "renewal" ? "RENEWAL" : "REISSUE", date: r.filed_at, ref: r.ref_no || "", emp: r.employee_id, card: c?.card_no || "", fee: fee(c),
+          st: r.status === "pending" ? "WAITING FOR YOU" : r.status === "approved" ? (c ? state(c) : "APPROVED") : String(r.status || "").toUpperCase(), req: r }; }),
+      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: "", emp: c.employee_id, card: c.card_no, fee: fee(c), st: state(c) }))]
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const n = (k) => rows.filter((r) => r.kind === k).length, wait = rows.filter((r) => r.st === "WAITING FOR YOU").length;
+    el.innerHTML = `<h3>${ic("idcard")} EOID Card Applications <span class="ovx-n">${rows.length}</span></h3>
+      <div class="ovx-sum"><span><b>${n("NEW")}</b> New</span><span><b>${n("RENEWAL")}</b> Renewal</span><span><b>${n("REISSUE")}</b> Reissue</span>${wait ? `<span class="w"><b>${wait}</b> Waiting for you</span>` : ""}</div>
+      <div id="ovxRows">${E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
+        { label: "Employee", get: (r) => E.fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
+        { label: "Fee", get: (r) => r.fee }, { label: "Status", get: (r) => r.st }], rows, onRow: true, limit: 10, empty: "No EOID card application yet." })}</div>`;
+    E.bindGrid($("#ovxRows", el), rows, (r) => (r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
+  }
   V.officevouchers = async () => {
     const can = E.isAdmin() || E.canWrite("eooffice");
     E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn primary" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
@@ -124,7 +150,7 @@
     $("#ovList").innerHTML = `<div class="tiles ov-tiles">${tile("Collected", `PHP ${E.peso(sum(colM))}`, `${colM.length} collection voucher${colM.length === 1 ? "" : "s"} · ${E.monthText ? E.monthText(m) : m}`, "ok")}
         ${tile("Paid Out", `PHP ${E.peso(outM)}`, "Petty cash + salary")}
         ${tile("Net", `PHP ${E.peso(sum(colM) - outM)}`, "Collected − paid out", sum(colM) - outM < 0 ? "bad" : "")}</div>
-      <section class="box nf" id="ovFlow"><h3>Net Flow</h3><div class="loading">Loading…</div></section>
+      ${isAdmin() ? `<section class="box ovx" id="ovEoid"><h3>${ic("idcard")} EOID Card Applications</h3><div class="loading">Loading…</div></section>` : ""}
       <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="sal">Salary</button></div>
       <div id="ovRows"></div>`;
     const pillOf = (r) => r.status === "cancelled" ? `<span class="pill rejected">CANCELLED</span>` : r.status === "unpaid" ? `<span class="pill pending">UNPAID</span>` : `<span class="pill approved">PAID</span>`;
@@ -164,7 +190,7 @@
     };
     $$("#ovF button").forEach((b) => (b.onclick = () => { $$("#ovF button").forEach((x) => x.classList.toggle("on", x === b)); paint(b.dataset.k); }));
     paint("");
-    officeNetFlow($("#ovFlow")).catch(() => {});
+    eoidApps($("#ovEoid")).catch(() => {}); // 3.99.539: instead of the Net Flow chart
     E.setRecords?.(`Vouchers: ${rows.length}`);
     // 3.99.461: PETTY CASH VOUCHER: money paid out of the office cash on its own (SQL 191)
     if ($("#ovPetty")) $("#ovPetty").onclick = () => {
