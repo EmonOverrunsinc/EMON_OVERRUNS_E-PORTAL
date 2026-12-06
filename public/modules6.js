@@ -1031,27 +1031,35 @@
     const out = { kind: "NEW", card_no: String(v.note).split(" · ")[1]?.trim() || "" };
     try {
       if (!out.card_no) return out;
-      const { data: c } = await sb.from("employee_cards").select("id, employee_id, issued_at, valid_until, status").eq("card_no", out.card_no).maybeSingle(); if (!c) return out;
-      const [q, old, em] = await Promise.all([sb.from("card_reissue_requests").select("reason, ref_no").eq("new_card_id", c.id).limit(1),
+      const { data: c } = await sb.from("employee_cards").select("*").eq("card_no", out.card_no).maybeSingle(); if (!c) return out;
+      const [q, old, em] = await Promise.all([sb.from("card_reissue_requests").select("*").eq("new_card_id", c.id).limit(1),
         sb.from("employee_cards").select("id", { count: "exact", head: true }).eq("employee_id", c.employee_id).lt("issued_at", c.issued_at),
-        sb.from("employees").select("first_name, last_name, employee_no, position, photo_path, date_hired, job_application_id").eq("id", c.employee_id).maybeSingle()]);
+        sb.from("employees").select("*").eq("id", c.employee_id).maybeSingle()]);
       const r = q.data?.[0], e = em.data || {};
       // the application no: the renewal / reissue application, else the employee's job application (a new card)
-      const ja = !r && e.job_application_id ? await sb.from("job_applications").select("application_no").eq("id", e.job_application_id).maybeSingle().then((x) => x.data, () => null) : null;
-      out.app_no = r?.ref_no || ja?.application_no || "";
-      out.kind = r ? (/RENEW|EXPIR/i.test(r.reason || "") ? "RENEWAL" : "REISSUE") : old.count > 0 ? "RENEWAL" : "NEW";
-      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.reason || "", valid_until: c.valid_until, issued_at: c.issued_at, name: fullName(e), employee_no: e.employee_no, position: e.position });
-      if (e.photo_path) out.photo = (await E.signedMap([e.photo_path])).get(e.photo_path) || "";
+      const [ja, prof] = await Promise.all([!c.application_no && !r && e.job_application_id ? sb.from("job_applications").select("application_no").eq("id", e.job_application_id).maybeSingle().then((x) => x.data, () => null) : null,
+        e.profile_id ? sb.from("profiles").select("signature_path, signature_status").eq("id", e.profile_id).maybeSingle().then((x) => x.data, () => null) : null,
+        E.loadSignatures?.().catch(() => {})]);
+      out.app_no = c.application_no || r?.ref_no || ja?.application_no || ""; // 3.99.526: e.g. 2026EMP12001 (SQL 212)
+      out.kind = r ? (r.kind === "renewal" || /RENEW|EXPIR/i.test(r.reason || "") ? "RENEWAL" : "REISSUE") : old.count > 0 ? "RENEWAL" : "NEW";
+      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.kind === "renewal" ? "" : r?.reason || "", valid_until: c.valid_until, issued_at: c.issued_at, name: fullName(e), employee_no: e.employee_no, position: e.position });
+      // 3.99.526: the employee's signature (in its box under the photo)
+      const sigPath = prof?.signature_status === "approved" ? prof.signature_path : e.signature_path;
+      const [photo, sig] = await Promise.all([e.photo_path ? E.signedMap([e.photo_path]).then((x) => x.get(e.photo_path) || "", () => "") : "", sigPath ? E.uploadedSignature?.(sigPath).catch(() => "") : ""]);
+      Object.assign(out, { photo, sig: sig || "" });
     } catch (_) {}
     return out;
   }
-  // the EOID APPLICATION box on the receipt (fills the A5 copy): the photo and the applicant's card details
-  const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b, w) => `<span>${esc(a)}</span><b${w ? ' class="w"' : ""}>${esc(b || "—")}</b>`;
-    const two = [...(k.employee_no && k.employee_no !== k.card_no ? [["Employee No", k.employee_no]] : []), ["Position", String(k.position || "").toUpperCase()], ["EOID Card No", k.card_no],
+  // the EOID APPLICATION box on the receipt (fills the A5 copy): the photo with the employee's signature under it and the
+  // applicant's card details
+  const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b) => `<span>${esc(a)}</span><b>${esc(b || "—")}</b>`;
+    // 3.99.526: APPLICANT · EMPLOYEE NO on the first line, then POSITION · EOID CARD NO, APPLICATION · VALID UNTIL
+    const two = [["Applicant", k.name || v.received_from], ["Employee No", k.employee_no], ["Position", String(k.position || "").toUpperCase()], ["EOID Card No", k.card_no],
       ["Application", `${k.kind || "NEW"} EOID CARD`], ["Valid Until", k.valid_until ? mdy(k.valid_until) : ""], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
     if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
-    return `<div class="cvr-eoid"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
-      <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two">${f("Applicant", k.name || v.received_from, 1)}${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };
+    return `<div class="cvr-eoid"><div class="cvr-eoid-me"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
+        <div class="cvr-eoid-sig">${k.sig ? `<img src="${esc(k.sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div>
+      <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two" data-eo-raw>${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };
   const cvPurpose = (v) => (v.ins_id || /^COVERAGE INS-/i.test(String(v.note || "").trim()) ? "COVERAGE" : "COLLECTION");
   function cvPage(v, key = "") {
     const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "EXPIRED", `WAS DUE ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
