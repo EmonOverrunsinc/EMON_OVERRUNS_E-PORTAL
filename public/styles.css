@@ -6922,3 +6922,23 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .eo2 .cvr-eoid-h { margin-bottom: .8mm; padding-bottom: .5mm; font-size: 6.6pt; }
 .eo2 .cvr-sign { gap: 18mm; padding-top: 1.2mm; } .eo2 .cvr-sign i { height: 7mm; }
 .eo2 .cvr-foot { padding-top: 1.2mm; } .eo2 .cvr-bar img { height: 9mm; width: 52mm; }
+/* 3.99.526: the EOID receipt box: the photo with the employee's signature under it; the Director's digital signature (approved by) */
+.cvr-eoid-me { display: grid; justify-items: center; gap: .4mm; }
+.cvr-eoid-sig { width: 18mm; height: 5.2mm; display: grid; place-items: center; border-bottom: .25mm solid #7f9ed8; }
+.cvr-eoid-sig img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cvr-eoid-me small { font: 800 5.4pt Arial, sans-serif; letter-spacing: .12em; color: #3c4a66; }
+.eo2 .cvr-eoid-pic { width: 16mm; height: 19.5mm; }
+.eo2 .cvr-eoid { margin-top: 1.2mm; padding: 1.3mm 2.6mm; }
+.eo2 .cvr-main { grid-template-columns: 1fr 21mm; } .eo2 .cvr-qr img { width: 19mm; height: 19mm; }
+.eo2 .cvr-sign i { height: 6mm; }
+.eo2 .cvr > * { flex-shrink: 0; }
+.cvr-eoid-sig { height: 6mm; } .cvr-eoid-sig img { height: 6mm; width: auto; max-width: 18mm; max-height: none; }
+.eo2 .cvr-eoid-pic { width: 15mm; height: 18mm; } .eo2 .cvr-eoid-sig { width: 16mm; height: 5mm; } .eo2 .cvr-eoid-sig img { height: 5mm; max-width: 16mm; }
+.eo2 .cvr-eoid { grid-template-columns: 16mm 1fr; }
+.eo2 .cvr-main { grid-template-columns: 1fr 19mm; } .eo2 .cvr-qr img { width: 17mm; height: 17mm; }
+.eo2 .cvr-sign i { height: 5mm; }
+.eo2 .cvr-title { margin-top: .5mm; } .eo2 .cvr-sub.cvr-box { margin-top: .5mm; } .eo2 .cvr-dash { margin: 1.2mm 0; } .eo2 .cvr-dot { margin: 1mm 0 .4mm; }
+/* the employee's signature inside its own box under the photo, the signature fitted in it */
+.cvr-eoid-sig, .eo2 .cvr-eoid-sig { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 15mm; height: 6.4mm; padding: .5mm; border: .25mm solid #7f9ed8; border-radius: 1mm; background: #fff; overflow: hidden; }
+.cvr-eoid-sig img, .eo2 .cvr-eoid-sig img { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.cvr-eoid-me { gap: .6mm; }
