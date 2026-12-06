@@ -6943,12 +6943,15 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .cvr-eoid-sig img, .eo2 .cvr-eoid-sig img { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
 .cvr-eoid-me { gap: .6mm; }
 
-/* 3.99.527: THE AVERAGE LINE in royal blue and white (clear over the green and red bars) */
-.cdl-avg { height: 4px !important; margin-bottom: -2px; box-sizing: border-box; border-top: 1px solid #fff !important; border-bottom: 1px solid #fff !important;
-  background: repeating-linear-gradient(90deg, #1d4fb0 0 12px, #fff 12px 18px); box-shadow: 0 0 0 .5px rgba(29, 79, 176, .35); }
-.cdl-avg b { top: 2px; background: #1d4fb0 !important; color: #fff !important; box-shadow: 0 0 0 2px #fff; }
-.cdl-avg b small { color: #fff !important; opacity: .85; }
-.cdl-key .cdl-avgtag i.ln { border-top: 0 !important; height: 4px; width: 22px; display: inline-block; vertical-align: middle; background: repeating-linear-gradient(90deg, #1d4fb0 0 6px, #fff 6px 9px); box-shadow: 0 0 0 1px #1d4fb0; border-radius: 1px; }
+/* 3.99.528: THE AVERAGE LINE: one thin, clean, solid royal blue line with a fine white edge (clear over the bars and the
+   background); a small AVG tag at its end */
+.cdl-avg { height: 2px !important; margin-bottom: -1px; box-sizing: content-box; border: 0 !important; background: #1d4fb0 !important;
+  box-shadow: 0 0 0 1px #fff, 0 1px 3px rgba(16, 40, 90, .25) !important; border-radius: 2px; }
+.cdl-plot { padding-right: 36px !important; }
+.cdl-avg b { top: 1px !important; width: 32px !important; padding: 2px 0 !important; border-radius: 5px !important; background: #1d4fb0 !important; color: #fff !important;
+  font: 800 8.5px/1.05 Inter, Arial, sans-serif !important; box-shadow: 0 0 0 1.5px #fff !important; }
+.cdl-avg b small { font-size: 6px !important; letter-spacing: .1em !important; color: #fff !important; opacity: .8; }
+.cdl-key .cdl-avgtag i.ln { border-top: 0 !important; display: inline-block; width: 18px; height: 2px; vertical-align: middle; background: #1d4fb0; border-radius: 2px; box-shadow: none; }
 
 /* 3.99.527: the employee's signature, small and fitted in its box under the photo (ID card application form) */
 .ja-pcol { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1mm; }
@@ -6980,3 +6983,17 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .dk-flag { position: relative; flex: none; margin-left: auto; width: 46px; height: 28px; border-radius: 4px; background: #006a4e; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 .dk-flag::after { content: ""; position: absolute; left: 45%; top: 50%; width: 15px; height: 15px; border-radius: 50%; background: #f42a41; transform: translate(-50%, -50%); }
 @media (max-width: 520px) { .dk-hero { padding: 14px; gap: 11px; } .dk-ic { width: 42px; height: 42px; } .dk-m b { font-size: 20px; } .dk-flag { width: 36px; height: 22px; } .dk-flag::after { width: 12px; height: 12px; } }
+/* 3.99.528: the report's AVG key: the thin royal blue line of the candle chart */
+.mr-key i.ln { height: .6mm !important; border-top: 0 !important; background: #1d4fb0; border-radius: .3mm; }
+/* 3.99.528: the Sales Report / Profit & Loss tables: white words on their royal blue head (the ink-saving head colour hid them) */
+.page .mr-t thead th { color: #fff; }
+
+/* 3.99.528: A CLOSED ACCOUNT: its balance due in red; the payment form says it takes only payments up to that balance */
+.due-card.closed, #main .due-card.closed { border-color: #f3c4c4; border-left: 6px solid #d23b3b; box-shadow: 0 4px 16px rgba(210, 59, 59, .08); background: #fff6f6; }
+.due-card.closed .v { color: #c62828; }
+.due-card.closed small { color: #a12b2b; font-weight: 700; }
+.np-due.closed { flex-wrap: wrap; border-color: #d23b3b; border-left-color: #d23b3b; background: #fff6f6; }
+.np-due.closed b { color: #c62828; }
+.np-closed { flex-basis: 100%; display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; color: #a12b2b; }
+.np-closed svg { width: 13px; height: 13px; }
+.due-red { color: #c62828; font-weight: 800; }
