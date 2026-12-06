@@ -33,34 +33,8 @@
   // 5. Employee
   // ======================================================================
 
-  V.employees = async () => {
-    E.shell("employees", "Employees", `${E.eoTabs("employees")}
-      <div class="tabs" id="emF"><button type="button" class="on" data-f="current">Current</button><button type="button" data-f="terminated">Terminated</button><button type="button" data-f="">All</button></div>
-      <div class="btnrow">${isAdmin() ? `<a class="btn primary" href="#newemployee">+ New Employee</a>` : ""}</div>
-      <div id="emRes">${busy()}</div>`);
-    const here = E.stillHere();
-    const [{ data, error }, att] = await Promise.all([
-      sb.from("employees").select("*").order("created_at", { ascending: false }),
-      sb.from("attachments").select("owner_id, kind").eq("owner_type", "employee").in("kind", ["signature", "signed_form", "application"])
-    ]);
-    if (!here()) return; // 3.35: another page was opened while the list loaded
-    if (error) return fail(error, "Could not load employees");
-    const docs = new Set((att.data || []).map((a) => a.owner_id));
-    const all = (data || []).map((r) => ({ ...r, verified: r.status === "active" && (!!r.job_application_id || docs.has(r.id)) }));
-    const run = (f) => {
-      const rows = f === "current" ? all.filter((r) => r.status !== "terminated") : f ? all.filter((r) => r.status === f) : all;
-      $("#emRes").innerHTML = E.grid({ cols: [
-        { label: "Employee No", get: (r) => r.employee_no }, { label: "Name", html: (r) => `${esc(fullName(r))} ${verifiedBadge(r.verified)}` }, { label: "Position", get: (r) => r.position || "" },
-        { label: "Email", get: (r) => r.email }, { label: "Access", get: (r) => accessText(r.role, r.modules) },
-        { label: "Salary", num: true, get: (r) => peso(r.monthly_salary) },
-        { label: "Status", html: (r) => r.approval_status === "pending" ? `<span class="pill pending">WAITING FOR APPROVAL</span>` : r.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(r.status) }],
-        rows, onRow: true, empty: f === "terminated" ? "No terminated employees." : "No employees yet." });
-      E.bindGrid($("#emRes"), rows, (r) => (location.hash = "employee/" + r.id));
-      E.setRecords(`Employees: ${rows.length}`);
-    };
-    $$("#emF button").forEach((b) => (b.onclick = () => { $$("#emF button").forEach((x) => x.classList.toggle("on", x === b)); run(b.dataset.f); }));
-    run("current");
-  };
+  // 3.99.529: the Employees list is the new Employees dashboard (modules18.js); its helpers are shared from here
+  E.accessText = accessText; E.verifiedBadge = verifiedBadge;
 
   const EXP_COLS = ["Company", "Position", "From", "To"];
   const expRow = (r = {}) => `<tr><td><input type="text" class="x1" value="${esc(r.company || "")}"></td><td><input type="text" class="x2" value="${esc(r.position || "")}"></td><td><input type="text" class="x3" value="${esc(r.from || "")}" placeholder="2022"></td><td><input type="text" class="x4" value="${esc(r.to || "")}" placeholder="2024"></td><td><button type="button" class="btn danger" aria-label="Remove row">✕</button></td></tr>`;
@@ -813,7 +787,7 @@
   };
 
   V.payroll = async () => {
-    E.shell("payroll", "Payroll", `${E.eoTabs("payroll")}
+    E.shell("payroll", "Payroll", `${(E.empTabs || E.eoTabs)("payroll")}
       <div class="options"><fieldset class="opt"><legend>Month</legend><div class="fields"><label for="prMonth">For Month</label><input type="month" id="prMonth" value="${nowMonth()}"></div></fieldset></div>
       <div class="btnrow">${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn ok" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></div>
       <div id="prNote"></div>
@@ -890,7 +864,7 @@
 
   // ---------- job positions ----------
   V.positions = async () => {
-    E.shell("positions", "Job Positions", `${E.eoTabs("positions")}
+    E.shell("positions", "Job Positions", `${(E.empTabs || E.eoTabs)("positions")}
       ${isAdmin() ? `<form class="window" id="poForm" novalidate style="margin-bottom:10px"><div class="wtitle">New Job Position</div><div class="wbody"><div class="formgrid">
         <div class="fields wide"><label for="poTitle">Position Title *</label><input type="text" id="poTitle" placeholder="e.g. Warehouse Supervisor">
           <label for="poCo">Company Name</label><input type="text" id="poCo" value="${esc(C.company.name)}">
@@ -941,7 +915,7 @@
     { label: "Status", html: (r) => pill(r.status) }, { label: "Approval No", get: (r) => r.approval_no || "" }
   ];
   V.jobapps = async () => {
-    E.shell("jobapps", "Job Applications", `${E.eoTabs("jobapps")}
+    E.shell("jobapps", "Job Applications", `${(E.empTabs || E.eoTabs)("jobapps")}
       <div class="tabs" id="jaF"><button type="button" class="on" data-f="submitted">Waiting for Review</button><button type="button" data-f="approved">Approved</button><button type="button" data-f="rejected">Rejected</button><button type="button" data-f="">All</button></div>
       <div id="jaRes">${busy()}</div>`);
     const fresh = E.loadGuard();
