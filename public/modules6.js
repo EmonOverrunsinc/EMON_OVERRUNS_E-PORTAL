@@ -948,7 +948,7 @@
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
     $("#cvPdf").onclick = async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
-      E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, ...(card ? {} : { size: "letter" }) }); };
+      E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, file: v.cv_no, ...(card ? {} : { size: "letter" }) }); }; // 3.99.527: the PDF is named by the voucher no
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
     if ($("#cvDel")) $("#cvDel").onclick = async () => {
       if (!(await E.confirmBox(`Delete collection voucher <b>${esc(v.cv_no)}</b> (PHP ${peso(v.amount)} from ${esc(v.received_from)})? This cannot be undone.`, { ok: "Delete", danger: true }))) return;

@@ -6942,3 +6942,41 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .cvr-eoid-sig, .eo2 .cvr-eoid-sig { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 15mm; height: 6.4mm; padding: .5mm; border: .25mm solid #7f9ed8; border-radius: 1mm; background: #fff; overflow: hidden; }
 .cvr-eoid-sig img, .eo2 .cvr-eoid-sig img { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
 .cvr-eoid-me { gap: .6mm; }
+
+/* 3.99.527: THE AVERAGE LINE in royal blue and white (clear over the green and red bars) */
+.cdl-avg { height: 4px !important; margin-bottom: -2px; box-sizing: border-box; border-top: 1px solid #fff !important; border-bottom: 1px solid #fff !important;
+  background: repeating-linear-gradient(90deg, #1d4fb0 0 12px, #fff 12px 18px); box-shadow: 0 0 0 .5px rgba(29, 79, 176, .35); }
+.cdl-avg b { top: 2px; background: #1d4fb0 !important; color: #fff !important; box-shadow: 0 0 0 2px #fff; }
+.cdl-avg b small { color: #fff !important; opacity: .85; }
+.cdl-key .cdl-avgtag i.ln { border-top: 0 !important; height: 4px; width: 22px; display: inline-block; vertical-align: middle; background: repeating-linear-gradient(90deg, #1d4fb0 0 6px, #fff 6px 9px); box-shadow: 0 0 0 1px #1d4fb0; border-radius: 1px; }
+
+/* 3.99.527: the employee's signature, small and fitted in its box under the photo (ID card application form) */
+.ja-pcol { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1mm; }
+.ja-sig { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 30mm; height: 9mm; padding: .7mm; border: 1px solid #000; overflow: hidden; background: #fff; }
+.ja-sig img { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.ja-pcol small { font: 700 6.5pt Arial, sans-serif; letter-spacing: .14em; color: #333; }
+
+/* 3.99.527: after Submit: the application no and the form to download or print */
+.ria-done { display: grid; justify-items: center; text-align: center; gap: 4px; padding: 8px 4px 2px; }
+.ria-done-ic { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #e8f6ee; color: #1e8e4e; margin-bottom: 6px; }
+.ria-done-ic svg { width: 28px; height: 28px; }
+.ria-done small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: #6b7a99; }
+.ria-done > b { font-size: 22px; color: #1d4fb0; letter-spacing: .04em; }
+.ria-done p { margin: 8px 0 0; color: #3c4a66; font-size: 14px; line-height: 1.5; }
+.ria-done-m .wfoot { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 520px) { .ria-done-m .wfoot .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* 3.99.527: DHAKA OFFICE: the office in Dhaka, MODINA FASHION, on top */
+.dk-hero { position: relative; display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 16px 18px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(135deg, #1d4fb0 0%, #173f8f 100%); color: #fff; box-shadow: 0 8px 22px rgba(29, 79, 176, .18); }
+.dk-hero::before { content: ""; position: absolute; right: -40px; top: -60px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, .06); }
+.dk-ic { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: rgba(255, 255, 255, .14); }
+.dk-ic svg { width: 26px; height: 26px; }
+.dk-m { display: grid; gap: 2px; min-width: 0; }
+.dk-m small { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #f2c94c; }
+.dk-m b { font-size: 24px; font-weight: 900; letter-spacing: .06em; line-height: 1.15; }
+.dk-m em { display: flex; align-items: center; gap: 5px; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #dce6fb; }
+.dk-m em svg { width: 14px; height: 14px; }
+.dk-flag { position: relative; flex: none; margin-left: auto; width: 46px; height: 28px; border-radius: 4px; background: #006a4e; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+.dk-flag::after { content: ""; position: absolute; left: 45%; top: 50%; width: 15px; height: 15px; border-radius: 50%; background: #f42a41; transform: translate(-50%, -50%); }
+@media (max-width: 520px) { .dk-hero { padding: 14px; gap: 11px; } .dk-ic { width: 42px; height: 42px; } .dk-m b { font-size: 20px; } .dk-flag { width: 36px; height: 22px; } .dk-flag::after { width: 12px; height: 12px; } }

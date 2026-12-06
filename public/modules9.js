@@ -365,14 +365,31 @@
       e.currentTarget.disabled = true;
       const { data, error } = await sb.rpc("reissue_apply", { p_eoid: ok.eoid, p_name: ok.name, p_reason: reason(), p_details: $("#riDet", m.el).value.trim() });
       if (error) { e.currentTarget.disabled = false; return fail(error, "Could not submit"); }
-      m.close(); toast(`Application ${data.ref_no} submitted. The card is on hold. Print the form and sign it.`); after?.();
+      m.close(); after?.();
       const { data: row } = await sb.from("card_reissue_requests").select("*").eq("ref_no", data.ref_no).maybeSingle().then((r) => r, () => ({ data: null }));
-      if (row) printReissueApp(row);
+      appSubmitted(data.ref_no, row);
     };
+  }
+  // 3.99.527: AFTER SUBMIT: the application no, and the form to DOWNLOAD (PDF) or PRINT, to sign and give to the office
+  function appSubmitted(refNo, row) {
+    const d = E.modal("Application Submitted", `<div class="ria-done"><span class="ria-done-ic">${ic("check")}</span>
+        <small>APPLICATION NO</small><b class="mono">${esc(refNo || "")}</b>
+        <p>Submitted. The card is on hold until the Director decides.<br>Download or print the <b>application form</b>, sign it, and give it to the office.</p></div>`,
+      `<button type="button" class="btn" data-x>Close</button>${row ? `<button type="button" class="btn" id="riDl">${ic("download")} Download Form</button><button type="button" class="btn primary" id="riPr">${ic("print")} Print Form</button>` : ""}`, { cls: "ria-done-m" });
+    $("[data-x]", d.el).onclick = () => d.close();
+    if (!row) return;
+    $("#riDl", d.el).onclick = () => { d.close(); printReissueApp(row, "download"); };
+    $("#riPr", d.el).onclick = () => { d.close(); printReissueApp(row, "print"); };
+  }
+  // the employee's signature: the approved one on the profile, else the one on the employee record (3.99.527)
+  async function empSignature(em) {
+    const p = em?.profile_id ? await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle().then((x) => x.data, () => null) : null;
+    const path = p?.signature_status === "approved" ? p.signature_path : em?.signature_path;
+    return path ? (await E.uploadedSignature?.(path).catch(() => "")) || "" : "";
   }
   // 3.99.523: the printed EMPLOYEE ID CARD APPLICATION FORM (one A4, laid out like the job application form): the employee,
   // the current card, the reason, the fee, the declaration and the two signatures (the Director's stamp once approved)
-  function reissueAppPage(r, em, card, photo) {
+  function reissueAppPage(r, em, card, photo, sig = "") {
     const nm = fullName(em).toUpperCase(), pos = String(em.position || "").toUpperCase();
     const ok = ["approved", "done"].includes(r.status), sign = ok && r.decided_by_name ? E.approvedBy(null, r.decided_by_name, r.decided_at) : null;
     const st = { pending: "FOR THE DIRECTOR'S REVIEW · CARD ON HOLD", approved: "APPROVED · NEW CARD TO BE MADE", done: "APPROVED · NEW CARD MADE", rejected: "NOT APPROVED" }[r.status] || String(r.status || "").toUpperCase();
@@ -382,7 +399,8 @@
           <div class="ja-ids"><div><span>Application No</span><b class="mono">${esc(r.ref_no || "")}</b></div><div><span>Name</span><b>${esc(nm)}</b></div>
             <div><span>Employee No</span><b class="mono">${esc(em.employee_no || "")}</b></div><div><span>Position</span><b>${esc(pos)}</b></div>
             ${ok ? `<div class="ja-appr">( APPROVED ) ${esc(mdy(r.decided_at))}</div>` : ""}</div></div>
-        <div class="ja-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div></div>
+        <div class="ja-pcol"><div class="ja-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
+          <div class="ja-sig">${sig ? `<img src="${esc(sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div></div>
       <div class="ph-title">EMPLOYEE ID CARD APPLICATION FORM</div>
       ${E.box("Employee Details", `<div class="pgrid2">${E.cell("Full Name", nm, "hl")}${E.cell("Employee No", em.employee_no)}${E.cell("Position", pos)}${E.cell("Date Hired", mdy(em.date_hired))}
         ${E.cell("Phone", em.phone)}${E.cell("Email", em.email)}</div>`)}
@@ -395,13 +413,14 @@
       ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct. I understand that my current ID card is on hold and is revoked when this application is approved, that the ID card fee of PHP 150.00 is paid before the new card is released, and that a lost card found must be returned to the office.</p>`)}
       ${E.sigs("Applicant's Signature / Date", sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign)}`;
   }
-  async function printReissueApp(r) {
+  async function printReissueApp(r, auto = "") {
     const [em, card] = await Promise.all([
       sb.from("employees").select("*").eq("id", r.employee_id).maybeSingle().then((x) => x.data, () => null),
       r.card_id ? sb.from("employee_cards").select("card_no, issued_at, valid_until, status").eq("id", r.card_id).maybeSingle().then((x) => x.data, () => null) : null]);
     if (!em) return toast("The employee could not be loaded.", true);
-    const [photo] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.loadSignatures?.().catch(() => {})]);
-    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo)], { trx: r.id });
+    const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", empSignature(em), E.loadSignatures?.().catch(() => {})]);
+    // 3.99.527: the PDF is named by the application no (e.g. 2026EMP12001)
+    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig)], { trx: r.id, file: r.ref_no, auto });
   }
   const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
   function reissueTrack(r) {
