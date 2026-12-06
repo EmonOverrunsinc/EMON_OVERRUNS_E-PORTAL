@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.521"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.522"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.521"; // the same in index.html (?v=) and in version.json
+  const BUILD = "3.99.522"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -829,6 +829,9 @@
     const { data, error } = await sb.from("profiles").select("*").eq("id", S.session.user.id).maybeSingle();
     if (error) fail(error, "Could not load your profile");
     S.profile = data;
+    // 3.99.522: an active login: the device check and the agreements are asked now, together with the next questions
+    // (deviceGate / legalGate use these answers, so the portal opens one or two waits sooner)
+    if (data?.status === "active") { window.EO.deviceGate?.()?.catch(() => {}); window.EO.legalWarm?.(); }
     // 2.2: the main Director (one account only) edits a customer's details; the job position shown with the user's
     // name (the Director is shown as Director). 3.0: both asked at the same time.
     const [md, pos] = await Promise.all([
@@ -2499,7 +2502,7 @@
     for (const v of $$("#main .tile .v")) {
       if (!v.offsetParent) continue;
       const key = v.textContent + "|" + v.clientWidth;
-      if (v.dataset.fit === key) continue;
+      if (v.dataset.fit === key && v.scrollWidth <= v.clientWidth + 1) continue; // 3.99.522: still too wide (late font, late layout): fitted again
       v.style.fontSize = "";
       let fs = parseFloat(getComputedStyle(v).fontSize);
       const min = Math.max(11, fs * 0.55);
@@ -2507,8 +2510,9 @@
       v.dataset.fit = key;
     }
   };
-  let wideT = 0, amT = 0;
-  const wideSoon = () => { clearTimeout(wideT); wideT = setTimeout(() => { markWide(); fitTiles(); }, 150); clearTimeout(amT); amT = setTimeout(actionMenus, 0); };
+  let wideT = 0, amT = 0, fitT = 0;
+  const wideSoon = () => { clearTimeout(wideT); wideT = setTimeout(() => { markWide(); fitTiles(); }, 150); clearTimeout(amT); amT = setTimeout(actionMenus, 0); clearTimeout(fitT); fitT = setTimeout(fitTiles, 900); };
+  document.fonts?.ready.then(() => fitTiles());
   new MutationObserver(wideSoon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"] });
   window.addEventListener("resize", wideSoon);
   document.addEventListener("click", wideSoon, true); // a tab opened (shown by its class)
@@ -2926,7 +2930,10 @@
         rect.width, fontSize, 0, "#aacbff");
     }
   }
-  async function renderPdf(desk) {
+  // 3.99.522: every PDF made by the portal is LOCKED: it opens and prints, but cannot be changed, copied or filled in
+  // (a random owner password that nobody knows), and it carries the company, the title and the TRX ID in its properties
+  const pdfLock = () => ({ userPassword: "", ownerPassword: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""), userPermissions: ["print"] });
+  async function renderPdf(desk, meta = {}) {
     const [h2c, lib] = await Promise.all([need("h2c"), need("jspdf")]);
     await Promise.all([document.fonts?.ready, ...$$("img", desk).map((im) => im.decode().catch(() => {}))]);
     let pdf = null;
@@ -2973,7 +2980,7 @@
         const k = Math.min(w / cw, h / ph);
         // 3.99.169: every sheet is A4 (an A5 receipt sits on the top half of an A4 portrait sheet)
         const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : [210, 297]; // 3.99.423: Letter stays Letter
-        if (!pdf) pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true });
+        if (!pdf) pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() });
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
         pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
@@ -2983,6 +2990,8 @@
       canvas.width = canvas.height = 0;
     }
     if (!pdf) throw new Error("there is no page");
+    pdf.setProperties({ title: String(meta.title || document.title || C.company.name), subject: meta.trx ? `TRX ID ${String(meta.trx).toUpperCase()}` : `${C.company.name} official document`,
+      author: C.company.name, creator: `${C.company.name} E-PORTAL`, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
     return pdf.output("blob");
   }
   async function savePdf(pv, desk, title, btn) {
@@ -3003,7 +3012,7 @@
     try {
       const originals = $$("canvas", desk), copies = $$("canvas", capture);
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
-      const blob = await renderPdf(capture);
+      const blob = await renderPdf(capture, { title, trx: capture.querySelector(".pg-trx")?.textContent.replace(/^TRX ID\s*/, "") || "" });
       const name = (String(title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
       await downloadZip(name, blob); ok = true;
     } catch (e) {
@@ -3037,6 +3046,23 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}${line(18, "#1d4fb0", ".20")}${line(112, "#a87a22", ".24")}</svg>`;
     return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
   };
+  // 3.99.522: HIGH SECURITY ON THE SCREEN. Over every page of a preview lies a faint VIEW ONLY line with the name of who is
+  // looking and the time (a photo of the screen shows who took it). Screen only: never printed (styles.css) and never in the
+  // PDF (data-html2canvas-ignore). The words of a paper cannot be selected or copied, its pictures cannot be dragged or saved.
+  const viewMark = () => {
+    const who = String(S.profile?.full_name || "").toUpperCase(), when = dateTime(new Date().toISOString());
+    const one = (x, y) => `<text x="${x}" y="${y}" text-anchor="middle" transform="rotate(-24 ${x} ${y})" font-family="Arial" font-weight="700" font-size="10" fill="#1d4fb0" fill-opacity=".08" letter-spacing=".5"><tspan x="${x}">${esc(`VIEW ONLY · ${C.company.name}`)}</tspan><tspan x="${x}" dy="13">${esc(who ? `${who} · ${when}` : when)}</tspan></text>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="540" height="280">${one(135, 75)}${one(405, 215)}</svg>`; // wide enough: no word cut at the edges
+    return `<div class="pg-view" data-html2canvas-ignore="true" aria-hidden="true" style="background-image:url('data:image/svg+xml,${encodeURIComponent(svg)}')"></div>`;
+  };
+  const editable = (t) => t?.closest?.("input, textarea, select, [contenteditable='true']");
+  const onPaper = (t) => !!t?.closest?.(".preview .pv-desk") && !editable(t);
+  ["copy", "cut", "contextmenu", "dragstart", "selectstart"].forEach((ev) => document.addEventListener(ev, (e) => { if (onPaper(e.target)) e.preventDefault(); }));
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !$(".preview .pv-desk") || editable(e.target)) return;
+    const k = e.key.toLowerCase();
+    if (k === "c" || k === "x" || k === "a" || k === "s" || k === "u") { e.preventDefault(); toast("This paper is protected. Use Print or Download."); }
+  });
   // 3.99.199: A CUSTOMER'S PAPER (opts.customerId): the customer's Public Identification is in the security line; with HIDE
   // IDENTITY the real name on the paper is replaced by the Public Identification (only on the printed / downloaded paper)
   const docCust = new Map();
@@ -3242,6 +3268,7 @@
     closePreview();
     const cls = size ? " " + size : landscape ? " landscape" : "";
     const band = secBand(opts.secId || docId(title), dc?.public_ident || "");
+    const view = viewMark(); // 3.99.522
     // 3.99.200: no "Date Printed / Printed by" line on the papers (the paper shows who PREPARED it, with the EOID)
     const dated = () => "";
     S.docTitle = document.title;
@@ -3257,7 +3284,7 @@
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
       </div>
-      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div></div>`)).join("")}</div>
+      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     gridPlaces(pv);
     const footers = $$(".page", pv).map(page => {

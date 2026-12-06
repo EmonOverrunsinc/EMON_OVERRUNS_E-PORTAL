@@ -183,7 +183,10 @@
   const printTerms = (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t));
 
   // ---------- the popup after signing in ----------
-  let checking = null;
+  let checking = null, warm = null;
+  // 3.99.522: the agreements of this login are asked for together with the device check (one wait less when the portal opens)
+  const askAgreed = (p) => syncVersion().then(() => sb.from("legal_acceptances").select("terms_version").eq("user_id", p.id).in("terms_version", needsOf(p).map(VER)));
+  const legalWarm = () => { if (S.profile && S.legalOk !== S.profile.id) warm = { id: S.profile.id, at: Date.now(), q: askAgreed(S.profile) }; };
   // 3.70: true when this login has agreed to everything it needs; false while an agreement is waiting (the portal is not
   // drawn behind it: nothing can be used until they agree; Reject signs them out)
   async function legalGate() {
@@ -192,9 +195,11 @@
     if ($(".legal-ov")) return false;
     if (checking) return checking;
     checking = (async () => {
+      const early = warm && warm.id === S.profile.id && Date.now() - warm.at < 60000 ? warm.q : null;
+      warm = null;
       await syncVersion();
       const needs = needsOf(S.profile);
-      const { data, error } = await sb.from("legal_acceptances").select("terms_version").eq("user_id", S.profile.id).in("terms_version", needs.map(VER));
+      const { data, error } = await (early || askAgreed(S.profile));
       if (error) { if (/legal_acceptances|does not exist|schema cache|42P01|PGRST20/.test(error.message + (error.code || ""))) { S.legalOk = S.profile.id; return true; } return false; } // the server has not 073 yet
       const have = new Set((data || []).map((r) => r.terms_version));
       let missing = needs.filter((t) => !have.has(VER(t)));
@@ -505,5 +510,5 @@
       if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location allowed. Thank you."); } else toast("Location is still off.", true); };
     $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
   }
-  Object.assign(E, { locationGate, legalGate, showTerms, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
+  Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
 })();
