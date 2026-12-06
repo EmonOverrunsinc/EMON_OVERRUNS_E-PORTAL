@@ -1146,28 +1146,31 @@
   // 3.99.309: dates on the shop papers read NOV-11-2026
   const shopDate = (d) => { const t = String(d || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return mdy(d); const x = new Date(t + "T00:00:00");
     return `${x.toLocaleDateString("en-US", { month: "short" }).toUpperCase()}-${String(x.getDate()).padStart(2, "0")}-${x.getFullYear()}`; };
-  // 3.99.490: LAST 30 DAYS on the sales papers: one bar a day up to the paper's day (green: at or above the average of the
-  // days with sales, red: below), the dashed average line and a line joining the days, like the store's Sales Flow chart
+  // 3.99.535: LAST 30 DAYS on the sales papers, IN CANDLES like the Emon Overruns Retail Store chart: a candle a day with
+  // sales (opens at the sales day before, closes at the day: green up, red down; the wick reaches the 7-day average), the
+  // gold 7-day average line and the amounts on the right. No line joining the days; a day without sales stays empty.
   async function last30(o, end) {
     const e = String(end || today()).slice(0, 10), [y, mo, d] = e.split("-").map(Number);
-    const days = Array.from({ length: 30 }, (_, i) => { const x = new Date(y, mo - 1, d - 29 + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; });
-    const { data } = await Promise.resolve(sb.from("outlet_sales").select("sale_date, total").eq("outlet_id", o.id).gte("sale_date", days[0]).lte("sale_date", e)).then((r) => r, () => ({ data: [] }));
-    const by = new Map((data || []).map((r) => [String(r.sale_date).slice(0, 10), num(r.total)]));
-    const vals = days.map((k) => by.get(k) || 0), on = vals.filter((v) => v > 0);
+    const all = Array.from({ length: 37 }, (_, i) => { const x = new Date(y, mo - 1, d - 36 + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; }), days = all.slice(7);
+    const { data } = await Promise.resolve(sb.from("outlet_sales").select("sale_date, total").eq("outlet_id", o.id).gte("sale_date", all[0]).lte("sale_date", e)).then((r) => r, () => ({ data: [] }));
+    const by = new Map(); (data || []).forEach((r) => { const k = String(r.sale_date).slice(0, 10); by.set(k, (by.get(k) || 0) + num(r.total)); });
+    const on = days.map((k) => by.get(k) || 0).filter((v) => v > 0);
     if (!on.length) return "";
-    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length, max = Math.max(...vals, avg) || 1;
-    const W = 860, H = 120, top = 8, bw = W / 30, y0 = (v) => top + (H - top) * (1 - v / max); // 3.99.506: the paper's shape: no stretched numbers
-    const bars = vals.map((v, i) => v > 0 ? `<rect x="${(i * bw + bw * 0.18).toFixed(1)}" y="${y0(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${(H - y0(v)).toFixed(1)}" rx="1.5" fill="${v >= avg ? "#1b7a3d" : "#c0262d"}"/>` : "").join("");
-    const pts = vals.map((v, i) => `${(i * bw + bw / 2).toFixed(1)},${y0(v).toFixed(1)}`).join(" ");
-    const lab = days.map((k, i) => `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${H + 13}" text-anchor="middle">${+k.slice(8)}</text>`).join("");
-    const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(Math.round(n)));
+    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length;
+    const rec = all.filter((k) => by.get(k) > 0), tv = rec.map((k) => by.get(k));
+    const cs = days.map((k) => { const i = rec.indexOf(k); if (i < 0) return null; const c = tv[i], op = i ? tv[i - 1] : c, w = tv.slice(Math.max(0, i - 6), i + 1), ma = w.reduce((a, b) => a + b, 0) / w.length;
+      return { c, o: op, ma, hi: Math.max(op, c, ma), lo: Math.min(op, c, ma) }; });
+    const W = 860, H = 120, top = 8, R = 42, bw = (W - R) / 30, X = (i) => i * bw + bw / 2, f1 = (v) => v.toFixed(1), live = cs.filter(Boolean);
+    const lo = Math.min(...live.map((x) => x.lo)), hi = Math.max(...live.map((x) => x.hi)), pad = (hi - lo) * 0.1 || hi * 0.1 || 1;
+    const sc = E.niceTicks(Math.max(0, lo - pad), hi + pad, 3), y0 = (v) => top + (H - top) * (1 - (v - sc.bot) / (sc.top - sc.bot)), cw = Math.max(3, bw * 0.6);
+    const grid = sc.ticks.filter((v) => v >= sc.bot && v <= sc.top).map((v) => `<line x1="0" x2="${W - R}" y1="${f1(y0(v))}" y2="${f1(y0(v))}" stroke="#e3e9f4" stroke-width="1"/><text x="${W - R + 5}" y="${f1(y0(v) + 3)}">${E.kNum(v)}</text>`).join("");
+    const cand = cs.map((x, i) => { if (!x) return ""; const col = x.c >= x.o ? "#1b7a3d" : "#c0262d", yb = y0(Math.max(x.o, x.c)), ye = y0(Math.min(x.o, x.c));
+      return `<line x1="${f1(X(i))}" x2="${f1(X(i))}" y1="${f1(y0(x.hi))}" y2="${f1(y0(x.lo))}" stroke="${col}" stroke-width="1"/><rect x="${f1(X(i) - cw / 2)}" y="${f1(yb)}" width="${f1(cw)}" height="${f1(Math.max(1.2, ye - yb))}" rx="1" fill="${col}"/>`; }).join("");
+    const ma = `<polyline points="${cs.map((x, i) => (x ? `${f1(X(i))},${f1(y0(x.ma))}` : "")).filter(Boolean).join(" ")}" fill="none" stroke="#d9a400" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const lab = days.map((k, i) => `<text x="${f1(X(i))}" y="${H + 13}" text-anchor="middle">${+k.slice(8)}</text>`).join("");
     return `<div class="soa-sec s30"><h4>Last 30 Days <span>${esc(shopDate(days[0]))} – ${esc(shopDate(e))} · Total PHP ${peso(total)} · Average PHP ${peso(avg)} · ${on.length} sales days</span></h4>
-      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" role="img" aria-label="Sales of the last 30 days">
-        <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${bars}
-        <line x1="0" x2="${W}" y1="${y0(avg).toFixed(1)}" y2="${y0(avg).toFixed(1)}" stroke="#1d4fb0" stroke-width="1.4" stroke-dasharray="6 4"/>
-        <polyline points="${pts}" fill="none" stroke="#10203f" stroke-width="1.6" stroke-linejoin="round"/>
-        <text class="s30-avg" x="${W - 2}" y="${(y0(avg) - 4).toFixed(1)}" text-anchor="end">AVG ${k(avg)}</text>${lab}</svg>
-      <div class="s30-key"><span><i style="background:#1b7a3d"></i>Above average</span><span><i style="background:#c0262d"></i>Below average</span><span><i class="dash"></i>Average</span></div></div>`;
+      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" role="img" aria-label="Sales candles of the last 30 days">${grid}
+        <line x1="0" x2="${W - R}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${cand}${ma}${lab}</svg></div>`;
   }
   async function printDay(o, date, sales, exps, mine, prev = 0, staff = []) {
     const mdy = shopDate; // 3.99.309
