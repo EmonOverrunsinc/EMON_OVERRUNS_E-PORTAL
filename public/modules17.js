@@ -239,7 +239,7 @@
     // opens at the day before's sales and closes at the day's sales (green up, red down); its wick reaches the 7-day average
     // (the gold line). The amounts on the right, a dashed line at the last day; below, each store's part of the day in its
     // colour. Move over or tap a day: its open, close, change and each store's sales. A day without a sales report is left out.
-    const SHOP_COL = ["#3d7bff", "#a78bfa", "#2dd4bf", "#fb923c", "#f472b6", "#94a3b8"];
+    const SHOP_COL = ["#1d4fb0", "#d9a400", "#1b9e5a", "#c0262d", "#7c3aed", "#0e7490"]; // royal blue and gold first
     const storeFlow = async (span = 30) => {
       const el = $("#olFlow"); if (!el) return;
       const shops = act.map((r) => r.o);
@@ -257,7 +257,7 @@
         return { d, o, c, ma, hi: Math.max(o, c, ma), lo: Math.min(o, c, ma), parts: shops.map((s) => val.get(`${s.id}|${d}`) || 0) };
       });
       const tf = `<div class="cx-tf">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n}D</button>`).join("")}</div>`;
-      const top = `<div class="cx-top"><div class="cx-pair">${E.logoHtml("cx-logo")}<div><h3>Stores Daily Flow</h3><small>ALL STORES / PHP · 1 DAY CANDLES</small></div></div>${tf}</div>`;
+      const top = `<div class="cx-top"><div class="cx-pair">${E.logoHtml("cx-logo")}<div><h3>Emon Overruns Retail Store</h3><small>PHP · 1 DAY CANDLES</small></div></div>${tf}</div>`;
       const bind = () => $$(".cx-tf button", el).forEach((b) => (b.onclick = () => { if (+b.dataset.n !== span) storeFlow(+b.dataset.n); }));
       if (!cs.some((x) => x.c)) { el.innerHTML = `${top}<div class="cx-empty">No sales in the last ${span} days.</div>`; bind(); return; }
       const n = cs.length, sty = getComputedStyle(el), ph = el.clientWidth < 560;
@@ -284,7 +284,7 @@
       const hiI = cv.indexOf(Math.max(...cv)), loI = cv.indexOf(Math.min(...cv)), sum = cv.reduce((a, b) => a + b, 0);
       const stat = (t, v, s = "") => `<div><small>${t}</small><b>PHP ${peso(v)}</b>${s ? `<i>${esc(s)}</i>` : ""}</div>`;
       el.innerHTML = `${top}
-        <div class="cx-price"><b class="${ld}">PHP ${peso(last.c)}</b><em class="${ld}">${ch >= 0 ? "▲" : "▼"} ${peso(Math.abs(ch))} (${sgn(pct)}${Math.abs(pct).toFixed(2)}%)</em>${last.d === today() ? '<span class="cx-live">LIVE</span>' : ""}<small>${esc(mdy(last.d))} · vs the day before</small></div>
+        <div class="cx-price"><b class="${ld}">PHP ${peso(last.c)}</b><em class="${ld}">${ch >= 0 ? "▲" : "▼"} ${peso(Math.abs(ch))} (${sgn(pct)}${Math.abs(pct).toFixed(2)}%)</em><small>${esc(mdy(last.d))}</small></div>
         <div class="cx-stats">${stat(`${span}D HIGH`, cv[hiI], mdy(cs[hiI].d))}${stat(`${span}D LOW`, cv[loI], mdy(cs[loI].d))}${stat("DAILY AVERAGE", sum / n, `${n} days with sales`)}${stat(`TOTAL · ${span} DAYS`, sum)}</div>
         <div class="cx-keys">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(cs.reduce((t, x) => t + x.parts[si], 0))}</b></span>`).join("")}</div>
         <div class="cx-ohlc" id="cxOhlc"></div>
@@ -314,7 +314,7 @@
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
-      ${S.hideMoney && !isAdmin() ? "" : `<section class="box cx" id="olFlow"><h3>Stores Daily Flow</h3><div class="loading">Loading…</div></section>${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
+      ${S.hideMoney && !isAdmin() ? "" : `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
       ${isAdmin() ? `<div class="pg-more"><button type="button" class="pg-more-btn" id="olMore" aria-label="More" aria-haspopup="true">⋯</button><div class="pg-more-list" id="olMoreList" hidden><button type="button" id="olNew">${ic("plus")} Add Store</button></div></div>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
