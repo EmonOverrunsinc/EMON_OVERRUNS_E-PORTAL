@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.526"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.527"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.526"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.527"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2861,7 +2861,30 @@
     return { ticks, top, bot };
   }
   const kNum = (n) => { const a = Math.abs(n), sg = n < 0 ? "−" : ""; return (a >= 1e6 ? `${sg}${+(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `${sg}${+(a / 1e3).toFixed(1)}K` : `${sg}${Math.round(a)}`); };
+  // 3.99.527: LIVE CANDLES: a sales report saved on any phone or computer redraws every open page that shows a candle
+  // chart, so its bars and the AVERAGE line show the new data at once (no refresh). A ping only (no data) on a Realtime
+  // broadcast channel; a page busy with a form, a pop-up or a print waits until it is free; a hidden tab redraws when seen.
+  let liveCh = null, liveT = 0, livePending = false;
+  const liveBusy = () => !!document.querySelector(".modal, .preview") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  function liveRedraw() {
+    clearTimeout(liveT);
+    liveT = setTimeout(async () => {
+      if (!document.querySelector("#main .cdl")) { livePending = false; return; }
+      if (document.hidden || liveBusy()) { livePending = true; return; }
+      livePending = false;
+      const y = window.scrollY; await route(); window.scrollTo(0, y);
+    }, 900);
+  }
+  function liveStart() {
+    if (liveCh || !S.session || typeof sb.channel !== "function") return;
+    try { liveCh = sb.channel("eo-live-sales").on("broadcast", { event: "sales" }, liveRedraw).subscribe(); } catch (_) { liveCh = null; }
+  }
+  const salesSaved = () => { liveStart(); try { liveCh?.send({ type: "broadcast", event: "sales", payload: { at: Date.now() } }); } catch (_) { /* the page itself redraws */ } };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && livePending) liveRedraw(); });
+  document.addEventListener("focusout", () => { if (livePending) setTimeout(() => { if (livePending && !liveBusy()) liveRedraw(); }, 400); });
+  new MutationObserver(() => { if (livePending && !liveBusy()) liveRedraw(); }).observe(document.body, { childList: true });
   function candles(vals, { labels = [], title = "", sub = "", empty = [], tips = [] } = {}) { // 3.99.448: the month total in the head; a tap on a day shows that day (tips: each store's part)
+    liveStart();
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
     const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
     // 3.99.522: one decimal up to 100K (15.6K, not 16K), so a bar and the average never look the same and coloured differently
@@ -2997,7 +3020,7 @@
       author: C.company.name, creator: `${C.company.name} E-PORTAL`, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
     return pdf.output("blob");
   }
-  async function savePdf(pv, desk, title, btn) {
+  async function savePdf(pv, desk, title, btn, file = "") { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
     if (btn.disabled) return;
     const label = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = `<span class="spin sm"></span> Preparing ZIP…`;
@@ -3016,7 +3039,7 @@
       const originals = $$("canvas", desk), copies = $$("canvas", capture);
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
       const blob = await renderPdf(capture, { title, trx: capture.querySelector(".pg-trx")?.textContent.replace(/^TRX ID\s*/, "") || "" });
-      const name = (String(title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
+      const name = (String(file || title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
       await downloadZip(name, blob); ok = true;
     } catch (e) {
       console.error(e);
@@ -3345,7 +3368,11 @@
       const count = paginatePaper($("#pvDesk", pv));
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       requestAnimationFrame(underStamp);
-    }).catch(() => toast("Document details could not be loaded.",true)).finally(() => printButtons.forEach(b => { b.disabled = false; }));
+    }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
+      printButtons.forEach(b => { b.disabled = false; });
+      // 3.99.527: opened from "Download Form" / "Print Form": the download or the print starts by itself when the paper is ready
+      if (opts.auto && pv.isConnected) setTimeout(() => $(opts.auto === "print" ? "#pvPrint" : "#pvPdf", pv)?.click(), 250);
+    });
     document.body.appendChild(pv);
     bwPictures($("#pvDesk", pv)); // 3.99.15
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
@@ -3393,7 +3420,7 @@
       const r = await window.EOApp.printPdf(title).catch((e) => ({ error: String(e) }));
       if (r?.error) window.print();
     };
-    $("#pvPdf", pv).onclick = (e) => { logPrint("download"); savePdf(pv, desk, title, e.currentTarget); };
+    $("#pvPdf", pv).onclick = (e) => { logPrint("download"); savePdf(pv, desk, title, e.currentTarget, opts.file); };
     $("#pvClose", pv).onclick = closePreview;
     // 3.29: every document keeps its A4 layout; on a screen narrower than the page (a phone), Fit shows the whole A4
     // page as it prints. The print itself is always 100%.
@@ -3935,7 +3962,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { xlsxBlob, isCoAdmin, candles, uidBox, uidText, officeText,
+  Object.assign(window.EO, { xlsxBlob, isCoAdmin, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, pushAlert, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,

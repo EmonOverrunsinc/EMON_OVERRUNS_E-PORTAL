@@ -672,6 +672,7 @@
       const pics = Array.from($("#osPic", m.el).files || []);
       const failed = pics.length ? await E.uploadRecords("outlet_sales", r.data.id, "sales_report", pics) : 0;
       m.close();
+      E.salesSaved?.(); // 3.99.527: every other open page with a candle chart redraws (the new average)
       const why = bad ? (bad.code === "23514" || /kind_check/.test(bad.message || "") ? "run the database update 113 on the updates page, then add them with Expense / Bill" : bad.message || "try again with Expense / Bill") : "";
       toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${failed} photo(s) could not be uploaded.` : `Sales saved: PHP ${peso(r.data.total)}${outs.length ? ` · out PHP ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
       const destination = `#outlet/${o.id}/${date.slice(0, 7)}`;
@@ -1258,7 +1259,10 @@
   V.regional = async () => {
     const it = E.regionalItems();
 
-    E.shell("regional", "Dhaka Office", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
+    // 3.99.527: the office in Dhaka, MODINA FASHION, on top of the page
+    E.shell("regional", "Dhaka Office", `<section class="dk-hero" aria-label="The office in Dhaka"><span class="dk-ic">${ic("building")}</span>
+        <div class="dk-m"><small>THE OFFICE IN DHAKA</small><b>MODINA FASHION</b><em>${ic("pin")} DHAKA, BANGLADESH</em></div><i class="dk-flag" title="Bangladesh" aria-hidden="true"></i></section>
+      <section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
     const here = E.stillHere();
     officeStaff($("#offStaff"), "dhaka"); E.officeReport?.("Dhaka Office"); // 3.99.326
     const cnt = (q) => q.then((r) => (r.error ? null : r.count), () => null);
