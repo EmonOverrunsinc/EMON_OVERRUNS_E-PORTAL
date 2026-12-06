@@ -257,7 +257,7 @@
         return { d, o, c, ma, hi: Math.max(o, c, ma), lo: Math.min(o, c, ma), parts: shops.map((s) => val.get(`${s.id}|${d}`) || 0) };
       });
       const tf = `<div class="cx-tf">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n}D</button>`).join("")}</div>`;
-      const top = `<div class="cx-top"><div class="cx-pair"><span class="cx-coin">EO</span><div><h3>Stores Daily Flow</h3><small>ALL STORES / PHP · 1 DAY CANDLES</small></div></div>${tf}</div>`;
+      const top = `<div class="cx-top"><div class="cx-pair">${E.logoHtml("cx-logo")}<div><h3>Stores Daily Flow</h3><small>ALL STORES / PHP · 1 DAY CANDLES</small></div></div>${tf}</div>`;
       const bind = () => $$(".cx-tf button", el).forEach((b) => (b.onclick = () => { if (+b.dataset.n !== span) storeFlow(+b.dataset.n); }));
       if (!cs.some((x) => x.c)) { el.innerHTML = `${top}<div class="cx-empty">No sales in the last ${span} days.</div>`; bind(); return; }
       const n = cs.length, sty = getComputedStyle(el), ph = el.clientWidth < 560;
