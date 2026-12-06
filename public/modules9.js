@@ -155,10 +155,8 @@
       <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(em.employee_no)}</b></div>
     </div>`;
   }
-  // The print: front and back side by side on A4, corner marks to cut, a dotted line to fold.
-  const sheet = (d) => `<div class="idc-sheet">
-      <div class="idc-pair print"><i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>${front(d)}<div class="idc-fold"></div>${back(d)}</div>
-</div>`;
+  // The print: front and back side by side, dotted lines to cut. 3.99.522: at the top of the A4 paper, no corner marks
+  const sheet = (d) => `<div class="idc-sheet"><div class="idc-pair print">${front(d)}<div class="idc-fold"></div>${back(d)}</div></div>`;
 
   // Everything the card shows: the photo, the holder's signature, the signature of the Director who issued it, the blood type.
   async function cardData(em, card) {

@@ -119,7 +119,8 @@ the top) never cut a barcode, the logo or any words. The company address line al
 
 **New versions (2.1):** `public/version.json` names the version on the server. When it changes, an open E-Portal shows
 "A new version … is ready — Update now" and loads it at the next page change. When you release a version, change it
-in three places: `version.json`, `BUILD` in `app.js`, and `?v=` in `index.html`.
+in two places, `version.json` and `BUILD` in `app.js`, then run `node tools/stamp-files.mjs` (3.99.522): it puts a
+fingerprint of each file in `index.html` (`?v=`), so after an update the browser downloads only the files that changed.
 
 **Website QR (2.1):** every printed page and PDF ends with a small QR code (13 mm) of the website
 **https://emonoverruns.online**, with the address under "Scan to visit". Scanning it opens the website. The address is
@@ -153,7 +154,7 @@ email texts and the first sign-up: [docs/SINGAPORE_SERVER.md](docs/SINGAPORE_SER
    and press Run, once. It holds every database file above, in order, up to update 2.2 (made by
    `python3 supabase/build_new_server_setup.py`), and ends with **E-PORTAL SERVER READY**: the tables, security rules,
    numbering, audit trail, storage buckets and monthly schedules. Then point `public/config.js` to the project (Project
-   URL and publishable key) and raise the version (`version.json`, `BUILD` in `app.js`, `?v=` in `index.html`).
+   URL and publishable key), raise the version (`version.json`, `BUILD` in `app.js`) and run `node tools/stamp-files.mjs`.
 2. **Host the site**: upload the `public/` folder to any static host, such as Cloudflare Pages or Netlify. There is no build step.
    - Cloudflare: Workers & Pages › Create › connect this repository, no build command, output directory `public`.
    - Netlify: drag the `public` folder onto app.netlify.com/drop.

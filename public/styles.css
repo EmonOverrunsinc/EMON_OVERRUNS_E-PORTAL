@@ -6741,3 +6741,23 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 #main div:has(> table.kv-table) { container-type: inline-size; }
 @media (min-width: 1100px) { #main .kv-table tbody { grid-template-columns: 1fr; } }
 @container (min-width: 640px) { #main .kv-table tbody { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
+/* 3.99.522: the header bars of every paper: a light touch of the royal blue (visible, very little ink) */
+.page .pbox-h, .page .ol-sec, .page .cx-sec, .page .qx-h { background: #e4ecfa !important; color: #1d4fb0 !important; }
+.page table thead th { background-color: #edf2fc; color: #1d4fb0; }
+/* 3.99.522: HIGH SECURITY ON THE SCREEN: in a preview the words of a paper cannot be selected or copied and its pictures cannot be
+   dragged or saved (long press / right click); a faint VIEW ONLY line (who is looking, when) lies over the pages: screen only */
+.preview .page, .preview .page *:not(input):not(textarea):not(select):not([contenteditable="true"]) { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+.preview .page img, .preview .page svg, .preview .page canvas { -webkit-user-drag: none; }
+.pg-view { position: absolute; inset: 0; z-index: 40; pointer-events: none; background-repeat: repeat; background-position: 0 0; }
+@media print { .pg-view { display: none !important; } }
+/* 3.99.522: iPad and computer: the dashboard. Two columns of cards only when each card has room for its table (no tiny
+   zoomed-out writing); the last card alone takes the whole row; a status pill keeps its own size; a to-do chip on one line */
+.po-rv > .pill { flex: none; }
+.dash-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 470px), 1fr)); }
+.dash-grid > .box:not([hidden]):nth-last-child(1 of .box:not([hidden])):nth-child(odd of .box:not([hidden])) { grid-column: 1 / -1; }
+@media (min-width: 701px) { #main .todo .todo-list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
+/* 3.99.522: the ID card sheet: one card (front and back) at the top of the A4 paper, 12 mm from the top edge */
+.page.bare:has(> .idc-sheet) { padding-top: 0 !important; }
+.idc-sheet { padding-top: 12mm !important; }
+/* 3.99.522: a month box is wide enough for the longest month (SEPTEMBER 2026), never cut "DECEMBER 20…" */
+#main input[type="month"] { min-width: 184px; }
