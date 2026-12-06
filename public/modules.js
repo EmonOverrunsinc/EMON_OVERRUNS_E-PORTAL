@@ -883,7 +883,7 @@
         { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.shortName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.shortName(r))}</span>` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
         { label: "Status", html: (r) => pill(r.status) },
-        { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due) }],
+        { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
         rows, onRow: true, foot: { due: peso(rows.reduce((s, r) => s + r.due, 0)) }, empty: "No customers found." });
       E.bindGrid($("#cuRes"), rows, (r) => (location.hash = "customer/" + r.id));
       E.setRecords(`Customers: ${rows.length}`);
@@ -1090,11 +1090,15 @@
   }
 
   // 3.99.321: a closed account: the action no (EO-…), the date it was closed and the blacklist no
-  function closedInfo(c, orders = [], evs = []) {
-    const note = String(c.status_note || ""), no = (note.match(/\b[A-Z]{2,4}-\d{4}-\d{2}-\d{2,6}\b/) || note.match(/\b[A-Z]{2,4}-[0-9A-Z]+-[0-9A-Z-]{3,}\b/) || [])[0] || "";
-    const l = no ? (orders || []).find((x) => x.order_no === no) : null;
+  const closeNo = (c) => { const note = String(c.status_note || ""); return (note.match(/\b[A-Z]{2,4}-\d{4}-\d{2}-\d{2,6}\b/) || note.match(/\b[A-Z]{2,4}-[0-9A-Z]+-[0-9A-Z-]{3,}\b/) || [])[0] || ""; };
+  // the day the account was closed (its closing order, else the CLOSE event, else the last change)
+  const closedAt = (c, orders = [], evs = []) => {
+    const no = closeNo(c), l = no ? (orders || []).find((x) => x.order_no === no) : null;
     const e = [...(evs || [])].reverse().find((x) => /clos/i.test(`${x.action} ${x.note || ""}`));
-    const at = l?.applied_at || l?.approved_at || l?.created_at || e?.created_at || c.updated_at || "";
+    return l?.applied_at || l?.approved_at || l?.created_at || e?.created_at || c.updated_at || "";
+  };
+  function closedInfo(c, orders = [], evs = []) {
+    const no = closeNo(c), at = closedAt(c, orders, evs);
     const bl = no ? no.replace(/^[A-Z]{2,4}-/, "BL-") : `BL-${String(c.account_no || "").replace(/^[A-Z]+-/, "")}`;
     return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
   }
@@ -1142,7 +1146,10 @@
     const signed = att.filter((a) => a.kind === "signed_form" || a.kind === "application");
     const orders = ords.data || [];
     const canInvoice = c.status === "active" && E.canWrite("invoices");
-    const canPay = ["active", "suspended", "closed"].includes(c.status) && (E.canWrite("payments") || E.canWrite("invoices"));
+    // 3.99.528: A CLOSED ACCOUNT makes nothing new (no invoice, credit memo, order or request): it takes only payments, and
+    // only until its balance is paid
+    const closed = c.status === "closed";
+    const canPay = (closed ? num(b.balance_due) > 0.004 : ["active", "suspended"].includes(c.status)) && (E.canWrite("payments") || E.canWrite("invoices"));
     const canMemo = ["active", "suspended"].includes(c.status) && E.canWrite("creditmemos");
     const history = [
       ...(ev.data || []).map((r) => ({ src: "event", id: r.id, at: r.created_at, action: E.gateEventLabel?.(r) || String(r.action || "").toUpperCase(), by: r.actor_name || "", note: r.note || "" })),
@@ -1177,14 +1184,14 @@
           </div>
         </div>
       </section>
-      <div class="due-card ${num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
-        <small>${num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>
+      <div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
+        <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
         ${c.status === "active" && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Customer Order</a>` : ""}
-        ${isApprovedAccount(c) && isStaff() ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
+        ${isApprovedAccount(c) && isStaff() && !closed ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
         ${E.canWrite("customers") ? `<button type="button" class="btn${c.hide_identity ? " ok" : ""}" id="pfHide">${ic("lock")} ${c.hide_identity ? "Identity Hidden on Papers" : "Hide Identity on Papers"}</button>` : ""}
         <span class="grow"></span>
         ${tools("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, { reload: () => V.customer(c.id), afterDelete: () => (location.hash = "customers"), noFix: isApprovedAccount(c) && isStaff() && !S.mainDirector })}
@@ -1293,7 +1300,7 @@
         criteria: `Customer: ${fullName(c)} (${c.account_no || ""})` }), { customerId: c.id });
     }));
     if (!$("#pfSoa")) { /* 3.64: no statements for this login */ }
-    else if (!["pending", "verified", "rejected"].includes(c.status)) renderSoaTab(c, invs.data || [], pays.data || [], memos.data || [], orders);
+    else if (!["pending", "verified", "rejected"].includes(c.status)) renderSoaTab(c, invs.data || [], pays.data || [], memos.data || [], orders, ev.data || []);
     else $("#pfSoa").innerHTML = `<div class="empty">Statements start after the account is approved.</div>`;
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.customer(c.id));
@@ -1622,7 +1629,7 @@
 
   // One SOA a month, from the month the account was opened to this month (the first one also has the entries dated
   // before it). A month's saved statement is used when there is one; this month runs to date.
-  async function renderSoaTab(c, invs, pays, memos, orders) {
+  async function renderSoaTab(c, invs, pays, memos, orders, evs = []) {
     const box = $("#pfSoa"); if (!box) return;
     const { data } = await sb.from("statements").select("*").eq("customer_id", c.id).order("period_start");
     if (!box.isConnected) return; // another page was opened while the statements loaded
@@ -1630,7 +1637,11 @@
     const cm = monthStart(isoToday()), open = openMonth(c);
     const saved = new Map((data || []).filter((s) => s.period_start >= open).map((s) => [s.period_start, s]));
     const rows = [];
+    // 3.99.528: a CLOSED account: after the month it was closed, only a month with a payment gets its SOA (the others are skipped)
+    const shut = c.status === "closed" && closedAt(c, orders, evs) ? monthStart(isoDay(new Date(closedAt(c, orders, evs)))) : null;
+    const paidIn = (m) => txns.some((x) => x.pay && x.date >= m && x.date < nextMonth(m));
     for (let m = open; m <= cm; m = nextMonth(m)) {
+      if (shut && m > shut && !paidIn(m)) continue;
       const s = saved.get(m), from = coveredFrom(c, m, txns);
       if (s) { rows.push({ start: s.period_start, from, end: s.period_end, opening: num(s.opening_balance), closing: num(s.closing_balance), no: s.statement_no, debit: num(s.total_debit), credit: num(s.total_credit) }); continue; }
       const end = m === cm ? isoToday() : dayBefore(nextMonth(m));
@@ -2117,8 +2128,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const { data, error } = await sb.rpc("account_due", { p_customer: c.id });
       if (cust !== c || !$("#npDue")) return;
       const due = error || !data ? null : Number(data.balance_due || 0);
+      c._due = due; // 3.99.528: a closed account takes payments only up to what it still owes
       box.hidden = due == null;
-      if (due != null) box.innerHTML = `<span>TOTAL TO PAY</span><b>PHP ${due.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`;
+      if (due != null) box.innerHTML = `<span>TOTAL TO PAY</span><b>PHP ${due.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>${c.status === "closed" ? `<small class="np-closed">${ic("lock")} CLOSED ACCOUNT · ${due > 0.004 ? "only payments, up to this balance" : "fully paid · nothing more can be recorded"}</small>` : ""}`;
+      box.classList.toggle("closed", c.status === "closed");
     };
     customerPicker($("#npCust"), { statuses: ["active", "suspended", "closed"], onPick: (c) => { cust = c; showDue(c); }, preset: (await getCustomer(custId)) || undefined });
     const methodUi = () => { const m = $("#npMethod").value; $$(".npb").forEach((x) => (x.hidden = m === "cash")); };
@@ -2138,6 +2151,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (!cust) return toast("Choose the customer first.", true);
       const amt = num($("#npAmt").value);
       if (amt <= 0) return toast("Enter the amount received.", true);
+      if (cust.status === "closed" && cust._due != null) { // 3.99.528
+        if (cust._due <= 0.004) return toast("This account is CLOSED and fully paid. Nothing more can be recorded.", true);
+        if (amt > cust._due + 0.004) return toast(`This account is CLOSED: it takes only up to its balance due, PHP ${peso(cust._due)}.`, true);
+      }
       const m = $("#npMethod").value;
       E.setBusy(e.target, true, "Saving");
       const { data: p, error } = await sb.from("payments_received").insert({

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.527"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.528"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.527"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.528"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2885,6 +2885,8 @@
   new MutationObserver(() => { if (livePending && !liveBusy()) liveRedraw(); }).observe(document.body, { childList: true });
   function candles(vals, { labels = [], title = "", sub = "", empty = [], tips = [] } = {}) { // 3.99.448: the month total in the head; a tap on a day shows that day (tips: each store's part)
     liveStart();
+    // 3.99.528: a day without data is left out: the bars fit the days that have data (no empty bar)
+    if (empty.some(Boolean)) { const keep = vals.map((_, i) => i).filter((i) => !empty[i]); vals = keep.map((i) => vals[i]); labels = keep.map((i) => labels[i]); tips = keep.map((i) => tips[i]); empty = []; }
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
     const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
     // 3.99.522: one decimal up to 100K (15.6K, not 16K), so a bar and the average never look the same and coloured differently
