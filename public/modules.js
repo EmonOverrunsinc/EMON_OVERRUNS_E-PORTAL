@@ -650,6 +650,7 @@
       ${H("customers") ? `<div class="tiles" id="dTiles">${tiles.map(tile).join("")}</div>` : ""}
       <h3 class="home-h">Quick Actions</h3>
       <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>
+      ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}
       ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
         ${H("invoices") ? box("dInv", "Recent Invoices", "invoices") : ""}
@@ -668,6 +669,7 @@
       }).catch(() => {});
     }
     E.outletsBox?.($("#dOutlets")); // 3.99.116: the shops' sales on the Dashboard
+    E.storeFlowBox?.($("#dFlow")); // 3.99.536: the stores' daily candles, the Director only
     // 3.99.196: a shop with an approved non-working day today: everyone of that shop sees it here
     if ($("#dClosed")) sb.from("outlet_closures").select("outlet_id, outlets(code, name)").eq("day", isoToday()).eq("status", "approved").then(({ data, error }) => {
       const el = $("#dClosed");
