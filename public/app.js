@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.530"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.531"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.530"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.531"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3079,11 +3079,11 @@
     return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
   };
   // 3.99.522: THE MICROTEXT LINES of every paper: down the left edge (blue, read upwards) and the right edge (gold, read
-  // downwards), in the white margin where they never cover a word: EMON OVERRUNS · ORIGINAL DOCUMENT · the paper's number ·
+  // downwards), in the white margin where they never cover a word: EMON OVERRUNS · the paper's number ·
   // the customer's public ID · VERIFY AT the website. Tiny (about 1.1 mm), readable with a magnifier, very little ink.
   const secEdge = (id, ident = "") => {
     const site = (siteName() || "emonoverruns.online").toUpperCase();
-    const words = ["EMON OVERRUNS", "ORIGINAL DOCUMENT", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
+    const words = ["EMON OVERRUNS", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
     const tile = (fill, op, up) => {
       const H = 470, fs = 4.3, gap = 5;
       let x = 4, i = 0, out = "";
