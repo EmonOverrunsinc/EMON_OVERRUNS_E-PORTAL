@@ -1034,8 +1034,11 @@
       const { data: c } = await sb.from("employee_cards").select("id, employee_id, issued_at, valid_until, status").eq("card_no", out.card_no).maybeSingle(); if (!c) return out;
       const [q, old, em] = await Promise.all([sb.from("card_reissue_requests").select("reason, ref_no").eq("new_card_id", c.id).limit(1),
         sb.from("employee_cards").select("id", { count: "exact", head: true }).eq("employee_id", c.employee_id).lt("issued_at", c.issued_at),
-        sb.from("employees").select("first_name, last_name, employee_no, position, photo_path, date_hired").eq("id", c.employee_id).maybeSingle()]);
+        sb.from("employees").select("first_name, last_name, employee_no, position, photo_path, date_hired, job_application_id").eq("id", c.employee_id).maybeSingle()]);
       const r = q.data?.[0], e = em.data || {};
+      // the application no: the renewal / reissue application, else the employee's job application (a new card)
+      const ja = !r && e.job_application_id ? await sb.from("job_applications").select("application_no").eq("id", e.job_application_id).maybeSingle().then((x) => x.data, () => null) : null;
+      out.app_no = r?.ref_no || ja?.application_no || "";
       out.kind = r ? (/RENEW|EXPIR/i.test(r.reason || "") ? "RENEWAL" : "REISSUE") : old.count > 0 ? "RENEWAL" : "NEW";
       Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.reason || "", valid_until: c.valid_until, issued_at: c.issued_at, name: fullName(e), employee_no: e.employee_no, position: e.position });
       if (e.photo_path) out.photo = (await E.signedMap([e.photo_path])).get(e.photo_path) || "";
@@ -1045,17 +1048,19 @@
   // the EOID APPLICATION box on the receipt (fills the A5 copy): the photo and the applicant's card details
   const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b, w) => `<span>${esc(a)}</span><b${w ? ' class="w"' : ""}>${esc(b || "—")}</b>`;
     const two = [...(k.employee_no && k.employee_no !== k.card_no ? [["Employee No", k.employee_no]] : []), ["Position", String(k.position || "").toUpperCase()], ["EOID Card No", k.card_no],
-      ["Application", `${k.kind || "NEW"} EOID CARD`], ["Valid Until", k.valid_until ? mdy(k.valid_until) : ""], ...(k.ref_no ? [["Application No", `${k.ref_no}${k.reason ? " · " + String(k.reason).toUpperCase() : ""}`]] : [])];
+      ["Application", `${k.kind || "NEW"} EOID CARD`], ["Valid Until", k.valid_until ? mdy(k.valid_until) : ""], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
     if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
     return `<div class="cvr-eoid"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
       <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two">${f("Applicant", k.name || v.received_from, 1)}${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };
   const cvPurpose = (v) => (v.ins_id || /^COVERAGE INS-/i.test(String(v.note || "").trim()) ? "COVERAGE" : "COLLECTION");
   function cvPage(v, key = "") {
     const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "EXPIRED", `WAS DUE ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
-    const purpose = isCardFee(v) ? "EOID CARD FEE" : cvPurpose(v), what = String(v.note || "").trim() || purpose, payer = payerOf(v);
+    const purpose = cvPurpose(v), payer = payerOf(v);
+    // 3.99.525: the ID card fee: the particulars name the card and the APPLICATION NO (not the EOID twice)
+    const what = isCardFee(v) ? ["EMPLOYEE ID CARD FEE", v._card?.card_no || String(v.note).split(" · ")[1], v._card?.app_no ? "APPLICATION NO " + v._card.app_no : ""].filter(Boolean).join(" · ") : String(v.note || "").trim() || purpose;
     const dates = unpaid(v) ? [["Issue Date", mdy(v.issued_on || v.cv_date)], ["Pay Before", mdy(v.pay_by)]]
       : v.issued_on && v.issued_on !== v.cv_date ? [["Issue Date", mdy(v.issued_on)], ["Payment Date", mdy(v.cv_date)]] : [["Payment Date", mdy(v.cv_date)]];
-    const fields = [["Voucher No", v.cv_no], ["Reference No", v.reference_no], ...dates, ["Purpose", purpose, "purpose"], ...(payer ? [payer] : []),
+    const fields = [["Voucher No", v.cv_no], ["Reference No", v.reference_no], ...dates, isCardFee(v) ? ["Application No", v._card?.app_no || "—", "purpose"] : ["Purpose", purpose, "purpose"], ...(payer ? [payer] : []),
       ["Status", !unpaid(v) ? `PAID BY ${methodLabel(v.method).toUpperCase()}` : overdue(v) ? "EXPIRED · NOT PAID ON TIME" : "UNPAID · TO COLLECT", "st-" + st[0], true],
       ["Received From", v.received_from, "", true]];
     const sign = unpaid(v) ? ["ISSUED BY", v.created_by_name] : ["RECEIVED BY", v.received_by || v.paid_by_name || v.created_by_name];
