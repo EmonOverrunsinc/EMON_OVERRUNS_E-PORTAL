@@ -7205,9 +7205,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .cx-price b { font-size: 27px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
 .cx-price em { font-style: normal; font-weight: 800; font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cx-price small { color: #6b7a99; font-size: 12px; font-weight: 600; }
-.cx-live { align-self: center; font: 800 10.5px Arial, Helvetica, sans-serif; letter-spacing: .08em; color: #0f9f6e; border: 1px solid rgba(15, 159, 110, .45); border-radius: 20px; padding: 2px 8px 2px 18px; position: relative; }
-.cx-live::before { content: ""; position: absolute; left: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #0f9f6e; animation: cxPulse 1.6s ease-in-out infinite; }
-@keyframes cxPulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(15, 159, 110, .5); } 50% { opacity: .55; box-shadow: 0 0 0 4px rgba(15, 159, 110, 0); } }
 .cx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 12px 0 10px; background: #e3e9f4; border: 1px solid #e3e9f4; border-radius: 10px; overflow: hidden; }
 .cx-stats > div { background: #f8fafd; padding: 8px 12px; min-width: 0; }
 .cx-stats small { display: block; color: #6b7a99; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; }
@@ -7230,7 +7227,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .cx-wick { stroke-width: 1; } .cx-wick.up { stroke: #0f9f6e; } .cx-wick.dn { stroke: #e0303b; }
 .cx-body.up { fill: #12b886; } .cx-body.dn { fill: #e5404b; }
 .cx-ma { fill: none; stroke: #e0a800; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.cx-vol { opacity: .9; }
+.cx-vol { opacity: 1; }
 .cx-last { stroke-width: 1; stroke-dasharray: 3 3; } .cx-last.up { stroke: #0f9f6e; } .cx-last.dn { stroke: #e0303b; }
 .cx-tag.up { fill: #0f9f6e; } .cx-tag.dn { fill: #e0303b; }
 .cx-tagt, .cx-ct { font: 800 10.5px Arial, Helvetica, sans-serif; fill: #fff; }
