@@ -261,7 +261,7 @@
         <div data-p="${isAdmin() ? 6 : 4}">
       <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${isAdmin() && em.status !== "terminated" ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
         <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
-        ${isAdmin() && em.profile_id ? `<section class="wp-box loc-box" id="emLoc"></section>` : ""}
+        ${isAdmin() ? `<a class="wp-box loc-link" href="#tracking/${esc(em.id)}">${ic("pin")}<span><b>Location &amp; Attendance</b><small>Last location, IP, map and the attendance calendar · Settings</small></span>${ic("next")}</a>` : ""}
           <h4 class="doc-h">Employee Details</h4>${E.kvTable([["Employee No", em.employee_no], ["Name", fullName(em)], ["Position", em.position], ["Email (login)", em.email], ["Phone", em.phone], ["Assigned Location", E.officeText(em.work_location)], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""], ["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Date Hired", mdy(em.date_hired)], ["Monthly Salary", "PHP " + peso(em.monthly_salary)], ["Duty Hours", em.duty_hours],
           ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")], ["Access", accessText(em.role, em.modules)], ["Status", em.status.toUpperCase()], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""], ["Created By", em.created_by_name]])}
           <h4 class="doc-h">Private Details</h4>${E.vaultBox("Private Details", E.kvTable([["Present Address", em.address], ["Permanent Address", em.permanent_address], ["SSS No", em.sss_no], ["BRC / NID / Passport No", em.id_number],
@@ -284,17 +284,6 @@
       const n = $("#emWorkNow"); if (!n) return;
       n.innerHTML = pl ? `${E.placeBadge(pl, "lg")}<div class="wp-meta"><span>Position <b>${esc(String(em.position || "—").toUpperCase())}</b></span>${pl.address ? `<span>Address <b>${esc(String(pl.address).toUpperCase())}</b></span>` : ""}${pl.kind === "outlet" && pl.id ? `<a class="btn small" href="#outlet/${esc(pl.id)}">${ic("building")} Open Store</a>` : ""}</div>` : `<div class="muted">Not set yet.</div>`;
     }, () => { const n = $("#emWorkNow"); if (n) n.innerHTML = `<div class="muted">Not set yet.</div>`; });
-    // 3.99.469: LOCATION (the Director): the last place, a Live map and the history (SQL 194)
-    if ($("#emLoc")) sb.from("employee_locations").select("at, lat, lng, accuracy_m, status, device, ip_address").eq("profile_id", em.profile_id).order("at", { ascending: false }).limit(30).then(({ data, error }) => {
-      const box = $("#emLoc"); if (!box) return;
-      if (error) { box.remove(); return; }
-      const L = data || [], last = L.find((x) => x.status === "allowed");
-      const map = (x) => `https://maps.google.com/?q=${x.lat},${x.lng}`;
-      const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : mdy(String(iso).slice(0, 10)); };
-      box.innerHTML = `<div class="wp-h"><h3>${ic("pin")} Location</h3>${last ? `<a class="btn small primary" href="${map(last)}" target="_blank" rel="noopener">${ic("pin")} Live</a>` : ""}</div>
-        ${last ? `<div class="loc-last"><b>${esc(ago(last.at))}</b><span>${esc(E.dateTime(last.at))} · within ${Number(last.accuracy_m || 0)} m · ${esc(last.device || "")}</span></div>` : `<div class="muted">No location yet.</div>`}
-        ${L.length ? `<ol class="loc-list">${L.slice(0, 12).map((x) => `<li class="${x.status === "allowed" ? "" : "off"}"><small>${esc(E.dateTime(x.at))}</small>${x.status === "allowed" ? `<a href="${map(x)}" target="_blank" rel="noopener">${x.lat.toFixed(4)}, ${x.lng.toFixed(4)}</a>` : `<b>LOCATION OFF</b>`}<em>${esc(x.ip_address || "")}</em></li>`).join("")}</ol>` : ""}`;
-    }, () => $("#emLoc")?.remove());
     sb.from("employee_transfers").select("*").eq("employee_id", em.id).order("moved_at", { ascending: false }).limit(50).then(({ data, error }) => { // 3.99.294: TRANSFER HISTORY (SQL 150)
       const h = $("#emWorkHist"); if (!h || error || !data?.length) return;
       data = data.filter((t) => t.to_place); if (!data.length) return; // 3.99.449: a row without a place is not shown (no "undefined")
