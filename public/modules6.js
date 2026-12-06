@@ -44,11 +44,11 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Customer Orders", "eooffice"], ["employees", "Employees", "employees"], ["payroll", "Payroll", "employees"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Customer Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
     .filter((x) => E.hasModule(x[2]) && (x[2] !== "eooffice" || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
-  const MNL = [["custorders", "Customer Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["employees", "Employees", "users", "Staff, ID cards and documents", "employees"],
-    ["payroll", "Payroll", "wallet", "Salaries and payslips", "employees"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
+  // 3.99.529: Employees and Payroll have their own menu (Employees)
+  const MNL = [["custorders", "Customer Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
     ["outlets", "Stores", "building", "Store sales and monthly statements", "outlets"],
@@ -56,7 +56,6 @@
     ["register", "Registration", "doc", "Every paper: code, date and transaction ID", "__dir"]]; // 3.99.279: the Director only
   const mnlCount = {
     custorders: () => sb.from("customer_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "approved"]).then((r) => (r.error ? "" : r.count ? `${r.count} open order${r.count === 1 ? "" : "s"}` : "No open orders")),
-    employees: () => sb.from("employees").select("id", { count: "exact", head: true }).eq("status", "active").then((r) => (r.error ? "" : `${r.count || 0} active`)),
     creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
     projects: () => sb.from("projects").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} project${r.count === 1 ? "" : "s"}`)),
     mbilling: () => sb.from("pay_companies").select("id", { count: "exact", head: true }).eq("office", "manila").then((r) => (r.error ? "" : `${r.count || 0} compan${r.count === 1 ? "y" : "ies"}`)),

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.528"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.529"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.528"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.529"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1592,12 +1592,13 @@
     { k: "customers", icon: "user", label: "Customers" },
     { k: "invoices", icon: "doc", label: "Invoices" },
     { k: "payments", icon: "wallet", label: "Payments" },
+    { k: "employees", icon: "users", label: "Employees" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office" }, // 3.99.158: was EO-Office
     { k: "regional", icon: "globe", label: "Dhaka Office" }, // 3.99.156: Purchase Order, Billing and E-Bill are inside
     { k: "outlets", icon: "building", label: "Stores" } // 3.99.116: the shops
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
-  const EO_MODULES = ["eooffice", "creditmemos", "projects", "employees", "mbilling", "outlets"]; // 3.99.163: + Manila Billing
+  const EO_MODULES = ["eooffice", "creditmemos", "projects", "mbilling", "outlets"]; // 3.99.163: + Manila Billing
   // Which menu item (module) each page belongs to; pages a user has no access to are blocked.
   const MODULE_OF = {
     customers: "customers", newcustomer: "customers", customer: "customers", statements: "customers", order: "customers",
@@ -1605,7 +1606,7 @@
     // 2.9: staff who record invoices also record payments (the server allows both)
     payments: ["payments", "invoices"], newpayment: ["payments", "invoices"], payment: ["payments", "invoices"],
     creditmemos: "creditmemos", newcreditmemo: "creditmemos", creditmemo: "creditmemos",
-    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees",
+    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
     projects: "projects", newproject: "projects", project: "projects",
     billing: "billing", newpaycompany: ["billing", "mbilling"], paycompany: ["billing", "mbilling"], newvoucher: ["billing", "mbilling"], voucher: ["billing", "mbilling"], ebill: ["billing", "inventory"],
     mbilling: "mbilling", // 3.99.163: Manila Office › Billing (its own companies; "15 Manila Billing")
@@ -1639,7 +1640,7 @@
   const REGIONAL = [["purchase", "Purchase Orders", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
   const regionalItems = () => REGIONAL.filter(([k]) => (k === "purchase" ? isStaff() && hasModule("purchase") : hasModule(k)));
   const REG_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"];
-  const ACTIVE_OF = { logins: "settings", devices: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", employees: "eooffice", newemployee: "eooffice", editemployee: "eooffice", employee: "eooffice", payroll: "eooffice", payslip: "eooffice", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "eooffice", jobapp: "eooffice", positions: "eooffice", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
+  const ACTIVE_OF = { logins: "settings", devices: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
