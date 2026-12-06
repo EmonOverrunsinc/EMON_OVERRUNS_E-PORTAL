@@ -288,8 +288,7 @@
         <div class="cx-stats">${stat(`${span}D HIGH`, cv[hiI], mdy(cs[hiI].d))}${stat(`${span}D LOW`, cv[loI], mdy(cs[loI].d))}${stat("DAILY AVERAGE", sum / n, `${n} days with sales`)}${stat(`TOTAL · ${span} DAYS`, sum)}</div>
         <div class="cx-keys">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(cs.reduce((t, x) => t + x.parts[si], 0))}</b></span>`).join("")}</div>
         <div class="cx-ohlc" id="cxOhlc"></div>
-        <svg class="cx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales candles of all the stores, last ${span} days"><text x="${f1(L + pw / 2)}" y="${f1(T + HM / 2 + 9)}" text-anchor="middle" class="cx-wm">EMON OVERRUNS</text>${grid}<line x1="${L}" x2="${W - R}" y1="${T + HM + 6}" y2="${T + HM + 6}" class="cx-sep"/><text x="${L + 2}" y="${T + HM + 17}" class="cx-vl">SALES BY STORE</text>${vol}${cand}${ma}${lastLine}${cross}</svg>
-        <div class="cx-help"><span><i class="up"></i>Up from the day before</span><span><i class="dn"></i>Down from the day before</span><span><i class="ma"></i>7-day average</span><span>A candle opens at the day before's sales and closes at the day's sales</span></div>`;
+        <svg class="cx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales candles of all the stores, last ${span} days"><text x="${f1(L + pw / 2)}" y="${f1(T + HM / 2 + 9)}" text-anchor="middle" class="cx-wm">EMON OVERRUNS</text>${grid}<line x1="${L}" x2="${W - R}" y1="${T + HM + 6}" y2="${T + HM + 6}" class="cx-sep"/><text x="${L + 2}" y="${T + HM + 17}" class="cx-vl">SALES BY STORE</text>${vol}${cand}${ma}${lastLine}${cross}</svg>`;
       const svg = $(".cx-svg", el), cr = $(".cx-cross", el), hz = $(".cx-hz", el), at = (s, a, v) => s.setAttribute(a, v);
       const show = (i, py = null, rest = false) => {
         const x = cs[i], c = x.c - x.o, p = x.o ? (c / x.o) * 100 : 0, cl = c >= 0 ? "up" : "dn";
