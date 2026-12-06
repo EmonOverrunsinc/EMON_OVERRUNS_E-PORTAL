@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.522"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.523"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.522"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.523"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2864,10 +2864,13 @@
   function candles(vals, { labels = [], title = "", sub = "", empty = [], tips = [] } = {}) { // 3.99.448: the month total in the head; a tap on a day shows that day (tips: each store's part)
     const rec = vals.filter((v, i) => !empty[i]), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : 0;
     const top = Math.max(1, ...vals) * 1.22, pct = (v) => Math.max(0, Math.min(100, (v / top) * 100));
-    const k = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}K` : `${Math.round(v)}`).replace(/\.0([KM])$/, "$1");
-    const many = vals.length > 16;
-    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above</span><span><i class="dn"></i>Below</span><span class="cdl-avgtag"><i class="ln"></i>AVG PHP ${k(avg)}</span></span><span class="cdl-tot">Total PHP ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
-      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${pct(avg)}%">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" data-tip="${esc(tips[i] || "")}" aria-label="${esc(labels[i] || "")}: PHP ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"></i></div><div class="cdl-tip" aria-live="polite">Tap a day to see its sales</div></div>`;
+    // 3.99.522: one decimal up to 100K (15.6K, not 16K), so a bar and the average never look the same and coloured differently
+    const k = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}K` : `${Math.round(v)}`).replace(/\.0([KM])$/, "$1");
+    const many = vals.length > 16, unit = labels.some((l) => /^[A-Z]+ \d{4}$/.test(String(l))) ? "month" : "day";
+    // 3.99.522: THE AVERAGE LINE, CLEAR: drawn at the right height (it was too high), in blue with its amount on the line;
+    // the key says what green and red mean
+    return `<div class="cdl"><div class="cdl-h"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="cdl-key"><span><i class="up"></i>Above average</span><span><i class="dn"></i>Below average</span><span class="cdl-avgtag"><i class="ln"></i>Average PHP ${peso(avg)} / ${unit}</span></span><span class="cdl-tot">Total PHP ${peso(vals.reduce((a, b) => a + b, 0))}</span></div>
+      <div class="cdl-plot${many ? " many" : ""}" style="--avg:${(pct(avg) / 100).toFixed(4)}">${vals.map((v, i) => `<button type="button" class="cdl-c ${empty[i] ? "na" : v >= avg ? "up" : "dn"}" data-tip="${esc(tips[i] || "")}" aria-label="${esc(labels[i] || "")}: PHP ${peso(v)}"><span style="height:${empty[i] ? 2 : Math.max(2, pct(v))}%">${empty[i] || !v ? "" : `<strong>${k(v)}</strong>`}</span><em>${esc(String(labels[i] || "").split(" ").pop())}</em></button>`).join("")}<i class="cdl-avg"><b><small>AVG</small>${k(avg)}</b></i></div><div class="cdl-tip" aria-live="polite">Tap a day to see its sales</div></div>`;
   }
   // tap a day: its date and amount (and each store's part) under the chart
   document.addEventListener("click", (ev) => {
@@ -3037,14 +3040,38 @@
     const line = (y, fill, op) => {
       let x = 8, i = 0, out = "";
       while (x < 690) {
-        const w = words[i++ % words.length], fs = 3.2 + (x / 700) * 0.6, tl = w.length * fs * 0.658;
+        const w = words[i++ % words.length], fs = 4.1 + (x / 700) * 0.7, tl = w.length * fs * 0.658; // 3.99.522: a little bigger (readable with a magnifier)
         out += `<text x="${x.toFixed(1)}" y="${y}" font-family="Arial" font-weight="700" font-size="${fs.toFixed(2)}" textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" fill="${fill}" fill-opacity="${op}">${esc(w)}</text>`;
         x += tl + 1.8;
       }
       return out;
     };
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}${line(18, "#1d4fb0", ".20")}${line(112, "#a87a22", ".24")}</svg>`;
+    // 3.99.522: the band keeps only its fine waves; its microtext (it was 20 % strong: only faint dots, and it ran over the
+    // words in the middle of the paper) is now the two VISIBLE lines along the left and right edges (secEdge)
+    void line;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}</svg>`;
     return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
+  };
+  // 3.99.522: THE MICROTEXT LINES of every paper: down the left edge (blue, read upwards) and the right edge (gold, read
+  // downwards), in the white margin where they never cover a word: EMON OVERRUNS · ORIGINAL DOCUMENT · the paper's number ·
+  // the customer's public ID · VERIFY AT the website. Tiny (about 1.1 mm), readable with a magnifier, very little ink.
+  const secEdge = (id, ident = "") => {
+    const site = (siteName() || "emonoverruns.online").toUpperCase();
+    const words = ["EMON OVERRUNS", "ORIGINAL DOCUMENT", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
+    const tile = (fill, op, up) => {
+      const H = 470, fs = 4.3, gap = 5;
+      let x = 4, i = 0, out = "";
+      for (;;) {
+        const w = words[i++ % words.length], tl = w.length * fs * 0.64;
+        if (x + tl > H - 4) break;
+        out += `<text x="${x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" fill="${fill}" fill-opacity="${op}">${esc(w)}</text>`;
+        x += tl + gap;
+        if (x + 4 < H - 4) out += `<text x="${(x - gap / 2 - 1).toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" fill="${fill}" fill-opacity="${op}">·</text>`;
+      }
+      const g = up ? `<g transform="translate(7 ${H}) rotate(-90)">${out}</g>` : `<g transform="translate(3 0) rotate(90)">${out}</g>`;
+      return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="${H}" viewBox="0 0 10 ${H}">${g}</svg>`)}')`;
+    };
+    return `<div class="pg-edge l" aria-hidden="true" style="background-image:${tile("#1d4fb0", ".72", true)}"></div><div class="pg-edge r" aria-hidden="true" style="background-image:${tile("#a87a22", ".78", false)}"></div>`;
   };
   // 3.99.522: HIGH SECURITY ON THE SCREEN. Over every page of a preview lies a faint VIEW ONLY line with the name of who is
   // looking and the time (a photo of the screen shows who took it). Screen only: never printed (styles.css) and never in the
@@ -3224,7 +3251,7 @@
           }
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-web,.pg-es-solo")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
@@ -3269,6 +3296,7 @@
     const cls = size ? " " + size : landscape ? " landscape" : "";
     const band = secBand(opts.secId || docId(title), dc?.public_ident || "");
     const view = viewMark(); // 3.99.522
+    const edges = secEdge(opts.secId || docId(title), dc?.public_ident || ""); // 3.99.522: the microtext lines
     // 3.99.200: no "Date Printed / Printed by" line on the papers (the paper shows who PREPARED it, with the EOID)
     const dated = () => "";
     S.docTitle = document.title;
@@ -3284,7 +3312,7 @@
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
       </div>
-      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${view}</div>`)).join("")}</div>
+      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     gridPlaces(pv);
     const footers = $$(".page", pv).map(page => {

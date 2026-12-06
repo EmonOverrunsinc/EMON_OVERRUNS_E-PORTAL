@@ -414,6 +414,15 @@
         if ($("#vfResult")) $("#vfResult").innerHTML = r.html;
         return;
       }
+      // 3.99.523: a signed agreement (its QR or its LT- acceptance no): accepted or not, few details (SQL 210)
+      if (/^EMONLT\|/i.test(t)) t = (t.split("|")[1] || "").toUpperCase();
+      if (E.legalVerify && /^LT-\d{11,}-[0-9A-F]{4}$/i.test(t)) {
+        $("#vfCode").value = t.toUpperCase();
+        if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + t.toUpperCase()) history.replaceState(null, "", "#verify/" + encodeURIComponent(t.toUpperCase()));
+        $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the agreement")}</div>`;
+        const lt = await E.legalVerify(t);
+        if (lt) { if ($("#vfResult")) { $(".verify-hero").hidden = true; window.scrollTo(0, 0); $("#vfResult").innerHTML = lt; } return; }
+      }
       // 3.95: a collection voucher (its barcode, its QR code or its number): a few details and PAID / UNPAID; the key in
       // its QR code never goes into the address
       if (/^EMONCV\|/i.test(t)) t = (t.split("|")[1] || "").toUpperCase();

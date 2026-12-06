@@ -947,7 +947,8 @@
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
-    $("#cvPdf").onclick = async () => E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, size: "letter" });
+    $("#cvPdf").onclick = async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
+      E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, ...(card ? {} : { size: "letter" }) }); };
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
     if ($("#cvDel")) $("#cvDel").onclick = async () => {
       if (!(await E.confirmBox(`Delete collection voucher <b>${esc(v.cv_no)}</b> (PHP ${peso(v.amount)} from ${esc(v.received_from)})? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
@@ -1022,10 +1023,36 @@
   // stamp, the details in 2 columns with the PURPOSE and the ACCOUNT (a customer's account no or an employee's ID no; nothing
   // for anyone else), the QR code (on an unpaid voucher it holds the key that unlocks Receive Payment), the particulars,
   // NOTHING FOLLOWS, the total in figures and in words, the signature line (ISSUED BY when unpaid / RECEIVED BY when paid), the barcode (the Verification page: PAID / UNPAID).
+  // 3.99.523: THE ID CARD FEE RECEIPT: EOID APPLICATION · PAYMENT FOR: NEW / RENEWAL / REISSUE EOID CARD FEE
+  // (the card on the voucher: made from a reissue application = REISSUE; the employee had a card before = RENEWAL; else NEW)
+  const isCardFee = (v) => /^EMPLOYEE ID CARD FEE/i.test(String(v.note || "").trim());
+  // the applicant's EOID details for the receipt: the card, the kind (NEW / RENEWAL / REISSUE), the employee and the photo
+  async function cardFeeKind(v) {
+    const out = { kind: "NEW", card_no: String(v.note).split(" · ")[1]?.trim() || "" };
+    try {
+      if (!out.card_no) return out;
+      const { data: c } = await sb.from("employee_cards").select("id, employee_id, issued_at, valid_until, status").eq("card_no", out.card_no).maybeSingle(); if (!c) return out;
+      const [q, old, em] = await Promise.all([sb.from("card_reissue_requests").select("reason, ref_no").eq("new_card_id", c.id).limit(1),
+        sb.from("employee_cards").select("id", { count: "exact", head: true }).eq("employee_id", c.employee_id).lt("issued_at", c.issued_at),
+        sb.from("employees").select("first_name, last_name, employee_no, position, photo_path, date_hired").eq("id", c.employee_id).maybeSingle()]);
+      const r = q.data?.[0], e = em.data || {};
+      out.kind = r ? (/RENEW|EXPIR/i.test(r.reason || "") ? "RENEWAL" : "REISSUE") : old.count > 0 ? "RENEWAL" : "NEW";
+      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.reason || "", valid_until: c.valid_until, issued_at: c.issued_at, name: fullName(e), employee_no: e.employee_no, position: e.position });
+      if (e.photo_path) out.photo = (await E.signedMap([e.photo_path])).get(e.photo_path) || "";
+    } catch (_) {}
+    return out;
+  }
+  // the EOID APPLICATION box on the receipt (fills the A5 copy): the photo and the applicant's card details
+  const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b, w) => `<span>${esc(a)}</span><b${w ? ' class="w"' : ""}>${esc(b || "—")}</b>`;
+    const two = [...(k.employee_no && k.employee_no !== k.card_no ? [["Employee No", k.employee_no]] : []), ["Position", String(k.position || "").toUpperCase()], ["EOID Card No", k.card_no],
+      ["Application", `${k.kind || "NEW"} EOID CARD`], ["Valid Until", k.valid_until ? mdy(k.valid_until) : ""], ...(k.ref_no ? [["Application No", `${k.ref_no}${k.reason ? " · " + String(k.reason).toUpperCase() : ""}`]] : [])];
+    if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
+    return `<div class="cvr-eoid"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
+      <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two">${f("Applicant", k.name || v.received_from, 1)}${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };
   const cvPurpose = (v) => (v.ins_id || /^COVERAGE INS-/i.test(String(v.note || "").trim()) ? "COVERAGE" : "COLLECTION");
   function cvPage(v, key = "") {
     const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "EXPIRED", `WAS DUE ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
-    const purpose = cvPurpose(v), what = String(v.note || "").trim() || purpose, payer = payerOf(v);
+    const purpose = isCardFee(v) ? "EOID CARD FEE" : cvPurpose(v), what = String(v.note || "").trim() || purpose, payer = payerOf(v);
     const dates = unpaid(v) ? [["Issue Date", mdy(v.issued_on || v.cv_date)], ["Pay Before", mdy(v.pay_by)]]
       : v.issued_on && v.issued_on !== v.cv_date ? [["Issue Date", mdy(v.issued_on)], ["Payment Date", mdy(v.cv_date)]] : [["Payment Date", mdy(v.cv_date)]];
     const fields = [["Voucher No", v.cv_no], ["Reference No", v.reference_no], ...dates, ["Purpose", purpose, "purpose"], ...(payer ? [payer] : []),
@@ -1037,7 +1064,8 @@
       <div class="cvr-head"><div class="cvr-co">${E.logoHtml("cvr-logo")}<div><b>${esc(C.company.name)}</b><small class="tag">${esc(C.company.tagline || "")}</small>
         <small>${esc(C.company.address.join(", "))} · ${esc(C.company.email)}${E.siteText()}</small></div></div>
         <div class="cvr-stamp ink-stamp ${st[0]}"><b>${st[0] === "paid" ? `<svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}${st[1]}</b><small>${esc(st[2])}</small></div></div>
-      <div class="cvr-title">COLLECTION VOUCHER</div><div class="cvr-sub">${purpose === "COVERAGE" ? "COVERAGE PAYMENT" : "COLLECTION RECEIPT"}</div>
+      ${isCardFee(v) ? `<div class="cvr-title">EOID APPLICATION</div><div class="cvr-sub cvr-box">PAYMENT FOR: <b>${esc(v._card?.kind || "NEW")} EOID CARD FEE</b></div>`
+        : `<div class="cvr-title">COLLECTION VOUCHER</div><div class="cvr-sub">${purpose === "COVERAGE" ? "COVERAGE PAYMENT" : "COLLECTION RECEIPT"}</div>`}
       <div class="cvr-dash"></div>
       <div class="cvr-main"><div class="cvr-f two">${fields.map(f).join("")}</div>
         <div class="cvr-qr"><img src="${E.qrDataUrl(`EMONCV|${v.cv_no}${key ? "|" + key : ""}`)}" alt="Voucher QR code"><small>${esc(v.cv_no)}</small></div>
@@ -1047,14 +1075,18 @@
         <tbody><tr><td>${esc(what)}</td><td class="num">${peso(v.amount)}</td></tr></tbody></table>
       <div class="cvr-nf">************************ NOTHING FOLLOWS ************************</div>
       <div class="cvr-bottom"><div class="cvr-words">${esc(E.words(v.amount, "PESOS"))}</div><div class="cvr-total"><span>TOTAL: PHP</span><b>${peso(v.amount)}</b></div></div>
-      <div class="cvr-sign"><div><i></i><b>${esc(sign[1] || "")}</b><small>${sign[0]}</small></div></div>
+      ${isCardFee(v) ? cardFeeBox(v) : ""}
+      <div class="cvr-sign">${isCardFee(v) ? `<div><i></i><b>${esc(v._card?.name || v.received_from || "")}</b><small>APPLICANT SIGNATURE / DATE</small></div>` : ""}<div><i></i><b>${esc(sign[1] || "")}</b><small>${sign[0]}</small></div></div>
       <div class="cvr-foot"><div class="cvr-note">${unpaid(v) ? `Not paid yet: counted in the collection only when the payment is received. Bring this voucher when you pay: its QR code is scanned to receive the payment.` : "Payment received with thanks."}
           System generated by the ${esc(E.APP)} · scan the barcode to check PAID / UNPAID.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div>
         <div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONCV|" + v.cv_no)}" alt="Voucher barcode"><small>${esc(v.cv_no)}</small></div></div>
     </div>`;
   }
   // 3.95: one page = 2 copies of the voucher with a cut line between them (3.99.423: a Letter page, 8.5 × 11 in)
-  const cvTwo = (v, key) => `<div class="cv2">${["CUSTOMER COPY", "OFFICE COPY"].map((c) => `<div class="cv2-half"><span class="cv2-tag">${c}</span>${cvPage(v, key)}</div>`).join(`<div class="cv2-cut"><span>✂ CUT HERE</span></div>`)}</div>`;
+  // 3.99.523: the ID card fee receipt is the applicant's: APPLICANT COPY and OFFICE COPY (every other voucher: CUSTOMER COPY)
+  const cvCopies = (v) => (isCardFee(v) ? ["APPLICANT COPY", "OFFICE COPY"] : ["CUSTOMER COPY", "OFFICE COPY"]);
+  // the ID card fee receipt: A4 with each copy an exact A5 half (APPLICANT COPY · OFFICE COPY), the cut line between them
+  const cvTwo = (v, key) => `<div class="cv2${isCardFee(v) ? " eo2" : ""}">${cvCopies(v).map((c) => `<div class="cv2-half"><span class="cv2-tag">${c}</span>${cvPage(v, key)}</div>`).join(`<div class="cv2-cut"><span>✂ CUT HERE</span></div>`)}</div>`;
   // 3.95: the Verification page: a collection voucher's few details and PAID / UNPAID / EXPIRED (for anyone; no name)
   async function cvVerify(code) {
     const { data, error } = await sb.rpc("cv_verify", { p_code: code });
