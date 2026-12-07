@@ -7618,4 +7618,9 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-face .idc-gold { background: linear-gradient(180deg, #f6c945, #e0a800 55%, #b8860b) !important; }
 /* 3.99.558: the card front: EMPLOYEE IDENTIFICATION CARD in gold; the card back: the wave ribbon with COPY at the top right */
 .idc-face .idc-co small { color: #f6c945 !important; opacity: 1; }
+/* 3.99.559: the gold line of words is exactly as wide as EMON OVERRUNS (its letters spread from the name's first letter to its last) */
+.idc-face .idc-co { width: max-content; }
+.idc-face .idc-co small.fit { display: flex; justify-content: space-between; letter-spacing: 0; white-space: nowrap; }
+.idc-face .idc-co small.fit i { font-style: normal; }
+.idc-face .idc-co small.fit i.sp { width: .7mm; }
 .idc-back .idc-cwave { position: absolute; left: 22mm; top: 9.4mm; width: 30mm; height: 16mm; pointer-events: none; }

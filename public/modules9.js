@@ -120,10 +120,12 @@
   const nameSize = (n) => (n.length <= 16 ? 3.8 : n.length <= 22 ? 3.2 : n.length <= 30 ? 2.7 : 2.3);
   const val = (v) => (v ? esc(v) : "&nbsp;");
   // d: { em, card, photo, holderSig, dirSig, blood, appNo, qr }  (qr: a picture; empty on the screen)
+  // 3.99.559: EMPLOYEE IDENTIFICATION CARD spread to the exact width of the company name (first letter to last letter)
+  const SUB_FIT = `<small class="fit" aria-label="EMPLOYEE IDENTIFICATION CARD">${[..."EMPLOYEE IDENTIFICATION CARD"].map((c) => (c === " " ? `<i class="sp"></i>` : `<i>${c}</i>`)).join("")}</small>`;
   function front(d) {
     const k = ++uid, name = fullName(d.em).toUpperCase();
     return `<div class="idc-face idc-front">${bg(k, true)}
-      <div class="idc-top">${band(k)}${E.logoHtml("idc-logo")}<div class="idc-co"><b>${esc(C.company.name)}</b><small>EMPLOYEE IDENTIFICATION CARD</small></div></div>
+      <div class="idc-top">${band(k)}${E.logoHtml("idc-logo")}<div class="idc-co"><b>${esc(C.company.name)}</b>${SUB_FIT}</div></div>
       <div class="idc-gold"></div>
       ${photoFrame(k, [C.company.name, d.card?.card_no || d.em.employee_no])}
       <div class="idc-photo">${d.photo ? `<img class="idc-pic" src="${esc(d.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
@@ -258,7 +260,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T09:55:00Z"); // 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T09:56:00Z"); // 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
