@@ -137,7 +137,7 @@
       <div class="idc-pos"><span>${esc((d.em.position || "EMPLOYEE").toUpperCase())}</span></div>
       <div class="idc-rows"><div><small>EOID NO</small><b>${esc(d.card.card_no)}</b></div>
         <div><small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b></div></div>
-      <div class="idc-bar"><img src="${esc(E.pdf417DataUrl("EMONEMP|" + d.em.employee_no))}" alt="PDF417 barcode"></div>
+      <div class="idc-bar"><img src="${esc(E.pdf417DataUrl(String(d.card?.card_no || E.eoidNo(d.em.employee_no) || d.em.employee_no).toUpperCase()))}" alt="PDF417 barcode"></div>
       <div class="idc-hsig">${d.holderSig ? `<img src="${esc(d.holderSig)}" alt="">` : ""}<i></i><small>HOLDER'S SIGNATURE</small></div>
       <div class="idc-foot">${FOOT}<b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
@@ -267,7 +267,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T14:50:00Z"); // 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T15:40:00Z"); // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));

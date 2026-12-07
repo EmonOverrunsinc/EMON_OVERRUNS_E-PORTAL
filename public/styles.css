@@ -7660,3 +7660,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-pwords span { font-size: 8mm; font-weight: 400; }
 .idc-bsec.fit .eos .eos-ref .eos-line:not(.main), .idc-bsec.fit .eos .eos-ref small { font-weight: 400 !important; }
 .idc-bsec.fit .eos .eos-ref small { font-size: 4.4pt !important; }
+
+/* 3.99.573: no pink boxes on a printed paper: the faint stripe pattern of the total boxes is left out of the print (some PDF
+   viewers drew it pink); the boxes keep their own light blue colour */
+@media print { .page :is(.tile, .os-kpi, .ol-kpi, .mv-tile, .reg-card, .qcl-card, .soa-tile) { background-image: none !important; } }

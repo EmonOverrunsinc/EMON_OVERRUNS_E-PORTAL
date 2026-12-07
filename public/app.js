@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.572"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.573"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.572"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.573"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3470,15 +3470,26 @@
   // Measure at the paper's physical width. Move intact boxes first, then split a long table between rows.
   // 3.99.413: a paper only a little too long for one sheet (up to about 30% over) is shrunk evenly to fit ONE page: it still
   // starts at the top, the space left stays at the bottom; longer papers (lists, statements) go on to more pages as before
+  // 3.99.573: EVERY PAPER KEEPS A LITTLE SPACE FREE AT ITS FOOT (about 1 cm). A printer can make the words a little longer
+  // than the screen does (its own font sizes): with no space left, the last part (the signing, the QR code) went alone to a
+  // second sheet. A paper that runs into that space is made a little smaller (one page), a long one goes on a page sooner.
+  const PAGE_SPARE = 30;
+  // the height the paper's words need (not its smallest height on the screen)
+  function pageNeed(pg) {
+    const s = pg.style, v = s.getPropertyValue("min-height"), p = s.getPropertyPriority("min-height");
+    s.setProperty("min-height", "0px", "important");
+    const h = pg.scrollHeight;
+    if (v) s.setProperty("min-height", v, p); else s.removeProperty("min-height");
+    return h;
+  }
   function fitOnePage(pg, height) {
     if (pg.classList.contains("bare") || pg.querySelector(":scope > .pg-fit")) return;
     // 3.99.570: a paper that must stay ONE page ([data-one-page]: the Daily Sales Report) is made as small as it needs
     // (down to 40%), however long the day was; any other paper only a little (to 70%), else it goes on to a second page
     const one = !!pg.querySelector("[data-one-page]"), least = one ? 0.4 : 0.7;
-    const over = pg.scrollHeight;
-    if (over <= height + 2 || over > height * (one ? 2.4 : 1.32)) return;
-    // 3.99.571: a one-page paper keeps a little room spare (a printer's own fonts can make the words a little longer)
-    const css = getComputedStyle(pg), avail = height - parseFloat(css.paddingTop) - Math.max(34, parseFloat(css.paddingBottom)) - 12 - (one ? 24 : 0);
+    const over = pageNeed(pg);
+    if (over <= height - PAGE_SPARE + 2 || over > height * (one ? 2.4 : 1.32)) return;
+    const css = getComputedStyle(pg), avail = height - parseFloat(css.paddingTop) - Math.max(34, parseFloat(css.paddingBottom)) - 12 - PAGE_SPARE;
     const kids = [...pg.childNodes].filter((n) => !(n.nodeType === 1 && getComputedStyle(n).position === "absolute"));
     const box = document.createElement("div"); box.className = "pg-fit";
     kids.forEach((k) => box.appendChild(k)); pg.prepend(box);
@@ -3491,16 +3502,38 @@
     }
     if (pg.scrollHeight > height + 2) { kids.forEach((k) => pg.insertBefore(k, box)); box.remove(); return; } // still too long: back as it was, split as before
     box.style.setProperty("--fit", String(used)); // 3.99.567: the print shrinks it by zoom (a scale is not seen by the page breaks)
+    // 3.99.573: a zoom lays the words out a little longer than a scale (thin lines stay 1 pixel): the print's zoom is tried
+    // here first and made a little smaller until the paper fits
+    const shown = box.style.cssText;
+    let z = Math.floor(used * 10000) / 10000;
+    box.style.cssText = `zoom:${z}`;
+    for (let t = 0; t < 12 && z > least - 0.1 && pageNeed(pg) > height - 12; t++) { z = Math.floor((z - 0.01) * 10000) / 10000; box.style.zoom = String(z); }
+    box.style.cssText = shown;
+    printZoom(box, z);
   }
-  // 3.99.571: just before Print / Download PDF a one-page paper is measured again: one that grew after it was made (a picture,
-  // a name or a mark that came late) is made small again, so it still prints on ONE page
+  // 3.99.573: THE PRINT SHRINKS THE PAPER TOO. The browser's real print does not use a zoom given as a variable
+  // (zoom: var(--fit)): the paper printed full size and its last part went to a second sheet (the Daily Sales Report, the
+  // Delivery Sheet, All Details ...). Each size gets its own print rule with the number written in it, which the print uses.
+  const fitSizes = new Set();
+  function printZoom(box, f) {
+    const v = String(Math.floor(f * 10000) / 10000); // rounded down: never bigger than on the screen
+    box.dataset.fit = v;
+    if (fitSizes.has(v)) return;
+    fitSizes.add(v);
+    let st = document.getElementById("pgFitPrint");
+    if (!st) { st = document.createElement("style"); st.id = "pgFitPrint"; document.head.appendChild(st); }
+    st.textContent += `@media print { .page > .pg-fit[data-fit="${v}"] { zoom: ${v} !important; } }\n`;
+  }
+  // 3.99.571: just before Print / Download PDF every paper is measured again (3.99.573: all, not only the one-page ones):
+  // one that grew after it was made (a picture, a name or a mark that came late) is made small again, so it still fits its page
   function refitOnePage(desk) {
+    if (matchMedia("print").matches) return; // measured as on the screen only (in the print's own layout the sizes differ)
     const zoom = desk.style.zoom; desk.style.zoom = 1;
     try {
       for (const pg of $$(".page", desk)) {
-        if (!pg.querySelector("[data-one-page]")) continue;
+        if (pg.matches(".bare,.a4l,.a5l,.landscape,.letter")) continue;
         const height = pg.getBoundingClientRect().width * 297 / 210;
-        if (pg.scrollHeight <= height + 2) continue;
+        if (pageNeed(pg) <= height - PAGE_SPARE + 2) continue;
         const box = pg.querySelector(":scope > .pg-fit");
         if (box) { [...box.childNodes].forEach((k) => pg.insertBefore(k, box)); box.remove(); }
         fitOnePage(pg, height);
@@ -3519,10 +3552,11 @@
         while (pg) {
           const sheet = pg.getBoundingClientRect(), landscape = pg.matches(".a4l,.landscape");
           const height = sheet.width * (pg.matches(".a5l") ? 148 / 210 : landscape ? 210 / 297 : pg.matches(".letter") ? 279.4 / 215.9 : 297 / 210);
-          if (pg.scrollHeight <= height + 2) break;
+          const spare = pg.matches(".bare") ? 0 : PAGE_SPARE; // 3.99.573: the space kept free at the foot
+          if ((spare ? pageNeed(pg) : pg.scrollHeight) <= height - spare + 2) break;
           const css = getComputedStyle(pg);
           const top = sheet.top + parseFloat(css.paddingTop);
-          const bottom = sheet.top + height - Math.max(34, parseFloat(css.paddingBottom)) - 20;
+          const bottom = sheet.top + height - Math.max(34, parseFloat(css.paddingBottom)) - 20 - spare;
           const furniture = [...pg.children].filter(el => getComputedStyle(el).position === "absolute");
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .doc-seal, .inv-sealsig")];
           const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
