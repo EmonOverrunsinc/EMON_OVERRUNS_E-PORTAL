@@ -153,7 +153,7 @@
   };
   function secPanel(d, k) {
     const em = d.em, ref = em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no, site = String(C.company.website || "emonoverruns.online").replace(/^https?:\/\//, "").replace(/\/$/, "").toLowerCase();
-    const by = E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN")) || "", co = C.company.name, id = "idsr" + k;
+    const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "", co = C.company.name, id = "idsr" + k;
     const ring = esc(`${co} · ${ref} · ${by ? by + " · " : ""}${co} · `);
     const petals = Array.from({ length: 12 }, (_, i) => `<ellipse cx="50" cy="50" rx="27" ry="10" transform="rotate(${i * 15} 50 50)"/>`).join("");
     const micro = esc(`${co} · ${ref} · TRX ID ${String(d.card.id || "").toUpperCase()} · ${site}/verify · `.repeat(3));
@@ -167,6 +167,7 @@
       ${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
       <div class="idc-sec-micro"><span>${micro}</span></div></div>`;
   }
+  const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
     const k = ++uid, em = d.em, site = String(C.company.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
     const row = (l, v, cls = "") => `<div class="idc-er ${cls}"><small>${l}</small><b>${val(v)}</b></div>`;
@@ -178,7 +179,7 @@
           <small>CARD NO</small><b class="mono">${esc(d.card.card_no)}</b><small>ISSUED</small><b>${esc(mdy(d.card.issued_at))}</b>
           <small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b>${d.appNo ? `<small>APPLICATION NO</small><b class="mono">${esc(d.appNo)}</b>` : ""}</div></div>
       <div class="idc-sign"><div class="idc-sigpic">${d.dirSig ? `<img src="${esc(d.dirSig)}" alt="">` : ""}</div><i></i>
-        ${E.stampHtml ? E.stampHtml(E.stampOf ? E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
+        ${E.stampHtml ? E.stampHtml(E.stampOf ? eoidStamp(E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true)) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
       <div class="idc-bsec">${secPanel(d, k)}</div>
       <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
@@ -227,7 +228,7 @@
     if (error || !code) throw error || new Error("Card code unavailable");
     const qr = E.qrDataUrl(code);
     if (!qr) throw new Error("Card QR unavailable");
-    const seal = await E.sealCode("idcard", card.card_no);
+    const [seal] = await Promise.all([E.sealCode("idcard", card.card_no), E.eoidsReady?.()]); // 3.99.553: and the EOIDs (the stamp)
     const desk = document.createElement("div");
     desk.className = "pv-desk";
     desk.style.cssText = "position:fixed;top:0;left:-320mm;width:210mm;pointer-events:none";
@@ -357,7 +358,7 @@
     const feeTxt = card.fee_deducted_at ? "PHP 150.00 · SALARY" : cv && cv.paid_at ? "PHP 150.00 · PAID" : cv ? "PHP 150.00 · UNPAID" : "PHP 150.00";
     const page = `<div class="idcol">${E.printHead ? E.printHead("EMPLOYEE IDENTIFICATION CARD", `<div class="soa-no"><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b><small>${esc(mdy(E.isoToday()).toUpperCase())}</small></div>`).replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="ph-sub">COLLECTION · PHYSICAL CARD</div>') : `<h2>COLLECTION · EMPLOYEE IDENTIFICATION CARD</h2>`}
       <div class="idcol-top"><table class="idcol-t"><tbody>
-        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("EMPLOYEE NO", em.employee_no, 1), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("ID CARD FEE", feeTxt), cell("FEE RECEIPT NO", cv?.cv_no || ps?.payslip_no || "", 1), cell("DATE PAID", cv ? mdy(cv.paid_at || cv.cv_date).toUpperCase() : card.fee_deducted_at ? mdy(card.fee_deducted_at).toUpperCase() : ""), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
+        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("ID CARD FEE", feeTxt), cell("FEE RECEIPT NO", cv?.cv_no || ps?.payslip_no || "", 1), cell("DATE PAID", cv ? mdy(cv.paid_at || cv.cv_date).toUpperCase() : card.fee_deducted_at ? mdy(card.fee_deducted_at).toUpperCase() : ""), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
         <div class="idcol-qr">${qr ? `<img src="${qr}" alt="">` : ""}<small>SCAN TO VERIFY</small></div></div>
       <div class="idcol-cards">${front(d)}${back(d)}</div>
       <div class="idcol-terms"><h4>IMPORTANT</h4><ol>
@@ -620,7 +621,7 @@
       // made again in the background). From ARRIVED OFFICE on: the saved card file itself, exactly as it is (final).
       const title = `${fullName(em).toUpperCase()} ${card.card_no}`; // 3.99.275: the file is named NAME EOID
       if (["generated", "waiting_print"].includes(at)) {
-        const seal = E.sealCode ? await E.sealCode("idcard", card.card_no) : ""; // 3.99.123: the card's unique seal no
+        const [seal] = await Promise.all([E.sealCode ? E.sealCode("idcard", card.card_no) : "", E.eoidsReady?.()]); // 3.99.123: the card's unique seal no
         E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "" });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
@@ -687,7 +688,7 @@
       let { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id, p_months: months });
       if (error && /p_months|function|PGRST202/.test(error.message || "")) ({ data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id })); // before SQL 189
       if (error) return fail(error, "Could not generate the ID card");
-      toast(`ID card ${data.card_no} generated. Next: Send to Printing.`); again();
+      toast(`ID card ${data.card_no} generated. Next: Send to Printing.`); E.eoidsReady?.(true); again(); // 3.99.553: the new EOID
     };
   }
 
@@ -816,7 +817,7 @@
       if (!data?.ok) return say(data?.why || "Could not save the PIN.");
       m.close();
       const done = E.modal("PIN Setup Successful", `<div class="pin-ok">${ic("check")}<b>PIN setup has been successful.</b>
-        <table class="pin-ok-t"><tr><th>EOID</th><td class="mono">${esc(data.employee_no || "—")}</td></tr><tr><th>CARD NO</th><td class="mono">${esc(data.card_no || "—")}</td></tr><tr><th>TRX ID</th><td class="mono">${esc(String(data.trx || "").toUpperCase())}</td></tr></table>
+        <table class="pin-ok-t"><tr><th>EOID</th><td class="mono">${esc(data.card_no || "—")}</td></tr><tr><th>TRX ID</th><td class="mono">${esc(String(data.trx || "").toUpperCase())}</td></tr></table>
         <small>For more information, please email <a href="mailto:emonoverruns@gmail.com">emonoverruns@gmail.com</a></small></div>`, `<button type="button" class="btn primary" data-x>OK</button>`);
       $("[data-x]", done.el).onclick = () => done.close();
       after?.();
@@ -914,7 +915,7 @@
     const ok = data.state === "VALID";
     return { data, html: `<div class="${ok ? "vf-ok" : "vf-bad"}"><div class="vf-seal">${ok ? ic("check") : "✖"}</div>
       <div class="vf-title">EMPLOYEE ID CARD · ${esc(data.state)}</div><div class="vf-sub">${ok ? `VERIFIED BY ${esc(C.company.name)}` : data.state === "REPLACED" ? "This card was replaced by a newer card." : data.state === "BLOCKED" ? "This card is BLOCKED (lost or stolen). Do not accept it." : data.state === "EXPIRED" ? "This card has expired." : "This card is no longer valid."}</div>
-      <table class="vf-fields"><tbody>${[["Name", data.name], ["Position", data.position], ["Employee No", data.employee_no], ["Card No", data.card_no], ["Issued", mdy(data.issued_at)], ["Valid Until", mdy(data.valid_until)]]
+      <table class="vf-fields"><tbody>${[["Name", data.name], ["Position", data.position], ["EOID", data.card_no], ["Issued", mdy(data.issued_at)], ["Valid Until", mdy(data.valid_until)]]
         .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v || "—")}</td></tr>`).join("")}</tbody></table>
       <div class="vf-when">Checked ${esc(E.dateTime(new Date().toISOString()))}</div></div>` };
   }

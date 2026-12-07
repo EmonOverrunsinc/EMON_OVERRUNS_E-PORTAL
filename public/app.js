@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.552"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.553"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.552"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.553"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3195,6 +3195,56 @@
     }
   };
   new MutationObserver(() => { clearTimeout(codeT); codeT = setTimeout(() => swapCodes(document.body), 120); }).observe(document.body, { childList: true, subtree: true });
+  // 3.99.553: THE EOID IS THE MAIN NUMBER OF AN EMPLOYEE (the ID card no, EOID-2026-0001). On every page an employee no
+  // (EO-20260601) is shown as that employee's EOID, or nothing when the employee has no card yet, and "Employee No" reads
+  // "EOID" (the papers do the same in documentCards). The employee no stays in the database, the search and the barcodes.
+  const EMP_NO = /\bEO-\d{8}\b/g, EMP_LABEL = /^employee (id|no|number)( no)?\.?$/i; // only the employee labels (a customer's "ID No" stays)
+  const eoidKnown = new Map(), eoidAsk = new Set(); let eoidBusy = false, eoidLoad = null, eoidFor = "";
+  const eoidNo = (no) => { const v = String(no || "").trim().toUpperCase(); return /^EOID-/.test(v) ? v : eoidKnown.get(v) || ""; };
+  const eoidAnswer = (nums, data) => {
+    (data || []).forEach((r) => { if (r.employee_no) eoidKnown.set(String(r.employee_no).toUpperCase(), r.card_no || ""); });
+    nums.forEach((x) => { if (!eoidKnown.has(x)) eoidKnown.set(x, ""); });
+  };
+  // every employee's EOID, once per sign-in (a new card: eoidsReady(true))
+  function eoidsReady(again = false) {
+    if (!S.session) return Promise.resolve();
+    if (again || eoidFor !== S.session.user.id) { eoidFor = S.session.user.id; eoidLoad = null; eoidKnown.clear(); }
+    return (eoidLoad ||= (async () => {
+      const { data: ems } = await Promise.resolve(sb.from("employees").select("employee_no")).then((r) => r, () => ({ data: [] }));
+      const nums = [...new Set((ems || []).map((e) => String(e.employee_no || "").toUpperCase()).filter((x) => /^EO-\d{8}$/.test(x)))];
+      if (!nums.length) return;
+      const { data, error } = await Promise.resolve(sb.rpc("document_people", { p_numbers: nums, p_profiles: [] })).then((r) => r, () => ({ error: true }));
+      if (!error) eoidAnswer(nums, data);
+    })().catch(() => {}).then(() => swapEoids(document.body)));
+  }
+  const swapEoids = (root) => {
+    if (!root || !S.session) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, v = n.nodeValue;
+      if (!v || v.length > 4000) continue;
+      const t = v.trim(), label = EMP_LABEL.test(t), num = !label && EMP_NO.test(v); EMP_NO.lastIndex = 0;
+      if (!label && !num) continue;
+      if (n.parentElement?.closest("script, style, textarea, [contenteditable], [data-eo-raw], .pv-desk, .preview")) continue;
+      if (label) { n.nodeValue = v.replace(t, "EOID"); continue; }
+      let hit = false, nv = v.replace(EMP_NO, (x) => { if (eoidKnown.has(x)) { hit = true; return eoidKnown.get(x); } eoidAsk.add(x); return x; });
+      if (!hit) continue;
+      nv = nv.replace(/\(\s*\)/g, "").replace(/(\s*·\s*){2,}/g, " · ");
+      if (/^\s*EO-\d{8}/.test(v)) nv = nv.replace(/^\s*·\s*/, "");
+      if (/EO-\d{8}\s*$/.test(v)) nv = nv.replace(/\s*·\s*$/, "");
+      n.nodeValue = nv;
+    }
+    if (eoidAsk.size && !eoidBusy) {
+      const ask = [...eoidAsk].slice(0, 300); eoidBusy = true; ask.forEach((x) => eoidAsk.delete(x));
+      Promise.resolve(sb.rpc("document_people", { p_numbers: ask, p_profiles: [] })).then(({ data, error }) => eoidAnswer(ask, error ? [] : data), () => eoidAnswer(ask, []))
+        .finally(() => { eoidBusy = false; swapEoids(document.body); });
+    }
+  };
+  // at once, as each part of a page is drawn (before it shows), when the EOIDs are known
+  new MutationObserver((ms) => {
+    if (!S.session) return;
+    for (const m of ms) for (const x of m.addedNodes) { const el = x.nodeType === 1 ? x : x.parentElement; if (el && el.isConnected) swapEoids(el); }
+  }).observe(document.body, { childList: true, subtree: true });
   async function documentCards(root, issuedOn) {
     if (!root) return;
     const pattern = /\bEO-\d{7,}\b/g;
@@ -3896,6 +3946,7 @@
       return;
     }
     if (S.profile.status === "disabled") return renderDisabled();
+    eoidsReady(); // 3.99.553
     // 3.80: a new device waits for approval first (nothing of the portal opens on it)
     if (window.EO.deviceGate && !(await window.EO.deviceGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     // 3.70: nothing of the portal opens until this login has agreed (Reject signs them out)
@@ -4018,7 +4069,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, stickerSerials, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();

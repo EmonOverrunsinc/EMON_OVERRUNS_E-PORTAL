@@ -1075,8 +1075,8 @@
   // the EOID APPLICATION box on the receipt (fills the A5 copy): the photo with the employee's signature under it and the
   // applicant's card details
   const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b) => `<span>${esc(a)}</span><b>${esc(b || "—")}</b>`;
-    // 3.99.537: APPLICANT · EMPLOYEE NO, EOID CARD NO · APPLICATION, VALID UNTIL (no position, no application no)
-    const two = [["Applicant", k.name || v.received_from], ["Employee No", k.employee_no], ["EOID Card No", k.card_no], ["Application", `${k.kind || "NEW"} EOID CARD`],
+    // 3.99.537: APPLICANT · EOID · APPLICATION, VALID UNTIL (no position, no application no); 3.99.553: no employee no
+    const two = [["Applicant", k.name || v.received_from], ["EOID", k.card_no], ["Application", `${k.kind || "NEW"} EOID CARD`],
       ["Valid Until", k.valid_until], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
     if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
     return `<div class="cvr-eoid"><div class="cvr-eoid-me"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
