@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.565"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.566"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.565"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.566"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -763,11 +763,12 @@
   // 3.99.552: THE STICKER NO: every sticker shows its own SYSTEM SERIAL NO (2026-000001), made by the database the first
   // time it is printed and locked (SQL 216: no one can change it); the record's no stays as a small line on the sticker
   const serialMem = new Map();
+  const dateMem = new Map(); // 3.99.566: the date the sticker was first made (SQL 219)
   async function sealCode(kind, ref) {
     const k = kind + "|" + ref;
     if (!sealMem.has(k)) {
       let { data, error } = await sb.rpc("seal_serial", { p_kind: kind, p_ref: ref }).then((r) => r, (e) => ({ error: e }));
-      if (!error && data?.code) { sealMem.set(k, String(data.code)); if (data.serial) serialMem.set(k, String(data.serial)); return sealMem.get(k); }
+      if (!error && data?.code) { sealMem.set(k, String(data.code)); if (data.serial) serialMem.set(k, String(data.serial)); if (data.issued_at) dateMem.set(k, String(data.issued_at)); return sealMem.get(k); }
       ({ data, error } = await sb.rpc("seal_issue", { p_kind: kind, p_ref: ref }).then((r) => r, (e) => ({ error: e }))); // before SQL 216
       if (error) { console.warn("seal:", error.message); return ""; }
       sealMem.set(k, String(data || ""));
@@ -775,6 +776,7 @@
     return sealMem.get(k);
   }
   const sealSerial = (kind, ref) => serialMem.get(kind + "|" + ref) || "";
+  const sealDate = (kind, ref) => dateMem.get(kind + "|" + ref) || "";
   // a sticker drawn before its no was fetched: the sticker no goes in when the paper opens
   async function stickerSerials(root) {
     if (!S.session) return;
@@ -4223,7 +4225,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();
