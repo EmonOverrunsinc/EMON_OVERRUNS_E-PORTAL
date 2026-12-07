@@ -581,12 +581,14 @@
   function guideHtml(o, boxes, inv, w, go = "") {
     const ser = boxes.filter((b) => b.serial_no).length, total = num(o.total_boxes), sorted = (o._trk || []).some((t) => t.step === "sorting");
     const done = o.status === "completed", cancelled = o.status === "cancelled", ok = o.status === "approved" || done, waiting = o.status === "approved" && !!o.delivery_request_at;
-    const steps = [["Order made", true], ["Approved", ok], ["Boxes added", done || ser > 0], ...(o._trkOn ? [["Sorting", done || sorted]] : []), ["Delivered", done]];
+    const steps = [["Order made", true], ["Approved", ok], ["Boxes added", done || ser > 0], ...(o._trkOn ? [["Sorting", done || sorted]] : []), ["Delivered", done], ["Invoiced", done && !!(inv || o.invoice_id)]]; // 3.99.548: up to the invoice
     steps.forEach((x, i) => { if (i && !steps[i - 1][1]) x[1] = false; }); // one after the other: a step is done only after the ones before it
     const at = cancelled ? -1 : steps.findIndex((x) => !x[1]);
     const bar = `<ol class="og-steps">${steps.map(([t, d], i) => `<li class="${d ? "done" : i === at ? "on" : ""}"><span>${d ? "✔" : i + 1}</span>${esc(t)}</li>`).join("")}</ol>`;
     const big = (attrs, label, cls = "primary", icon = "check") => `<button type="button" class="btn ${cls} big og-go" ${attrs}>${ic(icon)} ${esc(label)}</button>`;
     const more = ser && !o.boxes_verified_at && !waiting && w ? `<button type="button" class="btn og-more" data-trk-go="1">${ic("box")} Add More (${ser} BOX)</button>` : ""; // 3.99.545: the boxes found only
+    // 3.99.548: the Director verifies and locks the boxes (bill as order or as boxes) from here too
+    const lockBtn = isAdmin() && ser && !o.boxes_verified_at && !done && !cancelled ? `<button type="button" class="btn og-more og-lock" data-og="#cbLock">${ic("check")} Verify &amp; Lock Boxes</button>` : "";
     let title, say, btn = "";
     if (cancelled) { title = "Cancelled"; say = o.cancel_note ? esc(o.cancel_note) : ""; }
     else if (done) { title = "Finished"; say = `Delivered${o.delivered_at ? " " + esc(mdy(o.delivered_at)) : ""}`;
@@ -599,9 +601,9 @@
       else { title = "Waiting"; say = "Delivery approval · EMON HASAN"; }
     } else if (!w) { title = steps[at][0]; say = "Office"; }
     else if (!ser) { title = "Add Boxes"; say = `<b>0 BOX</b> Added · Scan / Type`; btn = big('data-trk-go="1"', "Add Boxes", "primary", "box"); }
-    else if (o._trkOn && !sorted) { title = "Sorting"; say = `<b>${ser} BOX</b> Added`; btn = big('data-trk="sorting"', "Mark as Sorting", "primary", "next") + more; }
-    else { title = "Delivery"; say = "Customer received";
-      btn = (go || big('data-trk-go="2"', "Complete Delivery", "ok")) + more; }
+    else if (o._trkOn && !sorted) { title = "Sorting"; say = `<b>${ser} BOX</b> Added${o.boxes_verified_at ? ` · 🔒 ${o.bill_as === "order" ? "Bill as order" : "Bill as boxes"}` : ""}`; btn = big('data-trk="sorting"', "Mark as Sorting", "primary", "next") + lockBtn + more; }
+    else { title = "Delivery"; say = `<b>${ser} BOX</b> · Ready for delivery${o.boxes_verified_at ? ` · 🔒 ${o.bill_as === "order" ? "Bill as order" : "Bill as boxes"}` : ""}`;
+      btn = (go || big('data-trk-go="2"', "Complete Delivery", "ok")) + lockBtn + more; }
     return `<section class="og${done ? " og-done" : cancelled ? " og-bad" : ""}">${bar}
       <div class="og-now"><div class="og-txt"><b>${esc(title)}</b><p>${say}</p></div><div class="og-btns">${btn}</div></div></section>`; // 3.99.211: small, button at the side
   }
@@ -615,22 +617,30 @@
       : o.status === "cancelled" ? `<div class="banner closed">CANCELLED${o.cancelled_by_name ? ` by ${esc(o.cancelled_by_name)}` : ""}${o.cancelled_at ? ` on ${esc(mdy(o.cancelled_at))}` : ""}${o.cancel_note ? ` — ${esc(o.cancel_note)}` : ""}</div>`
       : o.status === "approved" && o.delivery_request_at ? `<div class="banner warn">${ic("clock")} DELIVERY SUBMITTED — ${esc(o.delivery_request_by || "ORDER PAPER")} · ${esc(E.dateTime(o.delivery_request_at))} · Waiting approval</div>`
       : ""; // 3.99.1: no COMPLETED line here: the tracking shows the delivery and the invoice
-    const head = `<section class="cust-hero co-hero">
-      <div class="ch-pic"><div class="ch-photo co-ic">${ic("box")}</div></div>
-      <div class="ch-main">
-        <div class="ch-name"><h2>${esc(o.order_no)}</h2>${stPill(o)}<span id="coInsMini"></span></div>
-        <div class="ch-sub">${E.canOpen("customer") ? `<a href="#customer/${c.id}"><b>${esc(fullName(c))}</b></a>` : `<b>${esc(fullName(c))}</b>`}${c.account_no ? ` · <span class="mono">${esc(c.account_no)}</span>` : ""}</div>
-        <div class="ch-ids">${E.idBox("Date", mdy(o.order_date))}${E.idBox("Batch No", o.reference || "")}${E.idBox("Terms of Payment", o.payment_terms || "")}${E.idBox("Due Date", mdy(dueOf(o)))}${E.idBox("Boxes", qtyText(o.total_boxes))}${E.idBox("Pcs", qtyText(o.total_pcs))}</div>
+    // 3.99.548: THE ORDER CARD (business style): number, status, customer, the amount, the facts, who delivers, the delivery QR
+    const facts = [["Date", mdy(o.order_date)], ["Batch No", o.reference || "—"], ["Terms", o.payment_terms || "—"], ["Due Date", mdy(dueOf(o)) || "—"], ["Boxes", qtyText(o.total_boxes)], ["Pcs", qtyText(o.total_pcs)]];
+    const head = (asg) => `<section class="coh">
+      <div class="coh-main">
+        <div class="coh-top"><div class="coh-id"><small>Customer Order</small><h2 class="mono">${esc(o.order_no)}</h2><div class="coh-st">${stPill(o)}<span id="coInsMini"></span></div></div>
+          <div class="coh-amt"><small>Order Amount</small><b>PHP ${peso(o.total_amount)}</b></div></div>
+        <div class="coh-cust">${ic("user")}<div>${E.canOpen("customer") ? `<a href="#customer/${c.id}"><b>${esc(fullName(c))}</b></a>` : `<b>${esc(fullName(c))}</b>`}${c.account_no ? `<small class="mono">${esc(c.account_no)}</small>` : ""}</div></div>
+        <div class="coh-facts">${facts.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
+        <div class="coh-words">${esc(E.words(o.total_amount))}${o.note ? ` · <b>Note:</b> ${esc(o.note)}` : ""}</div>
+        ${asg}
       </div>
-      ${deliverNow ? `<div class="ch-qr"><canvas id="coQr" aria-label="QR code: Complete Delivery"></canvas><small>Verification</small></div>` : ""}
     </section>`;
     const deliverBtn = (cls = "") => `<a class="btn ok ${cls}" href="#${deliveryHash(o.order_no, o.delivery_code)}">${ic("check")} Complete Delivery</a>`;
     const stepper = trackingHtml(o, inv, false, boxes); // 3.99.30: the history only (the buttons are in the guide)
-    const guide = guideHtml(o, boxes, inv, w, deliverNow && !o.delivery_request_at ? deliverBtn("big og-go") : "");
+    const guide = guideHtml(o, boxes, inv, w, deliverNow && !o.delivery_request_at ? deliverBtn("big og-go") : "")
+      .replace('<div class="og-now">', deliverNow ? '<div class="og-now has-qr"><div class="og-qr"><canvas id="coQr" aria-label="QR code: Complete Delivery"></canvas><small>Delivery QR</small></div>' : '<div class="og-now">'); // 3.99.548
     const linesHtml = `<div class="grid-wrap co-wrap"><table class="grid co-lines"><thead><tr><th>#</th><th class="num">Boxes</th><th class="num">Pcs</th><th>Code</th><th>Lot No.</th><th>Product</th>${cols.map((x) => `<th>${esc(x)}</th>`).join("")}<th class="num">Price</th><th class="num">Amount</th></tr></thead>
         <tbody>${(o.lines || []).map((l, i) => `<tr><td>${i + 1}</td><td class="num">${l.boxes ? qtyText(l.boxes) : ""}</td><td class="num">${qtyText(l.qty)}</td><td>${esc(l.code || "")}</td><td>${esc(l.lot || "")}</td><td>${esc(l.product)}</td>
           ${cols.map((x) => `<td>${esc(l.extra?.[x] || "")}</td>`).join("")}<td class="num">${peso(l.price)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td></td><td class="num">${qtyText(o.total_boxes)}</td><td class="num">${qtyText(o.total_pcs)}</td><td colspan="${3 + cols.length}"><b>TOTAL AMOUNT</b></td><td></td><td class="num"><b>${peso(o.total_amount)}</b></td></tr></tfoot></table></div>`;
+        <tfoot><tr><td></td><td class="num">${qtyText(o.total_boxes)}</td><td class="num">${qtyText(o.total_pcs)}</td><td colspan="${3 + cols.length}"><b>TOTAL AMOUNT</b></td><td></td><td class="num"><b>${peso(o.total_amount)}</b></td></tr></tfoot></table></div>
+      <div class="co-lcs">${(o.lines || []).map((l) => `<div class="co-lc"><div class="co-lc-h"><b>${esc(l.product || "—")}</b><span>${peso(l.amount)}</span></div>
+          <small>${esc([l.lot, l.code ? "CODE " + l.code : "", ...cols.map((x) => l.extra?.[x] || "")].filter(Boolean).join(" · "))}</small>
+          <div class="co-lc-n">${l.boxes ? `<span>${qtyText(l.boxes)} BOX</span>` : ""}<span>${qtyText(l.qty)} PCS</span><span>× ${peso(l.price)}</span></div></div>`).join("")}
+        <div class="co-lc tot"><div class="co-lc-h"><b>TOTAL</b><span>PHP ${peso(o.total_amount)}</span></div><div class="co-lc-n"><span>${qtyText(o.total_boxes)} BOX</span><span>${qtyText(o.total_pcs)} PCS</span></div></div></div>`;
     const delHtml = o.status === "pending" ? `<div class="empty">The delivery starts when the order is CONFIRMED (approved by EMON HASAN).</div>`
       : o.status === "cancelled" ? `<div class="empty">CANCELLED: no delivery.</div>`
       : deliverNow ? `${(o.delivery_photos || []).length ? deliveryHtml(o, urls, false) : ""}${o.delivery_request_at ? "" : `<div class="co-done">${deliverBtn("big")}
@@ -641,20 +651,19 @@
           ${E.cell("Invoice Date", mdy(inv.invoice_date))}${E.cell("Terms of Payment", inv.payment_terms || "")}${E.cell("Due Date", mdy(inv.due_date))}${E.cell("Amount", peso(inv.total_amount), "hl")}${E.cell("Balance", peso(inv.balance))}
           <div class="pcell co-invstat"><div class="pl">Status</div><div class="pv">${payPill(inv)}</div></div></div>
           <div id="coInvIns"></div>
-          ${o._dl?.has_pcs && nBoxes(boxes) ? `<div class="banner ok co-verified">✅ VERIFIED WITH SERIAL NO — the invoice charges the delivery list: ${esc(boxesText(nBoxes(boxes)))} · ${qtyText(o._dl.pcs)} pcs</div>` : ""}` : `<div class="empty small">The invoice is on the customer's account.</div>`;
+          ${o._dl?.has_pcs && nBoxes(boxes) && !asOrder(o) ? `<div class="banner ok co-verified">✅ VERIFIED WITH SERIAL NO — the invoice charges the delivery list: ${esc(boxesText(nBoxes(boxes)))} · ${qtyText(o._dl.pcs)} pcs</div>` : ""}` : `<div class="empty small">The invoice is on the customer's account.</div>`;
     const tabs = ["Order Lines", `Boxes (${nBoxes(boxes)})`, "Delivery", ...(o.status === "completed" ? ["Invoice"] : []), "Tracking"];
     void banner; // 3.99.30: the guide says it
     // 3.99.31: no Delivery tab while it would only repeat the guide's Complete Delivery button (or has nothing to show)
     const noDelTab = o.status === "pending" || o.status === "cancelled" || (deliverNow && !o.delivery_request_at && !(o.delivery_photos || []).length);
     // 3.99.233: who delivers it, and the button to choose them, under the guide
     const asgs = o._asg || [], asgOk = o._asg !== null && w && (o.status === "pending" || (o.status === "approved" && !o.delivery_request_at));
-    const asgBar = asgs.length || asgOk ? `<div class="trk-asg co-asg">${ic("user")} <b>DELIVERY BY</b> ${asgs.length ? asgs.map((a) => `<span>${esc(a.full_name)}${a.employee_no ? ` · <i class="mono">${esc(a.employee_no)}</i>` : ""}</span>`).join("") : `<em>Not assigned</em>`}
+    const asgBar = asgs.length || asgOk ? `<div class="trk-asg co-asg coh-asg">${ic("user")} <b>DELIVERY BY</b> ${asgs.length ? asgs.map((a) => `<span>${esc(a.full_name)}${a.employee_no ? ` · <i class="mono">${esc(a.employee_no)}</i>` : ""}</span>`).join("") : `<em>Not assigned</em>`}
       ${asgOk ? `<button type="button" class="btn small" data-asg>${ic("edit")} ${asgs.length ? "Change" : "Assign"}</button>` : ""}</div>` : "";
-    $("#main").innerHTML = `${guide}${asgBar}${head}<div id="coIns"></div><div class="og-old">
+    $("#main").innerHTML = `<div class="co2">${head(asgBar)}${guide}<div id="coIns"></div><div class="og-old">
       ${isAdmin() && o.status === "approved" && o.delivery_request_at ? `<fieldset class="opt review"><legend>Delivery Approval</legend><p class="muted" style="margin:0 0 8px">${vsText(o.total_boxes, nBoxes(boxes), false)} · ${(o.delivery_photos || []).length} photo(s): see the Boxes and Delivery tabs.</p><div class="btnrow"><button type="button" class="btn ok" id="coDvOk">${ic("check")} Approve Delivery · COMPLETE</button><button type="button" class="btn danger" id="coDvNo">Reject</button></div></fieldset>` : ""}
       ${isAdmin() && o.status === "pending" ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="btnrow"><button type="button" class="btn ok" id="coApprove">${ic("check")} Approve · CONFIRM</button><button type="button" class="btn danger" id="coCancelO">Cancel Order</button></div></fieldset>` : ""}
-      </div><div class="due-card co-amt"><div><div class="k">Order Amount</div><div class="v">PHP ${peso(o.total_amount)}</div></div><small>${esc(E.words(o.total_amount))}${o.note ? ` · Note: ${esc(o.note)}` : ""}</small></div>
-      <div class="co-trackbar"><button type="button" class="btn ok" id="coTrack">${ic("pin")} Tracking</button></div>
+      </div>
       <div class="actionbar">
         <button type="button" class="btn primary" id="coAll">${ic("download")} Download All Details (PDF)</button>
         ${deliverNow ? deliverBtn() : ""}
@@ -671,13 +680,13 @@
         <div data-p="2" hidden id="coDel">${delHtml}</div>
         ${o.status === "completed" ? `<div data-p="3" hidden>${invHtml}</div>` : ""}
         <div data-p="${tabs.length - 1}" hidden>${stepper}</div>
-      </div>`;
+      </div></div>`;
     if ($("#coTrack")) $("#coTrack").onclick = () => { const t = $(`#coPfTabs button[data-t="${tabs.length - 1}"]`); t?.click(); t?.scrollIntoView({ behavior: "smooth", block: "start" }); }; // 3.99.195
     $$("#coPfTabs button").forEach((b) => (b.onclick = () => {
       $$("#coPfTabs button").forEach((x) => x.classList.toggle("on", x === b));
       $$(".tabpanes > div").forEach((x) => (x.hidden = x.dataset.p !== b.dataset.t));
     }));
-    E.keepTab("#coPfTabs", "order:" + o.id);
+    E.keepTab("#coPfTabs", "order:" + o.id, tabs.length - 1); // 3.99.548: an order opens on its Tracking
     if (deliverNow) E.drawQr($("#coQr"), deliveryUrl(o.order_no, o.delivery_code));
     const reload = () => V.custorder(o.id);
     bindOddPrice(o, reload);
@@ -706,7 +715,7 @@
     // 3.45: a delivery submitted by the order paper (not signed in with EO-Office): the Director approves or rejects it
     const decideDelivery = async (e, action) => {
       const ok = action === "approve"
-        ? await E.confirmBox(`${chargeSays(o, boxes)}Approve the delivery of <b>${esc(o.order_no)}</b>?<br><br>The order becomes COMPLETED and the invoice is made and billed to <b>${esc(custName(o))}</b>: <b>PHP ${peso(o._dl?.has_pcs && nBoxes(boxes) ? o._dl.amount : o.total_amount)}</b>.`, { title: "Approve Delivery", ok: "Approve Delivery" })
+        ? await E.confirmBox(`${chargeSays(o, boxes)}Approve the delivery of <b>${esc(o.order_no)}</b>?<br><br>The order becomes COMPLETED and the invoice is made and billed to <b>${esc(custName(o))}</b>: <b>PHP ${peso(o._dl?.has_pcs && nBoxes(boxes) && !asOrder(o) ? o._dl.amount : o.total_amount)}</b>.`, { title: "Approve Delivery", ok: "Approve Delivery" })
         : await E.confirmBox(`Reject the delivery submitted for <b>${esc(o.order_no)}</b>? The order stays CONFIRMED and the delivery can be done again.`, { ok: "Reject", danger: true });
       if (!ok) return;
       e.target.disabled = true;
@@ -892,15 +901,17 @@
   // 3.59: the Director verifies the boxes and locks them (no box added, changed or removed) - or unlocks them to fix
   const boxLock = (o, boxes) => o.boxes_verified_at
     ? `<div class="banner ok co-lock">🔒 BOXES VERIFIED &amp; LOCKED by <b>${esc(o.boxes_verified_by_name || "")}</b> · ${esc(E.dateTime(o.boxes_verified_at))}${o.bill_as ? ` · <b>${o.bill_as === "order" ? "BILL AS ORDER" : "BILL AS BOXES"}</b>` : ""}${isAdmin() ? ` <button type="button" class="btn small" id="cbUnlock">Unlock</button>` : ""}</div>`
-    : isAdmin() && nBoxes(boxes) ? `<div class="btnrow"><button type="button" class="btn ok" id="cbLock">${ic("check")} Verify &amp; Lock Boxes</button><small class="muted">Locked after</small></div>` : "";
+    : isAdmin() && nBoxes(boxes) ? `<div class="co-lockbar"><div><b>${qtyText(nBoxes(boxes))} BOX FOUND</b><small>Check the boxes, then lock: Bill as Order or Bill as Boxes</small></div><button type="button" class="btn ok" id="cbLock">${ic("check")} Verify &amp; Lock Boxes</button></div>` : ""; // 3.99.548
   const chargeSays = (o, boxes) => o.bill_as === "order" && o.boxes_verified_at ? `<div class="co-ok0">✅ ${esc(boxesText(nBoxes(boxes)))} · <b>BILL AS ORDER</b>: the invoice is the order — <b>PHP ${peso(o.total_amount)}</b></div>`
     : !nBoxes(boxes)
     ? `<div class="co-warn0">⚠ NO BOX ADDED (0 boxes)<br><small>If you go on, the invoice is the ORDER AMOUNT: PHP ${peso(o.total_amount)}. Add the boxes first to charge the delivery list.</small></div>`
     : o._dl?.has_pcs ? `<div class="co-ok0">✅ ${esc(boxesText(nBoxes(boxes)))} with serial no: the invoice charges the delivery list — <b>PHP ${peso(o._dl.amount)}</b></div>` : "";
   const boxOpen = (o) => fixable(o) && !o.boxes_verified_at;
+  const asOrder = (o) => o.bill_as === "order" && !!o.boxes_verified_at; // 3.99.548: locked as BILL AS ORDER
   // 3.99.145: ONE clear ORDER CHECK card: boxes, pcs and amount (order → scanned), each line with the pcs to adjust,
   // and the NOT ORDERED boxes (the Director adds their price). Without pcs on the boxes: the old box check.
   function matchView(o, boxes) {
+    if (asOrder(o)) return asOrderView(o, boxes);
     const dl = o._dl, done = o.status === "completed", got = done ? "DELIVERED" : "SCANNED";
     const ls = (dl.lines || []).filter((l) => num(l.ordered) || num(l.delivered)), odd = dl.odd || [];
     const dPcs = num(dl.pcs) - num(o.total_pcs), dAmt = num(dl.amount) - num(o.total_amount);
@@ -915,18 +926,29 @@
     return `<section class="mv"><div class="mv-head"><b>ORDER CHECK</b><small>Order → ${got.toLowerCase()}</small>${st}</div>
       <div class="mv-tiles"><div class="mv-tile"><small>BOXES FOUND</small><div class="mv-ab"><b>${qtyText(nBoxes(boxes))}</b></div><span class="mv-chip ok">${qtyText(nBoxes(boxes))} BOX</span></div>${tile("PCS", qtyText(o.total_pcs), qtyText(dl.pcs), dPcs, `${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS`)}${tile("AMOUNT", `PHP ${peso(o.total_amount)}`, `PHP ${peso(dl.amount)}`, dAmt, `${sg(dAmt)}PHP ${peso(Math.abs(dAmt))}`)}</div>
       <div class="grid-scroll"><table class="mv-t"><thead><tr><th>PRODUCT</th><th class="num">PRICE</th><th class="num">BOXES</th><th class="num">ORDER PCS</th><th class="num">${got} PCS</th><th>CHECK</th><th class="num">AMOUNT</th></tr></thead><tbody>
-      ${ls.map((l) => `<tr><td><b>${esc(l.product || "")}</b><small>${esc([l.lot, l.code ? "CODE " + l.code : ""].filter(Boolean).join(" · "))}</small>${fx(l)}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.boxes)}</td><td class="num">${qtyText(l.ordered)}</td><td class="num"><b>${qtyText(l.delivered)}</b></td><td>${lineSt(l)}</td><td class="num"><b>${peso(l.amount)}</b></td></tr>`).join("")}</tbody>
-      <tfoot><tr><td>TOTAL</td><td></td><td class="num">${qtyText(nBoxes(boxes))}</td><td class="num">${qtyText(o.total_pcs)}</td><td class="num">${qtyText(dl.pcs)}</td><td>${dPcs ? `<span class="mv-chip ${dPcs < 0 ? "bad" : "plus"}">${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS</span>` : ""}</td><td class="num">PHP ${peso(dl.amount)}</td></tr></tfoot></table></div>
+      ${ls.map((l) => `<tr><td class="mv-p"><b>${esc(l.product || "")}</b><small>${esc([l.lot, l.code ? "CODE " + l.code : ""].filter(Boolean).join(" · "))}</small>${fx(l)}</td><td class="num" data-l="Price">${peso(l.price)}</td><td class="num" data-l="Boxes">${qtyText(l.boxes)}</td><td class="num" data-l="Order pcs">${qtyText(l.ordered)}</td><td class="num" data-l="${got === "DELIVERED" ? "Delivered" : "Scanned"}"><b>${qtyText(l.delivered)}</b></td><td class="mv-c">${lineSt(l)}</td><td class="num mv-a" data-l="Amount"><b>${peso(l.amount)}</b></td></tr>`).join("")}</tbody>
+      <tfoot><tr><td class="mv-p">TOTAL</td><td></td><td class="num" data-l="Boxes">${qtyText(nBoxes(boxes))}</td><td class="num" data-l="Order pcs">${qtyText(o.total_pcs)}</td><td class="num" data-l="${got === "DELIVERED" ? "Delivered" : "Scanned"}">${qtyText(dl.pcs)}</td><td class="mv-c">${dPcs ? `<span class="mv-chip ${dPcs < 0 ? "bad" : "plus"}">${sg(dPcs)}${qtyText(Math.abs(dPcs))} PCS</span>` : ""}</td><td class="num mv-a" data-l="Amount">PHP ${peso(dl.amount)}</td></tr></tfoot></table></div>
       ${odd.length ? `<div class="mv-odd"><div class="mv-odd-h">NOT ORDERED — not charged yet. ${isAdmin() ? "Add the price: it is added to the order and charged." : "EMON HASAN adds the price."}</div>
         ${odd.map((g, i) => `<div class="mv-odd-r" data-odd="${i}"><div><b>${esc(g.items || "—")}</b><small>${esc([g.lot, g.code ? "CODE " + g.code : "", `${qtyText(g.boxes || g.lines)} box`, `${qtyText(g.pcs)} pcs`].filter(Boolean).join(" · "))}</small><small class="mono">${esc(g.serials || "")}</small></div>
           ${isAdmin() ? `<input type="number" class="odd-price" min="0" step="0.01" placeholder="Price PHP" aria-label="Price"><button type="button" class="btn small primary odd-add">${ic("check")} Add Price</button>` : ""}</div>`).join("")}</div>` : ""}
       ${o.bill_as === "order" && o.boxes_verified_at ? `<div class="banner ok co-mod">🧾 <b>BILL AS ORDER</b> — the invoice is the order: ${qtyText(o.total_pcs)} pcs · PHP ${peso(o.total_amount)} (not the boxes' pcs).</div>` : ""}
       ${modifiedNote(o)}</section>`;
   }
+  // 3.99.548: locked BILL AS ORDER: everything follows the order (its pcs and amount): each line ✓ OK, nothing in red
+  function asOrderView(o, boxes) {
+    const ls = o.lines || [], ok = `<span class="mv-chip ok">✓ OK</span>`;
+    const tile = (k, v) => `<div class="mv-tile"><small>${k}</small><div class="mv-ab"><b>${v}</b></div>${ok}</div>`;
+    return `<section class="mv mv-asord"><div class="mv-head"><b>ORDER CHECK</b><small>Follows the order</small><span class="mv-st ok">✓ BILL AS ORDER</span></div>
+      <div class="mv-tiles">${tile("BOXES FOUND", qtyText(nBoxes(boxes)))}${tile("PCS", qtyText(o.total_pcs))}${tile("AMOUNT", `PHP ${peso(o.total_amount)}`)}</div>
+      <div class="grid-scroll"><table class="mv-t"><thead><tr><th>PRODUCT</th><th class="num">PRICE</th><th class="num">PCS</th><th>CHECK</th><th class="num">AMOUNT</th></tr></thead><tbody>
+      ${ls.map((l) => `<tr><td class="mv-p"><b>${esc(l.product || "")}</b><small>${esc([l.lot, l.code ? "CODE " + l.code : ""].filter(Boolean).join(" · "))}</small></td><td class="num" data-l="Price">${peso(l.price)}</td><td class="num" data-l="Pcs"><b>${qtyText(l.qty)}</b></td><td class="mv-c">${ok}</td><td class="num mv-a" data-l="Amount"><b>${peso(l.amount)}</b></td></tr>`).join("")}</tbody>
+      <tfoot><tr><td class="mv-p">TOTAL</td><td></td><td class="num" data-l="Pcs">${qtyText(o.total_pcs)}</td><td class="mv-c">${ok}</td><td class="num mv-a" data-l="Amount">PHP ${peso(o.total_amount)}</td></tr></tfoot></table></div>
+      <div class="banner ok co-mod">🔒 <b>BILL AS ORDER</b> — ${qtyText(nBoxes(boxes))} box found · the invoice is the order: ${qtyText(o.total_pcs)} pcs · PHP ${peso(o.total_amount)}</div></section>`;
+  }
   function boxesHtml(o, boxes, sumPcs, w) {
     return `${o._dl?.has_pcs ? matchView(o, boxes) : `${countMatch(o, boxes, sumPcs)}${boxCheck(o.lines || [], boxes, !!(w && boxOpen(o)))}`}${boxLock(o, boxes)}
-      ${w && boxOpen(o) ? `<div class="btnrow"><button type="button" class="btn primary" id="cbScan">${ic("scan")} Scan Boxes</button><label class="btn" for="cbPhoto">${ic("image")} Box Label Photo</label><input type="file" id="cbPhoto" accept="image/*" multiple hidden>
-        <button type="button" class="btn" id="cbType">📦 Add Box</button></div>
+      ${w && boxOpen(o) ? `<div class="co-tools"><button type="button" class="btn primary" id="cbScan">${ic("scan")} Scan</button><label class="btn" for="cbPhoto">${ic("image")} Label Photo</label><input type="file" id="cbPhoto" accept="image/*" multiple hidden>
+        <button type="button" class="btn" id="cbType">${ic("box")} Add Box</button></div>
         ${pickerHtml(o)}` : ""}
       ${E.grid({ cols: [{ label: "#", get: (b) => boxNo(boxes, b) }, { label: "Serial No", html: serHtml }, { label: "Code", get: (b) => b.code || "" },
         { label: "Batch No", get: (b) => b.batch_no || "" }, { label: "Items", get: (b) => b.items || "" }, { label: "Brand", get: (b) => b.brand || "" }, { label: "CTN", get: (b) => b.ctn || "" },
@@ -997,7 +1019,7 @@
     const lots = orderLots(o);
     return `<section class="bp" aria-label="Find boxes"><div class="bp-h">${ic("box")}<b>Find Boxes</b><small>Search a batch no, style or serial no · tick the boxes · Add</small></div>
       <div class="box-find"><input type="search" id="cbFind" maxlength="60" placeholder="Batch no, style or serial no" aria-label="Find boxes by batch no, style or serial no" autocomplete="off"><button type="button" class="btn primary" id="cbFindGo">${ic("search")} Search</button></div>
-      ${lots.length ? `<div class="bp-lines-h"><b>This Order</b><small>Tap a line to find its boxes</small></div><div class="bp-lines" id="bpLines"></div>` : ""}
+      ${lots.length ? `<div class="bp-lines-h"><b>Order Lines</b><small>Tap a line to find its boxes</small></div><div class="bp-lines" id="bpLines"></div>` : ""}
       <div id="cbFound" class="box-found" aria-live="polite">${foundHtml(o.id)}</div><div id="bpList"></div></section>`;
   }
   // the boxes whose pcs add up to the pcs wanted (or the nearest above it), the bigger boxes first
@@ -1027,10 +1049,12 @@
       el.innerHTML = lots.map((l, i) => {
         const have = onThis(l), now = tk.filter((r) => fitLine(l, r.b)).reduce((t, r) => t + num(r.b.qty), 0), d = have + now - l.qty;
         const st = d === 0 ? "ok" : d > 0 ? "plus" : "miss";
-        return `<button type="button" class="bp-line ${st}${i === sel ? " on" : ""}" data-lot="${i}" aria-pressed="${i === sel}"><span class="bp-l-id"><b>${esc(l.lot || l.code)}</b>${l.lot && l.code ? `<em>STYLE ${esc(l.code)}</em>` : ""}</span>
-          ${l.product ? `<small class="bp-l-p">${esc(l.product)}</small>` : ""}
-          <span class="bp-l-n"><span><small>ORDER</small><b>${qtyText(l.qty)}</b></span><span><small>ADDED</small><b>${qtyText(have)}</b></span><span><small>TICKED</small><b>${qtyText(now)}</b></span></span>
-          <i class="bp-l-st">${d === 0 ? "✓ MATCH" : d > 0 ? `+${qtyText(d)} PCS` : `MISSING ${qtyText(-d)} PCS`}</i></button>`; }).join("");
+        const pct = l.qty > 0 ? Math.min(100, Math.round(((have + now) / l.qty) * 100)) : 100;
+        return `<button type="button" class="bp-line ${st}${i === sel ? " on" : ""}" data-lot="${i}" aria-pressed="${i === sel}">
+          <span class="bp-l-id"><b>${esc(l.lot || l.code)}${l.lot && l.code ? ` <em>· STYLE ${esc(l.code)}</em>` : ""}</b>${l.product ? `<small class="bp-l-p">${esc(l.product)}</small>` : ""}</span>
+          <span class="bp-l-n"><span><small>Order</small><b>${qtyText(l.qty)}</b></span><span><small>Added</small><b>${qtyText(have)}</b></span><span><small>Ticked</small><b>${qtyText(now)}</b></span></span>
+          <i class="bp-l-st">${d === 0 ? "✓ MATCH" : d > 0 ? `+${qtyText(d)} PCS` : `MISSING ${qtyText(-d)} PCS`}</i>
+          <span class="bp-l-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></button>`; }).join("");
       $$(".bp-line", el).forEach((c) => (c.onclick = () => { sel = Number(c.dataset.lot); const l = lots[sel]; input.value = l.lot || l.code; search(input.value); }));
     };
     const draw = () => {
@@ -1242,7 +1266,7 @@
     if ($("#dvPlateSave")) $("#dvPlateSave").onclick = (e) => savePlate(e, "dv", (plate, type) => sb.rpc("set_order_car", { p_id: o.id, p_plate: plate, p_type: type }), (plate) => sb.rpc("set_order_plate", { p_id: o.id, p_plate: plate }), reload);
     if ($("#dvDone")) $("#dvDone").onclick = async (e) => {
       const short = nBoxes(boxes) !== num(o.total_boxes);
-      const msg = `${chargeSays(o, boxes)}Complete the delivery of <b>${esc(o.order_no)}</b>?<br><br>The invoice is made and billed to <b>${esc(custName(o))}</b> by itself${o._dl?.has_pcs && nBoxes(boxes) ? "" : `: <b>PHP ${peso(o.total_amount)}</b>, ${esc(boxesText(o.total_boxes))}, ${qtyText(o.total_pcs)} pcs`}${o.payment_terms ? `, ${esc(o.payment_terms)}` : ""}.`
+      const msg = `${chargeSays(o, boxes)}Complete the delivery of <b>${esc(o.order_no)}</b>?<br><br>The invoice is made and billed to <b>${esc(custName(o))}</b> by itself${o._dl?.has_pcs && nBoxes(boxes) && !asOrder(o) ? "" : `: <b>PHP ${peso(o.total_amount)}</b>, ${esc(boxesText(o.total_boxes))}, ${qtyText(o.total_pcs)} pcs`}${o.payment_terms ? `, ${esc(o.payment_terms)}` : ""}.`
         + (short ? `<br><br><b>Note:</b> ${nBoxes(boxes)} box(es) were scanned, the order has ${qtyText(o.total_boxes)}.` : "") + "<br><br>This cannot be undone.";
       if (!(await E.confirmBox(msg, { title: "Complete Delivery", ok: "Complete Delivery" }))) return;
       e.target.disabled = true;
