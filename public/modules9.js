@@ -153,13 +153,14 @@
       <mask id="${id}"><rect width="260" height="140" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id})"><g fill="none" stroke-width=".55" opacity=".42">${w}</g>
       <g fill="#1d4fb0" opacity=".14" font-family="Arial Black, Arial, sans-serif" font-size="30" font-weight="900"><text x="95" y="60" text-anchor="middle">COPY</text><text x="200" y="106" text-anchor="middle">COPY</text></g></g></svg>`;
   };
-  // 3.99.558: the card back carries the SAME security sticker as the papers again (the old template), made to fill its area:
-  // the sticker (the card's own number, the name and the position; no employee no) and the ghost photo with the EOID
+  // 3.99.558: the card back carries the SAME security sticker as the papers again (the old template). 3.99.560: the sticker
+  // fills the whole area (the full width, from the Verify line to the foot band; 87 x 27mm drawn at .5517 = 48 x 14.9mm),
+  // with the ghost photo and the EOID inside it on the right; no COPY words in it
   function oldSticker(d) {
     const em = d.em, ref = em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no;
     const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "";
-    return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
-      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
+    return `<div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, wide: 870, copy: false, lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}
+      ${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
@@ -175,7 +176,7 @@
       <div class="idc-sign"><div class="idc-sigpic">${d.dirSig ? `<img src="${esc(d.dirSig)}" alt="">` : ""}</div><i></i>
         ${E.stampHtml ? E.stampHtml(E.stampOf ? eoidStamp(E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true)) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
-      <div class="idc-bsec fit">${oldSticker(d)}</div>
+      <div class="idc-bsec fit${d.photo ? " wph" : ""}">${oldSticker(d)}</div>
       <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
@@ -260,7 +261,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T09:56:00Z"); // 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T10:08:00Z"); // 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
