@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.554"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.555"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.554"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.555"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3404,6 +3404,20 @@
       });
     });
   }
+  // 3.99.555: A FULLY LOCKED PAPER (opts.locked): no one can change it, not even the Director (an issued ID card, an
+  // approved lot purchase, a cash voucher ...). A small round padlock logo (no word) sits on the paper's top line: on the header's
+  // top border, on a marked place ([data-lock-slot]) or, with no header, in the top corner. An editable paper has none.
+  const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9M12 14.6v2.2"/></svg>`;
+  const lockMark = (at) => `<span class="pg-lock ${at}" role="img" aria-label="Locked document" title="Locked: no one can change this document"><i>${LOCK_SVG}</i></span>`; // the logo only, no word
+  function lockPapers(desk) {
+    $$(".page", desk).forEach((pg) => {
+      if (pg.querySelector(".pg-lock")) return;
+      const slots = pg.querySelectorAll("[data-lock-slot]"), head = pg.querySelector(".ph.ph2");
+      if (slots.length) slots.forEach((s) => s.insertAdjacentHTML("beforeend", lockMark("in-slot")));
+      else if (head) head.insertAdjacentHTML("beforeend", lockMark("on-head"));
+      else pg.insertAdjacentHTML("beforeend", lockMark("on-corner"));
+    });
+  }
   function openPreview(title, pages, opts = {}) {
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
     pages = pages.map((p) => String(p).replace(/>(\s|&nbsp;)*[—–-](\s|&nbsp;)*</g, "><")); // 3.99.228: nothing written: nothing printed
@@ -3425,7 +3439,7 @@
     const pv = document.createElement("div");
     pv.className = "preview";
     pv.innerHTML = `
-      <div class="pv-title">Preview — ${esc(title).replace(/-/g, "\u2011")}</div>
+      <div class="pv-title">Preview — ${esc(title).replace(/-/g, "\u2011")}${opts.locked ? `<span class="pv-lock">${ic("lock")} LOCKED</span>` : ""}</div>
       <div class="pv-tools">
         <button type="button" class="btn primary" id="pvPrint">${ic("print")} Print</button>
         <button type="button" class="btn" id="pvPdf">${ic("download")} Download ZIP</button>
@@ -3468,6 +3482,7 @@
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
+      if (opts.locked && pv.isConnected) lockPapers($("#pvDesk", pv)); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
       // 3.99.527: opened from "Download Form" / "Print Form": the download or the print starts by itself when the paper is ready
       if (opts.auto && pv.isConnected) setTimeout(() => $(opts.auto === "print" ? "#pvPrint" : "#pvPdf", pv)?.click(), 250);

@@ -7579,3 +7579,20 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-sec-micro { position: absolute; left: 0; right: 0; bottom: 0; height: 1.8mm; background: linear-gradient(90deg, #a87a22, #e2bf5c 50%, #a87a22); overflow: hidden; display: flex; align-items: center; }
 .idc-sec-micro span { white-space: nowrap; font: 700 .9mm/1 Arial, sans-serif; color: #fff; letter-spacing: .04mm; padding-left: .8mm; }
 .da-ok em { font-style: normal; font-size: 14px; font-weight: 800; letter-spacing: .06em; color: #8a6a1c; } .da-ok em:empty { display: none; } /* 3.99.552: the EOID under the name */
+
+/* 3.99.555: a fully locked paper: the round padlock logo, no word (on the header's top border, a marked place or the top corner) */
+.page .ph.ph2 { position: relative; }
+.page .pg-lock { display: inline-grid; place-items: center; width: 6.4mm; height: 6.4mm; padding: 0; box-sizing: border-box; background: #fff; border: .3mm solid #1d4fb0;
+  border-radius: 50%; box-shadow: 0 0 0 .6mm #fff; line-height: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; z-index: 3; flex: none; }
+.page .pg-lock i { width: 4.8mm; height: 4.8mm; border-radius: 50%; background: #1d4fb0; display: grid; place-items: center; }
+.page .pg-lock svg { width: 3.1mm; height: 3.1mm; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.page .pg-lock.on-head { position: absolute; top: 0; right: 8mm; transform: translateY(-50%); }
+.page .pg-lock.on-corner { position: absolute; top: 4mm; right: 6mm; }
+.page .pg-lock.in-slot { margin-left: auto; }
+.preview .pv-title .pv-lock { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding: 1px 8px 1px 6px; border-radius: 999px; background: #1d4fb0; color: #fff;
+  font-size: 11px; font-weight: 800; letter-spacing: .12em; vertical-align: middle; }
+.preview .pv-title .pv-lock svg { width: 12px; height: 12px; }
+.page .ovp-h .pg-lock { margin-left: 2.5mm; }
+.page .ovp-h:has(.pg-lock) span.mono { margin-left: auto; }
+.page .qc-card-h .pg-lock { width: 5.6mm; height: 5.6mm; }
+.page .qc-card-h .pg-lock i { width: 4.2mm; height: 4.2mm; }

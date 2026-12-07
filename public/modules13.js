@@ -197,7 +197,7 @@
       acc.user_id && E.loadSigners ? E.loadSigners([acc.user_id]).then(() => E.sigPicOf?.(acc.user_id) || "", () => "") : ""]);
     return { match: !!h && h === acc.terms_hash, pic };
   }
-  const printTerms = async (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t, await proofOf(acc)));
+  const printTerms = async (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t, await proofOf(acc)), { locked: !!acc });
   // 3.99.523: the Verification page: an LT- acceptance no (or the QR of a signed agreement): found or not, few details (SQL 210)
   async function legalVerify(code) {
     const { data, error } = await sb.rpc("legal_verify", { p_ref: code }).then((r) => r, (e) => ({ error: e }));
@@ -355,7 +355,7 @@
     const custOk = new Set(rows.filter((r) => r.customer_id && r.terms_version === VER("customer")).map((r) => r.customer_id)).size;
     const byWho = new Map(); rows.forEach((r) => { const k = who(r); if (!byWho.has(k)) byWho.set(k, []); byWho.get(k).push(r); });
     const people = [...byWho.values()].map((all) => ({ ...all[0], all, kinds: all.map((r) => TYPES[typeOf(r.terms_version)]).reverse().join(" + ") }));
-    const printAll = async (p) => { const all = p.all.slice().reverse(), prs = await Promise.all(all.map(proofOf)); E.openPreview(`${p.kinds} ${p.full_name || ""}`, all.flatMap((r, i) => pages(r, undefined, prs[i]))); };
+    const printAll = async (p) => { const all = p.all.slice().reverse(), prs = await Promise.all(all.map(proofOf)); E.openPreview(`${p.kinds} ${p.full_name || ""}`, all.flatMap((r, i) => pages(r, undefined, prs[i])), { locked: true }); };
     const draw = () => {
       const q = ($("#lgQ")?.value || "").trim().toLowerCase();
       const list = people.filter((r) => !q || [...r.all.map((x) => x.ref_no), r.full_name, r.email, r.ip_address, r.device, r.role, r.kinds].some((x) => String(x || "").toLowerCase().includes(q)));

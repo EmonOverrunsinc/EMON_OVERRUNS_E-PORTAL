@@ -370,7 +370,7 @@
       <div class="idcol-stampbox"><div class="idcol-agree"><b>☑ I HAVE READ AND I AGREE</b><span>I, ${esc(nm)}, have read and agree to all the rules above, and I received my Employee ID card ${esc(card.card_no)} in good condition.</span></div><div class="idcol-rstamp"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>RELEASED</b><small>${esc(E.shopDate ? E.shopDate(card.collected_at || E.isoToday()) : mdy(card.collected_at || E.isoToday()).toUpperCase())}</small><i>EMON OVERRUNS OFFICE</i></div></div>
       <div class="idcol-sign"><div><div class="sl"></div><small>RECEIVED BY · SIGNATURE</small></div>
         <div><div class="sl"></div><small class="idcol-by">ISSUED BY</small><div class="idcol-boss">${boss}</div></div></div></div>`;
-    E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { trx: card.id });
+    E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { trx: card.id, locked: true }); // 3.99.555: locked
   }
   // 3.99.471: ID CARD REISSUE APPLICATION; 3.99.529: the EOID CARD APPLICATION (renewal / reissue, with the employee's details,
   // Next · Next · Submit) is in modules18.js (E.cardApply); this name stays for the pages that call it
@@ -434,7 +434,7 @@
     if (!em) return toast("The employee could not be loaded.", true);
     const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", empSignature(em), E.loadSignatures?.().catch(() => {})]);
     // 3.99.527: the PDF is named by the application no (e.g. 2026EMP12001)
-    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig)], { trx: r.id, file: r.ref_no, auto });
+    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig)], { trx: r.id, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
   }
   const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
   const RN_ST = [["sub", "SUBMITTED"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]]; // 3.99.529: a renewal: the card is not on hold
@@ -622,7 +622,7 @@
       const title = `${fullName(em).toUpperCase()} ${card.card_no}`; // 3.99.275: the file is named NAME EOID
       if (["generated", "waiting_print"].includes(at)) {
         const [seal] = await Promise.all([E.sealCode ? E.sealCode("idcard", card.card_no) : "", E.eoidsReady?.()]); // 3.99.123: the card's unique seal no
-        E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "" });
+        E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
         if (oldLayout(await cardFileInfo(card.card_no))) { // 3.99.550: the new layout, the same card data
@@ -633,7 +633,7 @@
         if (!file) return toast("The saved ID card file is not found. Apply for a reissue.", true);
         const pic = await pagePng(file).catch(() => "");
         if (!pic) return toast("The saved ID card file could not be opened.", true);
-        E.openPreview(title, [`<div class="idc-saved"><img src="${pic}" alt="ID card ${esc(card.card_no)}"></div>`], { bare: true, trx: "" });
+        E.openPreview(title, [`<div class="idc-saved"><img src="${pic}" alt="ID card ${esc(card.card_no)}"></div>`], { bare: true, trx: "", locked: true });
       }
       again();
     };
