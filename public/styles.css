@@ -7559,3 +7559,23 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-back .idc-qrtxt b.idc-scan { margin-bottom: .35mm; }
 .idc-back .idc-qrtxt b:last-child { margin-bottom: 0; }
 .idc-back .idc-sign { top: 48.9mm !important; }
+/* 3.99.552: THE ID SECURITY PANEL on the card back (made for the ID card, in place of the small document seal) */
+.idc-sec { position: relative; width: 48mm; height: 13.8mm; flex: none; box-sizing: border-box; border-radius: 1.6mm; overflow: hidden; border: .3mm solid #b8901e;
+  background: linear-gradient(110deg, #fff6d8 0%, #e5eeff 27%, #fbe8f3 52%, #e1f5ea 75%, #fff3d2 100%);
+  display: flex; align-items: center; gap: 1.4mm; padding: 0 1.3mm 1.8mm 1.1mm; }
+.idc-sec-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.idc-sec-shine { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(115deg, rgba(255,255,255,0) 36%, rgba(255,255,255,.7) 47%, rgba(255,255,255,0) 58%); }
+.idc-sec-seal { position: relative; width: 10.6mm; height: 10.6mm; flex: none; }
+.idc-sec-seal svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.idc-sec-logo { position: absolute; left: 2.9mm; top: 2.9mm; width: 4.8mm; height: 4.8mm; display: flex; align-items: center; justify-content: center; }
+.idc-sec-logo .idc-sec-img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.idc-sec-logo .co-logo-fallback { font-size: 2.2mm; }
+.idc-sec-mid { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .3mm; color: #0f2f73; }
+.idc-sec-mid small { font-size: 1.12mm; font-weight: 800; letter-spacing: .2mm; color: #a87a22; line-height: 1; white-space: nowrap; }
+.idc-sec-mid b.mono { font-family: "Courier New", monospace; font-size: 2.3mm; font-weight: 800; color: #fff; background: #1d4fb0; border-radius: .7mm; padding: .3mm 1mm .2mm; line-height: 1.1; white-space: nowrap; }
+.idc-sec-mid span { font-size: 1.45mm; font-weight: 800; line-height: 1.12; letter-spacing: .03mm; }
+.idc-sec-mid em { font-style: normal; font-size: 1.18mm; font-weight: 700; color: #3a4766; line-height: 1.1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idc-sec .idc-ghost.b2 { position: relative; width: 7.4mm; height: 9.2mm; opacity: .32; }
+.idc-sec-micro { position: absolute; left: 0; right: 0; bottom: 0; height: 1.8mm; background: linear-gradient(90deg, #a87a22, #e2bf5c 50%, #a87a22); overflow: hidden; display: flex; align-items: center; }
+.idc-sec-micro span { white-space: nowrap; font: 700 .9mm/1 Arial, sans-serif; color: #fff; letter-spacing: .04mm; padding-left: .8mm; }
+.da-ok em { font-style: normal; font-size: 14px; font-weight: 800; letter-spacing: .06em; color: #8a6a1c; } .da-ok em:empty { display: none; } /* 3.99.552: the EOID under the name */

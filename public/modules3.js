@@ -448,7 +448,7 @@
         $(".verify-hero").hidden = true; window.scrollTo(0, 0);
         const box = sv.kind === "box";
         const KIND = { box: "Box Serial No", coverage: "Coverage Certificate", qc: "QC Test", invoice: "Invoice", receipt: "Acknowledgment Receipt", idcard: "Employee ID Card" };
-        const rows = [["Seal No", E.sealFmt(sealNo)], [KIND[sv.kind] || "Record", sv.ref], ["Seal Issued", E.dateTime(sv.issued_at)],
+        const rows = [...(sv.serial ? [["Sticker No", sv.serial]] : []), ["Seal No", E.sealFmt(sealNo)], [KIND[sv.kind] || "Record", sv.ref], ["Seal Issued", E.dateTime(sv.issued_at)], // 3.99.552: the sticker no
           ...(box ? [["Product", sv.product], ["Brand", sv.brand], ["Batch No", sv.batch], ["Pcs", sv.pcs]] : [])].filter(([, v]) => v != null && v !== "");
         out.innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE SEAL</div><div class="vf-sub">ISSUED BY ${esc(C.company.name)}</div>
           <table class="vf-fields"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
