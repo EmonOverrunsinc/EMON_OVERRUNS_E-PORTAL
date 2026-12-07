@@ -1,9 +1,8 @@
-/* EMON OVERRUNS E-PORTAL — LOCATION & ATTENDANCE, MAP POINTS and PRIVATE FILES (3.99.540). Settings (the Director, behind the
+/* EMON OVERRUNS E-PORTAL — GPS LOCATION, MAP POINTS and PRIVATE FILES (3.99.540). Settings (the Director, behind the
    6-digit PIN). Needs the database update 211 (place_pins, attendance_month, location_address_set).
    * #tracking            every employee: the work place, the last location, MATCHED / AWAY, the IP, a map of all the places
    * #tracking/<id>       one employee: the work place and its full address, the map (locked: zoom in / out only), the last
-                          location with its full address and IP, the ATTENDANCE CALENDAR of the month (VERIFIED when the
-                          location or the IP matched the work place that day) with a download, and the location log
+                          location with its full address and IP, and the location log (3.99.545: no attendance calendar)
    * #tracking/map        the MAP POINTS: every shop, company and office marked on the map (point + circle)
    * #privatefiles        every file an employee, an applicant or a customer uploaded and the photos, with its own search
                           (these files are never shown by the search at the top) */
@@ -109,7 +108,7 @@
   };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
-  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "users", "Location & Attendance"], ["tracking/map", "pin", "Map Points"], ["privatefiles", "lock", "Private Files"]]
+  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "users", "GPS Location"], ["tracking/map", "pin", "Map Points"], ["privatefiles", "lock", "Private Files"]]
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg) => {
@@ -123,7 +122,7 @@
   // EVERY EMPLOYEE: the map of all the places with each employee's last location, then a card per employee
   // ======================================================================
   async function people() {
-    E.shell("settings", "Location & Attendance", `${nav("tracking")}<section class="box trk-box"><div class="trk-map" id="tkMap"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
+    E.shell("settings", "GPS Location", `${nav("tracking")}<section class="box trk-box"><div class="trk-map" id="tkMap"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
       <div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkQ" placeholder="Search employee, place, IP" aria-label="Search employees"></div><div id="tkList">${busy()}</div>`);
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#tkList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#tkMap").parentNode.hidden = true; return; }
@@ -174,10 +173,10 @@
   }
 
   // ======================================================================
-  // ONE EMPLOYEE: work place, map, last location, attendance calendar, location log
+  // ONE EMPLOYEE: work place, map, last location, location log (3.99.545: no attendance)
   // ======================================================================
   async function person(id) {
-    E.shell("settings", "Location & Attendance", `${nav("")}<div id="tpBody">${busy()}</div>`);
+    E.shell("settings", "GPS Location", `${nav("")}<div id="tpBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: e } = await sb.from("employees").select("*").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null }));
     if (!here()) return;
@@ -207,7 +206,6 @@
             : `<div class="muted">No location yet.${pt?.ip_address ? ` Last IP <b>${esc(pt.ip_address)}</b> (${esc(ago(pt.at))}).` : ""}</div>`}</section>
       </div>
       <section class="box trk-box"><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place · circle ${pin ? pin.radius_m + " m" : ""}</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
-      <section class="box trk-cal" id="tpCal">${busy()}</section>
       <section class="box"><h3>${ic("clock")} Location Log</h3><div id="tpLog"></div></section>`;
     // addresses: the work place (from its map point) and the last location (found once, then saved)
     if (pin) geocode(pin.lat, pin.lng).then((g) => { const b = $("#tpWpParts"); if (!b) return; b.innerHTML = addrBoxes(g.parts); if (!pin.address && g.line) $("#tpWpAddr").textContent = g.line; });
@@ -220,7 +218,6 @@
     locs.slice(0, 60).filter((l) => !l.address && l.status === "allowed" && l.lat != null).slice(0, 12).forEach((l) => geocode(l.lat, l.lng).then((g) => {
       if (!g.line) return; const b = document.querySelector(`[data-loc="${l.id}"]`); if (b) b.textContent = g.line;
       l.address = g.line; sb.rpc("location_address_set", { p_id: l.id, p_address: g.line }).then(() => {}, () => {}); }));
-    calendar(e, $("#tpCal"), E.isoToday().slice(0, 7));
     // the map: the work place's circle and the last location
     const mm = await makeMap($("#tpMap"), { lock: true, center: pin ? [pin.lat, pin.lng] : gps ? [gps.lat, gps.lng] : undefined, zoom: 17 }).catch(() => null);
     if (!mm) { $("#tpMap").innerHTML = `<div class="empty">The map could not load.</div>`; return; }
@@ -231,53 +228,6 @@
       if (pin) L.polyline([[pin.lat, pin.lng], ll], { color: "#d9a400", weight: 2, dashArray: "5 5" }).addTo(map); }
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.35), { maxZoom: 18 });
     $("#tpMe").onclick = () => myLocation(L, map, $("#tpMeTxt"));
-  }
-
-  // ---------- THE ATTENDANCE CALENDAR of a month (attendance_month, SQL 211) ----------
-  const ST = { verified: ["VERIFIED", "ok"], away: ["AWAY", "away"], off: ["LOCATION OFF", "off"], none: ["NOT FOUND", "none"], no_pin: ["NO MAP POINT", "nopin"] };
-  async function calendar(e, box, month) {
-    if (!box) return;
-    box.innerHTML = busy();
-    const { data, error } = await sb.rpc("attendance_month", { p_employee: e.id, p_month: `${month}-01` }).then((r) => r, (er) => ({ error: er }));
-    if (!box.isConnected) return;
-    if (error) { box.innerHTML = need211(error) ? SQL211 : `<div class="empty">${esc(error.message || "Could not read the attendance.")}</div>`; return; }
-    const days = data?.days || [], by = new Map(days.map((d) => [String(d.day).slice(0, 10), d]));
-    const [y, m] = month.split("-").map(Number), first = new Date(y, m - 1, 1), dim = new Date(y, m, 0).getDate(), lead = first.getDay();
-    const mName = first.toLocaleDateString("en-US", { month: "long", year: "numeric" }).toUpperCase();
-    const shift = (n) => { const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-    const count = (k) => days.filter((d) => d.status === k).length;
-    const iso = (i) => `${month}-${String(i).padStart(2, "0")}`, today = E.isoToday();
-    const time = (t) => (t ? new Date(t).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) : "");
-    box.innerHTML = `<div class="trk-cal-h"><h3>${ic("clock")} Attendance</h3><div class="trk-mon"><button type="button" class="btn small" data-m="-1" aria-label="Previous month">${ic("back")}</button><b>${esc(mName)}</b><button type="button" class="btn small" data-m="1" aria-label="Next month"${month >= today.slice(0, 7) ? " disabled" : ""}>${ic("next")}</button></div>
-        <div class="trk-dl"><button type="button" class="btn small primary" id="tcXls">${ic("download")} Excel</button></div></div>
-      <div class="trk-sum"><span class="ok"><b>${count("verified")}</b>VERIFIED</span><span class="away"><b>${count("away")}</b>AWAY</span><span class="off"><b>${count("off")}</b>LOCATION OFF</span><span class="none"><b>${count("none")}</b>NOT FOUND</span>${count("no_pin") ? `<span class="nopin"><b>${count("no_pin")}</b>NO MAP POINT</span>` : ""}</div>
-      <div class="trk-days">${["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((d) => `<i>${d}</i>`).join("")}${"<span></span>".repeat(lead)}
-        ${Array.from({ length: dim }, (_, i) => { const k = iso(i + 1), d = by.get(k), s = d ? ST[d.status] || ST.none : null;
-          return `<button type="button" class="trk-day ${s ? s[1] : "fut"}${k === today ? " today" : ""}" data-d="${k}"${d ? "" : " disabled"}><b>${i + 1}</b>${s ? `<small>${s[1] === "ok" ? ic("check") : ""}${esc(s[0] === "VERIFIED" ? (d.by === "ip" ? "IP" : "GPS") : ({ away: "AWAY", off: "OFF", nopin: "NO PIN" })[s[1]] || "—")}</small>` : ""}</button>`; }).join("")}</div>
-      <div class="trk-dayinfo" id="tcInfo"><span class="muted">Tap a day to see its details.</span></div>
-      <p class="trk-note">VERIFIED: that day the location (GPS) was inside the work place circle, or the IP address was one seen inside it. Used for the salary.</p>`;
-    $$("[data-m]", box).forEach((b) => (b.onclick = () => calendar(e, box, shift(+b.dataset.m))));
-    $$(".trk-day[data-d]", box).forEach((b) => (b.onclick = () => {
-      const d = by.get(b.dataset.d); if (!d) return;
-      $$(".trk-day.sel", box).forEach((x) => x.classList.remove("sel")); b.classList.add("sel");
-      const s = ST[d.status] || ST.none;
-      $("#tcInfo", box).innerHTML = `<b class="trk-chip ${s[1]}">${s[1] === "ok" ? ic("check") : ""}${esc(s[0])}${d.by ? ` · BY ${esc(up(d.by))}` : ""}</b><b>${esc(mdy(b.dataset.d))}</b>
-        <span><small>PLACE</small>${esc(up(offName(d.place)) || "—")}</span><span><small>FIRST SEEN</small>${esc(time(d.first_at) || "—")}</span><span><small>LAST SEEN</small>${esc(time(d.last_at) || "—")}</span>
-        <span><small>VERIFIED AT</small>${esc(time(d.verified_at) || "—")}</span><span><small>NEAREST</small>${d.near_m != null ? esc(mText(+d.near_m)) : "—"}</span><span><small>POINTS</small>${Number(d.points || 0)}${d.off ? ` · ${Number(d.off)} OFF` : ""}</span><span><small>IP</small>${esc(d.ip || "—")}</span>`;
-    }));
-    $("#tcXls", box).onclick = async (ev) => {
-      const btn = ev.currentTarget; btn.disabled = true;
-      try {
-        const rows = [["DATE", "DAY", "STATUS", "VERIFIED BY", "FIRST SEEN", "LAST SEEN", "VERIFIED AT", "NEAREST (M)", "PLACE", "IP ADDRESS"],
-          ...days.map((d) => { const k = String(d.day).slice(0, 10), s = ST[d.status] || ST.none; return [mdy(k), new Date(k + "T00:00:00").toLocaleDateString("en-US", { weekday: "short" }).toUpperCase(), s[0], up(d.by || ""), time(d.first_at), time(d.last_at), time(d.verified_at), d.near_m == null ? "" : Number(d.near_m), up(offName(d.place)), d.ip || ""]; }),
-          [], ["VERIFIED DAYS", count("verified")], ["AWAY", count("away")], ["LOCATION OFF", count("off")], ["NOT FOUND", count("none")]];
-        const blob = await E.xlsxBlob([{ name: `Attendance ${month}`, rows }]);
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `ATTENDANCE ${up(fullName(e))} ${mName}.xlsx`; document.body.appendChild(a); a.click();
-        setTimeout(() => { URL.revokeObjectURL(a.href); a.parentNode?.removeChild(a); }, 4000);
-        toast("Attendance downloaded.");
-      } catch (er) { fail(er, "Could not make the Excel file"); }
-      btn.disabled = false;
-    };
   }
 
   // ======================================================================
@@ -356,7 +306,7 @@
       m.close(); toast(`${up(offName(p.name))} marked on the map.`); mapPoints();
     };
     if ($("#pmDel", el)) $("#pmDel", el).onclick = async () => {
-      const ok = await E.confirmBox(`Remove the map point of <b>${esc(up(offName(p.name)))}</b>? Its attendance shows NO MAP POINT until it is marked again.`, { title: "Remove Point", ok: "Remove", danger: true });
+      const ok = await E.confirmBox(`Remove the map point of <b>${esc(up(offName(p.name)))}</b>? Its people show NO MAP POINT until it is marked again.`, { title: "Remove Point", ok: "Remove", danger: true });
       if (!ok) return;
       const { error } = await sb.rpc("place_pin_delete", { p_key: p.key });
       if (error) return fail(error, "Could not remove the point");

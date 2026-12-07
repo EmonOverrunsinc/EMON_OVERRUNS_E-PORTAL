@@ -65,19 +65,6 @@
       <text class="sl-b"><textPath href="#${k}b" startOffset="50%" text-anchor="middle" textLength="${fit(bot, 118)}" lengthAdjust="spacingAndGlyphs">${esc(bot)}</textPath></text></svg><img class="sl-img" src="brand/logo-clear.png" alt=""></span>`;
   }
   E.storeLogo = storeLogo;
-  // 3.99.227: THE SHOP ON GOOGLE MAPS: the exact place from the pasted link (or the address); "Open in Google Maps"
-  const mapQuery = (o) => {
-    const u = String(o.map_url || "");
-    const at = u.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/) || u.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) || u.match(/[?&](?:q|query|ll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
-    return at ? `${at[1]},${at[2]}` : String(o.address || "").trim();
-  };
-  const mapBox = (o) => {
-    const q = mapQuery(o); if (!q) return "";
-    const open = o.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-    return `<section class="os-map"><div class="os-daily-h"><b>${ic("pin")} Location</b><a class="btn small" href="${esc(open)}" target="_blank" rel="noopener">${ic("globe")} Open in Google Maps</a></div>
-      <div class="os-map-frame"><iframe title="Map of ${esc(o.code)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed"></iframe></div>
-      ${o.address ? `<small class="os-map-ad">${esc(o.address)}</small>` : ""}</section>`;
-  };
   // 3.99.223: the round seal on a shop card: rings of microtext (company, shop, branch ID, branch) and the shop's own logo
   let sealN = 0;
   const cardSeal = (o) => {
@@ -495,7 +482,7 @@
     const next = soaMonths?.filter((value) => value > m).pop();
     const soaTab = mine ? "" : soaMonths?.length ? `<div class="soa-list">${soaMonths.map((x) => `<button type="button" class="ol-li soa-li" data-soa="${esc(x)}">${ic("print")}<div class="ol-li-m"><b class="mono">SOA-${esc(o.code)}-${esc(x.replace("-", ""))}</b><small>${esc(E.monthText(x))}${x === monthNow() ? " · to date" : ""}</small></div><em>Print</em></button>`).join("")}</div>` : empty(soaMonths ? "No monthly statements yet." : "Statement history could not be loaded. Refresh to try again.");
     const tabs = [["Expenses", xps.length, expTab], ["Cash Out", cos.length, cashTab], ...(mine ? [] : [["Stock Account", invs.length, stockTab]]), ["Employees", st.length, staffHtml(st, o)], ["Achieved", 0, `<div id="osAchTab" data-oid="${esc(o.id)}">${busy()}</div>`], ["Documents", docs.length, docTab], ...(mine ? [] : [["Monthly SOA", soaMonths?.length || 0, soaTab]])];
-    const moreBtns = [`<button type="button" id="olInfo">${ic("folder")} Info</button>`, mapQuery(o) ? `<button type="button" id="olMapOpen">${ic("pin")} Location</button>` : "", edit ? `<button type="button" id="olCash">${ic("wallet")} Cash Out</button><button type="button" id="olExp">${ic("plus")} Expense / Bill</button>` : "",
+    const moreBtns = [`<button type="button" id="olInfo">${ic("folder")} Info</button>`, edit ? `<button type="button" id="olCash">${ic("wallet")} Cash Out</button><button type="button" id="olExp">${ic("plus")} Expense / Bill</button>` : "",
       edit && !mine ? `<button type="button" id="olDep">${ic("building")} Bank Deposit</button>` : "",
       edit && !mine && (rs.k === "unpaid" || rs.k === "overdue") ? `<button type="button" id="olPayRent">${ic("receipt")} Pay Rent PHP ${peso(rs.left)}</button>` : "",
       mine || !hasActivity ? "" : `<button type="button" id="olSoa">${ic("print")} Monthly Statement</button>`,
@@ -551,7 +538,6 @@
     // 3.99.224: INFO: expenses, cash out, stock account, employees, achieved, documents and every month's SOA
     // the sheet goes to the top of the page while it is open (the page's slide-in would keep it under the top bar)
     const info = $("#osInfo"), home = info?.parentElement, infoClose = () => { info.hidden = true; document.body.classList.remove("os-info-open"); if (home?.isConnected) home.appendChild(info); else info.remove(); };
-    if ($("#olMapOpen")) $("#olMapOpen").onclick = () => { const m = E.modal(`${o.code} · Location`, mapBox(o), `<button type="button" class="btn" data-x>Close</button>`); $("[data-x]", m.el).onclick = m.close; }; // 3.99.235
     if ($("#olInfo")) $("#olInfo").onclick = () => { document.body.appendChild(info); info.hidden = false; document.body.classList.add("os-info-open"); info.scrollTop = 0; };
     if ($("#osInfoClose")) $("#osInfoClose").onclick = infoClose;
     $$("[data-soa]").forEach((b) => (b.onclick = () => {

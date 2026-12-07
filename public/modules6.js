@@ -52,8 +52,7 @@
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
     ["outlets", "Stores", "building", "Store sales and monthly statements", "outlets"],
-    ["officevouchers", "Office Vouchers", "receipt", "Money received and paid out at once", "eooffice"],
-    ["register", "Registration", "doc", "Every paper: code, date and transaction ID", "__dir"]]; // 3.99.279: the Director only
+    ["officevouchers", "Office Vouchers", "receipt", "Money received and paid out at once", "eooffice"]]; // 3.99.545: Download Log (was Registration) is in Settings
   const mnlCount = {
     custorders: () => sb.from("customer_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "approved"]).then((r) => (r.error ? "" : r.count ? `${r.count} open order${r.count === 1 ? "" : "s"}` : "No open orders")),
     creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
@@ -210,8 +209,8 @@
     };
   };
   V.register = async () => {
-    if (!E.isAdmin()) { E.shell("register", "Registration", `<div class="empty">Only the Director opens Registration.</div>`); return; }
-    E.shell("register", "Registration", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by code, number, name or transaction ID" aria-label="Search">
+    if (!E.isAdmin()) { E.shell("settings", "Download Log", `<div class="empty">Only the Director opens the Download Log.</div>`); return; }
+    E.shell("settings", "Download Log", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by code, number, name or transaction ID" aria-label="Search">
       <select id="rgT" aria-label="Type"><option value="">All documents</option>${REG.map((x) => `<option>${x[1]}</option>`).join("")}<option>DAILY SALES REPORT</option></select>
       <button type="button" class="btn" id="rgLog">${ic("download")} Download Log</button></div><div id="rgList">${busy("Loading documents")}</div>`);
     const here = E.stillHere();
@@ -245,7 +244,7 @@
         rows, limit: 50, onRow: (r) => { if (r.route) location.hash = `${r.route}/${r.rid || r.id}`; } });
     };
     $("#rgQ").oninput = show; $("#rgT").onchange = show; show();
-    $("#rgLog").onclick = () => E.downloadLog("REGISTRATION", all.map((r) => ({ at: r.at || r.date, what: `${r.kind} ${r.no}${r.amt != null ? ` · PHP ${peso(r.amt)}` : ""}`, by: r.by, note: `${String(r.who || "").toUpperCase()}${r.who ? " · " : ""}TRX ${String(r.id).toUpperCase()}` })));
+    $("#rgLog").onclick = () => E.downloadLog("DOWNLOAD LOG", all.map((r) => ({ at: r.at || r.date, what: `${r.kind} ${r.no}${r.amt != null ? ` · PHP ${peso(r.amt)}` : ""}`, by: r.by, note: `${String(r.who || "").toUpperCase()}${r.who ? " · " : ""}TRX ${String(r.id).toUpperCase()}` })));
   };
   E.officeReport = (title) => {
     const cards = document.querySelector(".reg-cards");

@@ -2662,6 +2662,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       .then(({ data }) => (data ? `${route}/${via ? data[via] : data.id}` : ""), () => "")));
     return hits.find(Boolean) || "";
   }
+  const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
+    RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "officevouchers"], ORD: ["Customer Order", "custorder/"], BUY: ["Purchase Order", "po/"],
+    PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
   V.find = async (q) => {
     const t = cleanQ(q);
     E.shell("find", `Search: ${t}`, `<div id="fdRes">${busy("Searching")}</div>`);
@@ -2675,11 +2678,19 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const none = Promise.resolve({ data: [] });
     if (/^EMONQCK?\|/i.test(t) && (await E.openScanned(t)) !== false) { done(); return; }
     const trx = (t.replace(/^TRX\s*(ID)?\s*/i, "").match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) || [])[0];
-    if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.hash = hit; return; } }
+    if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
+    const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a customer order no opens that order
+    if (om && E.canOpen?.("custorder")) {
+      const { data: o } = await Promise.resolve(sb.from("customer_orders").select("id").in("order_no", ["PO-", "OR-", "CO-"].map((p) => p + om[1])).limit(1).maybeSingle()).then((r) => r, () => ({ data: null }));
+      if (!here()) return;
+      if (o) { done(); location.replace("#custorder/" + o.id); return; }
+    }
     const appNo = /^EO-\d{4}(-\d*)?$/i.test(t); // 3.99.294: an application number is never a box
     // 3.99.416: a paper's code in any form (CLN-4827-26001, cln482726001) or its number alone (26001) finds the papers first (SQL 178)
     const dcP = isStaff() && /\d/.test(t) && t.length <= 20 ? Promise.resolve(sb.rpc("doc_code_search", { p_q: t })).then((r) => (r.error ? [] : r.data || []), () => []) : Promise.resolve([]);
     const dcFirst = await dcP;
+    // 3.99.545: ONE paper found by its code or number: open it (no list); the Back button goes to the page before the search
+    if (findAll !== t && dcFirst.length === 1) { const k = DOC_KIND[dcFirst[0].kind]; if (k && here()) { done(); location.replace("#" + (k[1].endsWith("/") ? k[1] + dcFirst[0].record_id : k[1])); return; } }
     if (findAll === t) findAll = ""; else if (!appNo && !dcFirst.length && isStaff() && (await findBoxes(t, here))) { done(); return; } // 3.99.35: a box serial no or batch no // a QC form code opens that form (if there is none, the search goes on) // a typed or pasted QC form code opens the (locked) QC form
     // 3.99.415: the number alone (2026-0001, 20260001, 0001) or a full code finds the papers by their document code (SQL 177)
     const [cs, iv, py, vo, em, qc, cv, r7, r8] = await Promise.all([
@@ -2700,9 +2711,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const custs = (cs.data || []).filter((c) => ws.every((x) => `${fullName(c)} ${c.account_no || ""} ${c.public_id} ${c.public_ident || ""} ${c.business_name || ""} ${c.phone || ""}`.toLowerCase().includes(x.replace(/\*/g, "")) || String(c.public_ident || "").toLowerCase().includes(x)));
     const pays = (py.data || []).filter((p) => p.customers?.status !== "closed");
     const sections = [];
-    const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
-      RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "officevouchers"], ORD: ["Customer Order", "custorder/"], BUY: ["Purchase Order", "po/"],
-      PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
     const dcs = await dcP;
     if (dcs.length) sections.push(["Documents", dcs, [{ label: "Code", html: (r) => `<b class="mono">${esc(r.code)}</b>` }, { label: "Paper", get: (r) => (DOC_KIND[r.kind] || [r.kind])[0] }, { label: "Date", get: (r) => mdy(r.doc_date) }],
       (r) => { const k = DOC_KIND[r.kind]; return k ? (k[1].endsWith("/") ? k[1] + r.record_id : k[1]) : ""; }]);
@@ -2722,6 +2730,14 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       { label: "Batch", get: (r) => r.batch || "" }, { label: "Score", num: true, get: (r) => (r.score == null ? "—" : `${r.score} / 100`) }, { label: "Result", get: (r) => E.qcVerdict?.(r.score) || "" }], (r) => "qc/" + r.id]);
     if ((cv.data || []).length) sections.push(["Collection Vouchers", cv.data, [{ label: "Voucher No", get: (r) => r.cv_no }, { label: "Date", get: (r) => mdy(r.cv_date) }, { label: "Received From", get: (r) => r.received_from },
       { label: "Amount", num: true, get: (r) => peso(r.amount) }], (r) => "collection/" + r.id]);
+    // 3.99.545: the search is one record's exact number (invoice, receipt, voucher, account, employee, QC, application no):
+    // open that record straight away (no list)
+    const T = t.toUpperCase(), eq = (v) => v != null && String(v).trim().toUpperCase() === T;
+    const exact = [...(iv.data || []).filter((r) => eq(r.invoice_no)).map((r) => "invoice/" + r.id), ...pays.filter((r) => eq(r.receipt_no)).map((r) => "payment/" + r.id),
+      ...(vo.data || []).filter((r) => eq(r.voucher_no)).map((r) => "voucher/" + r.id), ...custs.filter((r) => eq(r.account_no) || eq(r.public_ident)).map((r) => "customer/" + r.id),
+      ...(em.data || []).filter((r) => eq(r.employee_no)).map((r) => "employee/" + r.id), ...(qc.data || []).filter((r) => eq(r.qc_no)).map((r) => "qc/" + r.id),
+      ...(cv.data || []).filter((r) => eq(r.cv_no)).map((r) => "collection/" + r.id), ...apps.filter((r) => eq(r.no)).map((r) => r.link)];
+    if (new Set(exact).size === 1) { location.replace("#" + exact[0]); return; }
     const total = sections.reduce((s, x) => s + x[1].length, 0);
     $("#main").innerHTML = `<div class="find-sum">${total ? `${ic("search")} ${total} record(s) found for “${esc(t)}”` : `${ic("search")} Nothing found for “${esc(t)}”. Try a different spelling, or <a href="#verify/${encodeURIComponent(t)}">verify it as a record number</a>.`}</div>`
       + sections.map(([title, rows], i) => `<h3>${esc(title)} (${rows.length})</h3><div id="fd${i}"></div>`).join("");
@@ -2994,7 +3010,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // requests and the document log, the logo, the data backup and the file clean-up
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("tracking", "pin", "Location & Attendance")}${tool("tracking/map", "building", "Map Points")}${tool("privatefiles", "lock", "Private Files")}
+        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("tracking", "pin", "GPS Location")}${tool("register", "download", "Download Log")}${tool("tracking/map", "building", "Map Points")}${tool("privatefiles", "lock", "Private Files")}
         <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change PIN</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>

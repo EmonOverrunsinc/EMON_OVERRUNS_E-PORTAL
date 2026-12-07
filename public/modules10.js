@@ -682,7 +682,7 @@
     const reload = () => V.custorder(o.id);
     bindOddPrice(o, reload);
     [["#cbLock", true], ["#cbUnlock", false]].forEach(([sel, lock]) => { if ($(sel)) $(sel).onclick = async (e) => {
-      if (!(await E.confirmBox(lock ? `Verify the boxes of <b>${esc(o.order_no)}</b> and lock them?<br><br>After it no box can be added, changed or removed (unlock to fix).` : `Unlock the boxes of <b>${esc(o.order_no)}</b> to fix them?`, { ok: lock ? "Verify & Lock" : "Unlock" }))) return;
+      if (!(await E.confirmBox(lock ? `Verify the boxes of <b>${esc(o.order_no)}</b> and lock them?<br><br>The order's pcs and amount become the boxes' pcs (e.g. 204 + 200 = 404 pcs). After it no box can be added, changed or removed (unlock to fix).` : `Unlock the boxes of <b>${esc(o.order_no)}</b> to fix them?`, { ok: lock ? "Verify & Lock" : "Unlock" }))) return;
       e.target.disabled = true;
       const { error } = await sb.rpc("lock_order_boxes", { p_order: o.id, p_lock: lock });
       if (error) { e.target.disabled = false; return fail(error, /lock_order_boxes/.test(error.message || "") ? "Run the database update RUN_062_TO_067.sql first" : "Could not save"); }
@@ -738,7 +738,7 @@
   const payPill = (i) => pill(i.pay_status);
 
   function cancelOrder(o, reload) {
-    const m = E.modal(`Cancel ${o.order_no}`, `<p>Cancel this order? Its boxes become free for another order.</p><div class="fields wide"><label for="ccNote">Note</label><input type="text" id="ccNote" maxlength="300" placeholder="Optional: why it is cancelled"></div>`,
+    const m = E.modal(`Cancel ${o.order_no}`, `<p>Cancel this order? Its boxes can then go on another order.</p><div class="fields wide"><label for="ccNote">Note</label><input type="text" id="ccNote" maxlength="300" placeholder="Optional: why it is cancelled"></div>`,
       `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" data-ok>Cancel Order</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
@@ -797,17 +797,19 @@
     const miss = open.reduce((t, r) => t + r.want - r.got, 0), ext = extra.reduce((t, e) => t + e.n, 0);
     const cell = (v) => (v ? esc(v) : "—");
     // 3.59: each ORDER line still MISSING boxes (what was ordered, how many are here) and each box ADDED that is NOT ORDERED
-    const orderRow = (r) => { const ok = r.got >= r.want; return `<tr class="${ok ? "okrow" : "miss"}"><td><span class="bx-tag ord">ORDER</span></td><td class="bx-b">${cell(r.batch)}</td><td class="bx-c">${cell(r.code)}</td>
-      <td class="bx-p">${esc(r.name)}</td><td class="bx-n">${qtyText(r.want)}</td><td class="bx-n">${qtyText(r.got)}</td>
-      <td><span class="bx-st ${ok ? "ok" : "miss"}">${ok ? `✅${r.got > r.want ? ` +${qtyText(r.got - r.want)}` : ""}` : `❌ MISSING ${qtyText(r.want - r.got)}`}</span></td></tr>`; };
-    const addRow = (e) => `<tr class="extra"><td><span class="bx-tag add">ADDED</span></td><td class="bx-b">${cell(e.batch)}</td><td class="bx-c">${cell(e.code)}</td>
-      <td class="bx-p">${esc(e.name || "—")}<br><small class="mono">${esc(e.serials.join(", "))}</small></td><td class="bx-n">—</td><td class="bx-n">${qtyText(e.n)}</td>
-      <td><span class="bx-st extra">❌ NOT ORDERED</span><br><small>Wrong box? Remove it, or EMON HASAN adds its price.</small></td></tr>`;
+    // 3.99.545: one clean card for each order line still missing boxes and each box added that is not ordered
+    const idOf = (batch, code, name) => `<div class="bxc-id"><b>${cell(batch || code)}</b><small>${esc([batch && code ? "STYLE " + code : "", name].filter(Boolean).join(" · ") || "—")}</small></div>`;
+    const orderRow = (r) => { const ok = r.got >= r.want; return `<div class="bxc ${ok ? "ok" : "miss"}">${idOf(r.batch, r.code, r.name)}
+      <div class="bxc-n"><span><small>ORDER</small><b>${qtyText(r.want)}</b></span><span><small>HERE</small><b>${qtyText(r.got)}</b></span></div>
+      <span class="bxc-st">${ok ? `✓${r.got > r.want ? ` +${qtyText(r.got - r.want)}` : ""}` : `MISSING ${qtyText(r.want - r.got)}`}</span></div>`; };
+    const addRow = (e) => `<div class="bxc extra">${idOf(e.batch, e.code, e.name)}
+      <div class="bxc-n"><span><small>ORDER</small><b>—</b></span><span><small>HERE</small><b>${qtyText(e.n)}</b></span></div>
+      <span class="bxc-st">NOT ORDERED</span><small class="bxc-ser mono">${esc(e.serials.join(", "))} · Wrong box? Remove it, or EMON HASAN adds its price.</small></div>`;
     const note = [other ? `${boxesText(other)} with another code / batch no than the order lines` : "", over ? `${boxesText(over)} more than ordered (charged at the line's price)` : ""].filter(Boolean).join(" · ");
     const sum = !miss && !ext ? `<div class="bx-sum ok">✔ Every box of the order is here.${note ? ` <small>(${note})</small>` : ""}</div>`
       : `<div class="bx-sum ${miss ? "miss" : "extra"}">${miss ? `<b>${boxesText(miss)} MISSING</b>` : ""}${miss && ext ? " · " : ""}${ext ? `<b>${boxesText(ext)} NOT ORDERED</b>` : ""}${note ? ` <small>(${note})</small>` : ""}</div>`;
     const body = open.map(orderRow).join("") + extra.map(addRow).join(""); // a line with all its boxes here is not listed (3.49)
-    return `<div class="bx-check">${sum}${body ? `<div class="grid-scroll"><table class="bx-table"><thead><tr><th></th><th>BATCH NO</th><th>CODE</th><th>PRODUCT</th><th class="num">ORDER</th><th class="num">HERE</th><th></th></tr></thead><tbody>${body}</tbody></table></div>` : ""}</div>`;
+    return `<div class="bx-check">${sum}${body ? `<div class="bxc-list">${body}</div>` : ""}</div>`;
   }
   // 3.59: the same in one line of words - ORDER 41 BOX · SCANNED 41 ✅ (never "41 of 41")
   const vsText = (want, got, done, unit = "BOX") => `ORDER ${qtyText(want)} ${unit} · ${done ? "DELIVERED" : "SCANNED"} ${qtyText(got)} ${num(got) === num(want) ? "✅" : "❌"}`;
@@ -824,11 +826,11 @@
   };
   // 3.74: a completed order is modified as delivered (081): what was first ordered, and the change
   const modifiedNote = (o) => {
-    if (o.status !== "completed" || o.ordered_total_amount == null) return "";
+    if ((o.status !== "completed" && !o.boxes_verified_at) || o.ordered_total_amount == null) return ""; // 3.99.545: locked boxes too
     const da = num(o.total_amount) - num(o.ordered_total_amount), dp = num(o.total_pcs) - num(o.ordered_total_pcs ?? o.total_pcs);
     if (Math.abs(da) < 0.005 && !dp) return "";
     const sg = (n) => (n > 0 ? "+" : n < 0 ? "−" : "");
-    return `<div class="banner ok co-mod">✏️ <b>ORDER MODIFIED AS DELIVERED</b> — first ordered ${qtyText(o.ordered_total_pcs ?? 0)} pcs · PHP ${peso(o.ordered_total_amount)} → delivered <b>${qtyText(o.total_pcs)} pcs · PHP ${peso(o.total_amount)}</b>
+    return `<div class="banner ok co-mod">✏️ <b>ORDER MODIFIED AS ${o.status === "completed" ? "DELIVERED" : "THE BOXES"}</b> — first ordered ${qtyText(o.ordered_total_pcs ?? 0)} pcs · PHP ${peso(o.ordered_total_amount)} → ${o.status === "completed" ? "delivered" : "boxes"} <b>${qtyText(o.total_pcs)} pcs · PHP ${peso(o.total_amount)}</b>
       (${dp ? `${sg(dp)}${qtyText(Math.abs(dp))} pcs · ` : ""}${sg(da)}PHP ${peso(Math.abs(da))}). The invoice is charged the same.</div>`;
   };
   const chargeTable = (o) => {
@@ -899,9 +901,7 @@
     return `${o._dl?.has_pcs ? matchView(o, boxes) : `${countMatch(o, boxes, sumPcs)}${boxCheck(o.lines || [], boxes)}`}${boxLock(o, boxes)}
       ${w && boxOpen(o) ? `<div class="btnrow"><button type="button" class="btn primary" id="cbScan">${ic("scan")} Scan Boxes</button><label class="btn" for="cbPhoto">${ic("image")} Box Label Photo</label><input type="file" id="cbPhoto" accept="image/*" multiple hidden>
         <button type="button" class="btn" id="cbType">📦 Add Box</button></div>
-        <div class="box-find"><input type="text" id="cbFind" maxlength="60" placeholder="Serial no, e.g. U20261238" aria-label="Find a box by its serial no" autocomplete="off"><button type="button" class="btn primary" id="cbFindGo">${ic("search")} Find &amp; Add</button></div>
-        <div id="cbFound" class="box-found" aria-live="polite">${foundHtml(o.id)}</div>
-        <p class="muted" style="margin:0 0 8px">Scan · Type</p>` : ""}
+        ${pickerHtml(o)}` : ""}
       ${E.grid({ cols: [{ label: "#", get: (b) => boxNo(boxes, b) }, { label: "Serial No", html: serHtml }, { label: "Code", get: (b) => b.code || "" },
         { label: "Batch No", get: (b) => b.batch_no || "" }, { label: "Items", get: (b) => b.items || "" }, { label: "Brand", get: (b) => b.brand || "" }, { label: "CTN", get: (b) => b.ctn || "" },
         { label: "Pcs", num: true, get: (b) => qtyText(b.pcs) }, { label: "Remarks", get: (b) => b.remarks || "" },
@@ -959,6 +959,110 @@
       code: pick(/\b(?:STYLE|CODE)\s*[:=]?\s*([A-Z0-9-]{1,30})/i), batch_no: pick(/\b(?:BATCH|LOT)\s*(?:NO\.?)?\s*[:=]?\s*([A-Z0-9-]{2,40})/i),
       items: pick(/\bITEMS?\s*[:=]\s*(.{1,120}?)(?=\s+(?:QTY|QUANTITY|STYLE|CODE|CTN|BATCH|LOT)\b|[|;]|$)/i).trim() };
   }
+  // 3.99.545: FIND BOXES: search a batch no, style or serial no: every box of it with a tick box (free, on another order,
+  // sold). The free boxes that fit each order line (the same batch no and style) are ticked by themselves up to the
+  // line's pcs (400 pcs = 200 + 200); Add Ticked adds them all with their serial no.
+  const upT = (v) => String(v || "").trim().toUpperCase();
+  const orderLots = (o) => { const seen = new Map();
+    (o.lines || []).forEach((l) => { const lot = upT(l.lot), code = upT(l.code); if (!lot && !code) return; const k = lot + "|" + code;
+      const x = seen.get(k) || { lot, code, product: l.product || "", qty: 0 }; x.qty += num(l.qty); seen.set(k, x); });
+    return [...seen.values()]; };
+  function pickerHtml(o) {
+    const lots = orderLots(o);
+    return `<section class="bp" aria-label="Find boxes"><div class="bp-h">${ic("box")}<b>Find Boxes</b><small>Search a batch no, style or serial no · tick the boxes · Add</small></div>
+      <div class="box-find"><input type="search" id="cbFind" maxlength="60" placeholder="Batch no, style or serial no" aria-label="Find boxes by batch no, style or serial no" autocomplete="off"><button type="button" class="btn primary" id="cbFindGo">${ic("search")} Search</button></div>
+      ${lots.length ? `<div class="bp-chips"><small>This order</small>${lots.map((l, i) => `<button type="button" class="bp-chip" data-lot="${i}"><b>${esc(l.lot || l.code)}</b><span>${esc([l.lot && l.code ? "STYLE " + l.code : "", `${qtyText(l.qty)} PCS`].filter(Boolean).join(" · "))}</span></button>`).join("")}</div>` : ""}
+      <div id="cbFound" class="box-found" aria-live="polite">${foundHtml(o.id)}</div><div id="bpList"></div></section>`;
+  }
+  // the boxes whose pcs add up to the pcs wanted (or the nearest above it), the bigger boxes first
+  function pickSum(pool, need) {
+    const items = pool.map((r) => ({ r, p: Math.max(0, Math.round(num(r.b.qty))) })).filter((x) => x.p > 0).sort((a, b) => b.p - a.p);
+    if (!items.length || need <= 0) return [];
+    const cap = need + items[0].p;
+    if (cap > 60000 || items.length > 500) { const out = []; let s = 0; for (const x of items) { if (s >= need) break; out.push(x.r); s += x.p; } return out; }
+    const par = new Int32Array(cap + 1).fill(-1); par[0] = items.length; // par[s]: the box that first reached s (each box once)
+    items.forEach((x, i) => { for (let s = cap; s >= x.p; s--) if (par[s] < 0 && par[s - x.p] >= 0 && par[s - x.p] !== i) par[s] = i; });
+    let s = need; while (s <= cap && par[s] < 0) s++;
+    if (s > cap) return items.map((x) => x.r);
+    const out = []; while (s > 0) { const x = items[par[s]]; out.push(x.r); s -= x.p; }
+    return out;
+  }
+  function bindPicker(o, boxes, add, reload) {
+    const input = $("#cbFind"); if (!input) return;
+    let rows = [], key = "", tick = new Set();
+    const lots = orderLots(o);
+    const fitLine = (l, b) => (!l.lot || upT(b.batch) === l.lot) && (!l.code || upT(b.style) === l.code);
+    const onThis = (l) => boxes.filter((b) => b.serial_no && (!l.lot || upT(b.batch_no) === l.lot) && (!l.code || upT(b.code) === l.code)).reduce((t, b) => t + num(b.pcs), 0);
+    const ST = { free: ["", ""], this: ["ON THIS ORDER", "this"], order: ["ON ORDER", "bad"], sold: ["SOLD", "bad"] };
+    const draw = () => {
+      const box = $("#bpList"); if (!box) return;
+      if (!rows.length) { box.innerHTML = `<div class="empty small">No box found for “${esc(key)}”.</div>`; return; }
+      const free = rows.filter((r) => r.st === "free"), tk = rows.filter((r) => tick.has(r.b.serial_no)), tPcs = tk.reduce((t, r) => t + num(r.b.qty), 0);
+      // each order line of these boxes: the pcs wanted, already on the order, and ticked now
+      const match = lots.filter((l) => rows.some((r) => fitLine(l, r.b))).map((l) => {
+        const have = onThis(l), now = tk.filter((r) => fitLine(l, r.b)).reduce((t, r) => t + num(r.b.qty), 0), d = have + now - l.qty;
+        return `<div class="bp-m ${d === 0 ? "ok" : d > 0 ? "plus" : "bad"}"><b>${esc([l.lot, l.code ? "STYLE " + l.code : ""].filter(Boolean).join(" · "))}</b>
+          <span>ORDER ${qtyText(l.qty)} PCS${have ? ` · ON ORDER ${qtyText(have)}` : ""} · TICKED ${qtyText(now)}</span><i>${d === 0 ? "✓ MATCH" : `${d > 0 ? "+" : "−"}${qtyText(Math.abs(d))} PCS`}</i></div>`; }).join("");
+      box.innerHTML = `<div class="bp-sum"><b class="mono">${esc(key)}</b><span>${qtyText(rows.length)} box${rows.length === 1 ? "" : "es"} · ${qtyText(rows.reduce((t, r) => t + num(r.b.qty), 0))} pcs${["sold", "order", "this"].map((k) => { const n = rows.filter((r) => r.st === k).length; return n ? ` · ${qtyText(n)} ${k === "sold" ? "sold" : k === "order" ? "on another order" : "on this order"}` : ""; }).join("")}</span></div>
+        ${match ? `<div class="bp-match">${match}</div>` : ""}
+        <div class="bp-foot"><span><b>${qtyText(tk.length)}</b> ticked · <b>${qtyText(tPcs)}</b> pcs</span>
+          <button type="button" class="btn small" id="bpAll"${free.length ? "" : " disabled"}>Tick All</button><button type="button" class="btn small" id="bpNone"${tk.length ? "" : " disabled"}>Clear</button>
+          <button type="button" class="btn primary" id="bpAdd"${tk.length ? "" : " disabled"}>${ic("plus")} Add ${tk.length ? qtyText(tk.length) + " " : ""}Ticked</button></div>
+        <div class="bp-list" role="list">${rows.map((r) => { const [lbl, c] = ST[r.st]; const id = "bp_" + r.b.serial_no.replace(/[^A-Z0-9]/gi, "_");
+          return `<label class="bp-row ${r.st}${tick.has(r.b.serial_no) ? " on" : ""}" role="listitem"${r.st === "free" ? ` for="${id}"` : ""}>${r.st === "free" ? `<input type="checkbox" id="${id}" data-s="${esc(r.b.serial_no)}"${tick.has(r.b.serial_no) ? " checked" : ""}>` : `<span class="bp-lock" aria-label="${r.st === "this" ? "On this order" : "Cannot be added"}">${ic(r.st === "this" ? "check" : "lock")}</span>`}
+            <span class="bp-main"><b class="mono">${esc(r.b.serial_no)}</b><small>${esc([r.b.product, r.b.brand && r.b.brand !== "-" ? r.b.brand : "", r.b.style ? "STYLE " + r.b.style : "", r.b.batch, r.b.ctn ? "CTN " + r.b.ctn : ""].filter(Boolean).join(" · "))}</small></span>
+            <span class="bp-pcs">${qtyText(r.b.qty)}<small>PCS</small></span>${lbl ? `<span class="bp-st ${c}">${esc(lbl)}${r.ord ? `<small>${esc(r.ord)}</small>` : ""}</span>` : "<span></span>"}</label>`; }).join("")}</div>`;
+      $$("#bpList input[data-s]").forEach((c) => (c.onchange = () => { if (c.checked) tick.add(c.dataset.s); else tick.delete(c.dataset.s); draw(); }));
+      $("#bpAll").onclick = () => { free.forEach((r) => tick.add(r.b.serial_no)); draw(); };
+      $("#bpNone").onclick = () => { tick.clear(); draw(); };
+      $("#bpAdd").onclick = async (e) => {
+        e.target.disabled = true;
+        const list = rows.filter((r) => tick.has(r.b.serial_no)), bad = [];
+        for (const [i, r] of list.entries()) {
+          e.target.textContent = `Adding ${i + 1} / ${list.length}`;
+          const res = await add({ serial_no: r.b.serial_no, code: r.b.style || "", batch_no: r.b.batch || "", items: r.b.product || "", pcs: r.b.qty || "" }, "typed");
+          if (res.startsWith("✖")) bad.push(res.slice(2));
+        }
+        const ok = list.length - bad.length;
+        FOUND.set(o.id, [!bad.length, `${ok} box${ok === 1 ? "" : "es"} added (${qtyText(list.filter((r) => !bad.some((x) => x.includes(r.b.serial_no))).reduce((t, r) => t + num(r.b.qty), 0))} pcs)${bad.length ? ` · ${bad.length} not added: ${bad.join(" · ")}` : ""}`]);
+        if (bad.length) toast(bad.join(" "), true); else toast(`${ok} box(es) added.`);
+        reload();
+      };
+    };
+    const search = async (q) => {
+      key = upT(q).replace(/\s+/g, " ").slice(0, 60);
+      if (!key) return input.focus();
+      $("#bpList").innerHTML = busy("Searching");
+      const m2 = /^([A-Z]+)[\s-]*(\d[\d\s-]*)$/.exec(key), D = m2 ? m2[2].replace(/[\s-]/g, "") : "";
+      const forms = m2 ? [...new Set([key, m2[1] + D, `${m2[1]}-${D}`, `${m2[1]} ${D}`])] : [key];
+      const [bt, sty, ser] = await Promise.all([
+        E.allRows(() => sb.from("box_stock").select("*").in("batch", forms).order("serial_no")).then((r) => r.data || [], () => []),
+        sb.from("box_stock").select("*").in("style", forms).order("serial_no").limit(1000).then((r) => r.data || [], () => []),
+        sb.from("box_stock").select("*").in("serial_no", forms).limit(5).then((r) => r.data || [], () => [])]);
+      const seen = new Map(); [...ser, ...bt, ...sty].forEach((b) => { if (b.serial_no && !seen.has(b.serial_no)) seen.set(b.serial_no, b); });
+      const list = [...seen.values()];
+      const parts = []; for (let i = 0; i < list.length; i += 150) parts.push(list.slice(i, i + 150).map((b) => b.serial_no));
+      const got = await Promise.all(parts.map((ch) => Promise.all([
+        sb.from("customer_order_boxes").select("serial_no, order_id, customer_orders(order_no, status)").in("serial_no", ch).then((r) => r.data || [], () => []),
+        sb.from("box_sales").select("serial_no").in("serial_no", ch).then((r) => r.data || [], () => [])])));
+      if (!$("#bpList")) return;
+      const onOrd = new Map(), sold = new Set();
+      for (const [on, sd] of got) { on.forEach((x) => { if (x.customer_orders && x.customer_orders.status !== "cancelled") onOrd.set(x.serial_no, x); }); sd.forEach((x) => sold.add(x.serial_no)); }
+      rows = list.map((b) => { const x = onOrd.get(b.serial_no);
+        return { b, st: x?.order_id === o.id ? "this" : x ? (x.customer_orders.status === "completed" ? "sold" : "order") : sold.has(b.serial_no) ? "sold" : "free", ord: x && x.order_id !== o.id ? x.customer_orders.order_no : "" }; })
+        .sort((a, b) => ["free", "this", "order", "sold"].indexOf(a.st) - ["free", "this", "order", "sold"].indexOf(b.st) || String(a.b.serial_no).localeCompare(String(b.b.serial_no)));
+      // the ticks: one serial no typed: that box; else the free boxes that fit each order line, up to its pcs
+      tick = new Set();
+      const free = rows.filter((r) => r.st === "free");
+      if (ser.length && free.some((r) => r.b.serial_no === ser[0].serial_no)) tick.add(ser[0].serial_no);
+      else lots.forEach((l) => { const need = l.qty - onThis(l); if (need > 0) pickSum(free.filter((r) => !tick.has(r.b.serial_no) && fitLine(l, r.b)), need).forEach((r) => tick.add(r.b.serial_no)); });
+      $("#cbFound").innerHTML = "";
+      draw();
+    };
+    $("#cbFindGo").onclick = () => search(input.value);
+    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); search(input.value); } };
+    $$(".bp-chip").forEach((c) => (c.onclick = () => { const l = lots[Number(c.dataset.lot)]; input.value = l.lot || l.code; $$(".bp-chip").forEach((x) => x.classList.toggle("on", x === c)); search(input.value); }));
+  }
   function bindBoxes(o, boxes, reload) {
     if (!$("#cbScan")) return;
     // what a box takes from the order when its label does not say: the one line of the order, or the box added before
@@ -980,7 +1084,7 @@
       return `✔ Box ${data.serial_no} added${boxSays(data)} · ${vsText(o.total_boxes, nBoxes(boxes), o.status === "completed")}`;
     };
     const found = (raw, how) => addFound(raw, how, add, null, boxes);
-    bindFind("cb", o.id, (v) => found(v, "typed"), reload);
+    bindPicker(o, boxes, add, reload); // 3.99.545
     $("#cbScan").onclick = () => E.scanDialog((text) => found(readLabel(text).serial_no, "scan"), {
       title: `Scan Boxes — ${o.order_no}`, hint: "Scan each box", keep: true,
       onClose: () => { if (added) { toast(`${added} box(es) added.`); reload(); } } });
