@@ -1141,7 +1141,7 @@
     return `${x.toLocaleDateString("en-US", { month: "short" }).toUpperCase()}-${String(x.getDate()).padStart(2, "0")}-${x.getFullYear()}`; };
   // 3.99.535: LAST 30 DAYS on the sales papers, IN CANDLES like the Emon Overruns Retail Store chart: a candle a day with
   // sales (opens at the sales day before, closes at the day: green up, red down; the wick reaches the 7-day average), the
-  // gold 7-day average line and the amounts on the right. No line joining the days; a day without sales stays empty.
+  // gold 7-day average line and the amounts on the right. 3.99.557: only the days with sales, side by side (no empty days).
   async function last30(o, end) {
     const e = String(end || today()).slice(0, 10), [y, mo, d] = e.split("-").map(Number);
     const all = Array.from({ length: 37 }, (_, i) => { const x = new Date(y, mo - 1, d - 36 + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; }), days = all.slice(7);
@@ -1151,16 +1151,19 @@
     if (!on.length) return "";
     const total = on.reduce((a, b) => a + b, 0), avg = total / on.length;
     const rec = all.filter((k) => by.get(k) > 0), tv = rec.map((k) => by.get(k));
-    const cs = days.map((k) => { const i = rec.indexOf(k); if (i < 0) return null; const c = tv[i], op = i ? tv[i - 1] : c, w = tv.slice(Math.max(0, i - 6), i + 1), ma = w.reduce((a, b) => a + b, 0) / w.length;
+    const shown = days.filter((k) => by.get(k) > 0); // 3.99.557: a day without sales is left out (no gap)
+    const cs = shown.map((k) => { const i = rec.indexOf(k); const c = tv[i], op = i ? tv[i - 1] : c, w = tv.slice(Math.max(0, i - 6), i + 1), ma = w.reduce((a, b) => a + b, 0) / w.length;
       return { c, o: op, ma, hi: Math.max(op, c, ma), lo: Math.min(op, c, ma) }; });
-    const W = 860, H = 120, top = 8, R = 42, bw = (W - R) / 30, X = (i) => i * bw + bw / 2, f1 = (v) => v.toFixed(1), live = cs.filter(Boolean);
+    const W = 860, H = 120, top = 8, R = 42, bw = (W - R) / Math.max(shown.length, 12), X = (i) => i * bw + bw / 2, f1 = (v) => v.toFixed(1), live = cs.filter(Boolean);
     const lo = Math.min(...live.map((x) => x.lo)), hi = Math.max(...live.map((x) => x.hi)), pad = (hi - lo) * 0.1 || hi * 0.1 || 1;
-    const sc = E.niceTicks(Math.max(0, lo - pad), hi + pad, 3), y0 = (v) => top + (H - top) * (1 - (v - sc.bot) / (sc.top - sc.bot)), cw = Math.max(3, bw * 0.6);
+    const sc = E.niceTicks(Math.max(0, lo - pad), hi + pad, 3), y0 = (v) => top + (H - top) * (1 - (v - sc.bot) / (sc.top - sc.bot)), cw = Math.max(3, Math.min(16, bw * 0.6));
     const grid = sc.ticks.filter((v) => v >= sc.bot && v <= sc.top).map((v) => `<line x1="0" x2="${W - R}" y1="${f1(y0(v))}" y2="${f1(y0(v))}" stroke="#e3e9f4" stroke-width="1"/><text x="${W - R + 5}" y="${f1(y0(v) + 3)}">${E.kNum(v)}</text>`).join("");
     const cand = cs.map((x, i) => { if (!x) return ""; const col = x.c >= x.o ? "#1b7a3d" : "#c0262d", yb = y0(Math.max(x.o, x.c)), ye = y0(Math.min(x.o, x.c));
       return `<line x1="${f1(X(i))}" x2="${f1(X(i))}" y1="${f1(y0(x.hi))}" y2="${f1(y0(x.lo))}" stroke="${col}" stroke-width="1"/><rect x="${f1(X(i) - cw / 2)}" y="${f1(yb)}" width="${f1(cw)}" height="${f1(Math.max(1.2, ye - yb))}" rx="1" fill="${col}"/>`; }).join("");
     const ma = `<polyline points="${cs.map((x, i) => (x ? `${f1(X(i))},${f1(y0(x.ma))}` : "")).filter(Boolean).join(" ")}" fill="none" stroke="#d9a400" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
-    const lab = days.map((k, i) => `<text x="${f1(X(i))}" y="${H + 13}" text-anchor="middle">${+k.slice(8)}</text>`).join("");
+    // the day under each candle; the first day and the first day of a new month carry the month (NOV 7 · 8 · … · DEC 1)
+    const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const lab = shown.map((k, i) => `<text x="${f1(X(i))}" y="${H + 13}" text-anchor="middle">${!i || k.slice(5, 7) !== shown[i - 1].slice(5, 7) ? MON[+k.slice(5, 7) - 1] + " " : ""}${+k.slice(8)}</text>`).join("");
     return `<div class="soa-sec s30"><h4>Last 30 Days <span>${esc(shopDate(days[0]))} – ${esc(shopDate(e))} · Total PHP ${peso(total)} · Average PHP ${peso(avg)} · ${on.length} sales days</span></h4>
       <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" role="img" aria-label="Sales candles of the last 30 days">${grid}
         <line x1="0" x2="${W - R}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${cand}${ma}${lab}</svg></div>`;
