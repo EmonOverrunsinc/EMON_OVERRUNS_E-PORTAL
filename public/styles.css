@@ -7654,3 +7654,9 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.567: A PAPER MADE SMALLER TO FIT ONE PAGE PRINTS ON ONE PAGE. On screen and in the PDF it is scaled; the browser's
    print breaks pages by the size before the scale, so the last part (the signing) went to page 2. The print zooms it instead. */
 @media print { .page > .pg-fit { width: auto !important; transform: none !important; margin-bottom: 0 !important; zoom: var(--fit, 1); } }
+
+/* 3.99.572: CARD WORDS CLEAR AFTER PRINT. Very small heavy bold letters fill in with ink on paper (the photo frame words were
+   0.7 mm bold): the frame words are 0.8 mm plain letters, and the smallest dark lines of the back sticker are not bold. */
+.idc-pwords span { font-size: 8mm; font-weight: 400; }
+.idc-bsec.fit .eos .eos-ref .eos-line:not(.main), .idc-bsec.fit .eos .eos-ref small { font-weight: 400 !important; }
+.idc-bsec.fit .eos .eos-ref small { font-size: 4.4pt !important; }

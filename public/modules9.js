@@ -88,7 +88,7 @@
   const textW = (t, fs) => [...t].reduce((s, ch) => s + (AW[ch] ?? (/[0-9]/.test(ch) ? 556 : 667)), 0) * fs / 1000;
   function photoFrame(k, words) {
     // 3.99.518: drawn 10 times bigger inside (1 unit = 0.1 mm): a phone's own Print spreads the letters of very small words
-    const w = 268, h = 308, fs = 7, band = 7.55, inset = 17.5, minGap = 4.5; // band: the words in the middle between the gold line and the photo line
+    const w = 268, h = 308, fs = 8, band = 7.55, inset = 17.5, minGap = 4.5; // 3.99.572: 0.8 mm plain letters (heavy bold 0.7 mm filled in on paper) // band: the words in the middle between the gold line and the photo line
     const cycle = words.flatMap((x) => [String(x).toUpperCase(), "·"]);
     const tokens = (len) => {
       let best = [cycle[0]];
@@ -109,7 +109,7 @@
       return t.map((x, i) => {
         const c = at + ws[i] / 2, cx = x0 + dx * c, cy = y0 + dy * c; at += ws[i] + gap;
         printed.push(`<span style="left:${n2(cx)}mm;top:${n2(cy)}mm;transform:translate(-50%,-50%)${ang ? ` rotate(${ang}deg)` : ""};color:${x === "·" ? "#c9a227" : "#1d4fb0"}">${esc(x)}</span>`);
-        return `<text x="${n2(cx)}" y="${n2(cy + fs * 0.35)}" text-anchor="middle"${ang ? ` transform="rotate(${ang} ${n2(cx)} ${n2(cy)})"` : ""} data-ang="${ang}" data-cx="${n2(cx)}" data-cy="${n2(cy)}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="700" fill="${x === "·" ? "#c9a227" : "#1d4fb0"}">${esc(x)}</text>`;
+        return `<text x="${n2(cx)}" y="${n2(cy + fs * 0.35)}" text-anchor="middle"${ang ? ` transform="rotate(${ang} ${n2(cx)} ${n2(cy)})"` : ""} data-ang="${ang}" data-cx="${n2(cx)}" data-cy="${n2(cy)}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="400" fill="${x === "·" ? "#c9a227" : "#1d4fb0"}">${esc(x)}</text>`;
       }).join("");
     };
     const lx = w - 2 * inset, ly = h - 2 * inset;
@@ -267,7 +267,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T13:18:00Z"); // 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T14:50:00Z"); // 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));

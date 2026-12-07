@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.571"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.572"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.571"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.572"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3031,7 +3031,7 @@
       const cx = Number(text.dataset.cx ?? text.getAttribute("x")), cy = Number(text.dataset.cy ?? text.getAttribute("y")), ang = Number(text.dataset.ang || 0); // 3.99.514: the word's own centre
       const sx = m.a * cx + m.c * cy + m.e, sy = m.b * cx + m.d * cy + m.f; // the centre on the screen (a rotation keeps it)
       const scale = Math.hypot(m.a, m.b) || Math.hypot(m.c, m.d), sizeMm = Number(text.getAttribute("font-size")) * scale * mmPerPixel;
-      pdf.setFont("helvetica", "bold"); pdf.setFontSize(sizeMm * 72 / 25.4); pdf.setTextColor(text.getAttribute("fill") || "#1d4fb0");
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(sizeMm * 72 / 25.4); pdf.setTextColor(text.getAttribute("fill") || "#1d4fb0"); // 3.99.572: plain letters
       const tw = pdf.getTextWidth(value), r = ang * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r);
       const X = left + (sx - bounds.left) * mmPerPixel, Y = top + (sy - bounds.top) * mmPerPixel, off = sizeMm * 0.35;
       const bx = X - dx * tw / 2 - dy * off, by = Y - dy * tw / 2 + dx * off; // the start of the baseline
