@@ -2023,11 +2023,22 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // The invoice print. links: the payments linked to it (2.9), listed with the amount each one paid.
   // 3.99.141: the customer order an invoice was made from (its items show on the invoice page and the printed invoice)
   async function invOrder(invId, orderNo) {
-    const f = "order_no, lines, extra_columns, total_boxes, total_pcs, total_amount";
+    const f = "id, order_no, lines, extra_columns, total_boxes, total_pcs, total_amount";
     try {
       const { data } = await sb.from("customer_orders").select(f).eq(invId ? "invoice_id" : "order_no", invId || orderNo).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
       const o = (data || [])[0];
-      return o && (o.lines || []).length ? o : null;
+      if (!o || !(o.lines || []).length) return null;
+      // 3.99.549: BOXES of each line: the boxes found with the line's batch no and code (the line's own count when it has one)
+      if (o.lines.some((l) => !num(l.boxes))) {
+        const { data: bx } = await sb.from("customer_order_boxes").select("code, batch_no, serial_no").eq("order_id", o.id).then((r) => r, () => ({ data: [] }));
+        const up = (v) => String(v || "").trim().toUpperCase(), used = new Set();
+        o.lines = o.lines.map((l) => {
+          if (num(l.boxes)) return l;
+          const n = (bx || []).filter((b, i) => !used.has(i) && b.serial_no && (!up(l.lot) || up(b.batch_no) === up(l.lot)) && (!up(l.code) || up(b.code) === up(l.code)) && used.add(i)).length;
+          return n ? { ...l, boxes: n } : l;
+        });
+      }
+      return o;
     } catch { return null; }
   }
   function orderItems(o, print) {

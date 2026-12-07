@@ -457,6 +457,7 @@
     o._asg = await sb.from("order_assignees").select("*").eq("order_id", o.id).order("assigned_at").then((r) => (r.error ? null : r.data || []), () => null); // 3.99.233
     if (!here()) return;
     o._dl = dl; o._trk = trk || []; o._trkOn = trk !== null;
+    o.lines = foundPerLine(o.lines, bx.data || []); // 3.99.549: a line without a box count shows its boxes found
     draw(o, bx.data || [], inv, urls);
   };
 
@@ -608,6 +609,16 @@
       <div class="og-now"><div class="og-txt"><b>${esc(title)}</b><p>${say}</p></div><div class="og-btns">${btn}</div></div></section>`; // 3.99.211: small, button at the side
   }
 
+  // 3.99.549: the boxes found for each line that has no box count (the same batch no and code): on the page and the papers
+  function foundPerLine(lines, boxes) {
+    if (!(lines || []).some((l) => !num(l.boxes)) || !boxes.length) return lines || [];
+    const used = new Set(), up = (v) => String(v || "").trim().toUpperCase();
+    return lines.map((l) => {
+      if (num(l.boxes)) return l;
+      const n = boxes.filter((b, i) => !used.has(i) && b.serial_no && (!up(l.lot) || up(b.batch_no) === up(l.lot)) && (!up(l.code) || up(b.code) === up(l.code)) && used.add(i)).length;
+      return n ? { ...l, boxes: n } : l;
+    });
+  }
   function draw(o, boxes, inv, urls) {
     const c = o.customers || {}, cols = o.extra_columns || [], w = canW();
     const sumPcs = boxes.reduce((s, b) => s + num(b.pcs), 0);
@@ -1348,7 +1359,7 @@
         : `<tr class="cs-empty"><td>${i + 1}</td>${"<td></td>".repeat(8)}</tr>`,
       // 3.39: no boxes scanned yet: the total is written by hand with the lines; one TOTAL BOXES below (the order's)
       totalRow: boxes.length ? `<tr class="ptl-tot"><td colspan="7">TOTAL · ${esc(boxesText(nBoxes(boxes)))}</td><td class="num">${qtyText(pcs)}</td><td></td></tr>` : `<tr class="ptl-tot"><td colspan="7">TOTAL</td><td></td><td></td></tr>`,
-      bottom: `<div class="doc-qr-row">${qrFoot(o)}<div class="cs-foot">${line("Assign By", o.created_by_name || "")}${line("Total Boxes", qtyText(o.total_boxes))}${line("Notes", o.delivery_note || o.note || "")}${line("Date", o.delivered_at ? mdy(o.delivered_at) : "")}${line("Time", o.delivered_at ? new Date(o.delivered_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "")}
+      bottom: `<div class="doc-qr-row">${qrFoot(o)}<div class="cs-foot">${line("Assign By", o.created_by_name || "")}${line("Total Boxes", qtyText(nBoxes(boxes) || o.total_boxes))}${line("Notes", o.delivery_note || o.note || "")}${line("Date", o.delivered_at ? mdy(o.delivered_at) : "")}${line("Time", o.delivered_at ? new Date(o.delivered_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "")}
         ${line("Order No", o.order_no)}<div class="cs-f cs-w2"><small>Verified By</small><b>&nbsp;</b></div></div></div>`,
       caps: { single: 24, first: 28, next: 34, last: 22 } });
   }

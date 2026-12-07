@@ -1702,6 +1702,7 @@ table.ptl { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 
 table.ptl th, table.ptl td { padding: 2px 6px; border-bottom: 1px solid var(--doc-line, #9db3dc); text-align: left; }
 table.ptl th { color: var(--doc, #1f4fa3); font-weight: 700; letter-spacing: .04em; }
 table.ptl .num { text-align: right; white-space: nowrap; }
+table.ptl th:first-child, table.ptl td:first-child { padding-left: 8px; } table.ptl th:last-child, table.ptl td:last-child { padding-right: 8px; } /* 3.99.549 */
 /* the Request menu */
 .rq-list { display: grid; gap: 10px; }
 .rq-opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; font: inherit; color: inherit; background: #fff;
