@@ -7599,3 +7599,23 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.556: the order paper's BOXES box: one clean blue box (no black box inside it) */
 .page .ph2 .ph-right:has(.co-bigbox) { border: .35mm solid #1d4fb0; padding: 2mm 4mm; display: grid; place-items: center; }
 .page .ph2 .ph-right .co-bigbox { margin: 0; padding: 0; border: 0; color: #1d4fb0; font: 800 14pt/1.1 Arial, "Helvetica Neue", "Liberation Sans", sans-serif; letter-spacing: .06em; white-space: nowrap; }
+/* 3.99.558: the card back: the old security sticker again, filling its area (the full height of the place, with the ghost photo) */
+.idc-bsec.fit { gap: 2mm; }
+.idc-bsec.fit .idc-miniseal { width: 34.1mm; height: 14.85mm; }
+.idc-bsec.fit .idc-miniseal .eos { transform: scale(.55); }
+.idc-bsec.fit .idc-ghost.b2 { width: 9.4mm; height: 11.6mm; }
+.idc-bsec.fit .idc-miniseal .eos { border-radius: 0; } /* the card's sticker: square corners */
+/* 3.99.558: the sticker's security pattern (the passport net and one COPY row) under the sticker's text and boxes; the old
+   tiled COPY and rosette background is gone */
+.eos { z-index: 0; background-image: none !important; }
+.eos .eos-pat { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+/* 3.99.558: the ID card: the logo in a real GOLD RING (a border: a shadow does not show on the saved card / PDF), and the
+   gold line touching the blue header (no thin gap between them), front and back */
+.idc-face .idc-logo { box-sizing: border-box; width: 10.6mm; height: 10.6mm; border: .6mm solid #e0a800; box-shadow: none !important; padding: .55mm; background: #fff; }
+.idc-face .idc-gold:not(.b) { top: 14.75mm !important; height: 1.15mm !important; }
+.idc-face .idc-gold.b { top: 7.75mm !important; height: 1.15mm !important; }
+/* the gold line: ONE EVEN GOLD from end to end (the pale middle looked like a gap) */
+.idc-face .idc-gold { background: linear-gradient(180deg, #f6c945, #e0a800 55%, #b8860b) !important; }
+/* 3.99.558: the card front: EMPLOYEE IDENTIFICATION CARD in gold; the card back: the wave ribbon with COPY at the top right */
+.idc-face .idc-co small { color: #f6c945 !important; opacity: 1; }
+.idc-back .idc-cwave { position: absolute; left: 22mm; top: 9.4mm; width: 30mm; height: 16mm; pointer-events: none; }

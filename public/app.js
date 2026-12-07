@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.557"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.558"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.557"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.558"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -789,6 +789,20 @@
   const sealCached = (kind, ref) => sealMem.get(kind + "|" + ref) || ""; // 3.99.106: a seal no already fetched (for the page builders)
   const sealFmt = (c) => String(c || "").replace(/(\d{4})(?=\d)/g, "$1 ");
   let sealIds = 0;
+  // 3.99.558: THE STICKER'S SECURITY PATTERN (the passport net): two sets of fine waves crossing (blue and gold) behind the
+  // sticker's text, and one light row COPY · COPY · COPY. Made once; the same on every sticker (papers and the ID card).
+  let eosPatSvg = "";
+  const eosPat = () => eosPatSvg || (eosPatSvg = (() => {
+    let net = "";
+    for (let i = 0; i < 26; i++) for (const ph of [0, Math.PI]) {
+      let d = "";
+      for (let x = 0; x <= 620; x += 6) d += `${x ? "L" : "M"}${x},${(-10 + i * 11.5 + Math.sin(x / 22 + ph) * 6).toFixed(1)}`;
+      net += `<path d="${d}" stroke="${ph ? "#b8901e" : "#1d4fb0"}"/>`;
+    }
+    const copy = [265, 410, 555].map((x) => `<text x="${x}" y="232" text-anchor="middle">COPY</text>`).join("");
+    return `<svg class="eos-pat" viewBox="0 0 620 270" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke-width=".45" opacity=".26">${net}</g>
+      <g fill="#1d4fb0" opacity=".14" font-family="Arial Black, Arial, sans-serif" font-size="30" font-weight="900">${copy}</g></svg>`;
+  })());
   function secSeal(ref, { code = "", cls = "", doc = "", noRef = false, lines = [], paper = true, by = "", trx = "", kind = "" } = {}) {
     // 3.99.240: every sticker carries its own number (invoice no, card no, serial no, QC no …): big, in the ring and the
     // microtext; by: the EOID of who issued or approved it, written in the microtext and the ring
@@ -801,7 +815,7 @@
     const line = (k, n = 6) => `<div class="eos-micro ${k}">${Array.from({ length: n }, () => (k === "l" || k === "r" ? [C.company.name] : [C.company.name, no, ...(by ? [by] : [])])).flat().map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; // 3.99.108: the short side edges carry only the name (never cut)
     const ring = esc(by ? `${C.company.name} · ${no} · ${by} · ` : `${C.company.name} · ${no} · ${C.company.name} · `); // 3.99.105: EMON OVERRUNS and the seal no (the address stays the small line)
     return `<div class="eos ${cls}" role="img" aria-label="Security sticker ${esc(ser || no)}"${kind && ref ? ` data-sk="${esc(kind)}" data-sr="${esc(ref)}"${ser ? ` data-ss="${esc(ser)}"` : ""}` : ""}>
-      <div class="eos-head"><b>${esc(C.company.name)}</b></div>${line("b", 8)}
+      ${eosPat()}<div class="eos-head"><b>${esc(C.company.name)}</b></div>${line("b", 8)}
       <div class="eos-logo"><svg class="eos-ring" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="${id}" d="M50,50 m-40.4,0 a40.4,40.4 0 1,1 80.8,0 a40.4,40.4 0 1,1 -80.8,0"/></defs>
         <circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#b8901e" stroke-width=".8"/>
         <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
