@@ -7654,3 +7654,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-bsec.fit .eos .eos-micro.b > span:only-child { margin-left: auto; }
 .idc-bsec.fit .eos .eos-micro.b { padding-bottom: .5mm; } /* the words in the middle of the gold that shows above the foot band */
 .idc-bsec.fit .eos .eos-micro.b span { line-height: 1 !important; }
+
+/* 3.99.567: A PAPER MADE SMALLER TO FIT ONE PAGE PRINTS ON ONE PAGE. On screen and in the PDF it is scaled; the browser's
+   print breaks pages by the size before the scale, so the last part (the signing) went to page 2. The print zooms it instead. */
+@media print { .page > .pg-fit { width: auto !important; transform: none !important; margin-bottom: 0 !important; zoom: var(--fit, 1); } }

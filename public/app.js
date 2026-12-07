@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.566"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.567"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.566"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.567"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3439,7 +3439,8 @@
       if (h * f <= avail + 1) break;
       f = Math.min(f - 0.01, avail / h);
     }
-    if (pg.scrollHeight > height + 2) { kids.forEach((k) => pg.insertBefore(k, box)); box.remove(); } // still too long: back as it was, split as before
+    if (pg.scrollHeight > height + 2) { kids.forEach((k) => pg.insertBefore(k, box)); box.remove(); return; } // still too long: back as it was, split as before
+    box.style.setProperty("--fit", String(f)); // 3.99.567: the print shrinks it by zoom (a scale is not seen by the page breaks)
   }
   function paginatePaper(desk) {
     const zoom = desk.style.zoom;
