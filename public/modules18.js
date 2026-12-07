@@ -115,7 +115,7 @@
 
   // 3.99.529: EMPLOYEES HAS ITS OWN MENU (no longer inside Manila Office): Employees (the dashboard and every employee),
   // Payroll, Job Applications, Positions and ID Cards (every EOID card and the card applications waiting for the Director)
-  const EMP_TABS = [["employees", "users", "Employees"], ["payroll", "wallet", "Payroll"], ["jobapps", "doc", "Job Applications"], ["positions", "tag", "Positions"],
+  const EMP_TABS = [["employees", "users", "Employees"], ["payroll", "wallet", "Payroll"], // 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
     ["idcards", "idcard", "ID Cards", () => isAdmin()]];
   const empTabs = (on) => `<nav class="subnav reg-nav emp-nav" aria-label="Employee sections">${EMP_TABS.filter((x) => !x[3] || x[3]())
     .map(([k, icon, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${ic(icon)} ${l}</a>`).join("")}</nav>`;
