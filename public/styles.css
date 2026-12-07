@@ -7367,3 +7367,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
   .trk-log li { grid-template-columns: 1fr auto; } .trk-log li b, .trk-log li em { grid-column: 1 / -1; }
   .trk-nav .trk-back { margin-left: 0; } .trk-head > .btn { width: 100%; justify-content: center; } .mp-row { flex-wrap: wrap; } .mp-row .btn { width: 100%; }
 }
+/* 3.99.541: New / Edit Employee: date of birth roller, Philippine ID list, address boxes */
+#neForm .ne-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; margin-top: 12px; }
+#neForm .ne-blocks .cap-g { display: grid; gap: 8px; align-content: start; min-width: 0; }
+#neForm .ne-blocks .cap-g { border-top: 0; padding-top: 0; } #neForm .ne-blocks.ne-addr { grid-template-columns: 1fr; }
