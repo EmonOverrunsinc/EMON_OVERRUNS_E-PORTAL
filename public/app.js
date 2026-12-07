@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.547"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.548"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.547"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.548"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2543,9 +2543,9 @@
   // that was open (Files, Documents …) opens again, so the new file is in view at once. Another record, or the same
   // record opened again later, starts on its first tab.
   const OPEN_TAB = { key: "", i: 0 };
-  function keepTab(sel, key) {
+  function keepTab(sel, key, first = 0) { // 3.99.548: first: the tab a record opens on (a customer order: Tracking)
     const btns = $$(sel + " button");
-    if (OPEN_TAB.key !== key) { OPEN_TAB.key = key; OPEN_TAB.i = 0; }
+    if (OPEN_TAB.key !== key) { OPEN_TAB.key = key; OPEN_TAB.i = first; }
     btns.forEach((b, i) => b.addEventListener("click", () => { if (OPEN_TAB.key === key) OPEN_TAB.i = i; }));
     const b = btns[OPEN_TAB.i];
     if (OPEN_TAB.i && b && !b.hidden && !b.classList.contains("on")) b.click();
