@@ -7553,3 +7553,9 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
   .mv-t td.mv-a { grid-column: 1 / -1; font-size: 14px; border-top: 1px dashed #e3e8f1; padding-top: 4px; margin-top: 2px; }
   .mv-t tfoot tr { border-bottom: 0; background: #f1f5fd; border-radius: 10px; padding: 10px; margin-top: 6px; }
 }
+/* 3.99.551: the ID card back: the card no / dates / application no fit beside the QR code, the Director's signature below it (no overlap) */
+.idc-back .idc-qrtxt small { line-height: 1.12; }
+.idc-back .idc-qrtxt b { line-height: 1.12; margin-bottom: .42mm; }
+.idc-back .idc-qrtxt b.idc-scan { margin-bottom: .35mm; }
+.idc-back .idc-qrtxt b:last-child { margin-bottom: 0; }
+.idc-back .idc-sign { top: 48.9mm !important; }
