@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.570"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.571"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.570"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.571"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3477,7 +3477,8 @@
     const one = !!pg.querySelector("[data-one-page]"), least = one ? 0.4 : 0.7;
     const over = pg.scrollHeight;
     if (over <= height + 2 || over > height * (one ? 2.4 : 1.32)) return;
-    const css = getComputedStyle(pg), avail = height - parseFloat(css.paddingTop) - Math.max(34, parseFloat(css.paddingBottom)) - 12;
+    // 3.99.571: a one-page paper keeps a little room spare (a printer's own fonts can make the words a little longer)
+    const css = getComputedStyle(pg), avail = height - parseFloat(css.paddingTop) - Math.max(34, parseFloat(css.paddingBottom)) - 12 - (one ? 24 : 0);
     const kids = [...pg.childNodes].filter((n) => !(n.nodeType === 1 && getComputedStyle(n).position === "absolute"));
     const box = document.createElement("div"); box.className = "pg-fit";
     kids.forEach((k) => box.appendChild(k)); pg.prepend(box);
@@ -3491,6 +3492,22 @@
     if (pg.scrollHeight > height + 2) { kids.forEach((k) => pg.insertBefore(k, box)); box.remove(); return; } // still too long: back as it was, split as before
     box.style.setProperty("--fit", String(used)); // 3.99.567: the print shrinks it by zoom (a scale is not seen by the page breaks)
   }
+  // 3.99.571: just before Print / Download PDF a one-page paper is measured again: one that grew after it was made (a picture,
+  // a name or a mark that came late) is made small again, so it still prints on ONE page
+  function refitOnePage(desk) {
+    const zoom = desk.style.zoom; desk.style.zoom = 1;
+    try {
+      for (const pg of $$(".page", desk)) {
+        if (!pg.querySelector("[data-one-page]")) continue;
+        const height = pg.getBoundingClientRect().width * 297 / 210;
+        if (pg.scrollHeight <= height + 2) continue;
+        const box = pg.querySelector(":scope > .pg-fit");
+        if (box) { [...box.childNodes].forEach((k) => pg.insertBefore(k, box)); box.remove(); }
+        fitOnePage(pg, height);
+      }
+    } finally { desk.style.zoom = zoom; }
+  }
+  window.addEventListener("beforeprint", () => { const d = document.getElementById("pvDesk"); if (d) refitOnePage(d); }); // Ctrl+P too
   function paginatePaper(desk) {
     const zoom = desk.style.zoom;
     desk.style.zoom = 1;
@@ -3719,13 +3736,13 @@
     // 3.99.104: the Windows app (1.8.7) opens the print as a PDF in the Windows PDF viewer: a full preview, and the printer,
     // copies, pages and size can be changed there
     $("#pvPrint", pv).onclick = async () => {
-      logPrint("print");
+      logPrint("print"); refitOnePage(desk);
       if (!window.EOApp?.printPdf) { window.print(); return; }
       toast("Opening the print preview…");
       const r = await window.EOApp.printPdf(title).catch((e) => ({ error: String(e) }));
       if (r?.error) window.print();
     };
-    $("#pvPdf", pv).onclick = (e) => { logPrint("download"); savePdf(pv, desk, title, e.currentTarget, opts.file); };
+    $("#pvPdf", pv).onclick = (e) => { logPrint("download"); refitOnePage(desk); savePdf(pv, desk, title, e.currentTarget, opts.file); };
     $("#pvClose", pv).onclick = closePreview;
     // 3.29: every document keeps its A4 layout; on a screen narrower than the page (a phone), Fit shows the whole A4
     // page as it prints. The print itself is always 100%.
