@@ -61,7 +61,7 @@
     const sameAddr = !ed || preL === perL;
     E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Employee", `
       <form class="window" id="neForm" novalidate><div class="wtitle">Employee Information</div><div class="wbody">
-        <div class="summary-box"><div class="fields wide"><span>Employee No</span><b>${ed ? esc(x.employee_no) : "Assigned on save (EO-YYYYMM##)"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
+        <div class="summary-box"><div class="fields wide"><span>EOID</span><b>${ed ? esc(E.eoidNo(x.employee_no) || "Given with the ID card") : "Given with the ID card"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
         <fieldset class="opt"><legend>Personal Details</legend><div class="formgrid">
           <div class="fields wide">
             <label for="neFirst">First Name *</label><input type="text" id="neFirst" required value="${val("first_name")}">
@@ -407,7 +407,7 @@
         sb.from("employee_cards").select("card_no, issued_at, valid_until, status").eq("employee_id", em.id).order("issued_at", { ascending: false }).limit(1).then((r) => r.data?.[0] || null, () => null),
         pid ? sb.from("user_devices").select("name, status, last_seen").eq("user_id", pid).neq("status", "removed").order("last_seen", { ascending: false }).limit(4).then((r) => r.data || [], () => []) : []]);
       const DEV = { approved: "APPROVED", pending: "WAITING", blocked: "BLOCKED" };
-      E.openPreview(`Employee Details ${em.employee_no}`, [`${E.printHead("EMPLOYEE DETAILS", `<img src="${E.pdf417DataUrl("EMONEMP|" + em.employee_no)}" alt="" class="ph-bar"><div class="mono">${esc(em.employee_no)}</div>`)}
+      E.openPreview(`Employee Details ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, [`${E.printHead("EMPLOYEE DETAILS", `<img src="${E.pdf417DataUrl("EMONEMP|" + em.employee_no)}" alt="" class="ph-bar"><div class="mono">${esc(em.employee_no)}</div>`)}
       ${E.box("Employee", `<div class="pgrid"><div class="pphoto">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div><div class="pgrid2">
         ${E.cell("First Name", em.first_name)}${E.cell("Last Name", em.last_name)}${E.cell("Position", em.position)}${E.cell("Date Hired", mdy(em.date_hired))}${em.uid ? E.cell("UID", E.uidText(em.uid), "span2") : ""}
         ${E.cell("Email", em.email)}${E.cell("Phone", em.phone)}${E.cell("Monthly Salary (PHP)", peso(em.monthly_salary))}${E.cell("Status", em.status.toUpperCase())}
@@ -507,7 +507,7 @@
       <div class="tile ok"><div class="k">Paid</div><div class="v">PHP ${peso(st.paidMonth)}</div><div class="s">This month</div></div>
       <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions</div><div class="v">PHP ${peso(st.dedMonth)}</div><div class="s">This month</div></div></div>`;
   function salaryStatement(em, acct, st) {
-    E.openPreview(`Salary Statement ${em.employee_no}`, E.listingPages({
+    E.openPreview(`Salary Statement ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, E.listingPages({
       title: "Salary Statement", range: `${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`,
       cols: ACCT_COLS, rows: acct,
       summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Payslips Issued", peso(st.issued)], ["Salary Paid", peso(st.paid)]], total: ["Unpaid Salary:", peso(st.unpaid)] },

@@ -2773,8 +2773,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const one = (label, sign) => `<div class="psig one"><div></div>${sigCol(label, sign)}</div>`;
     const sign = p && p.signature_status === "approved" ? p.approval : null;
     const details = p
-      ? [["Full Name", p.full_name, "hl"], ["Position / Designation", p.position], ["Employee No / ID No", p.employee_no], ["Phone Number", p.phone], ["Email Address", p.email]]
-      : [["Full Name", ""], ["Position / Designation", ""], ["Employee No / ID No", ""], ["Department", ""], ["Phone Number", ""], ["Email Address", ""]];
+      ? [["Full Name", p.full_name, "hl"], ["Position / Designation", p.position], ["EOID", p.employee_no], ["Phone Number", p.phone], ["Email Address", p.email]]
+      : [["Full Name", ""], ["Position / Designation", ""], ["EOID", ""], ["Department", ""], ["Phone Number", ""], ["Email Address", ""]];
     const boxes = p
       ? `<div class="sv-one">${p.signature_pic ? `<img src="${esc(p.signature_pic)}" alt="Signature">` : `<span>No signature uploaded yet</span>`}</div>
         <div class="sv-cap">Signature on record${p.signature_at ? ` · uploaded on ${esc(mdy(p.signature_at))}` : ""}</div>`
