@@ -428,7 +428,7 @@
   }
 
   // ======================================================================
-  // On the customer order page: COVERED badge with the EXPIRES date, or Add Coverage before delivery
+  // On the purchase order page: COVERED badge with the EXPIRES date, or Add Coverage before delivery
   // ======================================================================
   async function insOrderStrip(o, el) {
     if (!el || !o) return;
