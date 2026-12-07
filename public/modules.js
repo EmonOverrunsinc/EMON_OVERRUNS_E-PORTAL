@@ -1898,7 +1898,7 @@
         <div class="rec-tile ${bal > 0 ? "warn" : "ok"}"><small>Balance</small><b>PHP ${peso(bal)}</b></div>
         <div class="rec-tile sm"><small>Due Date</small><b>${mdy(inv.due_date).replace(/\u00a0(\d{4})$/, " $1") || "—"}</b></div></div>
       <div class="formgrid"><div class="fields wide">
-        <span>Customer</span><span><a href="#customer/${inv.customer_id}"><b>${esc(fullName(inv))}</b> (${esc(inv.account_no)})</a> ${inv.customer_status !== "active" ? pill(inv.customer_status) : ""}</span>
+        <span>Customer</span><span><a href="#customer/${inv.customer_id}"><b>${esc(fullName(inv))}</b>${inv.account_no ? ` (${esc(inv.account_no)})` : ""}</a> ${inv.customer_status !== "active" ? pill(inv.customer_status) : ""}</span>
         <span>Invoice Date</span><span>${mdy(inv.invoice_date)}</span>
         <span>Order No</span><span>${/^(CO|OR|PO)-\d{6}-\d+$/.test(inv.po_number || "") && E.canOpen("custorder") ? `<a href="#custorder/${esc(inv.po_number)}">${esc(inv.po_number)}</a> <small class="muted">Customer Order</small>` : esc(inv.po_number || "—")}</span>
         <span>Terms of Payment</span><span>${esc(inv.payment_terms || "—")}</span><span>Due Date</span><span>${mdy(inv.due_date) || "—"}</span>

@@ -230,7 +230,7 @@
     if (!isAdmin()) { location.hash = "employees"; return; }
     let f = "all";
     E.shell("idcards", "ID Cards", `${empTabs("idcards")}<section id="icApps">${busy()}</section>
-      <section class="emd-bar"><div class="seg" id="icF" role="group" aria-label="Show">${[["all", "All Cards"], ["due", "Renew (30 Days)"], ["expired", "Expired"], ["hold", "On Hold"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div></section>
+      <section class="emd-bar"><div class="seg" id="icF" role="group" aria-label="Show">${[["all", "All Cards"], ["due", "To Renew"], ["expired", "Expired"], ["hold", "On Hold"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div></section>
       <div id="icRes">${busy()}</div>`);
     const here = E.stillHere();
     const [cards, apps, emps] = await Promise.all([safe(sb.from("employee_cards").select("id, employee_id, card_no, status, valid_until, issued_at, issued_by_name").order("issued_at", { ascending: false })),

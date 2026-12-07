@@ -61,7 +61,7 @@
     const mine = new Set(invs.map((i) => i.id)), direct = {}, q = [];
     for (const p of pays) {
       let left = num(p.amount);
-      for (const l of p.payment_links || []) if (!l.removed_at && mine.has(l.invoice_id)) { (direct[l.invoice_id] ||= []).push({ d: p.paid_date, amt: num(l.amount) }); left -= num(l.amount); }
+      for (const l of [].concat(p.payment_links || [])) if (!l.removed_at && mine.has(l.invoice_id)) { (direct[l.invoice_id] ||= []).push({ d: p.paid_date, amt: num(l.amount) }); left -= num(l.amount); }
       if (left > 0.004) q.push({ d: p.paid_date, left });
     }
     for (const m of ctx.memos || []) if (["approved", "paid"].includes(m.status) && (m.off_balance ?? ["credit", "discount"].includes(m.requested_action)) && !mine.has(m.invoice_id) && m.approved_at) q.push({ d: isoDay(new Date(m.approved_at)), left: num(m.request_amount) });
