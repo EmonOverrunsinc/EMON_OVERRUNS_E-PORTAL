@@ -7605,16 +7605,11 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-bsec.fit .idc-miniseal .eos { transform: scale(.55); }
 .idc-bsec.fit .idc-ghost.b2 { width: 9.4mm; height: 11.6mm; }
 .idc-bsec.fit .idc-miniseal .eos { border-radius: 0; } /* the card's sticker: square corners */
-/* 3.99.560: the card's sticker fills its whole area under the Verify line (48 x 14.9mm: 87 x 27mm drawn at .5517); with a
-   photo, the ghost photo sits inside on the right. 3.99.562: back to this size (3.99.561 was bigger and covered the Verify line) */
-.idc-bsec.fit { left: 3mm; right: 3mm; }
-.idc-bsec.fit .idc-miniseal { width: 48mm; height: 14.9mm; }
-.idc-bsec.fit .idc-miniseal .eos { width: 87mm; height: 27mm; transform: scale(.5517); }
-.idc-bsec.fit.wph .idc-miniseal .eos { padding-right: 20mm !important; }
-.idc-bsec.fit .idc-miniseal .idc-ghost.b2 { position: absolute; right: 1.9mm; top: 2.75mm; width: 7.6mm; height: 9.2mm; z-index: 2; }
 /* 3.99.562: the card back's note is always 2 lines (Property ... return it. / Verify this card ...): it never wraps, so
    "it." never drops to a line of its own and the Verify line is never under the sticker */
 .idc-back .idc-note { font-size: 1.2mm; white-space: nowrap; }
+/* 3.99.563: the foot microtext (the name and the office address) fits the blue foot whole */
+.idc-foot .idc-micro { font-size: .66mm; letter-spacing: .03mm; }
 /* 3.99.558: the sticker's security pattern (the passport net and one COPY row) under the sticker's text and boxes; the old
    tiled COPY and rosette background is gone */
 .eos { z-index: 0; background-image: none !important; }

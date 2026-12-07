@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.562"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.563"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.562"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.563"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3000,12 +3000,12 @@
       if (by < 0 || by >= sheetHeight) continue;
       pdf.text(value, bx, by, { angle: -ang });
     }
-    for (const text of page.querySelectorAll(".idc-foot .idc-micro")) {
+    for (const text of page.querySelectorAll(".idc-foot .idc-micro")) { // 3.99.563: its own words (the name and the address)
       const rect = text.getBoundingClientRect();
       const fontSize = parseFloat(getComputedStyle(text).fontSize);
-      const repeats = Math.max(1, Math.floor(rect.width / (fontSize * 8)));
-      line("EMON OVERRUNS · ".repeat(repeats).trim(), rect.left, rect.top + rect.height / 2 + fontSize * .35,
-        rect.width, fontSize, 0, "#aacbff");
+      const rg = document.createRange(); rg.selectNodeContents(text); // the words' own width (squeezed into the foot if longer)
+      line(text.textContent.replace(/\s+/g, " ").trim(), rect.left, rect.top + rect.height / 2 + fontSize * .35,
+        Math.min(rect.width, rg.getBoundingClientRect().width - parseFloat(getComputedStyle(text).letterSpacing || 0)), fontSize, 0, "#aacbff");
     }
   }
   // 3.99.562: the card's words go into the PDF as REAL TEXT, each line at the place, size, colour and spacing the page gave
