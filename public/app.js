@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.563"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.564"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.563"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.564"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -809,7 +809,7 @@
     }
     return eosPats.get(key);
   };
-  function secSeal(ref, { code = "", cls = "", doc = "", noRef = false, lines = [], paper = true, by = "", trx = "", kind = "", wide = 0, copy = true } = {}) {
+  function secSeal(ref, { code = "", cls = "", doc = "", noRef = false, lines = [], paper = true, by = "", trx = "", kind = "", wide = 0, copy = false } = {}) { // 3.99.564: no COPY words on any sticker (copy: true brings them back)
     // 3.99.240: every sticker carries its own number (invoice no, card no, serial no, QC no …): big, in the ring and the
     // microtext; by: the EOID of who issued or approved it, written in the microtext and the ring
     const docNo = !!(paper && ref && !noRef);
@@ -3210,24 +3210,48 @@
   // 3.99.522: THE MICROTEXT LINES of every paper: down the left edge (blue, read upwards) and the right edge (gold, read
   // downwards), in the white margin where they never cover a word: EMON OVERRUNS · the paper's number ·
   // the customer's public ID · VERIFY AT the website. Tiny (about 1.1 mm), readable with a magnifier, very little ink.
+  // 3.99.564: each edge line is drawn for its OWN length (fitEdges, once the pages are made): whole words from the top to the
+  // bottom, evenly spaced (no gap in the middle, no word cut at the end); the tile below is only the first look
+  const edgeSvg = (words, fill, op, up, H) => {
+    const fs = 7, gap = 8, len = (w) => w.length * fs * 0.62, list = []; // 3.99.564: 1.8 mm letters, readable on the printed paper
+    let used = 0;
+    for (let i = 0; ; i++) {
+      const w = words[i % words.length], tl = len(w);
+      if (used + (list.length ? gap : 0) + tl > H - 8) {
+        const short = words.find((x) => used + gap + len(x) <= H - 8); // the end: a shorter word that still fits
+        if (short && list.length) { list.push(short); used += gap + len(short); }
+        break;
+      }
+      used += (list.length ? gap : 0) + tl; list.push(w);
+    }
+    const g = list.length > 1 ? gap + (H - 8 - used) / (list.length - 1) : gap; // the space left shared by every gap
+    let x = 4, out = "";
+    list.forEach((w, i) => {
+      const tl = len(w);
+      out += `<text x="${x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" fill="${fill}" fill-opacity="${op}">${esc(w)}</text>`;
+      x += tl + g;
+      if (i < list.length - 1) out += `<text x="${(x - g / 2 - 1).toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" fill="${fill}" fill-opacity="${op}">·</text>`;
+    });
+    const t = up ? `<g transform="translate(7 ${H.toFixed(1)}) rotate(-90)">${out}</g>` : `<g transform="translate(3 0) rotate(90)">${out}</g>`;
+    return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="${H.toFixed(1)}" viewBox="0 0 10 ${H.toFixed(1)}" preserveAspectRatio="none">${t}</svg>`)}')`;
+  };
+  const EDGE_LOOK = { l: ["#1d4fb0", "1", true], r: ["#8a6412", "1", false] }; // full colour (a deeper gold): clear on paper
   const secEdge = (id, ident = "") => {
     const site = (siteName() || "emonoverruns.online").toUpperCase();
     const words = ["EMON OVERRUNS", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
-    const tile = (fill, op, up) => {
-      const H = 470, fs = 4.3, gap = 5;
-      let x = 4, i = 0, out = "";
-      for (;;) {
-        const w = words[i++ % words.length], tl = w.length * fs * 0.64;
-        if (x + tl > H - 4) break;
-        out += `<text x="${x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" fill="${fill}" fill-opacity="${op}">${esc(w)}</text>`;
-        x += tl + gap;
-        if (x + 4 < H - 4) out += `<text x="${(x - gap / 2 - 1).toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" fill="${fill}" fill-opacity="${op}">·</text>`;
-      }
-      const g = up ? `<g transform="translate(7 ${H}) rotate(-90)">${out}</g>` : `<g transform="translate(3 0) rotate(90)">${out}</g>`;
-      return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="${H}" viewBox="0 0 10 ${H}">${g}</svg>`)}')`;
-    };
-    return `<div class="pg-edge l" aria-hidden="true" style="background-image:${tile("#1d4fb0", ".72", true)}"></div><div class="pg-edge r" aria-hidden="true" style="background-image:${tile("#a87a22", ".78", false)}"></div>`;
+    const div = (k) => `<div class="pg-edge ${k}" aria-hidden="true" data-words="${esc(JSON.stringify(words))}" style="background-image:${edgeSvg(words, ...EDGE_LOOK[k], 470)}"></div>`;
+    return div("l") + div("r");
   };
+  // 10 drawing units are the line's 2.6 mm width; its length comes from the page (a page's size in CSS px: 96 to the inch)
+  function fitEdges(desk) {
+    for (const el of $$(".page > .pg-edge[data-words]", desk)) {
+      const k = el.classList.contains("l") ? "l" : "r", H = (el.offsetHeight * 25.4) / 96 / 0.26;
+      let words; try { words = JSON.parse(el.dataset.words); } catch { continue; }
+      if (!(H > 20) || !words?.length) continue;
+      el.style.backgroundImage = edgeSvg(words, ...EDGE_LOOK[k], H);
+      el.style.backgroundSize = "100% 100%"; el.style.backgroundRepeat = "no-repeat";
+    }
+  }
   // 3.99.522: HIGH SECURITY ON THE SCREEN. Over every page of a preview lies a faint VIEW ONLY line with the name of who is
   // looking and the time (a photo of the screen shows who took it). Screen only: never printed (styles.css) and never in the
   // PDF (data-html2canvas-ignore). The words of a paper cannot be selected or copied, its pictures cannot be dragged or saved.
@@ -3582,6 +3606,7 @@
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
+      if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length
       if (opts.locked && pv.isConnected) lockPapers($("#pvDesk", pv)); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
       // 3.99.527: opened from "Download Form" / "Print Form": the download or the print starts by itself when the paper is ready
