@@ -127,15 +127,45 @@
       <div class="idc-gold"></div>
       ${photoFrame(k, [C.company.name, d.card?.card_no || d.em.employee_no])}
       <div class="idc-photo">${d.photo ? `<img class="idc-pic" src="${esc(d.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
-      ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.em.employee_no} `.repeat(14))}</span></div>` : ""}
+      ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
       <div class="idc-name" style="font-size:${nameSize(name)}mm">${esc(name)}</div>
       <div class="idc-pos"><span>${esc((d.em.position || "EMPLOYEE").toUpperCase())}</span></div>
-      <div class="idc-rows"><div><small>EMPLOYEE ID NO</small><b>${esc(d.em.employee_no)}</b></div>
+      <div class="idc-rows"><div><small>EOID NO</small><b>${esc(d.card.card_no)}</b></div>
         <div><small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b></div></div>
-      <div class="idc-bar"><img src="${esc(E.pdf417DataUrl("EMONEMP|" + d.em.employee_no))}" alt="PDF417 barcode ${esc(d.em.employee_no)}"></div>
+      <div class="idc-bar"><img src="${esc(E.pdf417DataUrl("EMONEMP|" + d.em.employee_no))}" alt="PDF417 barcode"></div>
       <div class="idc-hsig">${d.holderSig ? `<img src="${esc(d.holderSig)}" alt="">` : ""}<i></i><small>HOLDER'S SIGNATURE</small></div>
-      <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.card.card_no)}</b></div>
+      <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
+  }
+  // 3.99.552: THE ID SECURITY PANEL on the back (made for the ID card, in place of the small document seal): a holographic
+  // strip with fine wave lines, the round company seal (the card no and who issued it in its ring, a rosette, the logo), the
+  // card no, the holder's full name, employee no and position, the ghost photo, and a microtext line with the TRX ID.
+  // The same data as before: nothing new is asked, nothing is left out.
+  const secWaves = () => { // fine guilloche waves across the strip
+    let p = "";
+    for (let i = 0; i < 9; i++) {
+      let dd = "";
+      for (let x = 0; x <= 480; x += 8) dd += `${x ? "L" : "M"}${x},${(68 + Math.sin(x / 38 + i * .7) * (26 + i * 3) + Math.sin(x / 11 + i) * 3).toFixed(1)}`;
+      p += `<path d="${dd}"/>`;
+    }
+    return `<svg class="idc-sec-bg" viewBox="0 0 480 136" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#1d4fb0" stroke-width=".7" opacity=".22">${p}</g>
+      <g fill="none" stroke="#b8901e" stroke-width=".5" opacity=".3"><path d="M0,${136 - 30}${Array.from({ length: 31 }, (_, i) => `L${i * 16},${(106 + Math.cos(i * .9) * 8).toFixed(1)}`).join("")}"/></g></svg>`;
+  };
+  function secPanel(d, k) {
+    const em = d.em, ref = em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no, site = String(C.company.website || "emonoverruns.online").replace(/^https?:\/\//, "").replace(/\/$/, "").toLowerCase();
+    const by = E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN")) || "", co = C.company.name, id = "idsr" + k;
+    const ring = esc(`${co} · ${ref} · ${by ? by + " · " : ""}${co} · `);
+    const petals = Array.from({ length: 12 }, (_, i) => `<ellipse cx="50" cy="50" rx="27" ry="10" transform="rotate(${i * 15} 50 50)"/>`).join("");
+    const micro = esc(`${co} · ${ref} · TRX ID ${String(d.card.id || "").toUpperCase()} · ${site}/verify · `.repeat(3));
+    return `<div class="idc-sec" role="img" aria-label="Security seal ${esc(ref)}">${secWaves()}<i class="idc-sec-shine"></i>
+      <div class="idc-sec-seal"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="${id}" d="M50,50 m-41,0 a41,41 0 1,1 82,0 a41,41 0 1,1 -82,0"/></defs>
+        <circle cx="50" cy="50" r="49" fill="#fff" stroke="#b8901e" stroke-width="2"/><circle cx="50" cy="50" r="34" fill="none" stroke="#b8901e" stroke-width=".8"/>
+        <g fill="none" stroke="#1d4fb0" stroke-width=".45" opacity=".55">${petals}</g>
+        <text font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="255" lengthAdjust="spacing">${ring}</textPath></text></svg>
+        <div class="idc-sec-logo">${E.logoHtml ? E.logoHtml("idc-sec-img") : ""}</div></div>
+      <div class="idc-sec-mid"><b class="mono">${esc(ref)}</b><span>${esc(fullName(em).toUpperCase())}</span><em>${esc((em.position || "EMPLOYEE").toUpperCase())}</em></div>
+      ${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
+      <div class="idc-sec-micro"><span>${micro}</span></div></div>`;
   }
   function back(d) {
     const k = ++uid, em = d.em, site = String(C.company.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -150,9 +180,8 @@
       <div class="idc-sign"><div class="idc-sigpic">${d.dirSig ? `<img src="${esc(d.dirSig)}" alt="">` : ""}</div><i></i>
         ${E.stampHtml ? E.stampHtml(E.stampOf ? E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
-      <div class="idc-bsec">${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${em.employee_no} `.repeat(14))}</span></div>` : ""}
-        <div class="idc-miniseal">${E.secSeal ? E.secSeal(em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no, { code: d.seal || "", trx: d.card.id || "", by: E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN")) || "", lines: [fullName(em).toUpperCase(), em.employee_no || "", (em.position || "EMPLOYEE").toUpperCase()].filter(Boolean) }) : ""}</div></div>
-      <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(em.employee_no)}</b></div>
+      <div class="idc-bsec">${secPanel(d, k)}</div>
+      <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
   // The print: front and back side by side, dotted lines to cut. 3.99.522: at the top of the A4 paper, no corner marks
@@ -203,7 +232,7 @@
     desk.className = "pv-desk";
     desk.style.cssText = "position:fixed;top:0;left:-320mm;width:210mm;pointer-events:none";
     desk.setAttribute("aria-hidden", "true");
-    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, qr })}</div>`; // 3.99.511: no TRX ID on the ID card
+    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr })}</div>`; // 3.99.511: no TRX ID on the ID card
     document.body.appendChild(desk);
     try {
       await E.documentCards(desk, card.issued_at);
@@ -236,7 +265,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T06:45:00Z"); // 3.99.551: the signature clear of the dates (cards made before it: again)
+  const LAYOUT_AT = Date.parse("2026-12-07T06:50:00Z"); // 3.99.552: the ID security panel (3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
@@ -592,7 +621,7 @@
       const title = `${fullName(em).toUpperCase()} ${card.card_no}`; // 3.99.275: the file is named NAME EOID
       if (["generated", "waiting_print"].includes(at)) {
         const seal = E.sealCode ? await E.sealCode("idcard", card.card_no) : ""; // 3.99.123: the card's unique seal no
-        E.openPreview(title, [sheet({ ...d, seal, qr: E.qrDataUrl(res.code) })], { bare: true, trx: "" });
+        E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "" });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
         if (oldLayout(await cardFileInfo(card.card_no))) { // 3.99.550: the new layout, the same card data
@@ -865,7 +894,9 @@
         if (!data?.ok) { say(data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
         if (me) E.vaultOpened?.(); // the same PIN: Settings stays open for 10 minutes too
         // 3.99.512: AUTHORIZED with the person's name, then the window closes
-        $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span></div>`;
+        $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span><em class="mono" id="daEoid">${esc(data.card_no || "")}</em></div>`;
+        if (!data.card_no && E.S.empId) Promise.resolve(sb.from("employee_cards").select("card_no").eq("employee_id", E.S.empId).eq("status", "active").order("issued_at", { ascending: false }).limit(1).maybeSingle())
+          .then(({ data: c }) => { const x = $("#daEoid", m.el); if (x && c?.card_no) x.textContent = c.card_no; }, () => {});
         $("#daOk", m.el).hidden = true; done = true;
         resolve({ code: me ? "" : code, pin }); // 3.99.515: the next step opens at once (no waiting)
         setTimeout(() => m.close(), 1500);
