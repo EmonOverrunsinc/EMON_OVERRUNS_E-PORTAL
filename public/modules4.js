@@ -366,7 +366,7 @@
       toast("Released Notice undone. The e-bill is at SHIP again."); reload();
     };
     if ($("#sbFinalDl")) $("#sbFinalDl").onclick = () => printEbill(b.id);
-    if ($("#sbNoticePrint")) $("#sbNoticePrint").onclick = () => E.openPreview(`Released Notice ${orders[0]?.order_no || b.bill_no}`, [noticePage(b, orders[0])]);
+    if ($("#sbNoticePrint")) $("#sbNoticePrint").onclick = () => E.openPreview(`Released Notice ${orders[0]?.order_no || b.bill_no}`, [noticePage(b, orders[0])], { locked: !!orders[0] && orders[0].id !== "bill" && orders[0].status !== "pending" });
     if ($("#sbSold")) $("#sbSold").onclick = () => statusDialog(b, "sold", reload);
     if ($("#sbPaid")) $("#sbPaid").onclick = () => statusDialog(b, "paid", reload);
     if ($("#sbSales")) $("#sbSales").onclick = () => salesDialog(b, reload);

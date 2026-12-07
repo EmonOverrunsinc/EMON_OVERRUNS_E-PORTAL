@@ -82,7 +82,7 @@
   const pairPaper = (c, v) => {
     const amt = Number(c.amount || 0), money = `PHP ${E.peso(amt)}`, inWords = E.words ? String(E.words(amt) || "").toUpperCase() : "";
     const row = (k, val) => `<tr><th>${k}</th><td>${esc(val || "—")}</td></tr>`;
-    const box = (title, code, rows, signA, signB, nameA = "", stampB = "") => `<div class="ovp-box"><div class="ovp-h"><b>${title}</b><span class="mono">${esc(code)}</span></div>
+    const box = (title, code, rows, signA, signB, nameA = "", stampB = "") => `<div class="ovp-box"><div class="ovp-h"${/^CASH VOUCHER/.test(title) ? " data-lock-slot" : ""}><b>${title}</b><span class="mono">${esc(code)}</span></div>
       <table class="ovp-t"><tbody>${rows}</tbody></table>
       <div class="ovp-amt"><small>AMOUNT</small><b>${money}</b>${inWords ? `<i>${esc(inWords)}</i>` : ""}</div>
       <div class="ovp-sign"><div><div class="ovp-who">${nameA ? `<b>${esc(String(nameA).toUpperCase())}</b>` : ""}</div><div class="sl"></div><small>${signA}</small></div><div><div class="ovp-who">${stampB}</div><div class="sl"></div><small>${signB}</small></div></div></div>`;
@@ -149,7 +149,7 @@
     const openRow = (r) => { // 3.99.461: a tap opens the voucher
       if (r.kind === "col") { location.hash = `collection/${r.id}`; return; }
       if (r.kind === "sal") { if (r.r.employee_id) location.hash = `employee/${r.r.employee_id}`; return; }
-      const c = cash.find((x) => x.id === r.id); E.openPreview(`${c.collection_id ? "OFFICE VOUCHERS" : "PETTY CASH VOUCHER"} ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter" });
+      const c = cash.find((x) => x.id === r.id); E.openPreview(`${c.collection_id ? "OFFICE VOUCHERS" : "PETTY CASH VOUCHER"} ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter", locked: true });
     };
     const paint = (k) => {
       const list = rows.filter((r) => !k || r.kind === k);
@@ -477,7 +477,7 @@
   // not written), the result (3.33: PASS in green, FAIL in red) and who checked it.
   // 3.99.108: the sticker in the security layout: microtext lines "EMON OVERRUNS · QC TEST RESULT · QC no" (whole words)
   const qcMicro = (t) => `<div class="qc-micro">${Array.from({ length: 5 }, () => [C.company.name, "QC TEST RESULT", t.qc_no]).flat().map((w) => `<span>${esc(w)}</span>`).join("")}</div>`;
-  const qcCard = (t, res, code = null) => `<div class="qc-card${code != null ? " qc-sec" : ""}">${code != null ? qcMicro(t) : ""}<div class="qc-card-h">${E.logoHtml("qc-card-logo")}<b>QC TEST RESULT</b></div>
+  const qcCard = (t, res, code = null) => `<div class="qc-card${code != null ? " qc-sec" : ""}">${code != null ? qcMicro(t) : ""}<div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QC TEST RESULT</b></div>
     <div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
     <div class="qc-card-row"><span>Checked Date</span><b>${res ? esc(mdy(res.when)) : ""}</b></div>
     <div class="qc-card-row"><span>Qty Found</span><b>${res && t.qty != null ? esc(E.qtyText(t.qty)) : ""}</b></div>
@@ -487,7 +487,7 @@
   // The 2 stickers on plain paper: nothing else on the page (no heading, no footer, no date).
   // 3.99.106: each sticker carries the security seal of the QC test (its unique seal no)
   const stickerPage = (t, res, code = "") => `<div class="qc-cards qc-sticker">${qcCard(t, res, code)}${qcCard(t, res, code)}</div>`;
-  const openStickers = async (t, r) => { const code = await E.sealCode("qc", t.qc_no); E.openPreview(`QC Stickers ${t.qc_no}`, [stickerPage(t, resultOf(t, r), code)], { bare: true, trx: t.id }); };
+  const openStickers = async (t, r) => { const code = await E.sealCode("qc", t.qc_no); E.openPreview(`QC Stickers ${t.qc_no}`, [stickerPage(t, resultOf(t, r), code)], { bare: true, trx: t.id, locked: t.status === "done" }); };
 
   // The plain QC TEST form (Download Forms): no barcode and no number, filled in by hand; the result sticker goes in its box.
   function qcPaper() {
