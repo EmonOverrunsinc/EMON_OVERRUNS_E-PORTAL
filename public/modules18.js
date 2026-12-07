@@ -115,7 +115,7 @@
 
   // 3.99.529: EMPLOYEES HAS ITS OWN MENU (no longer inside Manila Office): Employees (the dashboard and every employee),
   // Payroll, Job Applications, Positions and ID Cards (every EOID card and the card applications waiting for the Director)
-  const EMP_TABS = [["employees", "users", "Employees"], ["payroll", "wallet", "Payroll"], // 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
+  const EMP_TABS = [["employees", "users", "Employees"], ["payroll", "wallet", "Payroll"], ["cardapps", "doc", "Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
     ["idcards", "idcard", "ID Cards", () => isAdmin()]];
   const empTabs = (on) => `<nav class="subnav reg-nav emp-nav" aria-label="Employee sections">${EMP_TABS.filter((x) => !x[3] || x[3]())
     .map(([k, icon, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${ic(icon)} ${l}</a>`).join("")}</nav>`;
@@ -173,11 +173,11 @@
       S.hideMoney ? "" : kpi("Monthly Payroll", "wallet", `PHP ${peso(active.reduce((s, r) => s + num(r.monthly_salary), 0))}`, "salaries of the active", "#payroll"),
       S.hideMoney ? "" : kpi("Unpaid Salary", "receipt", `PHP ${peso(unpaid)}`, unpaid > 0 ? "issued, not paid yet" : "all paid", "#payroll", unpaid > 0 ? "warn" : "ok"),
       isAdmin() ? kpi("EOID Cards", "idcard", cardOf.size, due.length ? `${due.length} to renew (30 days)` : "all valid", "#idcards", due.length ? "warn" : "") : "",
-      isAdmin() ? kpi("Card Applications", "doc", pend.length, pend.length ? "waiting for you" : "nothing waiting", "#idcards", pend.length ? "warn" : "") : ""].join("");
+      isAdmin() ? kpi("Card Applications", "doc", pend.length, pend.length ? "waiting for you" : "nothing waiting", "#cardapps", pend.length ? "warn" : "") : ""].join("");
     // NEEDS YOUR ACTION (the Director): approvals, card applications, cards to renew
     const todo = [...waiting.map((r) => [`#employee/${r.id}`, "user", `${fullName(r)} · waiting for approval`, "APPROVE"]),
       ...apps.map((a) => { const r = all.find((x) => x.id === a.employee_id), ok = a.status === "approved";
-        return [ok ? `#employee/${a.employee_id}` : "#idcards", "idcard", `${r ? fullName(r) : "Employee"} · ${String(a.kind || "reissue").toUpperCase()} ${a.ref_no || ""}${ok ? " · APPROVED · make the new card" : a.reason && a.kind !== "renewal" ? " · " + a.reason : ""}`, ok ? "MAKE CARD" : "REVIEW"]; }),
+        return [ok ? `#employee/${a.employee_id}` : "#cardapps", "idcard", `${r ? fullName(r) : "Employee"} · ${String(a.kind || "reissue").toUpperCase()} ${a.ref_no || ""}${ok ? " · APPROVED · make the new card" : a.reason && a.kind !== "renewal" ? " · " + a.reason : ""}`, ok ? "MAKE CARD" : "REVIEW"]; }),
       ...due.filter((r) => !r.app).map((r) => { const n = daysTo(r.card.valid_until); return [`#employee/${r.id}`, "clock", `${fullName(r)} · EOID ${n < 0 ? "expired" : `ends in ${n} day${n === 1 ? "" : "s"}`} (${mdy(r.card.valid_until)})`, "RENEW"]; })];
     if ($("#emdAttn") && todo.length) {
       $("#emdAttn").hidden = false;
@@ -240,19 +240,7 @@
     const emOf = new Map(emps.map((r) => [r.id, r]));
     const draw = () => {
       const pend = apps.filter((a) => a.status === "pending"), appr = apps.filter((a) => a.status === "approved");
-      $("#icApps").innerHTML = `<h3 class="sec-h">${ic("doc")} Card Applications ${pend.length ? `<span class="emd-n">${pend.length}</span>` : ""}</h3>
-        ${!pend.length && !appr.length ? `<div class="empty small">No card application is waiting.</div>` : `<div class="ica-list">${[...pend, ...appr].map((a) => { const em = emOf.get(a.employee_id) || {};
-          return `<article class="ica ${a.status}" data-id="${a.id}"><div class="ica-h"><span class="ica-k ${a.kind === "renewal" ? "rn" : "ri"}">${esc(String(a.kind || "reissue").toUpperCase())}</span>
-              <div><b>${esc(fullName(em))}</b><small>${esc(a.ref_no || "")} · ${esc(em.employee_no || "")} · filed ${esc(mdy(String(a.filed_at).slice(0, 10)))}${a.filed_by_name ? ` by ${esc(a.filed_by_name)}` : ""}</small></div>
-              <span class="pill ${a.status === "pending" ? "pending" : "approved"}">${a.status === "pending" ? "WAITING FOR YOU" : "APPROVED · MAKE THE NEW CARD"}</span></div>
-            <div class="ica-b"><span>${a.kind === "renewal" ? "RENEWAL OF THE EOID CARD" : `REASON <b>${esc(a.reason || "")}</b>`}${a.details ? ` · ${esc(a.details)}` : ""}</span>${E.cardChanges ? E.cardChanges(a, em) : ""}</div>
-            <div class="btnrow"><button type="button" class="btn small" data-print>${ic("print")} Application Form</button><a class="btn small" href="#employee/${a.employee_id}">${ic("user")} Open Employee</a>
-              ${a.status === "pending" ? `<button type="button" class="btn small ok" data-ok>${ic("check")} Approve</button><button type="button" class="btn small danger" data-no>${ic("x")} Reject</button>` : ""}</div></article>`; }).join("")}</div>`}`;
-      $$("#icApps .ica").forEach((el) => { const a = apps.find((x) => x.id === el.dataset.id);
-        $("[data-print]", el).onclick = () => E.printReissueApp?.(a);
-        const go = (act) => E.cardDecide?.(a, act, emOf.get(a.employee_id), () => V.idcards());
-        if ($("[data-ok]", el)) $("[data-ok]", el).onclick = () => go("approve");
-        if ($("[data-no]", el)) $("[data-no]", el).onclick = () => go("reject"); });
+      $("#icApps").innerHTML = pend.length || appr.length ? `<a class="ic-wait" href="#cardapps">${ic("doc")}<span><b>${pend.length ? `${pend.length} card application${pend.length > 1 ? "s" : ""} waiting for you` : ""}${pend.length && appr.length ? " · " : ""}${appr.length ? `${appr.length} approved · make the new card` : ""}</b><small>Open Applications</small></span>${ic("next")}</a>` : "";
       const latest = new Map(); cards.forEach((c) => { if (!latest.has(c.employee_id)) latest.set(c.employee_id, c); });
       let rows = [...latest.values()].map((c) => ({ ...c, em: emOf.get(c.employee_id) || {}, left: daysTo(c.valid_until) }));
       rows = rows.filter((c) => (f === "all" ? true : f === "due" ? c.status === "active" && c.left >= 0 && c.left <= 30 : f === "expired" ? c.left < 0 && c.status === "active" : c.status === "blocked"));
@@ -268,6 +256,61 @@
     draw();
   };
 
+
+  // 3.99.543: APPLICATIONS (the Director): every EOID card application: NEW (the first card), RENEWAL, REISSUE. The waiting
+  // ones on top (Approve / Reject), then all of them with a search and a filter
+  const eoidAppRows = (reqs, cards) => {
+    const cardOf = new Map(cards.map((c) => [c.id, c])), fromReq = new Set(reqs.map((r) => r.new_card_id).filter(Boolean));
+    const fee = (c) => (!c ? "" : c.fee_cv_id || c.fee_deducted_at ? "PAID" : "NOT PAID");
+    const state = (c) => (!c ? "" : c.status === "active" ? "ACTIVE" : c.status === "blocked" ? "ON HOLD" : String(c.stage || c.status || "").replace(/_/g, " ").toUpperCase());
+    const first = new Map(); [...cards].sort((a, b) => String(a.issued_at || "").localeCompare(String(b.issued_at || ""))).forEach((c) => { if (!first.has(c.employee_id)) first.set(c.employee_id, c); });
+    return [...reqs.map((r) => { const c = cardOf.get(r.new_card_id);
+        return { kind: r.kind === "renewal" ? "RENEWAL" : "REISSUE", date: r.filed_at, ref: r.ref_no || "", emp: r.employee_id, card: c?.card_no || "", fee: fee(c),
+          st: r.status === "pending" ? "WAITING FOR YOU" : r.status === "approved" ? (c ? state(c) : "APPROVED") : String(r.status || "").toUpperCase(), req: r }; }),
+      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: c.application_no || "", emp: c.employee_id, card: c.card_no, fee: fee(c), st: state(c) }))]
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  };
+  V.cardapps = async () => {
+    if (!isAdmin()) { location.hash = "employees"; return; }
+    let f = "all";
+    E.shell("cardapps", "EOID Card Applications", `${empTabs("cardapps")}<section id="caWait">${busy()}</section>
+      <section class="emd-bar ca-bar"><div class="seg" id="caF" role="group" aria-label="Show">${[["all", "All"], ["NEW", "New"], ["RENEWAL", "Renewal"], ["REISSUE", "Reissue"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
+        <input type="search" id="caQ" placeholder="Search name, ref no, card no" aria-label="Search applications"></section><div id="caRes">${busy()}</div>`);
+    const here = E.stillHere();
+    const [reqs, cards, emps] = await Promise.all([safe(sb.from("card_reissue_requests").select("*").order("filed_at", { ascending: false }).limit(1000)),
+      safe(sb.from("employee_cards").select("*").order("issued_at", { ascending: false })), safe(sb.from("employees").select("*"))]);
+    if (!here()) return;
+    const emOf = new Map(emps.map((r) => [r.id, r]));
+    // the waiting ones: approve / reject; approved: make the new card
+    const pend = reqs.filter((a) => a.status === "pending"), appr = reqs.filter((a) => a.status === "approved" && !a.new_card_id);
+    $("#caWait").innerHTML = `<h3 class="sec-h">${ic("clock")} Waiting ${pend.length ? `<span class="emd-n">${pend.length}</span>` : ""}</h3>
+      ${!pend.length && !appr.length ? `<div class="empty small">No card application is waiting.</div>` : `<div class="ica-list">${[...pend, ...appr].map((a) => { const em = emOf.get(a.employee_id) || {};
+        return `<article class="ica ${a.status}" data-id="${a.id}"><div class="ica-h"><span class="ica-k ${a.kind === "renewal" ? "rn" : "ri"}">${esc(String(a.kind || "reissue").toUpperCase())}</span>
+            <div><b>${esc(fullName(em))}</b><small>${esc(a.ref_no || "")} · ${esc(em.employee_no || "")} · filed ${esc(mdy(String(a.filed_at).slice(0, 10)))}${a.filed_by_name ? ` by ${esc(a.filed_by_name)}` : ""}</small></div>
+            <span class="pill ${a.status === "pending" ? "pending" : "approved"}">${a.status === "pending" ? "WAITING FOR YOU" : "APPROVED · MAKE THE NEW CARD"}</span></div>
+          <div class="ica-b"><span>${a.kind === "renewal" ? "RENEWAL OF THE EOID CARD" : `REASON <b>${esc(a.reason || "")}</b>`}${a.details ? ` · ${esc(a.details)}` : ""}</span>${cardChanges(a, em)}</div>
+          <div class="btnrow"><button type="button" class="btn small" data-print>${ic("print")} Application Form</button><a class="btn small" href="#employee/${a.employee_id}">${ic("user")} Open Employee</a>
+            ${a.status === "pending" ? `<button type="button" class="btn small ok" data-ok>${ic("check")} Approve</button><button type="button" class="btn small danger" data-no>${ic("x")} Reject</button>` : ""}</div></article>`; }).join("")}</div>`}`;
+    $$("#caWait .ica").forEach((el) => { const a = reqs.find((x) => x.id === el.dataset.id);
+      $("[data-print]", el).onclick = () => E.printReissueApp?.(a);
+      const go = (act) => cardDecide(a, act, emOf.get(a.employee_id), () => V.cardapps());
+      if ($("[data-ok]", el)) $("[data-ok]", el).onclick = () => go("approve");
+      if ($("[data-no]", el)) $("[data-no]", el).onclick = () => go("reject"); });
+    // every application
+    const all = eoidAppRows(reqs, cards);
+    const draw = () => {
+      const q = $("#caQ").value.trim().toUpperCase();
+      const rows = all.filter((r) => (f === "all" || r.kind === f) && (!q || [fullName(emOf.get(r.emp) || {}), r.ref, r.card, (emOf.get(r.emp) || {}).employee_no].join(" ").toUpperCase().includes(q)));
+      $("#caRes").innerHTML = E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
+        { label: "Employee", get: (r) => fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
+        { label: "Fee", get: (r) => r.fee }, { label: "Status", get: (r) => r.st }], rows, onRow: true, limit: 50, empty: "No EOID card application matches." });
+      E.bindGrid($("#caRes"), rows, (r) => (r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
+      E.setRecords(`Applications: ${rows.length}`);
+    };
+    $("#caQ").oninput = draw;
+    $$("#caF button").forEach((b) => (b.onclick = () => { f = b.dataset.f; $$("#caF button").forEach((x) => x.classList.toggle("on", x === b)); draw(); }));
+    draw();
+  };
 
   // ======================================================================
   // 3.99.529: THE EOID CARD APPLICATION (SQL 212), laid out like the job application: 1 Verify · 2 Details · 3 Reason ·
@@ -480,5 +523,5 @@
     if (eoid && name) verify(); else setTimeout(() => $("#caEoid", el)?.focus(), 60);
   }
 
-  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide });
+  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide, eoidAppRows });
 })();
