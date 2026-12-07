@@ -161,8 +161,10 @@
   function oldSticker(d) {
     const em = d.em, ref = d.card.card_no; // 3.99.565: the holder's EOID (not the UID); the gold strip: only the digital signature no (EOES) of who approved
     const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "";
+    // 3.99.566: the gold strip: the DATE THE STICKER WAS ISSUED (left; the card's issue date before SQL 219) and the digital signature no (right)
+    const at = d.stickerAt || d.card.issued_at, issued = at ? `ISSUED ${mdy(at).toUpperCase().replace(/^([A-Z]{3})[A-Z]*/, "$1")}` : "";
     return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
-      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, copy: false, micro: d.esign ? [d.esign] : [], lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
+      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, copy: false, micro: [issued, d.esign || ""].filter(Boolean), lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
@@ -232,7 +234,7 @@
     desk.className = "pv-desk";
     desk.style.cssText = "position:fixed;top:0;left:-320mm;width:210mm;pointer-events:none";
     desk.setAttribute("aria-hidden", "true");
-    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr })}</div>`; // 3.99.511: no TRX ID on the ID card
+    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr })}</div>`; // 3.99.511: no TRX ID on the ID card
     document.body.appendChild(desk);
     try {
       await E.documentCards(desk, card.issued_at);
@@ -265,7 +267,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T13:13:00Z"); // 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T13:14:00Z"); // 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
@@ -621,7 +623,7 @@
       const title = `${fullName(em).toUpperCase()} ${card.card_no}`; // 3.99.275: the file is named NAME EOID
       if (["generated", "waiting_print"].includes(at)) {
         const [seal] = await Promise.all([E.sealCode ? E.sealCode("idcard", card.card_no) : "", E.eoidsReady?.()]); // 3.99.123: the card's unique seal no
-        E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
+        E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
         if (oldLayout(await cardFileInfo(card.card_no))) { // 3.99.550: the new layout, the same card data

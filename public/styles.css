@@ -7649,3 +7649,8 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-bsec.fit .idc-miniseal .eos { border: 0 !important; box-sizing: border-box; }
 .idc-bsec.fit .idc-miniseal .eos::after { content: ""; position: absolute; inset: 0; border: .4mm solid #1d4fb0; z-index: 3; pointer-events: none; }
 .idc-back .idc-bsec.fit { top: 66.95mm; } /* its bottom edge goes just under the foot band */
+/* 3.99.566: the card sticker's gold strip: the date of issue on the left, the digital signature no on the right */
+.idc-bsec.fit .eos .eos-micro.b { justify-content: space-between; }
+.idc-bsec.fit .eos .eos-micro.b > span:only-child { margin-left: auto; }
+.idc-bsec.fit .eos .eos-micro.b { padding-bottom: .5mm; } /* the words in the middle of the gold that shows above the foot band */
+.idc-bsec.fit .eos .eos-micro.b span { line-height: 1 !important; }
