@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.564"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.565"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.564"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.565"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -809,7 +809,7 @@
     }
     return eosPats.get(key);
   };
-  function secSeal(ref, { code = "", cls = "", doc = "", noRef = false, lines = [], paper = true, by = "", trx = "", kind = "", wide = 0, copy = false } = {}) { // 3.99.564: no COPY words on any sticker (copy: true brings them back)
+  function secSeal(ref, { code = "", cls = "", doc = "", noRef = false, lines = [], paper = true, by = "", trx = "", kind = "", wide = 0, copy = false, micro = null } = {}) { // micro: the words of the bottom line, once (3.99.565: the ID card: the digital signature no of who approved) // 3.99.564: no COPY words on any sticker (copy: true brings them back)
     // 3.99.240: every sticker carries its own number (invoice no, card no, serial no, QC no …): big, in the ring and the
     // microtext; by: the EOID of who issued or approved it, written in the microtext and the ring
     const docNo = !!(paper && ref && !noRef);
@@ -818,7 +818,7 @@
     const site = siteName() || "emonoverruns.online", no = code && !docNo ? sealFmt(code) : ref, id = "eosr" + ++sealIds;
     const ser = kind && ref ? sealSerial(kind, ref) : ""; // 3.99.552: the sticker no (the record no: a small line)
     // a microtext line of whole words: the words that do not fit go to a hidden 2nd line (never cut in the middle)
-    const line = (k, n = 6) => `<div class="eos-micro ${k}">${Array.from({ length: n }, () => (k === "l" || k === "r" ? [C.company.name] : [C.company.name, no, ...(by ? [by] : [])])).flat().map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; // 3.99.108: the short side edges carry only the name (never cut)
+    const line = (k, n = 6) => `<div class="eos-micro ${k}">${(k === "b" && micro ? [micro] : Array.from({ length: n }, () => (k === "l" || k === "r" ? [C.company.name] : [C.company.name, no, ...(by ? [by] : [])]))).flat().map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; // 3.99.108: the short side edges carry only the name (never cut)
     const ring = esc(by ? `${C.company.name} · ${no} · ${by} · ` : `${C.company.name} · ${no} · ${C.company.name} · `); // 3.99.105: EMON OVERRUNS and the seal no (the address stays the small line)
     return `<div class="eos ${cls}" role="img" aria-label="Security sticker ${esc(ser || no)}"${kind && ref ? ` data-sk="${esc(kind)}" data-sr="${esc(ref)}"${ser ? ` data-ss="${esc(ser)}"` : ""}` : ""}>
       ${eosPat(wide || 620, (wide || 620) - 65, copy)}<div class="eos-head"><b>${esc(C.company.name)}</b></div>${line("b", 8)}
@@ -2962,16 +2962,6 @@
   // Keep the straight security lines as PDF text so magnifying an issued card preserves each letter.
   function drawCardMicrotext(pdf, page, mmPerPixel, left, top, sheetHeight) {
     const bounds = page.getBoundingClientRect();
-    function line(value, x, y, width, size, angle, color) {
-      const baseline = (y - bounds.top) * mmPerPixel + top;
-      if (baseline < 0 || baseline >= sheetHeight || !value || !width) return;
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(size * mmPerPixel * 72 / 25.4);
-      pdf.setTextColor(color);
-      pdf.text(value, left + (x - bounds.left) * mmPerPixel, baseline, {
-        angle, horizontalScale: width * mmPerPixel / pdf.getTextWidth(value)
-      });
-    }
     for (const frame of page.querySelectorAll(".idc-pframe")) {
       const outer = frame.getBoundingClientRect();
       const photo = frame.closest(".idc-face").querySelector(".idc-photo").getBoundingClientRect();
@@ -3000,20 +2990,13 @@
       if (by < 0 || by >= sheetHeight) continue;
       pdf.text(value, bx, by, { angle: -ang });
     }
-    for (const text of page.querySelectorAll(".idc-foot .idc-micro")) { // 3.99.563: its own words (the name and the address)
-      const rect = text.getBoundingClientRect();
-      const fontSize = parseFloat(getComputedStyle(text).fontSize);
-      const rg = document.createRange(); rg.selectNodeContents(text); // the words' own width (squeezed into the foot if longer)
-      line(text.textContent.replace(/\s+/g, " ").trim(), rect.left, rect.top + rect.height / 2 + fontSize * .35,
-        Math.min(rect.width, rg.getBoundingClientRect().width - parseFloat(getComputedStyle(text).letterSpacing || 0)), fontSize, 0, "#aacbff");
-    }
   }
   // 3.99.562: the card's words go into the PDF as REAL TEXT, each line at the place, size, colour and spacing the page gave
   // it (the page picture leaves those words out). On an iPad the picture's letters came out with uneven gaps ("Pro perty",
   // "EM ON"); real text keeps every letter evenly spaced on every phone and computer, and sharp when the card is magnified.
   // Left to the picture: turned or upright words (the ghost photo's EOID, the sticker's side edges),
-  // the SVG words (seal ring, COPY wave) and what drawCardMicrotext draws (photo frame, foot microtext).
-  const CARD_TEXT_SKIP = "svg, .idc-pframe, .idc-foot .idc-micro, .idc-ghost";
+  // the SVG words (seal ring, COPY wave) and what drawCardMicrotext draws (the photo frame).
+  const CARD_TEXT_SKIP = "svg, .idc-pframe, .idc-ghost"; // 3.99.565: the foot address is real text too
   function cardTextRuns(card) {
     const runs = [], walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     for (let n, i = 0; (n = walk.nextNode()); i++) {
@@ -3103,8 +3086,10 @@
       if (card) await arimo(document);
       let words = card ? cardTextRuns(card) : []; // 3.99.562: the card's words, written as real text after the picture
       const canvas = await h2c(pg, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false,
-        onclone: card ? async (doc, clone) => {
-          for (const text of clone.querySelectorAll(".idc-pframe, .idc-foot .idc-micro")) text.style.visibility = "hidden";
+        onclone: async (doc, clone) => {
+          for (const el of clone.querySelectorAll(":scope > .pg-edge[data-words]")) if (edgeWords(el)) el.style.backgroundImage = "none"; // 3.99.565: written as real text
+          if (!card) return;
+          for (const text of clone.querySelectorAll(".idc-pframe")) text.style.visibility = "hidden";
           if (words.length && !hideCardText(doc, clone.querySelector(".idc-pair.print"), words)) words = []; // the copy differs: the picture keeps its words
           await arimo(doc);
           const view = doc.defaultView;
@@ -3112,7 +3097,7 @@
             const ls = view.getComputedStyle(el).letterSpacing;
             if (ls === "normal" || ls === "0px") el.style.letterSpacing = "0.01px";
           }
-        } : undefined });
+        } });
       const cw = canvas.width, perSheet = Math.round((cw * h) / w);
       // where each sheet ends: a white line a little above the sheet's end (not through a row of writing)
       const g = canvas.getContext("2d"), cuts = [0];
@@ -3143,6 +3128,7 @@
         pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
         if (card) drawCardText(pdf, pg, words, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
         if (card) drawCardMicrotext(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
+        drawEdgeText(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
         part.width = part.height = 0;
       }
       canvas.width = canvas.height = 0;
@@ -3212,8 +3198,10 @@
   // the customer's public ID · VERIFY AT the website. Tiny (about 1.1 mm), readable with a magnifier, very little ink.
   // 3.99.564: each edge line is drawn for its OWN length (fitEdges, once the pages are made): whole words from the top to the
   // bottom, evenly spaced (no gap in the middle, no word cut at the end); the tile below is only the first look
-  const edgeSvg = (words, fill, op, up, H) => {
-    const fs = 7, gap = 8, len = (w) => w.length * fs * 0.62, list = []; // 3.99.564: 1.8 mm letters, readable on the printed paper
+  // 3.99.565: the places of the words along the line (the screen picture and the PDF's real text use the same ones)
+  const EDGE_FS = 7; // 1.8 mm letters (a drawing unit is 0.26 mm)
+  const edgeLayout = (words, H) => {
+    const fs = EDGE_FS, gap = 8, len = (w) => w.length * fs * 0.62, list = [];
     let used = 0;
     for (let i = 0; ; i++) {
       const w = words[i % words.length], tl = len(w);
@@ -3225,16 +3213,42 @@
       used += (list.length ? gap : 0) + tl; list.push(w);
     }
     const g = list.length > 1 ? gap + (H - 8 - used) / (list.length - 1) : gap; // the space left shared by every gap
-    let x = 4, out = "";
+    const out = [];
+    let x = 4;
     list.forEach((w, i) => {
       const tl = len(w);
-      out += `<text x="${x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" fill="${fill}" fill-opacity="${op}">${esc(w)}</text>`;
+      out.push({ t: w, x, tl });
       x += tl + g;
-      if (i < list.length - 1) out += `<text x="${(x - g / 2 - 1).toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${fs}" fill="${fill}" fill-opacity="${op}">·</text>`;
+      if (i < list.length - 1) out.push({ t: "·", x: x - g / 2 - 1, tl: 0 });
     });
+    return out;
+  };
+  const edgeSvg = (words, fill, op, up, H) => {
+    const out = edgeLayout(words, H).map((o) => `<text x="${o.x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${EDGE_FS}"${o.tl ? ` textLength="${o.tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ""} fill="${fill}" fill-opacity="${op}">${esc(o.t)}</text>`).join("");
     const t = up ? `<g transform="translate(7 ${H.toFixed(1)}) rotate(-90)">${out}</g>` : `<g transform="translate(3 0) rotate(90)">${out}</g>`;
     return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="${H.toFixed(1)}" viewBox="0 0 10 ${H.toFixed(1)}" preserveAspectRatio="none">${t}</svg>`)}')`;
   };
+  // 3.99.565: in the PDF the edge words are REAL TEXT (sharp on the printed paper, not a soft picture), at the same places
+  const edgeWords = (el) => { try { const w = JSON.parse(el.dataset.words || "[]"); return Array.isArray(w) && w.length ? w : null; } catch { return null; } };
+  function drawEdgeText(pdf, page, mmPerPixel, left, top, sheetHeight) {
+    const bounds = page.getBoundingClientRect();
+    for (const el of page.querySelectorAll(":scope > .pg-edge[data-words]")) {
+      const words = edgeWords(el), r = el.getBoundingClientRect(), H = (el.offsetHeight * 25.4) / 96 / 0.26;
+      if (!words || !(H > 20) || !r.width) continue;
+      const [fill, , up] = EDGE_LOOK[el.classList.contains("l") ? "l" : "r"];
+      const ux = (r.width / 10) * mmPerPixel, uy = (r.height / H) * mmPerPixel;
+      const x0 = left + (r.left - bounds.left) * mmPerPixel, y0 = top + (r.top - bounds.top) * mmPerPixel;
+      pdf.setFont("helvetica", "bold"); pdf.setFontSize((EDGE_FS * ux * 72) / 25.4); pdf.setTextColor(fill);
+      for (const o of edgeLayout(words, H)) {
+        // the left line reads from the bottom up, the right line from the top down (as on the screen)
+        const bx = x0 + (up ? 7 : 3) * ux, by = y0 + (up ? H - o.x : o.x) * uy, end = by + (up ? -1 : 1) * (o.tl || 2) * uy;
+        if (Math.min(by, end) < 0 || Math.max(by, end) > sheetHeight) continue; // on this sheet only
+        const opt = { angle: up ? 90 : -90 };
+        if (o.tl) opt.horizontalScale = (o.tl * uy) / pdf.getTextWidth(o.t);
+        pdf.text(o.t, bx, by, opt);
+      }
+    }
+  }
   const EDGE_LOOK = { l: ["#1d4fb0", "1", true], r: ["#8a6412", "1", false] }; // full colour (a deeper gold): clear on paper
   const secEdge = (id, ident = "") => {
     const site = (siteName() || "emonoverruns.online").toUpperCase();

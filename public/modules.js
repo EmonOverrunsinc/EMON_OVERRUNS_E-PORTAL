@@ -2542,7 +2542,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const exTable = ex.filter((k) => !["COMPANY", "SUPPLIER"].includes(k)); // company is in the summary
     const title = kind === "serial" ? key : kind === "match" ? `Boxes ${key}` : `Batch ${key}`; // 3.99.102: the PDF of a box is named by its serial no
     // the details of the search (screen and print): only those the sheet has
-    const facts = [[kind === "batch" ? "Batch No" : "Serial No", key, "hl"], ["Product", words((r) => r.product)], ["Brand", words((r) => (r.brand && r.brand !== "-" ? r.brand : ""))], ["Style No", words((r) => (r.style && r.style !== "-" ? r.style : ""))], ["CTN No", words((r) => r.ctn)], ["Company", company],
+    // 3.99.565: the count of the styles (not "1, 2, 3 +15") and of the sold boxes (in place of "CTN No 1, 2, 3 +55")
+    const nStyle = new Set(rows.map((r) => (r.style && r.style !== "-" ? String(r.style).trim() : "")).filter(Boolean)).size;
+    const facts = [[kind === "batch" ? "Batch No" : "Serial No", key, "hl"], ["Product", words((r) => r.product)], ["Brand", words((r) => (r.brand && r.brand !== "-" ? r.brand : ""))], ["Total Style", nStyle ? qtyText(nStyle) : ""], ["Total Sold Box", qtyText(soldRows.length)], ["Company", company],
       ["Shipping Date", span((r) => r.ship_date)], ["Released Date", span((r) => r.release_date)], ["Arrival Date", span((r) => r.arrival_date)], ["Date Sold", span((r) => (r.st === "sold" ? r.soldOn : ""))]]
       .filter(([, v], i) => i === 0 || v);
     const counts = [["Boxes", qtyText(rows.length)], ["Pcs", qtyText(pcs)], ["Sold Boxes", qtyText(soldRows.length), "ok"],
