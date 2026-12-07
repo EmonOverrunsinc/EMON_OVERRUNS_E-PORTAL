@@ -137,41 +137,33 @@
       <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
-  // 3.99.552: THE ID SECURITY PANEL on the back (made for the ID card, in place of the small document seal): a holographic
-  // strip with fine wave lines, the round company seal (the card no and who issued it in its ring, a rosette, the logo), the
-  // card no, the holder's full name, employee no and position, the ghost photo, and a microtext line with the TRX ID.
-  // The same data as before: nothing new is asked, nothing is left out.
-  const secWaves = () => { // fine guilloche waves across the strip
-    let p = "";
-    for (let i = 0; i < 9; i++) {
-      let dd = "";
-      for (let x = 0; x <= 480; x += 8) dd += `${x ? "L" : "M"}${x},${(68 + Math.sin(x / 38 + i * .7) * (26 + i * 3) + Math.sin(x / 11 + i) * 3).toFixed(1)}`;
-      p += `<path d="${dd}"/>`;
+  // 3.99.558: the card back's top right (beside the emergency name and contact no): a fine wave ribbon in blue and gold with
+  // a light COPY · COPY in it, like the stickers; it fades in from the left and stays behind the writing
+  const copyWave = (k) => {
+    let w = "";
+    for (let i = 0; i < 14; i++) {
+      let d = "";
+      for (let x = 0; x <= 260; x += 4) d += `${x ? "L" : "M"}${x},${(70 + Math.sin(x / 30 + i * .22) * (22 + i * 1.6) + Math.sin(x / 9 + i * .5) * 1.5).toFixed(1)}`;
+      w += `<path d="${d}" stroke="${i % 4 === 3 ? "#b8901e" : "#1d4fb0"}"/>`;
     }
-    return `<svg class="idc-sec-bg" viewBox="0 0 480 136" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#1d4fb0" stroke-width=".7" opacity=".22">${p}</g>
-      <g fill="none" stroke="#b8901e" stroke-width=".5" opacity=".3"><path d="M0,${136 - 30}${Array.from({ length: 31 }, (_, i) => `L${i * 16},${(106 + Math.cos(i * .9) * 8).toFixed(1)}`).join("")}"/></g></svg>`;
+    const id = "idcw" + k;
+    return `<svg class="idc-cwave" viewBox="0 0 260 140" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+      <mask id="${id}"><rect width="260" height="140" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id})"><g fill="none" stroke-width=".55" opacity=".42">${w}</g>
+      <g fill="#1d4fb0" opacity=".14" font-family="Arial Black, Arial, sans-serif" font-size="30" font-weight="900"><text x="95" y="60" text-anchor="middle">COPY</text><text x="200" y="106" text-anchor="middle">COPY</text></g></g></svg>`;
   };
-  function secPanel(d, k) {
-    const em = d.em, ref = em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no, site = String(C.company.website || "emonoverruns.online").replace(/^https?:\/\//, "").replace(/\/$/, "").toLowerCase();
-    const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "", co = C.company.name, id = "idsr" + k;
-    const ring = esc(`${co} · ${ref} · ${by ? by + " · " : ""}${co} · `);
-    const petals = Array.from({ length: 12 }, (_, i) => `<ellipse cx="50" cy="50" rx="27" ry="10" transform="rotate(${i * 15} 50 50)"/>`).join("");
-    const micro = esc(`${co} · ${ref} · TRX ID ${String(d.card.id || "").toUpperCase()} · ${site}/verify · `.repeat(3));
-    return `<div class="idc-sec" role="img" aria-label="Security seal ${esc(ref)}">${secWaves()}<i class="idc-sec-shine"></i>
-      <div class="idc-sec-seal"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="${id}" d="M50,50 m-41,0 a41,41 0 1,1 82,0 a41,41 0 1,1 -82,0"/></defs>
-        <circle cx="50" cy="50" r="49" fill="#fff" stroke="#b8901e" stroke-width="2"/><circle cx="50" cy="50" r="34" fill="none" stroke="#b8901e" stroke-width=".8"/>
-        <g fill="none" stroke="#1d4fb0" stroke-width=".45" opacity=".55">${petals}</g>
-        <text font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="255" lengthAdjust="spacing">${ring}</textPath></text></svg>
-        <div class="idc-sec-logo">${E.logoHtml ? E.logoHtml("idc-sec-img") : ""}</div></div>
-      <div class="idc-sec-mid"><b class="mono">${esc(ref)}</b><span>${esc(fullName(em).toUpperCase())}</span><em>${esc((em.position || "EMPLOYEE").toUpperCase())}</em></div>
-      ${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
-      <div class="idc-sec-micro"><span>${micro}</span></div></div>`;
+  // 3.99.558: the card back carries the SAME security sticker as the papers again (the old template), made to fill its area:
+  // the sticker (the card's own number, the name and the position; no employee no) and the ghost photo with the EOID
+  function oldSticker(d) {
+    const em = d.em, ref = em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no;
+    const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "";
+    return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
+      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
     const k = ++uid, em = d.em, site = String(C.company.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
     const row = (l, v, cls = "") => `<div class="idc-er ${cls}"><small>${l}</small><b>${val(v)}</b></div>`;
-    return `<div class="idc-face idc-back">${bg(k, false)}
+    return `<div class="idc-face idc-back">${bg(k, false)}${copyWave(k)}
       <div class="idc-bhead">${band(k)}<span>IN CASE OF EMERGENCY, PLEASE NOTIFY</span></div><div class="idc-gold b"></div>
       <div class="idc-emg">${row("NAME", em.emergency_name)}${row("CONTACT NO", em.emergency_phone)}${row("ADDRESS", em.emergency_address, "two")}</div>
       <div class="idc-qrrow"><div class="idc-qr">${d.qr ? `<img src="${esc(d.qr)}" alt="QR code">` : `<span>${ic("key")}<br>QR CODE<br>ON THE<br>PRINTED CARD</span>`}</div>
@@ -181,7 +173,7 @@
       <div class="idc-sign"><div class="idc-sigpic">${d.dirSig ? `<img src="${esc(d.dirSig)}" alt="">` : ""}</div><i></i>
         ${E.stampHtml ? E.stampHtml(E.stampOf ? eoidStamp(E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true)) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
-      <div class="idc-bsec">${secPanel(d, k)}</div>
+      <div class="idc-bsec fit">${oldSticker(d)}</div>
       <div class="idc-foot"><span class="idc-micro">${micro(8)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
@@ -266,7 +258,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T06:50:00Z"); // 3.99.552: the ID security panel (3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T09:55:00Z"); // 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
