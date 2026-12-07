@@ -59,7 +59,8 @@
   const MICRO = "EMON OVERRUNS · "; // 3.23: tiny company name in the blue foot (anti-copy microtext)
   const micro = (n) => esc(MICRO.repeat(n));
   // 3.99.563: the blue foot's microtext carries the office address (front and back)
-  const FOOT = "EMON OVERRUNS · IGNACIO STREET ZONE 10 PASAY CITY METRO MANILA 1302 · EMON OVERRUNS";
+  // 3.99.565: the office address in the foot, on ONE line, white and bold, so it reads on the printed card
+  const FOOT = `<span class="idc-addr"><span>IGNACIO STREET ZONE 10 PASAY CITY METRO MANILA 1302</span></span>`;
   const bg = (k, front) => `<svg class="idc-bg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
       ${copyTint(k, "#b9c9e6")}
       ${waves("#8fb0e6", 20, 82, 16, 1.6, 19, 0.3)}${waves("#e3a3c8", 22, 84, 14, 1.2, 13, 2.1, 0.06)}
@@ -138,7 +139,7 @@
         <div><small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b></div></div>
       <div class="idc-bar"><img src="${esc(E.pdf417DataUrl("EMONEMP|" + d.em.employee_no))}" alt="PDF417 barcode"></div>
       <div class="idc-hsig">${d.holderSig ? `<img src="${esc(d.holderSig)}" alt="">` : ""}<i></i><small>HOLDER'S SIGNATURE</small></div>
-      <div class="idc-foot"><span class="idc-micro">${esc(FOOT)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
+      <div class="idc-foot">${FOOT}<b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
   // 3.99.558: the card back's top right (beside the emergency name and contact no): a fine wave ribbon in blue and gold with
@@ -158,10 +159,10 @@
   // 3.99.558: the card back carries the SAME security sticker as the papers again (the old template), at its old small size
   // (3.99.563: back to it, after 3.99.560-562 made it wider): the ghost photo with the EOID beside it; square corners, no COPY
   function oldSticker(d) {
-    const em = d.em, ref = em.uid && E.uidText ? E.uidText(em.uid) : d.card.card_no;
+    const em = d.em, ref = d.card.card_no; // 3.99.565: the holder's EOID (not the UID); the gold strip: only the digital signature no (EOES) of who approved
     const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "";
     return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
-      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, copy: false, lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
+      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, copy: false, micro: d.esign ? [d.esign] : [], lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
@@ -178,7 +179,7 @@
         ${E.stampHtml ? E.stampHtml(E.stampOf ? eoidStamp(E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true)) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
       <div class="idc-bsec fit">${oldSticker(d)}</div>
-      <div class="idc-foot"><span class="idc-micro">${esc(FOOT)}</span><b>${esc(d.serial || d.card.card_no)}</b></div>
+      <div class="idc-foot">${FOOT}<b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
   // The print: front and back side by side, dotted lines to cut. 3.99.522: at the top of the A4 paper, no corner marks
@@ -186,20 +187,22 @@
 
   // Everything the card shows: the photo, the holder's signature, the signature of the Director who issued it, the blood type.
   async function cardData(em, card) {
-    const [photo, prof, app, , dirEmp] = await Promise.all([
+    const [photo, prof, app, , dirEmp, esign] = await Promise.all([
       em.photo_path ? E.signedUrl(em.photo_path, 3600) : "",
       em.profile_id ? sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle() : { data: null },
       em.job_application_id ? sb.from("job_applications").select("blood_group, application_no").eq("id", em.job_application_id).maybeSingle() : { data: null },
       Promise.all([E.loadSignatures(), card.issued_by ? E.loadSigners?.([card.issued_by]) : null]), // 3.99.240: and the issuer's name, position, EOID
       // 3.99.124: the title of the Director who approved (issued) the card, for its back
-      card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null
+      card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null,
+      // 3.99.565: the DIGITAL SIGNATURE (E-Signature no, EOES-…) of who approved the card: the first signature of the card record
+      card.id ? Promise.resolve(sb.from("esign_log").select("serial").eq("table_name", "employee_cards").eq("record_id", String(card.id)).order("at", { ascending: true }).limit(1)).then((r) => r.data?.[0]?.serial || "", () => "") : ""
     ]);
     const sigPath = prof.data?.signature_status === "approved" ? prof.data.signature_path : em.signature_path; // 3.99.505: or the one the Director added (SQL 207)
     // 3.99.508: the ID card shows the signatures EXACTLY as uploaded (the holder's and the Director's), never the red one
     const sig = sigPath ? (await E.uploadedSignature(sigPath)) || (await E.signaturePic(sigPath, `${em.first_name || ""} ${em.last_name || ""}`)) : "";
     const dirRaw = card.issued_by || card.issued_by_name ? await E.directorSignatureRaw(card.issued_by, card.issued_by_name).catch(() => "") : "";
     return { em, card, photo, holderSig: sig, dirSig: dirRaw || E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || "", blood: app.data?.blood_group || em.blood_group || "", appNo: card.application_no || app.data?.application_no || "",
-      dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
+      esign: String(esign || "").toUpperCase(), dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
   }
 
   // ---------- the Director's ID Card tab on the employee profile ----------
@@ -262,7 +265,7 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T12:20:00Z"); // 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-07T13:13:00Z"); // 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
@@ -429,7 +432,7 @@
       r.card_id ? sb.from("employee_cards").select("card_no, issued_at, valid_until, status").eq("id", r.card_id).maybeSingle().then((x) => x.data, () => null) : null]);
     if (!em) return toast("The employee could not be loaded.", true);
     const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", empSignature(em), E.loadSignatures?.().catch(() => {})]);
-    // 3.99.527: the PDF is named by the application no (e.g. 2026EMP12001)
+    // 3.99.527: the PDF is named by the application no (e.g. 2026EOE12001, 3.99.565)
     E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig)], { trx: r.id, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
   }
   const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
