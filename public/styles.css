@@ -7596,3 +7596,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .page .ovp-h:has(.pg-lock) span.mono { margin-left: auto; }
 .page .qc-card-h .pg-lock { width: 5.6mm; height: 5.6mm; }
 .page .qc-card-h .pg-lock i { width: 4.2mm; height: 4.2mm; }
+/* 3.99.556: the order paper's BOXES box: one clean blue box (no black box inside it) */
+.page .ph2 .ph-right:has(.co-bigbox) { border: .35mm solid #1d4fb0; padding: 2mm 4mm; display: grid; place-items: center; }
+.page .ph2 .ph-right .co-bigbox { margin: 0; padding: 0; border: 0; color: #1d4fb0; font: 800 14pt/1.1 Arial, "Helvetica Neue", "Liberation Sans", sans-serif; letter-spacing: .06em; white-space: nowrap; }
