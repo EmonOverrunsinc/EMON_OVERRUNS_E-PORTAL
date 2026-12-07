@@ -397,7 +397,10 @@
   // head and more lines, the last page the total and the bottom part (declaration, signatures). Never cut off.
   // caps: single = lines when everything is on one page, first / next = lines on a page when there are more pages, last = lines
   // on the last page when it also carries the bottom (otherwise the bottom gets a page of its own).
-  function pagedDoc({ head, top = "", contHead, thead, rows, rowHtml, totalRow, boxTitle, bottom, caps }) {
+  // 3.99.549: the paper FLOWS: one page with every line, split by the preview where a page is really full (as many lines
+  // as fit on each page, the short head on the next pages, the bottom never alone on a page). caps: only for flow: false.
+  function pagedDoc({ head, top = "", contHead, thead, rows, rowHtml, totalRow, boxTitle, bottom, caps, flow = true }) {
+    if (flow) return [`${head}${top}${E.box(boxTitle, `<table class="ptl pg-flow"><thead>${thead}</thead><tbody>${rows.map((r, i) => rowHtml(r, i)).join("")}${totalRow || ""}</tbody></table>`)}${bottom}${contHead ? `<template class="pg-cont">${contHead}</template>` : ""}`];
     const table = (chunk, from, total) => E.box(boxTitle, `<table class="ptl"><thead>${thead}</thead><tbody>${chunk.map((r, i) => rowHtml(r, from + i)).join("")}${total ? totalRow : ""}</tbody></table>`);
     if (rows.length <= caps.single) return [`${head}${top}${table(rows, 0, true)}${bottom}`];
     const chunks = [rows.slice(0, caps.first)];

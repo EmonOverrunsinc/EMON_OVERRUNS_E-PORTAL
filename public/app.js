@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.548"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.549"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.548"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.549"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -975,8 +975,8 @@
       ${brandBlock()}
       ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Passkey</button><small class="pk-say">Face ID, fingerprint or phone PIN · no password</small>` : ""}
       <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
-      <div class="lg-or"><span>or with your EOID</span></div>
-      <label class="fl" for="lgId">EOID</label>
+      <div class="lg-or"><span>or with your login and password</span></div>
+      <label class="fl" for="lgId">Login</label>
       <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EO-20260601" value="${esc(preset)}" required>
       ${pwField("lgPass", "Password", "current-password")}
       <button class="btn${PK_OK() ? "" : " primary"} big" type="submit">Sign In</button>
@@ -1002,7 +1002,7 @@
         if (!ok && pkBtn.isConnected) { pkBtn.innerHTML = pkIdle; if ($("#lgProblem")?.classList.contains("info") && /passkey window is open/.test($("#lgProblem").textContent)) $("#lgProblem").remove(); }
       };
       // 3.99.95: no passkey used (none on this device, the window closed): a short grey line, the password form stays
-      const pkNone = (w) => (w ? lgFail(w, true) : lgSay("info", "No passkey used. Sign in with your ID card, or your EOID and password."));
+      const pkNone = (w) => (w ? lgFail(w, true) : lgSay("info", "No passkey used. Sign in with your ID card, or your login and password."));
       pkBtn.onclick = () => {
         if (pkRun) return toast(window.EOApp?.windows ? "Enter your PIN in the Windows Security window." : "Use your face, fingerprint or PIN in the passkey window.");
         $("#lgProblem")?.remove(); pkWait(pkSignIn(false, pkNone));
@@ -1028,10 +1028,10 @@
       e.preventDefault();
       $("#lgProblem")?.remove();
       const form = e.target, id = $("#lgId").value.trim(), password = $("#lgPass").value;
-      if (!id) fieldErr("lgId", "Type your EOID.");
+      if (!id) fieldErr("lgId", "Type your login.");
       if (!password) fieldErr("lgPass", "Type your password.");
-      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your EOID and your password."); }
-      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EO-20260601."); $("#lgId").focus(); return lgFail("Type your EOID, like EO-20260601. It is on your ID card."); }
+      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
+      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your login, like EO-20260601."); $("#lgId").focus(); return lgFail("Type your login, like EO-20260601. It is on your ID card."); }
       setBusy(form, true, "Signing in");
       const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
@@ -1039,7 +1039,7 @@
       if (!id.includes("@")) {
         const { data, error } = await within(30000, sb.rpc("login_email", { p_login: id }), { error: late });
         if (error) { setBusy(form, false); console.error(error); return lgFail("The server did not answer. Check your internet, then press Sign In again.", `${error.message || ""}${error.status ? ` (HTTP ${error.status})` : ""}`); }
-        if (!data) { setBusy(form, false); fieldErr("lgId", "No login has this EOID."); $("#lgId").focus(); return lgFail(`No login uses the EOID “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
+        if (!data) { setBusy(form, false); fieldErr("lgId", "No account has this login."); $("#lgId").focus(); return lgFail(`No account uses the login “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
         email = data;
       }
       const { error } = await within(30000, sb.auth.signInWithPassword({ email, password }), { error: late });
@@ -3250,8 +3250,11 @@
           const bottom = sheet.top + height - Math.max(34, parseFloat(css.paddingBottom)) - 20;
           const furniture = [...pg.children].filter(el => getComputedStyle(el).position === "absolute");
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .doc-seal, .inv-sealsig")];
+          const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
           const cut = blocks.find(el => {
             if (el.closest("thead,tfoot") || furniture.some(f => f.contains(el))) return false;
+            if (flow && el !== flow && (el.contains(flow) || el === flow)) return false;
+            if (flow && el === flow) return false;
             const r = el.getBoundingClientRect();
             return r.height > 0 && r.top > top + 2 && r.bottom > bottom && (r.top >= bottom || r.height <= bottom - top);
           });
@@ -3259,6 +3262,14 @@
           let start = cut;
           // A heading and the first row belong on the same sheet.
           if (cut.matches("tr") && !cut.previousElementSibling) start = cut.closest("table") || cut;
+          // 3.99.549: a flowing list: at least 2 lines stay together; the bottom (total, signatures) never goes alone to a page:
+          // the last lines of the list go with it
+          if (flow) {
+            const rows = [...flow.tBodies[0]?.rows || []];
+            if (cut.matches("tr") && flow.contains(cut) && rows.indexOf(cut) < 2) start = flow;
+            else if (!flow.contains(cut) && (flow.compareDocumentPosition(cut) & Node.DOCUMENT_POSITION_FOLLOWING) && rows.length >= 7) start = rows[rows.length - 4];
+          }
+          if (start.matches("table") && start.parentElement?.matches(".pbox") && start.previousElementSibling?.matches(".pbox-h")) start = start.parentElement;
           if (start.matches("table") && start.parentElement.matches(".soa-sec")) {
             if (start === cut || cut === start.tBodies[0]?.rows[0]) start = start.parentElement;
           }
@@ -3272,6 +3283,7 @@
           const head = table?.tHead?.cloneNode(true);
           const columns = table?.querySelector(":scope > colgroup")?.cloneNode(true);
           const sectionTitle = table?.closest(".soa-sec")?.querySelector(":scope > h4")?.cloneNode(true);
+          const boxTitle = table?.closest(".pbox")?.querySelector(":scope > .pbox-h")?.cloneNode(true); // 3.99.549: BOXES on the next page too
           const next = pg.cloneNode(false);
           furniture.forEach(el => el.remove());
           const range = document.createRange();
@@ -3284,11 +3296,15 @@
               continued.prepend(head);
               if (columns) continued.prepend(columns);
               if (sectionTitle) continued.before(sectionTitle);
+              const cbox = continued.closest(".pbox");
+              if (boxTitle && cbox && !cbox.querySelector(":scope > .pbox-h")) cbox.prepend(boxTitle);
             }
           }
+          const cont = next.querySelector("template.pg-cont"); // 3.99.549: the short head of the next pages
+          if (cont) next.prepend(cont.content.cloneNode(true));
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
