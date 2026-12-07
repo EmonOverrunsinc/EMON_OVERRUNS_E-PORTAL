@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.568"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.569"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.568"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.569"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -58,7 +58,10 @@
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 3.63: amounts are hidden (•••••) on the screens and prints of a staff login without "13 See Balances & History"
-  const peso = (n) => (S.hideMoney ? "•••••" : Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  // 3.99.569: one number writer made once (toLocaleString made a new one for every amount: slow on a long list); the same writing
+  const MONEY_FMT = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const QTY_FMT = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 2 });
+  const peso = (n) => (S.hideMoney ? "•••••" : MONEY_FMT.format(Number(n || 0)));
   const pad = (n) => String(n).padStart(2, "0");
   // 2.9: small helpers shared by every section (they were written again in each file)
   const num = (v) => Number(v || 0);
@@ -98,7 +101,7 @@
   // 3.99.200: THE ACHIEVED TAB of a shop (kind "outlet") or a customer ("customer"): the medals counted, every medal line by
   // line (numbered) and, for a customer, the PRIZE POOL of the year (gold 10,000 · silver 6,000 · bronze 3,000 each)
   const PRIZE = [0, 10000, 6000, 3000], MKEY = ["", "gold", "silver", "bronze"];
-  const amt = (v) => Number(v || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amt = (v) => MONEY_FMT.format(Number(v || 0));
   const achHtml = (a, kind) => {
     if (!a) return `<div class="empty">No achievement yet. It needs the database updates <b>126</b> and <b>130</b>.</div>`;
     const shop = kind === "outlet", list = a.medals || [];
@@ -152,7 +155,7 @@
       MIDDLE.clear(); for (const c of data || []) if (c.middle_name) MIDDLE.set(c.id, c.middle_name);
     } catch (_) {}
   }
-  const qtyText = (n) => Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 2 });
+  const qtyText = (n) => QTY_FMT.format(Number(n || 0));
   const bdt = (n) => `BDT ${peso(n)}`;
   const verifyUrl = (code) => `${location.origin}${location.pathname}#verify/${encodeURIComponent(code)}`;
   const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -423,7 +426,8 @@
   }
   function stackToasts() {
     let y = document.querySelector(".topbar") ? 70 : 16;
-    $$(".toast").forEach((t) => { t.style.top = `calc(${y}px + env(safe-area-inset-top, 0px))`; y += t.offsetHeight + 8; });
+    const ts = $$(".toast"), hs = ts.map((t) => t.offsetHeight); // 3.99.569: all measured first, then placed (one layout, not one per message)
+    ts.forEach((t, i) => { t.style.top = `calc(${y}px + env(safe-area-inset-top, 0px))`; y += hs[i] + 8; });
   }
   // 3.29.1: a server that does not answer in time (HTTP 502 / 503 / 504; for sign-up and code emails: the email server)
   // gives no message of its own
@@ -522,10 +526,42 @@
   // ---------- Enter goes to the next box (2.6.2) ----------
   // On a computer, Enter in a box of a form moves to the next box, like a spreadsheet, instead of saving the form;
   // in the last box it saves as before. Boxes with their own Enter (the E-Bill table, search, chat) keep it.
+  // 3.99.569: ON WINDOWS every box goes on: the boxes of a form, a popup and the QC test page ([data-enter]), tick boxes
+  // and notes too (Shift+Enter: a new line in a note); after the last box Enter goes to the Save button, and Enter there saves.
+  // A small form (sign in, search, a message: 1 or 2 boxes) is sent by Enter in its last box, as before.
+  const WIN = !!window.EOApp?.windows || /Windows NT/i.test(navigator.userAgent);
+  const BOX = "input:not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):not([type=file]), select";
+  const WIN_BOX = "input:not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=file]), select, textarea";
+  const canType = (x) => !x.matches(":disabled") && !x.readOnly && x.type !== "hidden" && x.type !== "file" && x.tabIndex >= 0 && x.getClientRects().length > 0;
+  function winNext(e, t) {
+    if (t.tagName === "TEXTAREA" && e.shiftKey) return; // a new line
+    const box = t.closest("form, .modal .window, [data-enter]");
+    if (!box || t.closest("[data-own-enter]")) return;
+    const radio = (x) => { // one stop for a group of round choices: the one in use, the chosen one or the first
+      if (t.type === "radio" && t.name === x.name) return t;
+      const q = `input[type=radio][name="${CSS.escape(x.name)}"]`;
+      return $(`${q}:checked`, box) || $(q, box);
+    };
+    const boxes = $$(WIN_BOX, box).filter((x) => canType(x) && (x.type !== "radio" || !x.name || radio(x) === x));
+    const i = boxes.indexOf(t);
+    if (i < 0) return;
+    if (boxes.length < 3 && (i === boxes.length - 1 || t.tagName === "TEXTAREA")) return; // a small form (sign in, search, a message): Enter sends it
+    let next = boxes[i + 1];
+    if (!next) { // after the last box: the Save button
+      const ok = (b) => !b.disabled && b.getClientRects().length > 0;
+      next = $$("button[type=submit]", box).find(ok) || $$(".wfoot button.btn.primary", box).find(ok) || $$("button.btn.primary", box).find(ok);
+      if (!next) return;
+    }
+    e.preventDefault();
+    next.focus();
+    if (next.tagName === "INPUT" && next.select && next.type !== "checkbox" && next.type !== "radio") try { next.select(); } catch (_) {}
+  }
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.key !== "Enter" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
     const t = e.target;
-    if (!t.matches || !t.matches("input:not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):not([type=file]), select")) return;
+    if (!t.matches) return;
+    if (WIN) { if (t.matches(WIN_BOX)) winNext(e, t); return; }
+    if (e.shiftKey || !t.matches(BOX)) return;
     const form = t.closest("#main form");
     if (!form) return;
     const boxes = $$("input, select, textarea, button[type=submit]", form)
@@ -1770,7 +1806,8 @@
     const content = $(".layout > .content", app);
     const samePage = app.dataset.page === location.hash;
     app.dataset.page = location.hash;
-    const slideIn = (el) => { if (!el || samePage) return; el.classList.remove("page-in", "nav-back"); void el.offsetWidth; el.classList.add("page-in"); if (navDir === "back") el.classList.add("nav-back"); };
+    // 3.99.569: the page marks only (the page movement has no frames since 2.9): no forced layout of the new page any more
+    const slideIn = (el) => { if (!el || samePage) return; el.classList.add("page-in"); el.classList.toggle("nav-back", navDir === "back"); };
     if (content && app.dataset.frame === frame) {
       $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
       $$(".pop").forEach((p) => (p.hidden = true));
@@ -2380,8 +2417,17 @@
   // iPad / phone (80% on a computer); one still too wide says so: "swipe sideways" and a shadow at the edge with more.
   // A table to type in (boxes in it) keeps its size.
   const FIT = ".grid-scroll, .sbt-wrap, .tblwrap, .co-wrap";
+  // 3.99.569: a table fitted before and not changed since (same place, rows, words and width) is not measured again
+  // (the fit ran again after every change on the page, each time with up to 6 layouts per wide table)
+  const fitted = new WeakMap();
+  const fitKey = (box, t, floor) => `${floor}|${box.clientWidth}|${box.scrollWidth}|${t.rows.length}|${t.textContent.length}`;
   function fitTable(box, t, floor) {
     if (!box || !t || t.querySelector("input, select, textarea")) return;
+    if (fitted.get(t) === fitKey(box, t, floor)) return;
+    fitTableNow(box, t, floor);
+    fitted.set(t, fitKey(box, t, floor));
+  }
+  function fitTableNow(box, t, floor) {
     if (t.style.zoom) t.style.zoom = "";
     const sw = box.scrollWidth, cw = box.clientWidth;
     // 3.99.4: a table that fits with only a little more zoom gets it (the Payment list on an iPad: no column cut off);

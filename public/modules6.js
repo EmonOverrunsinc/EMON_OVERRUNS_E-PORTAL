@@ -632,7 +632,7 @@
       <input type="text" class="qcQ" inputmode="numeric" maxlength="9" placeholder="Pcs" value="${esc(digits(l.q))}" aria-label="Pieces of this color"${off}>
       <button type="button" class="linkbtn del qcX" aria-label="Remove this color"${off}>${ic("x")}</button></div>`;
     const field = (id, label, v, max, ph = "") => `<label for="${id}">${label}</label><input type="text" id="${id}" maxlength="${max}" value="${esc(v || "")}"${ph ? ` placeholder="${ph}"` : ""}${off}>`;
-    $("#main").innerHTML = `<div class="window"><div class="wtitle">${isNew ? "Add QC Test" : `${esc(t.qc_no)}${t.item ? ` · ${esc(t.item)}` : ""} ${pill(done ? "approved" : "pending", done ? "TESTED" : "NOT TESTED YET")}`}</div><div class="wbody">
+    $("#main").innerHTML = `<div class="window" data-enter><div class="wtitle">${isNew ? "Add QC Test" : `${esc(t.qc_no)}${t.item ? ` · ${esc(t.item)}` : ""} ${pill(done ? "approved" : "pending", done ? "TESTED" : "NOT TESTED YET")}`}</div><div class="wbody">
       ${isNew ? `` : ""}
       ${res ? `<div class="qc-banner ${res.verdict.toLowerCase()}"><b>${res.verdict}</b><span>${res.score} / 100 · Pass ${res.pass} · Fail ${res.fail}${t.qty != null ? ` · Qty ${E.qtyText(t.qty)}` : ""}${res.qty ? ` · Qty Found ${res.qty}` : ""}</span><small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>` : ""}
       ${isNew ? "" : `<div class="pgrid2 qc-head">${E.cell("QC No", t.qc_no)}${E.cell("Date", mdy(t.created_at))}</div>`}
