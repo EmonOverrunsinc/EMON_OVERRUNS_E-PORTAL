@@ -7371,3 +7371,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 #neForm .ne-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; margin-top: 12px; }
 #neForm .ne-blocks .cap-g { display: grid; gap: 8px; align-content: start; min-width: 0; }
 #neForm .ne-blocks .cap-g { border-top: 0; padding-top: 0; } #neForm .ne-blocks.ne-addr { grid-template-columns: 1fr; }
+/* 3.99.543: Employees › Applications (EOID card applications) */
+.ic-wait { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 12px; background: #fff7dc; border: 1px solid #f2d27a; color: #6b4e00; text-decoration: none; }
+.ic-wait > svg:first-child { width: 22px; height: 22px; flex: none; } .ic-wait span { flex: 1; display: grid; gap: 2px; } .ic-wait small { color: #8a6a12; }
+.ca-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ca-bar .seg { flex: 0 1 420px; } .ca-bar input[type=search] { flex: 1 1 220px; min-width: 0; }

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.542"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.543"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.542"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.543"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1606,7 +1606,7 @@
     // 2.9: staff who record invoices also record payments (the server allows both)
     payments: ["payments", "invoices"], newpayment: ["payments", "invoices"], payment: ["payments", "invoices"],
     creditmemos: "creditmemos", newcreditmemo: "creditmemos", creditmemo: "creditmemos",
-    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
+    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees", cardapps: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
     projects: "projects", newproject: "projects", project: "projects",
     billing: "billing", newpaycompany: ["billing", "mbilling"], paycompany: ["billing", "mbilling"], newvoucher: ["billing", "mbilling"], voucher: ["billing", "mbilling"], ebill: ["billing", "inventory"],
     mbilling: "mbilling", // 3.99.163: Manila Office › Billing (its own companies; "15 Manila Billing")

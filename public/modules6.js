@@ -104,18 +104,11 @@
     if (!el) return;
     const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
     const [reqs, cards, emps] = await Promise.all([safe(sb.from("card_reissue_requests").select("*").order("filed_at", { ascending: false }).limit(500)),
-      safe(sb.from("employee_cards").select("id, employee_id, card_no, status, stage, issued_at, valid_until, fee_cv_id, fee_deducted_at").order("issued_at", { ascending: true })),
+      safe(sb.from("employee_cards").select("id, employee_id, card_no, status, stage, issued_at, valid_until, fee_cv_id, fee_deducted_at, application_no").order("issued_at", { ascending: true })),
       safe(sb.from("employees").select("id, first_name, last_name, employee_no"))]);
     if (!el.isConnected) return;
-    const emOf = new Map(emps.map((e) => [e.id, e])), cardOf = new Map(cards.map((c) => [c.id, c])), fromReq = new Set(reqs.map((r) => r.new_card_id).filter(Boolean));
-    const fee = (c) => (!c ? "" : c.fee_cv_id || c.fee_deducted_at ? "PAID" : "NOT PAID");
-    const state = (c) => (!c ? "" : c.status === "active" ? "ACTIVE" : c.status === "blocked" ? "ON HOLD" : String(c.stage || c.status || "").replace(/_/g, " ").toUpperCase());
-    const first = new Map(); cards.forEach((c) => { if (!first.has(c.employee_id)) first.set(c.employee_id, c); });
-    const rows = [...reqs.map((r) => { const c = cardOf.get(r.new_card_id);
-        return { kind: r.kind === "renewal" ? "RENEWAL" : "REISSUE", date: r.filed_at, ref: r.ref_no || "", emp: r.employee_id, card: c?.card_no || "", fee: fee(c),
-          st: r.status === "pending" ? "WAITING FOR YOU" : r.status === "approved" ? (c ? state(c) : "APPROVED") : String(r.status || "").toUpperCase(), req: r }; }),
-      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: "", emp: c.employee_id, card: c.card_no, fee: fee(c), st: state(c) }))]
-      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const emOf = new Map(emps.map((e) => [e.id, e]));
+    const rows = E.eoidAppRows(reqs, cards); // 3.99.543: the same list as Employees › Applications
     const n = (k) => rows.filter((r) => r.kind === k).length, wait = rows.filter((r) => r.st === "WAITING FOR YOU").length;
     el.innerHTML = `<h3>${ic("idcard")} EOID Card Applications <span class="ovx-n">${rows.length}</span></h3>
       <div class="ovx-sum"><span><b>${n("NEW")}</b> New</span><span><b>${n("RENEWAL")}</b> Renewal</span><span><b>${n("REISSUE")}</b> Reissue</span>${wait ? `<span class="w"><b>${wait}</b> Waiting for you</span>` : ""}</div>
