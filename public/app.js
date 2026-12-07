@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.544"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.545"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.544"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.545"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1640,7 +1640,7 @@
   const REGIONAL = [["purchase", "Purchase Orders", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
   const regionalItems = () => REGIONAL.filter(([k]) => (k === "purchase" ? isStaff() && hasModule("purchase") : hasModule(k)));
   const REG_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"];
-  const ACTIVE_OF = { tracking: "settings", privatefiles: "settings", logins: "settings", devices: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
+  const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", devices: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
@@ -2275,6 +2275,17 @@
       return true;
     }
     if (cvm) { location.hash = "verify/" + cvm[1].toUpperCase(); return; } // 3.95: anyone else: the Verification page (never the key)
+    // 3.99.545: the office: a paper's barcode (invoice, receipt, return, coverage, PO, payslip, project, employee) opens that paper
+    const dm = /^EMON(INV|PAY|CM|INS|PO|PS|PRJ|EMP)\|([^|]{1,60})/i.exec(t);
+    const DOC_SCAN = { INV: ["customer_invoices", "invoice_no", "invoice"], PAY: ["payments_received", "receipt_no", "payment"], CM: ["credit_memos", "memo_no", "creditmemo"],
+      INS: ["order_insurance", "ins_no", "insurance"], PO: ["purchase_orders", "po_no", "po"], PS: ["payslips", "payslip_no", "payslip"], PRJ: ["projects", "project_no", "project"], EMP: ["employees", "employee_no", "employee"] };
+    if (dm && isStaff()) {
+      const [tb, col, route] = DOC_SCAN[dm[1].toUpperCase()];
+      if (canOpen(route)) {
+        const { data } = await Promise.resolve(sb.from(tb).select("id").eq(col, dm[2].trim()).limit(1).maybeSingle()).then((r) => r, () => ({ data: null }));
+        if (data) { location.hash = `${route}/${data.id}`; return true; }
+      }
+    }
     if (/^EMON[A-Z]*\|/.test(t)) { location.hash = "verify/" + encodeURIComponent(t); return; }
     // 3.99.60: a box sticker (the serial no with QTY, STYLE, BATCH … in its code) opens that box, not a search of all its words
     if (isStaff() && window.EO.readLabel && /\s|[|;,]/.test(t)) {
@@ -3761,7 +3772,7 @@
   }
   // 3.99.494: THE VAULT: Settings and the sensitive tools open only with the Director's 6-digit PIN (checked on the server,
   // SQL 204). The first time the PIN is created; then it is asked again after 10 minutes. Before 204 is run: open as before.
-  const VAULT_KEYS = new Set(["settings", "logins", "devices", "evadata", "printreqs", "legal", "tracking", "privatefiles"]);
+  const VAULT_KEYS = new Set(["settings", "logins", "devices", "evadata", "printreqs", "legal", "tracking", "privatefiles", "register"]);
   let vaultUntil = 0;
   async function vaultGate() {
     if (Date.now() < vaultUntil) return true;
