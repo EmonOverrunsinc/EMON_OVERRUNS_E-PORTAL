@@ -177,7 +177,9 @@
   }
 
   // ---------- the Director's ID Card tab on the employee profile ----------
-  async function storeIssuedCard(employeeId, fresh = false) {
+  // relayout (3.99.550): a final card file made again in the NEW LAYOUT, with the same card data (card no, issued, valid until,
+  // the QR code and the seal: both stay the same, so the printed card keeps working)
+  async function storeIssuedCard(employeeId, fresh = false, relayout = false) {
     const { data: employee, error: empError } = await sb.from("employees").select("*").eq("id", employeeId).single();
     if (empError) throw empError;
     const { data: card, error: cardError } = await sb.from("employee_cards").select("*").eq("employee_id", employeeId).eq("status", "active").single();
@@ -188,7 +190,7 @@
     // 3.99.515: until the card is marked ARRIVED OFFICE the saved card follows the employee's data (made again when it is
     // printed); from ARRIVED OFFICE on it is FINAL: never changed again (new data: a reissue, a new card)
     const saved = files.some(file => file.name === path), live = ["generated", "waiting_print"].includes(card.stage || "");
-    if (saved && (!fresh || !live || !E.isAdmin())) return;
+    if (saved && !(relayout && E.isAdmin()) && (!fresh || !live || !E.isAdmin())) return;
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
@@ -232,8 +234,33 @@
     return job;
   }
 
+  // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
+  // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
+  const LAYOUT_AT = Date.parse("2026-12-07T05:45:00Z");
+  const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
+  async function cardFileInfo(cardNo) {
+    const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
+    return (data || []).find((f) => f.name === cardNo + ".pdf") || null;
+  }
+  let relayoutRun = null;
+  function relayoutCards() {
+    if (!isAdmin() || relayoutRun) return relayoutRun;
+    relayoutRun = (async () => {
+      const { data: files, error } = await sb.storage.from("eoid-originals").list("", { limit: 1000 });
+      if (error) return;
+      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && oldLayout(f)).map((f) => f.name.replace(/\.pdf$/i, ""));
+      if (!old.length) return;
+      const { data: cards } = await sb.from("employee_cards").select("employee_id, card_no").in("card_no", old).eq("status", "active");
+      for (const c of cards || []) {
+        if (!isAdmin()) return;
+        await storeIssuedCard(c.employee_id, true, true).catch((e) => console.warn("card layout:", c.card_no, e?.message || e));
+      }
+    })().finally(() => { relayoutRun = null; });
+    return relayoutRun;
+  }
   async function retryCardPdfs() {
     if (!isAdmin()) return;
+    setTimeout(() => relayoutCards(), 4000); // 3.99.550: after the dashboard is drawn
     const prefix = queuePrefix();
     let keys;
     try { keys = Object.keys(localStorage).filter(key => key.startsWith(prefix)); } catch { return; }
@@ -568,6 +595,10 @@
         E.openPreview(title, [sheet({ ...d, seal, qr: E.qrDataUrl(res.code) })], { bare: true, trx: "" });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
+        if (oldLayout(await cardFileInfo(card.card_no))) { // 3.99.550: the new layout, the same card data
+          toast("Updating the card to the new layout…");
+          await storeIssuedCard(em.id, true, true).catch((e) => console.warn("card layout:", e?.message || e));
+        }
         const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
         if (!file) return toast("The saved ID card file is not found. Apply for a reissue.", true);
         const pic = await pagePng(file).catch(() => "");
