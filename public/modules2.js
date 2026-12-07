@@ -56,6 +56,9 @@
     const val = (k, d = "") => esc(x[k] ?? d);
     const opt = (list, cur) => list.map((g) => `<option${g === (cur || "") ? " selected" : ""}>${g}</option>`).join("");
     const linked = ed && !!x.profile_id;
+    const F = E.fields, AP = (ed && x.address_parts) || {};
+    const preL = F.addrLine(AP.present) || String(x.address || "").trim().toUpperCase(), perL = F.addrLine(AP.permanent) || String(x.permanent_address || "").trim().toUpperCase();
+    const sameAddr = !ed || preL === perL;
     E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Employee", `
       <form class="window" id="neForm" novalidate><div class="wtitle">Employee Information</div><div class="wbody">
         <div class="summary-box"><div class="fields wide"><span>Employee No</span><b>${ed ? esc(x.employee_no) : "Assigned on save (EO-YYYYMM##)"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
@@ -70,8 +73,6 @@
           <div class="fields wide">
             <label for="neEmail">Email (login) *</label><input type="email" id="neEmail" required value="${val("email")}" ${linked ? "disabled" : ""}>
             <label for="nePhone">Phone</label><input type="tel" id="nePhone" value="${val("phone")}">
-            <label for="neAddr">Present Address</label><input type="text" id="neAddr" value="${val("address")}">
-            <label for="nePerm">Permanent Address</label><input type="text" id="nePerm" value="${val("permanent_address")}">
             <label for="neSss">SSS No</label><input type="text" id="neSss" maxlength="20" placeholder="e.g. 34-1234567-8 (leave empty if none)" value="${val("sss_no")}">
             <label for="neSssAmt">SSS Contribution / Month</label><input type="number" id="neSssAmt" min="0" step="0.01" inputmode="decimal" placeholder="taken off each salary payslip" value="${ed && num(x.sss_amount) ? num(x.sss_amount) : ""}">
             <label for="neWork">Assigned Location</label><input type="text" id="neWork" maxlength="200" placeholder="Where the employee works, e.g. Warehouse · Pasay City" value="${val("work_location")}">
@@ -83,15 +84,19 @@
             <label for="neFather">Father's Name</label><input type="text" id="neFather" value="${val("father_name")}">
             <label for="neMother">Mother's Name</label><input type="text" id="neMother" value="${val("mother_name")}">
             <label for="neSpouse">Wife's / Husband's Name</label><input type="text" id="neSpouse" value="${val("spouse_name")}">
-            <label for="neDob">Date of Birth</label><input type="date" id="neDob" value="${val("date_of_birth")}">
             <label for="neBirth">Birth Place</label><input type="text" id="neBirth" value="${val("birth_place")}">
           </div>
           <div class="fields wide">
-            <label for="neIdNo">BRC / NID / Passport No</label><input type="text" id="neIdNo" value="${val("id_number")}">
             <label for="neGender">Gender</label><select id="neGender">${opt(["", "Male", "Female"], x.gender)}</select>
             <label for="neRel">Religion</label><input type="text" id="neRel" value="${val("religion")}">
             <label for="neBlood">Blood Group</label><select id="neBlood">${opt(["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"], x.blood_group)}</select>
-          </div></div></fieldset>
+          </div></div>
+          <div class="ne-blocks"><div class="cap-g"><h5>${ic("user")} Date of Birth</h5>${F.dobRoller("neDob", ed ? x.date_of_birth || "" : "")}</div>
+            <div class="cap-g"><h5>${ic("idcard")} Government ID</h5>${F.idField("neId", ed ? x.id_type : "", ed ? x.id_number : "")}</div></div></fieldset>
+        <fieldset class="opt"><legend>Address</legend><div class="ne-blocks ne-addr">
+          <div class="cap-g"><h5>${ic("pin")} Present Address</h5>${F.addrBoxes("nePre", AP.present, ed ? x.address : "")}</div>
+          <div class="cap-g"><h5>${ic("home")} Permanent Address</h5><label class="cap-same"><input type="checkbox" id="neSame"${sameAddr ? " checked" : ""}> Same as the present address</label>
+            <div id="nePerBox"${sameAddr ? " hidden" : ""}>${F.addrBoxes("nePer", AP.permanent, ed ? x.permanent_address : "")}</div></div></div></fieldset>
         <fieldset class="opt"><legend>Work Experience</legend>
           <div class="grid-scroll"><table class="grid budget"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}<th></th></tr></thead><tbody id="neExp">${(ed ? x.experience || [] : []).map(expRow).join("")}</tbody></table></div>
           <div class="btnrow"><button type="button" class="btn" id="neExpAdd">+ Add Experience</button></div></fieldset>
@@ -113,6 +118,11 @@
     // work experience rows (as on the paper job application; 3.29: no education)
     const bindRemove = () => $$("#neExp button").forEach((b) => (b.onclick = () => b.closest("tr").remove()));
     bindRemove();
+    // 3.99.541: the address in boxes, the date of birth on a roller, the ID from the list (changed parts only are saved)
+    const nf = $("#neForm"), dirty = new Set();
+    F.bindAddr(nf, "nePre", () => dirty.add("addr")); F.bindAddr(nf, "nePer", () => dirty.add("addr"));
+    F.bindDob(nf, "neDob", () => dirty.add("dob")); F.bindIdField(nf, "neId", () => dirty.add("id"));
+    $("#neSame").onchange = (ev) => { $("#nePerBox").hidden = ev.target.checked; dirty.add("addr"); };
     $("#neExpAdd").onclick = () => { $("#neExp").insertAdjacentHTML("beforeend", expRow()); bindRemove(); };
     $("#neForm").onsubmit = async (e) => {
       e.preventDefault();
@@ -121,12 +131,18 @@
       if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return toast("Enter a valid email. The employee signs in with it.", true);
       const rec = {
         first_name: v("neFirst"), last_name: v("neLast"), position: v("nePos") || null, ...(linked ? {} : { email: v("neEmail") }),
-        phone: v("nePhone") || null, address: v("neAddr") || null, date_hired: v("neHired") || null, monthly_salary: num(v("neSalary")),
+        phone: v("nePhone") || null, date_hired: v("neHired") || null, monthly_salary: num(v("neSalary")),
         emergency_name: v("neEmName") || null, emergency_relation: v("neEmRel") || null, emergency_phone: v("neEmPhone") || null, emergency_address: v("neEmAddr") || null,
-        permanent_address: v("nePerm") || null, duty_hours: v("neHrs") || null, father_name: v("neFather") || null, mother_name: v("neMother") || null, spouse_name: v("neSpouse") || null,
-        date_of_birth: v("neDob") || null, birth_place: v("neBirth") || null, id_number: v("neIdNo") || null, gender: v("neGender") || null, religion: v("neRel") || null, blood_group: v("neBlood") || null,
+        duty_hours: v("neHrs") || null, father_name: v("neFather") || null, mother_name: v("neMother") || null, spouse_name: v("neSpouse") || null,
+        birth_place: v("neBirth") || null, gender: v("neGender") || null, religion: v("neRel") || null, blood_group: v("neBlood") || null,
         experience: $$("#neExp tr").map((tr) => ({ company: $(".x1", tr).value.trim(), position: $(".x2", tr).value.trim(), from: $(".x3", tr).value.trim(), to: $(".x4", tr).value.trim() })).filter((r) => r.company || r.position)
       };
+      if (!ed || dirty.has("addr")) {
+        const pre = F.readAddr(nf, "nePre"), per = $("#neSame").checked ? pre : F.readAddr(nf, "nePer");
+        Object.assign(rec, { address: pre.line || null, permanent_address: per.line || null, address_parts: pre.line || per.line ? { present: pre.parts, permanent: per.parts } : null });
+      }
+      if (!ed || dirty.has("dob")) rec.date_of_birth = $("#neDob").value || null;
+      if (!ed || dirty.has("id")) Object.assign(rec, F.readIdField(nf, "neId"));
       // 3.93: the assigned location (sent only when it is written or changed: a server without 092 saves the rest)
       const work = v("neWork");
       if (work !== String((ed ? x.work_location : "") || "")) rec.work_location = work || null;
@@ -143,7 +159,7 @@
       const id = E.uuid();
       const photo_path = await uploadPhoto("employee", id, $("#nePhoto").files[0]);
       let { data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" /* 3.25: EMON HASAN approves it next; then the ID card is generated (3.99.390) */ }).select().single();
-      if (error && /work_location|sss_/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
+      if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
       if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Run the database update 035_employee_approval.sql first" : "Could not save the employee"); }
       let f = await E.uploadRecords("employee", id, "application", E.filesOf("neApp"));
       f += await E.uploadRecords("employee", id, "signature", E.filesOf("neSig"));
