@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.561"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.562"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.561"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.562"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3008,6 +3008,83 @@
         rect.width, fontSize, 0, "#aacbff");
     }
   }
+  // 3.99.562: the card's words go into the PDF as REAL TEXT, each line at the place, size, colour and spacing the page gave
+  // it (the page picture leaves those words out). On an iPad the picture's letters came out with uneven gaps ("Pro perty",
+  // "EM ON"); real text keeps every letter evenly spaced on every phone and computer, and sharp when the card is magnified.
+  // Left to the picture: turned or upright words (the ghost photo's EOID, the sticker's side edges),
+  // the SVG words (seal ring, COPY wave) and what drawCardMicrotext draws (photo frame, foot microtext).
+  const CARD_TEXT_SKIP = "svg, .idc-pframe, .idc-foot .idc-micro, .idc-ghost";
+  function cardTextRuns(card) {
+    const runs = [], walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    for (let n, i = 0; (n = walk.nextNode()); i++) {
+      const el = n.parentElement, a = n.data.search(/\S/), z = n.data.trimEnd().length;
+      if (a < 0 || !el || el.closest(CARD_TEXT_SKIP)) continue;
+      const cs = getComputedStyle(el), col = cs.color.match(/[\d.]+/g)?.map(Number) || [0, 0, 0];
+      if (cs.visibility !== "visible" || cs.writingMode !== "horizontal-tb" || col[3] === 0) continue;
+      let scale = 1, alpha = 1, flat = true;
+      for (let e = el; e && e !== card.parentElement; e = e.parentElement) {
+        const st = e === el ? cs : getComputedStyle(e);
+        alpha *= Number(st.opacity);
+        if (st.transform !== "none") { const m = new DOMMatrix(st.transform); if (Math.abs(m.b) > 1e-3 || Math.abs(m.c) > 1e-3) { flat = false; break; } scale *= m.a; }
+      }
+      if (!flat || alpha < 0.02) continue;
+      const box = (from, to) => { const rg = document.createRange(); rg.setStart(n, from); rg.setEnd(n, to); return rg.getClientRects(); };
+      // its lines: one, or (a wrapped address) the words grouped by the line they are on
+      let lines = box(a, z).length === 1 ? [[a, z]] : [];
+      if (!lines.length) for (const m of n.data.slice(0, z).matchAll(/\S+/g)) {
+        const t = box(m.index, m.index + m[0].length), last = lines[lines.length - 1];
+        if (t.length !== 1) { lines = []; break; }
+        if (last && Math.abs(last[2] - t[0].top) < 1) last[1] = m.index + m[0].length; else lines.push([m.index, m.index + m[0].length, t[0].top]);
+      }
+      const raw = n.data.slice(a, z).replace(/\s+/g, " "), parts = [];
+      for (const [from, to] of lines) {
+        const r = box(from, to), q = r[0];
+        if (r.length !== 1 || !q.width) { parts.length = 0; break; }
+        const cx = q.left + q.width / 2, cy = q.top + q.height / 2;
+        let seen = true; // a word moved out of sight (clipped by its box) is not written
+        for (let e = el; seen && e && e !== card; e = e.parentElement) {
+          if (getComputedStyle(e).overflow === "visible") continue;
+          const b = e.getBoundingClientRect(); seen = cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom;
+        }
+        const t = n.data.slice(from, to).replace(/\s+/g, " ");
+        if (seen) parts.push({ i, raw, text: cs.textTransform === "uppercase" ? t.toUpperCase() : t, q, cs, col, scale, alpha });
+      }
+      if (parts.length && parts.length === lines.length) runs.push(...parts); // all its lines, or none (the picture keeps it)
+    }
+    return runs;
+  }
+  // in the page picture's copy: the same words made see-through (the copy is checked word for word first)
+  function hideCardText(doc, card, runs) {
+    const want = new Map(runs.map((r) => [r.i, r.raw])), found = [];
+    const walk = doc.createTreeWalker(card, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest("html2canvaspseudoelement") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    for (let n, i = 0; (n = walk.nextNode()); i++) if (want.has(i)) found.push([n, want.get(i)]);
+    if (found.length !== want.size || found.some(([n, raw]) => n.data.replace(/\s+/g, " ").trim() !== raw)) return false;
+    for (const [n] of found) {
+      const t = doc.createElement("eo-t"); t.style.cssText = "color:transparent!important;text-shadow:none!important";
+      n.replaceWith(t); t.appendChild(n);
+    }
+    return true;
+  }
+  function drawCardText(pdf, page, runs, mmPerPixel, left, top, sheetHeight) {
+    const bounds = page.getBoundingClientRect();
+    for (const { text, q, cs, col, scale, alpha } of runs) {
+      const mono = /courier|mono/i.test(cs.fontFamily), bold = Number(cs.fontWeight) >= 600, italic = cs.fontStyle !== "normal";
+      const [asc, desc] = mono ? [0.833, 0.3] : [0.905, 0.212]; // Arimo / Arial / Helvetica; Courier
+      const fs = parseFloat(cs.fontSize) * scale, ls = (parseFloat(cs.letterSpacing) || 0) * scale; // on the page, in px
+      const y = top + (q.top + (q.height - (asc + desc) * fs) / 2 + asc * fs - bounds.top) * mmPerPixel; // the baseline
+      if (y < 0 || y >= sheetHeight) continue;
+      pdf.setFont(mono ? "courier" : "helvetica", bold ? (italic ? "bolditalic" : "bold") : italic ? "italic" : "normal");
+      pdf.setFontSize(fs * mmPerPixel * 72 / 25.4);
+      pdf.setTextColor(col[0], col[1], col[2]);
+      const count = [...text].length, c = ls * mmPerPixel, w = pdf.getTextWidth(text) + c * (count - 1);
+      const span = (q.width - ls) * mmPerPixel; // the line on the page, from its first letter to its last
+      const hs = count > 1 ? Math.min(1.2, Math.max(0.8, span / w)) : 1;
+      const x = left + (q.left - bounds.left) * mmPerPixel + (count > 1 ? 0 : (span - w) / 2);
+      if (alpha < 0.99) pdf.setGState(new pdf.GState({ opacity: alpha }));
+      pdf.text(text, x, y, { charSpace: c, horizontalScale: hs });
+      if (alpha < 0.99) pdf.setGState(new pdf.GState({ opacity: 1 }));
+    }
+  }
   // 3.99.522: every PDF made by the portal is LOCKED: it opens and prints, but cannot be changed, copied or filled in
   // (a random owner password that nobody knows), and it carries the company, the title and the TRX ID in its properties
   const pdfLock = () => ({ userPassword: "", ownerPassword: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""), userPermissions: ["print"] });
@@ -3024,9 +3101,11 @@
       // first, and letter by letter at the places the page gave them, so the words never run together (no lost spaces)
       const arimo = (doc) => Promise.all(["400 10px Arimo", "700 10px Arimo"].map((f) => doc.fonts?.load(f).catch(() => {})));
       if (card) await arimo(document);
+      let words = card ? cardTextRuns(card) : []; // 3.99.562: the card's words, written as real text after the picture
       const canvas = await h2c(pg, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false,
         onclone: card ? async (doc, clone) => {
           for (const text of clone.querySelectorAll(".idc-pframe, .idc-foot .idc-micro")) text.style.visibility = "hidden";
+          if (words.length && !hideCardText(doc, clone.querySelector(".idc-pair.print"), words)) words = []; // the copy differs: the picture keeps its words
           await arimo(doc);
           const view = doc.defaultView;
           for (const el of clone.querySelectorAll(".idc-pair *")) {
@@ -3062,6 +3141,7 @@
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
         pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
+        if (card) drawCardText(pdf, pg, words, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
         if (card) drawCardMicrotext(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
         part.width = part.height = 0;
       }
