@@ -754,7 +754,7 @@
   // 3.49: the boxes still missing, one row for each CODE + BATCH (lot) of the order's lines, so the warehouse finds them easily.
   // A box added counts for its own code + batch (or the same batch / the same code when the line has only one of them);
   // a row with all its boxes here is not listed. Boxes that match no line are listed as NOT ON THE ORDER.
-  function boxCheck(lines, boxes) {
+  function boxCheck(lines, boxes, lean = false) {
     const up = (v) => String(v || "").trim().toUpperCase();
     const rows = [];
     lines.forEach((l) => {
@@ -808,7 +808,7 @@
     const note = [other ? `${boxesText(other)} with another code / batch no than the order lines` : "", over ? `${boxesText(over)} more than ordered (charged at the line's price)` : ""].filter(Boolean).join(" · ");
     const sum = !miss && !ext ? `<div class="bx-sum ok">✔ Every box of the order is here.${note ? ` <small>(${note})</small>` : ""}</div>`
       : `<div class="bx-sum ${miss ? "miss" : "extra"}">${miss ? `<b>${boxesText(miss)} MISSING</b>` : ""}${miss && ext ? " · " : ""}${ext ? `<b>${boxesText(ext)} NOT ORDERED</b>` : ""}${note ? ` <small>(${note})</small>` : ""}</div>`;
-    const body = open.map(orderRow).join("") + extra.map(addRow).join(""); // a line with all its boxes here is not listed (3.49)
+    const body = (lean ? "" : open.map(orderRow).join("")) + extra.map(addRow).join(""); // a line with all its boxes here is not listed (3.49) · 3.99.545 lean: the lines are in Find Boxes
     return `<div class="bx-check">${sum}${body ? `<div class="bxc-list">${body}</div>` : ""}</div>`;
   }
   // 3.59: the same in one line of words - ORDER 41 BOX · SCANNED 41 ✅ (never "41 of 41")
@@ -898,7 +898,7 @@
       ${modifiedNote(o)}</section>`;
   }
   function boxesHtml(o, boxes, sumPcs, w) {
-    return `${o._dl?.has_pcs ? matchView(o, boxes) : `${countMatch(o, boxes, sumPcs)}${boxCheck(o.lines || [], boxes)}`}${boxLock(o, boxes)}
+    return `${o._dl?.has_pcs ? matchView(o, boxes) : `${countMatch(o, boxes, sumPcs)}${boxCheck(o.lines || [], boxes, !!(w && boxOpen(o)))}`}${boxLock(o, boxes)}
       ${w && boxOpen(o) ? `<div class="btnrow"><button type="button" class="btn primary" id="cbScan">${ic("scan")} Scan Boxes</button><label class="btn" for="cbPhoto">${ic("image")} Box Label Photo</label><input type="file" id="cbPhoto" accept="image/*" multiple hidden>
         <button type="button" class="btn" id="cbType">📦 Add Box</button></div>
         ${pickerHtml(o)}` : ""}
@@ -965,13 +965,13 @@
   const upT = (v) => String(v || "").trim().toUpperCase();
   const orderLots = (o) => { const seen = new Map();
     (o.lines || []).forEach((l) => { const lot = upT(l.lot), code = upT(l.code); if (!lot && !code) return; const k = lot + "|" + code;
-      const x = seen.get(k) || { lot, code, product: l.product || "", qty: 0 }; x.qty += num(l.qty); seen.set(k, x); });
-    return [...seen.values()]; };
+      const x = seen.get(k) || { lot, code, product: l.product || "", qty: 0, boxes: 0 }; x.qty += num(l.qty); x.boxes += num(l.boxes); seen.set(k, x); });
+    return [...seen.values()].sort((a, b) => a.lot.localeCompare(b.lot, "en", { numeric: true }) || a.code.localeCompare(b.code, "en", { numeric: true })); }; // 3.99.545: by batch, then style
   function pickerHtml(o) {
     const lots = orderLots(o);
     return `<section class="bp" aria-label="Find boxes"><div class="bp-h">${ic("box")}<b>Find Boxes</b><small>Search a batch no, style or serial no · tick the boxes · Add</small></div>
       <div class="box-find"><input type="search" id="cbFind" maxlength="60" placeholder="Batch no, style or serial no" aria-label="Find boxes by batch no, style or serial no" autocomplete="off"><button type="button" class="btn primary" id="cbFindGo">${ic("search")} Search</button></div>
-      ${lots.length ? `<div class="bp-chips"><small>This order</small>${lots.map((l, i) => `<button type="button" class="bp-chip" data-lot="${i}"><b>${esc(l.lot || l.code)}</b><span>${esc([l.lot && l.code ? "STYLE " + l.code : "", `${qtyText(l.qty)} PCS`].filter(Boolean).join(" · "))}</span></button>`).join("")}</div>` : ""}
+      ${lots.length ? `<div class="bp-lines-h"><b>This Order</b><small>Tap a line to find its boxes</small></div><div class="bp-lines" id="bpLines"></div>` : ""}
       <div id="cbFound" class="box-found" aria-live="polite">${foundHtml(o.id)}</div><div id="bpList"></div></section>`;
   }
   // the boxes whose pcs add up to the pcs wanted (or the nearest above it), the bigger boxes first
@@ -994,17 +994,25 @@
     const fitLine = (l, b) => (!l.lot || upT(b.batch) === l.lot) && (!l.code || upT(b.style) === l.code);
     const onThis = (l) => boxes.filter((b) => b.serial_no && (!l.lot || upT(b.batch_no) === l.lot) && (!l.code || upT(b.code) === l.code)).reduce((t, b) => t + num(b.pcs), 0);
     const ST = { free: ["", ""], this: ["ON THIS ORDER", "this"], order: ["ON ORDER", "bad"], sold: ["SOLD", "bad"] };
+    let sel = -1;
+    const drawLines = () => {
+      const el = $("#bpLines"); if (!el) return;
+      const tk = rows.filter((r) => tick.has(r.b.serial_no));
+      el.innerHTML = lots.map((l, i) => {
+        const have = onThis(l), now = tk.filter((r) => fitLine(l, r.b)).reduce((t, r) => t + num(r.b.qty), 0), d = have + now - l.qty;
+        const st = d === 0 ? "ok" : d > 0 ? "plus" : "miss";
+        return `<button type="button" class="bp-line ${st}${i === sel ? " on" : ""}" data-lot="${i}" aria-pressed="${i === sel}"><span class="bp-l-id"><b>${esc(l.lot || l.code)}</b>${l.lot && l.code ? `<em>STYLE ${esc(l.code)}</em>` : ""}</span>
+          ${l.product ? `<small class="bp-l-p">${esc(l.product)}</small>` : ""}
+          <span class="bp-l-n"><span><small>ORDER</small><b>${qtyText(l.qty)}</b></span><span><small>ADDED</small><b>${qtyText(have)}</b></span><span><small>TICKED</small><b>${qtyText(now)}</b></span></span>
+          <i class="bp-l-st">${d === 0 ? "✓ MATCH" : d > 0 ? `+${qtyText(d)} PCS` : `MISSING ${qtyText(-d)} PCS`}</i></button>`; }).join("");
+      $$(".bp-line", el).forEach((c) => (c.onclick = () => { sel = Number(c.dataset.lot); const l = lots[sel]; input.value = l.lot || l.code; search(input.value); }));
+    };
     const draw = () => {
+      drawLines();
       const box = $("#bpList"); if (!box) return;
       if (!rows.length) { box.innerHTML = `<div class="empty small">No box found for “${esc(key)}”.</div>`; return; }
       const free = rows.filter((r) => r.st === "free"), tk = rows.filter((r) => tick.has(r.b.serial_no)), tPcs = tk.reduce((t, r) => t + num(r.b.qty), 0);
-      // each order line of these boxes: the pcs wanted, already on the order, and ticked now
-      const match = lots.filter((l) => rows.some((r) => fitLine(l, r.b))).map((l) => {
-        const have = onThis(l), now = tk.filter((r) => fitLine(l, r.b)).reduce((t, r) => t + num(r.b.qty), 0), d = have + now - l.qty;
-        return `<div class="bp-m ${d === 0 ? "ok" : d > 0 ? "plus" : "bad"}"><b>${esc([l.lot, l.code ? "STYLE " + l.code : ""].filter(Boolean).join(" · "))}</b>
-          <span>ORDER ${qtyText(l.qty)} PCS${have ? ` · ON ORDER ${qtyText(have)}` : ""} · TICKED ${qtyText(now)}</span><i>${d === 0 ? "✓ MATCH" : `${d > 0 ? "+" : "−"}${qtyText(Math.abs(d))} PCS`}</i></div>`; }).join("");
       box.innerHTML = `<div class="bp-sum"><b class="mono">${esc(key)}</b><span>${qtyText(rows.length)} box${rows.length === 1 ? "" : "es"} · ${qtyText(rows.reduce((t, r) => t + num(r.b.qty), 0))} pcs${["sold", "order", "this"].map((k) => { const n = rows.filter((r) => r.st === k).length; return n ? ` · ${qtyText(n)} ${k === "sold" ? "sold" : k === "order" ? "on another order" : "on this order"}` : ""; }).join("")}</span></div>
-        ${match ? `<div class="bp-match">${match}</div>` : ""}
         <div class="bp-foot"><span><b>${qtyText(tk.length)}</b> ticked · <b>${qtyText(tPcs)}</b> pcs</span>
           <button type="button" class="btn small" id="bpAll"${free.length ? "" : " disabled"}>Tick All</button><button type="button" class="btn small" id="bpNone"${tk.length ? "" : " disabled"}>Clear</button>
           <button type="button" class="btn primary" id="bpAdd"${tk.length ? "" : " disabled"}>${ic("plus")} Add ${tk.length ? qtyText(tk.length) + " " : ""}Ticked</button></div>
@@ -1059,9 +1067,9 @@
       $("#cbFound").innerHTML = "";
       draw();
     };
-    $("#cbFindGo").onclick = () => search(input.value);
-    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); search(input.value); } };
-    $$(".bp-chip").forEach((c) => (c.onclick = () => { const l = lots[Number(c.dataset.lot)]; input.value = l.lot || l.code; $$(".bp-chip").forEach((x) => x.classList.toggle("on", x === c)); search(input.value); }));
+    $("#cbFindGo").onclick = () => { sel = -1; search(input.value); };
+    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); sel = -1; search(input.value); } };
+    drawLines();
   }
   function bindBoxes(o, boxes, reload) {
     if (!$("#cbScan")) return;
