@@ -1,5 +1,5 @@
-/* EMON OVERRUNS E-PORTAL — Purchase Orders (3.0, in place of Community).
-   A purchase order asks to buy one lot: photos (up to 5), lot name, date, processing time, the authorized responsible
+/* EMON OVERRUNS E-PORTAL — Lot Purchases (3.0, in place of Community).
+   A lot purchase asks to buy one lot: photos (up to 5), lot name, date, processing time, the authorized responsible
    person, up to 20 item lines (item, brand, demand price, quantity, negotiable / fixed, note; price x qty), notes. It is
    numbered LOT-YYYYMM-### and waits for the Director: Approve, Negotiate (new prices, the maker edits and submits
    again) or Cancel (photos deleted, details kept). Approved lots are listed by month with their quantity and average
@@ -18,11 +18,11 @@
     <span>${esc(E.words(p.total_amount, "TAKA"))}</span><span class="po-net-s">${qtyText(p.total_qty)} pcs · ${(p.items || []).length} item${(p.items || []).length === 1 ? "" : "s"} · average BDT ${peso(avg(p))} each</span></div>`;
   const qtyText = E.qtyText;
   const notSet = (e) => /purchase_orders|save_purchase_order|schema cache/i.test(e?.message || "");
-  const needUpdate = `<div class="empty">Purchase Orders need the database update <b>023_purchase_orders.sql</b>. Run it in the Supabase SQL Editor.</div>`;
+  const needUpdate = `<div class="empty">Lot Purchases need the database update <b>023_purchase_orders.sql</b>. Run it in the Supabase SQL Editor.</div>`;
 
   // ---------- list: review box, requests, approved by month, cancelled ----------
   V.purchase = async (tab, month) => {
-    E.shell("purchase", "Purchase Orders", `${E.regTabs ? E.regTabs("purchase") : ""}<div class="btnrow"><a class="btn primary" href="#newpurchase">${ic("plus")} New Purchase Order</a></div>
+    E.shell("purchase", "Lot Purchases", `${E.regTabs ? E.regTabs("purchase") : ""}<div class="btnrow"><a class="btn primary" href="#newpurchase">${ic("plus")} New Lot Purchase</a></div>
       <div id="poBody">${busy()}</div>`);
     // 3.32: not the small photo copies kept for the PDF (print_photos, up to 5 per approved order): only the order page needs them
     const { data, error } = await sb.from("purchase_orders").select("id, po_no, po_date, lot_name, total_qty, total_amount, created_by_name, created_at, status, arrived_at, pending_update, photos, approved_at")
@@ -44,31 +44,31 @@
       return { m, n: rs.length, q, a, avg: q ? a / q : 0 };
     });
     $("#poBody").innerHTML = `
-      ${isAdmin() && waiting.length ? `<div class="po-review"><div class="po-review-h">${ic("bell")} <b>Review</b> · ${waiting.length} purchase order${waiting.length === 1 ? "" : "s"} waiting for you</div>
+      ${isAdmin() && waiting.length ? `<div class="po-review"><div class="po-review-h">${ic("bell")} <b>Review</b> · ${waiting.length} lot purchase${waiting.length === 1 ? "" : "s"} waiting for you</div>
         ${waiting.slice(0, 6).map((p) => `<a class="po-rv" href="#po/${p.id}"><b>${esc(p.po_no)}</b><span>${esc(p.lot_name)} · ${qtyText(p.total_qty)} pcs · BDT ${peso(p.total_amount)}</span>${stPill(p)}</a>`).join("")}</div>` : ""}
       <div class="tabs" id="poTabs">${[["requests", `Requests (${waiting.length})`], ["approved", "Approved by Month"], ["cancelled", `Cancelled (${cancelled.length})`]].map(([k, l]) => `<button type="button" data-t="${k}" class="${k === t ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
       <div id="poTab"></div>`;
     const show = (k, m) => {
       $$("#poTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === k));
       const box = $("#poTab");
-      if (k === "requests") { box.innerHTML = E.grid({ cols, rows: waiting, onRow: true, empty: "No purchase orders waiting." }); E.bindGrid(box, waiting, (r) => (location.hash = "po/" + r.id)); return; }
-      if (k === "cancelled") { box.innerHTML = E.grid({ cols, rows: cancelled, onRow: true, empty: "No cancelled purchase orders." }); E.bindGrid(box, cancelled, (r) => (location.hash = "po/" + r.id)); return; }
+      if (k === "requests") { box.innerHTML = E.grid({ cols, rows: waiting, onRow: true, empty: "No lot purchases waiting." }); E.bindGrid(box, waiting, (r) => (location.hash = "po/" + r.id)); return; }
+      if (k === "cancelled") { box.innerHTML = E.grid({ cols, rows: cancelled, onRow: true, empty: "No cancelled lot purchases." }); E.bindGrid(box, cancelled, (r) => (location.hash = "po/" + r.id)); return; }
       if (m) {
         const rs = approved.filter((p) => mOf(p) === m), q = rs.reduce((s, p) => s + num(p.total_qty), 0), a = rs.reduce((s, p) => s + num(p.total_amount), 0);
         box.innerHTML = `<div class="btnrow"><button type="button" class="btn small" id="poBack">${ic("back")} All months</button><b class="po-mh">${esc(monthText(m))}</b></div>
-          ${E.grid({ cols, rows: rs, onRow: true, foot: {}, empty: "No approved purchase orders this month." })}
+          ${E.grid({ cols, rows: rs, onRow: true, foot: {}, empty: "No approved lot purchases this month." })}
           <div class="lp-sum"><span>Lots</span><b>${rs.length}</b><span>Total quantity</span><b>${qtyText(q)}</b><span>Average price</span><b>BDT ${peso(q ? a / q : 0)}</b><span>Total</span><b>BDT ${peso(a)}</b></div>`;
         E.bindGrid(box, rs, (r) => (location.hash = "po/" + r.id));
         $("#poBack").onclick = () => show("approved");
         return;
       }
       box.innerHTML = E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m) }, { label: "Approved Lots", num: true, get: (r) => r.n }, { label: "Total Quantity", num: true, get: (r) => qtyText(r.q) },
-        { label: "Average Price (BDT)", num: true, get: (r) => peso(r.avg) }, { label: "Total (BDT)", num: true, get: (r) => peso(r.a) }], rows: monthRows, onRow: true, empty: "No approved purchase orders yet." });
+        { label: "Average Price (BDT)", num: true, get: (r) => peso(r.avg) }, { label: "Total (BDT)", num: true, get: (r) => peso(r.a) }], rows: monthRows, onRow: true, empty: "No approved lot purchases yet." });
       E.bindGrid(box, monthRows, (r) => show("approved", r.m));
     };
     $$("#poTabs button").forEach((b) => (b.onclick = () => show(b.dataset.t)));
     show(t, month);
-    E.setRecords(`Purchase orders: ${all.length}`);
+    E.setRecords(`Lot purchases: ${all.length}`);
   };
 
   // ---------- new / edit form ----------
@@ -154,18 +154,18 @@
 
   V.newpurchase = (id) => poForm(null);
   V.editpo = async (id) => {
-    E.shell("editpo", "Edit Purchase Order", busy());
+    E.shell("editpo", "Edit Lot Purchase", busy());
     const here = E.stillHere();
     const { data: p } = await sb.from("purchase_orders").select("*").eq("id", id).maybeSingle();
     if (!here()) return; // 3.35: not drawn over the page the person went to
-    if (!p) { $("#main").innerHTML = `<div class="empty">Purchase order not found.</div>`; return; }
+    if (!p) { $("#main").innerHTML = `<div class="empty">Lot purchase not found.</div>`; return; }
     if (!["pending", "negotiation"].includes(p.status) || !(isAdmin() || p.created_by === meId())) { location.hash = "po/" + id; return; }
     poForm(p);
   };
   async function poForm(p) {
     if (!isStaff()) { location.hash = "dashboard"; return; }
-    E.shell(p ? "editpo" : "newpurchase", p ? `Edit ${p.po_no}` : "New Purchase Order", `
-      <form class="window" id="poForm" novalidate><div class="wtitle">${p ? `Purchase Order ${esc(p.po_no)}` : "Purchase Order"}</div><div class="wbody">
+    E.shell(p ? "editpo" : "newpurchase", p ? `Edit ${p.po_no}` : "New Lot Purchase", `
+      <form class="window" id="poForm" novalidate><div class="wtitle">${p ? `Lot Purchase ${esc(p.po_no)}` : "Lot Purchase"}</div><div class="wbody">
         <fieldset class="opt"><legend>Product Photos</legend>
           <div class="po-photos" id="poPics"></div>
           <label class="po-drop" for="poFiles">${ic("camera")}<b>Please upload the product photos (up to ${MAX_PHOTOS})</b><span>অনুগ্রহ করে পণ্যের ছবি আপলোড করুন (সর্বোচ্চ ৫টি)</span></label>
@@ -180,7 +180,7 @@
         <fieldset class="opt"><legend>Items</legend><div id="poLines"></div></fieldset>
         <fieldset class="opt"><legend>Notes / Details</legend><textarea id="poNotes" rows="3">${esc(p?.notes || "")}</textarea></fieldset>
         ${p?.status === "negotiation" ? `<div class="banner warn">${ic("bell")} EMON OVERRUNS authority does not agree with the price. Negotiate, change the prices and submit again.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
-      </div><div class="wfoot"><button type="button" class="btn" id="poCancel">Cancel</button><button type="submit" class="btn primary">${p ? (isAdmin() ? "Save" : "Submit Again") : "Submit Purchase Order"}</button></div></form>`);
+      </div><div class="wfoot"><button type="button" class="btn" id="poCancel">Cancel</button><button type="submit" class="btn primary">${p ? (isAdmin() ? "Save" : "Submit Again") : "Submit Lot Purchase"}</button></div></form>`);
     const here = E.stillHere();
     const ed = linesEditor($("#poLines"), p?.items || []);
     // 3.35: the voice notes and the photos are asked for at the same time, and the form goes on only while it is open
@@ -214,7 +214,7 @@
       E.setBusy(e.target, true, "Saving");
       const { data: po, error } = await sb.rpc("save_purchase_order", { p_id: p?.id || null, p_data: { lot_name: lot, po_date: $("#poDate").value || null, processing_time: $("#poProc").value.trim(),
         authorized_person: $("#poAuth").value.trim(), notes: $("#poNotes").value.trim(), items } });
-      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Run the database update 023_purchase_orders.sql first" : "Could not save the purchase order"); }
+      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Run the database update 023_purchase_orders.sql first" : "Could not save the lot purchase"); }
       const paths = [...keep];
       let lost = 0;
       for (const [i, raw] of picked.entries()) {
@@ -253,12 +253,12 @@
           if (added.length) sb.storage.from("records").remove(added).then(() => {}, () => {});
         } else if (vgone.length) sb.storage.from("records").remove(vgone).then(() => {}, () => {});
       }
-      toast(p ? "Saved." : `Purchase order ${po.po_no} submitted. EMON HASAN reviews it.`);
+      toast(p ? "Saved." : `Lot purchase ${po.po_no} submitted. EMON HASAN reviews it.`);
       location.hash = "po/" + po.id;
     };
   }
 
-  // A small copy of each product photo (JPEG, at most 900 px) kept with the approved purchase order for its PDF; the
+  // A small copy of each product photo (JPEG, at most 900 px) kept with the approved lot purchase for its PDF; the
   // full photos are deleted one month after approval and the PDF keeps the small copies.
   async function printCopies(urls) {
     const out = [];
@@ -294,24 +294,24 @@
     }));
   }
 
-  // ---------- one purchase order ----------
+  // ---------- one lot purchase ----------
   V.po = async (id) => {
-    E.shell("po", "Purchase Order", busy());
+    E.shell("po", "Lot Purchase", busy());
     const here = E.stillHere();
     const { data: p, error } = await sb.from("purchase_orders").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
     if (error && notSet(error)) { $("#main").innerHTML = needUpdate; return; }
-    if (!p) { $("#main").innerHTML = `<div class="empty">Purchase order not found. <a href="#purchase">Back to Purchase Orders</a></div>`; return; }
+    if (!p) { $("#main").innerHTML = `<div class="empty">Lot purchase not found. <a href="#purchase">Back to Lot Purchases</a></div>`; return; }
     const urls = p.photos?.length ? await E.signedMap(p.photos) : new Map();
     const vurls = p.voices?.length ? await E.signedMap(p.voices) : new Map();
     if (!here()) return;
     const mine = p.created_by === meId(), open = ["pending", "negotiation"].includes(p.status);
-    $(".band h1").textContent = `Purchase Order › ${p.po_no}`;
+    $(".band h1").textContent = `Lot Purchase › ${p.po_no}`;
     const lines = (p.items || []).map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item)}</td><td>${esc(l.brand || "")}</td><td class="num">${isAdmin() && open ? `<input type="number" class="ngP" data-i="${i}" min="0" step="0.01" value="${l.price}">` : peso(l.price)}</td>
       <td class="num">${qtyText(l.qty)}</td><td>${l.terms === "fixed" ? "Fixed" : "Negotiable"}</td><td>${esc(l.note || "")}</td><td class="num ngA">${peso(l.amount)}</td></tr>`).join("");
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(p.po_no)} · ${esc(p.lot_name)} ${stPill(p)}</div><div class="wbody">
       ${(() => { const src = p.photos?.length ? p.photos.map((x) => urls.get(x) || "") : p.print_photos || [];
-        return src.length ? `<div class="po-hero n${src.length}">${src.map((u) => `<button type="button" class="pp" data-img="${esc(u)}"><img src="${esc(u)}" alt="Product photo"></button>`).join("")}</div>` : p.status === "cancelled" ? `<small class="muted">The photos were deleted when the purchase order was cancelled.</small>` : ""; })()}
+        return src.length ? `<div class="po-hero n${src.length}">${src.map((u) => `<button type="button" class="pp" data-img="${esc(u)}"><img src="${esc(u)}" alt="Product photo"></button>`).join("")}</div>` : p.status === "cancelled" ? `<small class="muted">The photos were deleted when the lot purchase was cancelled.</small>` : ""; })()}
       ${p.status === "negotiation" ? `<div class="banner warn">${ic("bell")} EMON OVERRUNS authority does not agree with that price. Please negotiate the price, then ${mine ? "press <b>Edit</b>, change the details and submit again" : "the maker edits and submits again"}.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
       ${p.status === "approved" ? `<div class="banner ok">${ic("check")} APPROVED by ${esc(p.approved_by_name || "")} · ${esc(E.dateTime(p.approved_at))}. Buy this lot at the approved price.</div>` : ""}
       ${p.status === "cancelled" ? `<div class="banner closed">CANCELLED by ${esc(p.cancelled_by_name || "")} · ${esc(E.dateTime(p.cancelled_at))}${p.director_note ? " — " + esc(p.director_note) : ""}</div>` : ""}
@@ -357,11 +357,11 @@
       b.disabled = true;
       const { error: e2 } = await sb.rpc("purchase_order_after", { p_id: p.id, p_action: b.dataset.up, p_data: null });
       if (e2) { b.disabled = false; return fail(e2, "Could not decide the update"); }
-      toast(b.dataset.up === "accept_update" ? "Update approved: the purchase order shows the new details." : "Update refused."); V.po(id);
+      toast(b.dataset.up === "accept_update" ? "Update approved: the lot purchase shows the new details." : "Update refused."); V.po(id);
     }));
     if ($("#poDel")) $("#poDel").onclick = async () => {
       // 3.39: the Director deletes any lot, also an approved one (a wrong or test lot), with its photos and voice notes
-      if (!(await E.confirmBox(`Delete purchase order <b>${esc(p.po_no)}</b>${p.status === "approved" ? " (APPROVED)" : ""}? Its photos and voice notes are deleted too. This cannot be undone.`, { ok: "Delete", danger: true }))) return;
+      if (!(await E.confirmBox(`Delete lot purchase <b>${esc(p.po_no)}</b>${p.status === "approved" ? " (APPROVED)" : ""}? Its photos and voice notes are deleted too. This cannot be undone.`, { ok: "Delete", danger: true }))) return;
       const { data: gone, error: e2 } = await sb.rpc("delete_purchase_order", { p_id: p.id });
       if (e2) return fail(e2, "Could not delete");
       if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
@@ -389,8 +389,8 @@
       };
     };
     keepPrint(p, urls);
-    if ($("#poPdf")) $("#poPdf").onclick = async () => { await Promise.all([E.loadSignatures(), E.loadSigners([p.created_by]), keepPrint(p, urls)]); E.openPreview(`Purchase Order ${p.po_no}`, poPage(p, urls), { recId: p.id }); };
-    E.setRecords(`Purchase order: ${p.po_no}`);
+    if ($("#poPdf")) $("#poPdf").onclick = async () => { await Promise.all([E.loadSignatures(), E.loadSigners([p.created_by]), keepPrint(p, urls)]); E.openPreview(`Lot Purchase ${p.po_no}`, poPage(p, urls), { recId: p.id }); };
+    E.setRecords(`Lot purchase: ${p.po_no}`);
   };
 
   // A document with a long list of lines is split over pages: page 1 has the head and the top part, the next pages a short
@@ -417,14 +417,14 @@
     return pages;
   }
 
-  // ---------- the approved purchase order (PDF) ----------
+  // ---------- the approved lot purchase (PDF) ----------
   function poPage(p, urls) {
     const sign = E.approvedBy(p.approved_by, p.approved_by_name, p.approved_at);
     const pics = p.print_photos?.length ? p.print_photos : (p.photos || []).map((x) => urls.get(x)).filter(Boolean);
     const right = `<img src="${E.pdf417DataUrl("EMONPO|" + p.po_no)}" alt="" class="ph-bar"><div class="mono">${esc(p.po_no)}</div>`;
     const rows = p.items || [];
     return pagedDoc({
-      head: E.printHead("PURCHASE ORDER", right), contHead: E.printHead("PURCHASE ORDER", ""),
+      head: E.printHead("LOT PURCHASE", right), contHead: E.printHead("LOT PURCHASE", ""),
       top: `${pics.length ? `<div class="po-print-pics n${pics.length}">${pics.map((u) => `<img src="${esc(u)}" alt="Product photo">`).join("")}</div>` : ""}
         ${E.box("Lot", `<div class="pgrid2">${E.cell("Lot No", p.po_no)}${E.cell("Lot Name", p.lot_name)}${E.cell("Date", mdy(p.po_date))}${E.cell("Processing Time", p.processing_time || "—")}
           ${E.cell("Authorized Responsible", p.authorized_person || "—")}${E.cell("Request Created By", p.created_by_name || "")}</div>`)}`,
@@ -432,8 +432,8 @@
       rows, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item)}${l.note ? `<br><small>${esc(l.note)}</small>` : ""}</td><td>${esc(l.brand || "")}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.qty)}</td><td>${l.terms === "fixed" ? "FIXED" : "NEGOTIABLE"}</td><td class="num">${peso(l.amount)}</td></tr>`,
       totalRow: `<tr class="ptl-tot"><td colspan="4">TOTAL · AVERAGE PRICE BDT ${peso(avg(p))}</td><td class="num">${qtyText(p.total_qty)}</td><td></td><td class="num">${peso(p.total_amount)}</td></tr>`,
       bottom: `${netBox(p)}${p.notes ? E.box("Notes / Details", `<div class="pcell"><div class="pv" style="white-space:pre-wrap">${esc(p.notes)}</div></div>`) : ""}
-        <p class="pdecl">EMON OVERRUNS authority approved this lot — buy this purchase order immediately at the approved price.</p>
-        <p class="po-warn"><b>Warning:</b> this approval does not mean the products must be bought only at the approved price. Depending on the market, the price of this lot can sometimes be higher or lower. This order is for this lot, and all product designs are APPROVED to buy. For a different price, the person who made the purchase order requests an update, and the new details show here after the EOA approves it.</p>
+        <p class="pdecl">EMON OVERRUNS authority approved this lot — buy this lot purchase immediately at the approved price.</p>
+        <p class="po-warn"><b>Warning:</b> this approval does not mean the products must be bought only at the approved price. Depending on the market, the price of this lot can sometimes be higher or lower. This order is for this lot, and all product designs are APPROVED to buy. For a different price, the person who made the lot purchase requests an update, and the new details show here after the EOA approves it.</p>
         ${E.sigs("Request Created By: " + esc(p.created_by_name || ""), "Approved by", sign, E.signerBy(p.created_by))}`,
       caps: pics.length ? { single: 5, first: 9, next: 22, last: 11 } : { single: 11, first: 15, next: 22, last: 11 }
     });

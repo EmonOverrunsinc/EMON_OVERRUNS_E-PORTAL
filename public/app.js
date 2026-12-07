@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.553"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.554"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.553"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.554"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1566,7 +1566,7 @@
     const page = location.hash.slice(1);
     const C_ = [canWrite("customers"), "#newcustomer", "New Customer Account", "user"], INV = [canWrite("invoices"), "#newinvoice", "Add Invoice", "receipt"],
       PAY = [canWrite("payments") || canWrite("invoices"), "#newpayment", "Add Payment", "wallet"], ORD = [canWrite("eooffice"), "#newcustorder", "Add Order", "box"];
-    // 3.99.182: the Invoices page: invoice and order; Payments: payment; Customer Orders: order; Customers: all of them
+    // 3.99.182: the Invoices page: invoice and order; Payments: payment; Purchase Orders: order; Customers: all of them
     const items = ({ customers: [C_, INV, PAY, ORD, [true, "#verify", "Verification", "shield"]],
       invoices: [INV, ORD], payments: [PAY], custorders: [ORD] }[page] || []).filter((x) => x[0]);
     if (!items.length) return;
@@ -1612,7 +1612,7 @@
     { k: "payments", icon: "wallet", label: "Payments" },
     { k: "employees", icon: "users", label: "Employees" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office" }, // 3.99.158: was EO-Office
-    { k: "regional", icon: "globe", label: "Dhaka Office" }, // 3.99.156: Purchase Order, Billing and E-Bill are inside
+    { k: "regional", icon: "globe", label: "Dhaka Office" }, // 3.99.156: Lot Purchase, Billing and E-Bill are inside
     { k: "outlets", icon: "building", label: "Stores" } // 3.99.116: the shops
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
@@ -1634,7 +1634,7 @@
     eooffice: EO_MODULES, newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice",
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
     regional: ["purchase", "billing", "inventory"], // 3.99.156: REGIONAL OFFICE opens for anyone who may open one of them
-    custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Customer Order (an order opens from the customer's profile too)
+    custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
   };
   // Admins see everything; NULL modules = all (older accounts).
   // 3.31: Employees, Payroll and Job Applications come with EO-Office (there is no Employee (HR) access any more)
@@ -1655,7 +1655,7 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   // 3.99.156: the pages inside REGIONAL OFFICE (Purchase Order only for EMON OVERRUNS staff, as before)
-  const REGIONAL = [["purchase", "Purchase Orders", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
+  const REGIONAL = [["purchase", "Lot Purchases", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
   const regionalItems = () => REGIONAL.filter(([k]) => (k === "purchase" ? isStaff() && hasModule("purchase") : hasModule(k)));
   const REG_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"];
   const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", devices: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
@@ -2264,7 +2264,7 @@
       if (data && canOpen("customer")) { location.hash = "customer/" + data.id; return; }
       if (key) { location.hash = "verify/" + encodeURIComponent(t); return; }
     }
-    // 3.37: a customer order's barcode opens that order (3.38.1: OR-202610-0001; CO- on the orders printed before)
+    // 3.37: a purchase order's barcode opens that order (3.38.1: OR-202610-0001; CO- on the orders printed before)
     const co = /^EMONCO\|((?:CO|OR|PO)-\d{6}-\d+)/i.exec(t);
     if (co && canOpen("custorder")) { location.hash = "custorder/" + co[1].toUpperCase(); return true; }
     // 3.99.56: the PDF417 of a box (the box search print) opens that box
@@ -2561,7 +2561,7 @@
   // that was open (Files, Documents …) opens again, so the new file is in view at once. Another record, or the same
   // record opened again later, starts on its first tab.
   const OPEN_TAB = { key: "", i: 0 };
-  function keepTab(sel, key, first = 0) { // 3.99.548: first: the tab a record opens on (a customer order: Tracking)
+  function keepTab(sel, key, first = 0) { // 3.99.548: first: the tab a record opens on (a purchase order: Tracking)
     const btns = $$(sel + " button");
     if (OPEN_TAB.key !== key) { OPEN_TAB.key = key; OPEN_TAB.i = first; }
     btns.forEach((b, i) => b.addEventListener("click", () => { if (OPEN_TAB.key === key) OPEN_TAB.i = i; }));

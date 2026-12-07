@@ -44,11 +44,11 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Customer Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
     .filter((x) => E.hasModule(x[2]) && (x[2] !== "eooffice" || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
-  const MNL = [["custorders", "Customer Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
+  const MNL = [["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
     ["outlets", "Stores", "building", "Store sales and monthly statements", "outlets"],
@@ -68,12 +68,12 @@
   const REG = [
     ["customer_invoices", "INVOICE", "invoice_no", "invoice_date", "invoice", "total_amount"],
     ["payments_received", "PAYMENT RECEIPT", "receipt_no", "paid_date", "payment", "amount"],
-    ["customer_orders", "CUSTOMER ORDER", "order_no", "order_date", "custorder", "total_amount"],
+    ["customer_orders", "PURCHASE ORDER", "order_no", "order_date", "custorder", "total_amount"],
     ["credit_memos", "CREDIT MEMO", "memo_no", "memo_date", "creditmemo", "request_amount"],
     ["order_insurance", "COVERAGE", "ins_no", "created_at", "insurance", "amount"],
     ["collection_vouchers", "COLLECTION VOUCHER", "cv_no", "cv_date", "collection", "amount"],
     ["pay_vouchers", "PAYMENT VOUCHER", "voucher_no", "pay_date", "voucher", "amount"],
-    ["purchase_orders", "PURCHASE ORDER", "po_no", "po_date", "po", "total_amount"],
+    ["purchase_orders", "LOT PURCHASE", "po_no", "po_date", "po", "total_amount"],
     ["payslips", "PAYSLIP", "payslip_no", "pay_date", "", "net_pay"],
     ["cash_vouchers", "CASH VOUCHER", "csh_no", "csh_date", "officevouchers", "amount"]]; // 3.99.419
   // 3.99.408: OFFICE VOUCHERS (SQL 175): one step makes a Collection Voucher (money received) and a Cash Voucher (the same

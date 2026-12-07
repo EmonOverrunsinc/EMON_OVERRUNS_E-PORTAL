@@ -6,13 +6,13 @@
    time asked about (today, this month, OCTOBER …); "this customer" is the customer of the page open, or the one asked
    about before.
    3.60: EVA knows every account of the portal too: billing companies and their bank accounts (vouchers, PHP and BDT sent),
-   e-bills, payroll and employees, credit memos, lots (purchase orders), projects, what waits for the Director's approval and a
+   e-bills, payroll and employees, credit memos, lots (lot purchases), projects, what waits for the Director's approval and a
    business summary; any record number (receipt, voucher, payslip, lot, QC form …) opens its record, and words it does not
    understand are looked for in every record. The chat is kept on this device (until sign-out), with a time on each message,
    quick questions and New Chat.
    Box database: the boxes of the Google Sheet DATABASE, columns A to G (serial no, product, brand, CTN, style, qty, batch).
    READ SHEET reads the sheet (shared as "Anyone with the link can view") and replaces the old rows; a CSV file of the sheet
-   can be read too. A box scanned on a customer order takes its details from it (on the server). */
+   can be read too. A box scanned on a purchase order takes its details from it (on the server). */
 (() => {
   "use strict";
   const E = window.EO;
@@ -108,7 +108,7 @@
     invoices: ["invoices of {c}", "{c} invoices", "unpaid invoices {c}", "{c} open invoice", "show invoice {i}", "{i}", "invoice {i}", "{i} status", "is {i} paid",
       "how many invoice {c}", "list invoice", "unpaid invoices", "open invoices", "{c} unpaid invoice", "check invoice {i}"],
     orders: ["open orders", "pending orders", "orders waiting approval", "how many orders", "orders today", "{o}", "order {o}", "{o} status", "status of order {o}",
-      "{c} orders", "orders of {c}", "delivery today", "prepared orders", "orders to deliver", "what orders are open", "order list", "customer orders",
+      "{c} orders", "orders of {c}", "delivery today", "prepared orders", "orders to deliver", "what orders are open", "order list", "purchase orders", "purchase order list", "customer orders",
       "how many order pending", "orders this month", "check order {o}"],
     gate: ["gate pass {c}", "can i clear {c}", "should i give gate pass to {c}", "clear or hold {c}", "{c} gate pass", "is {c} ok for gate pass", "eva idea {c}",
       "release {c}", "can {c} take goods", "hold {c}", "clearance {c}", "can i release goods to {c}", "what eva says about {c}", "gate pass this customer",
@@ -149,8 +149,8 @@
       "list of staff", "how many workers", "employees count", "new employees", "terminated employees", "all employees", "staff"],
     memos: ["credit memos", "credit memo", "pending credit memos", "memos", "how many credit memos", "returns", "return of items", "memo list", "refunds",
       "credit memo this month", "memos waiting", "replacement requests", "credit memo total", "returns this month", "refund list"],
-    purchase: ["purchase orders", "lots", "lot list", "pending lots", "{l}", "lot {l}", "{l} status", "{l} qty", "how many lots", "purchase order list",
-      "lots this month", "approved lots", "lots waiting approval", "purchase this month", "{l} details", "about {l}", "{l} amount", "new lots", "purchase order {l}",
+    purchase: ["lot purchases", "lots", "lot list", "pending lots", "{l}", "lot {l}", "{l} status", "{l} qty", "how many lots", "lot purchase list",
+      "lots this month", "approved lots", "lots waiting approval", "purchase this month", "{l} details", "about {l}", "{l} amount", "new lots", "lot purchase {l}",
       "this lot", "lot details", "purchase summary"],
     projects: ["projects", "project list", "{j}", "project {j}", "{j} budget", "{j} paid", "{j} remaining", "how much paid for projects", "project budget",
       "how many projects", "projects remaining", "about {j}", "{j} status", "project cost", "open projects", "this project", "project details", "{j} details"],
@@ -515,7 +515,7 @@
     else if (!c) q = q.in("status", ["pending", "approved"]);
     const list = await rows(() => q.order("order_date", { ascending: false }).order("order_no", { ascending: false }));
     const shown = list.slice(0, 10), row = (o) => [`<a href="#custorder/${esc(o.id)}">${esc(o.order_no)}</a>`, o.customers ? esc(nameOf(o.customers)) : "", esc(ORDER_ST[o.status]?.split(" (")[0] || o.status), qtyText(o.total_boxes), peso(o.total_amount)];
-    if (!list.length) return { cust: c || undefined, html: c ? `${custLink(c)} has no customer order${period ? ` in ${esc(period.label)}` : ""}.` : period ? `No customer order in ${esc(period.label)}.` : "No customer order is open now (nothing waits for approval or delivery)." };
+    if (!list.length) return { cust: c || undefined, html: c ? `${custLink(c)} has no purchase order${period ? ` in ${esc(period.label)}` : ""}.` : period ? `No purchase order in ${esc(period.label)}.` : "No purchase order is open now (nothing waits for approval or delivery)." };
     const pend = list.filter((o) => o.status === "pending").length, prep = list.filter((o) => o.status === "approved").length;
     return { cust: c || undefined, html: `${c ? `${custLink(c)} — ` : ""}${list.length} order${list.length === 1 ? "" : "s"}${period ? ` in ${esc(period.label)}` : c ? "" : " open"}${pend || prep ? ` (${pend} wait${pend === 1 ? "s" : ""} for your approval, ${prep} prepared to deliver)` : ""}:
       ${table(["Order", "Customer", "Status", "Boxes", "Amount PHP"], shown.map(row))}` };
@@ -684,19 +684,19 @@
   }
   // lots (purchase orders): one, or what waits for review and what was approved in the time asked (this month)
   async function aPurchase(lot, period) {
-    if (!E.hasModule("purchase")) return noAccess("Purchase Order");
+    if (!E.hasModule("purchase")) return noAccess("Lot Purchase");
     if (lot) {
       const p = await one(sb.from("purchase_orders").select("id, po_no, lot_name, po_date, status, total_qty, total_amount, approved_by_name, arrived_at, pending_update").eq("id", lot.id).maybeSingle());
-      if (!p) return { html: "That purchase order is not found." };
-      return { ent: { kind: "lot", item: lot }, html: `Purchase order <b>${poLink(p)}</b> · lot <b>${esc(p.lot_name)}</b> · <b>${esc(PO_ST[p.status] || p.status)}</b>${p.pending_update ? " · an UPDATE waits for your review" : ""}
+      if (!p) return { html: "That lot purchase is not found." };
+      return { ent: { kind: "lot", item: lot }, html: `Lot purchase <b>${poLink(p)}</b> · lot <b>${esc(p.lot_name)}</b> · <b>${esc(PO_ST[p.status] || p.status)}</b>${p.pending_update ? " · an UPDATE waits for your review" : ""}
         <br>${esc(mdy(p.po_date))} · ${qtyText(p.total_qty)} pcs · ${bdtM(p.total_amount)} · average ${bdtM(num(p.total_qty) ? num(p.total_amount) / num(p.total_qty) : 0)} a pc${p.approved_by_name ? `<br>Approved by ${esc(p.approved_by_name)}` : ""}` };
     }
     const list = await rows(() => sb.from("purchase_orders").select("id, po_no, lot_name, po_date, status, total_qty, total_amount, pending_update").order("po_date", { ascending: false }).order("id"));
-    if (!list.length) return { html: `No purchase order yet. <a href="#newpurchase">New Purchase Order</a>` };
+    if (!list.length) return { html: `No lot purchase yet. <a href="#newpurchase">New Lot Purchase</a>` };
     const p = period || monthPeriod(), wait = list.filter((x) => ["pending", "negotiation"].includes(x.status) || x.pending_update);
     const appr = list.filter((x) => x.status === "approved" && inPeriod(x.po_date, p));
     const row = (x) => [poLink(x), esc(x.lot_name), esc(x.pending_update ? "UPDATE" : PO_ST[x.status] || x.status), qtyText(x.total_qty), peso(x.total_amount)];
-    return { html: `${plural(list.length, "purchase order")} (lots) · waiting for review: <b>${wait.length}</b>
+    return { html: `${plural(list.length, "lot purchase")} (lots) · waiting for review: <b>${wait.length}</b>
       <br>Approved ${during(p)}: ${plural(appr.length, "lot")} · ${qtyText(sumOf(appr, "total_qty"))} pcs · ${bdtM(sumOf(appr, "total_amount"))}
       ${table(["Lot No", "Lot", "Status", "Qty", "BDT"], (wait.length ? wait : appr.length ? appr : list).slice(0, 10).map(row))}` };
   }
@@ -749,7 +749,7 @@
     if (coll) L.push(["Payments received", `${money(coll.sum)} · ${plural(coll.n, "payment")}`, "#payments"]);
     if (bal) { const owing = bal.filter((x) => x.due > 0.004); L.push(["Total due (to collect)", `${money(sumOf(owing, "due"))} · ${plural(owing.length, "customer")}`, "#customers"]); }
     if (over) L.push(["Overdue", `${money(sumOf(over, "balance"))} · ${plural(over.length, "invoice")}`, "#invoices"]);
-    if (ords) L.push(["Open customer orders", `${ords.length} (${ords.filter((o) => o.status === "pending").length} wait for approval)`, "#custorders"]);
+    if (ords) L.push(["Open purchase orders", `${ords.length} (${ords.filter((o) => o.status === "pending").length} wait for approval)`, "#custorders"]);
     if (bill) L.push(["Billing sent", `${money(sumOf(bill, "amount_php"))} = ${bdtM(sumOf(bill, "amount_bdt"))}`, "#billing"]);
     if (eb) L.push(["E-Bills not paid", `${bdtM(sumOf(eb, "balance_bdt"))} · ${plural(eb.length, "e-bill")}`, "#inventory"]);
     if (sal) L.push(["Unpaid salary", money(sumOf(sal, "balance")), "#payroll"]);
@@ -801,7 +801,7 @@
     [/^CR-/, null, "change_requests", "request_no", "id, request_no, target_label, status, requested_by_name",
       (r) => `Correction <a href="#changes"><b>${esc(r.request_no)}</b></a>: ${esc(r.target_label || "")} · <b>${esc(String(r.status || "").toUpperCase())}</b>${r.requested_by_name ? ` · asked by ${esc(r.requested_by_name)}` : ""}`]
   ];
-  const MENU_NAME = { payments: "Payment", invoices: "Invoice", billing: "Billing", mbilling: "Manila Billing", creditmemos: "Credit Memo", eooffice: "Manila Office", employees: "Employees", projects: "Project", purchase: "Purchase Order", customers: "Customer", inventory: "E-Bill" };
+  const MENU_NAME = { payments: "Payment", invoices: "Invoice", billing: "Billing", mbilling: "Manila Billing", creditmemos: "Credit Memo", eooffice: "Manila Office", employees: "Employees", projects: "Project", purchase: "Lot Purchase", customers: "Customer", inventory: "E-Bill" };
   async function aFind(code) {
     const d = DOCS.find(([re]) => re.test(code));
     if (!d) return { html: `<a href="#find/${encodeURIComponent(code)}">Search for ${esc(code)}</a>` };

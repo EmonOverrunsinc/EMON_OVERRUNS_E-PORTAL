@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL — Customer Order (3.37), in EO-Office.
+/* EMON OVERRUNS E-PORTAL — Purchase Order (3.37), in EO-Office.
    An order for a customer, like the paper order: the CUSTOMER (3.38.1: no Delivered To, the order goes to the customer it is for),
    ADDRESS, ACCOUNT NO, BATCH NO (3.39; was REFERENCES), DATE, DUE DATE, TERMS, NOTE and the
    lines QUANTITY | BOXES | CODE | PCS | LOT NO. | PRODUCT | PRICE | AMOUNT (QUANTITY = BOXES × PCS, AMOUNT = QUANTITY × PRICE), with up
@@ -18,7 +18,7 @@
   const V = window.EO_VIEWS;
   const canW = () => E.canWrite("eooffice");
   const notSet = (e) => ["PGRST205", "PGRST202", "42P01"].includes(e?.code) || /customer_order|schema cache/i.test(e?.message || "");
-  const needUpdate = `<div class="empty">Customer Order needs the database update <b>RUN_041_TO_046.sql</b>. Run it in the Supabase SQL Editor.</div>`;
+  const needUpdate = `<div class="empty">Purchase Order needs the database update <b>RUN_041_TO_046.sql</b>. Run it in the Supabase SQL Editor.</div>`;
   const rand = () => Math.random().toString(36).slice(2, 8);
   const MAX_LINES = 200, MAX_COLS = 4, MAX_PHOTOS = 5; // 3.99.32: one line per box: up to 200
   // the status of an order in 3 steps (3.39): 1 CREATE ORDER (made, waiting for the Director) → 2 PREPARED (approved: ready to
@@ -51,7 +51,7 @@
   const deliveryUrl = (no, code) => `${location.origin}${location.pathname}#${deliveryHash(no, code)}`;
 
   // ======================================================================
-  // The list (EO-Office › Customer Order)
+  // The list (EO-Office › Purchase Order)
   // ======================================================================
   // 3.99.33: SOLD BOXES (box_sales, 099): the boxes of the invoiced orders with their price; search; Download CSV
   V.soldboxes = async () => {
@@ -104,7 +104,7 @@
   V.boxlist = () => { location.replace("#eooffice"); }; // 3.99.280: no Box List (boxes are found with the search bar)
 
   V.custorders = async () => {
-    E.shell("custorders", "Customer Orders", `${E.eoTabs("custorders")}<div id="coBody">${busy()}</div>`);
+    E.shell("custorders", "Purchase Orders", `${E.eoTabs("custorders")}<div id="coBody">${busy()}</div>`);
     if (!E.hasModule("eooffice") || !E.isStaff()) { location.hash = "eooffice"; return; }
     const here = E.stillHere();
     const { data, error } = await E.allRows(() => sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)")
@@ -178,7 +178,7 @@
     $("#coFind").oninput = paint;
     $("#coScan").onclick = () => E.scanDialog((text) => E.openScanned(text));
     paint();
-    E.setRecords(`Customer orders: ${rows.length}`);
+    E.setRecords(`Purchase orders: ${rows.length}`);
   };
 
   // ======================================================================
@@ -191,7 +191,7 @@
     if (here()) orderForm(null, c);
   };
   V.editcustorder = async (id) => {
-    E.shell("editcustorder", "Edit Customer Order", busy());
+    E.shell("editcustorder", "Edit Purchase Order", busy());
     const here = E.stillHere();
     const { data: o, error } = await sb.from("customer_orders").select("*, customers(*)").eq("id", id).maybeSingle();
     if (!here()) return;
@@ -205,8 +205,8 @@
   function orderForm(o, preset) {
     const terms0 = o?.payment_terms === "CASH ON DELIVERY" ? "COD" : o?.payment_terms || ""; // 3.84
     const known = !terms0 || E.TERMS.includes(terms0);
-    E.shell(o ? "editcustorder" : "newcustorder", o ? `Edit ${o.order_no}` : "New Customer Order", `
-      <form class="window" id="coForm" novalidate><div class="wtitle">${o ? `Customer Order ${esc(o.order_no)}` : "Customer Order"}</div><div class="wbody">
+    E.shell(o ? "editcustorder" : "newcustorder", o ? `Edit ${o.order_no}` : "New Purchase Order", `
+      <form class="window" id="coForm" novalidate><div class="wtitle">${o ? `Purchase Order ${esc(o.order_no)}` : "Purchase Order"}</div><div class="wbody">
         ${o?.status === "completed" ? `<div class="banner warn">This order is COMPLETED. Saving it changes its invoice too (boxes, pcs, amount, terms, date). The customer stays the same.</div>` : ""}
         <fieldset class="opt of-step"><legend><i>1</i> Customer</legend><div id="coCust"></div></fieldset>
         <fieldset class="opt of-step"><legend><i>2</i> Boxes</legend>
@@ -286,7 +286,7 @@
       return `✔ Box ${ser}: ${[b.product, b.brand && b.brand !== "-" ? b.brand : "", b.qty ? `${qtyText(b.qty)} pcs` : "", b.batch].filter(Boolean).join(" · ")} · ${boxesText(picked.length)}`;
     };
     $("#cfScan").onclick = () => E.scanDialog((text) => scanBox(readLabel(text).serial_no), {
-      title: "Scan Boxes — Customer Order", hint: "Point the camera at the QR or PDF417 code of each box label. Each box fills the order lines; press Close when done.", keep: true });
+      title: "Scan Boxes — Purchase Order", hint: "Point the camera at the QR or PDF417 code of each box label. Each box fills the order lines; press Close when done.", keep: true });
     const typed = async () => { const r = await scanBox($("#cfSer").value); toast(r.slice(2), r.startsWith("✖")); if (r.startsWith("✔")) $("#cfSer").value = ""; $("#cfSer").focus(); };
     $("#cfAdd").onclick = typed;
     $("#cfSer").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); typed(); } };
@@ -440,7 +440,7 @@
   // ======================================================================
   // id: the order's id, or its number (OR-202610-0001: from an invoice or a scanned order; 3.38.1: CO- before, both are found)
   V.custorder = async (id) => {
-    E.shell("custorder", "Customer Order", busy());
+    E.shell("custorder", "Purchase Order", busy());
     const here = E.stillHere(), m = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(id || ""), nos = m ? [`PO-${m[1]}`, `OR-${m[1]}`, `CO-${m[1]}`] : null;
     const boxesOf = (oid) => sb.from("customer_order_boxes").select("*").eq("order_id", oid).order("created_at").order("id");
     const [{ data: o, error }, bx0] = await Promise.all([
@@ -623,7 +623,7 @@
     const c = o.customers || {}, cols = o.extra_columns || [], w = canW();
     const sumPcs = boxes.reduce((s, b) => s + num(b.pcs), 0);
     const deliverNow = !!o.delivery_code && o.status === "approved"; // the paper's Complete Delivery page (048)
-    $(".band h1") && ($(".band h1").textContent = `Customer Order › ${o.order_no}`); E.setTrx(o.id);
+    $(".band h1") && ($(".band h1").textContent = `Purchase Order › ${o.order_no}`); E.setTrx(o.id);
     const banner = o.status === "pending" ? `<div class="banner warn">${ic("clock")} WAITING FOR APPROVAL — EMON HASAN approves the order. Then it is CONFIRMED and the delivery can start.</div>`
       : o.status === "cancelled" ? `<div class="banner closed">CANCELLED${o.cancelled_by_name ? ` by ${esc(o.cancelled_by_name)}` : ""}${o.cancelled_at ? ` on ${esc(mdy(o.cancelled_at))}` : ""}${o.cancel_note ? ` — ${esc(o.cancel_note)}` : ""}</div>`
       : o.status === "approved" && o.delivery_request_at ? `<div class="banner warn">${ic("clock")} DELIVERY SUBMITTED — ${esc(o.delivery_request_by || "ORDER PAPER")} · ${esc(E.dateTime(o.delivery_request_at))} · Waiting approval</div>`
@@ -632,7 +632,7 @@
     const facts = [["Date", mdy(o.order_date)], ["Batch No", o.reference || "—"], ["Terms", o.payment_terms || "—"], ["Due Date", mdy(dueOf(o)) || "—"], ["Boxes", qtyText(o.total_boxes)], ["Pcs", qtyText(o.total_pcs)]];
     const head = (asg) => `<section class="coh">
       <div class="coh-main">
-        <div class="coh-top"><div class="coh-id"><small>Customer Order</small><h2 class="mono">${esc(o.order_no)}</h2><div class="coh-st">${stPill(o)}<span id="coInsMini"></span></div></div>
+        <div class="coh-top"><div class="coh-id"><small>Purchase Order</small><h2 class="mono">${esc(o.order_no)}</h2><div class="coh-st">${stPill(o)}<span id="coInsMini"></span></div></div>
           <div class="coh-amt"><small>Order Amount</small><b>PHP ${peso(o.total_amount)}</b></div></div>
         <div class="coh-cust">${ic("user")}<div>${E.canOpen("customer") ? `<a href="#customer/${c.id}"><b>${esc(fullName(c))}</b></a>` : `<b>${esc(fullName(c))}</b>`}${c.account_no ? `<small class="mono">${esc(c.account_no)}</small>` : ""}</div></div>
         <div class="coh-facts">${facts.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
@@ -749,17 +749,17 @@
     $$("[data-trk-go]").forEach((b) => (b.onclick = () => { const t = $(`#coPfTabs [data-t="${b.dataset.trkGo}"]`); if (t) { t.click(); t.scrollIntoView({ block: "center", behavior: "smooth" }); } }));
     $$("[data-pod]").forEach((b) => (b.onclick = () => showPod(o, urls)));
     $$("[data-og]").forEach((b) => (b.onclick = () => $(b.dataset.og)?.click())); // 3.99.30: the guide presses the old button
-    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Customer Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id, recId: o.id }); };
+    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id, recId: o.id }); };
     $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { customerId: o.customer_id });
     // 3.38.1: everything in one PDF: the order (with its invoice and delivery), the Delivery Sheet with the boxes, the check photos
-    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Customer Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id, recId: o.id }); };
+    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id, recId: o.id }); };
     bindBoxes(o, boxes, reload);
     if ((o.status === "approved" && w && !deliverNow) || canFixDelivery(o)) bindDelivery(o, boxes, urls, reload);
     E.insOrderStrip?.(o, $("#coIns")); // 3.72: insurance COVERED / EXPIRES, or Add Insurance before delivery
     E.insMini?.($("#coInsMini"), { orderId: o.id, terms: o.payment_terms }); // 3.78.2: the small COVERED badge at the top
     if (E.insForOrder && $("#coInvIns")) E.insForOrder(o.id).then((i) => { if (i && $("#coInvIns")) $("#coInvIns").innerHTML = E.insBox(i); }); // 3.73.4: on the Invoice tab
     $$("[data-ph]").forEach((b) => (b.onclick = () => E.lightbox(b.dataset.ph)));
-    E.setRecords(`Customer order: ${o.order_no}`);
+    E.setRecords(`Purchase order: ${o.order_no}`);
   }
   const payPill = (i) => pill(i.pay_status);
 
@@ -1314,7 +1314,7 @@
   }
 
   // ======================================================================
-  // Prints: the CUSTOMER ORDER (with the invoice and the delivery when completed) and the DELIVERY SHEET
+  // Prints: the PURCHASE ORDER (with the invoice and the delivery when completed) and the DELIVERY SHEET
   // ======================================================================
   // 3.39: the barcode carries the paper's secret code, and the QR code opens its Complete Delivery page (any phone camera)
   const codesHtml = (o, extra = "") => {
@@ -1335,7 +1335,7 @@
       <div class="psig one">${qrFoot(o)}${E.sigCol("Authorized Signature", sign)}</div>`; // 3.39: only EMON HASAN's approval signature
     const extraBoxes = done && inv ? 1 : 0;
     return E.pagedDoc({
-      head: E.printHead("CUSTOMER ORDER", codesHtml(o, `<div class="co-bigbox">${esc(boxesText(o.total_boxes))}</div>`)), contHead: E.printHead("CUSTOMER ORDER", ""),
+      head: E.printHead("PURCHASE ORDER", codesHtml(o, `<div class="co-bigbox">${esc(boxesText(o.total_boxes))}</div>`)), contHead: E.printHead("PURCHASE ORDER", ""),
       // 3.39: no address on the order (the customer's account says where it goes)
       top: stLine(o) + E.box("Order", `<div class="pgrid2">${E.cell("Customer", fullName(c))}${E.cell("Account No", c.account_no || "")}${E.cell("Order No", o.order_no)}${E.cell("Batch No", o.reference || "")}
         ${E.cell("Date", mdy(o.order_date))}${E.cell("Due Date", mdy(dueOf(o)))}${E.cell("Terms of Payment", o.payment_terms || "")}${E.cell("Note", o.note || "")}${asgCell(o)}</div>`),
@@ -1389,7 +1389,7 @@
     const used = 9 + lines.length + (done && inv ? 4 : 0) + (o.delivered_at ? 3 : 0) + (pics.length ? 7 : 0);
     const rows = boxes.length ? boxes : [null];
     return E.pagedDoc({
-      head: E.printHead("CUSTOMER ORDER — ALL DETAILS", codesHtml(o, `<div class="co-bigbox">${esc(boxesText(o.total_boxes))}</div>`)), contHead: E.printHead("CUSTOMER ORDER — ALL DETAILS", ""),
+      head: E.printHead("PURCHASE ORDER — ALL DETAILS", codesHtml(o, `<div class="co-bigbox">${esc(boxesText(o.total_boxes))}</div>`)), contHead: E.printHead("PURCHASE ORDER — ALL DETAILS", ""),
       top, boxTitle: `Boxes (${vsText(o.total_boxes, nBoxes(boxes), o.status === "completed")})`,
       thead: `<tr><th>#</th><th>Serial No.</th><th>Code</th><th>Batch No.</th><th>Items</th><th>Brand</th><th>CTN</th><th class="num">Pcs</th></tr>`,
       rows, rowHtml: (b, i) => b ? `<tr class="ad-r"><td>${i + 1}</td><td class="mono">${b.serial_no ? esc(b.serial_no) : "-"}</td><td>${esc(b.code || "")}</td><td>${esc(b.batch_no || "")}</td><td>${esc(b.items || "")}</td><td>${esc(b.brand || "")}</td><td>${esc(b.ctn || "")}</td><td class="num">${qtyText(b.pcs)}</td></tr>`
@@ -1583,9 +1583,9 @@
     return error ? null : data || [];
   }
   function ordersHtml(rows, custId) {
-    return `${canW() ? `<div class="btnrow"><a class="btn primary" href="#newcustorder/${custId}">${ic("plus")} New Customer Order</a></div>` : ""}
+    return `${canW() ? `<div class="btnrow"><a class="btn primary" href="#newcustorder/${custId}">${ic("plus")} New Purchase Order</a></div>` : ""}
       ${E.grid({ cols: [{ label: "Order No", get: (o) => o.order_no }, { label: "Date", get: (o) => mdy(o.order_date) }, { label: "Boxes", num: true, get: (o) => qtyText(o.total_boxes) },
-        { label: "Amount", num: true, get: (o) => peso(o.total_amount) }, { label: "Status", html: stPill }], rows, onRow: true, empty: "No customer orders yet." })}`;
+        { label: "Amount", num: true, get: (o) => peso(o.total_amount) }, { label: "Status", html: stPill }], rows, onRow: true, empty: "No purchase orders yet." })}`;
   }
 
   Object.assign(E, { customerOrdersOf: ordersOf, customerOrdersHtml: ordersHtml, deliveryHashOf, orderTimeline: timelineHtml });

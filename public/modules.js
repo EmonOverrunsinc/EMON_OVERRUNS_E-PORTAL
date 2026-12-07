@@ -54,7 +54,7 @@
   const slug = (t) => String(t).replace(/[^\w\-]+/g, "_");
   const KIND = {
     photo: "Profile Photo", requirement: "Requirement", signed_form: "Signed Copy", receipt: "Payment Receipt", delivery_receipt: "Delivery Receipt",
-    purchase_order: "Purchase Order", proof: "Proof", application: "Application Form", signature: "Signature Form", report: "Report", approval: "Approved Document", other: "Other",
+    purchase_order: "Lot Purchase", proof: "Proof", application: "Application Form", signature: "Signature Form", report: "Report", approval: "Approved Document", other: "Other",
     bill: "E-Bill Copy", shipping_bill: "Shipping Fee Receipt", sales_report: "Sales Report", contract: "Contract of Lease"
   };
   async function autoName(ownerType, ownerId, kind, extraIndex = 0) {
@@ -622,8 +622,8 @@
       [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "New Payment", "wallet", "green"],
       [E.canWrite("creditmemos"), "#newcreditmemo", "New Credit Memo", "tag", "orange"],
       [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "teal"],
-      [isStaff() && H("purchase"), "#newpurchase", "New Purchase Order", "order", "pink"],
-      [E.canWrite("eooffice"), "#newcustorder", "New Customer Order", "box", "purple"],
+      [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "pink"],
+      [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "box", "purple"],
       [true, "#verify", "Verification", "shield", "gray"]
     ].filter((q) => q[0]);
     const now = new Date(), today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${mdy(isoToday())}`;
@@ -656,7 +656,7 @@
         ${H("invoices") ? box("dInv", "Recent Invoices", "invoices") : ""}
         ${H("payments") ? box("dPay", "Recent Collections", "payments") : ""}
         ${H("customers") ? box("dApps", "Pending Applications", "", ` id="dAppsBox" hidden`) : ""}
-        ${isStaff() && H("purchase") ? box("dComm", "Purchase Orders", "purchase") : ""}
+        ${isStaff() && H("purchase") ? box("dComm", "Lot Purchases", "purchase") : ""}
       </div>`);
     myDeliveries();
 
@@ -752,21 +752,21 @@
     }
     E.setRecords(`Customers: ${activeN.error ? "—" : activeN.count || 0}`);
   };
-  // 3.0: Purchase Orders on the dashboard: the ones waiting for review, then this month's approved lots with their
+  // 3.0: Lot Purchases on the dashboard: the ones waiting for review, then this month's approved lots with their
   // quantity and average price.
   async function loadCommunityBox() {
     const el0 = $("#dComm"); if (!el0) return;
     const { data, error } = await sb.from("purchase_orders").select("id, po_no, lot_name, status, total_qty, total_amount, po_date, pending_update").order("created_at", { ascending: false }).limit(300);
     const el = $("#dComm"); if (!el) return;
-    if (error) { el.innerHTML = `<div class="empty small">Purchase Orders need the database update 023_purchase_orders.sql.</div>`; return; }
+    if (error) { el.innerHTML = `<div class="empty small">Lot Purchases need the database update 023_purchase_orders.sql.</div>`; return; }
     const rows = data || [], m = isoToday().slice(0, 7);
     const wait = rows.filter((p) => ["pending", "negotiation"].includes(p.status) || p.pending_update);
     const appr = rows.filter((p) => p.status === "approved" && String(p.po_date).slice(0, 7) === m);
     const q = appr.reduce((s, p) => s + num(p.total_qty), 0), a = appr.reduce((s, p) => s + num(p.total_amount), 0);
     const line = (p) => `<a class="po-rv" href="#po/${p.id}"><b>${esc(p.po_no)}</b><span>${esc(p.lot_name)} · ${Number(p.total_qty).toLocaleString("en-PH")} pcs · avg BDT ${peso(num(p.total_qty) ? num(p.total_amount) / num(p.total_qty) : 0)}</span>${pill(p.status === "approved" ? "approved" : "pending", p.status === "negotiation" ? "NEGOTIATION" : p.pending_update ? "UPDATE" : p.status.toUpperCase())}</a>`;
-    el.innerHTML = `${wait.length ? `<div class="po-dh">${isAdmin() ? "Waiting for your review" : "Purchase order requests"} (${wait.length})</div>${wait.slice(0, 4).map(line).join("")}` : ""}
+    el.innerHTML = `${wait.length ? `<div class="po-dh">${isAdmin() ? "Waiting for your review" : "Lot purchase requests"} (${wait.length})</div>${wait.slice(0, 4).map(line).join("")}` : ""}
       <div class="po-dh">Approved this month · ${appr.length} lot${appr.length === 1 ? "" : "s"} · ${q.toLocaleString("en-PH")} pcs · average BDT ${peso(q ? a / q : 0)}</div>
-      ${appr.length ? appr.slice(0, 5).map(line).join("") : `<div class="empty small">No approved purchase orders this month. <a href="#newpurchase">New Purchase Order</a></div>`}`;
+      ${appr.length ? appr.slice(0, 5).map(line).join("") : `<div class="empty small">No approved lot purchases this month. <a href="#newpurchase">New Lot Purchase</a></div>`}`;
   }
   // Admin to-do: everything waiting for a decision. 3.36: only what has something shows (1 Customer application,
   // 2 Corrections …); with nothing waiting the box stays hidden. 3.60: EVA reads the same list ([count, label, link]).
@@ -791,7 +791,7 @@
       cnt(sb.from("outlet_closures").select("id", head).eq("status", "pending")) // 3.99.196: a non-working day asked by a shop
     ]);
     return [[apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
-      [contacts, "Contact message", "#contacts"], [pos, "Purchase order", "#purchase"], [cords, "Customer order", "#custorders"], [prints, "Print request", "#printreqs"],
+      [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [prints, "Print request", "#printreqs"],
       [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "New device approval", "#devices"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
   E.todoItems = todoItems;
@@ -1161,7 +1161,7 @@
     for (const m of memos.data || []) (m.is_return ? rets : cms).push(m);
     const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || [], aiLog.data || []).length : 0})`];
     const showOrders = isStaff() && !!E.customerOrdersOf; // 3.37: the customer's orders (tab 10)
-    if (showOrders) tabs.push("Customer Orders");
+    if (showOrders) tabs.push("Purchase Orders");
     const boss = isAdmin(); // 3.99.220: INFO only for the Director: the bio data, documents, medals history and forms
     const achAt = isStaff() && !boss ? tabs.push("Achieved") - 1 : -1; // 3.99.180/200: medals and the prize pool (staff)
     const infoAt = boss ? tabs.push("Personal Details") - 1 : -1;
@@ -1192,7 +1192,7 @@
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
-        ${c.status === "active" && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Customer Order</a>` : ""}
+        ${c.status === "active" && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
         ${isApprovedAccount(c) && isStaff() && !closed ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
         ${E.canWrite("customers") ? `<button type="button" class="btn${c.hide_identity ? " ok" : ""}" id="pfHide">${ic("lock")} ${c.hide_identity ? "Identity Hidden on Papers" : "Hide Identity on Papers"}</button>` : ""}
         <span class="grow"></span>
@@ -1275,10 +1275,10 @@
     E.keepTab("#pfTabs", "customer:" + c.id);
     if (showOrders) E.customerOrdersOf(c.id).then((rows) => {
       const el = $("#pfOrders"); if (!el || !here()) return;
-      if (!rows) { el.innerHTML = `<div class="empty">Customer orders need the database update <b>RUN_041_TO_046.sql</b>.</div>`; return; }
+      if (!rows) { el.innerHTML = `<div class="empty">Purchase orders need the database update <b>RUN_041_TO_046.sql</b>.</div>`; return; }
       el.innerHTML = E.customerOrdersHtml(rows, c.id);
       E.bindGrid(el, rows, (o) => (location.hash = "custorder/" + o.id));
-      const t = $('#pfTabs button[data-t="10"]'); if (t) t.textContent = `Customer Orders (${rows.length})`;
+      const t = $('#pfTabs button[data-t="10"]'); if (t) t.textContent = `Purchase Orders (${rows.length})`;
     });
     E.bindGrid($('[data-p="2"]'), invs.data || [], (r) => (location.hash = "invoice/" + r.id));
     E.bindGrid($('[data-p="3"]'), pays.data || [], (r) => (location.hash = "payment/" + r.id));
@@ -1806,7 +1806,7 @@
             <label for="niTermsX" class="nitx" hidden>Other Terms *</label><input type="text" id="niTermsX" class="nitx" maxlength="60" placeholder="e.g. 2 POST-DATED CHECKS" hidden>
             <span>Due Date</span><b id="niDue">—</b></div>
 </fieldset>
-          <fieldset class="opt"><legend>Customer Order</legend><div class="fields wide">
+          <fieldset class="opt"><legend>Purchase Order</legend><div class="fields wide">
             <label for="niPo">Order No</label><input type="text" id="niPo" maxlength="60" placeholder="e.g. PO-202611-0001"></div></fieldset>
           <fieldset class="opt"><legend>Documents</legend><div class="fields wide">
             ${fileField("niInvF", "Upload Invoice Copy", 'accept="image/*,application/pdf"')}
@@ -1900,7 +1900,7 @@
       <div class="formgrid"><div class="fields wide">
         <span>Customer</span><span><a href="#customer/${inv.customer_id}"><b>${esc(fullName(inv))}</b>${inv.account_no ? ` (${esc(inv.account_no)})` : ""}</a> ${inv.customer_status !== "active" ? pill(inv.customer_status) : ""}</span>
         <span>Invoice Date</span><span>${mdy(inv.invoice_date)}</span>
-        <span>Order No</span><span>${/^(CO|OR|PO)-\d{6}-\d+$/.test(inv.po_number || "") && E.canOpen("custorder") ? `<a href="#custorder/${esc(inv.po_number)}">${esc(inv.po_number)}</a> <small class="muted">Customer Order</small>` : esc(inv.po_number || "—")}</span>
+        <span>Order No</span><span>${/^(CO|OR|PO)-\d{6}-\d+$/.test(inv.po_number || "") && E.canOpen("custorder") ? `<a href="#custorder/${esc(inv.po_number)}">${esc(inv.po_number)}</a> <small class="muted">Purchase Order</small>` : esc(inv.po_number || "—")}</span>
         <span>Terms of Payment</span><span>${esc(inv.payment_terms || "—")}</span><span>Due Date</span><span>${mdy(inv.due_date) || "—"}</span>
         <span>Recorded By</span><span>${esc(inv.created_by_name || "")}</span></div>
       <div class="fields wide"><span>Total Boxes</span><b>${qtyText(inv.total_boxes)}</b><span>Total Pcs</span><b>${qtyText(inv.total_pcs)}</b>
@@ -2021,7 +2021,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     E.setRecords(`Invoice: ${inv.invoice_no}`);
   };
   // The invoice print. links: the payments linked to it (2.9), listed with the amount each one paid.
-  // 3.99.141: the customer order an invoice was made from (its items show on the invoice page and the printed invoice)
+  // 3.99.141: the purchase order an invoice was made from (its items show on the invoice page and the printed invoice)
   async function invOrder(invId, orderNo) {
     const f = "id, order_no, lines, extra_columns, total_boxes, total_pcs, total_amount";
     try {
@@ -2674,7 +2674,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     return hits.find(Boolean) || "";
   }
   const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
-    RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "officevouchers"], ORD: ["Customer Order", "custorder/"], BUY: ["Purchase Order", "po/"],
+    RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "officevouchers"], ORD: ["Purchase Order", "custorder/"], BUY: ["Lot Purchase", "po/"],
     PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
   V.find = async (q) => {
     const t = cleanQ(q);
@@ -2690,7 +2690,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (/^EMONQCK?\|/i.test(t) && (await E.openScanned(t)) !== false) { done(); return; }
     const trx = (t.replace(/^TRX\s*(ID)?\s*/i, "").match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) || [])[0];
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
-    const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a customer order no opens that order
+    const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a purchase order no opens that order
     if (om && E.canOpen?.("custorder")) {
       const { data: o } = await Promise.resolve(sb.from("customer_orders").select("id").in("order_no", ["PO-", "OR-", "CO-"].map((p) => p + om[1])).limit(1).maybeSingle()).then((r) => r, () => ({ data: null }));
       if (!here()) return;
@@ -2990,8 +2990,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   // 3.99.441: DATA BACKUP: every main table in one Excel file (one sheet each), read page by page (the Director sees all)
   const BACKUP = [["Customers", "customers"], ["Invoices", "invoice_balances"], ["Payments", "payments_received"], ["Credit Memos", "credit_memos"],
-    ["Customer Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
-    ["Purchase Orders", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
+    ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
+    ["Lot Purchases", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
     ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
     ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"]];
   async function dataBackup(btn) {

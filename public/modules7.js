@@ -1,6 +1,6 @@
 /* EMON OVERRUNS E-PORTAL — step-by-step forms (3.5).
    Every long form (customer application, job application, employee, order, invoice, payment, credit memo, project, voucher,
-   purchase order, e-bill ...) is shown one section at a time: a progress bar, Back / Continue, and at the end a Review page
+   lot purchase, e-bill ...) is shown one section at a time: a progress bar, Back / Continue, and at the end a Review page
    that lists everything that was written, with an Edit button for each section. Submit is on the Review page; the usual
    approval by the Director follows as before.
    The forms themselves are not changed: their sections (fieldsets) become the steps, and their own Submit button, checks and

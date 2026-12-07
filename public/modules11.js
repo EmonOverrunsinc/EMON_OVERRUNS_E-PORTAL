@@ -1,7 +1,7 @@
 /* EMON OVERRUNS E-PORTAL — EVA, EMON Virtual Assistant (3.38: the Gate Pass AI; 3.38.1: named EVA, and it reads every customer record).
    A small artificial neural network (14 inputs → 8 hidden neurons → 1 output) that learns from everything the server keeps
    about each customer — invoices, payments and the invoices they are linked to, overdue days, credit memos and returns, charges
-   and settlement adjustments, customer orders still open, suspensions and closures, collection letters, and every gate pass
+   and settlement adjustments, purchase orders still open, suspensions and closures, collection letters, and every gate pass
    decision — and gives its idea when a Gate Pass is asked for: CLEAR or HOLD, how sure it is, and why. The Director decides;
    every decision is learned.
    It learns from: (1) the Director's decisions on Requests for Clearance (approved = CLEAR, hold = HOLD) and the gate passes
@@ -22,7 +22,7 @@
   const FEATURES = [["age", "Business with us"], ["invoices", "Invoices"], ["overdue", "Overdue invoices"], ["overdueShare", "Overdue part of all invoiced"],
     ["oldest", "Oldest overdue"], ["balance", "Balance against the credit limit"], ["lastPay", "Days since the last payment"], ["onTime", "Invoices paid on time"],
     ["daysToPay", "Average days to pay"], ["returns", "Returns"], ["recent", "Months with invoices (last 6)"], ["active", "Account open"],
-    ["warnings", "Holds, suspensions and collection letters before"], ["openOrders", "Customer orders still open"]];
+    ["warnings", "Holds, suspensions and collection letters before"], ["openOrders", "Purchase orders still open"]];
   // a customer at their best and at their worst (to find what pushes the idea to CLEAR or to HOLD)
   const GOOD = [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0], BAD = [0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1];
   const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -35,7 +35,7 @@
   // The record of a customer as it was on day t (all the server keeps about the customer), and the 14 inputs made from it.
   // recs: { invs: invoices, pays: payments (each with its payment_links), memos: credit memos (returns too), letters: order
   //   letters (charges, settlement adjustments, suspensions and closures, collection letters, Requests for Clearance),
-  //   corders: customer orders }
+  //   corders: purchase orders }
   // The balance is the portal's own (opening balance + invoices + charges − payments − credits − take-off adjustments), and the
   // money pays as on the invoices: a credit or return on an invoice and a payment linked to it pay that invoice first; the rest
   // pays the opening balance and then the oldest invoices.
@@ -104,7 +104,7 @@
     const holds = all.filter((o) => isGateReq(o) && o.status === "rejected" && dayOf(o.approved_at || o.created_at) < t).length;
     const susp = all.filter((o) => ["suspension", "closure"].includes(o.subject_type) && o.status === "applied" && by(o.applied_at)).length;
     const collect = all.filter((o) => COLLECT.includes(o.subject_type) && ["approved", "applied"].includes(o.status) && by(o.approved_at || o.created_at)).length;
-    // the customer orders made and not yet delivered (completed) or cancelled
+    // the purchase orders made and not yet delivered (completed) or cancelled
     const openO = (recs.corders || []).filter((o) => by(o.created_at) && !by(o.completed_at) && !by(o.cancelled_at) && !(o.status === "cancelled" && !o.cancelled_at));
     return { t, status, months, nInv: invs.length, invoiced, bal, limit, charges, nOver: over.length, overAmt: over.reduce((s, r) => s + r.need, 0),
       oldest: over.reduce((m, r) => Math.max(m, days(r.due, t)), 0), paidN: paid.length, onTime, avgDays, lastPay, sinceLast: lastPay ? days(lastPay, t) : null,
@@ -236,7 +236,7 @@
     return out;
   }
   async function learn(onStep = () => {}) {
-    onStep(0.02, "Reading every customer record on the server: invoices, payments, credit memos, letters, customer orders, gate passes");
+    onStep(0.02, "Reading every customer record on the server: invoices, payments, credit memos, letters, purchase orders, gate passes");
     const all = await loadAll();
     let ex = examples(all);
     const rules = ex.filter((e) => e.src === "rule");
@@ -316,7 +316,7 @@
         const p = [r.holds && n(r.holds, "gate pass hold", "gate pass holds"), r.susp && n(r.susp, "suspension or closure", "suspensions or closures"), r.collect && n(r.collect, "collection letter", "collection letters")].filter(Boolean);
         return p.length ? `Before: ${p.join(", ")}` : "No holds, suspensions or collection letters before";
       }
-      case "openOrders": return r.openN ? `${r.openN} customer order${r.openN === 1 ? "" : "s"} still open (PHP ${peso(r.openAmt)})` : "No customer order open";
+      case "openOrders": return r.openN ? `${r.openN} purchase order${r.openN === 1 ? "" : "s"} still open (PHP ${peso(r.openAmt)})` : "No purchase order open";
       default: return "";
     }
   }
