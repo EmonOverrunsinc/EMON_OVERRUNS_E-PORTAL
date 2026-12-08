@@ -197,15 +197,14 @@
     if (!el) return;
     if (!shops.length) { el.hidden = true; return; }
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const [y, mo, dd] = today().split("-").map(Number), back = span * 2 + 6; // the days before: the comparison and the first 7-day average
-    const all = Array.from({ length: back }, (_, i) => iso(new Date(y, mo - 1, dd - back + 1 + i))), from = all[back - span], prevFrom = all[back - span * 2];
+    const [y, mo, dd] = today().split("-").map(Number), back = span + 6; // 6 days more: the first 7-day average
+    const all = Array.from({ length: back }, (_, i) => iso(new Date(y, mo - 1, dd - back + 1 + i))), from = all[back - span];
     const { data } = await Promise.resolve(sb.from("outlet_sales").select("outlet_id, sale_date, total").in("outlet_id", shops.map((o) => o.id)).gte("sale_date", all[0]).lte("sale_date", all[back - 1])).then((r) => r, () => ({ data: [] }));
     if (!el.isConnected) return;
     const val = new Map(), has = new Set();
     (data || []).forEach((r) => { const d = String(r.sale_date).slice(0, 10), key = `${r.outlet_id}|${d}`; val.set(key, (val.get(key) || 0) + num(r.total)); has.add(d); });
     const dayTot = (d) => shops.reduce((t, o) => t + (val.get(`${o.id}|${d}`) || 0), 0);
     const rec = all.filter((d) => has.has(d)), tot = rec.map(dayTot), st = rec.findIndex((d) => d >= from);
-    const prevTot = rec.filter((d) => d >= prevFrom && d < from).reduce((t, d) => t + dayTot(d), 0);
     const cs = st < 0 ? [] : rec.slice(st).map((d, j) => {
       const i = st + j, w = tot.slice(Math.max(0, i - 6), i + 1);
       return { d, c: tot[i], o: i ? tot[i - 1] : null, ma: w.reduce((a, b) => a + b, 0) / w.length, parts: shops.map((s) => val.get(`${s.id}|${d}`) || 0) };
@@ -228,12 +227,9 @@
     const ma = `<polyline points="${cs.map((x, i) => `${f1(X(i))},${f1(Y(x.ma))}`).join(" ")}" class="cx-ma-halo"/><polyline points="${cs.map((x, i) => `${f1(X(i))},${f1(Y(x.ma))}`).join(" ")}" class="cx-ma"/>`;
     const hits = cs.map((_, i) => `<rect x="${f1(L + cw * i)}" y="${T}" width="${f1(cw)}" height="${HM}" class="cx-hit" data-i="${i}"/>`).join("");
     const cv = cs.map((x) => x.c), sum = cv.reduce((a, b) => a + b, 0), hiI = cv.indexOf(Math.max(...cv)), loI = cv.indexOf(Math.min(...cv));
-    const diff = sum - prevTot, pct = prevTot ? (diff / prevTot) * 100 : 0, up = diff >= 0, sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
-    const verdict = prevTot
-      ? `<div class="bz-verdict ${up ? "up" : "dn"}"><b>${up ? "▲ SALES UP" : "▼ SALES DOWN"} ${Math.abs(pct).toFixed(1)}%</b><span>Last ${span} days <b>PHP ${peso(sum)}</b> · the ${span} days before <b>PHP ${peso(prevTot)}</b> · ${up ? "more" : "less"} by <b>PHP ${peso(Math.abs(diff))}</b></span></div>`
-      : `<div class="bz-verdict"><b>LAST ${span} DAYS PHP ${peso(sum)}</b><span>No sales in the ${span} days before, so nothing to compare yet.</span></div>`;
+    const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
     const stat = (t, v, s = "") => `<div><small>${t}</small><b>PHP ${peso(v)}</b>${s ? `<i>${esc(s)}</i>` : ""}</div>`;
-    el.innerHTML = `${top}${verdict}
+    el.innerHTML = `${top}
       <div class="cx-stats">${stat(`TOTAL · ${span} DAYS`, sum)}${stat("DAILY AVERAGE", sum / n, `${n} days with sales`)}${stat("BEST DAY", cv[hiI], mdy(cs[hiI].d))}${stat("LOWEST DAY", cv[loI], mdy(cs[loI].d))}</div>
       <div class="cx-keys">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(cs.reduce((t, x) => t + x.parts[si], 0))}</b></span>`).join("")}<span><i class="ln"></i>7-day average (trend)</span></div>
       <svg class="cx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales of all the stores, last ${span} days">${grid}<rect class="cx-sel" x="0" y="${T}" width="${f1(cw)}" height="${HM}" visibility="hidden"/>${bars}${ma}${hits}</svg>
@@ -1288,9 +1284,10 @@
     // 3.99.527: the office in Dhaka, MODINA FASHION, on top of the page
     E.shell("regional", "Dhaka Office", `<section class="dk-hero" aria-label="The office in Dhaka"><span class="dk-ic">${ic("building")}</span>
         <div class="dk-m"><small>THE OFFICE IN DHAKA</small><b>MODINA FASHION</b><em>${ic("pin")} DHAKA, BANGLADESH</em></div><i class="dk-flag" title="Bangladesh" aria-hidden="true"></i></section>
-      <section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
+      <section class="off-hours" id="offHours" hidden></section><section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
     const here = E.stillHere();
     officeStaff($("#offStaff"), "dhaka"); E.officeReport?.("Dhaka Office"); // 3.99.326
+    E.officeHoursBox?.($("#offHours"), "DHAKA"); // 3.99.583: Dhaka hours, shown in my time
     const cnt = (q) => q.then((r) => (r.error ? null : r.count), () => null);
     const ask = {
       purchase: () => cnt(sb.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "negotiation"])).then((n) => (n == null ? "" : n ? `${n} waiting for approval` : "Nothing waiting")),
