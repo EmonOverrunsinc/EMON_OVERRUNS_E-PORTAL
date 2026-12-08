@@ -89,21 +89,21 @@
   // ---------- the places (shops, companies, offices) and their map points ----------
   async function places() {
     const from = new Date(Date.now() - 16 * 864e5).toISOString().slice(0, 10);
-    const [outs, pins, over] = await Promise.all([safe(sb.from("outlets").select("*").eq("status", "active").order("code")), sb.from("place_pins").select("*"),
-      safe(sb.from("outlet_day_hours").select("outlet_id, day, opens, closes").gte("day", from))]); // 3.99.579: stores and offices only (no companies)
+    const [outs, pins, over, office] = await Promise.all([safe(sb.from("outlets").select("*").eq("status", "active").order("code")), sb.from("place_pins").select("*"),
+      safe(sb.from("outlet_day_hours").select("outlet_id, day, opens, closes").gte("day", from)), officeHours()]); // 3.99.579: stores and offices only (no companies)
     if (pins.error) throw pins.error;
     const pin = new Map((pins.data || []).map((p) => [p.key, p]));
     const list = [...outs.map((o) => ({ kind: "outlet", ref: o.id, name: o.code, sub: o.name !== o.code ? o.name : "", address: o.address })),
       { kind: "office", ref: null, name: "REGIONAL OFFICE MANILA", sub: "", address: "" }, { kind: "office", ref: null, name: "REGIONAL OFFICE DHAKA", sub: "", address: "" }];
     list.forEach((p) => { p.key = `${p.kind}:${p.ref || up(p.name)}`; p.pin = pin.get(p.key) || null; });
-    const H = { outlets: new Map(outs.map((o) => [o.id, o])), over: new Map(over.map((h) => [`${h.outlet_id}|${String(h.day).slice(0, 10)}`, h])) };
+    const H = { outlets: new Map(outs.map((o) => [o.id, o])), over: new Map(over.map((h) => [`${h.outlet_id}|${String(h.day).slice(0, 10)}`, h])), office };
     return { list, pins: pins.data || [], H };
   }
-  const pinOfPlace = (pl, pins) => (!pl ? null : pins.find((p) => p.key === `${pl.kind}:${pl.id || up(pl.name)}`) || null);
+  const pinOfPlace = (pl, pins) => (!pl || pl.kind === "company" ? null : pins.find((p) => p.key === `${pl.kind}:${pl.id || up(pl.name)}`) || null);
   // ---------- 3.99.581: WORKING HOURS: only the locations in working hours count ----------
-  // a store: its opening / closing time (today's changed hours first); an office: 8:00 AM to 6:00 PM. 30 minutes before
+  // a store: its opening / closing time (today's changed hours first); an office: its office hours (office page). 30 minutes before
   // opening and after closing count too. Outside that time nothing is checked (OFF DUTY, never "away").
-  const GRACE = 30, OFFICE_HRS = ["8:00 AM", "6:00 PM"], STORE_HRS = ["9:00 AM", "10:00 PM"];
+  const GRACE = 30, STORE_HRS = ["9:00 AM", "10:00 PM"];
   const minOf = (v) => { const t = String(v || "").toUpperCase().replace(/\./g, "").trim(), m = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/.exec(t); if (!m) return null;
     let h = +m[1]; const mi = +(m[2] || 0); if (m[3] === "PM" && h < 12) h += 12; if (m[3] === "AM" && h === 12) h = 0; return h > 23 || mi > 59 ? null : h * 60 + mi; };
   const tzOf = (pl) => (/DHAKA/i.test(`${pl?.name || ""} ${pl?.code || ""}`) ? "Asia/Dhaka" : "Asia/Manila");
@@ -113,23 +113,73 @@
   function hoursOn(pl, day, H) {
     let op, cl;
     if (pl?.kind === "outlet") { const o = H.outlets.get(pl.id), ov = H.over.get(`${pl.id}|${day}`); op = minOf(ov?.opens || o?.opens); cl = minOf(ov?.closes || o?.closes); }
-    if (op == null || cl == null) [op, cl] = (pl?.kind === "outlet" ? STORE_HRS : OFFICE_HRS).map(minOf);
+    else if (pl) { const oh = H.office?.[officeOf(pl)] || {}; op = minOf(oh.opens); cl = minOf(oh.closes); } // 3.99.583: the office hours set on the office page
+    if (op == null || cl == null) [op, cl] = (pl?.kind === "outlet" ? STORE_HRS : DEF_OFFICE[officeOf(pl)]).map(minOf);
     return { op, cl };
   }
   const within = (min, h) => (h.cl > h.op ? min >= h.op - GRACE && min <= h.cl + GRACE : min >= h.op - GRACE || min <= h.cl + GRACE);
   const onDuty = (l, pl, H) => { if (l.status !== "allowed" || l.lat == null) return false; const t = localOf(l.at, tzOf(pl)); return within(t.min, hoursOn(pl, t.day, H)); };
   const near = (l, pin) => dist(l, pin) <= pin.radius_m + Math.min(+l.accuracy_m || 0, 100);
   // today: AT WORK (found near the work place in working hours) · NOT IN AREA · NOT SEEN YET · OFF DUTY (outside working hours)
+  // working hours in this phone's / computer's time (DHAKA hours on a phone in Manila: in Manila time, marked)
+  const hrsText = (day, h, tz) => `${showAt(day, h.op, tz)} – ${showAt(day, h.cl, tz)}`;
   function today(locs, pl, pin, H) {
     if (!pl) return { k: "none", t: "NO WORK PLACE" };
     if (!pin) return { k: "nopin", t: "NO MAP POINT" };
-    const tz = tzOf(pl), now = localOf(new Date(), tz), h = hoursOn(pl, now.day, H), hrs = `${clock(h.op)} – ${clock(h.cl)}`;
+    const tz = tzOf(pl), now = localOf(new Date(), tz), h = hoursOn(pl, now.day, H), hrs = hrsText(now.day, h, tz);
     const pts = locs.filter((l) => onDuty(l, pl, H) && localOf(l.at, tz).day === now.day);
     const inA = pts.filter((l) => near(l, pin)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
     if (inA.length) return { k: "ok", t: "AT WORK", hrs, first: inA[0].at, last: inA[inA.length - 1].at };
     if (pts.length) return { k: "away", t: "NOT IN AREA", hrs };
     return within(now.min, h) ? { k: "none", t: "NOT SEEN YET", hrs } : { k: "offduty", t: "OFF DUTY", hrs };
   }
+  // ---------- 3.99.583: OFFICE HOURS, kept in the office's own time and shown in the time of this phone / computer ----------
+  const OFF_TZ = { MANILA: "Asia/Manila", DHAKA: "Asia/Dhaka" }, TZ_MIN = { "Asia/Manila": 480, "Asia/Dhaka": 360 };
+  const DEF_OFFICE = { MANILA: ["08:00", "18:00"], DHAKA: ["09:00", "18:00"] };
+  const myTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Manila"; } catch (_) { return "Asia/Manila"; } };
+  const tzWord = (tz) => (tz === "Asia/Dhaka" ? "DHAKA TIME" : tz === "Asia/Manila" ? "MANILA TIME" : `${String(tz).split("/").pop().replace(/_/g, " ").toUpperCase()} TIME`);
+  const sameTz = (tz) => { const m = myTz(); return m === tz || (TZ_MIN[m] != null && TZ_MIN[m] === TZ_MIN[tz]); };
+  // a time of a place (that day, minutes after midnight there) in this phone's / computer's time
+  const showAt = (day, min, tz) => { const [y, m, d] = day.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d) + (min - (TZ_MIN[tz] ?? 480)) * 6e4).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+  const timeAt = (at) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const officeOf = (pl) => (/DHAKA/i.test(`${pl?.name || ""} ${pl?.code || ""}`) ? "DHAKA" : "MANILA");
+  let offP = null;
+  const officeHours = () => offP || (offP = Promise.resolve(sb.from("office_hours").select("*")).then((r) => r.data || [], () => []).then((rows) => {
+    const m = {}; Object.entries(DEF_OFFICE).forEach(([k, [opens, closes]]) => (m[k] = { office: k, opens, closes, dflt: true }));
+    rows.forEach((h) => (m[h.office] = h)); return m; }));
+  const openNow = (min, op, cl) => (cl > op ? min >= op && min < cl : min >= op || min < cl);
+  // the office page: OFFICE HOURS (in my time; the office's own time under it when it is not the same), the time there
+  // now and OPEN / CLOSED; the Director changes them (in the office's own time)
+  E.officeHoursBox = async (el, office) => {
+    if (!el) return;
+    const tz = OFF_TZ[office];
+    const draw = async () => {
+      const h = (await officeHours())[office]; if (!el.isConnected) return;
+      const now = localOf(new Date(), tz), op = minOf(h.opens), cl = minOf(h.closes), on = openNow(now.min, op, cl), same = sameTz(tz);
+      el.innerHTML = `<span class="oh-ic">${ic("clock")}</span>
+        <div class="oh-m"><small>OFFICE HOURS</small><b>${esc(showAt(now.day, op, tz))} – ${esc(showAt(now.day, cl, tz))}</b>
+          ${same ? "" : `<em>${esc(tzWord(tz))} ${esc(clock(op))} – ${esc(clock(cl))}</em>`}</div>
+        <div class="oh-now ${on ? "on" : ""}"><small>NOW IN ${office}</small><b>${esc(new Date().toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }))}</b><em>${on ? "OPEN" : "CLOSED"}</em></div>
+        ${isAdmin() ? `<button type="button" class="btn small" data-oh>${ic("edit")} Edit Hours</button>` : ""}`;
+      el.hidden = false;
+      const b = $("[data-oh]", el); if (b) b.onclick = () => edit(h);
+    };
+    const edit = (h) => {
+      const m = E.modal(`Office Hours · ${office} OFFICE`, `<div class="fields"><p class="muted" style="margin:0 0 6px">In ${esc(tzWord(tz))}. Each phone and computer shows them in its own time.</p>
+          <label for="ohO">Opens</label><input type="time" id="ohO" value="${esc(h.opens)}"><label for="ohC">Closes</label><input type="time" id="ohC" value="${esc(h.closes)}"></div>`,
+        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-s>${ic("check")} Save Hours</button>`);
+      $("[data-x]", m.el).onclick = () => m.close();
+      $("[data-s]", m.el).onclick = async (ev) => {
+        const sv = ev.currentTarget; sv.disabled = true;
+        const { error } = await sb.rpc("office_hours_set", { p_office: office, p_opens: $("#ohO", m.el).value, p_closes: $("#ohC", m.el).value });
+        sv.disabled = false;
+        if (error) return fail(error, /office_hours|schema cache|PGRST20[25]/i.test(error.message || "") ? "Run the database update 222 first" : "Could not save the hours");
+        offP = null; m.close(); toast(`${office} OFFICE hours saved.`); draw();
+      };
+    };
+    await draw();
+    const t = setInterval(() => (el.isConnected ? draw() : clearInterval(t)), 60000);
+  };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
   const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "users", "Employee Location"], ["tracking/map", "pin", "Map Points"], ["privatefiles", "lock", "Private Files"]]
@@ -157,8 +207,9 @@
     if (!here()) return;
     const byP = new Map(); locs.forEach((l) => { if (!byP.has(l.profile_id)) byP.set(l.profile_id, []); byP.get(l.profile_id).push(l); });
     const rows = emps.map((e, i) => { const pl = plc[i], pin = pinOfPlace(pl, P.pins), mine = byP.get(e.profile_id) || [];
-      return { e, pl, pin, pt: mine[0] || null, c: today(mine, pl, pin, P.H), photo: e.photo_path ? photos.get(e.photo_path) : "" }; });
-    const tmOf = (r, at) => clock(localOf(at, tzOf(r.pl)).min);
+      return { e, pl, pin, pt: mine[0] || null, c: today(mine, pl, pin, P.H), photo: e.photo_path ? photos.get(e.photo_path) : "" }; })
+      .filter((r) => r.pl?.kind !== "company"); // 3.99.583: a company is a vendor, not our work place: not shown
+    const tmOf = (r, at) => timeAt(at);
     const draw = () => {
       const q = up($("#tkQ").value.trim());
       const list = rows.filter((r) => !q || up([fullName(r.e), r.e.employee_no, r.pl?.name, r.pl?.code, r.pt?.ip_address].join(" ")).includes(q));
@@ -212,12 +263,12 @@
       e.photo_path ? E.signedMap([e.photo_path]).then((m) => m.get(e.photo_path) || "", () => "") : ""]);
     if (!here()) return;
     const pin = pinOfPlace(pl, P.pins), c = today(locs, pl, pin, P.H), tz = tzOf(pl);
-    const name = up(fullName(e)), tm = (at) => clock(localOf(at, tz).min);
+    const name = up(fullName(e)), tm = timeAt;
     // 3.99.581: the working-hours check of each day (only the locations in working hours count; the rest is not looked at)
     const days = new Map();
     if (pl && pin) locs.filter((l) => onDuty(l, pl, P.H)).forEach((l) => { const d = localOf(l.at, tz).day; if (!days.has(d)) days.set(d, []); days.get(d).push(l); });
     const dayRows = [...days.entries()].slice(0, 14).map(([d, ls]) => { const h = hoursOn(pl, d, P.H), inA = ls.filter((l) => near(l, pin)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-      return `<li class="${inA.length ? "ok" : "away"}"><small>${esc(mdy(d))}</small><span>${chip(inA.length ? { k: "ok", t: "AT WORK" } : { k: "away", t: "NOT IN AREA" })}</span><b>${inA.length ? `In the area ${esc(tm(inA[0].at))}${inA.length > 1 ? ` – ${esc(tm(inA[inA.length - 1].at))}` : ""}` : "Not seen near the work place"}</b><em>HOURS ${esc(clock(h.op))} – ${esc(clock(h.cl))}</em></li>`; });
+      return `<li class="${inA.length ? "ok" : "away"}"><small>${esc(mdy(d))}</small><span>${chip(inA.length ? { k: "ok", t: "AT WORK" } : { k: "away", t: "NOT IN AREA" })}</span><b>${inA.length ? `In the area ${esc(tm(inA[0].at))}${inA.length > 1 ? ` – ${esc(tm(inA[inA.length - 1].at))}` : ""}` : "Not seen near the work place"}</b><em>HOURS ${esc(hrsText(d, h, tz))}</em></li>`; });
     $("#tpBody").innerHTML = `
       <section class="box trk-head"><span class="trk-ph lg">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
         <div><h2>${esc(name)}</h2><small>${esc(e.employee_no || "")}${e.position ? ` · ${esc(up(e.position))}` : ""}</small><div class="trk-row">${chip(c)}${c.hrs ? `<em>WORKING HOURS ${esc(c.hrs)}</em>` : ""}</div></div>

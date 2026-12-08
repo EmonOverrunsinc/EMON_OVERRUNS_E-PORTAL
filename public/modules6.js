@@ -265,74 +265,13 @@
       E.openPreview(title + " dashboard", [E.printHead(title.toUpperCase()) + posts + `<table class="soa-t"><thead><tr><th>Office area</th><th>Summary</th></tr></thead><tbody>${rows}${metrics}</tbody></table>`]);
     };
   };
-  // 3.99.578: MONEY IN & OUT (Manila Office dashboard), A PLAIN BUSINESS CHART: a day's money in is a green bar up, its money
-  // out a red bar down, both from the zero line, one scale on the left (no second scale, no running total line). On top: the
-  // money in, the money out and the money left of the days shown, and UP or DOWN against the same number of days before.
-  // IN = Collection Vouchers paid; OUT = Petty Cash Vouchers + salary paid. A tap on a day shows that day.
-  async function netFlow(el, opts = {}) {
-    const span = opts.span || 30;
-    if (!el || E.S?.hideMoney) { if (el) el.hidden = true; return; }
-    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const [y, mo, d] = E.isoToday().split("-").map(Number);
-    const both = Array.from({ length: span * 2 }, (_, i) => iso(new Date(y, mo - 1, d - span * 2 + 1 + i))), days = both.slice(span), before = both.slice(0, span);
-    const { inM, outM } = await opts.load(both[0], days[span - 1]);
-    if (!el.isConnected) return;
-    const ins = days.map((k) => inM.get(k) || 0), outs = days.map((k) => outM.get(k) || 0), net = days.map((_, i) => ins[i] - outs[i]);
-    const head = `<div class="nf-head"><h3>Money In &amp; Out</h3><span class="muted">${esc(opts.place || "")} · last ${span} days</span></div>`;
-    const seg = `<div class="seg nf-seg">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n} Days</button>`).join("")}</div>`;
-    const bind = () => $$(".nf-seg button", el).forEach((b) => (b.onclick = () => netFlow(el, { ...opts, span: +b.dataset.n })));
-    if (!ins.some(Boolean) && !outs.some(Boolean)) { el.innerHTML = `${head}<div class="empty">No money in or out in the last ${span} days.</div>${seg}`; bind(); return; }
-    const W = Math.max(300, Math.min(1000, Math.round(el.clientWidth - 32) || 640)), H = W < 500 ? 230 : 250, L = 48, R = 8, T = 10, B = 24, cw = (W - L - R) / span;
-    const k = E.kNum, sc = E.niceTicks(-Math.max(1, ...outs), Math.max(1, ...ins), W < 500 ? 4 : 5), top = sc.top, bot = sc.bot;
-    const Y = (v) => T + (H - T - B) * (top - v) / (top - bot), f1 = (v) => v.toFixed(1);
-    const grid = sc.ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" class="nf-grid"/><text x="${L - 8}" y="${f1(Y(v) + 3.5)}" text-anchor="end" class="nf-ax">${k(Math.abs(v))}</text>`).join("");
-    const bw = Math.max(1.5, cw * 0.62), bx = (i) => f1(L + i * cw + (cw - bw) / 2);
-    const bars = days.map((_, i) => (ins[i] ? `<rect x="${bx(i)}" y="${f1(Y(ins[i]))}" width="${f1(bw)}" height="${f1(Math.max(1, Y(0) - Y(ins[i])))}" class="nf-in"/>` : "")
-      + (outs[i] ? `<rect x="${bx(i)}" y="${f1(Y(0))}" width="${f1(bw)}" height="${f1(Math.max(1, Y(-outs[i]) - Y(0)))}" class="nf-out"/>` : "")).join("");
-    const step = Math.max(1, Math.round(span / (W < 500 ? 4 : 6))), mmdd = (s) => `${s.slice(5, 7)}/${s.slice(8, 10)}`;
-    const xl = days.map((s, i) => (i % step === 0 || i === span - 1) && !(i !== span - 1 && span - 1 - i < step * 0.8) ? `<text x="${i === span - 1 ? W - R : f1(L + i * cw + cw / 2)}" y="${H - 6}" text-anchor="${i === span - 1 ? "end" : "middle"}" class="nf-ax">${mmdd(s)}</text>` : "").join("");
-    const hits = days.map((_, i) => `<rect x="${f1(L + i * cw)}" y="${T}" width="${f1(cw)}" height="${H - T - B}" class="nf-hit" data-i="${i}"/>`).join("");
-    const tIn = ins.reduce((a, b) => a + b, 0), tOut = outs.reduce((a, b) => a + b, 0), total = tIn - tOut;
-    const pNet = before.reduce((t, k2) => t + (inM.get(k2) || 0) - (outM.get(k2) || 0), 0), pAny = before.some((k2) => inM.get(k2) || outM.get(k2));
-    const better = total >= pNet, verdict = pAny
-      ? `<div class="bz-verdict ${better ? "up" : "dn"}"><b>${better ? "▲ MONEY LEFT UP" : "▼ MONEY LEFT DOWN"}${pNet > 0 ? ` ${Math.abs(((total - pNet) / pNet) * 100).toFixed(1)}%` : ""}</b><span>Money left now <b>${total < 0 ? "−" : ""}PHP ${peso(Math.abs(total))}</b> · the ${span} days before <b>${pNet < 0 ? "−" : ""}PHP ${peso(Math.abs(pNet))}</b></span></div>` : "";
-    el.innerHTML = `${head}${verdict}
-      <div class="nf-sum nf-tot"><div><small>Money In</small><b class="pos">PHP ${peso(tIn)}</b></div><div><small>Money Out</small><b class="neg">PHP ${peso(tOut)}</b></div><div class="r"><small>${total < 0 ? "Short (more out than in)" : "Money Left (in − out)"}</small><b class="${total < 0 ? "neg" : "pos"}">${total < 0 ? "−" : ""}PHP ${peso(Math.abs(total))}</b></div></div>
-      <div class="nf-key nf-legend"><span><i class="in"></i>Money in (up)</span><span><i class="out"></i>Money out (down)</span></div>
-      <svg class="nf-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out of the last ${span} days">${grid}<rect class="nf-sel" x="0" y="${T}" width="${f1(cw)}" height="${H - T - B}" hidden/>${bars}<line x1="${L}" x2="${W - R}" y1="${f1(Y(0))}" y2="${f1(Y(0))}" class="nf-zero"/>${xl}${hits}</svg>
-      <div class="nf-sub" id="nfSub"></div>${seg}`;
-    const show = (i) => {
-      const v = net[i];
-      $("#nfSub", el).innerHTML = `<b class="nf-d">${esc(E.mdy(days[i]))}</b><span class="in">IN PHP ${peso(ins[i])}</span><span class="out">OUT PHP ${peso(outs[i])}</span><span class="${v < 0 ? "out" : "in"}">${v < 0 ? "SHORT" : "LEFT"} PHP ${peso(Math.abs(v))}</span>`;
-      const sel = $(".nf-sel", el); sel.setAttribute("x", f1(L + i * cw)); sel.hidden = false; sel.removeAttribute("hidden");
-    };
-    $$(".nf-hit", el).forEach((r) => (r.onclick = () => show(+r.dataset.i)));
-    bind();
-    let last = span - 1; while (last > 0 && !ins[last] && !outs[last]) last--;
-    show(last);
-  }
-  E.netFlow = netFlow;
-  // the Manila Office: IN = Collection Vouchers paid; OUT = Petty Cash Vouchers + salary paid
-  const officeNetFlow = (el) => netFlow(el, { place: "Manila Office", load: async (from, to) => {
-    const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
-    const [cvs, cash, sal] = await Promise.all([
-      safe(sb.from("collection_vouchers").select("cv_date, amount, status").gte("cv_date", from).lte("cv_date", to)),
-      safe(sb.from("cash_vouchers").select("csh_date, amount, status").gte("csh_date", from).lte("csh_date", to)),
-      safe(sb.from("salary_payments").select("pay_date, amount").gte("pay_date", from).lte("pay_date", to))]);
-    const add = (map, k, v) => map.set(k, (map.get(k) || 0) + num(v)), inM = new Map(), outM = new Map();
-    cvs.filter((v) => v.status === "paid").forEach((v) => add(inM, v.cv_date, v.amount));
-    cash.filter((c) => c.status !== "cancelled").forEach((c) => add(outM, c.csh_date, c.amount));
-    sal.forEach((x) => add(outM, x.pay_date, x.amount));
-    return { inM, outM };
-  } });
   V.eooffice = async (tab, month) => {
     const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (x[4] !== "eooffice" || E.isStaff())));
-    E.shell("eooffice", "Manila Office", `<section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
-      ${E.hasModule("eooffice") && E.isStaff() ? '<section class="box nf" id="offFlow"><h3>Money In &amp; Out</h3><div class="loading">Loading…</div></section>' : ""}
+    E.shell("eooffice", "Manila Office", `<section class="off-hours" id="offHours" hidden></section><section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
       ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>
       <div id="eoBody">${busy()}</div>`);
-    E.officeReport("Manila Office"); officeNetFlow($("#offFlow")).catch(() => {}); E.outletsBox?.($("#officeOutlets")); E.officeStaff?.($("#offStaff"), "manila"); // 3.99.326: the office's assigned employees on top
+    E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets")); E.officeStaff?.($("#offStaff"), "manila"); E.officeHoursBox?.($("#offHours"), "MANILA"); // 3.99.583 // 3.99.326: the office's assigned employees on top
     if ($("#dPrize")) sb.rpc("prize_pool").then(({ data: p }) => { // 3.99.250: the prize pool, on the office page
       const el = $("#dPrize"); if (!el || !p) return;
       el.innerHTML = `<div class="pz-ic">${ic("crown")}</div><div class="pz-main"><small>PRIZE POOL</small><b>PHP ${peso(p.redeemed)}</b><em>REDEEMED · ${p.redeemed_n} TIME${p.redeemed_n === 1 ? "" : "S"}</em></div>

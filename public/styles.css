@@ -7735,3 +7735,12 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .trk-today { display: grid; gap: 6px; justify-items: start; margin: 6px 0 4px; } .trk-today p { margin: 0; font-size: 13px; color: #33415c; }
 .trk-how { font-size: 11.5px; margin: 10px 0 0; }
 .trk-log li.ok { border-color: #cfeedd; } .trk-log li.away { border-color: #f6d3d5; }
+
+/* 3.99.583: office hours (in my own time) on the office pages */
+.off-hours { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 14px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-radius: 14px; }
+.oh-ic { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #e4ecfa; color: #1d4fb0; } .oh-ic svg { width: 22px; height: 22px; }
+.oh-m, .oh-now { display: grid; gap: 1px; min-width: 0; } .oh-m { flex: 1 1 200px; }
+.off-hours small { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: #6b7a99; }
+.off-hours b { font-size: 18px; color: #10203f; font-variant-numeric: tabular-nums; } .off-hours em { font-style: normal; font-size: 12px; font-weight: 700; color: #56627a; }
+.oh-now { padding: 6px 12px; border-radius: 10px; background: #f2f4f8; } .oh-now em { color: #c0262d; } .oh-now.on em { color: #137a43; }
+@media (max-width: 520px) { .off-hours > .btn { width: 100%; } }
