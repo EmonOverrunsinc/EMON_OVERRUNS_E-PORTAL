@@ -7829,4 +7829,5 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 @media print { .page img.sig-fix { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 /* 3.99.597: no AUTHORIZED SIGNATURE / VERIFIED AND SIGNED words; the hidden line takes no room under a printed signature */
 .page .vp-sign > i.nl-off { margin: 0 !important; }
-.page img.sig-fix { margin: 0 auto 3mm !important; } /* 3.99.597: a little space between the line and the name */
+.page img.sig-fix { margin: 0 auto .5mm !important; } /* 3.99.598: the name right under the line (no gap) */
+.page .sig-fix ~ .eo-stamp, .page .sig-fix ~ * .eo-stamp { margin-top: 0 !important; }
