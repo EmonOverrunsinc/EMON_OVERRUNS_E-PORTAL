@@ -973,9 +973,9 @@
   }
   // 3.24: the empty Employee Job Application Form (Download Forms)
   const printBlankJobApp = () => E.openPreview("Employee Job Application Form", [jobAppPage({ blank: true, company_name: C.company.name }, "")]);
-  async function printJobApp(a) {
+  async function printJobApp(a, auto = "") { // 3.99.586: auto "pdf": downloads at once; the PDF named by the application no
     const [photo] = await Promise.all([a.photo_path ? E.signedUrl(a.photo_path, 900) : "", E.loadSignatures()]);
-    E.openPreview(`Job Application ${a.application_no}`, [jobAppPage(a, photo)]);
+    E.openPreview(`Job Application ${a.application_no}`, [jobAppPage(a, photo)], { file: a.application_no, auto });
   }
 
   V.jobapp = async (id) => {

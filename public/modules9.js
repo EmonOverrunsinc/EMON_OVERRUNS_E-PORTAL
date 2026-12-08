@@ -901,10 +901,16 @@
     if (error) return { html: `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(error.message)}</div></div>` };
     if (!data?.found) return { html: `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NOT A VALID ID CARD</div><div class="vf-sub">This card is not an ${esc(C.company.name)} employee ID card. It may be fake or damaged.</div></div>` };
     const ok = data.state === "VALID";
+    // 3.99.586: ANTI-FORGERY: a staff member checking a card sees the holder's PHOTO from the records (a copied QR on a
+    // fake card shows the real holder's face and name, not the person holding the fake card)
+    const photo = data.employee_id ? await Promise.resolve(sb.from("employees").select("photo_path").eq("id", data.employee_id).maybeSingle())
+      .then((r) => (r.data?.photo_path ? E.signedUrl(r.data.photo_path, 600) : ""), () => "").catch(() => "") : "";
     return { data, html: `<div class="${ok ? "vf-ok" : "vf-bad"}"><div class="vf-seal">${ok ? ic("check") : "✖"}</div>
       <div class="vf-title">EMPLOYEE ID CARD · ${esc(data.state)}</div><div class="vf-sub">${ok ? `VERIFIED BY ${esc(C.company.name)}` : data.state === "REPLACED" ? "This card was replaced by a newer card." : data.state === "BLOCKED" ? "This card is BLOCKED (lost or stolen). Do not accept it." : data.state === "EXPIRED" ? "This card has expired." : "This card is no longer valid."}</div>
+      ${photo ? `<div class="vf-photo"><img src="${esc(photo)}" alt="Photo on record"><small>PHOTO ON RECORD</small></div>` : ""}
       <table class="vf-fields"><tbody>${[["Name", data.name], ["Position", data.position], ["EOID", data.card_no], ["Issued", mdy(data.issued_at)], ["Valid Until", mdy(data.valid_until)]]
         .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v || "—")}</td></tr>`).join("")}</tbody></table>
+      <p class="vf-match">${ic("shield")} The NAME, the EOID${photo ? " and the PHOTO" : ""} on the card must be the same as here. If one is different, the card is FAKE: do not accept it.</p>
       <div class="vf-when">Checked ${esc(E.dateTime(new Date().toISOString()))}</div></div>` };
   }
   // from a scan inside the portal: a window with the result (the code itself is never put in the address bar)

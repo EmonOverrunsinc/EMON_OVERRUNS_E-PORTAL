@@ -259,6 +259,16 @@
 
   // 3.99.543: APPLICATIONS (the Director): every EOID card application: NEW (the first card), RENEWAL, REISSUE. The waiting
   // ones on top (Approve / Reject), then all of them with a search and a filter
+  // 3.99.586: OPEN / DOWNLOAD an application's form: a renewal / reissue: the EOID card application form; a NEW card: the
+  // job application it was made from (its application no, e.g. EOE-2026-0001). auto "pdf": the PDF downloads at once
+  async function eoidAppOpen(r, auto = "") {
+    if (r.req && E.printReissueApp) return E.printReissueApp(r.req, auto);
+    const a = r.ref ? await Promise.resolve(sb.from("job_applications").select("*").eq("application_no", r.ref).maybeSingle()).then((x) => x.data, () => null) : null;
+    if (a && E.printJobApp) return E.printJobApp(a, auto);
+    if (auto) toast("This application has no form in the portal.", true); else location.hash = "employee/" + r.emp;
+  }
+  const dlCol = { label: "Form", html: (r) => (r.req || r.ref ? `<button type="button" class="btn small" data-dl>${ic("download")} Download</button>` : "") };
+  const bindDl = (box, rows) => $$("[data-dl]", box).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); eoidAppOpen(rows[Number(b.closest("tr").dataset.i)], "pdf"); }));
   const eoidAppRows = (reqs, cards) => {
     const cardOf = new Map(cards.map((c) => [c.id, c])), fromReq = new Set(reqs.map((r) => r.new_card_id).filter(Boolean));
     const state = (c) => (!c ? "" : c.status === "active" ? "ACTIVE" : c.status === "blocked" ? "ON HOLD" : String(c.stage || c.status || "").replace(/_/g, " ").toUpperCase());
@@ -288,10 +298,11 @@
             <div><b>${esc(fullName(em))}</b><small>${esc(a.ref_no || "")} · ${esc(em.employee_no || "")} · filed ${esc(mdy(String(a.filed_at).slice(0, 10)))}${a.filed_by_name ? ` by ${esc(a.filed_by_name)}` : ""}</small></div>
             <span class="pill ${a.status === "pending" ? "pending" : "approved"}">${a.status === "pending" ? "WAITING FOR YOU" : "APPROVED · MAKE THE NEW CARD"}</span></div>
           <div class="ica-b"><span>${a.kind === "renewal" ? "RENEWAL OF THE EOID CARD" : `REASON <b>${esc(a.reason || "")}</b>`}${a.details ? ` · ${esc(a.details)}` : ""}</span>${cardChanges(a, em)}</div>
-          <div class="btnrow"><button type="button" class="btn small" data-print>${ic("print")} Application Form</button><a class="btn small" href="#employee/${a.employee_id}">${ic("user")} Open Employee</a>
+          <div class="btnrow"><button type="button" class="btn small" data-print>${ic("print")} Application Form</button><button type="button" class="btn small" data-dlw>${ic("download")} Download</button><a class="btn small" href="#employee/${a.employee_id}">${ic("user")} Open Employee</a>
             ${a.status === "pending" ? `<button type="button" class="btn small ok" data-ok>${ic("check")} Approve</button><button type="button" class="btn small danger" data-no>${ic("x")} Reject</button>` : ""}</div></article>`; }).join("")}</div>`}`;
     $$("#caWait .ica").forEach((el) => { const a = reqs.find((x) => x.id === el.dataset.id);
       $("[data-print]", el).onclick = () => E.printReissueApp?.(a);
+      $("[data-dlw]", el).onclick = () => E.printReissueApp?.(a, "pdf");
       const go = (act) => cardDecide(a, act, emOf.get(a.employee_id), () => V.cardapps());
       if ($("[data-ok]", el)) $("[data-ok]", el).onclick = () => go("approve");
       if ($("[data-no]", el)) $("[data-no]", el).onclick = () => go("reject"); });
@@ -302,8 +313,9 @@
       const rows = all.filter((r) => (f === "all" || r.kind === f) && (!q || [fullName(emOf.get(r.emp) || {}), r.ref, r.card, (emOf.get(r.emp) || {}).employee_no].join(" ").toUpperCase().includes(q)));
       $("#caRes").innerHTML = E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
         { label: "Employee", get: (r) => fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
-        { label: "Status", get: (r) => r.st }], rows, onRow: true, limit: 50, empty: "No EOID card application matches." });
-      E.bindGrid($("#caRes"), rows, (r) => (r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
+        { label: "Status", get: (r) => r.st }, dlCol], rows, onRow: true, limit: 50, empty: "No EOID card application matches." });
+      E.bindGrid($("#caRes"), rows, (r) => eoidAppOpen(r));
+      bindDl($("#caRes"), rows);
       E.setRecords(`Applications: ${rows.length}`);
     };
     $("#caQ").oninput = draw;
@@ -521,5 +533,5 @@
     if (eoid && name) verify(); else setTimeout(() => $("#caEoid", el)?.focus(), 60);
   }
 
-  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide, eoidAppRows });
+  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide, eoidAppRows, eoidAppOpen, eoidDlCol: dlCol, eoidBindDl: bindDl });
 })();
