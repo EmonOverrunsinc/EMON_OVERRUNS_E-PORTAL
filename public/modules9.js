@@ -239,6 +239,7 @@
     try {
       await E.documentCards(desk, card.issued_at);
       await Promise.all(Array.from(desk.querySelectorAll("img[src]"), image => image.decode()));
+      E.fitSealLines?.(desk); // 3.99.577: a long name on the sticker fits
       const file = await E.renderPdf(desk);
       const { error: uploadError } = await bucket.upload(path, file, { contentType: "application/pdf", upsert: saved });
       if (uploadError && String(uploadError.statusCode) !== "409" && uploadError.error !== "Duplicate") throw uploadError;
@@ -267,8 +268,12 @@
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
-  const LAYOUT_AT = Date.parse("2026-12-07T15:40:00Z"); // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
-  const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < LAYOUT_AT;
+  // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
+  // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
+  const LAYOUT_AT = Date.parse("2026-12-08T22:30:00Z"); // before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  let sigAt = 0; // the time the newest Director signature was uploaded (in its file name: Signature_<time>.png)
+  const sigTime = async () => { const list = await E.loadSignatures?.(true).catch(() => []) || []; sigAt = Math.max(0, ...list.map((d) => Number((/Signature_(\d{12,14})/.exec(d.signature_path || "") || [])[1]) || 0).filter((t) => t < Date.now() + 864e5)); return sigAt; };
+  const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < Math.max(LAYOUT_AT, sigAt);
   async function cardFileInfo(cardNo) {
     const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
     return (data || []).find((f) => f.name === cardNo + ".pdf") || null;
@@ -277,15 +282,20 @@
   function relayoutCards() {
     if (!isAdmin() || relayoutRun) return relayoutRun;
     relayoutRun = (async () => {
+      await sigTime();
       const { data: files, error } = await sb.storage.from("eoid-originals").list("", { limit: 1000 });
       if (error) return;
       const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && oldLayout(f)).map((f) => f.name.replace(/\.pdf$/i, ""));
       if (!old.length) return;
       const { data: cards } = await sb.from("employee_cards").select("employee_id, card_no").in("card_no", old).eq("status", "active");
-      for (const c of cards || []) {
+      if (!(cards || []).length) return;
+      toast(`Updating ${cards.length} ID card${cards.length === 1 ? "" : "s"} (latest employee data and signature)…`);
+      let ok = 0;
+      for (const c of cards) {
         if (!isAdmin()) return;
-        await storeIssuedCard(c.employee_id, true, true).catch((e) => console.warn("card layout:", c.card_no, e?.message || e));
+        await storeIssuedCard(c.employee_id, true, true).then(() => ok++, (e) => console.warn("card layout:", c.card_no, e?.message || e));
       }
+      toast(ok === cards.length ? `${ok} ID card${ok === 1 ? "" : "s"} updated.` : `${ok} of ${cards.length} ID cards updated. The others are tried again next time.`, ok !== cards.length);
     })().finally(() => { relayoutRun = null; });
     return relayoutRun;
   }
@@ -302,7 +312,7 @@
   }
 
   const STATE = { active: "ACTIVE", replaced: "REPLACED", revoked: "ENDED", blocked: "BLOCKED", blacklisted: "BLACKLISTED", cancelled: "CANCELLED" };
-  // 3.99.390: THE ID CARD STEPS (SQL 170): generated → waiting for printing (PHP 150 fee paid) → arrived office → received office
+  // 3.99.390: THE ID CARD STEPS (SQL 170): generated → waiting for printing → arrived office → received office
   // (the employee is told to collect it) → collected (signed record uploaded) → active (the Director). Older cards: activate directly.
   const STEPS = [["generated", "GENERATED"], ["waiting_print", "WAITING FOR PRINTING"], ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]];
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
@@ -345,7 +355,7 @@
     const nm = fullName(em).toUpperCase(), cell = (k, v, mono) => `<th>${k}</th><td${mono ? ' class="mono"' : ""}>${esc(v || "—")}</td>`,
       pairRows = (cs) => { const r = []; for (let i = 0; i < cs.length; i += 2) r.push(`<tr>${cs[i]}${cs[i + 1] || "<th></th><td></td>"}</tr>`); return r.join(""); }; // 3.99.400: label | value | label | value, lined up
     // 3.99.393: the application, the fee receipt and the card's step
-    const [cv, app] = await Promise.all([card.fee_cv_id ? sb.from("collection_vouchers").select("cv_no, cv_date, paid_at").eq("id", card.fee_cv_id).maybeSingle().then((r) => r.data, () => null) : null,
+    const [app] = await Promise.all([ // 3.99.577: no ID card fee
       em.job_application_id ? sb.from("job_applications").select("application_no, created_at").eq("id", em.job_application_id).maybeSingle().then((r) => r.data, () => null) : null]);
     const stepName = (STEPS.find(([v]) => v === stepOf(card)) || [, "NOT ACTIVATED"])[1];
     // 3.99.402: the Director's own blue name stamp (name, EOID, date) under Released By, as on the shop papers
@@ -354,12 +364,9 @@
     const boss = E.stampHtml?.({ ...bs, name: "EMON HASAN", eoid: bs.eoid || "EO-20260601", boss: true, date: mdy(card.collected_at || E.isoToday()).toUpperCase() }) || `<b>EMON HASAN</b>`;
     // 3.99.394: a one-time TEMPORARY PIN for the employee, printed on this paper (SQL 173)
     const tpin = await Promise.resolve(sb.rpc("card_temp_pin", { p_card: card.id })).then((r) => (r.error ? "" : r.data || ""), () => "");
-    // 3.99.467: the fee in one short line; its receipt no (the voucher, or the payslip it was taken from)
-    const ps = !cv && card.fee_payslip_id ? await sb.from("payslips").select("payslip_no").eq("id", card.fee_payslip_id).maybeSingle().then((r) => r.data, () => null) : null;
-    const feeTxt = card.fee_deducted_at ? "PHP 150.00 · SALARY" : cv && cv.paid_at ? "PHP 150.00 · PAID" : cv ? "PHP 150.00 · UNPAID" : "PHP 150.00";
     const page = `<div class="idcol">${E.printHead ? E.printHead("EMPLOYEE IDENTIFICATION CARD", `<div class="soa-no"><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b><small>${esc(mdy(E.isoToday()).toUpperCase())}</small></div>`).replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="ph-sub">COLLECTION · PHYSICAL CARD</div>') : `<h2>COLLECTION · EMPLOYEE IDENTIFICATION CARD</h2>`}
       <div class="idcol-top"><table class="idcol-t"><tbody>
-        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("ID CARD FEE", feeTxt), cell("FEE RECEIPT NO", cv?.cv_no || ps?.payslip_no || "", 1), cell("DATE PAID", cv ? mdy(cv.paid_at || cv.cv_date).toUpperCase() : card.fee_deducted_at ? mdy(card.fee_deducted_at).toUpperCase() : ""), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
+        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
         <div class="idcol-qr">${qr ? `<img src="${qr}" alt="">` : ""}<small>SCAN TO VERIFY</small></div></div>
       <div class="idcol-cards">${front(d)}${back(d)}</div>
       <div class="idcol-terms"><h4>IMPORTANT</h4><ol>
@@ -424,8 +431,7 @@
         ${E.cell("Date Filed", mdy(r.filed_at))}${E.cell("Filed By", r.filed_by_name)}${E.cell("Details", r.details, "span2")}${E.cell("Status", st, "span2")}
         ${r.decision_note ? E.cell("Director's Note", r.decision_note, "span2") : ""}</div>`)}
       ${chCells.length ? E.box(r.applied_at ? "Details Changed · Saved" : "Details Changed · New Details", `<div class="pgrid2">${chCells.map(([l, v, wide]) => E.cell(l, v, wide ? "span2" : "")).join("")}</div>`) : ""}
-      ${E.box("ID Card Fee", `<div class="pgrid2">${E.cell("Fee", "PHP 150.00", "hl")}${E.cell("How Paid", "FROM SALARY · CASH · GCASH (BEFORE THE RELEASE)")}</div>`)}
-      ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct. ${rn ? "I understand that my current ID card works until the new card is ready and is replaced by it" : "I understand that my current ID card is on hold and is revoked when this application is approved"}, that the ID card fee of PHP 150.00 is paid before the new card is released, and that a lost card found must be returned to the office.</p>`)}
+      ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct. ${rn ? "I understand that my current ID card works until the new card is ready and is replaced by it" : "I understand that my current ID card is on hold and is revoked when this application is approved"}, and that a lost card found must be returned to the office.</p>`)}
       ${E.sigs("Applicant's Signature / Date", sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign)}`;
   }
   async function printReissueApp(r, auto = "") {
@@ -462,8 +468,7 @@
     const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()));
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
-    const [d, pin, fee] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id),
-      card ? Promise.resolve(sb.rpc("card_fee_state", { p_card: card.id })).then((r) => (r.error ? null : r.data), () => null) : null]); // 3.99.464 (SQL 192)
+    const [d, pin] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id)]); // 3.99.577: no ID card fee
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
     // 3.99.529: RENEWAL opens 1 month before the valid until date; an approved renewal opens Generate New ID (the card works till then)
@@ -480,15 +485,10 @@
       Signature: (ok) => `<label class="btn small${ok ? "" : " primary"}" for="idcSig">${ic("upload")} ${ok ? "Change" : "Upload Signature"}</label><input type="file" id="idcSig" accept="image/*" hidden>` };
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
-    // 3.99.464: RELEASE: the PHP 150 fee is paid first (salary now, or an UNPAID voucher for cash / GCash); then Release prints
-    // the release paper; after it, Scan or Upload the signed paper (1 to 3 pages)
-    const feePaid = !!fee?.paid || (!fee && (!!card?.fee_deducted_at)), relKey = `eo-rel-${card?.id || ""}`;
+    // RELEASE prints the release paper; after it, Scan or Upload the signed paper (1 to 3 pages). 3.99.577: the ID card is free (no fee)
+    const relKey = `eo-rel-${card?.id || ""}`;
     const released = (() => { try { return localStorage.getItem(relKey) === "1"; } catch (_) { return false; } })();
-    const feeBtns = fee?.cv_status === "unpaid"
-      ? `<a class="btn primary" href="#collection/${esc(fee.cv_id)}">${ic("receipt")} Fee Voucher ${esc(fee.cv_no || "")}</a>${act("idfFeeSal", "From Salary", "wallet")}`
-      : `${act("idfFeeSal", "From Salary", "wallet", "primary")}${act("idfFeeCash", "Cash", "wallet")}${act("idfFeeG", "GCash", "wallet")}`;
-    const relBtns = !feePaid ? feeBtns
-      : `${act("idfRecord", "Release", "print", released ? "" : "primary")}${released ? `<label class="btn primary" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
+    const relBtns = `${act("idfRecord", "Release", "print", released ? "" : "primary")}${released ? `<label class="btn primary" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
         <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>` : ""}`;
     const stepBtns = !card ? "" : {
       generated: `${act("idfPrint", "Send to Printing", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
@@ -497,8 +497,7 @@
       received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
       old: relBtns }[at] || "";
-    const relText = !feePaid ? (fee?.cv_status === "unpaid" ? `Card fee PHP 150 · UNPAID · pay at the office` : "Card fee PHP 150 · choose how it is paid")
-      : released ? "Scan or upload the signed paper · 1 to 3 pages" : "Fee PAID · release the card";
+    const relText = released ? "Scan or upload the signed paper · 1 to 3 pages" : "Release the card";
     const riName = ri?.kind === "renewal" ? "Renewal" : "Reissue";
     const nextText = riOpen ? `${riName} ${ri.ref_no} · ${ri.kind === "renewal" ? "renew the EOID card" : ri.reason} · review it` : remake ? `${riName} ${ri.ref_no} APPROVED · generate the new ID card` : renewOpen && (at === "active" || at === "old") ? `EOID card ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} ago` : `ends in ${left} day${left === 1 ? "" : "s"}`} · renew it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
@@ -514,8 +513,7 @@
         <div class="idc-side">
           ${card ? E.kvTable([
             ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],
-            ["Valid Until", mdy(card.valid_until)],
-            ["Card Fee", "", feePaid ? `PHP 150.00 · <span class="pill approved">PAID</span>` : fee?.cv_status === "unpaid" ? `<a href="#collection/${esc(fee.cv_id)}">PHP 150.00 · ${esc(fee.cv_no || "")}</a> <span class="pill pending">UNPAID</span>` : `PHP 150.00 · <span class="pill pending">NOT PAID</span>`]]) : ""}
+            ["Valid Until", mdy(card.valid_until)]]) : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
@@ -561,12 +559,12 @@
       if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 170 first" : "Could not save this step");
       toast(okText); again();
     };
-    // 3.99.452: the PHP 150 fee is settled by itself: from unpaid salary (PAID at once) or else from the next payslip (SQL 186)
+    // 3.99.577: the ID card is free: no fee is taken (SQL 220)
     if ($("#idfPrint", el)) $("#idfPrint", el).onclick = async () => {
-      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to printing?<br><br>The PHP 150 ID card fee is taken from ${esc(fullName(em))}'s unpaid salary. If no salary is unpaid, it is taken from the next payslip.`, { title: "Send to Printing", ok: "Send to Printing" }))) return;
-      const { data, error } = await sb.rpc("card_send_printing", { p_card: card.id, p_fee: "auto" });
+      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to printing?`, { title: "Send to Printing", ok: "Send to Printing" }))) return;
+      const { error } = await sb.rpc("card_send_printing", { p_card: card.id, p_fee: "auto" });
       if (error) return fail(error, "Could not send the card to printing");
-      toast(data?.fee_deducted_at ? "Sent to printing. PHP 150 taken from unpaid salary · fee PAID." : data?.fee_cv_id ? "Sent to printing. The PHP 150 fee is paid." : "Sent to printing. PHP 150 will be taken from the next payslip.");
+      toast("Sent to printing.");
       again();
     };
     if ($("#idfArrived", el)) $("#idfArrived", el).onclick = async () => { // 3.99.515: the last copy of the card file (with the latest data), then it is final
@@ -576,14 +574,6 @@
     };
     if ($("#idfReceived", el)) $("#idfReceived", el).onclick = () => step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`,
       `The office received card <b>${esc(card.card_no)}</b>?<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`);
-    const settle = async (how) => {
-      const { data: st, error } = await sb.rpc("card_fee_settle", { p_card: card.id, p_how: how });
-      if (error) return fail(error, /card_fee_settle|function|PGRST202/.test(error.message || "") ? "Run the database update 192 first" : "Could not set the card fee");
-      toast(st?.paid ? "PHP 150 taken from salary · card fee PAID." : `Voucher ${st?.cv_no || ""} made · PHP 150 UNPAID · pay at the office.`); again();
-    };
-    if ($("#idfFeeSal", el)) $("#idfFeeSal", el).onclick = () => settle("salary");
-    if ($("#idfFeeCash", el)) $("#idfFeeCash", el).onclick = () => settle("cash");
-    if ($("#idfFeeG", el)) $("#idfFeeG", el).onclick = () => settle("gcash");
     if ($("#idfRecord", el)) $("#idfRecord", el).onclick = async () => {
       await collectionRecord(em, card, d);
       try { localStorage.setItem(relKey, "1"); } catch (_) {}
@@ -626,7 +616,7 @@
         E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
-        if (oldLayout(await cardFileInfo(card.card_no))) { // 3.99.550: the new layout, the same card data
+        if (await sigTime().then(() => cardFileInfo(card.card_no)).then(oldLayout)) { // 3.99.550: the new layout, the same card data
           toast("Updating the card to the new layout…");
           await storeIssuedCard(em.id, true, true).catch((e) => console.warn("card layout:", e?.message || e));
         }
@@ -907,7 +897,6 @@
       m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     });
   }
-  // 3.99.391: how the PHP 150 ID card fee is paid: cash now, or deducted from the next salary
   // ---------- a scanned card (anyone): who it belongs to and whether it is valid ----------
   async function cardCheck(code) {
     const { data, error } = await sb.rpc("check_employee_card", { p_code: code });

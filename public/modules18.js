@@ -261,13 +261,12 @@
   // ones on top (Approve / Reject), then all of them with a search and a filter
   const eoidAppRows = (reqs, cards) => {
     const cardOf = new Map(cards.map((c) => [c.id, c])), fromReq = new Set(reqs.map((r) => r.new_card_id).filter(Boolean));
-    const fee = (c) => (!c ? "" : c.fee_cv_id || c.fee_deducted_at ? "PAID" : "NOT PAID");
     const state = (c) => (!c ? "" : c.status === "active" ? "ACTIVE" : c.status === "blocked" ? "ON HOLD" : String(c.stage || c.status || "").replace(/_/g, " ").toUpperCase());
     const first = new Map(); [...cards].sort((a, b) => String(a.issued_at || "").localeCompare(String(b.issued_at || ""))).forEach((c) => { if (!first.has(c.employee_id)) first.set(c.employee_id, c); });
     return [...reqs.map((r) => { const c = cardOf.get(r.new_card_id);
-        return { kind: r.kind === "renewal" ? "RENEWAL" : "REISSUE", date: r.filed_at, ref: r.ref_no || "", emp: r.employee_id, card: c?.card_no || "", fee: fee(c),
+        return { kind: r.kind === "renewal" ? "RENEWAL" : "REISSUE", date: r.filed_at, ref: r.ref_no || "", emp: r.employee_id, card: c?.card_no || "",
           st: r.status === "pending" ? "WAITING FOR YOU" : r.status === "approved" ? (c ? state(c) : "APPROVED") : String(r.status || "").toUpperCase(), req: r }; }),
-      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: c.application_no || "", emp: c.employee_id, card: c.card_no, fee: fee(c), st: state(c) }))]
+      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: c.application_no || "", emp: c.employee_id, card: c.card_no, st: state(c) }))]
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   };
   V.cardapps = async () => {
@@ -303,7 +302,7 @@
       const rows = all.filter((r) => (f === "all" || r.kind === f) && (!q || [fullName(emOf.get(r.emp) || {}), r.ref, r.card, (emOf.get(r.emp) || {}).employee_no].join(" ").toUpperCase().includes(q)));
       $("#caRes").innerHTML = E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
         { label: "Employee", get: (r) => fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
-        { label: "Fee", get: (r) => r.fee }, { label: "Status", get: (r) => r.st }], rows, onRow: true, limit: 50, empty: "No EOID card application matches." });
+        { label: "Status", get: (r) => r.st }], rows, onRow: true, limit: 50, empty: "No EOID card application matches." });
       E.bindGrid($("#caRes"), rows, (r) => (r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
       E.setRecords(`Applications: ${rows.length}`);
     };
@@ -378,7 +377,6 @@
         <section class="ria-sec" data-s="2" hidden><h4><i>3</i> <span id="caRsH">Reason for the New Card</span></h4><div id="caRs"></div>
           <label for="caNote" class="ria-full">Details<textarea id="caNote" rows="2" maxlength="300" placeholder="What happened (when, where)"></textarea></label></section>
         <section class="ria-sec" data-s="3" hidden><h4><i>4</i> Review and Submit</h4><div id="caRev"></div>
-          <div class="ria-fee"><div><small>EOID CARD FEE</small><b>PHP 150.00</b></div><span>Paid before the new card is released: from the salary, in cash or by GCash. The receipt has an <b>APPLICANT COPY</b> and an <b>OFFICE COPY</b>.</span></div>
           <label class="ria-decl"><input type="checkbox" id="caDecl"><span id="caDeclT"></span></label></section></div>`,
       `<button type="button" class="btn" id="caBack">Cancel</button><span class="grow"></span><button type="button" class="btn primary" id="caNext" disabled>Next ${ic("next")}</button>`, { wide: true, cls: "cap-m" });
     const el = m.el;
