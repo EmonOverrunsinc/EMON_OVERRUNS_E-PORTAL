@@ -261,7 +261,7 @@
   // 3.99.482: EMON HASAN's own signature in red (brand/director-sign.png) stands wherever the Director's signature goes
   const BOSS_NAME = "EMON HASAN", BOSS_PATHS = new Set();
   let bossSign = "", bossFile = ""; // bossSign: the red signature printed now (3.99.575: the uploaded one in red, else the old fixed one)
-  const bossSignReady = fetch("brand/director-sign.png?v=1").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossFile = /^data:image\//.test(u || "") ? u : ""; if (!bossSign) bossSign = bossFile; }, () => {});
+  const bossSignReady = fetch("brand/director-sign.png?v=2").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossFile = /^data:image\//.test(u || "") ? u : ""; if (!bossSign) bossSign = bossFile; }, () => {});
   const isBoss = (name) => String(name || "").trim().toUpperCase() === BOSS_NAME;
   const bossPicOf = (id) => { const st = id && STAMPS.get(id); return bossSign && st && st.boss && isBoss(st.name) ? bossSign : ""; };
   // The Directors' approved signatures, loaded before a print (again after 5 minutes, or at once with force).

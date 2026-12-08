@@ -423,7 +423,7 @@
   // The result sticker: the logo, the barcode with the QC number, the date, the Qty of the goods (empty to write by hand when it was
   // not written), the result (3.33: PASS in green, FAIL in red) and who checked it.
   // 3.99.108: the sticker in the security layout: microtext lines "EMON OVERRUNS · QC TEST RESULT · QC no" (whole words)
-  const qcMicro = (t) => `<div class="qc-micro">${Array.from({ length: 5 }, () => [C.company.name, "QC REPORT", t.qc_no]).flat().map((w) => `<span>${esc(w)}</span>`).join("")}</div>`;
+  const qcMicro = (t) => `<div class="qc-micro">${Array.from({ length: 5 }, () => [C.company.name, "QUALITY REPORT", t.qc_no]).flat().map((w) => `<span>${esc(w)}</span>`).join("")}</div>`;
   const qcCard = (t, res, code = null) => `<div class="qc-card${code != null ? " qc-sec" : ""}">${code != null ? qcMicro(t) : ""}<div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QC TEST RESULT</b></div>
     <div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
     <div class="qc-card-row"><span>Checked Date</span><b>${res ? esc(mdy(res.when)) : ""}</b></div>
@@ -446,7 +446,7 @@
     return `<div class="qc-stars">${[0, 1, 2, 3, 4].map(one).join("")}</div><b class="qc-rate">${r == null ? "&nbsp;" : r.toFixed(1)}</b>`;
   };
   const qcSticker = (t, res, code) => `<div class="qc-card qc-sec qc-l">${qcMicro(t)}
-    <div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QC REPORT</b></div>
+    <div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QUALITY REPORT</b></div>
     <div class="qc-l-body"><div class="qc-l-left"><div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
         <div class="qc-card-seal">${E.secSeal(t.qc_no, { kind: "qc", code, trx: t.id, by: E.eoidOf?.(t.created_by) || "" })}</div>
         <div class="qc-l-sign"><i></i><small>SIGNATURE</small></div></div>

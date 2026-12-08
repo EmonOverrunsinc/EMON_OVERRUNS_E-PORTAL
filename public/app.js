@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.592"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.593"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.592"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.593"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3708,8 +3708,8 @@
       }
     });
   }
-  // 3.99.591: THE SIGNATURE LINE ONLY AS WIDE AS THE NAME on every paper (like the ID card back): the long line over a stamp
-  // is hidden (its space to sign by hand stays) and the same line is drawn over the name, from its first letter to its last
+  // 3.99.591: the signature line over a stamp on the papers. 3.99.593: NO LINE AT ALL over a stamp (the name, its EOID and
+  // the signature only); the line is hidden but its space to sign by hand stays. A signing place with no stamp keeps its line.
   const LINE_OF = ".line, .rem-line, .dc-line, :scope > i";
   function nameLines(desk) {
     $$(".page:not(.bare) .eo-stamp:not(.vst)", desk).forEach((st) => {
@@ -3720,7 +3720,6 @@
       if (!line) return;
       const cs = getComputedStyle(line), side = parseFloat(cs.borderTopWidth) ? "Top" : parseFloat(cs.borderBottomWidth) ? "Bottom" : "";
       if (!side || cs.display === "none") return;
-      nm.style.borderTop = `${cs["border" + side + "Width"]} solid ${cs["border" + side + "Color"]}`;
       line.classList.add("nl-off"); st.classList.add("nl");
     });
   }
