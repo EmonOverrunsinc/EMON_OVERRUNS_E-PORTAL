@@ -537,7 +537,7 @@
         ${d.status && !rest.some(([k]) => /status/i.test(k)) ? row("Status", String(d.status).toUpperCase()) : ""}</tbody></table>`)}
       ${E.box("Validation", `<div class="vp-valid"><table class="vp-fields"><tbody>${row("Validation No", vno)}${row("Validated On", at)}${row("Validated By", S.profile?.full_name || "")}</tbody></table>
         <div class="vp-qr"><img src="${E.qrDataUrl(verifyUrl(key || d.number))}" alt="Verification QR code"><small>Scan to verify online</small></div></div>`)}
-      ${signed ? `<div class="vp-sign"><div class="vp-sig">${sg?.pic ? `<img src="${esc(sg.pic)}" alt="Signature">` : ""}</div><i></i>${E.stampHtml?.(sg?.stamp) || `<b>${esc(String(S.profile?.full_name || "").toUpperCase())}</b>`}<small>VERIFIED AND SIGNED · ${esc(mdy(when.toLocaleDateString("en-CA")))}</small></div>`
+      ${signed ? `<div class="vp-sign"><div class="vp-sig">${sg?.pic ? `<img src="${esc(sg.pic)}" alt="Signature">` : ""}</div><i></i>${E.stampHtml?.(sg?.stamp) || `<b>${esc(String(S.profile?.full_name || "").toUpperCase())}</b>`}</div>`
         : `<div class="vp-sys">This is a system-generated document. No signature is required.</div>`}</div>`;
     E.openPreview(`${signed ? "Verification Copy" : "Validated"} ${d.number}`, [page]);
   }
