@@ -3050,7 +3050,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // requests and the document log, the logo, the data backup and the file clean-up
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("tracking", "pin", "GPS Location")}${tool("register", "download", "Download Log")}${tool("tracking/map", "building", "Map Points")}${tool("privatefiles", "lock", "Private Files")}
+        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("tracking", "pin", "Employee Location")}${tool("register", "download", "Download Log")}${tool("tracking/map", "building", "Map Points")}${tool("privatefiles", "lock", "Private Files")}
         <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Password</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
