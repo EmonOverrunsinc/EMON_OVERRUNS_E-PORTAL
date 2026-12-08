@@ -7758,3 +7758,13 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .vf-photo small { font: 700 10px/1 Arial, sans-serif; letter-spacing: .08em; color: var(--ink-soft); }
 .vf-match { max-width: 470px; margin: 10px auto 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); text-align: center; }
 .vf-match svg { width: 14px; height: 14px; vertical-align: -2px; color: #1d4fb0; }
+/* 3.99.587: the Director's stamp black on the ID card release paper too (ISSUED BY) */
+.page .idcol-boss .eo-stamp, .page .idcol-boss .eo-stamp * { color: #111 !important; }
+.page .idcol-boss .eo-stamp { --ink: #111 !important; }
+/* 3.99.587: the line under the Director's signature on the card back is exactly as wide as the name (from its first letter to its last) */
+.idc-sign > i { display: none !important; }
+.idc-sign .eo-stamp b { justify-self: center; width: max-content; border-top: .2mm solid #1d4fb0; padding-top: .55mm; margin-top: .25mm; }
+/* 3.99.587: the EOID application form: name, phone, email beside the photo, under the blue header */
+.ja-under { display: flex; justify-content: space-between; align-items: flex-start; gap: 6mm; margin: 2.5mm 0 3mm; }
+.ja-under .ja-ids { font-size: 12px; gap: 3px 12px; padding-top: 1mm; }
+.ja-under .ja-photo { width: 28mm; height: 34mm; border: .3mm solid #1d4fb0; border-radius: 1mm; }
