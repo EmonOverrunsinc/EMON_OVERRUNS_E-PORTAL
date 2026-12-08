@@ -172,7 +172,7 @@
     };
     $("#tkQ").oninput = draw; draw();
     // the map: every place with its circle, every employee's last location
-    const mm = await makeMap($("#tkMap"), { lock: true }).catch(() => null);
+    const mm = await makeMap($("#tkMap"), { lock: false }).catch(() => null);
     if (!mm) { $("#tkMap").innerHTML = `<div class="empty">The map could not load.</div>`; return; }
     const { L, map } = mm, pts = [], marks = [], marked = P.list.filter((p) => p.pin);
     marked.forEach((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
@@ -236,7 +236,7 @@
       <section class="box"><h3>${ic("clock")} Working Hours Check</h3>${dayRows.length ? `<ol class="trk-log">${dayRows.join("")}</ol>` : `<div class="muted">No location in working hours yet.</div>`}</section>`;
     if (pin) geocode(pin.lat, pin.lng).then((g) => { const b = $("#tpWpParts"); if (!b) return; b.innerHTML = addrBoxes(g.parts); if (!pin.address && g.line) $("#tpWpAddr").textContent = g.line; });
     // the map: the work place only
-    const mm = await makeMap($("#tpMap"), { lock: true, center: pin ? [pin.lat, pin.lng] : undefined, zoom: 17 }).catch(() => null);
+    const mm = await makeMap($("#tpMap"), { lock: false, center: pin ? [pin.lat, pin.lng] : undefined, zoom: 17 }).catch(() => null);
     if (!mm) { $("#tpMap").innerHTML = `<div class="empty">The map could not load.</div>`; return; }
     const { L, map } = mm;
     if (pin) { L.marker([pin.lat, pin.lng], { icon: pinIcon(L, pl.kind, offName(pl.code || pl.name)) }).addTo(map); fitAll(L, map, [[pin.lat, pin.lng]]); }
@@ -259,7 +259,7 @@
           ${p.pin ? `<small class="mp-by">${esc(p.pin.set_by_name || "")} · ${esc(mdy(String(p.pin.set_at).slice(0, 10)))}</small>` : ""}</div>
         <button type="button" class="btn small${p.pin ? "" : " primary"}" data-i="${i}">${ic("pin")} ${p.pin ? "Move" : "Mark on Map"}</button></article>`).join("")}</div>`;
     $$("#mpList [data-i]").forEach((b) => (b.onclick = () => pinModal(P.list[+b.dataset.i])));
-    const mm = await makeMap($("#mpMap"), { lock: true, zoom: 12 }).catch(() => null);
+    const mm = await makeMap($("#mpMap"), { lock: false, zoom: 12 }).catch(() => null);
     if (!mm) return;
     const { L, map } = mm, pts = [];
     const marks = P.list.filter((p) => p.pin).map((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
