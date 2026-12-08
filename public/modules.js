@@ -196,8 +196,35 @@
   // approves it (User). A document the Director approves prints the Director's approved signature by itself.
   const SIG = { list: null, at: 0, pics: new Map() };
   // A stored signature as a picture (a data URL, kept), so a print can show it at once.
+  // 3.99.575: EMON HASAN's signature is the one uploaded in My Profile, printed in red ink (it can be changed any time);
+  // the old fixed red picture (brand/director-sign.png) only stands until a signature is uploaded.
+  const REDS = new Map();
   async function signaturePic(path, who = "") {
-    if (isBoss(who) || (path && BOSS_PATHS.has(path))) { await bossSignReady; if (bossSign) return bossSign; } // 3.99.483: EMON HASAN: always the red signature
+    const boss = isBoss(who) || (path && BOSS_PATHS.has(path));
+    if (boss) await bossSignReady;
+    const pic = await plainPic(path);
+    if (!boss) return pic;
+    if (!pic) return bossFile;
+    if (!REDS.has(path)) REDS.set(path, await redInk(pic));
+    return REDS.get(path) || bossFile;
+  }
+  // a signature picture in the Director's red ink: the dark lines become red, the paper stays clear
+  async function redInk(src) {
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        px[i + 3] = Math.round(px[i + 3] * Math.min(1, Math.max(0, (230 - lum) / 150)));
+        px[i] = 227; px[i + 1] = 4; px[i + 2] = 4;
+      }
+      g.putImageData(d, 0, 0);
+      return c.toDataURL("image/png");
+    } catch { return ""; }
+  }
+  async function plainPic(path) {
     if (!path) return "";
     if (!SIG.pics.has(path)) {
       let pic = "";
@@ -233,8 +260,8 @@
   }
   // 3.99.482: EMON HASAN's own signature in red (brand/director-sign.png) stands wherever the Director's signature goes
   const BOSS_NAME = "EMON HASAN", BOSS_PATHS = new Set();
-  let bossSign = "";
-  const bossSignReady = fetch("brand/director-sign.png?v=1").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossSign = /^data:image\//.test(u || "") ? u : ""; }, () => {});
+  let bossSign = "", bossFile = ""; // bossSign: the red signature printed now (3.99.575: the uploaded one in red, else the old fixed one)
+  const bossSignReady = fetch("brand/director-sign.png?v=1").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossFile = /^data:image\//.test(u || "") ? u : ""; if (!bossSign) bossSign = bossFile; }, () => {});
   const isBoss = (name) => String(name || "").trim().toUpperCase() === BOSS_NAME;
   const bossPicOf = (id) => { const st = id && STAMPS.get(id); return bossSign && st && st.boss && isBoss(st.name) ? bossSign : ""; };
   // The Directors' approved signatures, loaded before a print (again after 5 minutes, or at once with force).
@@ -247,6 +274,8 @@
     SIG.list = data || []; SIG.at = Date.now();
     SIG.list.forEach((d) => { if (isBoss(d.full_name) && d.signature_path) BOSS_PATHS.add(d.signature_path); });
     await Promise.all([...SIG.list.map((x) => signaturePic(x.signature_path)), loadSigners(SIG.list.map((x) => x.id))]);
+    const boss = SIG.list.find((d) => isBoss(d.full_name));
+    bossSign = (boss?.signature_path && (await signaturePic(boss.signature_path, BOSS_NAME))) || bossFile;
     return SIG.list;
   }
   // 3.99.229: every employee has a STAMP, made by the system: name · position · EOID, in blue ink. The papers carry the
