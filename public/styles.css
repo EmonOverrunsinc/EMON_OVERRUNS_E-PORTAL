@@ -7747,3 +7747,8 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 
 /* 3.99.584: the Director's stamp (name, EOID, date) in black, not red */
 .eo-stamp.st-boss { --ink: #111 !important; } .eo-stamp.st-boss .st-date { color: #111 !important; }
+/* 3.99.585: the card back's sticker a little bigger: it fills the row from the left to the right margin (3 mm each side) */
+.idc-back .idc-note { top: 59.7mm; }
+.idc-back .idc-bsec.fit { top: 64.6mm; height: 16mm; }
+.idc-bsec.fit .idc-miniseal { width: 36.6mm; height: 15.94mm; }
+.idc-bsec.fit .idc-miniseal .eos { transform: scale(.59); }
