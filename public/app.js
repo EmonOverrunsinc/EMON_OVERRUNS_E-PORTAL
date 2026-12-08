@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.590"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.591"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.590"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.591"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3653,7 +3653,7 @@
       }
       const sheets = $$(".page", desk);
       sheets.forEach((pg, i) => {
-        if (sheets.length < 2) return;
+        if (sheets.length < 2 || pg.classList.contains("bare")) return;
         let label = pg.querySelector(":scope > .pg-num");
         if (!label) { label = document.createElement("div"); label.className = "pg-num"; pg.appendChild(label); }
         label.textContent = `PAGE ${i + 1} OF ${sheets.length}`;
@@ -3708,6 +3708,22 @@
       }
     });
   }
+  // 3.99.591: THE SIGNATURE LINE ONLY AS WIDE AS THE NAME on every paper (like the ID card back): the long line over a stamp
+  // is hidden (its space to sign by hand stays) and the same line is drawn over the name, from its first letter to its last
+  const LINE_OF = ".line, .rem-line, .dc-line, :scope > i";
+  function nameLines(desk) {
+    $$(".page:not(.bare) .eo-stamp:not(.vst)", desk).forEach((st) => {
+      if (st.classList.contains("nl") || st.closest(".idc-sign")) return;
+      const nm = st.querySelector(":scope > b"); if (!nm) return;
+      const blk = st.closest(SIGN_BLOCK + ", .cv3-dir, .idcol-boss, .sign-off") || st.parentElement; if (!blk) return;
+      const line = [...blk.querySelectorAll(LINE_OF)].filter((el) => !el.contains(st) && (el.compareDocumentPosition(st) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
+      if (!line) return;
+      const cs = getComputedStyle(line), side = parseFloat(cs.borderTopWidth) ? "Top" : parseFloat(cs.borderBottomWidth) ? "Bottom" : "";
+      if (!side || cs.display === "none") return;
+      nm.style.borderTop = `${cs["border" + side + "Width"]} solid ${cs["border" + side + "Color"]}`;
+      line.classList.add("nl-off"); st.classList.add("nl");
+    });
+  }
   // 3.99.577: a long name on a security sticker (the ID card back, the papers) is made smaller to fit, never cut with "…"
   function fitSealLines(root) {
     $$(".eos .eos-line", root).forEach((el) => {
@@ -3748,7 +3764,8 @@
       <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     gridPlaces(pv);
-    const footers = $$(".page", pv).map(page => {
+    // 3.99.591: a bare paper (the QC stickers) has nothing written at its bottom: no TRX ID and no page number (the rest of the sheet is used)
+    const footers = $$(".page:not(.bare)", pv).map(page => {
       const footer = page.querySelector(":scope > .pg-trx") || document.createElement("div");
       footer.className = "pg-trx"; page.appendChild(footer);
       footer.textContent = trx ? "TRX ID " + trx.toUpperCase() : "";
@@ -3782,6 +3799,7 @@
       const count = paginatePaper($("#pvDesk", pv));
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
+      nameLines($("#pvDesk", pv)); // 3.99.591
       fitSealLines($("#pvDesk", pv));
       requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
