@@ -7719,3 +7719,13 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .page .s30-key i.ln { width: 4mm; height: 0; border-radius: 0; border-top: .5mm solid #b8860b; vertical-align: .6mm; }
 .page .s30 .s30-up { color: #137a43; } .page .s30 .s30-dn { color: #b42323; }
 @media (max-width: 520px) { .bz-verdict > b { font-size: 16px; } .nf-tot { grid-template-columns: 1fr 1fr; } }
+
+/* 3.99.579: Employee Location map: street map only, a point per work place (no circle), names never on top of each other */
+.trk-map.trk-home { height: 440px; }
+.trk-pin.lbl-up > b { top: auto; bottom: 100%; margin: 0 0 4px; }
+.trk-places { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+.trk-place { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 6px 10px; border-radius: 999px; border: 1px solid #d5deec; background: #f6f8fc; color: #0b2c66; font: 700 12px var(--font-ui); cursor: pointer; box-shadow: none; }
+.trk-place svg { width: 14px; height: 14px; color: #1d4fb0; }
+.trk-place b { background: #e4ecfa; color: #1d4fb0; border-radius: 999px; padding: 0 7px; font-size: 11px; }
+.trk-place.on { background: #1d4fb0; border-color: #1d4fb0; color: #fff; } .trk-place.on svg { color: #f2b705; } .trk-place.on b { background: rgba(255,255,255,.2); color: #fff; }
+@media (max-width: 760px) { .trk-map.trk-home { height: 340px; } }

@@ -1,9 +1,9 @@
-/* EMON OVERRUNS E-PORTAL — GPS LOCATION, MAP POINTS and PRIVATE FILES (3.99.540). Settings (the Director, behind the
+/* EMON OVERRUNS E-PORTAL — EMPLOYEE LOCATION, MAP POINTS and PRIVATE FILES (3.99.540). Settings (the Director, behind the
    6-digit PIN). Needs the database update 211 (place_pins, attendance_month, location_address_set).
    * #tracking            every employee: the work place, the last location, MATCHED / AWAY, the IP, a map of all the places
    * #tracking/<id>       one employee: the work place and its full address, the map (locked: zoom in / out only), the last
                           location with its full address and IP, and the location log (3.99.545: no attendance calendar)
-   * #tracking/map        the MAP POINTS: every shop, company and office marked on the map (point + circle)
+   * #tracking/map        the MAP POINTS: every shop, company and office marked on the map (a point each)
    * #privatefiles        every file an employee, an applicant or a customer uploaded and the photos, with its own search
                           (these files are never shown by the search at the top) */
 (function () {
@@ -29,29 +29,31 @@
     const s = document.createElement("script"); s.src = "vendor/leaflet/leaflet.js"; s.onload = () => ok(window.L); s.onerror = () => { leafP = null; no(new Error("The map could not load.")); };
     document.head.appendChild(s);
   }));
-  // a map: SATELLITE (with the street and place names) or STREET MAP; locked = no moving, zoom in / out only
+  // a map (street map); locked = no moving, zoom in / out only
   async function makeMap(el, { lock = true, center = [14.5378, 121.0014], zoom = 15 } = {}) {
     const L = await leaflet();
     if (!el.isConnected) return null;
     const z = lock ? "center" : true;
     const map = L.map(el, { dragging: !lock, touchZoom: z, scrollWheelZoom: z, doubleClickZoom: z, boxZoom: false, keyboard: !lock, tap: false, zoomControl: true, attributionControl: true }).setView(center, zoom);
-    const esri = (p) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`, { maxNativeZoom: 18, maxZoom: 20 });
-    const sat = L.layerGroup([esri("World_Imagery"), esri("Reference/World_Boundaries_and_Places"), esri("Reference/World_Transportation")]);
-    const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 19, maxZoom: 20 });
-    map.attributionControl.setPrefix(false).addAttribution("Imagery © Esri · Map © OpenStreetMap");
-    sat.addTo(map);
-    const Ctl = L.Control.extend({ onAdd() {
-      const d = L.DomUtil.create("div", "trk-layer");
-      d.innerHTML = `<button type="button" class="on" data-l="sat">Satellite</button><button type="button" data-l="map">Map</button>`;
-      L.DomEvent.disableClickPropagation(d);
-      d.querySelectorAll("button").forEach((b) => (b.onclick = () => {
-        d.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-        if (b.dataset.l === "sat") { map.removeLayer(street); sat.addTo(map); } else { map.removeLayer(sat); street.addTo(map); }
-      }));
-      return d; } });
-    new Ctl({ position: "topright" }).addTo(map);
+    // 3.99.579: the plain street map only (no satellite)
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 19, maxZoom: 20 }).addTo(map);
+    map.attributionControl.setPrefix(false).addAttribution("Map © OpenStreetMap");
     setTimeout(() => map.invalidateSize(), 60);
     return { L, map };
+  }
+  // 3.99.579: every point in view with room around (one point: a close street view); redone when the map box changes size
+  function fitAll(L, map, pts, max = 17) {
+    if (!pts.length) return;
+    const go = () => { map.invalidateSize(); if (pts.length === 1) map.setView(pts[0], Math.min(max, 16)); else map.fitBounds(L.latLngBounds(pts), { padding: [46, 46], maxZoom: max }); };
+    go(); setTimeout(go, 250);
+  }
+  // two work places close together: the second name goes above its point, so the names never cover each other
+  function spread(map, marks) {
+    const run = () => { const seen = [];
+      marks.forEach((mk) => { const el = mk.getElement()?.querySelector(".trk-pin"); if (!el) return;
+        const pt = map.latLngToContainerPoint(mk.getLatLng()), near = seen.some((q) => Math.abs(q.x - pt.x) < 90 && Math.abs(q.y - pt.y) < 40);
+        el.classList.toggle("lbl-up", near); seen.push(pt); }); };
+    map.on("zoomend moveend", run); setTimeout(run, 300); run();
   }
   const pinIcon = (L, kind, label, cls = "") => L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="trk-pin ${esc(kind)} ${cls}"><span>${ic(kind === "office" ? "warehouse" : "building")}</span><b>${esc(label)}</b></div>` });
   const meIcon = (L, label, cls = "") => L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="trk-me ${cls}"><i></i>${label ? `<b>${esc(label)}</b>` : ""}</div>` });
@@ -87,12 +89,10 @@
 
   // ---------- the places (shops, companies, offices) and their map points ----------
   async function places() {
-    const [outs, cos, pins] = await Promise.all([safe(sb.from("outlets").select("*").eq("status", "active").order("code")),
-      safe(sb.from("pay_companies").select("*").order("name")), sb.from("place_pins").select("*")]);
+    const [outs, pins] = await Promise.all([safe(sb.from("outlets").select("*").eq("status", "active").order("code")), sb.from("place_pins").select("*")]); // 3.99.579: stores and offices only (no companies)
     if (pins.error) throw pins.error;
     const pin = new Map((pins.data || []).map((p) => [p.key, p]));
     const list = [...outs.map((o) => ({ kind: "outlet", ref: o.id, name: o.code, sub: o.name !== o.code ? o.name : "", address: o.address })),
-      ...cos.filter((c) => !/closed|inactive|terminated/i.test(c.status || "")).map((c) => ({ kind: "company", ref: c.id, name: c.name, sub: c.office || "", address: c.address })),
       { kind: "office", ref: null, name: "REGIONAL OFFICE MANILA", sub: "", address: "" }, { kind: "office", ref: null, name: "REGIONAL OFFICE DHAKA", sub: "", address: "" }];
     list.forEach((p) => { p.key = `${p.kind}:${p.ref || up(p.name)}`; p.pin = pin.get(p.key) || null; });
     return { list, pins: pins.data || [] };
@@ -108,7 +108,7 @@
   };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
-  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "users", "GPS Location"], ["tracking/map", "pin", "Map Points"], ["privatefiles", "lock", "Private Files"]]
+  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "users", "Employee Location"], ["tracking/map", "pin", "Map Points"], ["privatefiles", "lock", "Private Files"]]
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg) => {
@@ -122,7 +122,7 @@
   // EVERY EMPLOYEE: the map of all the places with each employee's last location, then a card per employee
   // ======================================================================
   async function people() {
-    E.shell("settings", "GPS Location", `${nav("tracking")}<section class="box trk-box"><div class="trk-map" id="tkMap"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
+    E.shell("settings", "Employee Location", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
       <div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkQ" placeholder="Search employee, place, IP" aria-label="Search employees"></div><div id="tkList">${busy()}</div>`);
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#tkList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#tkMap").parentNode.hidden = true; return; }
@@ -151,14 +151,19 @@
     // the map: every place with its circle, every employee's last location
     const mm = await makeMap($("#tkMap"), { lock: true }).catch(() => null);
     if (!mm) { $("#tkMap").innerHTML = `<div class="empty">The map could not load.</div>`; return; }
-    const { L, map } = mm, pts = [];
-    P.list.filter((p) => p.pin).forEach((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
-      L.circle(ll, { radius: p.pin.radius_m, color: "#1d4fb0", weight: 2, fillColor: "#1d4fb0", fillOpacity: 0.12 }).addTo(map);
-      L.marker(ll, { icon: pinIcon(L, p.kind, offName(p.name)) }).addTo(map); });
+    const { L, map } = mm, pts = [], marks = [], marked = P.list.filter((p) => p.pin);
+    marked.forEach((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
+      marks.push(L.marker(ll, { icon: pinIcon(L, p.kind, offName(p.name)), zIndexOffset: 500 }).addTo(map)); });
     rows.filter((r) => r.gps).forEach((r) => { const ll = [r.gps.lat, r.gps.lng]; pts.push(ll);
-      L.marker(ll, { icon: meIcon(L, up(r.e.first_name).split(" ")[0], check(r.gps, r.pin).k === "ok" ? "ok" : "away") }).addTo(map)
+      L.marker(ll, { icon: meIcon(L, up(r.e.first_name).split(" ")[0], check(r.gps, r.pin).k === "ok" ? "ok" : "away"), zIndexOffset: 1000 }).addTo(map)
         .on("click", () => (location.hash = "tracking/" + r.e.id)); });
-    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 17 });
+    fitAll(L, map, pts); spread(map, marks);
+    // 3.99.579: every work place under the map (with its people): a tap shows it on the map; "All" fits them all again
+    const many = (p) => rows.filter((r) => r.pin && r.pin.key === p.pin.key).length;
+    $("#tkPlaces").innerHTML = marked.length ? `<button type="button" class="trk-place on" data-all>${ic("pin")} All Work Places <b>${marked.length}</b></button>${marked.map((p, i) => `<button type="button" class="trk-place ${p.kind}" data-p="${i}">${ic(p.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(p.name)))} <b>${many(p)}</b></button>`).join("")}`
+      : `<span class="muted">No work place is marked yet. <a href="#tracking/map">Mark them on Map Points</a></span>`;
+    $$("#tkPlaces button").forEach((b) => (b.onclick = () => { $$("#tkPlaces button").forEach((x) => x.classList.toggle("on", x === b));
+      if (b.dataset.all != null) fitAll(L, map, pts); else { const p = marked[+b.dataset.p]; map.setView([p.pin.lat, p.pin.lng], 17); } }));
     $("#tkMe").onclick = () => myLocation(L, map, $("#tkMeTxt"));
   }
   function myLocation(L, map, txt) {
@@ -176,7 +181,7 @@
   // ONE EMPLOYEE: work place, map, last location, location log (3.99.545: no attendance)
   // ======================================================================
   async function person(id) {
-    E.shell("settings", "GPS Location", `${nav("")}<div id="tpBody">${busy()}</div>`);
+    E.shell("settings", "Employee Location", `${nav("")}<div id="tpBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: e } = await sb.from("employees").select("*").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null }));
     if (!here()) return;
@@ -195,7 +200,7 @@
       <div class="trk-grid">
         <section class="box trk-wp"><h3>${ic("building")} Work Place</h3>
           ${pl ? `${E.placeBadge(pl, "lg")}<div class="trk-line"><small>FULL ADDRESS</small><b id="tpWpAddr">${esc(up(pin?.address || pl.address || "")) || "—"}</b></div><div id="tpWpParts"></div>
-            ${pin ? `<div class="trk-line"><small>MAP POINT</small><b>${pin.lat.toFixed(6)}, ${pin.lng.toFixed(6)} · CIRCLE ${pin.radius_m} M</b></div>` : `<div class="trk-warn">${ic("pin")} This place is not marked on the map yet. <a href="#tracking/map">Mark it</a></div>`}`
+            ${pin ? `<div class="trk-line"><small>MAP POINT</small><b>${pin.lat.toFixed(6)}, ${pin.lng.toFixed(6)}</b></div>` : `<div class="trk-warn">${ic("pin")} This place is not marked on the map yet. <a href="#tracking/map">Mark it</a></div>`}`
             : `<div class="muted">No work place set. Set it on the employee's page.</div>`}</section>
         <section class="box trk-last"><h3>${ic("pin")} Last Location</h3>
           ${gps ? `<div class="trk-line"><small>WHEN</small><b>${esc(E.dateTime(gps.at))} · ${esc(ago(gps.at))}</b></div>
@@ -205,7 +210,7 @@
             ${pt && pt !== gps && pt.status !== "allowed" ? `<div class="trk-warn">${ic("x")} LOCATION OFF since ${esc(E.dateTime(pt.at))}${pt.ip_address ? ` · IP ${esc(pt.ip_address)}` : ""}</div>` : ""}`
             : `<div class="muted">No location yet.${pt?.ip_address ? ` Last IP <b>${esc(pt.ip_address)}</b> (${esc(ago(pt.at))}).` : ""}</div>`}</section>
       </div>
-      <section class="box trk-box"><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place · circle ${pin ? pin.radius_m + " m" : ""}</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
+      <section class="box trk-box"><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
       <section class="box"><h3>${ic("clock")} Location Log</h3><div id="tpLog"></div></section>`;
     // addresses: the work place (from its map point) and the last location (found once, then saved)
     if (pin) geocode(pin.lat, pin.lng).then((g) => { const b = $("#tpWpParts"); if (!b) return; b.innerHTML = addrBoxes(g.parts); if (!pin.address && g.line) $("#tpWpAddr").textContent = g.line; });
@@ -222,11 +227,10 @@
     const mm = await makeMap($("#tpMap"), { lock: true, center: pin ? [pin.lat, pin.lng] : gps ? [gps.lat, gps.lng] : undefined, zoom: 17 }).catch(() => null);
     if (!mm) { $("#tpMap").innerHTML = `<div class="empty">The map could not load.</div>`; return; }
     const { L, map } = mm, pts = [];
-    if (pin) { const ll = [pin.lat, pin.lng]; pts.push(ll); L.circle(ll, { radius: pin.radius_m, color: c.k === "ok" ? "#1b7a3d" : "#1d4fb0", weight: 2, fillOpacity: 0.14 }).addTo(map); L.marker(ll, { icon: pinIcon(L, pl.kind, offName(pl.code || pl.name)) }).addTo(map); }
-    if (gps) { const ll = [gps.lat, gps.lng]; pts.push(ll); L.circle(ll, { radius: Math.min(+gps.accuracy_m || 0, 300), color: "#d9a400", weight: 1, fillOpacity: 0.1 }).addTo(map);
-      L.marker(ll, { icon: meIcon(L, up(e.first_name).split(" ")[0], check(gps, pin).k === "ok" ? "ok" : "away") }).addTo(map);
+    if (pin) { const ll = [pin.lat, pin.lng]; pts.push(ll); L.marker(ll, { icon: pinIcon(L, pl.kind, offName(pl.code || pl.name)) }).addTo(map); }
+    if (gps) { const ll = [gps.lat, gps.lng]; pts.push(ll); L.marker(ll, { icon: meIcon(L, up(e.first_name).split(" ")[0], check(gps, pin).k === "ok" ? "ok" : "away") }).addTo(map);
       if (pin) L.polyline([[pin.lat, pin.lng], ll], { color: "#d9a400", weight: 2, dashArray: "5 5" }).addTo(map); }
-    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.35), { maxZoom: 18 });
+    fitAll(L, map, pts, 18);
     $("#tpMe").onclick = () => myLocation(L, map, $("#tpMeTxt"));
   }
 
@@ -243,16 +247,15 @@
     $("#mpList").innerHTML = `<div class="trk-sum"><span class="ok"><b>${set}</b>MARKED</span><span class="nopin"><b>${P.list.length - set}</b>NOT MARKED</span></div>
       <div class="mp-list">${P.list.map((p, i) => `<article class="mp-row${p.pin ? " on" : ""}"><span class="mp-ic ${p.kind}">${ic(p.kind === "office" ? "warehouse" : "building")}</span>
         <div><b>${esc(up(offName(p.name)))}</b><small>${KIND[p.kind]}${p.sub ? ` · ${esc(up(p.sub))}` : ""}</small><em>${p.pin ? esc(up(p.pin.address || "")) || `${p.pin.lat.toFixed(5)}, ${p.pin.lng.toFixed(5)}` : esc(up(p.address || "")) || "Not marked on the map yet"}</em>
-          ${p.pin ? `<small class="mp-by">CIRCLE ${p.pin.radius_m} M · ${esc(p.pin.set_by_name || "")} · ${esc(mdy(String(p.pin.set_at).slice(0, 10)))}</small>` : ""}</div>
+          ${p.pin ? `<small class="mp-by">${esc(p.pin.set_by_name || "")} · ${esc(mdy(String(p.pin.set_at).slice(0, 10)))}</small>` : ""}</div>
         <button type="button" class="btn small${p.pin ? "" : " primary"}" data-i="${i}">${ic("pin")} ${p.pin ? "Move" : "Mark on Map"}</button></article>`).join("")}</div>`;
     $$("#mpList [data-i]").forEach((b) => (b.onclick = () => pinModal(P.list[+b.dataset.i])));
     const mm = await makeMap($("#mpMap"), { lock: true, zoom: 12 }).catch(() => null);
     if (!mm) return;
     const { L, map } = mm, pts = [];
-    P.list.filter((p) => p.pin).forEach((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
-      L.circle(ll, { radius: p.pin.radius_m, color: "#1d4fb0", weight: 2, fillOpacity: 0.12 }).addTo(map);
-      L.marker(ll, { icon: pinIcon(L, p.kind, offName(p.name)) }).addTo(map).on("click", () => pinModal(p)); });
-    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 17 });
+    const marks = P.list.filter((p) => p.pin).map((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
+      return L.marker(ll, { icon: pinIcon(L, p.kind, offName(p.name)) }).addTo(map).on("click", () => pinModal(p)); });
+    fitAll(L, map, pts); spread(map, marks);
   }
   // mark / move a place: search an address, use my location, or tap the map; drag the point; the circle in metres
   async function pinModal(p) {
@@ -261,28 +264,25 @@
         <div class="mp-find"><input type="search" id="pmQ" placeholder="Search an address or a place" aria-label="Search an address" value="${esc(cur ? "" : up(p.address || ""))}"><button type="button" class="btn" id="pmGo">${ic("search")} Search</button><button type="button" class="btn" id="pmMe">${ic("pin")} My Location</button></div>
         <div id="pmRes" class="mp-res"></div>
         <div class="trk-map mp-map" id="pmMap"></div>
-        <p class="muted mp-tip">Tap the map to put the point, or drag the point. The circle is the work place area.</p>
-        <div class="fields wide"><label for="pmR">Circle <b id="pmRv">${cur?.radius_m || 150} m</b></label><input type="range" id="pmR" min="20" max="1000" step="10" value="${cur?.radius_m || 150}">
-          <label for="pmA">Full Address</label><textarea id="pmA" rows="2" maxlength="400">${esc(cur?.address || "")}</textarea></div><div id="pmParts"></div></div>`,
+        <p class="muted mp-tip">Tap the map to put the point, or drag the point.</p>
+        <div class="fields wide"><label for="pmA">Full Address</label><textarea id="pmA" rows="2" maxlength="400">${esc(cur?.address || "")}</textarea></div><div id="pmParts"></div></div>`,
       `${cur ? `<button type="button" class="btn danger" id="pmDel">${ic("trash")} Remove Point</button>` : ""}<button type="button" class="btn" id="pmNo">Cancel</button><button type="button" class="btn primary" id="pmSave">${ic("check")} Save Point</button>`, { wide: true, cls: "mp-dlg" });
     const el = m.el;
     $("#pmNo", el).onclick = () => m.close();
     const mm = await makeMap($("#pmMap", el), { lock: false, center: cur ? [cur.lat, cur.lng] : [14.5378, 121.0014], zoom: cur ? 18 : 13 }).catch(() => null);
     if (!mm) { $("#pmMap", el).innerHTML = `<div class="empty">The map could not load.</div>`; return; }
     const { L, map } = mm;
-    let pt = cur ? { lat: cur.lat, lng: cur.lng } : null, mk = null, circ = null;
-    const rad = () => +$("#pmR", el).value;
+    let pt = cur ? { lat: cur.lat, lng: cur.lng } : null, mk = null;
+    const rad = () => cur?.radius_m || 150; // 3.99.579: no area to set (the match keeps the saved distance, 150 m when new)
     const place = (ll, fly = true, findAddr = true) => {
       pt = { lat: ll.lat, lng: ll.lng };
       if (!mk) { mk = L.marker([pt.lat, pt.lng], { draggable: true, icon: pinIcon(L, p.kind, offName(p.name), "drag") }).addTo(map); mk.on("dragend", () => place(mk.getLatLng(), false)); } else mk.setLatLng([pt.lat, pt.lng]);
-      if (!circ) circ = L.circle([pt.lat, pt.lng], { radius: rad(), color: "#1d4fb0", weight: 2, fillOpacity: 0.14 }).addTo(map); else circ.setLatLng([pt.lat, pt.lng]);
       if (fly) map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17));
       if (findAddr) geocode(pt.lat, pt.lng).then((g) => { if (!el.isConnected) return; if (g.line) $("#pmA", el).value = g.line; $("#pmParts", el).innerHTML = addrBoxes(g.parts); });
     };
     if (pt) place(pt, false, !cur.address);
     if (cur?.address) geocode(cur.lat, cur.lng).then((g) => { if (el.isConnected) $("#pmParts", el).innerHTML = addrBoxes(g.parts); });
     map.on("click", (ev) => place(ev.latlng, false));
-    $("#pmR", el).oninput = () => { $("#pmRv", el).textContent = `${rad()} m`; circ?.setRadius(rad()); };
     const go = async () => {
       const q = $("#pmQ", el).value.trim(); if (!q) return;
       $("#pmRes", el).innerHTML = `<span class="muted">Searching…</span>`;
