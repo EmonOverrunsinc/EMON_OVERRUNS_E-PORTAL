@@ -113,8 +113,9 @@
       <div class="ovx-sum"><span><b>${n("NEW")}</b> New</span><span><b>${n("RENEWAL")}</b> Renewal</span><span><b>${n("REISSUE")}</b> Reissue</span>${wait ? `<span class="w"><b>${wait}</b> Waiting for you</span>` : ""}</div>
       <div id="ovxRows">${E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
         { label: "Employee", get: (r) => E.fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
-        { label: "Fee", get: (r) => r.fee }, { label: "Status", get: (r) => r.st }], rows, onRow: true, limit: 10, empty: "No EOID card application yet." })}</div>`;
-    E.bindGrid($("#ovxRows", el), rows, (r) => (r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
+        { label: "Fee", get: (r) => r.fee }, { label: "Status", get: (r) => r.st }, ...(E.eoidDlCol ? [E.eoidDlCol] : [])], rows, onRow: true, limit: 10, empty: "No EOID card application yet." })}</div>`;
+    E.bindGrid($("#ovxRows", el), rows, (r) => (E.eoidAppOpen ? E.eoidAppOpen(r) : r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
+    E.eoidBindDl?.($("#ovxRows", el), rows); // 3.99.586: a Download button on each application
   }
   V.officevouchers = async () => {
     const can = E.isAdmin() || E.canWrite("eooffice");

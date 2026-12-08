@@ -7752,3 +7752,9 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-back .idc-bsec.fit { top: 64.6mm; height: 16mm; }
 .idc-bsec.fit .idc-miniseal { width: 36.6mm; height: 15.94mm; }
 .idc-bsec.fit .idc-miniseal .eos { transform: scale(.59); }
+/* 3.99.586: the ID card check: the photo on record and the "must match" line */
+.vf-photo { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 4px auto 10px; }
+.vf-photo img { width: 112px; height: 136px; object-fit: cover; border-radius: 8px; border: 2px solid #1d4fb0; background: #fff; }
+.vf-photo small { font: 700 10px/1 Arial, sans-serif; letter-spacing: .08em; color: var(--ink-soft); }
+.vf-match { max-width: 470px; margin: 10px auto 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); text-align: center; }
+.vf-match svg { width: 14px; height: 14px; vertical-align: -2px; color: #1d4fb0; }
