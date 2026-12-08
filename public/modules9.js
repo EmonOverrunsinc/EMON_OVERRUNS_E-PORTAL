@@ -196,7 +196,7 @@
       Promise.all([E.loadSignatures(), card.issued_by ? E.loadSigners?.([card.issued_by]) : null]), // 3.99.240: and the issuer's name, position, EOID
       // 3.99.124: the title of the Director who approved (issued) the card, for its back
       card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null,
-      // 3.99.565: the DIGITAL SIGNATURE (E-Signature no, EOES-…) of who approved the card: the first signature of the card record
+      // 3.99.565: the DIGITAL SIGNATURE (Digital Signature no, EOES-…) of who approved the card: the first signature of the card record
       card.id ? Promise.resolve(sb.from("esign_log").select("serial").eq("table_name", "employee_cards").eq("record_id", String(card.id)).order("at", { ascending: true }).limit(1)).then((r) => r.data?.[0]?.serial || "", () => "") : ""
     ]);
     const sigPath = prof.data?.signature_status === "approved" ? prof.data.signature_path : em.signature_path; // 3.99.505: or the one the Director added (SQL 207)
@@ -319,7 +319,7 @@
   // 3.99.450: THE ID CARD JOURNEY, step by step, from the job application to the employee's own PIN (done: green with the
   // date; the next step: gold with NEXT)
   const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING"],
-    ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"], ["pin", "PIN SET"]];
+    ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]]; // 3.99.578: no PIN step (one login password)
   const shortDay = (iso) => { const [, m, d] = String(iso || "").slice(0, 10).split("-"); return m ? `${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][+m - 1]} ${+d}` : ""; };
   function journeyHtml({ sub, appr, ready, card, pin }) {
     const at = stepOf(card), k = !card ? -1 : at === "old" ? 4 : STEPS.findIndex(([v]) => v === at), log = Array.isArray(card?.steps) ? card.steps : [];
@@ -363,10 +363,9 @@
     const bs = E.stampOf?.(did, "EMON HASAN", "", true) || {};
     const boss = E.stampHtml?.({ ...bs, name: "EMON HASAN", eoid: bs.eoid || "EO-20260601", boss: true, date: mdy(card.collected_at || E.isoToday()).toUpperCase() }) || `<b>EMON HASAN</b>`;
     // 3.99.394: a one-time TEMPORARY PIN for the employee, printed on this paper (SQL 173)
-    const tpin = await Promise.resolve(sb.rpc("card_temp_pin", { p_card: card.id })).then((r) => (r.error ? "" : r.data || ""), () => "");
     const page = `<div class="idcol">${E.printHead ? E.printHead("EMPLOYEE IDENTIFICATION CARD", `<div class="soa-no"><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b><small>${esc(mdy(E.isoToday()).toUpperCase())}</small></div>`).replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="ph-sub">COLLECTION · PHYSICAL CARD</div>') : `<h2>COLLECTION · EMPLOYEE IDENTIFICATION CARD</h2>`}
       <div class="idcol-top"><table class="idcol-t"><tbody>
-        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), ...(tpin ? [`<th class="pin-k">ONE-TIME PIN</th><td class="pin-v"><b class="mono">${esc(tpin)}</b></td>`] : [])])}</tbody></table>
+        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName)])}</tbody></table>
         <div class="idcol-qr">${qr ? `<img src="${qr}" alt="">` : ""}<small>SCAN TO VERIFY</small></div></div>
       <div class="idcol-cards">${front(d)}${back(d)}</div>
       <div class="idcol-terms"><h4>IMPORTANT</h4><ol>
@@ -501,11 +500,10 @@
     const riName = ri?.kind === "renewal" ? "Renewal" : "Reissue";
     const nextText = riOpen ? `${riName} ${ri.ref_no} · ${ri.kind === "renewal" ? "renew the EOID card" : ri.reason} · review it` : remake ? `${riName} ${ri.ref_no} APPROVED · generate the new ID card` : renewOpen && (at === "active" || at === "old") ? `EOID card ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} ago` : `ends in ${left} day${left === 1 ? "" : "s"}`} · renew it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
-        received: relText, collected: "Scan the back of the card to activate it", old: relText }[at]
-        || (at === "active" && !pin?.set ? (pin?.one_time ? "The employee types the one-time PIN and chooses a PIN" : "Give the employee a one-time PIN") : "");
+        received: relText, collected: "Scan the back of the card to activate it", old: relText }[at] || "";
     const nextBtns = riOpen ? `${act("riOk", "Approve", "check", "primary")}${act("riNo", "Reject", "x")}` : remake ? (ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : renewOpen && (at === "active" || at === "old") ? act("riRenew2", "Renew EOID Card", "clock", "primary") : !card ? (em.status !== "terminated" && ready && mayGenerate ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
-      : at === "active" && !pin?.set ? act("idfOtp", "New One-Time PIN", "key", "primary") : stepBtns;
+      : stepBtns;
     const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
       ${nextText ? `<div class="idj-next"><div><small>NEXT STEP</small><b>${esc(nextText)}</b></div><div class="btnrow">${nextBtns}</div></div>` : ""}`;
     el.innerHTML = `${ri && ri.status !== "done" ? reissueTrack(ri, em) : ""}${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
@@ -523,7 +521,6 @@
             ${card && em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Card</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Card</button>`) : ""}
             ${card ? `<button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button>` : ""}
           </div>
-          ${card && at === "active" && pin?.set ? `<details class="idf-more"><summary>More</summary><div class="btnrow">${act("idfOtp", "New One-Time PIN", "key")}</div></details>` : ""}
         </div></div>
       ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
         { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
@@ -687,7 +684,7 @@
   async function cardInfoBox(el, employee, sec) {
     if (!el) return;
     const pinEl = sec || el; // 3.99.523: My Profile puts them in Account & Security
-    setTimeout(() => pinBox(pinEl).then(() => esignBox(pinEl)), 0); // 3.99.391 / 3.99.450: the PIN; 3.99.466: the E-Signature
+    setTimeout(() => pinBox(pinEl).then(() => esignBox(pinEl)), 0); // 3.99.391 / 3.99.450: the PIN; 3.99.466: the Digital Signature
     el.innerHTML = `<fieldset class="opt"><legend>My ID Card</legend><div class="own-id-page" aria-live="polite">Loading card…</div></fieldset>`;
     const box = el.querySelector(".own-id-page");
     // 3.99.471: my application: the status at every stage; 3.99.529: 1 MONTH BEFORE THE VALID UNTIL DATE the RENEWAL opens here
@@ -733,12 +730,12 @@
   }
 
   // 3.99.391: the Director's authorization PIN (to print / download ID cards), set or changed in My Profile
-  // 3.99.466: MY E-SIGNATURE: the serial no, valid date and how many records it signed (SQL 193)
+  // 3.99.466: MY DIGITAL SIGNATURE: the serial no, valid date and how many records it signed (SQL 193)
   async function esignBox(el) {
     if (!el?.isConnected || el.querySelector(".es-box")) return;
     const { data, error } = await Promise.resolve(sb.rpc("my_esign")).then((r) => r, () => ({ error: true }));
     if (error || !el.isConnected) return;
-    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>E-Signature</b>
+    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Digital Signature</b>
       ${data?.serial ? `<small class="mono">${esc(data.serial)} · valid until ${esc(mdy(data.valid_until))} · ${Number(data.signed || 0)} records signed</small>` : `<small>Issued when your ID card is activated.</small>`}
       <span class="pill ${data?.active ? "approved" : "pending"}">${data?.active ? "ACTIVE" : "NOT ACTIVE · VIEW ONLY"}</span></div></section>`);
   }
@@ -785,6 +782,7 @@
   // 3.99.394: after sign-in, a temporary PIN must be changed: a window opens by itself (SQL 173)
   let pinAsked = false;
   async function tempPinCheck() {
+    return; // 3.99.578: no PIN (one login password)
     if (pinAsked) return; pinAsked = true;
     const { data: st } = await Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }));
     if (!st?.must_change) return;
@@ -850,7 +848,7 @@
     } finally { await task.destroy(); }
   }
 
-  // 3.99.507: THE DIRECTOR'S AUTHORIZATION with ONE PIN: the Director's 6-digit Settings PIN (SQL 208). The Director signed in:
+  // 3.99.578: the Authorization uses the LOGIN PASSWORD (no PIN; SQL 221). 3.99.507: THE DIRECTOR'S AUTHORIZATION with ONE PIN: the Director's 6-digit Settings PIN (SQL 208). The Director signed in:
   // the PIN alone; someone else's login: the Director's ID card (scanned) and that PIN. Gives { code, pin } or null.
   function directorAuth(what) {
     const me = isAdmin();
@@ -858,9 +856,9 @@
       let code = "", done = false;
       // 3.99.512: the word is AUTHORIZATION only; after the card scan the card holder's name shows
       const m = E.modal("Authorization", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
-        <p>${esc(what)}.<br>${me ? "Enter your <b>6-digit PIN</b> (the same PIN as Settings)." : "Scan the ID card and type its <b>6-digit PIN</b>."}</p>
+        <p>${esc(what)}.<br>${me ? "Enter your <b>login password</b>." : "Scan the Director's ID card and type the Director's <b>login password</b>."}</p>
         ${me ? "" : `<div class="btnrow"><button type="button" class="btn" id="daScan">${ic("camera")} Scan ID Card</button><span id="daCard" class="muted">No card scanned</span></div>`}
-        <input id="daPin" class="vp-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="PIN" aria-label="6-digit PIN">
+        <input id="daPin" class="vp-in vp-pw" type="password" autocomplete="${me ? "current-password" : "off"}" placeholder="Login password" aria-label="Login password">
         <div id="daMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="daOk">${ic("check")} Authorize</button>`, { onClose: () => { if (!done) resolve(null); }, cls: "vp-modal" });
       const end = (v) => { done = true; m.close(); resolve(v); };
@@ -876,9 +874,9 @@
         $("#daPin", m.el).focus();
       }, { title: "Scan ID Card", hint: "Hold the back of the ID card (the QR code) in front of the camera.", photo: false });
       const go = async () => {
-        const pin = $("#daPin", m.el).value.trim();
+        const pin = $("#daPin", m.el).value;
         if (!me && !code) return say("Scan the ID card first.");
-        if (!/^[0-9]{6}$/.test(pin)) return say("Type the 6-digit PIN.");
+        if (!pin) return say("Type the login password.");
         $("#daOk", m.el).disabled = true; say("Checking…");
         const { data, error } = await sb.rpc("director_authorize", { p_code: me ? "" : code, p_pin: pin });
         $("#daOk", m.el).disabled = false;
@@ -919,5 +917,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, directorAuth, tempPinCheck, reissueForm, printReissueApp }); // idCardSheet: for the print checks
+  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
 })();

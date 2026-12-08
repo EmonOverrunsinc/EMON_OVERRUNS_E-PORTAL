@@ -188,79 +188,65 @@
     const r = rk.get(el.dataset.oid);
     if (r) el.innerHTML = E.rankTag(r.rank); // 3.99.201: #1, #2 (not a round number)
   }));
-  // 3.99.531: STORES DAILY FLOW, IN THE STYLE OF A CRYPTO DAILY CHART: one candle a day for all the stores together. A candle
-  // opens at the day before's sales and closes at the day's sales (green up, red down); its wick reaches the 7-day average
-  // (the gold line). The amounts on the right, a dashed line at the last day; below, each store's part of the day in its
-  // colour. Move over or tap a day: its open, close, change and each store's sales. A day without a sales report is left out.
-  const SHOP_COL = ["#1d4fb0", "#d9a400", "#1b9e5a", "#c0262d", "#7c3aed", "#0e7490"]; // royal blue and gold first
+  // 3.99.578: STORES SALES TREND, A PLAIN BUSINESS CHART (no crypto candles): one bar a day for all the stores together,
+  // each store's part in its colour, from zero; the dark line is the 7-day average (the trend). On top, in big words: is the
+  // business UP or DOWN against the same number of days before, with both totals. Tap a day: its sales, the change against
+  // the sales day before, the 7-day average and each store's part. A day without a sales report is left out.
+  const SHOP_COL = ["#1d4fb0", "#d9a400", "#0e9f8f", "#7c3aed", "#3b9be8", "#8a94a8"]; // royal blue and gold first (no red / green: those mean up / down)
   const storeFlow = async (el, shops, span = 30) => {
     if (!el) return;
     if (!shops.length) { el.hidden = true; return; }
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const [y, mo, dd] = today().split("-").map(Number), back = span + 10; // 10 days more: the first candle's open and 7-day average
-    const all = Array.from({ length: back }, (_, i) => iso(new Date(y, mo - 1, dd - back + 1 + i))), from = all[back - span];
+    const [y, mo, dd] = today().split("-").map(Number), back = span * 2 + 6; // the days before: the comparison and the first 7-day average
+    const all = Array.from({ length: back }, (_, i) => iso(new Date(y, mo - 1, dd - back + 1 + i))), from = all[back - span], prevFrom = all[back - span * 2];
     const { data } = await Promise.resolve(sb.from("outlet_sales").select("outlet_id, sale_date, total").in("outlet_id", shops.map((o) => o.id)).gte("sale_date", all[0]).lte("sale_date", all[back - 1])).then((r) => r, () => ({ data: [] }));
     if (!el.isConnected) return;
     const val = new Map(), has = new Set();
     (data || []).forEach((r) => { const d = String(r.sale_date).slice(0, 10), key = `${r.outlet_id}|${d}`; val.set(key, (val.get(key) || 0) + num(r.total)); has.add(d); });
-    const rec = all.filter((d) => has.has(d)), tot = rec.map((d) => shops.reduce((t, o) => t + (val.get(`${o.id}|${d}`) || 0), 0)), st = rec.findIndex((d) => d >= from);
+    const dayTot = (d) => shops.reduce((t, o) => t + (val.get(`${o.id}|${d}`) || 0), 0);
+    const rec = all.filter((d) => has.has(d)), tot = rec.map(dayTot), st = rec.findIndex((d) => d >= from);
+    const prevTot = rec.filter((d) => d >= prevFrom && d < from).reduce((t, d) => t + dayTot(d), 0);
     const cs = st < 0 ? [] : rec.slice(st).map((d, j) => {
-      const i = st + j, c = tot[i], o = i ? tot[i - 1] : c, w = tot.slice(Math.max(0, i - 6), i + 1), ma = w.reduce((a, b) => a + b, 0) / w.length;
-      return { d, o, c, ma, hi: Math.max(o, c, ma), lo: Math.min(o, c, ma), parts: shops.map((s) => val.get(`${s.id}|${d}`) || 0) };
+      const i = st + j, w = tot.slice(Math.max(0, i - 6), i + 1);
+      return { d, c: tot[i], o: i ? tot[i - 1] : null, ma: w.reduce((a, b) => a + b, 0) / w.length, parts: shops.map((s) => val.get(`${s.id}|${d}`) || 0) };
     });
-    const tf = `<div class="cx-tf">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n}D</button>`).join("")}</div>`;
-    const top = `<div class="cx-top"><div class="cx-pair">${E.logoHtml("cx-logo")}<div><h3>Emon Overruns Retail Store</h3><small>PHP · 1 DAY CANDLES</small></div></div>${tf}</div>`;
+    const tf = `<div class="cx-tf">${[30, 60, 90].map((n) => `<button type="button" data-n="${n}"${n === span ? ' class="on"' : ""}>${n} Days</button>`).join("")}</div>`;
+    const top = `<div class="cx-top"><div class="cx-pair">${E.logoHtml("cx-logo")}<div><h3>Emon Overruns Retail Store</h3><small>DAILY SALES · ALL STORES</small></div></div>${tf}</div>`;
     const bind = () => $$(".cx-tf button", el).forEach((b) => (b.onclick = () => { if (+b.dataset.n !== span) storeFlow(el, shops, +b.dataset.n); }));
     if (!cs.some((x) => x.c)) { el.innerHTML = `${top}<div class="cx-empty">No sales in the last ${span} days.</div>`; bind(); return; }
     const n = cs.length, sty = getComputedStyle(el), ph = el.clientWidth < 560;
     const W = Math.max(270, Math.min(1100, Math.round(el.clientWidth - parseFloat(sty.paddingLeft) - parseFloat(sty.paddingRight)) || 640));
-    const L = 2, R = ph ? 46 : 58, T = 10, HM = ph ? 190 : 250, G = 20, HV = ph ? 46 : 62, H = T + HM + G + HV + 22, VB = T + HM + G + HV;
-    const pw = W - L - R, cw = pw / n, X = (i) => L + cw * (i + 0.5), bw = Math.max(1.4, Math.min(16, cw * 0.66)), f1 = (v) => v.toFixed(1);
-    const lo0 = Math.min(...cs.map((x) => x.lo)), hi0 = Math.max(...cs.map((x) => x.hi)), pad = (hi0 - lo0) * 0.08 || hi0 * 0.1 || 1;
-    const sc = E.niceTicks(Math.max(0, lo0 - pad), hi0 + pad, ph ? 4 : 5), Y = (v) => T + HM * (1 - (v - sc.bot) / (sc.top - sc.bot));
-    const vt = Math.max(1, ...cs.map((x) => x.c)), VH = (v) => (v / vt) * (HV - 4), k = E.kNum;
-    const k2 = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : `${Math.round(v)}`);
+    const L = ph ? 38 : 46, R = 6, T = 10, HM = ph ? 190 : 250, H = T + HM + 22, VB = T + HM;
+    const pw = W - L - R, cw = pw / n, X = (i) => L + cw * (i + 0.5), bw = Math.max(1.6, Math.min(22, cw * 0.7)), f1 = (v) => v.toFixed(1);
+    const sc = E.niceTicks(0, Math.max(1, ...cs.map((x) => Math.max(x.c, x.ma))) * 1.08, ph ? 4 : 5), Y = (v) => T + HM * (1 - (v - sc.bot) / (sc.top - sc.bot)), k = E.kNum;
     const md = (d) => new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const step = Math.max(1, Math.ceil(n / (ph ? 4 : 7))), xs = cs.map((_, i) => i).filter((i) => i % step === 0 && n - 1 - i >= step * 0.6);
-    const grid = sc.ticks.filter((v) => v >= sc.bot && v <= sc.top).map((v) => `<line x1="${L}" x2="${W - R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" class="cx-grid"/><text x="${W - R + 6}" y="${f1(Y(v) + 3.5)}" class="cx-ax">${k(v)}</text>`).join("")
-      + xs.map((i) => `<line x1="${f1(X(i))}" x2="${f1(X(i))}" y1="${T}" y2="${VB}" class="cx-grid"/><text x="${f1(X(i) < L + 24 ? L : X(i))}" y="${H - 6}" text-anchor="${X(i) < L + 24 ? "start" : "middle"}" class="cx-ax">${md(cs[i].d)}</text>`).join("");
-    const cand = cs.map((x, i) => { const cls = x.c >= x.o ? "up" : "dn", yb = Y(Math.max(x.o, x.c)), ye = Y(Math.min(x.o, x.c));
-      return `<line x1="${f1(X(i))}" x2="${f1(X(i))}" y1="${f1(Y(x.hi))}" y2="${f1(Y(x.lo))}" class="cx-wick ${cls}"/><rect x="${f1(X(i) - bw / 2)}" y="${f1(yb)}" width="${f1(bw)}" height="${f1(Math.max(1, ye - yb))}" rx="${bw > 5 ? 1 : 0}" class="cx-body ${cls}"/>`; }).join("");
-    const ma = `<polyline points="${cs.map((x, i) => `${f1(X(i))},${f1(Y(x.ma))}`).join(" ")}" class="cx-ma"/>`;
-    const vol = cs.map((x, i) => { let acc = 0; return x.parts.map((v, si) => { if (!v) return ""; const h = VH(v), yy = VB - VH(acc) - h; acc += v;
-      return `<rect x="${f1(X(i) - bw / 2)}" y="${f1(yy)}" width="${f1(bw)}" height="${f1(Math.max(0.8, h))}" fill="${SHOP_COL[si % SHOP_COL.length]}" class="cx-vol"/>`; }).join(""); }).join("");
-    const last = cs[n - 1], ld = last.c >= last.o ? "up" : "dn", ly = Y(last.c);
-    const lastLine = `<line x1="${L}" x2="${W - R}" y1="${f1(ly)}" y2="${f1(ly)}" class="cx-last ${ld}"/><rect x="${W - R + 1}" y="${f1(ly - 8)}" width="${R - 2}" height="16" rx="2" class="cx-tag ${ld}"/><text x="${W - R + 6}" y="${f1(ly + 4)}" class="cx-tagt">${k2(last.c)}</text>`;
-    const cross = `<g class="cx-cross" visibility="hidden"><line class="cx-cv" y1="${T}" y2="${VB}"/><g class="cx-hz"><line class="cx-ch" x1="${L}" x2="${W - R}"/><rect class="cx-cbg" x="${W - R + 1}" width="${R - 2}" height="16" rx="2"/><text class="cx-ct cx-cy" x="${W - R + 6}"></text></g><rect class="cx-cbg cx-xbg" y="${H - 19}" width="56" height="17" rx="2"/><text class="cx-ct cx-cx" y="${H - 6}" text-anchor="middle"></text></g>`;
-    const ch = last.c - last.o, pct = last.o ? (ch / last.o) * 100 : 0, sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : ""), cv = cs.map((x) => x.c);
-    const hiI = cv.indexOf(Math.max(...cv)), loI = cv.indexOf(Math.min(...cv)), sum = cv.reduce((a, b) => a + b, 0);
+    const step = Math.max(1, Math.ceil(n / (ph ? 4 : 7))), xs = cs.map((_, i) => i).filter((i) => i % step === 0 && n - 1 - i >= step * 0.6).concat(n - 1);
+    const grid = sc.ticks.filter((v) => v >= sc.bot && v <= sc.top).map((v) => `<line x1="${L}" x2="${W - R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" class="cx-grid${v ? "" : " zero"}"/><text x="${L - 6}" y="${f1(Y(v) + 3.5)}" text-anchor="end" class="cx-ax">${k(v)}</text>`).join("")
+      + xs.map((i) => `<text x="${f1(i === n - 1 ? Math.min(X(i), W - R) : X(i))}" y="${H - 6}" text-anchor="${i === n - 1 && X(i) > W - R - 24 ? "end" : "middle"}" class="cx-ax">${md(cs[i].d)}</text>`).join("");
+    const bars = cs.map((x, i) => { let acc = 0; return x.parts.map((v, si) => { if (!v) return ""; const y1 = Y(acc + v), y2 = Y(acc); acc += v;
+      return `<rect x="${f1(X(i) - bw / 2)}" y="${f1(y1)}" width="${f1(bw)}" height="${f1(Math.max(0.8, y2 - y1))}" fill="${SHOP_COL[si % SHOP_COL.length]}" class="cx-bar"/>`; }).join(""); }).join("");
+    const ma = `<polyline points="${cs.map((x, i) => `${f1(X(i))},${f1(Y(x.ma))}`).join(" ")}" class="cx-ma-halo"/><polyline points="${cs.map((x, i) => `${f1(X(i))},${f1(Y(x.ma))}`).join(" ")}" class="cx-ma"/>`;
+    const hits = cs.map((_, i) => `<rect x="${f1(L + cw * i)}" y="${T}" width="${f1(cw)}" height="${HM}" class="cx-hit" data-i="${i}"/>`).join("");
+    const cv = cs.map((x) => x.c), sum = cv.reduce((a, b) => a + b, 0), hiI = cv.indexOf(Math.max(...cv)), loI = cv.indexOf(Math.min(...cv));
+    const diff = sum - prevTot, pct = prevTot ? (diff / prevTot) * 100 : 0, up = diff >= 0, sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
+    const verdict = prevTot
+      ? `<div class="bz-verdict ${up ? "up" : "dn"}"><b>${up ? "▲ SALES UP" : "▼ SALES DOWN"} ${Math.abs(pct).toFixed(1)}%</b><span>Last ${span} days <b>PHP ${peso(sum)}</b> · the ${span} days before <b>PHP ${peso(prevTot)}</b> · ${up ? "more" : "less"} by <b>PHP ${peso(Math.abs(diff))}</b></span></div>`
+      : `<div class="bz-verdict"><b>LAST ${span} DAYS PHP ${peso(sum)}</b><span>No sales in the ${span} days before, so nothing to compare yet.</span></div>`;
     const stat = (t, v, s = "") => `<div><small>${t}</small><b>PHP ${peso(v)}</b>${s ? `<i>${esc(s)}</i>` : ""}</div>`;
-    el.innerHTML = `${top}
-      <div class="cx-price"><b class="${ld}">PHP ${peso(last.c)}</b><em class="${ld}">${ch >= 0 ? "▲" : "▼"} ${peso(Math.abs(ch))} (${sgn(pct)}${Math.abs(pct).toFixed(2)}%)</em><small>${esc(mdy(last.d))}</small></div>
-      <div class="cx-stats">${stat(`${span}D HIGH`, cv[hiI], mdy(cs[hiI].d))}${stat(`${span}D LOW`, cv[loI], mdy(cs[loI].d))}${stat("DAILY AVERAGE", sum / n, `${n} days with sales`)}${stat(`TOTAL · ${span} DAYS`, sum)}</div>
-      <div class="cx-keys">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(cs.reduce((t, x) => t + x.parts[si], 0))}</b></span>`).join("")}</div>
-      <div class="cx-ohlc" id="cxOhlc"></div>
-      <svg class="cx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales candles of all the stores, last ${span} days"><text x="${f1(L + pw / 2)}" y="${f1(T + HM / 2 + 9)}" text-anchor="middle" class="cx-wm">EMON OVERRUNS</text>${grid}<line x1="${L}" x2="${W - R}" y1="${T + HM + 6}" y2="${T + HM + 6}" class="cx-sep"/><text x="${L + 2}" y="${T + HM + 17}" class="cx-vl">SALES BY STORE</text>${vol}${cand}${ma}${lastLine}${cross}</svg>`;
-    const svg = $(".cx-svg", el), cr = $(".cx-cross", el), hz = $(".cx-hz", el), at = (s, a, v) => s.setAttribute(a, v);
-    const show = (i, py = null, rest = false) => {
-      const x = cs[i], c = x.c - x.o, p = x.o ? (c / x.o) * 100 : 0, cl = c >= 0 ? "up" : "dn";
+    el.innerHTML = `${top}${verdict}
+      <div class="cx-stats">${stat(`TOTAL · ${span} DAYS`, sum)}${stat("DAILY AVERAGE", sum / n, `${n} days with sales`)}${stat("BEST DAY", cv[hiI], mdy(cs[hiI].d))}${stat("LOWEST DAY", cv[loI], mdy(cs[loI].d))}</div>
+      <div class="cx-keys">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(cs.reduce((t, x) => t + x.parts[si], 0))}</b></span>`).join("")}<span><i class="ln"></i>7-day average (trend)</span></div>
+      <svg class="cx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales of all the stores, last ${span} days">${grid}<rect class="cx-sel" x="0" y="${T}" width="${f1(cw)}" height="${HM}" visibility="hidden"/>${bars}${ma}${hits}</svg>
+      <div class="cx-ohlc" id="cxOhlc"></div>`;
+    const show = (i) => {
+      const x = cs[i], c = x.o == null ? null : x.c - x.o, p = x.o ? (c / x.o) * 100 : 0, cl = c == null || c >= 0 ? "up" : "dn";
       $("#cxOhlc", el).innerHTML = `<b class="cx-d">${esc(new Date(`${x.d}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase())} · ${esc(mdy(x.d))}</b>
-        <span><small>OPEN</small>PHP ${peso(x.o)}</span><span><small>CLOSE</small><em class="${cl}">PHP ${peso(x.c)}</em></span><span><small>CHANGE</small><em class="${cl}">${sgn(c)}${peso(Math.abs(c))} (${sgn(p)}${Math.abs(p).toFixed(2)}%)</em></span><span><small>7-DAY AVERAGE</small><em class="ma">PHP ${peso(x.ma)}</em></span>
+        <span><small>SALES</small><em>PHP ${peso(x.c)}</em></span>${c == null ? "" : `<span><small>VS SALES DAY BEFORE</small><em class="${cl}">${c >= 0 ? "▲" : "▼"} ${peso(Math.abs(c))}${x.o ? ` (${sgn(p)}${Math.abs(p).toFixed(1)}%)` : ""}</em></span>`}<span><small>7-DAY AVERAGE</small><em class="ma">PHP ${peso(x.ma)}</em></span>
         <div class="cx-split">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} PHP ${peso(x.parts[si])}</span>`).join("")}</div>`;
-      if (rest) { at(cr, "visibility", "hidden"); return; }
-      at(cr, "visibility", "visible");
-      const cx = X(i), tx = Math.max(L + 28, Math.min(W - R - 28, cx));
-      $$(".cx-cv", cr).forEach((l) => { at(l, "x1", f1(cx)); at(l, "x2", f1(cx)); });
-      at($(".cx-xbg", cr), "x", f1(tx - 28)); at($(".cx-cx", cr), "x", f1(tx)); $(".cx-cx", cr).textContent = md(x.d);
-      if (py == null || py < T || py > T + HM) { at(hz, "visibility", "hidden"); return; }
-      at(hz, "visibility", "inherit");
-      at($(".cx-ch", hz), "y1", f1(py)); at($(".cx-ch", hz), "y2", f1(py)); at($(".cx-cbg", hz), "y", f1(py - 8)); at($(".cx-cy", hz), "y", f1(py + 4));
-      $(".cx-cy", hz).textContent = k2(sc.bot + (1 - (py - T) / HM) * (sc.top - sc.bot));
+      const sel = $(".cx-sel", el); sel.setAttribute("x", f1(L + cw * i)); sel.setAttribute("visibility", "visible");
     };
-    const pick = (ev) => { const r = svg.getBoundingClientRect(), s = W / r.width; show(Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - r.left) * s - L) / cw))), (ev.clientY - r.top) * s); };
-    svg.addEventListener("pointermove", pick); svg.addEventListener("pointerdown", pick);
-    svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") show(n - 1, null, true); });
-    bind(); show(n - 1, null, true);
+    $$(".cx-hit", el).forEach((r) => { r.onclick = () => show(+r.dataset.i); r.onpointerenter = (ev) => { if (ev.pointerType === "mouse") show(+r.dataset.i); }; });
+    bind(); show(n - 1);
   };
   // 3.99.536: the same chart on the Dashboard, for the Director only (all the active stores)
   E.storeFlowBox = async (el) => {
@@ -1139,34 +1125,31 @@
   // 3.99.309: dates on the shop papers read NOV-11-2026
   const shopDate = (d) => { const t = String(d || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return mdy(d); const x = new Date(t + "T00:00:00");
     return `${x.toLocaleDateString("en-US", { month: "short" }).toUpperCase()}-${String(x.getDate()).padStart(2, "0")}-${x.getFullYear()}`; };
-  // 3.99.535: LAST 30 DAYS on the sales papers, IN CANDLES like the Emon Overruns Retail Store chart: a candle a day with
-  // sales (opens at the sales day before, closes at the day: green up, red down; the wick reaches the 7-day average), the
-  // gold 7-day average line and the amounts on the right. 3.99.557: only the days with sales, side by side (no empty days).
+  // 3.99.578: LAST 30 DAYS on the sales papers, A PLAIN BUSINESS BAR CHART (no candles): a blue bar a day with sales (from
+  // zero), the gold 7-day average line (the trend) and the amounts on the right; the head says UP or DOWN against the 30
+  // days before. Only the days with sales, side by side (no empty days).
   async function last30(o, end) {
     const e = String(end || today()).slice(0, 10), [y, mo, d] = e.split("-").map(Number);
-    const all = Array.from({ length: 37 }, (_, i) => { const x = new Date(y, mo - 1, d - 36 + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; }), days = all.slice(7);
+    const all = Array.from({ length: 66 }, (_, i) => { const x = new Date(y, mo - 1, d - 65 + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; }), days = all.slice(36);
     const { data } = await Promise.resolve(sb.from("outlet_sales").select("sale_date, total").eq("outlet_id", o.id).gte("sale_date", all[0]).lte("sale_date", e)).then((r) => r, () => ({ data: [] }));
     const by = new Map(); (data || []).forEach((r) => { const k = String(r.sale_date).slice(0, 10); by.set(k, (by.get(k) || 0) + num(r.total)); });
     const on = days.map((k) => by.get(k) || 0).filter((v) => v > 0);
     if (!on.length) return "";
-    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length;
+    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length, prev = all.slice(6, 36).reduce((t, k) => t + (by.get(k) || 0), 0);
     const rec = all.filter((k) => by.get(k) > 0), tv = rec.map((k) => by.get(k));
-    const shown = days.filter((k) => by.get(k) > 0); // 3.99.557: a day without sales is left out (no gap)
-    const cs = shown.map((k) => { const i = rec.indexOf(k); const c = tv[i], op = i ? tv[i - 1] : c, w = tv.slice(Math.max(0, i - 6), i + 1), ma = w.reduce((a, b) => a + b, 0) / w.length;
-      return { c, o: op, ma, hi: Math.max(op, c, ma), lo: Math.min(op, c, ma) }; });
-    const W = 860, H = 120, top = 8, R = 42, bw = (W - R) / Math.max(shown.length, 12), X = (i) => i * bw + bw / 2, f1 = (v) => v.toFixed(1), live = cs.filter(Boolean);
-    const lo = Math.min(...live.map((x) => x.lo)), hi = Math.max(...live.map((x) => x.hi)), pad = (hi - lo) * 0.1 || hi * 0.1 || 1;
-    const sc = E.niceTicks(Math.max(0, lo - pad), hi + pad, 3), y0 = (v) => top + (H - top) * (1 - (v - sc.bot) / (sc.top - sc.bot)), cw = Math.max(3, Math.min(16, bw * 0.6));
+    const shown = days.filter((k) => by.get(k) > 0);
+    const cs = shown.map((k) => { const i = rec.indexOf(k), w = tv.slice(Math.max(0, i - 6), i + 1); return { c: tv[i], ma: w.reduce((a, b) => a + b, 0) / w.length }; });
+    const W = 860, H = 120, top = 8, R = 42, bw = (W - R) / Math.max(shown.length, 12), X = (i) => i * bw + bw / 2, f1 = (v) => v.toFixed(1);
+    const sc = E.niceTicks(0, Math.max(1, ...cs.map((x) => Math.max(x.c, x.ma))) * 1.08, 3), y0 = (v) => top + (H - top) * (1 - (v - sc.bot) / (sc.top - sc.bot)), cw = Math.max(3, Math.min(18, bw * 0.66));
     const grid = sc.ticks.filter((v) => v >= sc.bot && v <= sc.top).map((v) => `<line x1="0" x2="${W - R}" y1="${f1(y0(v))}" y2="${f1(y0(v))}" stroke="#e3e9f4" stroke-width="1"/><text x="${W - R + 5}" y="${f1(y0(v) + 3)}">${E.kNum(v)}</text>`).join("");
-    const cand = cs.map((x, i) => { if (!x) return ""; const col = x.c >= x.o ? "#1b7a3d" : "#c0262d", yb = y0(Math.max(x.o, x.c)), ye = y0(Math.min(x.o, x.c));
-      return `<line x1="${f1(X(i))}" x2="${f1(X(i))}" y1="${f1(y0(x.hi))}" y2="${f1(y0(x.lo))}" stroke="${col}" stroke-width="1"/><rect x="${f1(X(i) - cw / 2)}" y="${f1(yb)}" width="${f1(cw)}" height="${f1(Math.max(1.2, ye - yb))}" rx="1" fill="${col}"/>`; }).join("");
-    const ma = `<polyline points="${cs.map((x, i) => (x ? `${f1(X(i))},${f1(y0(x.ma))}` : "")).filter(Boolean).join(" ")}" fill="none" stroke="#d9a400" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
-    // the day under each candle; the first day and the first day of a new month carry the month (NOV 7 · 8 · … · DEC 1)
+    const bars = cs.map((x, i) => `<rect x="${f1(X(i) - cw / 2)}" y="${f1(y0(x.c))}" width="${f1(cw)}" height="${f1(Math.max(1, y0(0) - y0(x.c)))}" rx="1" fill="#7f9fdc"/>`).join("");
+    const ma = `<polyline points="${cs.map((x, i) => `${f1(X(i))},${f1(y0(x.ma))}`).join(" ")}" fill="none" stroke="#b8860b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     const lab = shown.map((k, i) => `<text x="${f1(X(i))}" y="${H + 13}" text-anchor="middle">${!i || k.slice(5, 7) !== shown[i - 1].slice(5, 7) ? MON[+k.slice(5, 7) - 1] + " " : ""}${+k.slice(8)}</text>`).join("");
-    return `<div class="soa-sec s30"><h4>Last 30 Days <span>${esc(shopDate(days[0]))} – ${esc(shopDate(e))} · Total PHP ${peso(total)} · Average PHP ${peso(avg)} · ${on.length} sales days</span></h4>
-      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" role="img" aria-label="Sales candles of the last 30 days">${grid}
-        <line x1="0" x2="${W - R}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${cand}${ma}${lab}</svg></div>`;
+    const pc = prev ? ((total - prev) / prev) * 100 : 0, trend = prev ? ` · <b class="${total >= prev ? "s30-up" : "s30-dn"}">${total >= prev ? "▲ UP" : "▼ DOWN"} ${Math.abs(pc).toFixed(1)}% vs 30 days before</b>` : "";
+    return `<div class="soa-sec s30"><h4>Last 30 Days <span>${esc(shopDate(days[0]))} – ${esc(shopDate(e))} · Total PHP ${peso(total)} · Average PHP ${peso(avg)} · ${on.length} sales days${trend}</span></h4>
+      <svg class="s30-svg" viewBox="0 -4 ${W} ${H + 20}" role="img" aria-label="Daily sales of the last 30 days">${grid}
+        <line x1="0" x2="${W - R}" y1="${H}" y2="${H}" stroke="#c9d3e6" stroke-width="1"/>${bars}${ma}${lab}</svg></div>`;
   }
   async function printDay(o, date, sales, exps, mine, prev = 0, staff = []) {
     const mdy = shopDate; // 3.99.309

@@ -31,7 +31,7 @@
     ["SUMMARY", `<div class="lg-warn"><ul class="lg-keys">
       <li><b>CONFIDENTIAL:</b> all data in this portal belongs to ${esc(co())}. Do not share, copy, photo or screenshot it.</li>
       <li><b>LEAKING DATA IS A CRIME</b> (Data Privacy Act, Cybercrime Act): jail, fines, dismissal and damages.</li>
-      <li><b>YOUR E-SIGNATURE</b> and every button you press with your login are your signature.</li>
+      <li><b>YOUR DIGITAL SIGNATURE</b> and every button you press with your login are your signature.</li>
       <li><b>RECORDS ARE ORIGINALS:</b> invoices, payments and all portal records are valid documents.</li>
       <li><b>MISTAKE?</b> Tell the office within <b>7 days</b>. <b>Not paying</b> allows legal action.</li>
       <li><b>LOCATION:</b> employees' location is recorded while the portal is open.</li></ul></div>`],
@@ -58,7 +58,7 @@
       <li>Report a leak, wrong access, lost phone or lost ID card <b>within 24 hours</b>.</li></ul>`],
     ["5. ELECTRONIC SIGNATURE CONSENT", `<ul>
       <li>Under the <b>E-Commerce Act (RA 8792)</b>, an electronic signature is as valid as a handwritten one.</li>
-      <li>Your <b>approved signature, your E-Signature and every Submit, Save or Approve</b> with your login are your signature.</li>
+      <li>Your <b>approved signature, your Digital Signature and every Submit, Save or Approve</b> with your login are your signature.</li>
       <li>Every portal document with your name is <b>binding</b>, and you will not deny it.</li></ul>`],
     ["6. RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT", `<ul>
       <li>Every portal record — invoices, payments, charges, statements, vouchers, payroll — is an <b>official original record</b>, also when printed or downloaded.</li>
@@ -73,7 +73,7 @@
     ["8. FOR EMPLOYEES AND STAFF: RESPONSIBILITY FOR WHAT YOU RECORD", `<ul>
       <li><b>Check every record before you submit.</b> Submitting means it is true, correct and complete.</li>
       <li>A <b>wrong, missing or misleading record is your responsibility</b>: loss, discipline and legal action where the law allows.</li>
-      <li>Every record keeps your name, E-Signature, time, device and IP address. <b>You cannot deny it.</b></li>
+      <li>Every record keeps your name, Digital Signature, time, device and IP address. <b>You cannot deny it.</b></li>
       <li>Found a mistake? <b>Report it and ask for a correction.</b> Never hide or delete a record.</li></ul>`],
     ["9. LOCATION", `<ul>
       <li><b>Employees must allow location</b> on every device used for the portal.</li>
@@ -93,7 +93,7 @@
     employee: () => `<div class="lg-warn"><ul class="lg-keys">
       <li><b>CHECK BEFORE YOU SUBMIT:</b> a wrong record is your responsibility.</li>
       <li><b>CONFIDENTIAL:</b> leaking data is a crime, plus dismissal and damages.</li>
-      <li><b>YOUR E-SIGNATURE</b> and every action with your login are your signature.</li>
+      <li><b>YOUR DIGITAL SIGNATURE</b> and every action with your login are your signature.</li>
       <li><b>LOCATION:</b> recorded while the portal is open; only the Director sees it.</li></ul></div>`,
     customer: () => `<div class="lg-warn"><ul class="lg-keys">
       <li><b>TRUE INFORMATION</b> only.</li>
@@ -184,7 +184,7 @@
       <div class="lg-proof"><div class="lgp-sig">${pr?.pic ? `<img src="${esc(pr.pic)}" alt="Signature">` : ""}<i></i><b>${esc(String(acc.full_name || "").toUpperCase())}</b><small>SIGNED ELECTRONICALLY · ${esc(E.dateTime(acc.accepted_at))}</small></div>
         <div class="lgp-stamp">${E.stampHtml ? E.stampHtml({ name: acc.full_name || "", eoid: d.employee_no || d.account_no || "", date: mdy(acc.accepted_at).toUpperCase() }) : ""}</div>
         <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(acc.ref_no || "")}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
-      : `<p class="lg-specnote">SPECIMEN: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE E-SIGNATURE AND A QR TO VERIFY.</p>`;
+      : `<p class="lg-specnote">SPECIMEN: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE DIGITAL SIGNATURE AND A QR TO VERIFY.</p>`;
     // 3.99.523: ONE PAGE WHEN IT FITS: the terms in two columns, the summary across the top; never a half empty page
     // (before, every page held only two parts); a long one goes on to the next page by itself
     return [`${head}<div class="lg-print lg-cols">${secs.map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("")}</div>${accBox}`];
