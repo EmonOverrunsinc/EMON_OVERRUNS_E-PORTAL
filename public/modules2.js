@@ -967,7 +967,7 @@
     const row4 = (cells) => `<tr>${cells.map((c) => `<td>${esc(c || "")}</td>`).join("")}</tr>`;
     // 3.99.587: the EOID APPLICATION FORM has the papers' blue header (logo, company, title, the application no with its
     // barcode); the name, phone, email and the photo under it
-    const head = a.form_title && E.printHead ? `${E.printHead(a.form_title, a.application_no ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(a.application_no)}</b>${a.created_at ? `<small>${esc(E.mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt="" class="ph-bar"><div class="mono">${esc(a.application_no)}</div>` : "")}
+    const head = a.form_title && E.printHead ? `${E.printHead(a.form_title, a.application_no ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(a.application_no)}</b>${a.created_at ? `<small>${esc(E.mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt="" class="ph-bar"><div class="mono">${esc(a.application_no)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"')}
       <div class="ja-under"><div class="ja-ids"><div><span>Name</span><b>${esc(a.full_name)}</b></div><div><span>Phone</span><b>${esc(a.phone || "")}</b></div><div><span>Email</span><b>${esc(a.email || "")}</b></div>
         ${a.status === "approved" ? `<div class="ja-appr">( APPROVED ) ${esc(a.approval_no || "")} ${esc(E.mdy(a.approved_at))}</div>` : ""}</div>
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>` : "";
