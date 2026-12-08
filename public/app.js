@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.575"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.576"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.575"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.576"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3676,6 +3676,40 @@
       else pg.insertAdjacentHTML("beforeend", lockMark("on-corner"));
     });
   }
+  // 3.99.576: THE DIRECTOR'S SIGNING PLACE on every paper. With the signature picture printed: AUTHORIZED SIGNATURE over it
+  // and the picture in one fixed size. With only the line (signed by hand after printing): NOT VALID UNLESS SIGNED over the
+  // line, at the top of the signing space (closer to the line when something stands above).
+  const SIGN_BLOCK = ".sig-on, .rem-sign, .vp-sign, .inv-dir, .dc-sign, .lgp-sig, .ol-auth";
+  function signNotes(desk) {
+    $$(".page:not(.bare) .eo-stamp.st-boss", desk).forEach((st) => {
+      const blk = st.closest(SIGN_BLOCK) || st.parentElement;
+      if (!blk || blk.dataset.sn || blk.querySelector(".sn-note, .sn-auth")) return;
+      blk.dataset.sn = "1";
+      const pic = blk.querySelector('img[alt="Signature"], img.esig, img.rem-sig');
+      if (pic) {
+        if (!pic.getAttribute("src")) return;
+        pic.classList.add("sig-fix");
+        pic.insertAdjacentHTML("beforebegin", `<small class="sn-auth">AUTHORIZED SIGNATURE</small>`);
+        return;
+      }
+      const line = blk.querySelector(":scope > .line, :scope > .dc-line, :scope > .rem-line, :scope > i") ||
+        [st.previousElementSibling].find((k) => k && !k.textContent.trim() && !k.querySelector("img"));
+      if (!line) return; // no signing line: not a place to sign
+      line.classList.add("sn-line");
+      line.insertAdjacentHTML("beforeend", `<small class="sn-note">NOT VALID UNLESS SIGNED</small>`);
+      const note = line.lastElementChild, pg = line.closest(".page");
+      // something above it (a label, a table): the words go down to just over the line
+      const nr = note.getBoundingClientRect(); let hit = false;
+      for (let a = line; a && a !== pg && !hit; a = a.parentElement) {
+        for (let p = a.previousElementSibling; p && !hit; p = p.previousElementSibling) {
+          if (/absolute|fixed/.test(getComputedStyle(p).position) || (!p.textContent.trim() && !p.querySelector("img, canvas, svg, table"))) continue; // an empty box is signing space
+          const r = p.getBoundingClientRect();
+          if (r.height && r.bottom > nr.top - 2 && r.top < nr.bottom && r.right > nr.left && r.left < nr.right) hit = true;
+        }
+      }
+      if (hit) note.classList.add("sn-close");
+    });
+  }
   function openPreview(title, pages, opts = {}) {
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
     pages = pages.map((p) => String(p).replace(/>(\s|&nbsp;)*[—–-](\s|&nbsp;)*</g, "><")); // 3.99.228: nothing written: nothing printed
@@ -3738,6 +3772,7 @@
       if (!pv.isConnected) return;
       const count = paginatePaper($("#pvDesk", pv));
       $("#pvTotal", pv).textContent = "Total pages: " + count;
+      signNotes($("#pvDesk", pv));
       requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
       if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length

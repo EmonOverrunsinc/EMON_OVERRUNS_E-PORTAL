@@ -7686,3 +7686,16 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
   .layout { align-items: flex-start; }
   .drawer { position: sticky; top: var(--tb-h, 57px); height: calc(100vh - var(--tb-h, 57px) - var(--sb-h, 0px)); height: calc(100dvh - var(--tb-h, 57px) - var(--sb-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 }
+/* 3.99.576: THE DIRECTOR'S SIGNING PLACE: NOT VALID UNLESS SIGNED over a line signed by hand; AUTHORIZED SIGNATURE over a
+   printed signature, which has one fixed size (50 × 15 mm, the whole signature fitted in it) */
+.page .sn-line { position: relative; }
+.page .sn-note { position: absolute; left: 0; right: 0; bottom: calc(100% + 12mm); display: block; text-align: center; font: 800 6.6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: #c8101a; white-space: nowrap; pointer-events: none; }
+.page .sn-note.sn-close { bottom: calc(100% + 1mm); }
+.page .dc-line > .sn-note { bottom: auto; top: 0; }
+.page .sn-auth { display: block; text-align: center; font: 800 6.6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: #1d4fb0; margin: 0 0 1mm; white-space: nowrap; }
+.page img.sig-fix { position: static !important; transform: none !important; width: 50mm !important; height: 15mm !important; max-width: 100% !important; max-height: none !important; object-fit: contain !important; object-position: center bottom; margin: 0 auto !important; display: block; }
+.page .vp-sig:has(.sn-auth) { flex-direction: column; align-items: center; justify-content: flex-end; }
+/* My Profile: the signature shown as it prints: AUTHORIZED SIGNATURE over it, in the same fixed shape */
+#mpSigBox .sig-show { gap: 6px; }
+#mpSigBox .sig-show .sn-auth { font: 800 11px/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: #1d4fb0; }
+#mpSigBox .sig-show img { width: min(100%, 330px); height: auto; max-height: none; aspect-ratio: 10 / 3; object-fit: contain; object-position: center bottom; border-bottom: 1px solid #1d4fb0; }
