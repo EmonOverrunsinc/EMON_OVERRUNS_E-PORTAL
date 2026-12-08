@@ -7823,4 +7823,4 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .qc-l-sign i { display: block; border-top: .3mm solid #1d2b4a; }
 .qc-l-sign small { margin-top: .6mm; text-align: center; font: 700 5.5px/1 Arial, sans-serif; letter-spacing: .14em; color: #6b7a99; }
 /* 3.99.594: the Director's signature fits its place: a little smaller, with a clear space above the name (it touched the name) */
-.page img.sig-fix { width: 46mm !important; height: 13.5mm !important; margin: 0 auto 1.6mm !important; }
+.page img.sig-fix { width: 36mm !important; height: 11.5mm !important; margin: 0 auto 1.6mm !important; } /* 3.99.595: shorter (36 mm) */
