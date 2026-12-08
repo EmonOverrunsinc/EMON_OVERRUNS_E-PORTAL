@@ -7744,3 +7744,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .off-hours b { font-size: 18px; color: #10203f; font-variant-numeric: tabular-nums; } .off-hours em { font-style: normal; font-size: 12px; font-weight: 700; color: #56627a; }
 .oh-now { padding: 6px 12px; border-radius: 10px; background: #f2f4f8; } .oh-now em { color: #c0262d; } .oh-now.on em { color: #137a43; }
 @media (max-width: 520px) { .off-hours > .btn { width: 100%; } }
+
+/* 3.99.584: the Director's stamp (name, EOID, date) in black, not red */
+.eo-stamp.st-boss { --ink: #111 !important; } .eo-stamp.st-boss .st-date { color: #111 !important; }

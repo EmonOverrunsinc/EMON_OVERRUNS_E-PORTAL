@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.583"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.584"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.583"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.584"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3025,7 +3025,7 @@
   // without the web address, date and page number that an iPad (Safari) prints at the bottom of every web page. A page
   // longer than one sheet goes on to the next sheet (cut at a white line between rows). The ZIP downloads directly.
   // Keep the straight security lines as PDF text so magnifying an issued card preserves each letter.
-  function drawCardMicrotext(pdf, page, mmPerPixel, left, top, sheetHeight) {
+  function drawCardMicrotext(pdf, page, mmPerPixel, left, top, sheetHeight, ar = false) {
     const bounds = page.getBoundingClientRect();
     for (const frame of page.querySelectorAll(".idc-pframe")) {
       const outer = frame.getBoundingClientRect();
@@ -3048,7 +3048,7 @@
       const cx = Number(text.dataset.cx ?? text.getAttribute("x")), cy = Number(text.dataset.cy ?? text.getAttribute("y")), ang = Number(text.dataset.ang || 0); // 3.99.514: the word's own centre
       const sx = m.a * cx + m.c * cy + m.e, sy = m.b * cx + m.d * cy + m.f; // the centre on the screen (a rotation keeps it)
       const scale = Math.hypot(m.a, m.b) || Math.hypot(m.c, m.d), sizeMm = Number(text.getAttribute("font-size")) * scale * mmPerPixel;
-      pdf.setFont("helvetica", "normal"); pdf.setFontSize(sizeMm * 72 / 25.4); pdf.setTextColor(text.getAttribute("fill") || "#1d4fb0"); // 3.99.572: plain letters
+      pdf.setFont(ar && ARIMO_OK.test(value) ? "Arimo" : "helvetica", "normal"); pdf.setFontSize(sizeMm * 72 / 25.4); pdf.setTextColor(text.getAttribute("fill") || "#1d4fb0"); // 3.99.572: plain letters
       const tw = pdf.getTextWidth(value), r = ang * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r);
       const X = left + (sx - bounds.left) * mmPerPixel, Y = top + (sy - bounds.top) * mmPerPixel, off = sizeMm * 0.35;
       const bx = X - dx * tw / 2 - dy * off, by = Y - dy * tw / 2 + dx * off; // the start of the baseline
@@ -3113,7 +3113,20 @@
     }
     return true;
   }
-  function drawCardText(pdf, page, runs, mmPerPixel, left, top, sheetHeight) {
+  // 3.99.584: THE CARD'S FONT INSIDE THE PDF. Without it a phone's PDF viewer puts its own letters in the places of
+  // Helvetica's (EO ID, E M PLOYEE: uneven gaps). Arimo (the card's own font, free licence) goes inside the PDF, so the
+  // words look the same in every viewer. Loaded once; if it cannot load, Helvetica is used as before.
+  let arimoTtf = null;
+  const arimoFiles = () => arimoTtf || (arimoTtf = Promise.all(["regular", "bold"].map((w) => fetch(`vendor/fonts/arimo-${w}.ttf`).then((r) => { if (!r.ok) throw new Error("font"); return r.arrayBuffer(); })
+    .then((b) => { const u = new Uint8Array(b); let t = ""; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); })))
+    .catch(() => { arimoTtf = null; return null; }));
+  function embedArimo(pdf, files) {
+    if (pdf.__eoArimo || !files) return !!pdf.__eoArimo;
+    try { pdf.addFileToVFS("arimo-regular.ttf", files[0]); pdf.addFont("arimo-regular.ttf", "Arimo", "normal"); pdf.addFileToVFS("arimo-bold.ttf", files[1]); pdf.addFont("arimo-bold.ttf", "Arimo", "bold"); pdf.__eoArimo = true; } catch (_) { return false; }
+    return true;
+  }
+  const ARIMO_OK = /^[\x20-\x7E\u00A0-\u00FF]*$/; // the letters in the bundled Arimo
+  function drawCardText(pdf, page, runs, mmPerPixel, left, top, sheetHeight, arimo = false) {
     const bounds = page.getBoundingClientRect();
     for (const { text, q, cs, col, scale, alpha } of runs) {
       const mono = /courier|mono/i.test(cs.fontFamily), bold = Number(cs.fontWeight) >= 600, italic = cs.fontStyle !== "normal";
@@ -3121,7 +3134,8 @@
       const fs = parseFloat(cs.fontSize) * scale, ls = (parseFloat(cs.letterSpacing) || 0) * scale; // on the page, in px
       const y = top + (q.top + (q.height - (asc + desc) * fs) / 2 + asc * fs - bounds.top) * mmPerPixel; // the baseline
       if (y < 0 || y >= sheetHeight) continue;
-      pdf.setFont(mono ? "courier" : "helvetica", bold ? (italic ? "bolditalic" : "bold") : italic ? "italic" : "normal");
+      if (!mono && arimo && !italic && ARIMO_OK.test(text)) pdf.setFont("Arimo", bold ? "bold" : "normal");
+      else pdf.setFont(mono ? "courier" : "helvetica", bold ? (italic ? "bolditalic" : "bold") : italic ? "italic" : "normal");
       pdf.setFontSize(fs * mmPerPixel * 72 / 25.4);
       pdf.setTextColor(col[0], col[1], col[2]);
       const count = [...text].length, c = ls * mmPerPixel, w = pdf.getTextWidth(text) + c * (count - 1);
@@ -3191,9 +3205,10 @@
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
         pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
-        if (card) drawCardText(pdf, pg, words, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
-        if (card) drawCardMicrotext(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
-        drawEdgeText(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k);
+        const ar = (card || pg.querySelector(":scope > .pg-edge[data-words]")) && embedArimo(pdf, await arimoFiles()); // 3.99.584: one font inside the PDF
+        if (card) drawCardText(pdf, pg, words, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);
+        if (card) drawCardMicrotext(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);
+        drawEdgeText(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);
         part.width = part.height = 0;
       }
       canvas.width = canvas.height = 0;
@@ -3295,7 +3310,7 @@
   };
   // 3.99.565: in the PDF the edge words are REAL TEXT (sharp on the printed paper, not a soft picture), at the same places
   const edgeWords = (el) => { try { const w = JSON.parse(el.dataset.words || "[]"); return Array.isArray(w) && w.length ? w : null; } catch { return null; } };
-  function drawEdgeText(pdf, page, mmPerPixel, left, top, sheetHeight) {
+  function drawEdgeText(pdf, page, mmPerPixel, left, top, sheetHeight, ar = false) {
     const bounds = page.getBoundingClientRect();
     for (const el of page.querySelectorAll(":scope > .pg-edge[data-words]")) {
       const words = edgeWords(el), r = el.getBoundingClientRect(), H = (el.offsetHeight * 25.4) / 96 / 0.26;
@@ -3303,7 +3318,7 @@
       const [fill, , up] = EDGE_LOOK[el.classList.contains("l") ? "l" : "r"];
       const ux = (r.width / 10) * mmPerPixel, uy = (r.height / H) * mmPerPixel;
       const x0 = left + (r.left - bounds.left) * mmPerPixel, y0 = top + (r.top - bounds.top) * mmPerPixel;
-      pdf.setFont("helvetica", "bold"); pdf.setFontSize((EDGE_FS * ux * 72) / 25.4); pdf.setTextColor(fill);
+      pdf.setFont(ar && ARIMO_OK.test(words.join(" ")) ? "Arimo" : "helvetica", "bold"); pdf.setFontSize((EDGE_FS * ux * 72) / 25.4); pdf.setTextColor(fill); // 3.99.584: the embedded font
       for (const o of edgeLayout(words, H)) {
         // the left line reads from the bottom up, the right line from the top down (as on the screen)
         const bx = x0 + (up ? 7 : 3) * ux, by = y0 + (up ? H - o.x : o.x) * uy, end = by + (up ? -1 : 1) * (o.tl || 2) * uy;
