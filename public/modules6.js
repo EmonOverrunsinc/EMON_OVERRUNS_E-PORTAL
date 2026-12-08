@@ -406,10 +406,19 @@
   };
   // Qty Found: the pieces written for the Fail checks, added together (the stickers show the goods Qty)
   const qtyFound = (t, r) => CHECKS.reduce((n, [k]) => n + (choiceOf(t, r, k) === "fail" ? parseInt(String(r?.numbers?.[k] ?? "").replace(/[^\d]/g, ""), 10) || 0 : 0), 0);
+  // 3.99.591: ISSUE FOUND: what was found wrong in the box checked, in PCS or BUNDLE ("40" = 40 PCS, "2 BUNDLE" = 2 BUNDLES)
+  const isBundle = (n) => /B/i.test(String(n || ""));
+  const unitText = (q, b) => `${E.qtyText(q)} ${b ? (q === 1 ? "BUNDLE" : "BUNDLES") : "PCS"}`;
+  const numText = (n) => { const q = parseInt(digits(n), 10); return Number.isFinite(q) ? unitText(q, isBundle(n)) : ""; };
+  const issueOf = (t, r) => {
+    let p = 0, b = 0, any = false;
+    for (const [k] of CHECKS) { if (choiceOf(t, r, k) !== "fail") continue; const n = r?.numbers?.[k], q = parseInt(digits(n), 10); if (!Number.isFinite(q)) continue; any = true; if (isBundle(n)) b += q; else p += q; }
+    return any ? [p || !b ? unitText(p, false) : "", b ? unitText(b, true) : ""].filter(Boolean).join(" + ") : "";
+  };
   // What the stickers say: once every check is decided (nothing before that)
   const resultOf = (t, r) => {
     const T = r ? tally(t, r) : null;
-    return T && !T.open && T.score != null ? { ...T, qty: qtyFound(t, r), when: t.tested_at || new Date().toISOString(), by: t.tested_by_name || S.profile?.full_name || "" } : null;
+    return T && !T.open && T.score != null ? { ...T, qty: qtyFound(t, r), issue: issueOf(t, r), when: t.tested_at || new Date().toISOString(), by: t.tested_by_name || S.profile?.full_name || "" } : null;
   };
   // The result sticker: the logo, the barcode with the QC number, the date, the Qty of the goods (empty to write by hand when it was
   // not written), the result (3.33: PASS in green, FAIL in red) and who checked it.
@@ -439,9 +448,11 @@
   const qcSticker = (t, res, code) => `<div class="qc-card qc-sec qc-l">${qcMicro(t)}
     <div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QC TEST RESULT</b></div>
     <div class="qc-l-body"><div class="qc-l-left"><div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
-        <div class="qc-card-seal">${E.secSeal(t.qc_no, { kind: "qc", code, trx: t.id, by: E.eoidOf?.(t.created_by) || "" })}</div></div>
+        <div class="qc-card-seal">${E.secSeal(t.qc_no, { kind: "qc", code, trx: t.id, by: E.eoidOf?.(t.created_by) || "" })}</div>
+        <div class="qc-l-sign"><i></i><small>SIGNATURE</small></div></div>
       <div class="qc-l-right"><div class="qc-card-row"><span>Checked Date</span><b>${res ? esc(mdy(res.when)) : ""}</b></div>
-        <div class="qc-card-row"><span>Qty Found</span><b>${res && t.qty != null ? esc(E.qtyText(t.qty)) : ""}</b></div>
+        <div class="qc-card-row"><span>Issue Found</span><b>${res ? esc(res.issue || (res.fail ? "" : "NONE")) : ""}</b></div>
+        <div class="qc-card-row"><span>Total Quantity</span><b>${res && t.qty != null ? esc(unitText(Number(t.qty), false)) : ""}</b></div>
         <div class="qc-card-row"><span>Report</span><b class="qc-res">${res ? (res.verdict === "PASS" ? "QUALIFIED" : "NOT QUALIFIED") : ""}</b></div>
         <div class="qc-card-row"><span>Check By</span><b>${res ? esc(res.by) : ""}</b></div>
         <div class="qc-l-verdict${res ? " " + res.verdict.toLowerCase() : ""}">${qcStars(res)}</div></div></div>
@@ -459,9 +470,9 @@
       <div class="qx-h">QTY BY COLOR <small>Write each color and its pieces; added up they are the Qty.</small></div>
       <table class="qx-t qx-col"><thead><tr>${`<th class="qx-cc">Color</th><th class="qx-cq">Pcs</th>`.repeat(3)}</tr></thead><tbody><tr>${pair.repeat(3)}</tr><tr>${pair.repeat(3)}</tr></tbody></table>
       <div class="qx-h">QUALITY CHECK <small>Pass / Fail</small></div>
-      <table class="qx-t"><thead><tr><th class="qx-n">#</th><th class="qx-c">Check</th><th class="qx-b">Pass</th><th class="qx-b">Fail</th><th class="qx-q">Qty Found</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="qx-t"><thead><tr><th class="qx-n">#</th><th class="qx-c">Check</th><th class="qx-b">Pass</th><th class="qx-b">Fail</th><th class="qx-q">Issue Found<br><small>Pcs / Bundle</small></th></tr></thead><tbody>${rows}</tbody></table>
       <div class="qx-h">RESULT <small>To PASS the QC test the score must be ${PASS_MARK} or more. Each FAIL takes 10 points off.</small></div>
-      <div class="qx-res">${sum("Total Pass")}${sum("Total Fail")}${sum("Qty Found")}<div class="qx-sum qx-verdict"><small>QC Result</small><span>${boxTick(false)} PASS</span><span>${boxTick(false)} FAIL</span></div></div>
+      <div class="qx-res">${sum("Total Pass")}${sum("Total Fail")}${sum("Issue Found")}<div class="qx-sum qx-verdict"><small>QC Result</small><span>${boxTick(false)} PASS</span><span>${boxTick(false)} FAIL</span></div></div>
       <div class="qx-foot"><div class="qx-foot-l"><div class="qx-notes"><b>NOTES</b></div>
         <div class="qx-sign"><div><b>&nbsp;</b><span>Checked By · Signature</span></div><div><b>&nbsp;</b><span>Checked Date</span></div></div></div>
         <div class="qx-stk"><div class="qx-stk-in"></div></div></div></div>`;
@@ -542,13 +553,13 @@
     const row = ([k, label], i) => {
       const c = choiceOf(t, r, k), n = r.numbers?.[k];
       return `<div class="qcl-row ${c}"><span class="qcl-n">${i + 1}</span><span class="qcl-l">${esc(label)}${k === "mending" && t.mending_max ? ` <em>${esc(t.mending_max)}</em>` : ""}</span>
-        ${c === "fail" && n ? `<span class="qcl-q">${esc(n)} pcs</span>` : ""}<span class="qcl-pf ${c}">${c === "fail" ? `${ic("x")} FAIL` : `${ic("check")} PASS`}</span></div>`;
+        ${c === "fail" && n ? `<span class="qcl-q">${esc(numText(n))}</span>` : ""}<span class="qcl-pf ${c}">${c === "fail" ? `${ic("x")} FAIL` : `${ic("check")} PASS`}</span></div>`;
     };
     $("#main").innerHTML = `<div class="qcl">
       <section class="qcl-hero ${vd}">
         <div class="qcl-verd"><b>${esc(res.verdict || "—")}</b><span>${esc(String(res.score ?? "—"))} / 100</span></div>
         <div class="qcl-m"><h2>${esc(t.qc_no)}</h2><p>${esc([t.item, t.brand].filter(Boolean).join(" · ") || "QC TEST")}</p>
-          <div class="qcl-chips"><span class="lock">${ic("key")} SUBMITTED · LOCKED</span><span>Pass ${res.pass} · Fail ${res.fail}</span>${res.qty ? `<span>Qty Found ${esc(String(res.qty))}</span>` : ""}</div>
+          <div class="qcl-chips"><span class="lock">${ic("key")} SUBMITTED · LOCKED</span><span>Pass ${res.pass} · Fail ${res.fail}</span>${res.issue ? `<span>Issue Found ${esc(res.issue)}</span>` : ""}</div>
           <small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>
       </section>
       <div class="qcl-grid">
@@ -594,7 +605,7 @@
     const field = (id, label, v, max, ph = "") => `<label for="${id}">${label}</label><input type="text" id="${id}" maxlength="${max}" value="${esc(v || "")}"${ph ? ` placeholder="${ph}"` : ""}${off}>`;
     $("#main").innerHTML = `<div class="window" data-enter><div class="wtitle">${isNew ? "Add QC Test" : `${esc(t.qc_no)}${t.item ? ` · ${esc(t.item)}` : ""} ${pill(done ? "approved" : "pending", done ? "TESTED" : "NOT TESTED YET")}`}</div><div class="wbody">
       ${isNew ? `` : ""}
-      ${res ? `<div class="qc-banner ${res.verdict.toLowerCase()}"><b>${res.verdict}</b><span>${res.score} / 100 · Pass ${res.pass} · Fail ${res.fail}${t.qty != null ? ` · Qty ${E.qtyText(t.qty)}` : ""}${res.qty ? ` · Qty Found ${res.qty}` : ""}</span><small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>` : ""}
+      ${res ? `<div class="qc-banner ${res.verdict.toLowerCase()}"><b>${res.verdict}</b><span>${res.score} / 100 · Pass ${res.pass} · Fail ${res.fail}${t.qty != null ? ` · Qty ${E.qtyText(t.qty)}` : ""}${res.issue ? ` · Issue Found ${esc(res.issue)}` : ""}</span><small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>` : ""}
       ${isNew ? "" : `<div class="pgrid2 qc-head">${E.cell("QC No", t.qc_no)}${E.cell("Date", mdy(t.created_at))}</div>`}
       ${full ? "" : `<div class="banner warn">${ic("bell")} The goods, the Qty, the colors and the mending number need the database update 043_qc_qty.sql to be changed here. Ask EMON HASAN.</div>`}
       <fieldset class="opt"><legend>Goods</legend><div class="fields wide">
@@ -611,7 +622,8 @@
         <div class="qc-list" id="qcList">${CHECKS.map(([k, label], i) => `<div class="qc-row pf" data-k="${k}"><span class="qc-n">${i + 1}</span>
           <span class="qc-t"><b>${esc(label)}${k === "mending" ? ` <input type="text" class="qc-lim" id="qcMend" maxlength="20" placeholder="60 PCS / 35%" value="${esc(t.mending_max || "")}" aria-label="Mending not more than (for example 60 PCS or 35%)"${off}>` : ""}</b></span>
           <span class="qc-pf" role="radiogroup" aria-label="${esc(label)}"><label class="qc-pass"><input type="radio" name="qc_${k}" value="pass"${start[k] === "pass" ? " checked" : ""}><span>Pass</span></label><label class="qc-fail"><input type="radio" name="qc_${k}" value="fail"${start[k] === "fail" ? " checked" : ""}><span>Fail</span></label></span>
-          <input type="text" class="qc-num" data-n="${k}" inputmode="numeric" maxlength="9" placeholder="Pcs" value="${esc(String(numOf(r, k)))}" aria-label="${esc(label)} Qty Found (not required)"${start[k] === "fail" ? "" : " hidden"}></div>`).join("")}</div>
+          <span class="qc-iss" data-w="${k}"${start[k] === "fail" ? "" : " hidden"}><input type="text" class="qc-num" data-n="${k}" inputmode="numeric" maxlength="9" placeholder="Qty" value="${esc(digits(numOf(r, k)))}" aria-label="${esc(label)} Issue Found (not required)">
+            <select class="qc-unit" data-u="${k}" aria-label="${esc(label)} Issue Found in pieces or bundles"><option value="">PCS</option><option value="B"${isBundle(numOf(r, k)) ? " selected" : ""}>BUNDLE</option></select></span></div>`).join("")}</div>
         <div class="qc-score"><label for="qcTotal">Total Score</label><input type="number" id="qcTotal" min="0" max="100" step="1" inputmode="numeric" value="${t.score ?? 100}"><span class="qc-big">/ 100</span>
           <span class="qc-verd" id="qcVerd"></span><small class="muted" id="qcHint"></small></div></fieldset>
       <fieldset class="opt"><legend>Notes</legend>
@@ -629,7 +641,7 @@
     const colorSum = (ls) => (ls.some((l) => l.q != null) ? ls.reduce((s, l) => s + (l.q || 0), 0) : null);
     const read = () => {
       const pick = {}, checks = {}, numbers = {};
-      for (const [k] of CHECKS) { const v = choice(k); pick[k] = v; checks[k] = v === "fail"; const n = $(`#qcList input[data-n="${k}"]`).value.trim(); if (v === "fail" && n) numbers[k] = n; }
+      for (const [k] of CHECKS) { const v = choice(k); pick[k] = v; checks[k] = v === "fail"; const n = $(`#qcList input[data-n="${k}"]`).value.trim(); if (v === "fail" && n) numbers[k] = $(`#qcList select[data-u="${k}"]`).value ? n + " BUNDLE" : n; }
       return { choice: pick, checks, numbers, score: $("#qcTotal").value, notes: $("#qcNotes").value.trim(), lines: colorsNow(), qty: $("#qcQty").value, mending: $("#qcMend").value.trim(),
         goods: { serial_no: $("#qcSerial").value, item: $("#qcItem").value, brand: $("#qcBrand").value, batch: $("#qcBatch").value, ctn: $("#qcCtn").value } };
     };
@@ -638,7 +650,7 @@
       const s = colorSum(colorsNow()), q = $("#qcQty");
       if (s != null) q.value = String(s);
       q.readOnly = s != null || !full;
-      $("#qcQtyHint").textContent = s != null ? "Added up from the colors. It prints as QTY FOUND on the 2 stickers." : "Write the total, or add the colors above. It prints as QTY FOUND on the 2 stickers.";
+      $("#qcQtyHint").textContent = s != null ? "Added up from the colors. It prints as TOTAL QUANTITY on the 2 stickers." : "Write the total, or add the colors above. It prints as TOTAL QUANTITY on the 2 stickers.";
     };
     $("#qcColors").oninput = (e) => { if (e.target.classList.contains("qcQ")) e.target.value = digits(e.target.value); sumColors(); };
     $("#qcColors").onclick = (e) => {
@@ -653,11 +665,12 @@
     };
     $("#qcQty").oninput = (e) => (e.target.value = digits(e.target.value));
     const refresh = () => {
-      let pass = 0, fail = 0, qty = 0;
-      for (const [k] of CHECKS) { const v = choice(k), box = $(`#qcList input[data-n="${k}"]`); if (v === "pass") pass++; else if (v === "fail") { fail++; qty += parseInt(box.value, 10) || 0; } box.hidden = v !== "fail"; }
+      let pass = 0, fail = 0; const nums = {}, pick = {};
+      for (const [k] of CHECKS) { const v = choice(k), box = $(`#qcList input[data-n="${k}"]`); pick[k] = v; if (v === "pass") pass++; else if (v === "fail") { fail++; if (box.value) nums[k] = box.value + ($(`#qcList select[data-u="${k}"]`).value ? " BUNDLE" : ""); } $(`#qcList [data-w="${k}"]`).hidden = v !== "fail"; }
+      const qty = issueOf(t, { choice: pick, numbers: nums });
       const open = CHECKS.length - pass - fail;
       if (!manual) $("#qcTotal").value = 100 - 10 * fail;
-      $("#qcTally").innerHTML = `Pass <b>${pass}</b> · Fail <b>${fail}</b>${qty ? ` · Qty Found <b>${qty}</b>` : ""}${open ? ` · Not checked <b>${open}</b>` : ""}`;
+      $("#qcTally").innerHTML = `Pass <b>${pass}</b> · Fail <b>${fail}</b>${qty ? ` · Issue Found <b>${esc(qty)}</b>` : ""}${open ? ` · Not checked <b>${open}</b>` : ""}`;
       const v = open || $("#qcTotal").value === "" ? "" : verdict($("#qcTotal").value);
       $("#qcVerd").textContent = v; $("#qcVerd").className = `qc-verd ${v.toLowerCase()}`;
       $("#qcHint").textContent = manual ? `To pass: ${PASS_MARK} or more.` : `Suggested: 100 − 10 for each Fail. You can write another total. To pass: ${PASS_MARK} or more.`;

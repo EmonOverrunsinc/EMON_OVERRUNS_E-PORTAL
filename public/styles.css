@@ -4244,7 +4244,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .cv3-seal .eos { width: 100%; max-width: 64mm; height: 27mm; }
 .cv3-inv { text-align: center; } .cv3-inv img { display: block; margin: 0 auto 1mm; height: 10mm; max-width: 52mm; } .cv3-inv small { display: block; font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; color: #6b7487; } .cv3-inv b { font-size: 10.5px; color: #1d4fb0; }
 .cv3-dir { text-align: center; color: #000; } .cv3-dsig { height: 13mm; display: flex; align-items: flex-end; justify-content: center; } .cv3-dsig img { max-height: 13mm; max-width: 90%; object-fit: contain; filter: grayscale(1) brightness(0); }
-.cv3-dir i { display: block; border-top: 1px solid #000; margin: 0 3mm 1mm; } .cv3-dir b { display: block; font-size: 10.5px; letter-spacing: .04em; } .cv3-dir small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; }
+.cv3-dir > i { display: block; border-top: 1px solid #000; margin: 0 3mm 1mm; } .cv3-dir b { display: block; font-size: 10.5px; letter-spacing: .04em; } .cv3-dir small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; }
 .cv3 > .cv3-wm, .cv3 > .cv3-micro { position: absolute; z-index: 0; }
 .cv3-status.end { background: #6b7280; }
 .cv3-sign { grid-template-columns: 1.3fr .85fr 1fr; } .cv3-seal .eos { max-width: 72mm; } .cv3-seal .eos .eos-no { font-size: 8.2pt; letter-spacing: .02em; }
@@ -7800,8 +7800,25 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 
 /* 3.99.590: the QC sticker result box shows the star rating (5 stars) and the rating under it */
 .qc-stars { display: flex; gap: .9mm; }
-.qc-star { position: relative; display: block; width: 6.2mm; height: 6.2mm; }
-.qc-star svg { display: block; width: 6.2mm; height: 6.2mm; fill: #fff; stroke: #c99a06; stroke-width: 1.4; stroke-linejoin: round; }
+.qc-star { position: relative; display: block; width: 5.6mm; height: 5.6mm; }
+.qc-star svg { display: block; width: 5.6mm; height: 5.6mm; fill: #fff; stroke: #c99a06; stroke-width: 1.4; stroke-linejoin: round; }
 .qc-star-f { position: absolute; left: 0; top: 0; height: 100%; overflow: hidden; display: block; }
 .qc-star-f svg { fill: #f2b705; }
 .qc-l-verdict b.qc-rate { font: 900 13px/1 Arial, sans-serif; letter-spacing: .04em; margin-top: .6mm; }
+
+/* 3.99.591: the signature line only as wide as the name on every paper (nameLines in app.js) */
+.page .nl-off { border-color: transparent !important; }
+.page .eo-stamp.nl > b { justify-self: center; width: max-content; padding-top: .55mm; margin-top: .25mm; }
+/* 3.99.591: QC check: the issue found in PCS or BUNDLE */
+.qc-row.pf { grid-template-columns: 28px 1fr auto auto; }
+.qc-row.pf .qc-iss { display: inline-flex; gap: 4px; align-items: center; }
+.qc-row.pf .qc-iss[hidden] { display: none; }
+.qc-row.pf .qc-iss .qc-num { width: 72px; }
+.qc-row.pf .qc-unit { width: auto; min-width: 0; padding: 6px 4px; font-size: 13px; font-weight: 700; }
+@media (max-width: 560px) { .qc-row.pf { grid-template-columns: 24px 1fr auto; } .qc-row.pf .qc-iss { grid-column: 2 / -1; grid-row: 2; } .qc-row.pf .qc-iss .qc-num { flex: 1; width: auto; } }
+.qx-t th.qx-q small { font-size: 7px; font-weight: 600; letter-spacing: .04em; }
+/* 3.99.591: the QC sticker: the security seal up under the barcode; under it a line to sign by hand */
+.qc-l .qc-card-seal { flex: none; align-items: flex-start; padding-top: .8mm; }
+.qc-l-sign { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 3mm 1.6mm; }
+.qc-l-sign i { display: block; border-top: .3mm solid #1d2b4a; }
+.qc-l-sign small { margin-top: .6mm; text-align: center; font: 700 5.5px/1 Arial, sans-serif; letter-spacing: .14em; color: #6b7a99; }
