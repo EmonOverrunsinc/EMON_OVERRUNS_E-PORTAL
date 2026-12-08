@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.589"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.590"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.589"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.590"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3768,7 +3768,10 @@
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
             if (!(data?.signed && data.state === "VALID")) return;
             const mark = `<span class="pg-es">✔ DIGITALLY SIGNED · VERIFIED · ${esc(String(data.serial || ""))}${data.by ? ` · ${esc(String(data.by).toUpperCase())}` : ""}</span>`;
-            $$(".page", pv).forEach((page) => { const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
+            // 3.99.590: on the Daily Sales Report the mark stands right under the stamp and signature, after its SALES RECORD NO box
+            $$(".page", pv).forEach((page) => { const dc = page.matches(".dsr-page") && page.querySelector(".dsr-close");
+              if (dc) { dc.insertAdjacentHTML("beforeend", `<div class="dc-es">${mark}</div>`); return; }
+              const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
     ]);
@@ -3777,12 +3780,6 @@
     Promise.all([ready, document.fonts?.ready, ...$$("img", pv).map(im => im.decode().catch(() => {}))]).then(() => {
       if (!pv.isConnected) return;
       const count = paginatePaper($("#pvDesk", pv));
-      // 3.99.589: the Daily Sales Report's SALES RECORD NO box (its barcode and TRX ID) at the bottom of the page, just above
-      // the DIGITALLY SIGNED line (it stood under the stamp, with an empty space under it)
-      $$(".page.dsr-page", $("#pvDesk", pv)).forEach((pg) => {
-        const v = pg.querySelector(".dsr-close .dc-verify"); if (!v || v.closest(".dc-down")) return;
-        const w = document.createElement("div"); w.className = "dsr-close dc-down"; w.appendChild(v); pg.appendChild(w);
-      });
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
       fitSealLines($("#pvDesk", pv));

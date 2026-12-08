@@ -427,6 +427,15 @@
   // 3.99.588: THE STICKER IN A NEW LANDSCAPE LAYOUT, 86 x 54 mm (the size of the box on the QC Test Form): one goes on the box of
   // the goods, the other in the box on the form. Left: the barcode with the QC no and the security seal; right: the details and
   // the result; the microtext lines along its top and bottom
+  // 3.99.590: THE STAR RATING in the result box of the sticker: the score out of 100 as 5 stars (20 points a star, to the
+  // nearest half star: 90 = 4.5, 100 = 5.0); full, half and empty stars, and the rating under them (e.g. 4.5)
+  const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z"/></svg>';
+  const qcStars = (res) => {
+    const r = res && res.score != null ? Math.max(0, Math.min(5, Math.round(Number(res.score) / 10) / 2)) : null;
+    const one = (i) => { const f = r == null ? 0 : Math.max(0, Math.min(1, r - i)) * 100;
+      return `<i class="qc-star">${STAR}<i class="qc-star-f" style="width:${f}%">${STAR}</i></i>`; };
+    return `<div class="qc-stars">${[0, 1, 2, 3, 4].map(one).join("")}</div><b class="qc-rate">${r == null ? "&nbsp;" : r.toFixed(1)}</b>`;
+  };
   const qcSticker = (t, res, code) => `<div class="qc-card qc-sec qc-l">${qcMicro(t)}
     <div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QC TEST RESULT</b></div>
     <div class="qc-l-body"><div class="qc-l-left"><div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
@@ -435,7 +444,7 @@
         <div class="qc-card-row"><span>Qty Found</span><b>${res && t.qty != null ? esc(E.qtyText(t.qty)) : ""}</b></div>
         <div class="qc-card-row"><span>Report</span><b class="qc-res">${res ? (res.verdict === "PASS" ? "QUALIFIED" : "NOT QUALIFIED") : ""}</b></div>
         <div class="qc-card-row"><span>Check By</span><b>${res ? esc(res.by) : ""}</b></div>
-        <div class="qc-l-verdict${res ? " " + res.verdict.toLowerCase() : ""}"><b>${res ? res.verdict : "&nbsp;"}</b></div></div></div>
+        <div class="qc-l-verdict${res ? " " + res.verdict.toLowerCase() : ""}">${qcStars(res)}</div></div></div>
     ${qcMicro(t)}</div>`;
   const stickerPage = (t, res, code = "") => `<div class="qc-cards qc-sticker qc-l2">${qcSticker(t, res, code)}${qcSticker(t, res, code)}</div>`;
   const openStickers = async (t, r) => { const code = await E.sealCode("qc", t.qc_no); E.openPreview(`QC Stickers ${t.qc_no}`, [stickerPage(t, resultOf(t, r), code)], { bare: true, trx: t.id, locked: t.status === "done" }); };
