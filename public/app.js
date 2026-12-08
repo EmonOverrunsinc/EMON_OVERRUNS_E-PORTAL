@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.584"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.585"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.584"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.585"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3125,7 +3125,7 @@
     try { pdf.addFileToVFS("arimo-regular.ttf", files[0]); pdf.addFont("arimo-regular.ttf", "Arimo", "normal"); pdf.addFileToVFS("arimo-bold.ttf", files[1]); pdf.addFont("arimo-bold.ttf", "Arimo", "bold"); pdf.__eoArimo = true; } catch (_) { return false; }
     return true;
   }
-  const ARIMO_OK = /^[\x20-\x7E\u00A0-\u00FF]*$/; // the letters in the bundled Arimo
+  const ARIMO_OK = /^[\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC\u2122]*$/; // the letters in the bundled Arimo
   function drawCardText(pdf, page, runs, mmPerPixel, left, top, sheetHeight, arimo = false) {
     const bounds = page.getBoundingClientRect();
     for (const { text, q, cs, col, scale, alpha } of runs) {
