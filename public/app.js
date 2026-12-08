@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.577"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.578"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.577"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.578"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -432,10 +432,10 @@
   // 3.29.1: a server that does not answer in time (HTTP 502 / 503 / 504; for sign-up and code emails: the email server)
   // gives no message of its own
   const timedOut = (error) => [502, 503, 504].includes(error?.status);
-  // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active E-Signature (the ID card
+  // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active Digital Signature (the ID card
   // activated at the office) a login may view but not save (SQL 193)
   const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|not allowed/i.test(String(e.message || "")));
-  const refusedText = () => (S.profile?.role === "admin" ? "the server refused it (no permission)." : "your E-Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
+  const refusedText = () => (S.profile?.role === "admin" ? "the server refused it (no permission)." : "your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
   function fail(error, what) {
     console.error(error);
     toast(`${what}: ${timedOut(error) ? `the server did not answer in time (HTTP ${error.status}). Please try again in a few minutes.` : refused(error) ? refusedText() : error?.message || error}`, true);
@@ -1256,7 +1256,7 @@
       <label class="fl" for="suUser">Username <span class="fl-note">— made for you, you can change it</span></label>
       <input type="text" id="suUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="made from your email" required>
       <div class="uname-msg" id="suUserMsg" aria-live="polite"></div>
-      <label class="lg-agree su-agree"><input type="checkbox" id="suAgree"> <span><b>I agree</b> to the <button type="button" class="linkbtn" id="suTerms">Portal Terms of Use</button> (data privacy, confidentiality, e-signature and records).</span></label>
+      <label class="lg-agree su-agree"><input type="checkbox" id="suAgree"> <span><b>I agree</b> to the <button type="button" class="linkbtn" id="suTerms">Portal Terms of Use</button> (data privacy, confidentiality, digital signature and records).</span></label>
       <button class="btn primary big" type="submit">Create Account</button>
       
     </form>`);
@@ -3764,7 +3764,7 @@
         if (error || !data) { toast("Document TRX unavailable. Check your connection and database update 157.", true); return; }
         footers.forEach(f => { f.textContent = "TRX ID " + String(data).toUpperCase(); });
       }),
-      // 3.99.491: a record signed with an E-Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
+      // 3.99.491: a record signed with an Digital Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
       // page's bottom line, after the TRX ID (SQL 203; nothing shows before it, or when the record changed after signing)
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
@@ -4065,7 +4065,6 @@
     load();
   }
   // A person's signature (Director): see it, approve or reject it, take it off, upload it for them (approved at once),
-  // or print their Signature Verification Form.
   async function signatureDialog(u, emp, reload) {
     const X = window.EO, pic = await X.signaturePic(u.signature_path, u.full_name);
     const st = u.signature_status;
@@ -4075,7 +4074,7 @@
       ${st === "pending" ? `<label class="fl" for="sgNote">Note (needed to reject)</label><input type="text" id="sgNote" placeholder="e.g. Too light, sign again with dark ink">` : ""}`,
       `${st === "pending" ? `<button type="button" class="btn ok" data-a="approve">${ic("check")} Approve</button><button type="button" class="btn danger" data-a="reject">Reject</button>` : ""}
        <label class="btn" for="sgFile">${ic("upload")} ${pic ? "Upload New" : "Upload Signature"}</label><input type="file" id="sgFile" accept="image/*" hidden data-save-now="preview">
-       ${u.signature_path ? `<button type="button" class="btn" data-form>${ic("print")} Form</button><button type="button" class="btn danger" data-a="remove">Remove</button>` : ""}
+       ${u.signature_path ? `<button type="button" class="btn danger" data-a="remove">Remove</button>` : ""}
        <button type="button" class="btn" data-x>Close</button>`);
     $("[data-x]", m.el).onclick = m.close;
     const act = async (a, path = null) => {
@@ -4138,8 +4137,8 @@
     if (document.readyState === "complete") resolve();
     else document.addEventListener("DOMContentLoaded", resolve, { once: true });
   });
-  // 3.99.466: E-SIGNATURE (SQL 193): a record page shows who signed it and whether it is still exactly as signed;
-  // an employee without an active E-Signature sees VIEW ONLY
+  // 3.99.466: DIGITAL SIGNATURE (SQL 193): a record page shows who signed it and whether it is still exactly as signed;
+  // an employee without an active Digital Signature sees VIEW ONLY
   const ESIGN_T = { customer: "customers", invoice: "customer_invoices", payment: "payments_received", creditmemo: "credit_memos", custorder: "customer_orders",
     collection: "collection_vouchers", employee: "employees", payslip: "payslips", stockbill: "stock_bills", voucher: "pay_vouchers", project: "projects", po: "purchase_orders" };
   let esignMe = null;
@@ -4147,7 +4146,7 @@
     const [key, id] = h.slice(1).split("/");
     if (S.profile && S.profile.role !== "admin" && isStaff()) {
       if (esignMe === null) esignMe = await Promise.resolve(sb.rpc("esign_ok")).then((r) => (r.error ? true : !!r.data), () => true);
-      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Your E-Signature is not active. Activate your ID card at the office.</span></div>`);
+      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Your Digital Signature is not active. Activate your ID card at the office.</span></div>`);
     }
     const t = ESIGN_T[key]; if (!t || !id || !isStaff()) return;
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
@@ -4177,10 +4176,36 @@
   // SQL 204). The first time the PIN is created; then it is asked again after 10 minutes. Before 204 is run: open as before.
   const VAULT_KEYS = new Set(["settings", "logins", "devices", "evadata", "printreqs", "legal", "tracking", "privatefiles", "register"]);
   let vaultUntil = 0;
+  // 3.99.578: ONE PASSWORD: Settings, private details and the Authorization open with the LOGIN PASSWORD (no PIN; SQL 221).
+  // Before 221 is run the old 6-digit PIN window is used.
   async function vaultGate() {
     if (Date.now() < vaultUntil) return true;
     const { data: st, error } = await Promise.resolve(sb.rpc("vault_state")).then((r) => r, () => ({ error: true }));
     if (error) return true;
+    if (st?.password) return new Promise((resolve) => {
+      let ok = false;
+      const m = modal("Enter Your Password", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
+          <p>Enter your <b>login password</b> to open it.</p>
+          <input type="password" autocomplete="current-password" id="vpA" class="vp-in vp-pw" placeholder="Login password" aria-label="Login password">
+          <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
+        `<button type="button" class="btn" id="vpNo">Cancel</button><button type="button" class="btn primary" id="vpGo">${ic("check")} Open</button>`,
+        { onClose: () => { if (!ok) resolve(false); }, cls: "vp-modal" });
+      const msg = (t) => { $("#vpMsg", m.el).textContent = t; };
+      setTimeout(() => $("#vpA", m.el)?.focus(), 60);
+      $("#vpNo", m.el).onclick = () => m.close();
+      const go = async () => {
+        const a = $("#vpA", m.el).value;
+        if (!a) return msg("Type your login password.");
+        const btn = $("#vpGo", m.el); btn.disabled = true; msg("Checking…");
+        const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: a });
+        btn.disabled = false;
+        if (e2) return msg("Could not check the password. Try again.");
+        if (!data?.ok) { $("#vpA", m.el).value = ""; return msg(data?.why || "Wrong password."); }
+        ok = true; vaultUntil = Date.now() + 10 * 60 * 1000; m.close(); resolve(true);
+      };
+      $("#vpGo", m.el).onclick = go;
+      m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    });
     const first = !st?.set;
     return new Promise((resolve) => {
       let ok = false;
@@ -4224,7 +4249,7 @@
   // until the PIN is entered (then open for 10 minutes, like Settings). Other logins see the details as before.
   function vaultBox(title, html) {
     if (!isAdmin() || Date.now() < vaultUntil) return html;
-    return `<div class="vault-box"><template>${html}</template><span class="vp-ic">${ic("lock")}</span><div><b>${esc(title)}</b><small>Locked · enter your PIN to see</small></div>
+    return `<div class="vault-box"><template>${html}</template><span class="vp-ic">${ic("lock")}</span><div><b>${esc(title)}</b><small>Locked · enter your password to see</small></div>
       <button type="button" class="btn small primary" data-vault>${ic("key")} Show</button></div>`;
   }
   const vaultOpened = () => { vaultUntil = Date.now() + 10 * 60 * 1000; }; // 3.99.507: the same PIN given for a Director Authorization

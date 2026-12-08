@@ -7699,3 +7699,23 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 #mpSigBox .sig-show { gap: 6px; }
 #mpSigBox .sig-show .sn-auth { font: 800 11px/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: #1d4fb0; }
 #mpSigBox .sig-show img { width: min(100%, 330px); height: auto; max-height: none; aspect-ratio: 10 / 3; object-fit: contain; object-position: center bottom; border-bottom: 1px solid #1d4fb0; }
+
+/* 3.99.578: plain business charts (no crypto candles): UP / DOWN verdict, stacked day bars, dark 7-day average line */
+.bz-verdict { display: flex; flex-direction: column; gap: 3px; margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; background: #f2f5fa; border: 1px solid #e3e9f4; border-left: 5px solid #8a94a8; color: #33415c; }
+.bz-verdict > b { font-size: 18px; font-weight: 900; letter-spacing: .02em; color: #10203f; }
+.bz-verdict > span { font-size: 12.5px; font-weight: 600; } .bz-verdict span b { color: #10203f; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bz-verdict.up { background: #ecf8f1; border-color: #c9ebd7; border-left-color: #1b9e5a; } .bz-verdict.up > b { color: #137a43; }
+.bz-verdict.dn { background: #fdf0f0; border-color: #f4cfcf; border-left-color: #d23b3b; } .bz-verdict.dn > b { color: #b42323; }
+.cx-grid.zero { stroke: #9aa9c7; }
+.cx .cx-ma { stroke: #10203f; stroke-width: 2; }
+.cx-ma-halo { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; opacity: .9; }
+.cx-keys i.ln { width: 16px; height: 0; border-radius: 0; border-top: 2.5px solid #10203f; vertical-align: 3px; }
+.cx-hit { fill: transparent; cursor: pointer; }
+.cx-sel { fill: rgba(29, 79, 176, .08); stroke: rgba(29, 79, 176, .3); stroke-width: 1; pointer-events: none; }
+.cx-svg { cursor: pointer; }
+.cx .cx-ohlc .ma { color: #10203f; }
+.nf-tot { grid-template-columns: 1fr 1fr 1fr; }
+.nf-sub .nf-d { color: #10203f; }
+.page .s30-key i.ln { width: 4mm; height: 0; border-radius: 0; border-top: .5mm solid #b8860b; vertical-align: .6mm; }
+.page .s30 .s30-up { color: #137a43; } .page .s30 .s30-dn { color: #b42323; }
+@media (max-width: 520px) { .bz-verdict > b { font-size: 16px; } .nf-tot { grid-template-columns: 1fr 1fr; } }

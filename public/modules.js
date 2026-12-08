@@ -2916,7 +2916,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
       </div>
       <div class="me-grid me-two"><fieldset class="opt dev-card" id="mpDev" hidden></fieldset><div id="mpPk" hidden></div></div>
-      ${emp ? `<h3 class="me-h">${ic("idcard")} My ID Card</h3><div id="mpCard"></div>` : ""}
       <h3 class="me-h">${ic("edit")} Signature &amp; Stamp</h3>
       <div class="me-grid me-two me-sig">
       <fieldset class="opt stampset"><legend>My Stamp</legend><div class="stamp-show">${stampHtml({ name: S.profile.full_name || "", pos: E.personTitle?.(S.profile.role, emp?.position) || "", eoid: emp?.employee_no || "", boss: isAdmin() })}</div></fieldset>
@@ -2925,8 +2924,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${sp.signature_status === "rejected" && sp.signature_note ? `<div class="hint err">Not approved: ${esc(sp.signature_note)}. Upload a clearer signature.</div>` : ""}
         
         <div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
-          ${sp.signature_path ? `<button type="button" class="btn" id="mpSigForm">${ic("print")} Signature Verification Form</button><button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>`
-            : `<button type="button" class="btn" id="mpSigBlank">${ic("print")} Blank Signature Verification Form</button>`}</div>
+          ${sp.signature_path ? `<button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>` : ""}</div>
       </fieldset></div>
       ${emp ? `<h3>My Salary</h3>${E.salaryTiles(emp, E.salaryTotals(slips, myPays.rows))}
         <h3>My Payslips</h3><div id="mpSlips">${E.slipGrid(slips, "No payslips yet.")}</div>
@@ -2941,7 +2939,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     E.documentCards?.($(".stamp-show"));
     S.hideMoney = hid;
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
-    if (emp && E.cardInfoBox) E.cardInfoBox($("#mpCard"), emp, $("#mpSec")); // the ID card (3.28: no PIN); its PIN and E-Signature boxes join Account & Security
+    if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
     E.myDevices?.($("#mpDev")); // 3.80: the devices this login signs in on
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
@@ -3000,7 +2998,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (!$("#pkBody")) return;
       const w = error ? E.pkWhy(error) : "";
       const list = data || [];
-      $("#pkBody").innerHTML = `<p class="muted" style="margin-top:0">Face ID · fingerprint · PIN</p>
+      $("#pkBody").innerHTML = `<p class="muted" style="margin-top:0">Face ID · fingerprint · phone screen lock</p>
         ${w ? `<div class="empty">${esc(w)}</div>` : list.length ? `<div class="pk-list">${list.map((k) => `<div class="pk-row"><span>${ic("key")} <b>${esc(k.friendly_name || "Passkey")}</b><small>saved ${esc(E.dateTime(k.created_at))}${k.last_used_at ? ` · last used ${esc(E.dateTime(k.last_used_at))}` : ""}</small></span>
           <button type="button" class="btn small danger" data-pkdel="${esc(k.id)}">Remove</button></div>`).join("")}</div>` : `<div class="empty">No passkey yet.</div>`}
         <div class="btnrow"><button type="button" class="btn primary" id="pkAdd">${ic("plus")} Add a Passkey on This Device</button></div>`;
@@ -3053,7 +3051,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
         ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("tracking", "pin", "GPS Location")}${tool("register", "download", "Download Log")}${tool("tracking/map", "building", "Map Points")}${tool("privatefiles", "lock", "Private Files")}
-        <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change PIN</b>${ic("next")}</button></div></div>
+        <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Password</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -3065,23 +3063,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
         <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
-    // 3.99.494: change the Settings PIN (the old PIN is needed; SQL 204)
-    $("#vpChange").onclick = () => {
-      const pin = (id, ph) => `<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" id="${id}" class="vp-in" placeholder="${ph}" aria-label="${ph}">`;
-      const m = E.modal("Change PIN", `<div class="vp">${pin("vcOld", "Old PIN")}${pin("vcA", "New PIN")}${pin("vcB", "New PIN again")}<div id="vcMsg" class="vp-msg" role="status"></div></div>`,
-        `<button type="button" class="btn" id="vcNo">Cancel</button><button type="button" class="btn primary" id="vcGo">${ic("check")} Change PIN</button>`, { cls: "vp-modal" });
-      const v = (id) => $("#" + id, m.el).value.trim(), say = (t) => { $("#vcMsg", m.el).textContent = t; };
-      $("#vcNo", m.el).onclick = () => m.close();
-      $("#vcGo", m.el).onclick = async (e) => {
-        if (![v("vcOld"), v("vcA")].every((x) => /^\d{6}$/.test(x))) return say("A PIN is 6 digits.");
-        if (v("vcA") !== v("vcB")) return say("The two new PINs are not the same.");
-        e.currentTarget.disabled = true;
-        const { error } = await sb.rpc("vault_set", { p_pin: v("vcA"), p_old: v("vcOld") });
-        e.currentTarget.disabled = false;
-        if (error) return say(String(error.message || "Could not change the PIN."));
-        m.close(); toast("Settings PIN changed.");
-      };
-    };
+    // 3.99.578: ONE PASSWORD (no PIN): the login password opens Settings, so Change Password is here too
+    $("#vpChange").onclick = () => E.changePassword();
     // 3.99.488: the replaced signatures and photos no record uses (SQL 202): listed, then deleted after the Director confirms
     $("#cuGo").onclick = async (e) => {
       const btn = e.currentTarget, msg = $("#cuMsg");
