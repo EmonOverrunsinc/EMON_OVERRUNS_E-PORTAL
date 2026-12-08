@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.576"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.577"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.576"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.577"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3710,6 +3710,14 @@
       if (hit) note.classList.add("sn-close");
     });
   }
+  // 3.99.577: a long name on a security sticker (the ID card back, the papers) is made smaller to fit, never cut with "…"
+  function fitSealLines(root) {
+    $$(".eos .eos-line", root).forEach((el) => {
+      if (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1) return;
+      const fs = parseFloat(getComputedStyle(el).fontSize); let f = fs;
+      while (el.scrollWidth > el.clientWidth + 1 && f > fs * .55) { f -= fs * .04; el.style.setProperty("font-size", f.toFixed(2) + "px", "important"); el.style.setProperty("letter-spacing", "0", "important"); }
+    });
+  }
   function openPreview(title, pages, opts = {}) {
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
     pages = pages.map((p) => String(p).replace(/>(\s|&nbsp;)*[—–-](\s|&nbsp;)*</g, "><")); // 3.99.228: nothing written: nothing printed
@@ -3773,6 +3781,7 @@
       const count = paginatePaper($("#pvDesk", pv));
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
+      fitSealLines($("#pvDesk", pv));
       requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
       if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length
@@ -4378,7 +4387,7 @@
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();
