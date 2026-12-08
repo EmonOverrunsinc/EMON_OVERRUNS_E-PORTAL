@@ -424,7 +424,20 @@
     ${code != null ? `<div class="qc-card-seal">${E.secSeal(t.qc_no, { kind: "qc", code, trx: t.id, by: E.eoidOf?.(t.created_by) || "" })}</div>${qcMicro(t)}` : ""}</div>`;
   // The 2 stickers on plain paper: nothing else on the page (no heading, no footer, no date).
   // 3.99.106: each sticker carries the security seal of the QC test (its unique seal no)
-  const stickerPage = (t, res, code = "") => `<div class="qc-cards qc-sticker">${qcCard(t, res, code)}${qcCard(t, res, code)}</div>`;
+  // 3.99.588: THE STICKER IN A NEW LANDSCAPE LAYOUT, 86 x 54 mm (the size of the box on the QC Test Form): one goes on the box of
+  // the goods, the other in the box on the form. Left: the barcode with the QC no and the security seal; right: the details and
+  // the result; the microtext lines along its top and bottom
+  const qcSticker = (t, res, code) => `<div class="qc-card qc-sec qc-l">${qcMicro(t)}
+    <div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QC TEST RESULT</b></div>
+    <div class="qc-l-body"><div class="qc-l-left"><div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
+        <div class="qc-card-seal">${E.secSeal(t.qc_no, { kind: "qc", code, trx: t.id, by: E.eoidOf?.(t.created_by) || "" })}</div></div>
+      <div class="qc-l-right"><div class="qc-card-row"><span>Checked Date</span><b>${res ? esc(mdy(res.when)) : ""}</b></div>
+        <div class="qc-card-row"><span>Qty Found</span><b>${res && t.qty != null ? esc(E.qtyText(t.qty)) : ""}</b></div>
+        <div class="qc-card-row"><span>Pass · Fail</span><b class="qc-res">${res ? `${res.pass} · ${res.fail}` : ""}</b></div>
+        <div class="qc-card-row"><span>Check By</span><b>${res ? esc(res.by) : ""}</b></div>
+        <div class="qc-l-verdict${res ? " " + res.verdict.toLowerCase() : ""}"><small>RESULT</small><b>${res ? res.verdict : "&nbsp;"}</b></div></div></div>
+    ${qcMicro(t)}</div>`;
+  const stickerPage = (t, res, code = "") => `<div class="qc-cards qc-sticker qc-l2">${qcSticker(t, res, code)}${qcSticker(t, res, code)}</div>`;
   const openStickers = async (t, r) => { const code = await E.sealCode("qc", t.qc_no); E.openPreview(`QC Stickers ${t.qc_no}`, [stickerPage(t, resultOf(t, r), code)], { bare: true, trx: t.id, locked: t.status === "done" }); };
 
   // The plain QC TEST form (Download Forms): no barcode and no number, filled in by hand; the result sticker goes in its box.
@@ -442,7 +455,7 @@
       <div class="qx-res">${sum("Total Pass")}${sum("Total Fail")}${sum("Qty Found")}<div class="qx-sum qx-verdict"><small>QC Result</small><span>${boxTick(false)} PASS</span><span>${boxTick(false)} FAIL</span></div></div>
       <div class="qx-foot"><div class="qx-foot-l"><div class="qx-notes"><b>NOTES</b></div>
         <div class="qx-sign"><div><b>&nbsp;</b><span>Checked By · Signature</span></div><div><b>&nbsp;</b><span>Checked Date</span></div></div></div>
-        <div class="qx-stk"><span>QC TEST RESULT STICKER</span><small>Stick the sticker here</small></div></div></div>`;
+        <div class="qx-stk"><div class="qx-stk-in"><span>QC TEST RESULT STICKER</span><small>Stick the sticker here · 86 × 54 mm</small></div></div></div></div>`;
   }
   const printBlankQc = () => E.openPreview("QC Test Form", [qcPaper()], { onePage: true });
 
@@ -1089,6 +1102,6 @@
       caps: { single: 22, first: 26, next: 32, last: 16 } });
   }
 
-  Object.assign(E, { cutEmpty, eoTabs, qcVerdict: verdict, printBlankQc, cvVerify });
+  Object.assign(E, { cutEmpty, eoTabs, qcVerdict: verdict, printBlankQc, qcStickerPage: stickerPage, cvVerify }); // qcStickerPage: for the print checks
   E._docs = { ...(E._docs || {}), cvPage, cvTwo }; // 3.94: for the print checks
 })();
