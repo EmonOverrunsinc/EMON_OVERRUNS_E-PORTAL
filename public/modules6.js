@@ -295,7 +295,7 @@
     const tIn = ins.reduce((a, b) => a + b, 0), tOut = outs.reduce((a, b) => a + b, 0), total = tIn - tOut;
     const pNet = before.reduce((t, k2) => t + (inM.get(k2) || 0) - (outM.get(k2) || 0), 0), pAny = before.some((k2) => inM.get(k2) || outM.get(k2));
     const better = total >= pNet, verdict = pAny
-      ? `<div class="bz-verdict ${better ? "up" : "dn"}"><b>${better ? "▲ BETTER" : "▼ WORSE"} THAN THE ${span} DAYS BEFORE</b><span>Money left now <b>${total < 0 ? "−" : ""}PHP ${peso(Math.abs(total))}</b> · the ${span} days before <b>${pNet < 0 ? "−" : ""}PHP ${peso(Math.abs(pNet))}</b></span></div>` : "";
+      ? `<div class="bz-verdict ${better ? "up" : "dn"}"><b>${better ? "▲ MONEY LEFT UP" : "▼ MONEY LEFT DOWN"}${pNet > 0 ? ` ${Math.abs(((total - pNet) / pNet) * 100).toFixed(1)}%` : ""}</b><span>Money left now <b>${total < 0 ? "−" : ""}PHP ${peso(Math.abs(total))}</b> · the ${span} days before <b>${pNet < 0 ? "−" : ""}PHP ${peso(Math.abs(pNet))}</b></span></div>` : "";
     el.innerHTML = `${head}${verdict}
       <div class="nf-sum nf-tot"><div><small>Money In</small><b class="pos">PHP ${peso(tIn)}</b></div><div><small>Money Out</small><b class="neg">PHP ${peso(tOut)}</b></div><div class="r"><small>${total < 0 ? "Short (more out than in)" : "Money Left (in − out)"}</small><b class="${total < 0 ? "neg" : "pos"}">${total < 0 ? "−" : ""}PHP ${peso(Math.abs(total))}</b></div></div>
       <div class="nf-key nf-legend"><span><i class="in"></i>Money in (up)</span><span><i class="out"></i>Money out (down)</span></div>
