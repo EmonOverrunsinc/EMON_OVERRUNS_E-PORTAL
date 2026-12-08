@@ -7664,3 +7664,25 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.573: no pink boxes on a printed paper: the faint stripe pattern of the total boxes is left out of the print (some PDF
    viewers drew it pink); the boxes keep their own light blue colour */
 @media print { .page :is(.tile, .os-kpi, .ol-kpi, .mv-tile, .reg-card, .qcl-card, .soa-tile) { background-image: none !important; } }
+
+/* 3.99.574: SMOOTHER ON PHONES: no live blur behind the menus, windows and bars. A blur is drawn again for every moved
+   pixel while the page scrolls or a window opens (slow on most phones); each keeps the same look with a plain colour. */
+.pop, .drawer, .modal, .statusbar, .toast, .preview .pv-title, .legal-ov, .dev-ov, .os-info-head, .dl-pop, .topbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.pop { background: #fff; }
+@media (max-width: 899px) { .drawer { background: #fafafc; } }
+.modal { background: rgba(10, 22, 44, .42); }
+.toast { background: rgba(29, 29, 31, .96); }
+.toast.err { background: #d70015; }
+.preview .pv-title { background: #fff; }
+.os-info-head { background: #f4f6fb; }
+.legal-ov, .dev-ov { background: rgba(10, 22, 44, .72); }
+/* a window's own scrolling stays in the window (the page behind does not move or reload when its end is reached) */
+.preview, .drawer, .pop, .os-info { overscroll-behavior: contain; }
+/* a phone set to "reduce motion": nothing moves or slides */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* 3.99.574: THE MENU STAYS AT THE TOP (computer, iPad): the side menu stays under the top bar while a long page scrolls,
+   with its own scrolling (app.js gives --tb-h, the top bar's height, and --sb-h, the status bar's height) */
+@media screen and (min-width: 900px) {
+  .layout { align-items: flex-start; }
+  .drawer { position: sticky; top: var(--tb-h, 57px); height: calc(100vh - var(--tb-h, 57px) - var(--sb-h, 0px)); height: calc(100dvh - var(--tb-h, 57px) - var(--sb-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+}

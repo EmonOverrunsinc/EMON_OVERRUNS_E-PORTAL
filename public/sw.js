@@ -1,7 +1,39 @@
-// Minimal service worker so Windows/Android can install the portal as an app.
-// It does not cache anything: every page and record always comes fresh from the server.
+// Service worker so Windows/Android can install the portal as an app.
+// Every page and every record always comes fresh from the server.
+// 3.99.574: FASTER OPENING ON PHONES: only the portal's own program files that never change keep a copy on the phone:
+// the scripts and the stylesheet with ?v=<fingerprint> (a new version has a new address, so an old copy is never used)
+// and the vendor/ libraries (barcodes, PDF, scanner, fonts). The page itself (index.html), version.json, the data and
+// the uploaded files are NOT kept: they always come from the server. Anything that fails here simply goes to the network.
+const CACHE = "eo-static-1";
+const keep = (url) => url.origin === self.location.origin && (url.searchParams.has("v") ? /\.(?:js|css)$/.test(url.pathname) : url.pathname.startsWith("/vendor/"));
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith("eo-static-") && k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  let url; try { url = new URL(req.url); } catch (_) { return; }
+  if (!keep(url)) return; // not ours to keep: the browser loads it as always
+  e.respondWith((async () => {
+    try {
+      const cache = await caches.open(CACHE);
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok && res.type === "basic") {
+        const copy = res.clone();
+        e.waitUntil((async () => {
+          // the older copies of the same file (an earlier ?v=) go, so the phone keeps one copy of each file
+          if (url.searchParams.has("v")) for (const old of await cache.keys()) { const o = new URL(old.url); if (o.pathname === url.pathname && o.search !== url.search) await cache.delete(old); }
+          await cache.put(req, copy);
+        })().catch(() => {}));
+      }
+      return res;
+    } catch (_) { return fetch(req); }
+  })());
+});
 
 
 // 3.99.335: WEB PUSH: an alert even when the portal is closed (sent by www.emonoverruns.online/api/push); a tap opens the portal

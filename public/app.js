@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.573"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.574"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.573"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.574"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1725,6 +1725,22 @@
 
   // 3.99.489: the X at the top of the menu closes it (one listener for the whole page, so it works after the menu is drawn again)
   document.addEventListener("click", (e) => { if (e.target.closest?.("#drawerX")) drawerOpen(false); });
+  // 3.99.574: THE MENU STAYS AT THE TOP (computer, iPad): the side menu does not scroll away with a long page; it stays
+  // under the top bar with its own scrolling. The heights of the top bar and the status bar are given to the styles.
+  let frameRo = null;
+  function frameVars() {
+    const t = $("#topbar"), s = $("#app > .statusbar"), r = document.documentElement.style;
+    if (t) r.setProperty("--tb-h", Math.max(0, Math.round(t.getBoundingClientRect().bottom)) + "px");
+    r.setProperty("--sb-h", s && getComputedStyle(s).position === "fixed" ? Math.round(s.offsetHeight) + "px" : "0px");
+  }
+  function watchFrame() {
+    frameVars();
+    if (!("ResizeObserver" in window)) return;
+    frameRo?.disconnect();
+    frameRo = new ResizeObserver(() => frameVars());
+    [$("#topbar"), $("#app > .statusbar")].forEach((el) => el && frameRo.observe(el));
+  }
+  window.addEventListener("resize", () => { if ($("#topbar")) frameVars(); }, { passive: true });
   function drawerOpen(open) {
     document.body.classList.toggle("drawer-open", open);
     const b = $("#tbMenu"); if (b) b.setAttribute("aria-expanded", String(open));
@@ -1871,6 +1887,7 @@
     document.body.classList.add("no-anim");
     drawerOpen(isPhone() ? false : saved !== "0");
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("no-anim")));
+    watchFrame();
     bindSwipe();
     bindBack("#dashboard");
     $("#tbMenu").onclick = () => drawerOpen(!document.body.classList.contains("drawer-open"));
