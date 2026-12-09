@@ -1,5 +1,5 @@
 /* EMON OVERRUNS E-PORTAL — 3.21 Employee ID Card.
-   The card is CR80 size (54 × 85.6 mm), front and back. Copy-resistant printing: fine-line guilloche waves, a security
+   The card is 54 × 86 mm (3.99.605), front and back. Copy-resistant printing: fine-line guilloche waves, a security
    rosette behind the photo, microtext lines, a ghost photo and a dot background
    that may show COPY on a photocopy. The front carries a PDF417 barcode of the employee no (it opens Verify a Record).
    The back carries the emergency contact, a QR with the private card code (the employee signs in by scanning it and
@@ -10,7 +10,7 @@
   "use strict";
   const E = window.EO;
   const { sb, C, esc, mdy, $, $$, isAdmin, toast, fail, ic, busy, fullName } = E;
-  const W = 54, H = 85.6;
+  const W = 54, H = 86; // 3.99.605: 54 x 86 mm
   // 3.99.243: the company stamp of the card: the round EMON OVERRUNS logo stamp (navy ink, the yellow shirt), clear background
 
   let uid = 0;
@@ -291,7 +291,7 @@
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
   // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
   // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
-  const LAYOUT_AT = Date.parse("2026-12-09T10:00:00Z"); // before 3.99.602: no wave ribbon with COPY COPY on the back; before 3.99.601: the hidden COPY back to the 3.99.599 one (minimal, shows on a Xerox); before 3.99.599: no line under the signature, the stamp blue like the card words, the signature black; before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-09T10:00:00Z"); // before 3.99.605: the card file was an A4 sheet (now 2 pages of 54 x 86 mm); before 3.99.602: no wave ribbon with COPY COPY on the back; before 3.99.601: the hidden COPY back to the 3.99.599 one (minimal, shows on a Xerox); before 3.99.599: no line under the signature, the stamp blue like the card words, the signature black; before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   let sigAt = 0; // the time the newest Director signature was uploaded (in its file name: Signature_<time>.png)
   const sigTime = async () => { const list = await E.loadSignatures?.(true).catch(() => []) || []; sigAt = Math.max(0, ...list.map((d) => Number((/Signature_(\d{12,14})/.exec(d.signature_path || "") || [])[1]) || 0).filter((t) => t < Date.now() + 864e5)); return sigAt; };
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < Math.max(LAYOUT_AT, sigAt);
@@ -834,13 +834,30 @@
     };
   }
 
+  // 3.99.605: a card-size file (2 pages of 54 x 86 mm): the pages side by side, a little white between them
+  async function sidesPng(doc, wantWidth) {
+    const first = await doc.getPage(1), base = first.getViewport({ scale: 1 });
+    if (doc.numPages < 2 || base.width > 220) return ""; // an old A4 sheet
+    const scale = wantWidth / (base.width * 2.15), pics = [];
+    for (let i = 1; i <= Math.min(2, doc.numPages); i++) {
+      const page = i === 1 ? first : await doc.getPage(i), vp = page.getViewport({ scale });
+      const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; pics.push(c);
+    }
+    const gap = Math.round(pics[0].width * 0.15), out = document.createElement("canvas");
+    out.width = pics[0].width * 2 + gap; out.height = pics[0].height;
+    const g = out.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, out.width, out.height);
+    pics.forEach((c, i) => { g.drawImage(c, i * (pics[0].width + gap), 0); c.width = c.height = 0; });
+    return out.toDataURL("image/png");
+  }
   // 3.99.391: the saved card PDF as a PNG of the two card sides (no white page, no crop marks, no TRX line)
   async function pagePng(file) {
     const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
     renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
     const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
     try {
-      const page = await (await task.promise).getPage(1), base = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2480 / base.width });
+      const doc = await task.promise, both = await sidesPng(doc, 2480); if (both) return both;
+      const page = await doc.getPage(1), base = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2480 / base.width });
       const canvas = document.createElement("canvas"); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
       return canvas.toDataURL("image/png");
@@ -851,7 +868,8 @@
     renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
     const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
     try {
-      const doc = await task.promise, page = await doc.getPage(1), base = page.getViewport({ scale: 1 });
+      const doc = await task.promise, both = await sidesPng(doc, Math.max(1600, wantWidth)); if (both) return both;
+      const page = await doc.getPage(1), base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: Math.min(1800 / Math.max(base.width, base.height), Math.max(1, wantWidth / base.width)) });
       const canvas = document.createElement("canvas"); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
