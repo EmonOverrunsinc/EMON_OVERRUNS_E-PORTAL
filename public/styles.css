@@ -7837,3 +7837,13 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-sign .eo-stamp *, .idc-sign .eo-stamp.st-boss .st-date { color: #1d4fb0 !important; }
 .idc-sign .idc-sigpic { margin-bottom: .3mm; }
 .idc-back .idc-qrtxt b.idc-scan { margin-bottom: .6mm !important; } /* 3.99.599: a clear space under SCAN TO SIGN IN (it touched CARD NO on a phone) */
+/* 3.99.603: every employee's LAST LOCATION on the map (a dot with the name), on the card and on the employee's page */
+.trk-seen { display: flex; align-items: center; gap: 4px; margin-top: 3px; font: 700 11px/1.2 var(--font-ui); color: var(--ink-soft); letter-spacing: .02em; }
+.trk-seen svg { width: 12px; height: 12px; flex: none; }
+.trk-me b { margin-top: 3px; background: rgba(255,255,255,.95); color: #0b2c66; font: bold 10px var(--font-ui); padding: 1px 5px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.trk-pop { display: grid; gap: 3px; min-width: 170px; font-family: var(--font-ui); }
+.trk-pop b { font-size: 13px; color: #0b2c66; } .trk-pop small { font-size: 11px; color: #5b6b8c; font-weight: 700; }
+.trk-pop-a { font-size: 12px; color: #1f2937; } .trk-pop a { font-weight: 700; color: #1d4fb0; }
+.trk-lastloc { display: grid; gap: 2px; padding: 0 0 8px; } .trk-lastloc small { font: 700 11px/1.2 var(--font-ui); letter-spacing: .06em; color: var(--ink-soft); } .trk-lastloc b { font-size: 14px; color: var(--ink); }
+.trk-key i.me { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #d9a400; border: 2px solid #fff; box-shadow: 0 0 0 1px #d9a400; margin-right: 4px; vertical-align: -1px; }
+.trk-place.ppl svg { color: #d9a400; }
