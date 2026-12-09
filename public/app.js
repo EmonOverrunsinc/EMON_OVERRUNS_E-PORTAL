@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.606"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.607"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.606"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.607"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3180,7 +3180,8 @@
       // 3.99.605: THE ID CARD PDF IS CARD SIZE: 2 pages of 54 x 86 mm (page 1 the front, page 2 the back), no A4 sheet
       const faces = card ? [...card.querySelectorAll(":scope > .idc-face")] : [];
       if (faces.length) {
-        const pb = pg.getBoundingClientRect(), px = canvas.width / pb.width, ar = embedArimo(pdf || (pdf = new lib.jsPDF({ orientation: "portrait", unit: "mm", format: [54, 86], compress: true, encryption: pdfLock() })), await arimoFiles());
+        if (!pdf) pdf = new lib.jsPDF({ orientation: "portrait", unit: "mm", format: [54, 86], compress: true, encryption: pdfLock() });
+        const pb = pg.getBoundingClientRect(), px = canvas.width / pb.width, ar = words.length ? embedArimo(pdf, await arimoFiles()) : false; // a saved card (pictures only): no font
         for (let f = 0; f < faces.length; f++) {
           const fb = faces[f].getBoundingClientRect(), part = document.createElement("canvas");
           part.width = Math.round(fb.width * px); part.height = Math.round(fb.height * px);

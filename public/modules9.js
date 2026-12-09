@@ -606,6 +606,9 @@
       } else {
         const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
         if (!file) return toast("The saved ID card file is not found. Apply for a reissue.", true);
+        const sides = await savedSides(file).catch(() => null);
+        const face = (u, k) => `<div class="idc-face idc-flat"><img src="${u}" alt="ID card ${esc(card.card_no)} ${k}"></div>`;
+        if (sides) { E.openPreview(title, [`<div class="idc-sheet"><div class="idc-pair print">${face(sides[0], "front")}<div class="idc-fold"></div>${face(sides[1], "back")}</div></div>`], { bare: true, trx: "", locked: true }); again(); return; }
         const pic = await pagePng(file).catch(() => "");
         if (!pic) return toast("The saved ID card file could not be opened.", true);
         E.openPreview(title, [`<div class="idc-saved"><img src="${pic}" alt="ID card ${esc(card.card_no)}"></div>`], { bare: true, trx: "", locked: true });
@@ -801,20 +804,35 @@
   }
 
   // 3.99.605: a card-size file (2 pages of 54 x 86 mm): the pages side by side, a little white between them
-  async function sidesPng(doc, wantWidth) {
+  async function sideCanvases(doc, perSide) { // each page (front, back) as a picture, or null for an old A4 sheet
     const first = await doc.getPage(1), base = first.getViewport({ scale: 1 });
-    if (doc.numPages < 2 || base.width > 220) return ""; // an old A4 sheet
-    const scale = wantWidth / (base.width * 2.15), pics = [];
-    for (let i = 1; i <= Math.min(2, doc.numPages); i++) {
-      const page = i === 1 ? first : await doc.getPage(i), vp = page.getViewport({ scale });
+    if (doc.numPages < 2 || base.width > 220) return null;
+    const pics = [];
+    for (let i = 1; i <= 2; i++) {
+      const page = i === 1 ? first : await doc.getPage(i), vp = page.getViewport({ scale: perSide / base.width });
       const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
       await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; pics.push(c);
     }
-    const gap = Math.round(pics[0].width * 0.15), out = document.createElement("canvas");
-    out.width = pics[0].width * 2 + gap; out.height = pics[0].height;
+    return pics;
+  }
+  async function sidesPng(doc, wantWidth) {
+    const pics = await sideCanvases(doc, wantWidth / 2.15); if (!pics) return "";
+    const w = pics[0].width, gap = Math.round(w * 0.15), out = document.createElement("canvas");
+    out.width = w * 2 + gap; out.height = pics[0].height;
     const g = out.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, out.width, out.height);
-    pics.forEach((c, i) => { g.drawImage(c, i * (pics[0].width + gap), 0); c.width = c.height = 0; });
+    pics.forEach((c, i) => { g.drawImage(c, i * (w + gap), 0); c.width = c.height = 0; });
     return out.toDataURL("image/png");
+  }
+  // 3.99.607: the saved card-size file in the preview: the two sides as two real cards (54 x 86 mm), so Print and Download
+  // give the card size too. null: an old A4 file (shown as before).
+  async function savedSides(file) {
+    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
+    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
+    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+    try {
+      const pics = await sideCanvases(await task.promise, 1276); // 600 dpi
+      return pics ? pics.map((c) => { const u = c.toDataURL("image/png"); c.width = c.height = 0; return u; }) : null;
+    } finally { task.destroy(); }
   }
   // 3.99.391: the saved card PDF as a PNG of the two card sides (no white page, no crop marks, no TRX line)
   async function pagePng(file) {
@@ -928,5 +946,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
+  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, savedCardSides: savedSides, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
 })();
