@@ -7831,3 +7831,9 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .page .vp-sign > i.nl-off { margin: 0 !important; }
 .page img.sig-fix { margin: 0 auto .5mm !important; } /* 3.99.598: the name right under the line (no gap) */
 .page .sig-fix ~ .eo-stamp, .page .sig-fix ~ * .eo-stamp { margin-top: 0 !important; }
+/* 3.99.599: the ID card back: no line under the Director's signature; the stamp in the blue of the card's words; the signature fits just over the name */
+.idc-sign .eo-stamp b { border-top: 0 !important; padding-top: 0 !important; margin-top: 0 !important; }
+.idc-sign .eo-stamp, .idc-sign .eo-stamp.st-boss { --ink: #1d4fb0 !important; }
+.idc-sign .eo-stamp *, .idc-sign .eo-stamp.st-boss .st-date { color: #1d4fb0 !important; }
+.idc-sign .idc-sigpic { margin-bottom: .3mm; }
+.idc-back .idc-qrtxt b.idc-scan { margin-bottom: .6mm !important; } /* 3.99.599: a clear space under SCAN TO SIGN IN (it touched CARD NO on a phone) */

@@ -187,6 +187,25 @@
   // The print: front and back side by side, dotted lines to cut. 3.99.522: at the top of the A4 paper, no corner marks
   const sheet = (d) => `<div class="idc-sheet"><div class="idc-pair print">${front(d)}<div class="idc-fold"></div>${back(d)}</div></div>`;
 
+  // 3.99.599: the Director's signature on the card in BLACK ink (the red one or the uploaded one): the paper clear, every line black
+  const INKS = new Map();
+  async function blackInk(src) {
+    if (!src) return "";
+    if (INKS.has(src)) return INKS.get(src);
+    let out = src;
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const mn = Math.min(px[i], px[i + 1], px[i + 2]), a = px[i + 3] * Math.max(0, Math.min(1, (235 - mn) / 60));
+        px[i] = px[i + 1] = px[i + 2] = 17; px[i + 3] = a; // near-white paper: clear; the ink: black
+      }
+      x.putImageData(d, 0, 0); out = c.toDataURL("image/png");
+    } catch { /* keep the picture as it is */ }
+    INKS.set(src, out); return out;
+  }
   // Everything the card shows: the photo, the holder's signature, the signature of the Director who issued it, the blood type.
   async function cardData(em, card) {
     const [photo, prof, app, , dirEmp, esign] = await Promise.all([
@@ -203,7 +222,8 @@
     // 3.99.508: the ID card shows the signatures EXACTLY as uploaded (the holder's and the Director's), never the red one
     const sig = sigPath ? (await E.uploadedSignature(sigPath)) || (await E.signaturePic(sigPath, `${em.first_name || ""} ${em.last_name || ""}`)) : "";
     const dirRaw = card.issued_by || card.issued_by_name ? await E.directorSignatureRaw(card.issued_by, card.issued_by_name).catch(() => "") : "";
-    return { em, card, photo, holderSig: sig, dirSig: dirRaw || E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || "", blood: app.data?.blood_group || em.blood_group || "", appNo: card.application_no || app.data?.application_no || "",
+    const dirPic = await blackInk(dirRaw || E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || ""); // 3.99.599
+    return { em, card, photo, holderSig: sig, dirSig: dirPic, blood: app.data?.blood_group || em.blood_group || "", appNo: card.application_no || app.data?.application_no || "",
       esign: String(esign || "").toUpperCase(), dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
   }
 
@@ -270,7 +290,7 @@
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
   // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
   // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
-  const LAYOUT_AT = Date.parse("2026-12-09T03:00:00Z"); // before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-09T06:00:00Z"); // before 3.99.599: no line under the signature, the stamp blue like the card words, the signature black; before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   let sigAt = 0; // the time the newest Director signature was uploaded (in its file name: Signature_<time>.png)
   const sigTime = async () => { const list = await E.loadSignatures?.(true).catch(() => []) || []; sigAt = Math.max(0, ...list.map((d) => Number((/Signature_(\d{12,14})/.exec(d.signature_path || "") || [])[1]) || 0).filter((t) => t < Date.now() + 864e5)); return sigAt; };
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < Math.max(LAYOUT_AT, sigAt);
@@ -923,5 +943,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
+  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
 })();
