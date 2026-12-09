@@ -142,6 +142,10 @@
   // a time of a place (that day, minutes after midnight there) in this phone's / computer's time
   const showAt = (day, min, tz) => { const [y, m, d] = day.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d) + (min - (TZ_MIN[tz] ?? 480)) * 6e4).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
   const timeAt = (at) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  // 3.99.603: the LAST LOCATION of an employee: the newest point with a place on the map, and when (date and time)
+  const seenAt = (at) => `${new Date(at).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }).replace(",", "").toUpperCase()} · ${timeAt(at)}`;
+  const lastPoint = (ls) => (ls || []).find((l) => l.lat != null && l.lng != null) || null;
+  const shortName = (e) => up([e.first_name, (e.last_name || "").slice(0, 1) + (e.last_name ? "." : "")].filter(Boolean).join(" "));
   const officeOf = (pl) => (/DHAKA/i.test(`${pl?.name || ""} ${pl?.code || ""}`) ? "DHAKA" : "MANILA");
   let offP = null;
   const officeHours = () => offP || (offP = Promise.resolve(sb.from("office_hours").select("*")).then((r) => r.data || [], () => []).then((rows) => {
@@ -182,7 +186,7 @@
   };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
-  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "users", "Employee Location"], ["tracking/map", "pin", "Map Points"], ["privatefiles", "lock", "Private Files"]]
+  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "Map Points"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg) => {
@@ -196,7 +200,7 @@
   // EVERY EMPLOYEE: the map of all the places with each employee's last location, then a card per employee
   // ======================================================================
   async function people() {
-    E.shell("settings", "Employee Location", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
+    E.shell("settings", "Map Points", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
       <div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkQ" placeholder="Search employee, place, IP" aria-label="Search employees"></div><div id="tkList">${busy()}</div>`);
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#tkList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#tkMap").parentNode.hidden = true; return; }
@@ -207,7 +211,7 @@
     if (!here()) return;
     const byP = new Map(); locs.forEach((l) => { if (!byP.has(l.profile_id)) byP.set(l.profile_id, []); byP.get(l.profile_id).push(l); });
     const rows = emps.map((e, i) => { const pl = plc[i], pin = pinOfPlace(pl, P.pins), mine = byP.get(e.profile_id) || [];
-      return { e, pl, pin, pt: mine[0] || null, c: today(mine, pl, pin, P.H), photo: e.photo_path ? photos.get(e.photo_path) : "" }; })
+      return { e, pl, pin, pt: mine[0] || null, last: lastPoint(mine), c: today(mine, pl, pin, P.H), photo: e.photo_path ? photos.get(e.photo_path) : "" }; })
       .filter((r) => r.pl?.kind !== "company"); // 3.99.583: a company is a vendor, not our work place: not shown
     const tmOf = (r, at) => timeAt(at);
     const draw = () => {
@@ -217,7 +221,8 @@
           <span class="trk-ph">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : esc(initials(fullName(r.e)))}</span>
           <span class="trk-cb"><b>${esc(up(fullName(r.e)))}</b><small>${esc(r.e.employee_no || "")}${r.e.position ? ` · ${esc(up(r.e.position))}` : ""}</small>
             <span class="trk-pl">${ic(r.pl?.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(r.pl?.code || r.pl?.name)) || "NO WORK PLACE")}</span>
-            <span class="trk-row">${chip(r.c)}<em>${r.c.first ? `IN AREA ${esc(tmOf(r, r.c.first))}${r.c.last !== r.c.first ? ` – ${esc(tmOf(r, r.c.last))}` : ""}` : r.c.hrs ? `HOURS ${esc(r.c.hrs)}` : ""}</em></span></span>${ic("next")}</a>`).join("")}</div>`
+            <span class="trk-row">${chip(r.c)}<em>${r.c.first ? `IN AREA ${esc(tmOf(r, r.c.first))}${r.c.last !== r.c.first ? ` – ${esc(tmOf(r, r.c.last))}` : ""}` : r.c.hrs ? `HOURS ${esc(r.c.hrs)}` : ""}</em></span>
+            <span class="trk-seen">${ic("pin")} ${r.last ? `LAST LOCATION ${esc(seenAt(r.last.at))}` : "NO LOCATION YET"}</span></span>${ic("next")}</a>`).join("")}</div>`
         : `<div class="empty">No employee matches.</div>`;
       E.setRecords?.(`Employees: ${list.length}`);
     };
@@ -228,13 +233,18 @@
     const { L, map } = mm, pts = [], marks = [], marked = P.list.filter((p) => p.pin);
     marked.forEach((p) => { const ll = [p.pin.lat, p.pin.lng]; pts.push(ll);
       marks.push(L.marker(ll, { icon: pinIcon(L, p.kind, offName(p.name)), zIndexOffset: 500 }).addTo(map)); });
+    const ppl = rows.filter((r) => r.last);
+    ppl.forEach((r) => { const ll = [r.last.lat, r.last.lng]; pts.push(ll);
+      const m = L.marker(ll, { icon: meIcon(L, shortName(r.e), r.c.k === "ok" ? "ok" : r.c.k === "away" ? "away" : "") , zIndexOffset: 800 }).addTo(map);
+      m.bindPopup(`<div class="trk-pop"><b>${esc(up(fullName(r.e)))}</b><small>${esc(seenAt(r.last.at))}${r.last.accuracy_m ? ` · within ${esc(String(r.last.accuracy_m))} m` : ""}</small><span class="trk-pop-a">Finding the address…</span><a href="#tracking/${esc(r.e.id)}">Open</a></div>`);
+      m.on("popupopen", (ev) => geocode(ll[0], ll[1]).then((g) => { const a = ev.popup.getElement()?.querySelector(".trk-pop-a"); if (a) a.textContent = g.line || `${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}`; })); });
     fitAll(L, map, pts); spread(map, marks);
     // 3.99.579: every work place under the map (with its people): a tap shows it on the map; "All" fits them all again
     const many = (p) => rows.filter((r) => r.pin && r.pin.key === p.pin.key).length, atWork = (p) => rows.filter((r) => r.pin && r.pin.key === p.pin.key && r.c.k === "ok").length;
-    $("#tkPlaces").innerHTML = marked.length ? `<button type="button" class="trk-place on" data-all>${ic("pin")} All Work Places <b>${marked.length}</b></button>${marked.map((p, i) => `<button type="button" class="trk-place ${p.kind}" data-p="${i}">${ic(p.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(p.name)))} <b>${atWork(p)}/${many(p)}</b></button>`).join("")}`
-      : `<span class="muted">No work place is marked yet. <a href="#tracking/map">Mark them on Map Points</a></span>`;
+    $("#tkPlaces").innerHTML = marked.length || ppl.length ? `<button type="button" class="trk-place on" data-all>${ic("pin")} All <b>${marked.length + ppl.length}</b></button>${ppl.length ? `<button type="button" class="trk-place ppl" data-ppl>${ic("user")} Employees <b>${ppl.length}</b></button>` : ""}${marked.map((p, i) => `<button type="button" class="trk-place ${p.kind}" data-p="${i}">${ic(p.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(p.name)))} <b>${atWork(p)}/${many(p)}</b></button>`).join("")}`
+      : `<span class="muted">No work place is marked yet. <a href="#tracking/map">Mark them on Mark Places</a></span>`;
     $$("#tkPlaces button").forEach((b) => (b.onclick = () => { $$("#tkPlaces button").forEach((x) => x.classList.toggle("on", x === b));
-      if (b.dataset.all != null) fitAll(L, map, pts); else { const p = marked[+b.dataset.p]; map.setView([p.pin.lat, p.pin.lng], 17); } }));
+      if (b.dataset.all != null) fitAll(L, map, pts); else if (b.dataset.ppl != null) fitAll(L, map, ppl.map((r) => [r.last.lat, r.last.lng])); else { const p = marked[+b.dataset.p]; map.setView([p.pin.lat, p.pin.lng], 17); } }));
     $("#tkMe").onclick = () => myLocation(L, map, $("#tkMeTxt"));
   }
   function myLocation(L, map, txt) {
@@ -252,7 +262,7 @@
   // ONE EMPLOYEE: work place, map, last location, location log (3.99.545: no attendance)
   // ======================================================================
   async function person(id) {
-    E.shell("settings", "Employee Location", `${nav("")}<div id="tpBody">${busy()}</div>`);
+    E.shell("settings", "Map Points", `${nav("")}<div id="tpBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: e } = await sb.from("employees").select("*").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null }));
     if (!here()) return;
@@ -283,14 +293,22 @@
           <div class="trk-kv"><span><small>WORKING HOURS</small><b>${esc(c.hrs || "—")}</b></span><span><small>IN THE AREA</small><b>${c.first ? `${esc(tm(c.first))}${c.last !== c.first ? ` – ${esc(tm(c.last))}` : ""}` : "—"}</b></span></div>
           <p class="muted trk-how">Only working hours count (30 minutes before opening to 30 minutes after closing). If the phone is found near the work place, it is AT WORK.</p></section>
       </div>
-      <section class="box trk-box"><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
+      <section class="box trk-box"><div class="trk-lastloc" id="tpLast"><small>LAST LOCATION</small><b>No location from the phone yet.</b></div><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
       <section class="box"><h3>${ic("clock")} Working Hours Check</h3>${dayRows.length ? `<ol class="trk-log">${dayRows.join("")}</ol>` : `<div class="muted">No location in working hours yet.</div>`}</section>`;
     if (pin) geocode(pin.lat, pin.lng).then((g) => { const b = $("#tpWpParts"); if (!b) return; b.innerHTML = addrBoxes(g.parts); if (!pin.address && g.line) $("#tpWpAddr").textContent = g.line; });
     // the map: the work place only
     const mm = await makeMap($("#tpMap"), { lock: false, center: pin ? [pin.lat, pin.lng] : undefined, zoom: 17 }).catch(() => null);
     if (!mm) { $("#tpMap").innerHTML = `<div class="empty">The map could not load.</div>`; return; }
     const { L, map } = mm;
-    if (pin) { L.marker([pin.lat, pin.lng], { icon: pinIcon(L, pl.kind, offName(pl.code || pl.name)) }).addTo(map); fitAll(L, map, [[pin.lat, pin.lng]]); }
+    const lp = lastPoint(locs), fit = [];
+    if (pin) { L.marker([pin.lat, pin.lng], { icon: pinIcon(L, pl.kind, offName(pl.code || pl.name)) }).addTo(map); fit.push([pin.lat, pin.lng]); }
+    if (lp) { // 3.99.603: where the employee was last
+      fit.push([lp.lat, lp.lng]);
+      L.marker([lp.lat, lp.lng], { icon: meIcon(L, shortName(e), c.k === "ok" ? "ok" : c.k === "away" ? "away" : ""), zIndexOffset: 800 }).addTo(map);
+      const box = $("#tpLast"); if (box) { box.innerHTML = `<small>LAST LOCATION · ${esc(seenAt(lp.at))}${lp.accuracy_m ? ` · within ${esc(String(lp.accuracy_m))} m` : ""}</small><b>Finding the address…</b>`;
+        geocode(lp.lat, lp.lng).then((g) => { const b = $("#tpLast b"); if (b) b.textContent = g.line || `${lp.lat.toFixed(5)}, ${lp.lng.toFixed(5)}`; }); }
+    }
+    if (fit.length) fitAll(L, map, fit);
     $("#tpMe").onclick = () => myLocation(L, map, $("#tpMeTxt"));
   }
 
@@ -298,7 +316,7 @@
   // MAP POINTS: mark every shop, company and office on the map
   // ======================================================================
   async function mapPoints() {
-    E.shell("settings", "Map Points", `${nav("tracking/map")}<section class="box trk-box"><div class="trk-map" id="mpMap"></div></section><div id="mpList">${busy()}</div>`);
+    E.shell("settings", "Mark Places", `${nav("tracking/map")}<section class="box trk-box"><div class="trk-map" id="mpMap"></div></section><div id="mpList">${busy()}</div>`);
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#mpList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#mpMap").parentNode.hidden = true; return; }
     if (!here()) return;
