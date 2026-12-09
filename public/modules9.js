@@ -830,9 +830,43 @@
     renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
     const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
     try {
-      const pics = await sideCanvases(await task.promise, 1276); // 600 dpi
+      const doc = await task.promise, pics = (await sideCanvases(doc, 1276)) || (await a4Sides(doc)); // 600 dpi
       return pics ? pics.map((c) => { const u = c.toDataURL("image/png"); c.width = c.height = 0; return u; }) : null;
     } finally { task.destroy(); }
+  }
+  // 3.99.609: an OLD saved file (an A4 sheet with the two sides side by side): the front and the back cut out of the sheet
+  // exactly as they are (the locked file is not changed), each a card of its own. null if the two sides are not found.
+  async function a4Sides(doc) {
+    const page = await doc.getPage(1), base = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 3000 / base.width });
+    const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    try {
+      const W = c.width, H = c.height, px = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+      const ink = (i) => px[i] < 248 || px[i + 1] < 248 || px[i + 2] < 248;
+      const rows = new Array(H).fill(0);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 3) if (ink((y * W + x) * 4)) rows[y] += 3;
+      const rMin = W * 0.18, y0 = rows.findIndex((n) => n > rMin), y1 = H - 1 - [...rows].reverse().findIndex((n) => n > rMin);
+      if (y0 < 0 || y1 - y0 < H * 0.2) return null;
+      const cols = new Array(W).fill(0), cMin = (y1 - y0) * 0.5;
+      for (let y = y0; y <= y1; y += 2) for (let x = 0; x < W; x++) if (ink((y * W + x) * 4)) cols[x] += 2;
+      const x0 = cols.findIndex((n) => n > cMin), x1 = W - 1 - [...cols].reverse().findIndex((n) => n > cMin);
+      if (x0 < 0 || x1 <= x0) return null;
+      // the white strip between the two sides (the widest one near the middle); none: the two sides touch (cut in the middle)
+      let best = [0, 0], run = -1, mid0 = x0 + (x1 - x0) * 0.3, mid1 = x0 + (x1 - x0) * 0.7;
+      for (let x = Math.round(mid0); x <= mid1 + 1; x++) {
+        const white = x <= mid1 && cols[x] < (y1 - y0) * 0.1;
+        if (white && run < 0) run = x;
+        if (!white && run >= 0) { if (x - run > best[1] - best[0]) best = [run, x]; run = -1; }
+      }
+      const halves = best[1] - best[0] > 3 ? [[x0, best[0] - 1], [best[1], x1]] : [[x0, Math.round((x0 + x1) / 2) - 1], [Math.round((x0 + x1) / 2), x1]];
+      const fw = Math.min(...halves.map(([a, z]) => z - a + 1)), fh = y1 - y0 + 1;
+      if (fh / fw < 1.4 || fh / fw > 1.8) return null; // not a card shape
+      return halves.map(([a]) => {
+        const o = document.createElement("canvas"); o.width = fw; o.height = Math.round(fw * 86 / 54);
+        o.getContext("2d").drawImage(c, a, y0, fw, fh, 0, 0, o.width, o.height); // 54 x 85.6 mm drawn on 54 x 86 mm
+        return o;
+      });
+    } finally { c.width = c.height = 0; }
   }
   // 3.99.391: the saved card PDF as a PNG of the two card sides (no white page, no crop marks, no TRX line)
   async function pagePng(file) {
