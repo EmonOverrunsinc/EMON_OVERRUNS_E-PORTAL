@@ -612,7 +612,7 @@
   // 3.99.549: the boxes found for each line that has no box count (the same batch no and code): on the page and the papers
   function foundPerLine(lines, boxes) {
     if (!(lines || []).some((l) => !num(l.boxes)) || !boxes.length) return lines || [];
-    const used = new Set(), up = (v) => String(v || "").trim().toUpperCase();
+    const used = new Set(), up = (v) => String(v || "").toUpperCase().replace(/^\s*CODE\s*/, "").replace(/[^A-Z0-9]/g, ""); // 3.99.610: L-15. = L-15, CODE 6 = 6
     return lines.map((l) => {
       if (num(l.boxes)) return l;
       const n = boxes.filter((b, i) => !used.has(i) && b.serial_no && (!up(l.lot) || up(b.batch_no) === up(l.lot)) && (!up(l.code) || up(b.code) === up(l.code)) && used.add(i)).length;
