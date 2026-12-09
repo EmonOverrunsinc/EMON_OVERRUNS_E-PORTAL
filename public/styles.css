@@ -2131,8 +2131,8 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .page .cx-amt .cx-how { display: block; margin-top: 2mm; font-size: 9.5px; color: #333; font-style: italic; }
 #cmSettle { margin-top: 10px; }
 #cmSetNote { display: block; color: var(--ink-soft); margin-top: 2px; }
-/* ===================== 3.21 Employee ID Card (CR80 54 × 85.6 mm, front and back) ===================== */
-.idc-face { position: relative; width: 54mm; height: 85.6mm; overflow: hidden; border-radius: 3.2mm; background: #fff; color: #1d4fb0; flex: none;
+/* ===================== 3.21 Employee ID Card (54 × 86 mm, front and back; 3.99.605) ===================== */
+.idc-face { position: relative; width: 54mm; height: 86mm; overflow: hidden; border-radius: 3.2mm; background: #fff; color: #1d4fb0; flex: none;
   font-family: Arial, "Helvetica Neue", "Liberation Sans", sans-serif; line-height: 1.15; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .idc-face * { box-sizing: border-box; }
 .idc-bg, .idc-bandbg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }

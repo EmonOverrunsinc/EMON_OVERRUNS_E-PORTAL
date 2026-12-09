@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.604"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.605"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.604"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.605"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3177,6 +3177,26 @@
             if (ls === "normal" || ls === "0px") el.style.letterSpacing = "0.01px";
           }
         } });
+      // 3.99.605: THE ID CARD PDF IS CARD SIZE: 2 pages of 54 x 86 mm (page 1 the front, page 2 the back), no A4 sheet
+      const faces = card ? [...card.querySelectorAll(":scope > .idc-face")] : [];
+      if (faces.length) {
+        const pb = pg.getBoundingClientRect(), px = canvas.width / pb.width, ar = embedArimo(pdf || (pdf = new lib.jsPDF({ orientation: "portrait", unit: "mm", format: [54, 86], compress: true, encryption: pdfLock() })), await arimoFiles());
+        for (let f = 0; f < faces.length; f++) {
+          const fb = faces[f].getBoundingClientRect(), part = document.createElement("canvas");
+          part.width = Math.round(fb.width * px); part.height = Math.round(fb.height * px);
+          part.getContext("2d").drawImage(canvas, Math.round((fb.left - pb.left) * px), Math.round((fb.top - pb.top) * px), part.width, part.height, 0, 0, part.width, part.height);
+          if (pdf.__eoUsed) pdf.addPage([54, 86], "portrait");
+          pdf.__eoUsed = true;
+          const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
+          pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", 0, 0, 54, 86, undefined, "FAST");
+          const mm = 54 / fb.width, inFace = (r) => { const x = r.q.left + r.q.width / 2, y = r.q.top + r.q.height / 2; return x >= fb.left && x <= fb.right && y >= fb.top && y <= fb.bottom; };
+          drawCardText(pdf, faces[f], words.filter(inFace), mm, 0, 0, 86, ar);
+          drawCardMicrotext(pdf, faces[f], mm, 0, 0, 86, ar);
+          part.width = part.height = 0;
+        }
+        canvas.width = canvas.height = 0;
+        continue;
+      }
       const cw = canvas.width, perSheet = Math.round((cw * h) / w);
       // where each sheet ends: a white line a little above the sheet's end (not through a row of writing)
       const g = canvas.getContext("2d"), cuts = [0];
@@ -3201,7 +3221,7 @@
         const k = Math.min(w / cw, h / ph);
         // 3.99.169: every sheet is A4 (an A5 receipt sits on the top half of an A4 portrait sheet)
         const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : [210, 297]; // 3.99.423: Letter stays Letter
-        if (!pdf) pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() });
+        if (!pdf) { pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() }); pdf.__eoUsed = true; }
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
         pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
