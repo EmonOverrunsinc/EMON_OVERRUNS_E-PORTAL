@@ -186,7 +186,7 @@
   };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
-  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "Map Points"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
+  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "GPS"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg) => {
@@ -200,7 +200,7 @@
   // EVERY EMPLOYEE: the map of all the places with each employee's last location, then a card per employee
   // ======================================================================
   async function people() {
-    E.shell("settings", "Map Points", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
+    E.shell("settings", "GPS", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
       <div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkQ" placeholder="Search employee, place, IP" aria-label="Search employees"></div><div id="tkList">${busy()}</div>`);
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#tkList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#tkMap").parentNode.hidden = true; return; }
@@ -262,7 +262,7 @@
   // ONE EMPLOYEE: work place, map, last location, location log (3.99.545: no attendance)
   // ======================================================================
   async function person(id) {
-    E.shell("settings", "Map Points", `${nav("")}<div id="tpBody">${busy()}</div>`);
+    E.shell("settings", "GPS", `${nav("")}<div id="tpBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: e } = await sb.from("employees").select("*").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null }));
     if (!here()) return;
@@ -289,7 +289,7 @@
             ${pin ? "" : `<div class="trk-warn">${ic("pin")} This place is not marked on the map yet. <a href="#tracking/map">Mark it</a></div>`}`
             : `<div class="muted">No work place set. Set it on the employee's page.</div>`}</section>
         <section class="box trk-last"><h3>${ic("clock")} Today</h3>
-          <div class="trk-today ${esc(c.k)}">${chip(c)}<p>${{ ok: "Found in the work place area during working hours.", away: "Seen during working hours, but not near the work place.", none: "Working hours now. No location from the phone yet.", offduty: "Outside working hours. Nothing to check.", nopin: "Mark the work place on Map Points first.", }[c.k] || ""}</p></div>
+          <div class="trk-today ${esc(c.k)}">${chip(c)}<p>${{ ok: "Found in the work place area during working hours.", away: "Seen during working hours, but not near the work place.", none: "Working hours now. No location from the phone yet.", offduty: "Outside working hours. Nothing to check.", nopin: "Mark the work place on Mark Places first.", }[c.k] || ""}</p></div>
           <div class="trk-kv"><span><small>WORKING HOURS</small><b>${esc(c.hrs || "—")}</b></span><span><small>IN THE AREA</small><b>${c.first ? `${esc(tm(c.first))}${c.last !== c.first ? ` – ${esc(tm(c.last))}` : ""}` : "—"}</b></span></div>
           <p class="muted trk-how">Only working hours count (30 minutes before opening to 30 minutes after closing). If the phone is found near the work place, it is AT WORK.</p></section>
       </div>
