@@ -239,10 +239,9 @@
     const bucket = sb.storage.from("eoid-originals"), path = card.card_no + ".pdf";
     const { data: files, error: listError } = await bucket.list("", { search: path });
     if (listError) throw listError;
-    // 3.99.515: until the card is marked ARRIVED OFFICE the saved card follows the employee's data (made again when it is
-    // printed); from ARRIVED OFFICE on it is FINAL: never changed again (new data: a reissue, a new card)
-    const saved = files.some(file => file.name === path), live = ["generated", "waiting_print"].includes(card.stage || "");
-    if (saved && !(relayout && E.isAdmin()) && (!fresh || !live || !E.isAdmin())) return;
+    // 3.99.606: the card file is saved ONCE and is FINAL from then on (new data: a reissue, a new card)
+    const saved = files.some(file => file.name === path);
+    if (saved) return; // 3.99.606: a saved card file is FINAL (locked): never made again
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
@@ -291,38 +290,9 @@
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
   // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
   // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
-  const LAYOUT_AT = Date.parse("2026-12-09T10:00:00Z"); // before 3.99.605: the card file was an A4 sheet (now 2 pages of 54 x 86 mm); before 3.99.602: no wave ribbon with COPY COPY on the back; before 3.99.601: the hidden COPY back to the 3.99.599 one (minimal, shows on a Xerox); before 3.99.599: no line under the signature, the stamp blue like the card words, the signature black; before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
-  let sigAt = 0; // the time the newest Director signature was uploaded (in its file name: Signature_<time>.png)
-  const sigTime = async () => { const list = await E.loadSignatures?.(true).catch(() => []) || []; sigAt = Math.max(0, ...list.map((d) => Number((/Signature_(\d{12,14})/.exec(d.signature_path || "") || [])[1]) || 0).filter((t) => t < Date.now() + 864e5)); return sigAt; };
-  const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < Math.max(LAYOUT_AT, sigAt);
-  async function cardFileInfo(cardNo) {
-    const { data } = await sb.storage.from("eoid-originals").list("", { search: cardNo + ".pdf" }).then((r) => r, () => ({ data: [] }));
-    return (data || []).find((f) => f.name === cardNo + ".pdf") || null;
-  }
-  let relayoutRun = null;
-  function relayoutCards() {
-    if (!isAdmin() || relayoutRun) return relayoutRun;
-    relayoutRun = (async () => {
-      await sigTime();
-      const { data: files, error } = await sb.storage.from("eoid-originals").list("", { limit: 1000 });
-      if (error) return;
-      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && oldLayout(f)).map((f) => f.name.replace(/\.pdf$/i, ""));
-      if (!old.length) return;
-      const { data: cards } = await sb.from("employee_cards").select("employee_id, card_no").in("card_no", old).eq("status", "active");
-      if (!(cards || []).length) return;
-      toast(`Updating ${cards.length} ID card${cards.length === 1 ? "" : "s"} (latest employee data and signature)…`);
-      let ok = 0;
-      for (const c of cards) {
-        if (!isAdmin()) return;
-        await storeIssuedCard(c.employee_id, true, true).then(() => ok++, (e) => console.warn("card layout:", c.card_no, e?.message || e));
-      }
-      toast(ok === cards.length ? `${ok} ID card${ok === 1 ? "" : "s"} updated.` : `${ok} of ${cards.length} ID cards updated. The others are tried again next time.`, ok !== cards.length);
-    })().finally(() => { relayoutRun = null; });
-    return relayoutRun;
-  }
+  // 3.99.606: SAVED ID CARDS ARE LOCKED (FINAL): no automatic remake when the portal opens or when a card is opened
   async function retryCardPdfs() {
     if (!isAdmin()) return;
-    setTimeout(() => relayoutCards(), 4000); // 3.99.550: after the dashboard is drawn
     const prefix = queuePrefix();
     let keys;
     try { keys = Object.keys(localStorage).filter(key => key.startsWith(prefix)); } catch { return; }
@@ -634,10 +604,6 @@
         E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
-        if (await sigTime().then(() => cardFileInfo(card.card_no)).then(oldLayout)) { // 3.99.550: the new layout, the same card data
-          toast("Updating the card to the new layout…");
-          await storeIssuedCard(em.id, true, true).catch((e) => console.warn("card layout:", e?.message || e));
-        }
         const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
         if (!file) return toast("The saved ID card file is not found. Apply for a reissue.", true);
         const pic = await pagePng(file).catch(() => "");
