@@ -41,23 +41,20 @@
   }
   // The background tint is made of fine dots; inside the word COPY the dots are bigger and fewer, with the same tone.
   // A copier keeps the big dots and drops the fine ones, so COPY may appear on a photocopy.
-  // 3.99.600: stronger, so COPY comes out on a Xerox: tiny fine dots (0.09 mm) and big word dots (0.2 mm) with the same
-  // tone (about 12% cover each), in a deeper blue ink (a pale tint is dropped whole by a copier, words and all)
-  const VOID_INK = "#7d93c4";
-  function copyTint(k, color) { void color;
+  function copyTint(k, color) {
     const words = [];
     for (let y = 12; y < H; y += 17) for (let x = -6 + ((y / 17) % 2) * 13; x < W; x += 26) words.push(`<text x="${x}" y="${y}">COPY</text>`);
     const txt = `<g font-family="Arial, sans-serif" font-weight="900" font-size="9" transform="rotate(-28 27 43)">${words.join("")}</g>`;
     return `<defs>
-        <pattern id="pf${k}" width="0.22" height="0.22" patternUnits="userSpaceOnUse"><circle cx="0.11" cy="0.11" r="0.044" fill="${VOID_INK}"/></pattern>
-        <pattern id="pc${k}" width="0.5" height="0.5" patternUnits="userSpaceOnUse"><circle cx="0.25" cy="0.25" r="0.1" fill="${VOID_INK}"/></pattern>
+        <pattern id="pf${k}" width="0.32" height="0.32" patternUnits="userSpaceOnUse"><circle cx="0.16" cy="0.16" r="0.085" fill="${color}"/></pattern>
+        <pattern id="pc${k}" width="0.64" height="0.64" patternUnits="userSpaceOnUse"><circle cx="0.32" cy="0.32" r="0.17" fill="${color}"/></pattern>
         <mask id="mw${k}"><rect width="${W}" height="${H}" fill="#000"/><g fill="#fff">${txt}</g></mask>
         <mask id="mb${k}"><rect width="${W}" height="${H}" fill="#fff"/><g fill="#000">${txt}</g></mask>
         <linearGradient id="rb${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3f1ff"/><stop offset=".45" stop-color="#fdf3ff"/><stop offset=".75" stop-color="#fffbe8"/><stop offset="1" stop-color="#e8fff4"/></linearGradient>
       </defs>
       <rect width="${W}" height="${H}" fill="url(#rb${k})"/>
-      <rect width="${W}" height="${H}" fill="url(#pf${k})" mask="url(#mb${k})"/>
-      <rect width="${W}" height="${H}" fill="url(#pc${k})" mask="url(#mw${k})"/>`;
+      <rect width="${W}" height="${H}" fill="url(#pf${k})" mask="url(#mb${k})" opacity=".55"/>
+      <rect width="${W}" height="${H}" fill="url(#pc${k})" mask="url(#mw${k})" opacity=".55"/>`;
   }
   const MICRO = "EMON OVERRUNS · "; // 3.23: tiny company name in the blue foot (anti-copy microtext)
   const micro = (n) => esc(MICRO.repeat(n));
@@ -293,7 +290,7 @@
   // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
   // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
   // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
-  const LAYOUT_AT = Date.parse("2026-12-09T08:00:00Z"); // before 3.99.600: the hidden COPY made stronger (shows on a Xerox); before 3.99.599: no line under the signature, the stamp blue like the card words, the signature black; before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
+  const LAYOUT_AT = Date.parse("2026-12-09T09:00:00Z"); // before 3.99.601: the hidden COPY back to the 3.99.599 one (minimal, shows on a Xerox); before 3.99.599: no line under the signature, the stamp blue like the card words, the signature black; before 3.99.593: the Director's new signature; before 3.99.587: the line under the Director signature as wide as the name; before 3.99.585: the back sticker a little bigger (fills the row); before 3.99.584: the card font inside the PDF (even letter gaps on every phone), the Director stamp in black; before 3.99.577: // 3.99.573: the front PDF417 holds only the EOID no (EOID-2026-0010); 3.99.572: the photo frame words and the smallest sticker lines in plain letters (clear after print); 3.99.568: the sticker a little up, a space above the foot band; 3.99.566: the sticker's date of issue in its gold strip; 3.99.565: the address big on 2 lines in the foot, the sticker strip words bigger; 3.99.563: the sticker at its old small size, the address in the foot; 3.99.562: the sticker back to the 3.99.560 size, the note on 2 lines, the words as real text; 3.99.561: the sticker with no space round it; 3.99.560: the sticker fills its whole area, no COPY; 3.99.559: the gold words as wide as the company name; 3.99.558: the old security sticker filling its area (square corners, passport net), the gold ring and even gold line, the COPY wave (3.99.552: the panel; 3.99.551: the signature clear of the dates); cards made before it: again
   let sigAt = 0; // the time the newest Director signature was uploaded (in its file name: Signature_<time>.png)
   const sigTime = async () => { const list = await E.loadSignatures?.(true).catch(() => []) || []; sigAt = Math.max(0, ...list.map((d) => Number((/Signature_(\d{12,14})/.exec(d.signature_path || "") || [])[1]) || 0).filter((t) => t < Date.now() + 864e5)); return sigAt; };
   const oldLayout = (f) => !!f && Date.parse(f.updated_at || f.created_at || "") < Math.max(LAYOUT_AT, sigAt);
