@@ -7860,3 +7860,10 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 }
 /* 3.99.614: no thick black line under the job application form's header (the blue title line stays) */
 .ja-head { border-bottom: 0; }
+/* 3.99.615: chart numbers never on top of each other: on a phone, with 8 to 16 bars, each number stands upright over its
+   bar; every number has a white ground over the AVG line */
+@media (max-width: 700px) {
+  .cdl-plot.mid .cdl-c span strong { writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); font-size: 10px; letter-spacing: .02em; }
+}
+.cdl-c span strong { background: #fff; padding: 1px; border-radius: 3px; line-height: 1; }
+.cdl-plot { --pt: 40px; }
