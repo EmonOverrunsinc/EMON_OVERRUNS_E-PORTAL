@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.612"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.613"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.612"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.613"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3150,6 +3150,15 @@
   // 3.99.522: every PDF made by the portal is LOCKED: it opens and prints, but cannot be changed, copied or filled in
   // (a random owner password that nobody knows), and it carries the company, the title and the TRX ID in its properties
   const pdfLock = () => ({ userPassword: "", ownerPassword: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""), userPermissions: ["print"] });
+  // 3.99.612: a page picture with NO transparency (white under it): jsPDF puts it in the PDF as it is, instead of
+  // unpacking and packing every pixel again in JavaScript (that froze the screen for seconds on a phone)
+  function opaqueCut(src, x, y, w, h) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d", { alpha: false }); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    g.drawImage(src, x, y, w, h, 0, 0, w, h);
+    return c;
+  }
+  const pngBytes = (c) => new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Page image unavailable"))), "image/png")).then(async (b) => new Uint8Array(await b.arrayBuffer()));
   async function renderPdf(desk, meta = {}) {
     const [h2c, lib] = await Promise.all([need("h2c"), need("jspdf")]);
     await Promise.all([document.fonts?.ready, ...$$("img", desk).map((im) => im.decode().catch(() => {}))]);
@@ -3183,13 +3192,10 @@
         if (!pdf) pdf = new lib.jsPDF({ orientation: "portrait", unit: "mm", format: [54, 86], compress: true, encryption: pdfLock() });
         const pb = pg.getBoundingClientRect(), px = canvas.width / pb.width, ar = words.length ? embedArimo(pdf, await arimoFiles()) : false; // a saved card (pictures only): no font
         for (let f = 0; f < faces.length; f++) {
-          const fb = faces[f].getBoundingClientRect(), part = document.createElement("canvas");
-          part.width = Math.round(fb.width * px); part.height = Math.round(fb.height * px);
-          part.getContext("2d").drawImage(canvas, Math.round((fb.left - pb.left) * px), Math.round((fb.top - pb.top) * px), part.width, part.height, 0, 0, part.width, part.height);
+          const fb = faces[f].getBoundingClientRect(), part = opaqueCut(canvas, Math.round((fb.left - pb.left) * px), Math.round((fb.top - pb.top) * px), Math.round(fb.width * px), Math.round(fb.height * px));
           if (pdf.__eoUsed) pdf.addPage([54, 86], "portrait");
           pdf.__eoUsed = true;
-          const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
-          pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", 0, 0, 54, 86, undefined, "FAST");
+          pdf.addImage(await pngBytes(part), "PNG", 0, 0, 54, 86, undefined, "FAST");
           const mm = 54 / fb.width, inFace = (r) => { const x = r.q.left + r.q.width / 2, y = r.q.top + r.q.height / 2; return x >= fb.left && x <= fb.right && y >= fb.top && y <= fb.bottom; };
           drawCardText(pdf, faces[f], words.filter(inFace), mm, 0, 0, 86, ar);
           drawCardMicrotext(pdf, faces[f], mm, 0, 0, 86, ar);
@@ -3214,18 +3220,13 @@
       cuts.push(canvas.height);
       for (let i = 0; i + 1 < cuts.length; i++) {
         const ph = cuts[i + 1] - cuts[i];
-        const part = cuts.length === 2 ? canvas : document.createElement("canvas");
-        if (part !== canvas) {
-          part.width = cw; part.height = ph;
-          part.getContext("2d").drawImage(canvas, 0, cuts[i], cw, ph, 0, 0, cw, ph);
-        }
+        const part = opaqueCut(canvas, 0, cuts[i], cw, ph);
         const k = Math.min(w / cw, h / ph);
         // 3.99.169: every sheet is A4 (an A5 receipt sits on the top half of an A4 portrait sheet)
         const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : [210, 297]; // 3.99.423: Letter stays Letter
         if (!pdf) { pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() }); pdf.__eoUsed = true; }
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
-        const png = await new Promise((resolve, reject) => part.toBlob(blob => blob ? resolve(blob) : reject(new Error("Page image unavailable")), "image/png"));
-        pdf.addImage(new Uint8Array(await png.arrayBuffer()), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
+        pdf.addImage(await pngBytes(part), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
         const ar = (card || pg.querySelector(":scope > .pg-edge[data-words]")) && embedArimo(pdf, await arimoFiles()); // 3.99.584: one font inside the PDF
         if (card) drawCardText(pdf, pg, words, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);
         if (card) drawCardMicrotext(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);

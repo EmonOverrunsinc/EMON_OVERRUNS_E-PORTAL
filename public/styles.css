@@ -7851,3 +7851,10 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.607: a saved card-size file in the preview: each side a picture filling its card */
 .idc-face.idc-flat { background: #fff; }
 .idc-face.idc-flat > img { display: block; width: 100%; height: 100%; }
+/* 3.99.612: all Settings tiles the same blue words (Change Password was black); every file picker a soft blue button */
+.set-tool b { color: #1d4fb0; }
+@media screen {
+  input[type=file] { max-width: 100%; font-size: 13px; color: #536079; }
+  input[type=file]::file-selector-button { padding: 8px 12px; margin-right: 10px; border: 1px solid #d4def0; border-radius: 10px; background: #edf2fb; color: #1d4fb0; font: inherit; font-weight: 600; cursor: pointer; }
+  input[type=file]::file-selector-button:hover { background: #e1eafa; border-color: #1d4fb0; }
+}
