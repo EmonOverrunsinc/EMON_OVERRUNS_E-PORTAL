@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.615"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.616"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.615"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.616"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1049,7 +1049,7 @@
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Passkey</button><small class="pk-say">Face ID, fingerprint or phone PIN · no password</small>` : ""}
+      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint reader, Face ID or phone PIN · no password</small>` : ""}
       <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
       <div class="lg-or"><span>or with your login and password</span></div>
       <label class="fl" for="lgId">Login</label>
