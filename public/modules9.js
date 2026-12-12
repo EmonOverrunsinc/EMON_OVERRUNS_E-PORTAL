@@ -943,6 +943,7 @@
         <p>${esc(what)}.<br>${me ? "Enter your <b>login password</b>." : "Scan the Director's ID card and type the Director's <b>login password</b>."}</p>
         ${me ? "" : `<div class="btnrow"><button type="button" class="btn" id="daScan">${ic("camera")} Scan ID Card</button><span id="daCard" class="muted">No card scanned</span></div>`}
         <input id="daPin" class="vp-in vp-pw" type="password" autocomplete="${me ? "current-password" : "off"}" placeholder="Login password" aria-label="Login password">
+        ${me ? E.fpButton?.("daFp") || "" : ""}
         <div id="daMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="daOk">${ic("check")} Authorize</button>`, { onClose: () => { if (!done) resolve(null); }, cls: "vp-modal" });
       const end = (v) => { done = true; m.close(); resolve(v); };
@@ -957,15 +958,23 @@
         out.innerHTML = cd?.found ? `<b>${esc(String(cd.name || "").toUpperCase())}</b> · ${esc(cd.card_no || code.split("|")[1])}${cd.state && cd.state !== "VALID" ? ` · <b class="bad">${esc(cd.state)}</b>` : ""}` : `Card ${esc(code.split("|")[1])}`;
         $("#daPin", m.el).focus();
       }, { title: "Scan ID Card", hint: "Hold the back of the ID card (the QR code) in front of the camera.", photo: false });
-      const go = async () => {
-        const pin = $("#daPin", m.el).value;
+      // 3.99.617: the Director's FINGERPRINT instead of the password (the server takes it for 2 minutes)
+      if ($("#daFp", m.el)) $("#daFp", m.el).onclick = async () => {
+        const b = $("#daFp", m.el); b.disabled = true; say("Touch the fingerprint reader…");
+        const f = await E.fingerprintCheck();
+        b.disabled = false;
+        if (!f.ok) return say(f.why);
+        go(true);
+      };
+      const go = async (fp = false) => {
+        const pin = fp === true ? "" : $("#daPin", m.el).value;
         if (!me && !code) return say("Scan the ID card first.");
-        if (!pin) return say("Type the login password.");
+        if (!pin && fp !== true) return say("Type the login password.");
         $("#daOk", m.el).disabled = true; say("Checking…");
         const { data, error } = await sb.rpc("director_authorize", { p_code: me ? "" : code, p_pin: pin });
         $("#daOk", m.el).disabled = false;
         if (error) { say(""); return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 208 first" : "Could not check the authorization"); }
-        if (!data?.ok) { say(data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
+        if (!data?.ok) { say(fp === true && /Wrong password/.test(data?.why || "") ? "Run the database update 226 first, or type your password." : data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
         if (me) E.vaultOpened?.(); // the same PIN: Settings stays open for 10 minutes too
         // 3.99.512: AUTHORIZED with the person's name, then the window closes
         $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span><em class="mono" id="daEoid">${esc(data.card_no || "")}</em></div>`;
@@ -975,7 +984,7 @@
         resolve({ code: me ? "" : code, pin }); // 3.99.515: the next step opens at once (no waiting)
         setTimeout(() => m.close(), 1500);
       };
-      $("#daOk", m.el).onclick = go;
+      $("#daOk", m.el).onclick = () => go();
       m.el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     });
   }

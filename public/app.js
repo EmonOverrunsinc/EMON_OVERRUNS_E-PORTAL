@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.616"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.617"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.616"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.617"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1027,6 +1027,23 @@
     })().finally(() => { if (pkRun === run) pkRun = null; });
     return run.done;
   }
+  // 3.99.617: FINGERPRINT FOR AUTHORIZATION: the Director touches the reader (a passkey check of the same login); the
+  // server then takes an empty password for 2 minutes (SQL 226). Another login's passkey signs that login out at once.
+  async function fingerprintCheck() {
+    if (!PK_OK()) return { why: "This device has no fingerprint sign-in." };
+    if (pkRun) return { why: "A fingerprint window is already open." };
+    const me = S.session?.user?.id;
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 60000);
+    let res;
+    try { res = await sb.auth.signInWithPasskey({ options: { signal: ac.signal } }); } catch (e) { res = { error: e }; }
+    clearTimeout(timer);
+    const { data, error } = res || {};
+    if (error || !data?.session) { if (error) console.warn("fingerprint:", error.name || error.code, error.message); return { why: (error && pkWhy(error)) || "No fingerprint used. Touch the reader, or type your password." }; }
+    if (data.user?.id !== me) { await sb.auth.signOut().catch(() => {}); location.reload(); return { why: "That fingerprint belongs to another login." }; }
+    pkMem.set("eoPasskey", "1");
+    return { ok: true };
+  }
+  const fpButton = (id) => (PK_OK() ? `<button type="button" class="btn fp-btn" id="${id}">${ic("key")} Use Fingerprint</button>` : "");
   // after a password sign-in: save a passkey on this device? (asked again after 30 days when "Not now")
   async function askPasskey() {
     if (!PK_OK() || pkMem.get("eoPasskey") === "1" || Date.now() - Number(pkMem.get("eoPasskeyNo") || 0) < 30 * 864e5) return;
@@ -4226,10 +4243,22 @@
       const m = modal("Enter Your Password", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
           <p>Enter your <b>login password</b> to open it.</p>
           <input type="password" autocomplete="current-password" id="vpA" class="vp-in vp-pw" placeholder="Login password" aria-label="Login password">
+          ${fpButton("vpFp")}
           <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" id="vpNo">Cancel</button><button type="button" class="btn primary" id="vpGo">${ic("check")} Open</button>`,
         { onClose: () => { if (!ok) resolve(false); }, cls: "vp-modal" });
       const msg = (t) => { $("#vpMsg", m.el).textContent = t; };
+      // 3.99.617: or the fingerprint
+      if ($("#vpFp", m.el)) $("#vpFp", m.el).onclick = async () => {
+        const b = $("#vpFp", m.el); b.disabled = true; msg("Touch the fingerprint reader…");
+        const f = await fingerprintCheck();
+        if (!f.ok) { b.disabled = false; return msg(f.why); }
+        const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: "" });
+        b.disabled = false;
+        if (e2) return msg("Could not check. Try again.");
+        if (!data?.ok) return msg(/Wrong password/.test(data?.why || "") ? "Run the database update 226 first, or type your password." : data?.why || "Not confirmed.");
+        ok = true; vaultUntil = Date.now() + 10 * 60 * 1000; m.close(); resolve(true);
+      };
       setTimeout(() => $("#vpA", m.el)?.focus(), 60);
       $("#vpNo", m.el).onclick = () => m.close();
       const go = async () => {
@@ -4450,7 +4479,7 @@
     APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
-    needLib: need, pkOk: PK_OK, pkWhy, pkMem, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
+    needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, stillHere, loadGuard, allRows,
     refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
