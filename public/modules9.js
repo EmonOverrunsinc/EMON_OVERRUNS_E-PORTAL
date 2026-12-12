@@ -241,7 +241,7 @@
     if (listError) throw listError;
     // 3.99.606: the card file is saved ONCE and is FINAL from then on (new data: a reissue, a new card)
     const saved = files.some(file => file.name === path);
-    if (saved) return; // 3.99.606: a saved card file is FINAL (locked): never made again
+    if (saved && !relayout) return; // 3.99.606: a saved card file is FINAL (locked); 3.99.611: made once more only with the Director's current signature
     await E.needLib("bwip");
     const data = await cardData(employee, card);
     if (employee.photo_path && !data.photo) throw new Error("Employee photo unavailable");
@@ -291,8 +291,30 @@
   // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
   // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
   // 3.99.606: SAVED ID CARDS ARE LOCKED (FINAL): no automatic remake when the portal opens or when a card is opened
+  // 3.99.611: THE DIRECTOR'S CURRENT SIGNATURE ON ALL ID CARDS: every active card saved before SIGN_AT is made ONE more time
+  // (the same card no, QR, dates and seal; card size 54 x 86 mm), quietly with no message, then it is locked again
+  const SIGN_AT = Date.parse("2026-12-12T07:00:00Z");
+  let resignRun = null;
+  function resignCards() {
+    if (!isAdmin() || resignRun || Date.now() > SIGN_AT + 30 * 864e5) return resignRun; // runs for 30 days, then the code rests
+    resignRun = (async () => {
+      const { data: files, error } = await sb.storage.from("eoid-originals").list("", { limit: 1000 });
+      if (error) return;
+      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && Date.parse(f.updated_at || f.created_at || "") < SIGN_AT).map((f) => f.name.replace(/\.pdf$/i, ""));
+      if (!old.length) return;
+      const { data: cards } = await sb.from("employee_cards").select("employee_id, card_no").in("card_no", old).eq("status", "active");
+      if (!(cards || []).length) return;
+      await E.loadSignatures?.(true).catch(() => {}); // the signature uploaded last
+      for (const c of cards) {
+        if (!isAdmin()) return;
+        await storeIssuedCard(c.employee_id, true, true).catch((e) => console.warn("card signature:", c.card_no, e?.message || e));
+      }
+    })().finally(() => { resignRun = null; });
+    return resignRun;
+  }
   async function retryCardPdfs() {
     if (!isAdmin()) return;
+    setTimeout(() => resignCards(), 4000); // after the dashboard is drawn
     const prefix = queuePrefix();
     let keys;
     try { keys = Object.keys(localStorage).filter(key => key.startsWith(prefix)); } catch { return; }
