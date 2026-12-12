@@ -964,18 +964,20 @@
     const sign = jaApproved(a) ? E.approvedBy(null, a.approved_by_name, a.approved_at) : null;
     // 3.24: a.blank = the empty form to fill in by hand (no number, no QR, empty rows to write in)
     const exp = a.blank ? Array(2).fill({}) : Array.isArray(a.experience) ? a.experience : [];
+    // 3.99.612: on a filled form a Phone or Email row with no data is left out (no empty line); the blank form keeps its lines
+    const idRow = (label, v) => (v || a.blank ? `<div><span>${label}</span><b>${esc(v || "")}</b></div>` : "");
     const row4 = (cells) => `<tr>${cells.map((c) => `<td>${esc(c || "")}</td>`).join("")}</tr>`;
     // 3.99.587: the EOID APPLICATION FORM has the papers' blue header (logo, company, title, the application no with its
     // barcode); the name, phone, email and the photo under it
     const head = a.form_title && E.printHead ? `${E.printHead(a.form_title, a.application_no ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(a.application_no)}</b>${a.created_at ? `<small>${esc(E.mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt="" class="ph-bar"><div class="mono">${esc(a.application_no)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"')}
-      <div class="ja-under"><div class="ja-ids"><div><span>Name</span><b>${esc(a.full_name)}</b></div><div><span>Phone</span><b>${esc(a.phone || "")}</b></div><div><span>Email</span><b>${esc(a.email || "")}</b></div>
+      <div class="ja-under"><div class="ja-ids"><div><span>Name</span><b>${esc(a.full_name)}</b></div>${idRow("Phone", a.phone)}${idRow("Email", a.email)}
         ${a.status === "approved" ? `<div class="ja-appr">( APPROVED ) ${esc(a.approval_no || "")} ${esc(E.mdy(a.approved_at))}</div>` : ""}</div>
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>` : "";
     return `${head || `<div class="ja-head">
         <div class="ja-main">
           <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${esc(C.company.name)}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
           <div class="ja-ids"><div><span>${a.blank ? "Employee No" : "Application No"}</span><b>${esc(a.application_no || "")}</b></div><div><span>Name</span><b>${esc(a.full_name)}</b></div>
-            <div><span>Phone</span><b>${esc(a.phone || "")}</b></div><div><span>Email</span><b>${esc(a.email || "")}</b></div>
+            ${idRow("Phone", a.phone)}${idRow("Email", a.email)}
             ${a.status === "approved" ? `<div class="ja-appr">( APPROVED ) ${esc(a.approval_no || "")} ${esc(E.mdy(a.approved_at))}</div>` : ""}</div></div>
         ${a.blank || !a.application_no ? "" : `<div class="ja-qr"><img class="ja-bar" src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt=""></div>`}
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>
