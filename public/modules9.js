@@ -293,23 +293,28 @@
   // 3.99.606: SAVED ID CARDS ARE LOCKED (FINAL): no automatic remake when the portal opens or when a card is opened
   // 3.99.611: THE DIRECTOR'S CURRENT SIGNATURE ON ALL ID CARDS: every active card saved before SIGN_AT is made ONE more time
   // (the same card no, QR, dates and seal; card size 54 x 86 mm), quietly with no message, then it is locked again
+  // 3.99.612: A NEW SIGNATURE UPLOADED BY THE DIRECTOR goes on all active cards by itself: a card file older than the
+  // signature (its upload time is in its file name, Signature_<time>.png) is made once more, quietly, then locked again
   const SIGN_AT = Date.parse("2026-12-12T07:00:00Z");
-  let resignRun = null;
+  let resignRun = null, resignAgain = false;
   function resignCards() {
-    if (!isAdmin() || resignRun || Date.now() > SIGN_AT + 30 * 864e5) return resignRun; // runs for 30 days, then the code rests
+    if (!isAdmin()) return null;
+    if (resignRun) { resignAgain = true; return resignRun; } // a signature saved while cards are being made: one more round after
     resignRun = (async () => {
+      const list = (await E.loadSignatures?.(true).catch(() => [])) || []; // the signature uploaded last
+      const boss = list.find((d) => String(d.full_name || "").trim().toUpperCase() === "EMON HASAN");
+      const cut = Math.max(SIGN_AT, Number(/Signature_(\d{12,})/.exec(boss?.signature_path || "")?.[1]) || 0);
       const { data: files, error } = await sb.storage.from("eoid-originals").list("", { limit: 1000 });
       if (error) return;
-      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && Date.parse(f.updated_at || f.created_at || "") < SIGN_AT).map((f) => f.name.replace(/\.pdf$/i, ""));
+      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && Date.parse(f.updated_at || f.created_at || "") < cut).map((f) => f.name.replace(/\.pdf$/i, ""));
       if (!old.length) return;
       const { data: cards } = await sb.from("employee_cards").select("employee_id, card_no").in("card_no", old).eq("status", "active");
       if (!(cards || []).length) return;
-      await E.loadSignatures?.(true).catch(() => {}); // the signature uploaded last
       for (const c of cards) {
         if (!isAdmin()) return;
         await storeIssuedCard(c.employee_id, true, true).catch((e) => console.warn("card signature:", c.card_no, e?.message || e));
       }
-    })().finally(() => { resignRun = null; });
+    })().finally(() => { resignRun = null; if (resignAgain) { resignAgain = false; resignCards(); } });
     return resignRun;
   }
   async function retryCardPdfs() {
@@ -1002,5 +1007,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, savedCardSides: savedSides, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
+  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, savedCardSides: savedSides, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp }); // idCardSheet: for the print checks
 })();

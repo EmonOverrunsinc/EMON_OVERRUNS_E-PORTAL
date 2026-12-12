@@ -2952,8 +2952,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const saveSig = async (path) => {
       const r = await sb.rpc("set_my_signature", { p_path: path });
       if (r.error) { fail(r.error, "Could not save the signature"); return false; }
-      if (isAdmin()) await loadSignatures(true);
-      toast(isAdmin() ? "Signature saved. It is printed on the documents you approve." : "Signature saved. It waits for EMON HASAN's approval.");
+      if (isAdmin()) { await loadSignatures(true); E.resignCards?.(); } // 3.99.612: the new signature goes on all active ID cards
+      toast(isAdmin() ? "Signature saved. It is printed on the documents you approve and on all ID cards." : "Signature saved. It waits for EMON HASAN's approval.");
       V.profile(); return true;
     };
     pickSignature($("#mpSig"), sp.id, "My Signature", saveSig);
