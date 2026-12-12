@@ -7867,3 +7867,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 }
 .cdl-c span strong { background: #fff; padding: 1px; border-radius: 3px; line-height: 1; }
 .cdl-plot { --pt: 40px; }
+
+/* 3.99.617: "Use Fingerprint" in the Authorization window and the Settings lock */
+.vp .fp-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; min-height: 44px; border: 1px solid #c9d7f2; background: #eef3fc; color: #1d4fb0; font-weight: 700; }
+.vp .fp-btn:hover { border-color: #1d4fb0; background: #e3ecfb; }
