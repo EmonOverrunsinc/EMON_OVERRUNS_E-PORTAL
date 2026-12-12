@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.617"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.618"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.617"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.618"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1747,8 +1747,10 @@
   let frameRo = null;
   function frameVars() {
     const t = $("#topbar"), s = $("#app > .statusbar"), r = document.documentElement.style;
-    if (t) r.setProperty("--tb-h", Math.max(0, Math.round(t.getBoundingClientRect().bottom)) + "px");
-    r.setProperty("--sb-h", s && getComputedStyle(s).position === "fixed" ? Math.round(s.offsetHeight) + "px" : "0px");
+    // 3.99.618: a value is written only when it changed (writing it again made the browser restyle the whole page)
+    const put = (k, v) => { if (r.getPropertyValue(k) !== v) r.setProperty(k, v); };
+    if (t) put("--tb-h", Math.max(0, Math.round(t.getBoundingClientRect().bottom)) + "px");
+    put("--sb-h", s && getComputedStyle(s).position === "fixed" ? Math.round(s.offsetHeight) + "px" : "0px");
   }
   function watchFrame() {
     frameVars();
