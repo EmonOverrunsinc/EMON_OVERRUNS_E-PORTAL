@@ -2991,7 +2991,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   async function passkeyBox() {
     if (!E.pkOk?.() || !sb.auth.passkey || !$("#main")) return;
     const host = $("#mpPk"); // 3.99.523: beside My Devices
-    if (host) { host.hidden = false; host.innerHTML = `<fieldset class="opt pk-card" id="pkBox"><legend>Passkeys</legend><div id="pkBody">${busy()}</div></fieldset>`; }
+    if (host) { host.hidden = false; host.innerHTML = `<fieldset class="opt pk-card" id="pkBox"><legend>Fingerprint Sign-in (Passkey)</legend><div id="pkBody">${busy()}</div></fieldset>`; }
     else $("#main").insertAdjacentHTML("beforeend", `<div class="window" id="pkBox"><div class="wtitle">${ic("key")} Passkeys</div><div class="wbody" id="pkBody">${busy()}</div></div>`);
     const draw = async () => {
       const { data, error } = await sb.auth.passkey.list().then((r) => r, (e) => ({ error: e }));
@@ -3001,7 +3001,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       $("#pkBody").innerHTML = `<p class="muted" style="margin-top:0">Face ID · fingerprint · phone screen lock</p>
         ${w ? `<div class="empty">${esc(w)}</div>` : list.length ? `<div class="pk-list">${list.map((k) => `<div class="pk-row"><span>${ic("key")} <b>${esc(k.friendly_name || "Passkey")}</b><small>saved ${esc(E.dateTime(k.created_at))}${k.last_used_at ? ` · last used ${esc(E.dateTime(k.last_used_at))}` : ""}</small></span>
           <button type="button" class="btn small danger" data-pkdel="${esc(k.id)}">Remove</button></div>`).join("")}</div>` : `<div class="empty">No passkey yet.</div>`}
-        <div class="btnrow"><button type="button" class="btn primary" id="pkAdd">${ic("plus")} Add a Passkey on This Device</button></div>`;
+        <div class="btnrow"><button type="button" class="btn primary" id="pkAdd">${ic("plus")} Add My Fingerprint on This Device</button></div>`;
       $("#pkAdd").onclick = async (e) => {
         e.target.disabled = true;
         const r = await sb.auth.registerPasskey();
