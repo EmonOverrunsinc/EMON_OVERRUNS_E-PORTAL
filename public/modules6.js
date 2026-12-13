@@ -273,7 +273,7 @@
       ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>
       <div id="eoBody">${busy()}</div>`);
-    E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets")); E.officeStaff?.($("#offStaff"), "manila"); E.officeHoursBox?.($("#offHours"), "MANILA"); // 3.99.583 // 3.99.326: the office's assigned employees on top
+    E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets"), { stock: true }); E.officeStaff?.($("#offStaff"), "manila"); E.officeHoursBox?.($("#offHours"), "MANILA"); // 3.99.583 // 3.99.326: the office's assigned employees on top
     if ($("#dPrize")) sb.rpc("prize_pool").then(({ data: p }) => { // 3.99.250: the prize pool, on the office page
       const el = $("#dPrize"); if (!el || !p) return;
       el.innerHTML = `<div class="pz-ic">${ic("crown")}</div><div class="pz-main"><small>PRIZE POOL</small><b>PHP ${peso(p.redeemed)}</b><em>REDEEMED · ${p.redeemed_n} TIME${p.redeemed_n === 1 ? "" : "S"}</em></div>
