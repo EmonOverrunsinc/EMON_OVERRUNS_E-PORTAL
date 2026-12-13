@@ -183,10 +183,10 @@
 
   // 3.99.234: the Director sets where an employee works: a shop or the EO OFFICE
   async function placeDialog(em, done) {
-    const [{ data: shops }, { data: cos }] = await Promise.all([sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] })),
-      sb.from("pay_companies").select("id, name, address").order("name").then((r) => r, () => ({ data: [] }))]); // 3.99.294: a company too
+    // 3.99.619: a company does not hire employees: only the offices and the shops
+    const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Transfer · ${fullName(em)}`, `<div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "MANILA OFFICE", "Regional office · Manila")}${opt("dhaka", "", "DHAKA OFFICE", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail store")).join("")}${(cos || []).map((c) => opt("company", c.id, c.name, c.address || "Company")).join("")}</div>`,
+    const m = E.modal(`Transfer · ${fullName(em)}`, `<div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "MANILA OFFICE", "Regional office · Manila")}${opt("dhaka", "", "DHAKA OFFICE", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail store")).join("")}</div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
@@ -1361,7 +1361,7 @@
       // 3.99.131: the company's e-bills: bill amount, shipping bill, total, net sales, profit
       E.canOpen("inventory") || E.canOpen("ebill") ? sb.from("stock_bill_totals").select("id, bill_no, batch_no, total_boxes, total_cost, release_bdt, shipping_cost, bill_total, net_sales, total_expenses, profit, status, shipment_date").eq("company_id", id).order("created_at", { ascending: false }).then((r) => r, () => ({ data: [] })) : { data: [] },
       // 3.99.142: the employees assigned to this company (114)
-      sb.from("pay_company_staff").select(`${E.STAFF_SEL || "employee_id"}, role`).eq("company_id", id).then((r) => (r.error ? sb.from("pay_company_staff").select(E.STAFF_SEL || "employee_id").eq("company_id", id) : r), () => ({ error: true })), // 3.99.326: + role
+      { error: true }, // 3.99.619: a company has no employees
       sb.from("pay_companies").select("office").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null })) // 3.99.163
     ]);
     const c = co.data;
@@ -1390,7 +1390,7 @@
         <div class="ch-main"><div class="ch-name"><h2>${esc(c.name)}</h2>${pill(c.status || "active")}</div>
           <div class="ch-sub">${esc([c.address || c.country, c.contact].filter(Boolean).join(" · ") || "—")}</div>
           <div class="ch-ids">${E.idBox("Currency", CUR[cur])}${E.idBox("Accounts", String(accounts.length))}${E.idBox("Vouchers", String(vouchers.length))}${E.idBox("Last Paid", mdy(c.last_paid))}${E.idBox("Added By", c.created_by_name)}</div>
-          ${isAdmin() ? `<button type="button" class="btn primary" id="pcAddEmployee">${ic("plus")} Add Employee</button>` : ""}
+
           ${w ? `<div class="btnrow"><label class="btn small" for="pcPhoto">${ic("camera")} ${photo ? "Change Photo" : "Add Photo"}</label><input type="file" id="pcPhoto" accept="image/*" hidden></div>` : ""}</div></section>
       <div class="tiles">${tiles.map(([k, l, v]) => `<div class="tile ${k}"><div class="k">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
       <div class="actionbar">${w && !suspended ? `<a class="btn primary" href="#newvoucher/${c.id}">${ic("plus")} New Payment</a>` : ""}<button type="button" class="btn" id="pcRecord">${ic("download")} Download Payment Record</button><button type="button" class="btn" id="pcLog">${ic("download")} Download Log</button>
@@ -1419,7 +1419,6 @@
           foot: { a: peso(ebills.reduce((t, r) => t + num(r.total_cost), 0)), s: peso(ebills.reduce((t, r) => t + num(r.release_bdt) + num(r.shipping_cost), 0)), t: `<b class="bdt">${peso(ebills.reduce((t, r) => t + num(r.bill_total), 0))}</b>`, n: peso(ebills.reduce((t, r) => t + num(r.net_sales), 0)) } })}</div></div>` : ""}
         ${staffOn ? `<div data-p="4" hidden><div class="pc-staff" id="pcStaff">${E.staffHtml(staff)}</div></div>` : ""}
       </div>`;
-    if ($("#pcAddEmployee")) $("#pcAddEmployee").onclick = () => E.assignStaff("company", { id: c.id, label: c.name }, staff.map(x => x.employee_id));
     if ($("#pcStaff")) E.bindStaff($("#pcStaff"), "company", { id: c.id, label: c.name }, staff);
     if ($("#pcEbills")) E.bindGrid($("#pcEbills"), ebills, (r) => (location.hash = "stockbill/" + r.id));
     $$("#pcTabs button").forEach((t) => (t.onclick = () => { $$("#pcTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#pcPanes > div").forEach((p) => (p.hidden = p.dataset.p !== t.dataset.t)); }));
