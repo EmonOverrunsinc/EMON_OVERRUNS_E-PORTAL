@@ -128,8 +128,9 @@
       sb.from("salary_payments").select("id, payment_no, employee_id, amount, pay_date, created_at, employees(first_name, last_name)").order("created_at", { ascending: false }).limit(500).then((r) => r, () => ({ data: [] }))]); // 3.99.495: salary = money out
     if (!here()) return;
     if (cashR.error && colR.error) { $("#ovList").innerHTML = `<div class="empty">${esc(cashR.error.message || colR.error.message)}</div>`; return; }
-    const cash = (cashR.data || []).filter((c) => c.status !== "cancelled"), cols = (colR.data || []).filter((v) => v.status !== "cancelled"), cvOf = new Map(cols.map((v) => [v.id, v])); // 3.99.495: cancelled ones are not listed
-    const sal = salR.data || [];
+    const wk = !E.isAdmin(), since = E.isoDay(new Date(Date.now() - 6 * 864e5)), in7 = (d) => !wk || String(d || "").slice(0, 10) >= since; // 3.99.619: an employee: the last 7 days only
+    const cash = (cashR.data || []).filter((c) => c.status !== "cancelled" && in7(c.csh_date)), cols = (colR.data || []).filter((v) => v.status !== "cancelled" && (in7(v.cv_date) || v.status !== "paid")), cvOf = new Map(cols.map((v) => [v.id, v])); // 3.99.495: cancelled ones are not listed
+    const sal = (salR.data || []).filter((x) => in7(x.pay_date));
     const m = E.isoToday().slice(0, 7), inM = (d) => String(d || "").slice(0, 7) === m, live = (r) => r.status !== "cancelled";
     const sum = (rows) => rows.reduce((t, r) => t + Number(r.amount || 0), 0);
     const colM = cols.filter((v) => live(v) && v.status === "paid" && inM(v.cv_date)), cashM = cash.filter((c) => live(c) && inM(c.csh_date)), salM = sal.filter((x) => inM(x.pay_date));
@@ -288,7 +289,8 @@
     if (!here() || !$("#eoBody")) return;
     const bad = qc.error || cv.error;
     if (bad) { $("#eoBody").innerHTML = notSet(bad) ? needUpdate : `<div class="empty">${esc(bad.message)}</div>`; return; }
-    const tests = qc.data || [], allCv = cv.data || [], vouchers = allCv.filter((v) => !unpaid(v)), toCollect = allCv.filter(unpaid);
+    const wk = !E.isAdmin(), since = E.isoDay(new Date(Date.now() - 6 * 864e5)); // 3.99.619: an employee: the last 7 days only (vouchers still to collect stay)
+    const tests = (qc.data || []).filter((t) => !wk || E.isoDay(new Date(t.created_at)) >= since), allCv = (cv.data || []).filter((v) => !wk || unpaid(v) || String(v.cv_date || "") >= since), vouchers = allCv.filter((v) => !unpaid(v)), toCollect = allCv.filter(unpaid);
     const now = thisMonth(), last = prevMonth(now);
     const sum = (rows) => rows.reduce((s, v) => s + num(v.amount), 0);
     const byMonth = new Map();
