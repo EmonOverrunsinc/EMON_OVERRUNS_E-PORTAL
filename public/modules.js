@@ -121,7 +121,7 @@
   // A wrong upload can be removed and the right file uploaded again: the Director removes any file,
   // the person who uploaded it within 24 hours. The removal is written in the record's history.
   const canRemove = (f) => !!f && (isAdmin() || (S.profile?.status === "active" && f.uploaded_by === S.profile?.id && Date.now() - new Date(f.created_at).getTime() < 864e5));
-  const rmBtn = (f) => canRemove(f) ? `<button type="button" class="btn danger" data-rm="${esc(f.id)}" data-path="${esc(f.storage_path)}" data-name="${esc(f.file_name)}">${ic("trash")} Remove</button>` : "";
+  const rmBtn = (f) => canRemove(f) ? `<button type="button" class="btn danger small ico" data-rm="${esc(f.id)}" data-path="${esc(f.storage_path)}" data-name="${esc(f.file_name)}" title="Remove" aria-label="Remove ${esc(f.file_name)}">${ic("trash")}</button>` : "";
   async function removeFile(b) {
     const ok = await E.confirmBox(`Remove <b>${esc(b.dataset.name)}</b>? You can upload the correct file again afterwards.`, { title: "Remove File", ok: "Remove", danger: true });
     if (!ok) return;
@@ -132,62 +132,142 @@
     toast("File removed. You can upload the correct file now.");
     E.route();
   }
+  // 3.99.622: each file a row with a small picture (or its type), the whole row opens it; Remove stays apart
   function filesHtml(list, empty = "No files uploaded.") {
     if (!list.length) return `<div class="empty small">${esc(empty)}</div>`;
-    return `<div class="filelist">${list.map((f) => `<div class="file"><span class="kind">${esc(KIND[f.kind] || f.kind)}</span>
-      <span class="fname">${esc(f.file_name)}</span><span class="fbtns"><button type="button" class="btn" data-open="${esc(f.storage_path)}" data-mime="${esc(f.mime || "")}" data-name="${esc(f.file_name)}">${ic("eye")} Preview</button>${rmBtn(f)}</span></div>`).join("")}</div>`;
+    return `<div class="filelist">${list.map((f) => `<div class="file"><button type="button" class="f-open" data-open="${esc(f.storage_path)}" data-mime="${esc(f.mime || "")}" data-name="${esc(f.file_name)}" aria-label="View ${esc(f.file_name)}">
+      <span class="f-th${isImage(f) ? " pic" : ""}" data-th="${isImage(f) ? esc(f.storage_path) : ""}">${ic(isImage(f) ? "image" : "doc")}</span>
+      <span class="f-t"><span class="kind">${esc(KIND[f.kind] || f.kind)}</span><span class="fname">${esc(f.file_name)}</span></span>${ic("eye")}</button>
+      ${canRemove(f) ? `<span class="fbtns">${rmBtn(f)}</span>` : ""}</div>`).join("")}</div>`;
+  }
+  const THUMBS = new Map();
+  async function fillThumbs(root) {
+    const els = $$("[data-th]", root).filter((x) => x.dataset.th);
+    const need = [...new Set(els.map((x) => x.dataset.th).filter((p) => !THUMBS.has(p)))];
+    if (need.length) {
+      const r = await Promise.resolve(sb.storage.from("records").createSignedUrls(need, 900)).catch(() => null);
+      (r?.data || []).forEach((x) => { if (x.signedUrl && x.path) THUMBS.set(x.path, x.signedUrl); });
+    }
+    els.forEach((x) => { const u = THUMBS.get(x.dataset.th); if (u && !x.querySelector("img")) { const i = new Image(); i.alt = ""; i.loading = "lazy"; i.decoding = "async"; i.onload = () => x.classList.add("on"); i.src = u; x.appendChild(i); } });
   }
   function bindFiles(root) {
-    $$("[data-open]", root).forEach((b) => (b.onclick = () => viewFile({ storage_path: b.dataset.open, mime: b.dataset.mime, file_name: b.dataset.name })));
+    const btns = $$("[data-open]", root);
+    const seen = new Map(); // one entry per file (a page may hold the same list twice)
+    btns.forEach((b) => { if (!seen.has(b.dataset.open)) seen.set(b.dataset.open, { storage_path: b.dataset.open, mime: b.dataset.mime, file_name: b.dataset.name }); });
+    const list = [...seen.values()];
+    btns.forEach((b) => (b.onclick = () => viewFile(seen.get(b.dataset.open), list)));
     $$("[data-rm]", root).forEach((b) => (b.onclick = () => removeFile(b)));
+    fillThumbs(root);
   }
   const isImage = (f) => /^image\//.test(f.mime || "") || /\.(png|jpe?g|gif|webp|heic|bmp)$/i.test(f.storage_path || "");
   // In-page preview of an uploaded file (image or PDF).
-  async function viewFile(f) {
+  // 3.99.622: easy to see with few taps: the picture fits the screen, pinch or double tap to zoom; a PDF is drawn as clear
+  // pages here (a phone shows a PDF frame blank); with more files: swipe or the arrows for the next one; icon buttons
+  async function viewFile(f, list = null) {
     if (!f) return;
-    // The saved file keeps its type (e.g. ".jpg") so it opens on any device; the name shown has none.
-    const ext = (/\.[a-z0-9]{2,5}$/i.exec(f.storage_path || "") || [""])[0];
-    const [url, dl] = await Promise.all([
-      signedUrl(f.storage_path, 900),
-      sb.storage.from("records").createSignedUrl(f.storage_path, 900, { download: (f.file_name || "file") + ext }).then((r) => r.data?.signedUrl || "", () => "")
-    ]);
-    if (!url) return toast("The file could not be opened.", true);
-    const isPdf = /pdf/.test(f.mime || "") || /\.pdf$/i.test(f.storage_path || "");
-    const img = isImage(f);
-    // 3.99.168: a clean viewer: the picture fits the screen; zoom (− / + / Fit, a double tap), rotate, print, download
-    const m = E.modal(`${f.file_name || "File"}`,
-      `<div class="viewer-body vw2" id="vwBody">${img ? `<img id="vwImg" src="${esc(url)}" alt="${esc(f.file_name || "")}" draggable="false">` : isPdf ? `<iframe src="${esc(url)}" title="${esc(f.file_name || "")}"></iframe>` : `<div class="empty">This file type cannot be shown here. Press <b>Download</b> to open it.</div>`}</div>`,
-      `${img ? `<div class="vw-tools"><button type="button" class="btn small" data-z="-" aria-label="Zoom out">−</button><b id="vwPct">Fit</b><button type="button" class="btn small" data-z="+" aria-label="Zoom in">+</button><button type="button" class="btn small" data-z="fit">Reset</button><button type="button" class="btn small" data-rot>${ic("back")} Rotate</button></div>` : ""}
-       <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${ic("eye")} Open</a><a class="btn" href="${esc(dl || url)}" rel="noopener">${ic("download")} Download</a>${img || isPdf ? `<button type="button" class="btn" data-print>${ic("print")} Print</button>` : ""}<button type="button" class="btn primary" data-x>Close</button>`,
+    list = list && list.length > 1 ? list : [f];
+    let at = Math.max(0, list.findIndex((x) => x.storage_path === f.storage_path));
+    const btn = (attr, icon, label, cls = "") => `<button type="button" class="btn small ico ${cls}" ${attr} title="${label}" aria-label="${label}">${ic(icon)}</button>`;
+    const m = E.modal(f.file_name || "File", `<div class="viewer-body vw2" id="vwBody"></div>`,
+      `<div class="vw-bar">${list.length > 1 ? `<div class="vw-nav">${btn("data-prev", "back", "Previous file")}<b id="vwN"></b>${btn("data-next", "next", "Next file")}</div>` : ""}
+        <div class="vw-tools">${btn('data-z="-"', "minus", "Zoom out")}<b id="vwPct">Fit</b>${btn('data-z="+"', "plus", "Zoom in")}${btn("data-rot", "rotate", "Rotate", "vw-rot")}</div>
+        <div class="vw-act"><a class="btn small ico" id="vwOpen" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab">${ic("newtab")}</a><a class="btn small ico" id="vwDl" rel="noopener" title="Download" aria-label="Download">${ic("download")}</a>${btn("data-print", "print", "Print")}</div></div>`,
       { wide: true, cls: "viewer" });
-    const pic = $("#vwImg", m.el), body = $("#vwBody", m.el);
-    if (pic) {
-      let z = 0, rot = 0; // z 0 = fit
-      const ZS = [0, 1.5, 2, 3, 4];
-      const draw = () => {
-        const fitW = Math.min(body.clientWidth - 16, (body.clientHeight - 16) * (pic.naturalWidth / Math.max(1, pic.naturalHeight)));
-        pic.classList.toggle("zoomed", z > 0);
-        pic.style.width = z ? `${Math.round(fitW * ZS[z])}px` : "";
-        pic.style.transform = rot ? `rotate(${rot}deg)` : "";
-        $("#vwPct", m.el).textContent = z ? `${Math.round(ZS[z] * 100)}%` : "Fit";
-      };
-      $$("[data-z]", m.el).forEach((b) => (b.onclick = () => { const d = b.dataset.z; z = d === "fit" ? 0 : Math.max(0, Math.min(ZS.length - 1, z + (d === "+" ? 1 : -1))); draw(); }));
-      $("[data-rot]", m.el).onclick = () => { rot = (rot + 90) % 360; draw(); };
-      pic.ondblclick = () => { z = z ? 0 : 2; draw(); };
-      let lastTap = 0;
-      pic.addEventListener("touchend", (e) => { const t = Date.now(); if (t - lastTap < 300) { e.preventDefault(); z = z ? 0 : 2; draw(); } lastTap = t; });
+    const body = $("#vwBody", m.el), pct = $("#vwPct", m.el), title = $(".wtitle span", m.el);
+    let cur = null, zs = 1, rot = 0, isPdf = false, url = "", pdfTask = null, seq = 0;
+    const target = () => $("#vwImg, #vwPdf", body);
+    const fitW = () => { const t = target(); if (!t) return 0; if (t.id === "vwPdf") return body.clientWidth - 16;
+      return Math.min(body.clientWidth - 16, (body.clientHeight - 16) * (t.naturalWidth / Math.max(1, t.naturalHeight))); };
+    const draw = () => {
+      const t = target(); if (!t) return;
+      zs = Math.max(1, Math.min(5, zs));
+      t.classList.toggle("zoomed", zs > 1.01); body.classList.toggle("zm", zs > 1.01 || t.id === "vwPdf");
+      t.style.width = zs > 1.01 || t.id === "vwPdf" ? `${Math.round(fitW() * zs)}px` : "";
+      t.style.transform = rot ? `rotate(${rot}deg)` : "";
+      pct.textContent = zs > 1.01 ? `${Math.round(zs * 100)}%` : "Fit";
+    };
+    const zoomAt = (nz, cx, cy) => { // keep the point under the fingers in place
+      const r = body.getBoundingClientRect(), px = body.scrollLeft + cx - r.left, py = body.scrollTop + cy - r.top, k = Math.max(1, Math.min(5, nz)) / zs;
+      zs = nz; draw(); body.scrollLeft = px * k - (cx - r.left); body.scrollTop = py * k - (cy - r.top);
+    };
+    async function pdfPages(my) {
+      const box = $("#vwPdf", body);
+      try {
+        const pdfjs = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
+        const data = await (await fetch(url)).arrayBuffer(); if (my !== seq) return;
+        pdfTask = pdfjs.getDocument({ data, isEvalSupported: false });
+        const doc = await pdfTask.promise; box.innerHTML = "";
+        const w = Math.min(2400, Math.max(900, (body.clientWidth || 800) * (window.devicePixelRatio || 1) * 1.6));
+        for (let n = 1; n <= Math.min(doc.numPages, 60); n++) {
+          if (my !== seq) return;
+          const page = await doc.getPage(n), vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });
+          const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+          box.appendChild(c);
+          await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+        }
+      } catch (e) { console.error(e); if (my === seq) box.innerHTML = `<iframe src="${esc(url)}" title="PDF"></iframe>`; }
     }
-    if ($("[data-print]", m.el)) $("[data-print]", m.el).onclick = async (e) => {
+    async function load(i) {
+      const my = ++seq; at = (i + list.length) % list.length; cur = list[at]; zs = 1; rot = 0;
+      if (pdfTask) { pdfTask.destroy?.(); pdfTask = null; }
+      title.textContent = cur.file_name || "File";
+      if ($("#vwN", m.el)) $("#vwN", m.el).textContent = `${at + 1} / ${list.length}`;
+      body.innerHTML = `<div class="spin"></div>`;
+      const ext = (/\.[a-z0-9]{2,5}$/i.exec(cur.storage_path || "") || [""])[0];
+      const [u, dl] = await Promise.all([
+        signedUrl(cur.storage_path, 900),
+        sb.storage.from("records").createSignedUrl(cur.storage_path, 900, { download: (cur.file_name || "file") + ext }).then((r) => r.data?.signedUrl || "", () => "")]);
+      if (my !== seq) return;
+      url = u;
+      if (!url) { body.innerHTML = `<div class="empty">The file could not be opened.</div>`; return; }
+      isPdf = /pdf/.test(cur.mime || "") || /\.pdf$/i.test(cur.storage_path || "");
+      const img = isImage(cur);
+      $("#vwOpen", m.el).href = url; $("#vwDl", m.el).href = dl || url;
+      $("[data-print]", m.el).hidden = !(img || isPdf);
+      $(".vw-tools", m.el).hidden = !(img || isPdf); $(".vw-rot", m.el).hidden = !img;
+      body.innerHTML = img ? `<img id="vwImg" src="${esc(url)}" alt="${esc(cur.file_name || "")}" draggable="false">`
+        : isPdf ? `<div id="vwPdf" class="vw-pdf"><div class="spin"></div></div>` : `<div class="empty">This file type cannot be shown here. Press ${ic("download")} to save it.</div>`;
+      if (img) $("#vwImg", body).onload = draw;
+      if (isPdf) { draw(); pdfPages(my); }
+      draw();
+    }
+    $$("[data-z]", m.el).forEach((b) => (b.onclick = () => { zs = b.dataset.z === "+" ? zs * 1.5 : zs / 1.5; if (zs < 1.05) zs = 1; draw(); }));
+    pct.onclick = () => { zs = 1; draw(); };
+    $("[data-rot]", m.el).onclick = () => { rot = (rot + 90) % 360; draw(); };
+    if ($("[data-prev]", m.el)) { $("[data-prev]", m.el).onclick = () => load(at - 1); $("[data-next]", m.el).onclick = () => load(at + 1); }
+    // double tap / double click: zoom in there, again: back to fit
+    let lastTap = 0;
+    body.addEventListener("dblclick", (e) => { if (!target()) return; zoomAt(zs > 1.01 ? 1 : 2.5, e.clientX, e.clientY); });
+    // two fingers: pinch zoom; one finger on the fitted picture: swipe for the next / previous file
+    const pts = new Map(); let pinch = null, swipe = null;
+    body.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, e);
+      if (pts.size === 2) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY), z: zs }; swipe = null; }
+      else if (pts.size === 1 && zs <= 1.01) swipe = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+    body.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
+      if (pinch && pts.size === 2) { const [p, q] = [...pts.values()]; const d = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY);
+        zoomAt(pinch.z * d / Math.max(1, pinch.d), (p.clientX + q.clientX) / 2, (p.clientY + q.clientY) / 2); } });
+    const up = (e) => { pts.delete(e.pointerId);
+      if (swipe && list.length > 1 && !pinch) { const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.t < 700) load(at + (dx < 0 ? 1 : -1)); }
+      if (pts.size < 2) pinch = null; if (!pts.size) swipe = null; };
+    body.addEventListener("pointerup", up); body.addEventListener("pointercancel", up);
+    body.addEventListener("touchend", (e) => { if (e.touches.length) return; const t = Date.now(); if (t - lastTap < 280 && target()) { e.preventDefault(); const c = e.changedTouches[0]; zoomAt(zs > 1.01 ? 1 : 2.5, c.clientX, c.clientY); lastTap = 0; } else lastTap = t; });
+    const onKey = (e) => { if (!m.el.isConnected) return document.removeEventListener("keydown", onKey);
+      if (e.key === "ArrowRight" && list.length > 1) load(at + 1); else if (e.key === "ArrowLeft" && list.length > 1) load(at - 1); };
+    document.addEventListener("keydown", onKey);
+    $("[data-print]", m.el).onclick = async (e) => {
       if (isPdf) return window.open(url, "_blank", "noopener");
-      e.currentTarget.disabled = true;
+      const b = e.currentTarget; b.disabled = true;
       try { // the picture as data, so the print preview (and its PDF) can draw it
         const blob = await (await fetch(url)).blob();
         const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(blob); });
-        E.openPreview(f.file_name || "Picture", [`<div class="vw-print"><img src="${esc(data)}" alt=""></div>`], { bare: true });
+        E.openPreview(cur.file_name || "Picture", [`<div class="vw-print"><img src="${esc(data)}" alt=""></div>`], { bare: true });
       } catch (_) { toast("The picture could not be prepared for printing. Press Download, then print it.", true); }
-      if (e.currentTarget) e.currentTarget.disabled = false;
+      b.disabled = false;
     };
-    $("[data-x]", m.el).onclick = m.close;
+    $(".wclose", m.el).addEventListener("click", () => { seq++; if (pdfTask) pdfTask.destroy?.(); });
+    await load(at);
   }
   const latestSigned = (att, kind = "signed_form") => att.filter((a) => a.kind === kind).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
 
@@ -2905,7 +2985,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     $("#main").innerHTML = `
       <section class="cust-hero me-hero st-active">
         <div class="ch-pic"><div class="ch-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>
-          <label class="btn small" for="mpFile">${ic("camera")} Change Photo</label><input type="file" id="mpFile" accept="image/*" hidden></div>
+          <label class="btn small ico" for="mpFile" title="Change photo" aria-label="Change photo">${ic("camera")}</label><input type="file" id="mpFile" accept="image/*" hidden></div>
         <div class="ch-main"><div class="ch-name"><h2>${esc(myName())}</h2></div>
           <div class="ch-sub">${E.titleHtml(S.profile.role, emp?.position)} · ${esc(S.session.user.email)}</div>
           ${emp ? `<div class="ch-ids">${idBox("Employee No", emp.employee_no)}${idBox("Position", emp.position)}${idBox("Date Hired", mdy(emp.date_hired))}${idBox("Monthly Salary", peso(emp.monthly_salary))}</div>` : ""}

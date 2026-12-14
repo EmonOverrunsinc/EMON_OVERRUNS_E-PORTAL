@@ -1634,7 +1634,7 @@
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.voucher_no)} · ${esc(v.pay_companies?.name || "")}</div><div class="wbody">
       <div class="formgrid"><div class="fields wide">
         <span>Paid To</span><span><a href="#paycompany/${v.company_id}"><b>${esc(v.pay_companies?.name || "")}</b></a></span>
-        <span>Account</span><span>${esc([a.account_name, a.account_number, a.bank_name, a.branch_name].filter(Boolean).join(" · ") || "—")}${E.canWrite("billing") ? ` <button type="button" class="btn small" id="vAcc">${ic("edit")} ${v.account_id ? "Change Account" : "Add Account"}</button>` : ""}</span>
+        <span>Account</span><span>${esc([a.account_name, a.account_number, a.bank_name, a.branch_name].filter(Boolean).join(" · ") || "—")}${E.canWrite("billing") ? ` ${v.account_id ? `<button type="button" class="btn small ico" id="vAcc" title="Change account" aria-label="Change account">${ic("edit")}</button>` : `<button type="button" class="btn small" id="vAcc">${ic("plus")} Add Account</button>`}` : ""}</span>
         <span>Date</span><span>${mdy(v.pay_date)}</span>
         <span>Method</span><span>${esc(v.method || "—")}${v.reference_no ? " · Ref " + esc(v.reference_no) : ""}</span><span>Issued By</span><span>${esc(v.created_by_name || "")}</span>
         ${v.stock_bills ? `<span>For E-Bill</span><span>${E.canOpen("stockbill") ? `<a href="#stockbill/${v.stock_bills.id}"><b>${esc(v.stock_bills.bill_no)}</b></a>` : `<b>${esc(v.stock_bills.bill_no)}</b>`}</span>` : ""}</div>

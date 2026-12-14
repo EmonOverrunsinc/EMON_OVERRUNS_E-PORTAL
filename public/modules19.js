@@ -160,11 +160,13 @@
     const draw = async () => {
       const h = (await officeHours())[office]; if (!el.isConnected) return;
       const now = localOf(new Date(), tz), op = minOf(h.opens), cl = minOf(h.closes), on = openNow(now.min, op, cl), same = sameTz(tz);
+      // 3.99.622: one tidy row: clock, the hours, the time there now (OPEN / CLOSED), a small Edit button
+      const nowT = new Date().toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
       el.innerHTML = `<span class="oh-ic">${ic("clock")}</span>
         <div class="oh-m"><small>OFFICE HOURS</small><b>${esc(showAt(now.day, op, tz))} – ${esc(showAt(now.day, cl, tz))}</b>
           ${same ? "" : `<em>${esc(tzWord(tz))} ${esc(clock(op))} – ${esc(clock(cl))}</em>`}</div>
-        <div class="oh-now ${on ? "on" : ""}"><small>NOW IN ${office}</small><b>${esc(new Date().toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }))}</b><em>${on ? "OPEN" : "CLOSED"}</em></div>
-        ${isAdmin() ? `<button type="button" class="btn small" data-oh>${ic("edit")} Edit Hours</button>` : ""}`;
+        ${isAdmin() ? `<button type="button" class="btn small ico oh-edit" data-oh title="Edit hours" aria-label="Edit office hours">${ic("edit")}</button>` : ""}
+        <div class="oh-now ${on ? "on" : ""}"><i></i><span>NOW IN ${esc(office)} <b>${esc(nowT)}</b></span><em>${on ? "OPEN" : "CLOSED"}</em></div>`;
       el.hidden = false;
       const b = $("[data-oh]", el); if (b) b.onclick = () => edit(h);
     };

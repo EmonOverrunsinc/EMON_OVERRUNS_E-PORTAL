@@ -78,7 +78,7 @@
       const list = steps();
       review.innerHTML = `` + list.map((p, i) => {
         const rows = summary(p);
-        return `<div class="wz-sec"><div class="wz-sec-h"><b>${esc(titleOf(p))}</b><button type="button" class="btn small" data-edit="${i}">Edit</button></div>
+        return `<div class="wz-sec"><div class="wz-sec-h"><b>${esc(titleOf(p))}</b><button type="button" class="btn small ico" data-edit="${i}" title="Edit" aria-label="Edit ${esc(titleOf(p))}">${ic("edit")}</button></div>
           ${rows.length ? `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd${v == null ? ' class="wz-miss"' : ""}>${v == null ? "Missing" : esc(v)}</dd>`).join("")}</dl>` : `<div class="muted">Nothing written.</div>`}</div>`;
       }).join("");
       $$("[data-edit]", review).forEach((b) => (b.onclick = () => show(Number(b.dataset.edit))));
