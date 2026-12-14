@@ -199,7 +199,7 @@
     aiIdea(c, ctx, m.el);
     $("[data-ok]", m.el).onclick = async (e) => {
       const note = $("#gdNote", m.el).value.trim();
-      if (action === "reject" && !note) { $("#gdNote", m.el).focus(); return toast("Write why the delivery is on hold.", true); }
+      if (action === "reject" && !note) { $("#gdNote", m.el).focus(); return toast("Please state why the delivery is on hold.", true); }
       const btn = e.currentTarget; btn.disabled = true;
       m.close();
       const error = await applyDecision(c, a, o, action, note);
@@ -393,7 +393,7 @@
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
       const why = $("#rqWhy", m.el).value.trim(), note = $("#rqNote", m.el).value.trim();
-      if (!why) { $("#rqWhy", m.el).focus(); return toast("Write the reason.", true); }
+      if (!why) { $("#rqWhy", m.el).focus(); return toast("Please enter the reason.", true); }
       const btn = e.currentTarget; btn.disabled = true;
       const row = { customer_id: c.id, subject_type: kind, subject: `${x.title}: ${why}`, details: note || null, order_date: isoToday(), closure_reason: kind === "closure" ? why : null };
       const { data: o, error } = await sb.from("order_letters").insert(row).select().single();

@@ -206,11 +206,11 @@
     $("#poForm").onsubmit = async (e) => {
       e.preventDefault();
       const items = ed.read(), lot = $("#poLot").value.trim();
-      if (!lot) return toast("Write the lot name.", true);
-      if (!items.length) return toast("Add at least one item.", true);
+      if (!lot) return toast("Please enter the lot name.", true);
+      if (!items.length) return toast("Please add at least one item.", true);
       const bad = items.findIndex((l) => !l.item || !(l.qty > 0));
       if (bad >= 0) return toast(`Line ${bad + 1}: write the item name and the quantity.`, true);
-      if (vo.recording()) return toast("Press Stop to finish the recording first.", true);
+      if (vo.recording()) return toast("Please press Stop to finish the recording first.", true);
       E.setBusy(e.target, true, "Saving");
       const { data: po, error } = await sb.rpc("save_purchase_order", { p_id: p?.id || null, p_data: { lot_name: lot, po_date: $("#poDate").value || null, processing_time: $("#poProc").value.trim(),
         authorized_person: $("#poAuth").value.trim(), notes: $("#poNotes").value.trim(), items } });
@@ -345,7 +345,7 @@
     $$("[data-d]").forEach((b) => (b.onclick = async () => {
       const a = b.dataset.d, note = $("#poNote").value.trim();
       if (a === "cancel" && !(await E.confirmBox(`Cancel <b>${esc(p.po_no)}</b> (${esc(p.lot_name)})? Its photos are deleted; the details are kept in Cancelled.`, { ok: "Cancel Order", danger: true }))) return;
-      if (a === "negotiate" && !ngItems().some((l, i) => l.price !== num(p.items[i].price)) && !note) return toast("Change a price or write a note for the negotiation.", true);
+      if (a === "negotiate" && !ngItems().some((l, i) => l.price !== num(p.items[i].price)) && !note) return toast("Please change a price or write a note for the negotiation.", true);
       b.disabled = true;
       const { data: gone, error: e2 } = await sb.rpc("decide_purchase_order", { p_id: p.id, p_action: a, p_note: note || null, p_items: a === "negotiate" ? ngItems() : null });
       if (e2) { b.disabled = false; return fail(e2, "Could not save the decision"); }
@@ -365,7 +365,7 @@
       const { data: gone, error: e2 } = await sb.rpc("delete_purchase_order", { p_id: p.id });
       if (e2) return fail(e2, "Could not delete");
       if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted."); location.hash = "purchase";
+      toast("Deleted successfully."); location.hash = "purchase";
     };
     if ($("#poArr")) $("#poArr").onclick = async (e) => {
       if (!(await E.confirmBox(`Mark lot <b>${esc(p.lot_name)}</b> (${esc(p.po_no)}) as ARRIVED at the warehouse?`, { ok: "Arrived" }))) return;
@@ -381,7 +381,7 @@
       const ed = linesEditor($("#upLines", m.el), p.items || []);
       $("[data-x]", m.el).onclick = m.close;
       $("[data-ok]", m.el).onclick = async (e) => {
-        const items = ed.read(); if (!items.length) return toast("Add at least one item.", true);
+        const items = ed.read(); if (!items.length) return toast("Please add at least one item.", true);
         e.target.disabled = true;
         const { error: e2 } = await sb.rpc("purchase_order_after", { p_id: p.id, p_action: "request_update", p_data: { items, processing_time: $("#upProc", m.el).value, notes: $("#upNotes", m.el).value } });
         if (e2) { e.target.disabled = false; return fail(e2, "Could not send the update"); }

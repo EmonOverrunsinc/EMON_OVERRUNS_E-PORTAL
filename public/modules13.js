@@ -410,8 +410,8 @@
     $("#cuForm").onsubmit = async (e) => {
       e.preventDefault();
       const pin = $("#cuPin").value.trim();
-      if (!pub) return toast("Scan your Public ID first.", true);
-      if (!pin) { toast("Type your Private PIN.", true); return $("#cuPin").focus(); }
+      if (!pub) return toast("Please scan your Public ID first.", true);
+      if (!pin) { toast("Please enter your Private PIN.", true); return $("#cuPin").focus(); }
       E.setBusy(e.target, true, "Signing in");
       await syncVersion();
       const { data, error } = await sb.rpc("customer_portal", { p_public: pub, p_pin: pin, p_version: VER("customer") });
@@ -537,7 +537,7 @@
       <div class="btnrow"><button type="button" class="btn primary" id="locTry">${ic("check")} Try Again</button><button type="button" class="btn" id="locOut">${ic("x")} Sign Out</button></div></div>`;
     document.body.appendChild(ov);
     $("#locTry", ov).onclick = async (e) => { const b = e.currentTarget; b.disabled = true; const l = await getLocation(); b.disabled = false; sendLoc(l);
-      if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location allowed. Thank you."); } else toast("Location is still off.", true); };
+      if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location access allowed. Thank you."); } else toast("Location is still off.", true); };
     $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
   }
   Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, printTerms, legalVerify, renderCustLogin, custVerified, legalVersion: () => VER("portal") });

@@ -594,7 +594,7 @@
     if ($("#idfScan", el)) $("#idfScan", el).onchange = upSigned;
     // 3.99.458: ACTIVATE needs the card in hand: scan the QR on the back of the printed card; the server checks it is this card (SQL 190)
     if ($("#idfActivate", el)) $("#idfActivate", el).onclick = () => {
-      toast(`Scan the QR code on the back of card ${card.card_no}.`);
+      toast(`Please scan the QR code on the back of card ${card.card_no}.`);
       E.scanDialog(async (t) => {
         const code = String(t || "").trim();
         if (!/^EMONID\|EOID-/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
@@ -652,7 +652,7 @@
     if ($("#idcSig", el)) E.pickSignature($("#idcSig", el), em.id, `Signature — ${fullName(em)}`, async (path) => {
       const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
       if (error) { fail(error, /set_employee_signature|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 207 first" : "Could not save the signature"); return false; }
-      em.signature_path = path; toast("Signature saved."); reload ? reload() : again(); return true;
+      em.signature_path = path; toast("Signature saved successfully."); reload ? reload() : again(); return true;
     });
     if ($("#idcPhoto", el)) $("#idcPhoto", el).onchange = async (e) => {
       const raw = e.target.files[0]; e.target.value = ""; if (!raw) return;
@@ -662,7 +662,7 @@
       if (up.error) return fail(up.error, "The photo could not be uploaded");
       const { error } = await sb.rpc("set_employee_photo", { p_id: em.id, p_path: path });
       if (error) return fail(error, "Could not save the photo");
-      em.photo_path = path; toast("Photo saved."); reload ? reload() : again();
+      em.photo_path = path; toast("Photo saved successfully."); reload ? reload() : again();
     };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
@@ -729,7 +729,7 @@
       const png = await cardPng(file, 1600).catch(() => "");
       if (!png) { toast("The card could not be made.", "error"); return; }
       const a = document.createElement("a"); a.href = png; a.download = `${card.card_no}.png`; document.body.appendChild(a); a.click(); a.remove();
-      toast("ID card downloaded.");
+      toast("ID card downloaded successfully.");
     };
   }
 

@@ -498,7 +498,7 @@
     $("#caBack", el).onclick = () => (step ? go(step - 1) : m.close());
     const verify = async () => {
       const e1 = $("#caEoid", el).value.trim(), n1 = $("#caName", el).value.trim();
-      if (!e1 || !n1) return toast("Type the EOID and the full name.", true);
+      if (!e1 || !n1) return toast("Please enter the EOID and the full name.", true);
       $("#caFind", el).disabled = true;
       const { data, error } = await sb.rpc("reissue_lookup", { p_eoid: e1, p_name: n1 });
       $("#caFind", el).disabled = false;

@@ -1407,14 +1407,14 @@
     // 3.99.52: the cost of one box (the box search shows the total cost: cost × boxes)
     $("#bsCost").onchange = async () => {
       const v = Math.round(num($("#bsCost").value) * 100) / 100;
-      if (!(v > 0)) return toast("Write the cost of one box.", true);
+      if (!(v > 0)) return toast("Please enter the cost of one box.", true);
       const { error } = await sb.from("ai_settings").upsert({ key: "box_cost", value: { amount: v }, updated_by_name: S.profile?.full_name || null, updated_at: new Date().toISOString() });
       if (error) return fail(error, "Could not save the cost");
       toast(`Cost per box saved: PHP ${peso(v)}`);
     };
     $("#bsRead").onclick = async (e) => {
       const urls = sheetLinks($("#bsUrl").value), tab = $("#bsTab").value.trim();
-      if (!urls.length) return toast("Paste the link of your Google Sheet first.", true);
+      if (!urls.length) return toast("Please paste the link of your Google Sheet first.", true);
       e.target.disabled = true;
       try {
         await sb.from("ai_settings").upsert({ key: "box_sheet", value: { url: urls[0], urls, tab }, updated_by_name: S.profile?.full_name || null, updated_at: new Date().toISOString() });

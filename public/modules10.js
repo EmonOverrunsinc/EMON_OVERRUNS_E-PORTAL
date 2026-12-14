@@ -309,9 +309,9 @@
     if (!o && E.insOffer) E.insOffer($("#coInsOffer"), () => ed.read().lines, (v) => (insOn = v));
     $("#coForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Choose the customer (an ACTIVE account).", true);
+      if (!cust) return toast("Please select the customer (an ACTIVE account).", true);
       const { lines, cols } = ed.read();
-      if (!lines.length) return toast("Add at least one line.", true);
+      if (!lines.length) return toast("Please add at least one line.", true);
       const bad = lines.findIndex((l) => !l.product || !(l.qty > 0));
       if (bad >= 0) return toast(`Line ${bad + 1}: write the product, and the boxes and pcs (or the quantity).`, true);
       E.setBusy(e.target, true, "Saving");
@@ -425,7 +425,7 @@
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>Add Column</button>`);
     const go = () => {
       const n = $("#acName", m.el).value.trim().replace(/\s+/g, " ").toUpperCase();
-      if (!n) return toast("Write the column name.", true);
+      if (!n) return toast("Please enter the column name.", true);
       if (["QUANTITY", "QTY", "BOXES", "BOX", "CODE", "PCS", "LOT", "LOT NO", "LOT NO.", "PRODUCT", "PRICE", "AMOUNT"].includes(n) || $$(".co-lines thead th").some((th) => th.firstChild?.textContent.trim().toUpperCase() === n)) return toast(`The order has a ${n} column already.`, true);
       m.close(); done(n);
     };
@@ -564,7 +564,7 @@
   }
   async function savePlate(e, p, save, saveOld, reload) {
     const plate = $(`#${p}Plate`).value.trim(), type = $(`#${p}Type`).value.trim(), btn = e.currentTarget;
-    if (!plate && !type) return toast("Write the car plate no or the type of car.", true);
+    if (!plate && !type) return toast("Please enter the car plate no or the type of car.", true);
     btn.disabled = true;
     let { error } = await save(plate, type);
     if (error && noPlate(error) && plate) { // the server has not 097 yet: the plate no is saved, the type waits
@@ -572,7 +572,7 @@
       if (!error) { toast("Car plate no saved. Run the database update 097_order_car_type.sql to save the type of car too.", true); return reload(); }
     }
     if (error) { btn.disabled = false; return fail(error, noPlate(error) ? "Run the database update 097_order_car_type.sql first" : "Could not save the car"); }
-    toast("Car saved."); reload();
+    toast("Car saved successfully."); reload();
   }
 
   // 3.39: the page of an order in the style of a profile: the head (order no, status, customer, its numbers, the QR code of the
@@ -709,7 +709,7 @@
       let { error } = await sb.rpc("lock_order_boxes", { p_order: o.id, p_lock: lock, p_bill: bill });
       if (error && /lock_order_boxes|PGRST202|schema cache/i.test(`${error.code} ${error.message}`)) { // the server before 214: no bill choice yet
         ({ error } = await sb.rpc("lock_order_boxes", { p_order: o.id, p_lock: lock }));
-        if (!error && lock && bill === "order") toast("Run the database update 214 for Bill as Order. The order was billed as the boxes.", true);
+        if (!error && lock && bill === "order") toast("Please run database update 214 for Bill as Order. The order was billed as the boxes.", true);
       }
       if (error) { e.target.disabled = false; return fail(error, /lock_order_boxes/.test(error.message || "") ? "Run the database update RUN_062_TO_067.sql first" : "Could not save"); }
       toast(lock ? `Boxes of ${o.order_no} verified and locked · ${bill === "order" ? "bill as order" : "bill as boxes"}.` : `Boxes of ${o.order_no} unlocked.`); reload();
@@ -741,7 +741,7 @@
       const { data: gone, error } = await sb.rpc("delete_customer_order", { p_id: o.id });
       if (error) return fail(error, "Could not delete");
       if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted."); location.hash = "custorders";
+      toast("Deleted successfully."); location.hash = "custorders";
     };
     $$("[data-trk]").forEach((b) => (b.onclick = async () => { b.disabled = true; if (await trackStep(o, b.dataset.trk)) reload(); else b.disabled = false; })); // 3.88
     $$("[data-asg]").forEach((b) => (b.onclick = () => assignDialog(o, reload))); // 3.99.233
@@ -883,7 +883,7 @@
     $$("#main .odd-add").forEach((b) => (b.onclick = async () => {
       const tr = b.closest("[data-odd]"), g = (o._dl?.odd || [])[Number(tr.dataset.odd)], price = num($(".odd-price", tr).value);
       if (!g) return;
-      if (!(price > 0)) return toast("Enter the price.", true);
+      if (!(price > 0)) return toast("Please enter the price.", true);
       if (!(await E.confirmBox(`Add <b>${esc(g.items || "these items")}</b> (${esc(qtyText(g.pcs))} pcs × PHP ${esc(peso(price))} = <b>PHP ${esc(peso(num(g.pcs) * price))}</b>) to order <b>${esc(o.order_no)}</b>?${o.status === "completed" ? "<br><br>The invoice is charged too." : ""}`, { ok: "Add Price" }))) return;
       b.disabled = true;
       const { error } = await sb.rpc("price_not_ordered", { p_order: o.id, p_code: g.code || "", p_lot: g.lot || "", p_items: g.items || "", p_price: price });
@@ -1175,7 +1175,7 @@
       boxForm(o, x, async (d) => {
         const { error } = await sb.rpc("change_order_box", { p_box: x.id, p_data: d });
         if (error) { fail(error, "Could not save the box"); return false; }
-        toast("Saved."); reload(); return true;
+        toast("Saved successfully."); reload(); return true;
       });
     }));
     $$("[data-bx]").forEach((b) => (b.onclick = async () => {
@@ -1184,7 +1184,7 @@
       b.disabled = true;
       const { error } = await sb.rpc("change_order_box", { p_box: x.id, p_data: null });
       if (error) { b.disabled = false; return fail(error, "Could not remove the box"); }
-      toast("Box removed."); reload();
+      toast("Box removed successfully."); reload();
     }));
   }
   // Type a box (x null) or change one; save(d) gives true when it is saved.
@@ -1222,7 +1222,7 @@
     $("[data-ok]", m.el).onclick = async (e) => {
       const d = { serial_no: $("#bfSer", m.el).value.trim(), code: $("#bfCode", m.el).value.trim(), batch_no: $("#bfBatch", m.el).value.trim(), items: $("#bfItems", m.el).value.trim(),
         pcs: $("#bfPcs", m.el).value, remarks: $("#bfRem", m.el).value.trim() };
-      if (!d.serial_no && !d.items && !num(d.pcs)) return toast("Write the serial no, or the items and pcs.", true);
+      if (!d.serial_no && !d.items && !num(d.pcs)) return toast("Please enter the serial no, or the items and pcs.", true);
       e.target.disabled = true;
       if (await save(d)) m.close(); else e.target.disabled = false;
     };
@@ -1521,7 +1521,7 @@
       b.disabled = true;
       const { error } = await rpc("delivery_remove_box", { p_box: x.id });
       if (error) { b.disabled = false; return fail(error, "Could not remove the box"); }
-      toast("Box removed."); reload();
+      toast("Box removed successfully."); reload();
     }));
     // step 2: the photos
     const setPhotos = async (list) => {

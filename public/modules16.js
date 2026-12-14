@@ -104,7 +104,7 @@
     const setIt = async (p) => {
       const { error: e } = await sb.rpc("device_settings", p);
       if (e) return fail(e, "Could not change the device approval");
-      toast("Saved."); V.devices(filter);
+      toast("Saved successfully."); V.devices(filter);
     };
     if ($("#dvEnd")) $("#dvEnd").onclick = async () => { if (await E.confirmBox("Start the approval now? From now on, every <b>new device</b> waits for your approval.", { ok: "Start Now" })) setIt({ p_on: null, p_end_grace: true }); };
     $("#dvTog").onclick = async () => {
@@ -178,7 +178,7 @@
       if (!(await E.confirmBox(`Remove <b>${esc(r?.name || "this device")}</b>? It is signed out and needs approval again.`, { ok: "Remove", danger: true }))) return;
       const { error: e } = await sb.rpc("device_decide", { p_id: b.dataset.rm, p_action: "remove" });
       if (e) return fail(e, "Could not remove the device");
-      toast("Device removed."); myDevices(el);
+      toast("Device removed successfully."); myDevices(el);
     }));
   }
 

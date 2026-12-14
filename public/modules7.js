@@ -112,7 +112,7 @@
         const lab = form.querySelector(`label[for="${CSS.escape(c.id || "-")}"]`);
         if ((c.required || /\*/.test(lab?.textContent || "")) && !String(c.value || "").trim()) {
           c.classList.add("wz-bad"); setTimeout(() => c.classList.remove("wz-bad"), 2500); c.focus();
-          toast(`Fill in: ${clean(lab?.textContent || c.placeholder || "this field")}`, true); return false;
+          toast(`Please fill in: ${clean(lab?.textContent || c.placeholder || "this field")}`, true); return false;
         }
       }
       return true;

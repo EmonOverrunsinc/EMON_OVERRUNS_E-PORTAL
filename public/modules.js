@@ -658,12 +658,12 @@
         business_name: val("ecBiz") || null, facebook_name: val("ecFb") || null, facebook_link: val("ecFbLink") || null,
         has_extra_facebook: radio("ecFbx") === "yes", extra_facebook_name: radio("ecFbx") === "yes" ? val("ecFb2") || null : null,
         facebook_verified: radio("ecFbv") === "yes" };
-      if (!now.first_name || !now.last_name) return toast("Enter the first name and the last name.", true);
-      if (!now.address) return toast("Enter the address.", true);
-      if (!now.application_date) return toast("Enter the opening date.", true);
+      if (!now.first_name || !now.last_name) return toast("Please enter the first name and the last name.", true);
+      if (!now.address) return toast("Please enter the address.", true);
+      if (!now.application_date) return toast("Please enter the opening date.", true);
       if (now.application_date > isoToday()) return toast("The opening date cannot be after today.", true);
-      if ((now.credit_limit ?? 0) < 0 || now.opening_balance < 0 || Number.isNaN(now.credit_limit) || Number.isNaN(now.opening_balance)) return toast("Enter amounts of zero or more.", true);
-      if (now.facebook_link && !FB_LINK.test(now.facebook_link)) return toast("Enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
+      if ((now.credit_limit ?? 0) < 0 || now.opening_balance < 0 || Number.isNaN(now.credit_limit) || Number.isNaN(now.opening_balance)) return toast("Please enter amounts of zero or more.", true);
+      if (now.facebook_link && !FB_LINK.test(now.facebook_link)) return toast("Please enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
       // only what changed is sent
       const same = (k) => {
         const a = c[k], b = now[k];
@@ -673,7 +673,7 @@
         return String(a ?? "") === String(b ?? "");
       };
       const changes = Object.fromEntries(Object.keys(now).filter((k) => !same(k)).map((k) => [k, now[k]]));
-      if (!Object.keys(changes).length) return toast("Nothing was changed.", true);
+      if (!Object.keys(changes).length) return toast("No changes were made.", true);
       const btn = $("[data-ok]", el); btn.disabled = true;
       const { data, error } = await sb.rpc("director_edit_customer", { p_id: c.id, p_changes: changes });
       btn.disabled = false;
@@ -1102,16 +1102,16 @@
       e.preventDefault();
       clearTimeout(pvTimer);
       const v = (id) => $("#" + id).value.trim();
-      if (!v("ncFirst") || !v("ncLast")) return toast("Enter the first and last name.", true);
+      if (!v("ncFirst") || !v("ncLast")) return toast("Please enter the first and last name.", true);
       const noMid = $("#ncNoMid").checked;
-      if (!noMid && !v("ncMiddle")) { toast("Enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
-      if (!v("ncPhone")) return toast("Enter the phone number.", true);
-      if (!v("ncAddr")) return toast("Enter the full address.", true);
-      if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
+      if (!noMid && !v("ncMiddle")) { toast("Please enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
+      if (!v("ncPhone")) return toast("Please enter the phone number.", true);
+      if (!v("ncAddr")) return toast("Please enter the full address.", true);
+      if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Please enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
       if (blockedWhy) return toast(blockedWhy, true);
       if (num(v("ncCredit")) < 0 || num(v("ncOpen")) < 0) return toast("The credit limit and opening balance cannot be negative.", true);
       const extra = $("input[name=ncFbx]:checked").value === "yes";
-      if (extra && !v("ncFb2")) return toast("Enter the additional Facebook name, or choose No.", true);
+      if (extra && !v("ncFb2")) return toast("Please enter the additional Facebook name, or choose No.", true);
       E.setBusy(e.target, true, "Submitting");
       let c;
       try {
@@ -1349,7 +1349,7 @@
     const dropOld = (old) => { if (old && isAdmin()) sb.storage.from("records").remove([old]).catch(() => {}); };
     if ($("#pfPhotoFile")) $("#pfPhotoFile").onchange = async (e) => {
       if (!e.target.files[0]) return;
-      if (!/^image\//.test(e.target.files[0].type)) return toast("Choose a photo (an image file).", true);
+      if (!/^image\//.test(e.target.files[0].type)) return toast("Please select a photo (an image file).", true);
       const f = await E.slimFile(e.target.files[0], "photo");
       const path = `customer/${c.id}/Profile_Photo_${Date.now()}.${extOf(f)}`;
       const up = await sb.storage.from("records").upload(path, f, { contentType: f.type });
@@ -1358,14 +1358,14 @@
       if (error) return fail(error, "Could not save the photo");
       await sb.from("attachments").insert({ owner_type: "customer", owner_id: c.id, kind: "photo", storage_path: path, file_name: `${c.account_no || c.application_no} Profile Photo`, mime: f.type, size: f.size });
       dropOld(c.photo_path);
-      toast("Photo saved."); V.customer(c.id);
+      toast("Photo saved successfully."); V.customer(c.id);
     };
     if ($("#pfPhotoDel")) $("#pfPhotoDel").onclick = async () => {
       if (!(await E.confirmBox(`Remove the photo of <b>${esc(fullName(c))}</b>? The profile will show no photo.`, { ok: "Remove Photo", danger: true }))) return;
       const { error } = await sb.rpc("set_customer_photo", { p_id: c.id, p_path: null });
       if (error) return fail(error, "Could not remove the photo");
       dropOld(c.photo_path);
-      toast("Photo removed."); V.customer(c.id);
+      toast("Photo removed successfully."); V.customer(c.id);
     };
     if ($("#pfHide")) $("#pfHide").onclick = async () => { // 3.99.199: HIDE IDENTITY on the printed / downloaded papers
       const on = !c.hide_identity;
@@ -1375,7 +1375,7 @@
       toast(on ? "Identity hidden on papers." : "Identity shown on papers."); V.customer(c.id);
     };
     $("#pfCopy").onclick = async () => {
-      try { await navigator.clipboard.writeText(c.public_ident || ""); toast("Public Identification copied."); }
+      try { await navigator.clipboard.writeText(c.public_ident || ""); toast("Public Identification copied to the clipboard."); }
       catch (_) { getSelection().selectAllChildren($("#pfKey")); toast("Press Ctrl+C (or tap Copy on a phone) to copy the selected Public Identification."); }
     };
     $$("#pfTabs button").forEach((t) => (t.onclick = () => {
@@ -1451,7 +1451,7 @@
       if (!(await E.confirmBox(`Delete this history line?<br><b>${esc(row?.action || "")}</b> ${esc(row?.note || "")}<br>It cannot be brought back.`, { ok: "Delete", danger: true }))) return;
       const { error } = await sb.rpc("delete_history_line", { p_source: src, p_id: Number(hid) });
       if (error) return fail(error, /delete_history_line|schema cache/i.test(error.message || "") ? "Run the database update 030_delete_history.sql first" : "Could not delete the history line");
-      toast("History line deleted."); V.customer(c.id);
+      toast("History line deleted successfully."); V.customer(c.id);
     }));
     if ($("#pvShow")) $("#pvShow").onclick = () => { const el = $("#pvCode"); const hidden = el.textContent.startsWith("•"); el.textContent = hidden ? el.dataset.code || "(none)" : "••••••••"; $("#pvShow").textContent = hidden ? "Hide" : "Show"; };
     if ($("#pfAdd")) $("#pfAdd").onchange = async (e) => { const here = E.stillHere(), f = await uploadRecords("customer", c.id, "requirement", Array.from(e.target.files)); toast(f ? `${f} file(s) failed to upload.` : "Uploaded.", f > 0); if (here()) V.customer(c.id); };
@@ -1564,7 +1564,7 @@
       if (c.status !== "verified") {
         const r = await sb.rpc("customer_action", { p_id: c.id, p_action: "verify", p_note: null });
         if (r.error) { fail(r.error, "Could not verify"); return false; }
-        c.status = "verified"; toast("Verification successful.");
+        c.status = "verified"; toast("Verified successfully.");
         // the status at the top shows VERIFIED at once
         $(".cust-hero")?.classList.replace("st-pending", "st-verified");
         const p = $(".cust-hero .ch-name .pill"); if (p) p.outerHTML = pill("verified");
@@ -1952,9 +1952,9 @@
     $("#niCancel").onclick = () => history.back();
     $("#niForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Choose an ACTIVE customer first.", true);
+      if (!cust) return toast("Please select an ACTIVE customer first.", true);
       const amt = num($("#niAmt").value);
-      if (!$("#niAmt").value || amt < 0) return toast("Enter the total amount.", true);
+      if (!$("#niAmt").value || amt < 0) return toast("Please enter the total amount.", true);
       const t = terms();
       if (!t) return toast($("#niTerms").value === "OTHER" ? "Type the terms of payment." : "Choose the terms of payment.", true);
       E.setBusy(e.target, true, "Saving");
@@ -2089,8 +2089,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       $("#rtCancel", m.el).onclick = m.close;
       $("#rtSave", m.el).onclick = async () => {
         const ls = lines(), amt = num($("#rtAmt", m.el).value);
-        if (!ls.length || ls.some((l) => !l.item && !l.desc)) return toast("Write the item or description on every line.", true);
-        if (!(amt > 0)) return toast("Enter the return amount.", true);
+        if (!ls.length || ls.some((l) => !l.item && !l.desc)) return toast("Please enter the item or description on every line.", true);
+        if (!(amt > 0)) return toast("Please enter the return amount.", true);
         if (amt > left + 0.001) return toast(`The return cannot be more than PHP ${peso(left)}.`, true);
         const b = $("#rtSave", m.el); b.disabled = true;
         const items = ls.map((l) => l.item || l.desc).join(", ");
@@ -2125,7 +2125,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         : `<div class="empty">No payment to link</div>`);
       $$("[data-go]", m.el).forEach((b) => (b.onclick = async () => {
         const p = opts.find((x) => x.id === b.dataset.go), amt = num($(`#lpA${p.id}`, m.el).value);
-        if (!(amt > 0)) return toast("Enter the amount to link.", true);
+        if (!(amt > 0)) return toast("Please enter the amount to link.", true);
         if (amt > num(p.available) + 0.004) return toast(`Only PHP ${peso(p.available)} of ${p.receipt_no} is available.`, true);
         if (amt > need + 0.004) return toast(`This invoice needs only PHP ${peso(need)}.`, true);
         b.disabled = true;
@@ -2277,9 +2277,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     $("#npCancel").onclick = () => history.back();
     $("#npForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Choose the customer first.", true);
+      if (!cust) return toast("Please select the customer first.", true);
       const amt = num($("#npAmt").value);
-      if (amt <= 0) return toast("Enter the amount received.", true);
+      if (amt <= 0) return toast("Please enter the amount received.", true);
       if (cust.status === "closed" && cust._due != null) { // 3.99.528
         if (cust._due <= 0.004) return toast("This account is CLOSED and fully paid. Nothing more can be recorded.", true);
         if (amt > cust._due + 0.004) return toast(`This account is CLOSED: it takes only up to its balance due, PHP ${peso(cust._due)}.`, true);
@@ -2454,7 +2454,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     $("#cmCancel").onclick = () => history.back();
     $("#cmForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Choose the customer first.", true);
+      if (!cust) return toast("Please select the customer first.", true);
       const v = (id) => $("#" + id).value.trim();
       E.setBusy(e.target, true, "Submitting");
       const { data: m, error } = await sb.from("credit_memos").insert({
@@ -2926,7 +2926,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     input.onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = "";
       if (!f) return;
-      if (f.size > 15 * 1024 * 1024) return toast("Choose a photo under 15 MB.", true);
+      if (f.size > 15 * 1024 * 1024) return toast("Please select a photo under 15 MB.", true);
       let blob;
       try { blob = await cleanSignature(f); } catch (err) { return toast(err.message || "This picture could not be used.", true); }
       const url = URL.createObjectURL(blob);
@@ -3051,22 +3051,22 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const r = await sb.rpc("set_my_signature", { p_path: null });
       if (r.error) return fail(r.error, "Could not remove the signature");
       if (isAdmin()) await loadSignatures(true);
-      toast("Signature removed."); V.profile();
+      toast("Signature removed successfully."); V.profile();
     };
     $("#mpFile").onchange = async (e) => {
       if (!e.target.files[0]) return;
       const f = await E.slimFile(e.target.files[0], "avatar"); // 2.2.2: a large phone photo is made small first
-      if (f.size > 5 * 1024 * 1024) return toast("Choose a photo under 5 MB.", true);
+      if (f.size > 5 * 1024 * 1024) return toast("Please select a photo under 5 MB.", true);
       const path = `${S.session.user.id}/Photo_${Date.now()}.${extOf(f)}`;
       const up = await sb.storage.from("avatars").upload(path, f, { contentType: f.type });
       if (up.error) return fail(up.error, "Upload failed");
       const r = await sb.rpc("set_my_avatar", { p_path: path });
       if (r.error) return fail(r.error, "Could not save the photo");
-      S.profile.avatar_path = path; toast("Photo saved."); V.profile();
+      S.profile.avatar_path = path; toast("Photo saved successfully."); V.profile();
     };
     if ($("#mpUserSave")) $("#mpUserSave").onclick = async () => {
       const u = $("#mpUser").value.trim().toLowerCase();
-      if (!/^[a-z0-9._]{3,20}$/.test(u)) return toast("Use 3–20 letters, numbers, dot or underscore.", true);
+      if (!/^[a-z0-9._]{3,20}$/.test(u)) return toast("Please use 3–20 letters, numbers, dot or underscore.", true);
       const r = await sb.rpc("set_my_username", { p_username: u });
       if (r.error) return fail(r.error, "Could not save the username");
       S.profile.username = u; toast(`Username @${u} saved.`); V.profile();
@@ -3093,13 +3093,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         e.target.disabled = true;
         const r = await sb.auth.registerPasskey();
         if (r.error) { e.target.disabled = false; const x = E.pkWhy(r.error); console.warn("passkey save:", r.error.name || r.error.code, r.error.message); return toast(x || "The passkey was not saved. Try again.", true); }
-        E.pkMem.set("eoPasskey", "1"); toast("Passkey saved."); draw();
+        E.pkMem.set("eoPasskey", "1"); toast("Passkey saved successfully."); draw();
       };
       $$("[data-pkdel]").forEach((b) => (b.onclick = async () => {
         if (!confirm("Remove this passkey? You can still sign in with your password.")) return;
         const r = await sb.auth.passkey.delete({ passkeyId: b.dataset.pkdel });
         if (r.error) return toast(E.pkWhy(r.error) || "Could not remove it.", true);
-        toast("Passkey removed."); draw();
+        toast("Passkey removed successfully."); draw();
       }));
     };
     draw();
@@ -3127,7 +3127,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `EMON-OVERRUNS-Backup-${day}.xlsx`; document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
       if (msg) msg.textContent = `Downloaded · ${sheets.length} sheets · ${sheets.reduce((s, x) => s + x.rows.length - 1, 0)} records${skipped.length ? ` · not included: ${skipped.join(", ")}` : ""}`;
-      toast("Backup downloaded.");
+      toast("Backup downloaded successfully.");
     } catch (e) { if (msg) msg.textContent = ""; fail(e, "Could not make the backup"); }
     btn.disabled = false;
   }
@@ -3184,7 +3184,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (up.error) return fail(up.error, "Upload failed");
       const r = await sb.from("company_settings").update({ logo_path: path, updated_at: new Date().toISOString() }).eq("id", 1);
       if (r.error) return fail(r.error, "Could not save the logo");
-      await E.loadBranding(); toast("Logo saved."); V.settings();
+      await E.loadBranding(); toast("Logo saved successfully."); V.settings();
     };
   };
   // shared with modules2.js and modules3.js

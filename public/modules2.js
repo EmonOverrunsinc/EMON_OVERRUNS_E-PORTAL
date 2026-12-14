@@ -127,8 +127,8 @@
     $("#neForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (id) => $("#" + id).value.trim();
-      if (!v("neFirst") || !v("neLast")) return toast("Enter the first and last name.", true);
-      if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return toast("Enter a valid email. The employee signs in with it.", true);
+      if (!v("neFirst") || !v("neLast")) return toast("Please enter the first and last name.", true);
+      if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return toast("Please enter a valid email. The employee signs in with it.", true);
       const rec = {
         first_name: v("neFirst"), last_name: v("neLast"), position: v("nePos") || null, ...(linked ? {} : { email: v("neEmail") }),
         phone: v("nePhone") || null, date_hired: v("neHired") || null, monthly_salary: num(v("neSalary")),
@@ -190,7 +190,7 @@
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
-      const v = $("input[name=wpTo]:checked", m.el)?.value; if (!v) return toast("Choose the workplace.", true);
+      const v = $("input[name=wpTo]:checked", m.el)?.value; if (!v) return toast("Please select the workplace.", true);
       const [k, to] = v.split(":");
       E.setBusy(e.currentTarget, true);
       const { data, error } = await sb.rpc("employee_place_set", { p_employee: em.id, p_kind: k, p_to: to || null });
@@ -341,7 +341,7 @@
       const path = await uploadPhoto("employee", id, f); if (!path) return;
       const { error } = await sb.rpc("set_employee_photo", { p_id: id, p_path: path });
       if (error) return fail(error, /set_employee_photo/.test(error.message || "") ? "Run the database update 033_employee_photo.sql first" : "Could not save the photo");
-      toast("Photo saved."); V.employee(id);
+      toast("Photo saved successfully."); V.employee(id);
     };
     // 3.0: an employee linked to a login account cannot be deleted (no Delete button)
     if (em.profile_id) $$("[data-rt-del]").forEach((b) => b.remove());
@@ -352,12 +352,12 @@
       const sel = $("#emLinkSel"); if (!sel) return;
       sel.innerHTML = list.length ? `<option value="">— Choose the login account —</option>` + list.map((x) => `<option value="${x.id}">${esc(x.full_name || "")} · ${esc(x.email || "")}${x.role === "admin" ? " · DIRECTOR" : ""}</option>`).join("") : `<option value="">No free login account</option>`;
       $("#emLink").onclick = async () => {
-        const pid = sel.value; if (!pid) return toast("Choose the login account.", true);
+        const pid = sel.value; if (!pid) return toast("Please select the login account.", true);
         const x = list.find((y) => y.id === pid);
         if (!(await E.confirmBox(`Link <b>${esc(fullName(em))}</b> to the login account <b>${esc(x.full_name || "")}</b> (${esc(x.email || "")})?<br><br>This is done once: the link cannot be removed, and the employee can no longer be deleted.`, { ok: "Link Account" }))) return;
         const { error } = await sb.rpc("link_employee_account", { p_employee: em.id, p_profile: pid });
         if (error) return fail(error, /link_employee_account/.test(error.message || "") ? "Run the database update 023_purchase_orders.sql first" : "Could not link the account");
-        toast("Login account linked."); V.employee(id);
+        toast("Login account linked successfully."); V.employee(id);
       };
     })();
     // 3.99.458: the language of this employee's notices (SQL 190)
@@ -370,7 +370,7 @@
       const acc = readAccess();
       const { error } = await sb.rpc("set_employee_access", { p_id: id, p_role: acc.role, p_modules: acc.modules, p_status: $("#emStatus") ? $("#emStatus").value : null });
       if (error) return fail(error, "Could not save");
-      toast("Access saved."); V.employee(id);
+      toast("Access saved successfully."); V.employee(id);
     };
     // 3.96: an ID or another document: its type goes in front of the file name (e.g. "SSS ID - photo.jpg")
     if ($("#emDoc")) $("#emDoc").onchange = async (e) => {
@@ -386,7 +386,7 @@
       $("[data-x]", m.el).onclick = m.close;
       $("[data-ok]", m.el).onclick = async (e) => {
         const reason = $("#tmReason", m.el).value.trim();
-        if (!reason) return toast("Enter the reason for termination.", true);
+        if (!reason) return toast("Please enter the reason for termination.", true);
         const btn = e.currentTarget; btn.disabled = true; // 3.35: sent once
         const { error } = await sb.rpc("terminate_employee", { p_id: id, p_date: $("#tmDate", m.el).value || isoToday(), p_reason: reason });
         if (error) { btn.disabled = false; return fail(error, "Could not terminate"); }
@@ -540,7 +540,7 @@
     if (!em) {
       const { data } = await sb.from("employees").select("*").neq("status", "terminated").order("employee_no");
       list = (data || []).filter((e) => e.approval_status !== "pending");
-      if (!list.length) return toast("There are no employees.", true);
+      if (!list.length) return toast("No employees found.", true);
     }
     const money = (id, label, show, val = 0) => `<div class="fpair" data-for="${show}"><label for="${id}">${label}</label><input type="number" id="${id}" min="0" step="0.01" value="${val}"></div>`;
     const m = E.modal(em ? `Issue Payslip — ${fullName(em)} (${em.employee_no})` : "Issue Payslip", `
@@ -610,7 +610,7 @@
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
       const e = emp();
-      if (!e) return toast("Choose the employee.", true);
+      if (!e) return toast("Please select the employee.", true);
       const net = calc();
       if (net <= 0) return toast("The net salary must be more than zero.", true);
       const btn = $("[data-save]", d); btn.disabled = true;
@@ -632,7 +632,7 @@
   async function payDialog(pre, onDone) {
     const [emps, bal] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
       readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month"))]);
-    if (bal.missing) return toast("Run the database update 063_payroll_pay_salary.sql first.", true);
+    if (bal.missing) return toast("Please run database update 063_payroll_pay_salary.sql first.", true);
     const open = bal.rows;
     const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + num(p.balance)));
     const list = (emps.data || []).filter((e) => owe.has(e.id));
@@ -692,8 +692,8 @@
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
       const p = slip(), amt = num($("#paAmt", d).value);
-      if (!p) return toast("Choose the payslip.", true);
-      if (!(amt > 0)) return toast("Enter the amount to pay.", true);
+      if (!p) return toast("Please select the payslip.", true);
+      if (!(amt > 0)) return toast("Please enter the amount to pay.", true);
       if (amt > num(p.balance) + 0.001) return toast(`Only PHP ${peso(p.balance)} is left on ${p.payslip_no}.`, true);
       const btn = $("[data-save]", d); btn.disabled = true;
       const { data, error } = await sb.rpc("pay_salary", { p_payslip: p.id, p_amount: amt, p_date: $("#paDate", d).value || isoToday(), p_method: $("#paMethod", d).value,
@@ -918,7 +918,7 @@
     if ($("#poForm")) $("#poForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (i) => $("#" + i).value.trim();
-      if (!v("poTitle")) return toast("Enter the position title.", true);
+      if (!v("poTitle")) return toast("Please enter the position title.", true);
       E.setBusy(e.target, true, "Adding"); // 3.35: added once
       const { error } = await sb.from("job_positions").insert({ title: v("poTitle"), company_name: v("poCo") || C.company.name, company_code: v("poCode") || "EO", monthly_salary: num(v("poSal")), duty_hours: v("poHrs") || null, description: v("poDesc") || null });
       E.setBusy(e.target, false);
@@ -1050,7 +1050,7 @@
       if (error) { btn.disabled = false; return fail(error, "Could not approve"); }
       if (data.employee_id && $("#jaValid")) await sb.rpc("set_employee_card_validity", { p_employee: data.employee_id, p_months: Number($("#jaValid").value) || 6 }).then(() => {}, () => {}); // 3.99.457 (SQL 189)
       toast(`Approved ${data.approval_no}. Saving the ID card PDF…`);
-      if (await E.saveApprovedCard(data.employee_id)) toast("ID card PDF saved.");
+      if (await E.saveApprovedCard(data.employee_id)) toast("ID card PDF saved successfully.");
       V.jobapp(id);
     };
     if ($("#jaReject")) $("#jaReject").onclick = async () => {
@@ -1128,12 +1128,12 @@
     $("#pjForm").onsubmit = async (e) => {
       e.preventDefault();
       const title = $("#pjTitle").value.trim();
-      if (!title) return toast("Enter the project title.", true);
+      if (!title) return toast("Please enter the project title.", true);
       const all = $$("#pjLines tr").map((tr) => ({ description: $(".d", tr).value.trim(), q: $(".q", tr).value.trim(), amount: num($(".a", tr).value) }));
       const lines = all.filter((l) => l.description || l.q || l.amount);
-      if (!lines.length) return toast("Add at least one budget line with its description and amount.", true);
-      if (lines.some((l) => !l.description)) return toast("Write the description of each budget line.", true);
-      if (lines.some((l) => !(l.amount > 0))) return toast("Enter the amount of each budget line.", true);
+      if (!lines.length) return toast("Please add at least one budget line with its description and amount.", true);
+      if (lines.some((l) => !l.description)) return toast("Please enter the description of each budget line.", true);
+      if (lines.some((l) => !(l.amount > 0))) return toast("Please enter the amount of each budget line.", true);
       if (lines.some((l) => l.q !== "" && !(num(l.q) > 0))) return toast("The qty must be more than 0, or leave it empty.", true);
       const total = lines.reduce((s, l) => s + l.amount, 0);
       E.setBusy(e.target, true, "Submitting");
@@ -1215,8 +1215,8 @@
     if ($("#ppForm")) $("#ppForm").onsubmit = async (e) => {
       e.preventDefault();
       const amt = num($("#ppAmt").value), by = $("#ppBy").value.trim();
-      if (amt <= 0) return toast("Enter the amount.", true);
-      if (!by) return toast("Enter who received the payment.", true);
+      if (amt <= 0) return toast("Please enter the amount.", true);
+      if (!by) return toast("Please enter who received the payment.", true);
       if (amt > num(pr.remaining)) toast(`Note: this is more than the remaining PHP ${peso(pr.remaining)}.`, true);
       E.setBusy(e.target, true, "Saving");
       const { data: p, error } = await sb.from("project_payments").insert({ project_id: id, pay_date: $("#ppDate").value || isoToday(), amount: amt, received_by: by, method: $("#ppMethod").value, reference_no: $("#ppRef").value.trim() || null }).select().single();
@@ -1334,9 +1334,9 @@
     $("#pcForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (i) => $("#" + i).value.trim();
-      if (!v("pcName")) return toast("Enter the company name.", true);
+      if (!v("pcName")) return toast("Please enter the company name.", true);
       const currency = curPicked("pcCur");
-      if (!currency) return toast("Tick PHP, BDT or both.", true);
+      if (!currency) return toast("Please tick PHP, BDT or both.", true);
       E.setBusy(e.target, true, "Saving");
       const id = E.uuid();
       const photo_path = await uploadPhoto("pay_company", id, $("#pcPhoto").files[0]);
@@ -1435,12 +1435,12 @@
       const path = await uploadPhoto("pay_company", id, f); if (!path) return;
       const { error } = await sb.rpc("set_company_photo", { p_id: id, p_path: path });
       if (error) return fail(error, "Could not save the photo");
-      toast("Photo saved."); V.paycompany(id);
+      toast("Photo saved successfully."); V.paycompany(id);
     };
     if ($("#paForm")) $("#paForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (i) => $("#" + i).value.trim();
-      if (!v("paName")) return toast("Enter the account name.", true);
+      if (!v("paName")) return toast("Please enter the account name.", true);
       E.setBusy(e.target, true, "Saving"); // 3.36: saved once
       const { error } = await sb.from("pay_accounts").insert({ company_id: id, account_name: v("paName"), account_number: v("paNo") || null, bank_name: v("paBank") || null, branch_name: v("paBranch") || null });
       if (error) { E.setBusy(e.target, false); return fail(error, "Could not save the account"); }
@@ -1550,11 +1550,11 @@
       e.preventDefault();
       const co = $("#nvCo").value, acc = $("#nvAcc").value, cur = curNow();
       const php = num($("#nvPhp").value), rate = num($("#nvRate").value), taka = num($("#nvTaka").value);
-      if (!co) return toast("Choose the company.", true);
-      if (!acc) return toast("Choose the account (add one in the company profile if the list is empty).", true);
-      if (cur !== "BDT" && php <= 0) return toast("Enter the amount in PHP.", true);
-      if (cur === "BOTH" && rate <= 0) return toast("Enter the exchange rate.", true);
-      if (cur === "BDT" && taka <= 0) return toast("Enter the amount in BDT.", true);
+      if (!co) return toast("Please select the company.", true);
+      if (!acc) return toast("Please select the account (add one in the company profile if the list is empty).", true);
+      if (cur !== "BDT" && php <= 0) return toast("Please enter the amount in PHP.", true);
+      if (cur === "BOTH" && rate <= 0) return toast("Please enter the exchange rate.", true);
+      if (cur === "BDT" && taka <= 0) return toast("Please enter the amount in BDT.", true);
       E.setBusy(e.target, true, "Saving");
       const amounts = cur === "PHP" ? { amount_php: php } : cur === "BDT" ? { amount_bdt: taka } : { amount_php: php, exchange_rate: rate };
       const { data: v, error: err } = await sb.from("pay_vouchers").insert({ company_id: co, account_id: acc, pay_date: $("#nvDate").value || isoToday(), ...amounts,
@@ -1607,7 +1607,7 @@
     $("[data-ok]", m.el).onclick = async (e) => {
       let acc = sel.value || null;
       const val = (k) => $(k, m.el).value.trim();
-      if (acc === "new" && !val("#vaName")) return toast("Write the account name.", true);
+      if (acc === "new" && !val("#vaName")) return toast("Please enter the account name.", true);
       e.target.disabled = true;
       if (acc === "new") {
         const { data: na, error: e1 } = await sb.from("pay_accounts").insert({ company_id: v.company_id, account_name: val("#vaName"), account_number: val("#vaNo") || null, bank_name: val("#vaBank") || null, branch_name: val("#vaBranch") || null }).select("id").single();
@@ -1616,7 +1616,7 @@
       }
       const { error } = await sb.rpc("set_voucher_account", { p_voucher: v.id, p_account: acc });
       if (error) { e.target.disabled = false; return fail(error, /set_voucher_account/.test(error.message || "") ? "Run the database update 059_voucher_account.sql first" : "Could not save the account"); }
-      m.close(); toast("Account saved."); reload();
+      m.close(); toast("Account saved successfully."); reload();
     };
   }
   V.voucher = async (id) => {

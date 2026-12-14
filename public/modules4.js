@@ -178,10 +178,10 @@
     $("#sbForm").onsubmit = async (e) => {
       e.preventDefault();
       const co = $("#sbCo").value, amt = Math.round(num($("#sbAmt").value) * 100) / 100, boxes = Math.floor(num($("#sbBoxes").value));
-      if (!co) return toast("Choose the company.", true);
-      if (!(amt > 0)) return toast("Enter the total bill amount.", true);
-      if (!$("#sbBatch").value.trim()) return toast("Enter the batch no.", true);
-      if (boxes < 1) return toast("Enter the total boxes.", true);
+      if (!co) return toast("Please select the company.", true);
+      if (!(amt > 0)) return toast("Please enter the total bill amount.", true);
+      if (!$("#sbBatch").value.trim()) return toast("Please enter the batch no.", true);
+      if (boxes < 1) return toast("Please enter the total boxes.", true);
       E.setBusy(e.target, true, "Saving");
       const up = (v) => v.trim().toUpperCase() || null;
       const { data: b, error: err } = await sb.from("stock_bills").insert({
@@ -417,10 +417,10 @@
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async () => {
       const g = (id) => $("#" + id, m.el).value;
-      if (!g("rnDate")) return toast("Enter the released date.", true);
-      if (!(num(g("rnPrice")) > 0)) return toast("Enter the price per box (PHP).", true);
-      if (!(num(g("rnRate")) > 0)) return toast("Enter the exchange rate (BDT for 1 PHP).", true);
-      if (g("rnShip") === "") return toast("Enter the shipping fee (0 if there is none).", true);
+      if (!g("rnDate")) return toast("Please enter the released date.", true);
+      if (!(num(g("rnPrice")) > 0)) return toast("Please enter the price per box (PHP).", true);
+      if (!(num(g("rnRate")) > 0)) return toast("Please enter the exchange rate (BDT for 1 PHP).", true);
+      if (g("rnShip") === "") return toast("Please enter the shipping fee (0 if there is none).", true);
       const btn = $("[data-ok]", m.el); btn.disabled = true;
       const { data, error } = await sb.rpc("release_stock_bill", { p_id: b.id, p_data: { release_date: g("rnDate"), price_per_box: num(g("rnPrice")), exchange_rate: num(g("rnRate")), shipping_cost: num(g("rnShip")), shipping_bill_no: g("rnBill") } });
       btn.disabled = false;
@@ -483,7 +483,7 @@
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async () => {
       const sales = num($("#slSales", m.el).value), eoo = num($("#slEoo", m.el).value), note = $("#slNote", m.el).value.trim() || null, date = $("#slDate", m.el).value || isoToday();
-      if (sales <= 0) return toast("Enter the total net sales.", true);
+      if (sales <= 0) return toast("Please enter the total net sales.", true);
       if (eoo < 0) return toast("EOO fees cannot be less than 0.", true);
       const btn = $("[data-ok]", m.el); btn.disabled = true;
       const rows = [{ stock_bill_id: b.id, entry_type: "sales", entry_date: date, amount: sales, description: note }];
@@ -521,9 +521,9 @@
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async () => {
       const t = type(), amt = num($("#fpAmt", m.el).value), rc = $("#fpRcpt", m.el).value.trim(), files = E.filesOf("fpFile");
-      if (amt <= 0) return toast("Enter the amount.", true);
-      if ((t === "fee" || t === "penalty") && !rc) return toast("Enter the receipt number.", true);
-      if ((t === "fee" || t === "penalty") && !files.length) return toast("Upload the receipt (photo or PDF).", true);
+      if (amt <= 0) return toast("Please enter the amount.", true);
+      if ((t === "fee" || t === "penalty") && !rc) return toast("Please enter the receipt number.", true);
+      if ((t === "fee" || t === "penalty") && !files.length) return toast("Please upload the receipt (photo or PDF).", true);
       const btn = $("[data-ok]", m.el); btn.disabled = true;
       const { data, error } = await sb.from("stock_bill_entries").insert({ stock_bill_id: b.id, entry_type: t, entry_date: $("#fpDate", m.el).value || isoToday(), amount: amt,
         receipt_no: rc || null, description: $("#fpDesc", m.el).value.trim() || null }).select("id").single();
