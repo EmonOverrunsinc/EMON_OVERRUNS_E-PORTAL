@@ -414,7 +414,7 @@
     const st = { pending: rn ? "FOR THE DIRECTOR'S REVIEW" : "FOR THE DIRECTOR'S REVIEW · CARD ON HOLD", approved: "APPROVED · NEW CARD TO BE MADE", done: nw ? "APPROVED · CARD ISSUED" : "APPROVED · NEW CARD MADE", rejected: "NOT APPROVED" }[r.status] || String(r.status || "").toUpperCase();
     // the details the employee changed on the form (saved when approved): the new value of each
     const ch = r.changes && typeof r.changes === "object" ? r.changes : null;
-    const chCells = !ch ? [] : [["phone", "Phone"], ["address", "Present Address"], ["permanent_address", "Permanent Address"], ["date_of_birth", "Date of Birth"], ["birth_place", "Birth Place"],
+    const chCells = !ch ? [] : [["middle_name", "Middle Name"], ["phone", "Phone"], ["address", "Present Address"], ["permanent_address", "Permanent Address"], ["date_of_birth", "Date of Birth"], ["birth_place", "Birth Place"],
       ["gender", "Gender"], ["religion", "Religion"], ["blood_group", "Blood Group"], ["father_name", "Father's Name"], ["mother_name", "Mother's Name"], ["spouse_name", "Wife's / Husband's Name"],
       ["id_type", "ID Type"], ["id_number", "ID Number"], ["emergency_name", "Emergency Contact"], ["emergency_relation", "Relationship"], ["emergency_phone", "Emergency Contact No"], ["emergency_address", "Emergency Address"]]
       .filter(([k]) => k in ch).map(([k, l]) => [l, k === "date_of_birth" ? mdy(ch[k]) : String(ch[k] ?? "").toUpperCase() || "— (CLEARED)", /address/.test(k)]);
