@@ -410,8 +410,8 @@
   function reissueAppPage(r, em, card, photo, sig = "") {
     const nm = fullName(em).toUpperCase(), pos = String(em.position || "").toUpperCase();
     const ok = ["approved", "done"].includes(r.status), sign = ok && r.decided_by_name ? E.approvedBy(null, r.decided_by_name, r.decided_at) : null;
-    const rn = r.kind === "renewal"; // 3.99.529: a RENEWAL (the card works until the new card) or a REISSUE (the card on hold)
-    const st = { pending: rn ? "FOR THE DIRECTOR'S REVIEW" : "FOR THE DIRECTOR'S REVIEW · CARD ON HOLD", approved: "APPROVED · NEW CARD TO BE MADE", done: "APPROVED · NEW CARD MADE", rejected: "NOT APPROVED" }[r.status] || String(r.status || "").toUpperCase();
+    const rn = r.kind === "renewal", nw = r.kind === "new"; // 3.99.634: NEW = the first card, its form made from the saved data // 3.99.529: a RENEWAL (the card works until the new card) or a REISSUE (the card on hold)
+    const st = { pending: rn ? "FOR THE DIRECTOR'S REVIEW" : "FOR THE DIRECTOR'S REVIEW · CARD ON HOLD", approved: "APPROVED · NEW CARD TO BE MADE", done: nw ? "APPROVED · CARD ISSUED" : "APPROVED · NEW CARD MADE", rejected: "NOT APPROVED" }[r.status] || String(r.status || "").toUpperCase();
     // the details the employee changed on the form (saved when approved): the new value of each
     const ch = r.changes && typeof r.changes === "object" ? r.changes : null;
     const chCells = !ch ? [] : [["phone", "Phone"], ["address", "Present Address"], ["permanent_address", "Permanent Address"], ["date_of_birth", "Date of Birth"], ["birth_place", "Birth Place"],
@@ -429,13 +429,13 @@
       <div class="ph-title">EMPLOYEE ID CARD APPLICATION FORM</div>
       ${E.box("Employee Details", `<div class="pgrid2">${E.cell("Full Name", nm, "hl")}${E.cell("Employee No", em.employee_no)}${E.cell("Position", pos)}${E.cell("Date Hired", mdy(em.date_hired))}
         ${E.cell("Phone", em.phone)}${E.cell("Email", em.email)}</div>`)}
-      ${E.box("Current ID Card", `<div class="pgrid2">${E.cell("Card No", card?.card_no)}${E.cell("Card Status", r.status === "pending" && !rn ? "ON HOLD" : String(STATE[card?.status] || card?.status || "").toUpperCase())}
+      ${E.box(nw ? "EOID Card Issued" : "Current ID Card", `<div class="pgrid2">${E.cell("Card No", card?.card_no)}${E.cell("Card Status", r.status === "pending" && !rn ? "ON HOLD" : String(STATE[card?.status] || card?.status || "").toUpperCase())}
         ${E.cell("Issued", mdy(card?.issued_at))}${E.cell("Valid Until", mdy(card?.valid_until))}</div>`)}
-      ${E.box("Application", `<div class="pgrid2">${E.cell("Application Type", rn ? "RENEWAL OF THE EOID CARD" : "NEW ID CARD · REISSUE")}${E.cell(rn ? "Renewal" : "Reason", rn ? `VALID UNTIL ${mdy(card?.valid_until).toUpperCase()}` : r.reason, "hl")}
+      ${E.box("Application", `<div class="pgrid2">${E.cell("Application Type", nw ? "NEW EOID CARD · FIRST CARD" : rn ? "RENEWAL OF THE EOID CARD" : "NEW ID CARD · REISSUE")}${nw ? E.cell("Card Issued", card?.card_no, "hl") : E.cell(rn ? "Renewal" : "Reason", rn ? `VALID UNTIL ${mdy(card?.valid_until).toUpperCase()}` : r.reason, "hl")}
         ${E.cell("Date Filed", mdy(r.filed_at))}${E.cell("Filed By", r.filed_by_name)}${E.cell("Details", r.details, "span2")}${E.cell("Status", st, "span2")}
         ${r.decision_note ? E.cell("Director's Note", r.decision_note, "span2") : ""}</div>`)}
       ${chCells.length ? E.box(r.applied_at ? "Details Changed · Saved" : "Details Changed · New Details", `<div class="pgrid2">${chCells.map(([l, v, wide]) => E.cell(l, v, wide ? "span2" : "")).join("")}</div>`) : ""}
-      ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct. ${rn ? "I understand that my current ID card works until the new card is ready and is replaced by it" : "I understand that my current ID card is on hold and is revoked when this application is approved"}, and that a lost card found must be returned to the office.</p>`)}
+      ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct. ${nw ? "I understand that the EOID card belongs to the company and is returned when I leave" : rn ? "I understand that my current ID card works until the new card is ready and is replaced by it" : "I understand that my current ID card is on hold and is revoked when this application is approved"}, and that a lost card found must be returned to the office.</p>`)}
       ${E.sigs("Applicant's Signature / Date", sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign)}`;
   }
   async function printReissueApp(r, auto = "") {

@@ -23,7 +23,7 @@
   // 3.91: an UNPAID voucher (a coverage added to the account) is not counted until the payment is received
   const unpaid = (v) => v.status === "unpaid";
   const overdue = (v) => unpaid(v) && v.pay_by && v.pay_by < E.isoToday();
-  const cvState = (v) => (!unpaid(v) ? pill("approved", "PAID") : overdue(v) ? pill("rejected", `EXPIRED · ${mdy(v.pay_by)}`) : pill("pending", `UNPAID · PAY BEFORE ${mdy(v.pay_by)}`));
+  const cvState = (v) => (!unpaid(v) ? pill("approved", "PAID") : overdue(v) ? pill("rejected", `CANCELLED · EXPIRED ${mdy(v.pay_by)}`) : pill("pending", `UNPAID · PAY BEFORE ${mdy(v.pay_by)}`));
   const methodLabel = (k) => (k === "account" ? "Customer Account" : METHODS[k] || k || ""); // 3.95: paid through the customer's account
   const methodText = (v) => (unpaid(v) ? "TO COLLECT" : methodLabel(v.method));
   // 3.95: who the money is from: a customer (their account no), an employee (their ID no) or anyone else (nothing)
@@ -44,16 +44,20 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
     .filter((x) => E.hasModule(x[2]) && (x[2] !== "eooffice" || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
   const MNL = [["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
+    ["qctests", "QC Tests", "shield", "Quality checks of the goods", "eooffice"], ["cvouchers", "Collection Vouchers", "wallet", "Money to collect and collected", "eooffice"],
     ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
     ["outlets", "Stores", "building", "Store sales and monthly statements", "outlets"],
     ["officevouchers", "Office Vouchers", "receipt", "Money received and paid out at once", "eooffice"]]; // 3.99.545: Download Log (was Registration) is in Settings
   const mnlCount = {
+    qctests: () => sb.from("qc_tests").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} QC test${r.count === 1 ? "" : "s"}`)),
+    cvouchers: () => sb.from("collection_vouchers").select("id", { count: "exact", head: true }).eq("status", "unpaid").gte("pay_by", E.isoToday())
+      .then((r) => (r.error ? "" : r.count ? `${r.count} to collect` : "Nothing to collect")),
     custorders: () => sb.from("customer_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "approved"]).then((r) => (r.error ? "" : r.count ? `${r.count} open order${r.count === 1 ? "" : "s"}` : "No open orders")),
     creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
     projects: () => sb.from("projects").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} project${r.count === 1 ? "" : "s"}`)),
@@ -78,7 +82,6 @@
     ["cash_vouchers", "CASH VOUCHER", "csh_no", "csh_date", "officevouchers", "amount"]]; // 3.99.419
   // 3.99.408: OFFICE VOUCHERS (SQL 175): one step makes a Collection Voucher (money received) and a Cash Voucher (the same
   // money paid out right away), linked; one paper shows both
-  const OV_METHODS = [["cash", "Cash"], ["gcash", "GCash"], ["bank", "Bank"], ["check", "Check"], ["other", "Other"]];
   const pairPaper = (c, v) => {
     const amt = Number(c.amount || 0), money = `PHP ${E.peso(amt)}`, inWords = E.words ? String(E.words(amt) || "").toUpperCase() : "";
     const row = (k, val) => `<tr><th>${k}</th><td>${esc(val || "—")}</td></tr>`;
@@ -103,7 +106,7 @@
     if (!el) return;
     const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
     const [reqs, cards, emps] = await Promise.all([safe(sb.from("card_reissue_requests").select("*").order("filed_at", { ascending: false }).limit(500)),
-      safe(sb.from("employee_cards").select("id, employee_id, card_no, status, stage, issued_at, valid_until, fee_cv_id, fee_deducted_at, application_no").order("issued_at", { ascending: true })),
+      safe(sb.from("employee_cards").select("id, employee_id, card_no, status, stage, issued_at, valid_until, fee_cv_id, fee_deducted_at, application_no, issued_by_name").order("issued_at", { ascending: true })),
       safe(sb.from("employees").select("id, first_name, last_name, employee_no"))]);
     if (!el.isConnected) return;
     const emOf = new Map(emps.map((e) => [e.id, e]));
@@ -119,7 +122,7 @@
   }
   V.officevouchers = async () => {
     const can = E.isAdmin() || E.canWrite("eooffice");
-    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow act-tiles ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
+    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow act-tiles ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
     const here = E.stillHere();
     if (E.isAdmin()) E.loadSigners?.([E.S.profile.id]).catch(() => {}); // the Director's stamp for the Cash Voucher
     // 3.99.456: the office's money in one place: statistics, the month's chart and every Collection Voucher and Cash Voucher
@@ -129,7 +132,7 @@
     if (!here()) return;
     if (cashR.error && colR.error) { $("#ovList").innerHTML = `<div class="empty">${esc(cashR.error.message || colR.error.message)}</div>`; return; }
     const wk = !E.isAdmin(), since = E.isoDay(new Date(Date.now() - 6 * 864e5)), in7 = (d) => !wk || String(d || "").slice(0, 10) >= since; // 3.99.619: an employee: the last 7 days only
-    const cash = (cashR.data || []).filter((c) => c.status !== "cancelled" && in7(c.csh_date)), cols = (colR.data || []).filter((v) => v.status !== "cancelled" && (in7(v.cv_date) || v.status !== "paid")), cvOf = new Map(cols.map((v) => [v.id, v])); // 3.99.495: cancelled ones are not listed
+    const cash = (cashR.data || []).filter((c) => c.status !== "cancelled" && c.collection_id && in7(c.csh_date)) /* 3.99.634: no Petty Cash */, cols = (colR.data || []).filter((v) => v.status !== "cancelled" && (in7(v.cv_date) || v.status !== "paid")), cvOf = new Map(cols.map((v) => [v.id, v])); // 3.99.495: cancelled ones are not listed
     const sal = (salR.data || []).filter((x) => in7(x.pay_date));
     const m = E.isoToday().slice(0, 7), inM = (d) => String(d || "").slice(0, 7) === m, live = (r) => r.status !== "cancelled";
     const sum = (rows) => rows.reduce((t, r) => t + Number(r.amount || 0), 0);
@@ -142,7 +145,7 @@
       ...sal.map((x) => ({ kind: "sal", id: x.id, no: x.payment_no, date: x.pay_date, who: `${x.employees?.first_name || ""} ${x.employees?.last_name || ""}`.trim(), what: "SALARY", amount: x.amount, status: "paid", r: x }))]
       .sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.r.created_at).localeCompare(String(x.r.created_at)));
     $("#ovList").innerHTML = `<div class="tiles ov-tiles">${tile("Collected", `PHP ${E.peso(sum(colM))}`, `${colM.length} collection voucher${colM.length === 1 ? "" : "s"} · ${E.monthText ? E.monthText(m) : m}`, "ok")}
-        ${tile("Paid Out", `PHP ${E.peso(outM)}`, "Petty cash + salary")}
+        ${tile("Paid Out", `PHP ${E.peso(outM)}`, "Cash + salary")}
         ${tile("Net", `PHP ${E.peso(sum(colM) - outM)}`, "Collected − paid out", sum(colM) - outM < 0 ? "bad" : "")}</div>
       ${isAdmin() ? `<section class="box ovx" id="ovEoid"><h3>${ic("idcard")} EOID Card Applications</h3><div class="loading">Loading…</div></section>` : ""}
       <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="sal">Salary</button></div>
@@ -186,29 +189,6 @@
     paint("");
     eoidApps($("#ovEoid")).catch(() => {}); // 3.99.539: instead of the Net Flow chart
     E.setRecords?.(`Vouchers: ${rows.length}`);
-    // 3.99.461: PETTY CASH VOUCHER: money paid out of the office cash on its own (SQL 191)
-    if ($("#ovPetty")) $("#ovPetty").onclick = () => {
-      const m = E.modal("New Petty Cash Voucher", `<div class="fields wide">
-          <label for="pcDate">Date</label><input id="pcDate" type="date" value="${E.isoToday()}" max="${E.isoToday()}">
-          <label for="pcAmt">Amount</label><input id="pcAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00">
-          <label for="pcTo">Paid To</label><input id="pcTo" type="text" maxlength="120" placeholder="Who the money is paid to">
-          <label for="pcPurpose">Purpose</label><input id="pcPurpose" type="text" maxlength="200" placeholder="e.g. WATER DELIVERY">
-          <label for="pcMethod">Method</label><select id="pcMethod">${OV_METHODS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-          <label for="pcRef">Reference No</label><input id="pcRef" type="text" maxlength="80" placeholder="Optional"></div>`,
-        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="pcSave">${ic("check")} Save Petty Cash Voucher</button>`);
-      $("[data-x]", m.el).onclick = () => m.close();
-      $("#pcSave", m.el).onclick = async () => {
-        const v = (id) => $("#" + id, m.el).value.trim();
-        if (!(Number(v("pcAmt")) > 0)) return toast("Please enter the amount.", true);
-        if (!v("pcTo")) return toast("Please enter who the money is paid to.", true);
-        if (!v("pcPurpose")) return toast("Please enter the purpose.", true);
-        const btn = $("#pcSave", m.el); btn.disabled = true;
-        const { data: r, error: err } = await sb.rpc("create_petty_cash", { p_data: { date: v("pcDate"), amount: v("pcAmt"), paid_to: v("pcTo"), purpose: v("pcPurpose"), method: v("pcMethod"), reference_no: v("pcRef") } });
-        btn.disabled = false;
-        if (err) return E.fail(err, /create_petty_cash|schema cache|PGRST202/.test(err.message || "") ? "Run the database update 191 first" : "Could not save the voucher");
-        m.close(); toast(`Saved: ${r.csh_no}.`); V.officevouchers();
-      };
-    };
   };
   V.register = async () => {
     if (!E.isAdmin()) { E.shell("settings", "Download Log", `<div class="empty">Only the Director opens the Download Log.</div>`); return; }
@@ -269,12 +249,14 @@
       E.openPreview(title + " dashboard", [E.printHead(title.toUpperCase()) + posts + `<table class="soa-t"><thead><tr><th>Office area</th><th>Summary</th></tr></thead><tbody>${rows}${metrics}</tbody></table>`]);
     };
   };
+  // 3.99.634: QC Tests and Collection Vouchers have their own pages (they were 2 tabs on this page)
   V.eooffice = async (tab, month) => {
+    if (tab === "qc" || tab === "cv") { location.replace(tab === "qc" ? "#qctests" : `#cvouchers${month ? "/" + month : ""}`); return; }
     const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (x[4] !== "eooffice" || E.isStaff())));
     E.shell("eooffice", "Manila Office", `<section class="off-hours" id="offHours" hidden></section><section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
       ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>
-      <div id="eoBody">${busy()}</div>`);
+`);
     E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets"), { stock: true }); E.officeStaff?.($("#offStaff"), "manila"); E.officeHoursBox?.($("#offHours"), "MANILA"); // 3.99.583 // 3.99.326: the office's assigned employees on top
     if ($("#dPrize")) sb.rpc("prize_pool").then(({ data: p }) => { // 3.99.250: the prize pool, on the office page
       const el = $("#dPrize"); if (!el || !p) return;
@@ -284,15 +266,21 @@
     }, () => {});
     const here = E.stillHere();
     cards.forEach(([k]) => mnlCount[k] && mnlCount[k]().then((t) => { if (here() && $(`#mnlN-${k}`)) $(`#mnlN-${k}`).textContent = t; }, () => {}));
-    if (!E.hasModule("eooffice") || !E.isStaff()) { $("#eoBody").innerHTML = ""; return; }
+  };
+  async function eoSection(k, month) {
+    const qcPage = k === "qc";
+    E.shell(qcPage ? "qctests" : "cvouchers", qcPage ? "QC Tests" : "Collection Vouchers", `${eoTabs(qcPage ? "qctests" : "cvouchers")}<div id="eoBody">${busy()}</div>`);
+    if (!E.isStaff()) { location.replace("#eooffice"); return; }
+    const here = E.stillHere();
+    const none = Promise.resolve({ data: [] });
     const [qc, cv] = await Promise.all([
-      E.allRows(() => sb.from("qc_tests").select("*").order("created_at", { ascending: false }), 1000, 2000),
-      E.allRows(() => sb.from("collection_vouchers").select("*").order("cv_date", { ascending: false }).order("created_at", { ascending: false }), 1000, 5000)]);
+      qcPage ? E.allRows(() => sb.from("qc_tests").select("*").order("created_at", { ascending: false }), 1000, 2000) : none,
+      qcPage ? none : E.allRows(() => sb.from("collection_vouchers").select("*").order("cv_date", { ascending: false }).order("created_at", { ascending: false }), 1000, 5000)]);
     if (!here() || !$("#eoBody")) return;
     const bad = qc.error || cv.error;
     if (bad) { $("#eoBody").innerHTML = notSet(bad) ? needUpdate : `<div class="empty">${esc(bad.message)}</div>`; return; }
     const wk = !E.isAdmin(), since = E.isoDay(new Date(Date.now() - 6 * 864e5)); // 3.99.619: an employee: the last 7 days only (vouchers still to collect stay)
-    const tests = (qc.data || []).filter((t) => !wk || E.isoDay(new Date(t.created_at)) >= since), allCv = (cv.data || []).filter((v) => !wk || unpaid(v) || String(v.cv_date || "") >= since), vouchers = allCv.filter((v) => !unpaid(v)), toCollect = allCv.filter(unpaid);
+    const tests = (qc.data || []).filter((t) => !wk || E.isoDay(new Date(t.created_at)) >= since), allCv = (cv.data || []).filter((v) => !wk || unpaid(v) || String(v.cv_date || "") >= since), vouchers = allCv.filter((v) => !unpaid(v)), toCollect = allCv.filter((v) => unpaid(v) && !overdue(v)), expired = allCv.filter(overdue);
     const now = thisMonth(), last = prevMonth(now);
     const sum = (rows) => rows.reduce((s, v) => s + num(v.amount), 0);
     const byMonth = new Map();
@@ -303,19 +291,17 @@
     const avgScore = scored.length ? Math.round(scored.reduce((s, t) => s + t.score, 0) / scored.length) : null;
     const six = Array.from({ length: 6 }, (_, i) => prevMonth(now, 5 - i)).map((m) => ({ m, total: sum(byMonth.get(m) || []) }));
     const top = Math.max(1, ...six.map((x) => x.total));
-    const t = tab || "qc";
     $("#eoBody").innerHTML = `
       <div class="eo-mini">
         <div class="tiles">
-          <div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">QC This Month</div><div class="v">${qNow.length}</div><small>${avgScore == null ? "No result yet" : `${passNow} pass · ${scored.length - passNow} fail · average ${avgScore} / 100`}</small></div>
+          ${qcPage ? `<div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">QC This Month</div><div class="v">${qNow.length}</div><small>${avgScore == null ? "No result yet" : `${passNow} pass · ${scored.length - passNow} fail · average ${avgScore} / 100`}</small></div>` : `
           <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">This Month</div><div class="v">${peso(sum(byMonth.get(now) || []))}</div><small>${(byMonth.get(now) || []).length} voucher(s)</small></div>
           <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">Last Month</div><div class="v">${peso(sum(byMonth.get(last) || []))}</div><small>${monthText(last)}</small></div>
-          ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${toCollect.length} voucher(s)${toCollect.filter(overdue).length ? ` · ${toCollect.filter(overdue).length} expired` : ""} · not counted until paid</small></div>` : ""}
+          ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${toCollect.length} voucher(s) · not counted until paid</small></div>` : ""}`}
         </div>
-        <div class="eo-bars" aria-label="Collection by month">${six.map((x) => `<button type="button" class="eo-bar${x.m === now ? " now" : ""} ${x.total >= six.reduce((a, y) => a + y.total, 0) / 6 ? "up" : "dn"}" data-m="${x.m}" title="${esc(monthText(x.m))}: PHP ${peso(x.total)}">
-          <span class="eo-fill" style="height:${Math.max(3, Math.round((x.total / top) * 100))}%"></span><small>PHP ${short(x.total)}</small><b>${monthShort(x.m)}</b></button>`).join("")}</div>
+        ${qcPage ? "" : `<div class="eo-bars" aria-label="Collection by month">${six.map((x) => `<button type="button" class="eo-bar${x.m === now ? " now" : ""} ${x.total >= six.reduce((a, y) => a + y.total, 0) / 6 ? "up" : "dn"}" data-m="${x.m}" title="${esc(monthText(x.m))}: PHP ${peso(x.total)}">
+          <span class="eo-fill" style="height:${Math.max(3, Math.round((x.total / top) * 100))}%"></span><small>PHP ${short(x.total)}</small><b>${monthShort(x.m)}</b></button>`).join("")}</div>`}
       </div>
-      <div class="tabs" id="eoTabs"><button type="button" data-t="qc" class="${t === "qc" ? "on" : ""}">QC Test</button><button type="button" data-t="cv" class="${t === "cv" ? "on" : ""}">Collection Voucher</button></div>
       <div id="eoTab"></div>`;
     const qcCols = [{ label: "QC No", get: (r) => r.qc_no }, { label: "Date", get: (r) => mdy(r.created_at) }, { label: "Serial No", get: (r) => r.serial_no || "" },
       { label: "Item", get: (r) => r.item || "" }, { label: "Brand", get: (r) => r.brand || "" }, { label: "Batch", get: (r) => r.batch || "" }, { label: "CTN", get: (r) => r.ctn || "" },
@@ -326,7 +312,6 @@
       { label: "Method", get: methodText }, { label: "Amount", num: true, get: (r) => peso(r.amount) }, { label: "Status", html: cvState },
       { label: "Receipt", html: (r) => (r.receipt_path ? pill("approved", "ON FILE") : pill("pending", "NO RECEIPT")) }, { label: "Made By", get: (r) => r.created_by_name || "" }];
     const show = (k, m) => {
-      $$("#eoTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === k));
       const box = $("#eoTab");
       if (k === "qc") {
         box.innerHTML = `<div class="btnrow">${canW() ? `<a class="btn primary" href="#newqc">${ic("plus")} New QC Test</a>` : ""}<button type="button" class="btn" id="qcPlain">${ic("print")} Print QC Test Form</button></div>
@@ -372,17 +357,21 @@
         return;
       }
       box.innerHTML = `${canW() ? `<div class="btnrow act-tiles"><a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a></div>` : ""}
-        ${toCollect.length ? `<h3 class="sec">${ic("clock")} To Collect (${toCollect.length}) · PHP ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div><h3 class="sec">Collected — by month</h3>` : ""}
+        ${toCollect.length ? `<h3 class="sec">${ic("clock")} To Collect (${toCollect.length}) · PHP ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div>` : ""}
+        ${expired.length ? `<h3 class="sec">${ic("x")} Cancelled — Expired (${expired.length})</h3><div id="cvExpired">${E.grid({ cols: cvCols, rows: expired, onRow: true })}</div>` : ""}
+        ${toCollect.length || expired.length ? `<h3 class="sec">Collected — by month</h3>` : ""}
         <div id="cvMonths">${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m) }, { label: "Vouchers", num: true, get: (r) => r.n }, { label: "Total Collected", num: true, get: (r) => peso(r.total) }],
           rows: monthRows, onRow: true, empty: "No collection recorded yet." })}</div>`;
       if ($("#cvUnpaid")) E.bindGrid($("#cvUnpaid"), toCollect, (r) => (location.hash = "collection/" + r.id));
+      if ($("#cvExpired")) E.bindGrid($("#cvExpired"), expired, (r) => (location.hash = "collection/" + r.id));
       E.bindGrid($("#cvMonths"), monthRows, (r) => show("cv", r.m));
     };
-    $$("#eoTabs button").forEach((b) => (b.onclick = () => show(b.dataset.t)));
     $$(".eo-bar").forEach((b) => (b.onclick = () => show("cv", b.dataset.m)));
-    show(t, month);
-    E.setRecords(`QC tests: ${tests.length} · vouchers: ${vouchers.length}${toCollect.length ? ` · unpaid: ${toCollect.length}` : ""}`);
-  };
+    show(k, month);
+    E.setRecords(qcPage ? `QC tests: ${tests.length}` : `Vouchers: ${vouchers.length}${toCollect.length ? ` · unpaid: ${toCollect.length}` : ""}`);
+  }
+  V.qctests = () => eoSection("qc");
+  V.cvouchers = (m) => eoSection("cv", m);
 
   // ======================================================================
   // QC Test (3.33): the plain QC TEST form (no barcode) is printed from Download Forms and filled in on paper. Then Add QC Test
@@ -483,7 +472,7 @@
     if (!here()) return;
     if (tq.error && notSet(tq.error)) { $("#main").innerHTML = needUpdate; return; }
     const t = tq.data;
-    if (!t) { $("#main").innerHTML = `<div class="empty">QC test not found. <a href="#eooffice">Back to Manila Office</a></div>`; return; }
+    if (!t) { $("#main").innerHTML = `<div class="empty">QC test not found. <a href="#qctests">Back to QC Tests</a></div>`; return; }
     if (rq.error && /qc_results|permission/i.test(rq.error.message || "")) { $("#main").innerHTML = `<div class="empty">QC Test needs the database update <b>025_qc_simple.sql</b>. Run it in the Supabase SQL Editor.</div>`; return; }
     const r = rq.data || { checks: {}, numbers: {}, docs: [] };
     $(".band h1") && ($(".band h1").textContent = `QC Test › ${t.qc_no}`);
@@ -580,7 +569,7 @@
       const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
       if (error) return fail(error, "Could not delete");
       if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "eooffice";
+      toast("Deleted successfully."); location.hash = "qctests";
     };
   }
 
@@ -726,7 +715,7 @@
       const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
       if (error) return fail(error, "Could not delete");
       if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "eooffice";
+      toast("Deleted successfully."); location.hash = "qctests";
     };
   }
 
@@ -905,7 +894,7 @@
     const { data: v, error } = await sb.from("collection_vouchers").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
     if (error && notSet(error)) { $("#main").innerHTML = needUpdate; return; }
-    if (!v) { $("#main").innerHTML = `<div class="empty">Collection voucher not found. <a href="#eooffice/cv">Back to Manila Office</a></div>`; return; }
+    if (!v) { $("#main").innerHTML = `<div class="empty">Collection voucher not found. <a href="#cvouchers">Back to Collection Vouchers</a></div>`; return; }
     const url = v.receipt_path ? (await E.signedMap([v.receipt_path])).get(v.receipt_path) || "" : "";
     if (!here()) return;
     const isPdf = /\.pdf$/i.test(v.receipt_path || "");
@@ -921,16 +910,17 @@
         <span>${Object.keys(r.changes || {}).filter((k) => FIELD[k]).map((k) => `${esc(FIELD[k])}: <s>${esc(shown(k, r.previous?.[k]))}</s> → <b>${esc(shown(k, r.changes[k]))}</b>`).join(" · ") || "details changed"}</span></li>`).join("")}</ol></fieldset>` : "";
     $(".band h1") && ($(".band h1").textContent = `Collection Voucher › ${v.cv_no}`);
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · PHP ${peso(v.amount)} ${cvState(v)}${ver?.version > 1 ? ` <span class="pill">VERSION ${ver.version}</span>` : ""}</div><div class="wbody">
-      ${unpaid(v) ? `<div class="banner ${overdue(v) ? "closed" : "warn"}">${ic("clock")} <b>UNPAID${overdue(v) ? " — EXPIRED" : ""}</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Not counted in the collection until the payment is received: press <b>Receive Payment</b> and scan the QR code of the printed voucher (no scan for the Customer Account).</div>`
+      ${overdue(v) ? `<div class="banner closed">${ic("x")} <b>CANCELLED — EXPIRED</b> · it was not paid by ${esc(mdy(v.pay_by))}, so it was cancelled automatically and <b>cannot be paid</b>. Make a new voucher if the money is still to be collected.</div>`
+        : unpaid(v) ? `<div class="banner warn">${ic("clock")} <b>UNPAID</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Not counted in the collection until the payment is received: press <b>Receive Payment</b> and scan the QR code of the printed voucher (no scan for the Customer Account).</div>`
         : v.paid_at ? `<div class="banner ok">${ic("check")} <b>PAID</b> on ${esc(mdy(v.cv_date))}${v.received_by ? ` · received by ${esc(v.received_by)}` : ""} · recorded by ${esc(v.paid_by_name || "")} · issued ${esc(mdy(v.issued_on))}</div>` : ""}
       <div class="pgrid2 qc-head">${E.cell("Voucher No", v.cv_no)}${E.cell(unpaid(v) ? "Issued" : "Date", mdy(unpaid(v) ? v.issued_on || v.cv_date : v.cv_date))}${E.cell("Received From", v.received_from)}${E.cell(unpaid(v) ? "Amount to Collect" : "Amount", peso(v.amount), "hl")}
         ${E.cell("Method", methodText(v))}${E.cell("Reference No", v.reference_no || "")}${E.cell("Note", v.note || "")}${E.cell("Recorded By", v.created_by_name || "")}${payerOf(v) ? E.cell(...payerOf(v)) : ""}</div>
       <p class="muted">${esc(E.words(v.amount, "PESOS"))}</p>
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
-    </div><div class="wfoot">${unpaid(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}<button type="button" class="btn primary" id="cvPdf">${ic("print")} PDF</button>
+    </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}<button type="button" class="btn primary" id="cvPdf">${ic("print")} PDF</button>
       ${canW() && canChange(v) && !locked ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} Edit</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
-      <a class="btn" href="#eooffice/cv">Close</a></div></div>`;
+      <a class="btn" href="#cvouchers">Close</a></div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
@@ -942,7 +932,7 @@
       const { data: gone, error: e2 } = await sb.rpc("delete_collection", { p_id: v.id });
       if (e2) return fail(e2, "Could not delete");
       if (gone) sb.storage.from("records").remove([gone]).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "eooffice/cv";
+      toast("Deleted successfully."); location.hash = "cvouchers";
     };
     E.setRecords(`Collection voucher: ${v.cv_no}`);
   };
@@ -953,6 +943,7 @@
   // 3.95: cash, bank, GCash, check or other is locked until the QR code of the printed voucher is scanned (its key must
   // match); the Customer Account (only on a customer's voucher) needs no scan.
   function receivePayment(v) {
+    if (overdue(v)) return toast(`Voucher ${v.cv_no} expired on ${mdy(v.pay_by)} and was cancelled. It cannot be paid.`, true); // 3.99.634
     const opts = { ...METHODS, ...(v.customer_id ? { account: "Customer Account" } : {}) };
     let key = "";
     const m = E.modal(`Receive Payment — ${v.cv_no}`, `<p class="muted" style="margin-top:0">${esc(v.received_from)} · ${esc(v.note || "")}</p><div class="fields wide">
@@ -1054,7 +1045,7 @@
       <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two" data-eo-raw>${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };
   const cvPurpose = (v) => (v.ins_id || /^COVERAGE INS-/i.test(String(v.note || "").trim()) ? "COVERAGE" : "COLLECTION");
   function cvPage(v, key = "") {
-    const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "EXPIRED", `WAS DUE ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
+    const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "CANCELLED", `EXPIRED ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
     const purpose = cvPurpose(v), payer = payerOf(v);
     // 3.99.525: the ID card fee: the particulars name the card and the APPLICATION NO (not the EOID twice)
     const what = isCardFee(v) ? ["EMPLOYEE ID CARD FEE", v._card?.card_no || String(v.note).split(" · ")[1]].filter(Boolean).join(" · ") : String(v.note || "").trim() || purpose;
@@ -1098,10 +1089,10 @@
     if (error || !data?.found) return null;
     const s = data.state, cls = s === "PAID" ? "vf-ok" : s === "EXPIRED" ? "vf-bad" : "vf-ok vf-warn";
     return `<div class="${cls} vf-cv"><div class="vf-seal">${s === "PAID" ? ic("check") : s === "EXPIRED" ? "!" : ic("clock")}</div><div class="vf-title">${esc(s)}</div>
-      <div class="vf-sub"><b>COLLECTION VOUCHER ${esc(data.cv_no)} · ${esc(s === "PAID" ? `PAID ON ${mdy(data.paid_on)}` : s === "EXPIRED" ? `NOT PAID · WAS DUE ${mdy(data.pay_by)}` : `NOT PAID YET · PAY BEFORE ${mdy(data.pay_by)}`)}</b></div>
+      <div class="vf-sub"><b>COLLECTION VOUCHER ${esc(data.cv_no)} · ${esc(s === "PAID" ? `PAID ON ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `NOT PAID YET · PAY BEFORE ${mdy(data.pay_by)}`)}</b></div>
       <table class="vf-fields"><tbody><tr><th>Voucher No</th><td>${esc(data.cv_no)}</td></tr><tr><th>Purpose</th><td>${esc(data.purpose)}</td></tr>
         <tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr><tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
-        <tr><th>Status</th><td>${esc(s === "PAID" ? `PAID · ${mdy(data.paid_on)}` : s === "EXPIRED" ? `EXPIRED · WAS DUE ${mdy(data.pay_by)}` : `UNPAID · PAY BEFORE ${mdy(data.pay_by)}`)}</td></tr></tbody></table>
+        <tr><th>Status</th><td>${esc(s === "PAID" ? `PAID · ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `UNPAID · PAY BEFORE ${mdy(data.pay_by)}`)}</td></tr></tbody></table>
       <small class="vf-checked">Checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
   }
   // the receipt picture of the voucher, on its own A5 page
