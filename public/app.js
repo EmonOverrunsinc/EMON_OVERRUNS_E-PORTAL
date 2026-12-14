@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.639"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.640"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.639"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.640"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1161,8 +1161,8 @@
     $("#lgScanId").onclick = () => scanDialog((t) => {
       const v = String(t || "").trim();
       if (CARD_CODE.test(v)) return renderCardLogin(v);
-      if (/EO[0-9A-F]{40}/i.test(v)) return toast("The customer portal is closed. Please contact the office of EMON OVERRUNS.", true); // 3.99.199
-      toast("This QR code is not an EMON OVERRUNS employee ID card or customer Public ID.", true);
+      if (/EO[0-9A-F]{40}/i.test(v)) return toast("Customers cannot sign in. Only employees sign in, with their ID card.", true); // 3.99.640
+      toast("This QR code is not an EMON OVERRUNS employee ID card.", true);
     }, { title: "Scan Your ID", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
     // 3.99.11: Sign In says why it did not work in a box that stays under the button (and that it worked)
     const lgSay = (cls, html) => {

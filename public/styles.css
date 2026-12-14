@@ -8120,3 +8120,30 @@ div.sb-bill { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; al
 .sb-le-m { min-width: 0; display: flex; flex-direction: column; gap: 1px; } .sb-le-m b, .sb-le-m .linkbtn { font-size: 13.5px; color: #14213d; overflow-wrap: anywhere; text-align: left; padding: 0; }
 .sb-le-m .linkbtn { color: #1d4fb0; font-weight: 800; } .sb-le-m small { color: #6b7487; font-size: 12px; }
 .sb-le-n { text-align: right; display: flex; flex-direction: column; gap: 1px; white-space: nowrap; } .sb-le-n b { font-size: 13.5px; color: #14213d; } .sb-le-n small { color: #6b7487; font-size: 11.5px; }
+/* 3.99.640 Legal Terms page: agreement cards, short people rows */
+.lgx { display: flex; flex-direction: column; gap: 10px; }
+.lgx-lead { margin: 0; color: #6b7487; font-size: 13px; }
+.lgx-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lgx-k { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: 14px; background: #fff; border: 1px solid #e3e8f2; }
+.lgx-k > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #eef3fc; color: #1d4fb0; } .lgx-k > span .ic { width: 16px; height: 16px; }
+.lgx-k b { font-size: 22px; color: #14213d; line-height: 1.1; } .lgx-k small { color: #6b7487; font-size: 12.5px; }
+.lgx-k.ok > span { background: #e7f6ee; color: #137a43; } .lgx-k.warn > span { background: #fff4dc; color: #a26400; } .lgx-k.bad > span { background: #fdecec; color: #b00020; }
+.lgx-docs { display: grid; gap: 8px; } @media (min-width: 700px) { .lgx-docs { grid-template-columns: 1fr 1fr; } }
+.lgx-doc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #e3e8f2; border-left: 4px solid #1d4fb0; }
+.lgx-doc-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #eef3fc; color: #1d4fb0; } .lgx-doc-ic .ic { width: 20px; height: 20px; }
+.lgx-doc-m { min-width: 0; display: flex; flex-direction: column; gap: 2px; } .lgx-doc-m b { font-size: 14.5px; color: #14213d; } .lgx-doc-m small { color: #6b7487; font-size: 12.5px; }
+.lgx-ok, .lgx-no { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; margin-top: 2px; } .lgx-ok { color: #137a43; } .lgx-no { color: #a26400; }
+.lgx-ok .ic, .lgx-no .ic { width: 14px; height: 14px; }
+.lgx-doc-t { display: flex; gap: 6px; } .lgx-doc-t .btn { width: 38px; height: 38px; padding: 0; justify-content: center; }
+.lgx-n { display: inline-block; min-width: 22px; padding: 1px 7px; margin-left: 4px; border-radius: 99px; background: #eef3fc; color: #1d4fb0; font-size: 12px; text-align: center; }
+.lgx-q { width: 100%; box-sizing: border-box; }
+.lgx-list { display: flex; flex-direction: column; border: 1px solid #e3e8f2; border-radius: 14px; overflow: hidden; background: #fff; }
+.lgx-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 11px 14px; border: 0; border-top: 1px solid #eef1f7; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.lgx-row:first-child { border-top: 0; } .lgx-row:not(.off):hover { background: #f6f8fc; } .lgx-row.off { cursor: default; grid-template-columns: auto minmax(0, 1fr); }
+.lgx-av { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #1d4fb0; color: #fff; font-weight: 800; font-size: 13px; } .lgx-av.bad { background: #b00020; }
+.lgx-row.off .lgx-av:not(.bad) { background: #c9d2e3; color: #14213d; }
+.lgx-m { min-width: 0; display: flex; flex-direction: column; gap: 2px; } .lgx-m b { font-size: 13.5px; color: #14213d; overflow-wrap: anywhere; } .lgx-m small { color: #6b7487; font-size: 12px; overflow-wrap: anywhere; }
+.lgx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .lgx-chips i { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #e7f6ee; color: #137a43; }
+.lgx-chips i.w { background: #fff4dc; color: #a26400; } .lgx-chips i.b { background: #fdecec; color: #b00020; }
+.lgx-r { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: #6b7487; font-size: 11.5px; white-space: nowrap; } .lgx-r .ic { width: 16px; height: 16px; color: #1d4fb0; margin-top: 2px; }
+@media (max-width: 420px) { .lgx-k { padding: 10px; } .lgx-k b { font-size: 19px; } .lgx-r small.mono { display: none; } }
