@@ -27,7 +27,7 @@
   const photoBox = (url, fallback) => `<div class="ch-photo">${url ? `<img src="${esc(url)}" alt="">` : `<span>${esc(fallback)}</span>`}</div>`;
   const verifiedBadge = (on) => on ? `<span class="vbadge" title="Verified employee">${ic("check")}</span>` : "";
   // 3.96: the IDs and other documents an employee can have (uploaded on the Documents tab)
-  const DOC_TYPES = ["SSS ID", "PhilHealth ID", "TIN ID", "Pag-IBIG ID", "UMID", "Passport", "Driver's License", "NBI Clearance", "Police Clearance", "Barangay Clearance", "Birth Certificate", "Contract", "Other"];
+  const DOC_TYPES = ["SSS ID", "PhilHealth ID", "TIN ID", "Pag-IBIG ID", "UMID", "NID", "Passport", "BRC (Birth Registration)", "Driver's License", "NBI Clearance", "Police Clearance", "Barangay Clearance", "Birth Certificate", "Contract", "Other"];
 
   // ======================================================================
   // 5. Employee
