@@ -419,14 +419,14 @@
       <h3 class="sec">Learning</h3>
       <p class="muted" id="aiStep">${top ? `Last learned ${esc(E.dateTime(top.created_at))}` : "Learns daily"}</p>
       <div class="ai-prog" id="aiProg" hidden><i></i></div>
-      <h3 class="sec">Every Open Customer Today</h3><div id="aiNow">${top ? busy("The AI is reading every customer") : `<div class="empty">The AI has not learned yet. It learns by itself (open this page again in a minute).</div>`}</div>
-      <h3 class="sec">Suggestions and Decisions</h3>
+      <h3 class="sec">Open Customers</h3><div id="aiNow">${top ? busy("The AI is reading every customer") : `<div class="empty">The AI has not learned yet. It learns by itself (open this page again in a minute).</div>`}</div>
+      <h3 class="sec">Suggestions</h3>
       ${E.grid({ cols: [{ label: "Date / Time", get: (x) => E.dateTime(x.created_at) }, { label: "Customer", html: (x) => `<b>${esc(fullName(x.customers || {}))}</b> <small class="mono">${esc(x.customers?.account_no || "")}</small>` },
         { label: "AI Idea", html: (x) => `${E.pill(x.suggestion === "CLEAR" ? "approved" : "rejected", x.suggestion)} <small>${surePct(x.suggestion === "CLEAR" ? num(x.p_clear) : 1 - num(x.p_clear))}%</small>` },
         { label: "Decision", html: (x) => (x.decision ? E.pill(x.decision === "CLEAR" ? "approved" : "rejected", x.decision) : "") }, { label: "Agreed", get: (x) => (x.decision ? (x.decision === x.suggestion ? "✔" : "✖") : "") },
         { label: "By", get: (x) => x.decided_by_name || "" }], rows: lg, empty: "No decision taken with the AI's idea yet." })}
-      <h3 class="sec">Box Database (Google Sheet)</h3><div id="aiBoxes">${busy()}</div>
-      <h3 class="sec">The AI's Folder on the Server</h3>
+      <h3 class="sec">Box Database</h3><div id="aiBoxes">${busy()}</div>
+      <h3 class="sec">AI Folder</h3>
       <p class="muted">Bucket <b class="mono">${BUCKET}</b> · folder <b class="mono">${FOLDER}/</b></p>
       ${E.grid({ cols: [{ label: "Learned", get: (x) => E.dateTime(x.created_at) }, { label: "File", html: (x) => `<span class="mono">${esc(x.path)}</span>` }, { label: "Records", num: true, get: (x) => String(x.samples) },
         { label: "EMON HASAN's Decisions", num: true, get: (x) => String(x.decisions) }, { label: "Right", num: true, get: (x) => (x.accuracy != null ? `${num(x.accuracy).toFixed(0)}%` : "—") }], rows: v, empty: "Empty: the AI has not learned yet." })}`;

@@ -181,7 +181,7 @@
       ...due.filter((r) => !r.app).map((r) => { const n = daysTo(r.card.valid_until); return [`#employee/${r.id}`, "clock", `${fullName(r)} · EOID ${n < 0 ? "expired" : `ends in ${n} day${n === 1 ? "" : "s"}`} (${mdy(r.card.valid_until)})`, "RENEW"]; })];
     if ($("#emdAttn") && todo.length) {
       $("#emdAttn").hidden = false;
-      $("#emdAttn").innerHTML = `<h3>${ic("bell")} Needs Your Action <span class="emd-n">${todo.length}</span></h3><ul>${todo.slice(0, 8).map(([h, icon, t, b]) => `<li><a href="${h}">${ic(icon)}<span>${esc(t)}</span><b>${b}</b></a></li>`).join("")}</ul>`;
+      $("#emdAttn").innerHTML = `<h3>${ic("bell")} To Do <span class="emd-n">${todo.length}</span></h3><ul>${todo.slice(0, 8).map(([h, icon, t, b]) => `<li><a href="${h}">${ic(icon)}<span>${esc(t)}</span><b>${b}</b></a></li>`).join("")}</ul>`;
     }
     const paths = all.map((r) => r.photo_path).filter(Boolean);
     const urls = paths.length ? await E.signedMap(paths).catch(() => new Map()) : new Map();

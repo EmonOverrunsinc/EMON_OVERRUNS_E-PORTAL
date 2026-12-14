@@ -60,7 +60,7 @@
     const preL = F.addrLine(AP.present) || String(x.address || "").trim().toUpperCase(), perL = F.addrLine(AP.permanent) || String(x.permanent_address || "").trim().toUpperCase();
     const sameAddr = !ed || preL === perL;
     E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Employee", `
-      <form class="window" id="neForm" novalidate><div class="wtitle">Employee Information</div><div class="wbody">
+      <form class="window" id="neForm" novalidate><div class="wtitle">Employee Details</div><div class="wbody">
         <div class="summary-box"><div class="fields wide"><span>EOID</span><b>${ed ? esc(E.eoidNo(x.employee_no) || "Given with the ID card") : "Given with the ID card"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
         <fieldset class="opt"><legend>Personal Details</legend><div class="formgrid">
           <div class="fields wide">
@@ -79,7 +79,7 @@
             <label for="neHrs">Duty Hours</label><input type="text" id="neHrs" placeholder="e.g. 9:00 AM - 6:00 PM" value="${val("duty_hours")}">
             ${ed ? "" : `<label for="nePhoto">Photo</label><input type="file" id="nePhoto" accept="image/*">`}
           </div></div>${linked ? `<small class="muted">The email is the login of the linked account and stays the same.</small>` : ""}</fieldset>
-        <fieldset class="opt"><legend>Personal Information</legend><div class="formgrid">
+        <fieldset class="opt"><legend>Family</legend><div class="formgrid">
           <div class="fields wide">
             <label for="neFather">Father's Name</label><input type="text" id="neFather" value="${val("father_name")}">
             <label for="neMother">Mother's Name</label><input type="text" id="neMother" value="${val("mother_name")}">
@@ -258,7 +258,7 @@
         <div data-p="3" hidden>
           ${isAdmin() ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
             approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}
-          <h4 class="doc-h">IDs and Other Documents</h4>
+          <h4 class="doc-h">IDs &amp; Documents</h4>
           ${E.filesHtml(att.map((f) => { const t = DOC_TYPES.find((x) => String(f.file_name || "").startsWith(x + " - ")); return t ? { ...f, kind: t.toUpperCase() } : f; }), "No ID or document uploaded yet.")}
           ${isAdmin() ? `<div class="fields wide emp-doc-add"><label for="emDocType">Type of Document</label><select id="emDocType">${DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>
             ${E.fileField("emDoc", "Add ID / Document", 'multiple accept="image/*,application/pdf" data-save-now')}</div>` : ""}
@@ -308,7 +308,7 @@
     }, () => {});
     if ($("#emTransfer")) $("#emTransfer").onclick = () => placeDialog(em, () => V.employee(id));
     if ($("#emLinkMe")) $("#emLinkMe").onclick = async () => {
-      if (!(await E.confirmBox?.(`Link YOUR login (${esc(S.profile.full_name)}) to the employee profile of ${esc(fullName(em))}? This is locked: it cannot be changed later.`) ?? confirm("Link your login? It cannot be changed later."))) return;
+      if (!(await E.confirmBox(`Link YOUR login (${esc(S.profile.full_name)}) to the employee profile of ${esc(fullName(em))}? This is locked: it cannot be changed later.`, { title: "Link Login", ok: "Link" }))) return;
       const { error } = await sb.rpc("link_my_employee", { p_employee: em.id });
       if (error) return fail(error, /link_my_employee|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 141_employee_place_link.sql first" : "Could not link");
       toast("Your login is linked to this employee profile."); await E.loadProfile?.(); V.employee(id);
@@ -685,7 +685,7 @@
       showCard();
     };
     $("#paEmp", d).onchange = drawSlips;
-    $("#paScan", d).onclick = () => E.scanDialog((t) => { $("#paCode", d).value = t; check(t); }, { title: "Scan the employee's ID card", hint: "Point the camera at the QR code on the ID card." });
+    $("#paScan", d).onclick = () => E.scanDialog((t) => { $("#paCode", d).value = t; check(t); }, { title: "Scan ID Card", hint: "Point the camera at the QR code on the ID card." });
     $("#paCode", d).onchange = () => check($("#paCode", d).value);
     $("#paCode", d).onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); check($("#paCode", d).value); } };
     drawSlips();
@@ -813,8 +813,8 @@
       <div id="prNote"></div>
       <div class="tiles" id="prTiles"></div>
       <h3 class="sec-h">Employees</h3><div id="prActive">${busy()}</div>
-      <h3 class="sec-h">Salary Paid This Month</h3><div id="prPays">${busy()}</div>
-      <h3 class="sec-h">Payslips of the Month</h3><div id="prRes">${busy()}</div>`);
+      <h3 class="sec-h">Paid This Month</h3><div id="prPays">${busy()}</div>
+      <h3 class="sec-h">Payslips</h3><div id="prRes">${busy()}</div>`);
     let rows = [], staff = [], payRows = [], missing = false;
     const fresh = E.loadGuard();
     const load = async () => {
@@ -1032,12 +1032,12 @@
           <div class="btnrow"><button type="button" class="btn ok" id="jaApprove" ${signed ? "" : 'disabled title="Upload the signed application form first"'}>Approve — Create Employee</button><button type="button" class="btn danger" id="jaReject">Reject</button></div></li>
       </ol></fieldset>` : ""}
       <div class="cols">
-        <div><h3>Address &amp; Personal Information</h3>${E.kvTable([["Present Address", a.present_address], ["Permanent Address", a.permanent_address], ["Father's Name", a.father_name], ["Mother's Name", a.mother_name], ["Wife's / Husband's Name", a.spouse_name], ["Date of Birth", E.mdy(a.date_of_birth)], ["Birth Place", a.birth_place], ["BRC / NID / Passport No", a.id_number], ["Gender", (a.gender || "").toUpperCase()], ["Religion", a.religion], ["Blood Group", a.blood_group],
+        <div><h3>Personal Info</h3>${E.kvTable([["Present Address", a.present_address], ["Permanent Address", a.permanent_address], ["Father's Name", a.father_name], ["Mother's Name", a.mother_name], ["Wife's / Husband's Name", a.spouse_name], ["Date of Birth", E.mdy(a.date_of_birth)], ["Birth Place", a.birth_place], ["BRC / NID / Passport No", a.id_number], ["Gender", (a.gender || "").toUpperCase()], ["Religion", a.religion], ["Blood Group", a.blood_group],
           ["Emergency Contact", a.emergency_name], ["Relationship", a.emergency_relation], ["Emergency Contact No", a.emergency_phone], ["Emergency Address", a.emergency_address]])}</div>
-        <div><h3>Position Applied For</h3>${E.kvTable([["Position", a.position_title], ["Company", a.company_name], ["Monthly Salary", a.apply_salary != null ? peso(a.apply_salary) : ""], ["Duty Hours", a.apply_duty_hours], ["Joining Date", E.mdy(a.apply_joining_date)]])}</div>
+        <div><h3>Position</h3>${E.kvTable([["Position", a.position_title], ["Company", a.company_name], ["Monthly Salary", a.apply_salary != null ? peso(a.apply_salary) : ""], ["Duty Hours", a.apply_duty_hours], ["Joining Date", E.mdy(a.apply_joining_date)]])}</div>
       </div>
       <h3>Work Experience</h3>${E.grid({ cols: [{ label: "Company", get: (r) => r.company || "" }, { label: "Position", get: (r) => r.position || "" }, { label: "From", get: (r) => r.from || "" }, { label: "To", get: (r) => r.to || "" }], rows: exp, empty: "No previous experience." })}
-      <h3>Requirements &amp; Files</h3>${E.filesHtml(att.filter((x) => x.kind !== "signed_form"), "No requirements uploaded.")}
+      <h3>Files</h3>${E.filesHtml(att.filter((x) => x.kind !== "signed_form"), "No requirements uploaded.")}
       <div class="btnrow">${tools("job_applications", a, `Job application ${a.application_no}`, { reload: () => V.jobapp(id), afterDelete: () => (location.hash = "jobapps") })}<a class="btn" href="#jobapps">Close</a></div>`;
     E.cardJourneyBox?.(a, $("#jaCard")); // 3.99.450: the new employee's ID card, step by step
     E.bindFiles($("#main"));
@@ -1076,7 +1076,7 @@
   V.projects = async () => {
     E.shell("projects", "Projects", `${E.eoTabs("projects")}
       <div class="tabs" id="pjTabs"><button type="button" class="on" data-f="approved">Approved</button><button type="button" data-f="pending">Waiting for Approval</button><button type="button" data-f="completed">Completed</button><button type="button" data-f="rejected">Rejected</button><button type="button" data-f="">All</button></div>
-      <div class="btnrow act-tiles">${E.canWrite("projects") ? `<a class="btn primary" href="#newproject">${ic("plus")} New Project Application</a>` : ""}</div><div id="pjRes">${busy()}</div>`);
+      <div class="btnrow act-tiles">${E.canWrite("projects") ? `<a class="btn primary" href="#newproject">${ic("plus")} New Project</a>` : ""}</div><div id="pjRes">${busy()}</div>`);
     const fresh = E.loadGuard();
     const run = async (f) => {
       const ok = fresh(); // 3.35: the tab chosen last wins
@@ -1099,14 +1099,14 @@
   V.newproject = () => {
     if (!E.canWrite("projects")) { location.hash = "projects"; return; }
     E.shell("newproject", "New Project", `
-      <form class="window" id="pjForm" novalidate><div class="wtitle">Project Application</div><div class="wbody">
+      <form class="window" id="pjForm" novalidate><div class="wtitle">Project Details</div><div class="wbody">
         <fieldset class="opt"><legend>Project</legend><div class="formgrid">
           <div class="fields wide"><label for="pjTitle">Project Title *</label><input type="text" id="pjTitle" required>
             <label for="pjLoc">Location</label><input type="text" id="pjLoc">
             <label for="pjDesc">Description</label><textarea id="pjDesc" rows="3"></textarea></div>
           <div class="fields wide"><label for="pjStart">Start Date</label><input type="date" id="pjStart">
             <label for="pjEnd">Target End Date</label><input type="date" id="pjEnd"></div></div></fieldset>
-        <fieldset class="opt"><legend>Project Budget</legend>
+        <fieldset class="opt"><legend>Budget</legend>
           <div class="grid-scroll"><table class="grid budget"><thead><tr><th>Description *</th><th class="num">Qty (optional)</th><th class="num">Amount *</th><th></th></tr></thead><tbody id="pjLines"></tbody>
           <tfoot><tr><td colspan="2" class="num">Total Project Cost</td><td class="num" id="pjTotal">0.00</td><td></td></tr></tfoot></table></div>
           <div class="btnrow"><button type="button" class="btn" id="pjAdd">+ Add Budget Line</button></div>

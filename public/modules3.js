@@ -339,7 +339,7 @@
     $("#main").innerHTML = `
       <section class="app-status st-${esc(a.status)}">
         <div class="as-ic">${a.status === "approved" ? ic("check") : ic("doc")}</div>
-        <div><h2>${a.status === "approved" ? "Approved — welcome to the team!" : "Application submitted — under review"}</h2>
+        <div><h2>${a.status === "approved" ? "Welcome to the Team!" : "Under Review"}</h2>
           <p>${a.status === "approved" ? `Approval No <b>${esc(a.approval_no || "")}</b>. Sign out and sign in again to open the portal.`
             : "Next: download the application form, sign it, and bring it to the office. The office uploads your signed form and EMON HASAN approves your application (EMON HASAN's signature is printed by the portal). This page opens the full portal by itself once you are approved."}</p></div></section>
       <div class="ch-ids big-ids">${E.idBox("Application No", a.application_no)}${E.idBox("Position", a.position_title)}${E.idBox("Company", a.company_name)}${E.idBox("Submitted", mdy(a.created_at))}${E.idBox("Status", a.status.toUpperCase())}</div>

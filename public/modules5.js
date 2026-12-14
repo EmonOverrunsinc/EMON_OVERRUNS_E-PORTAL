@@ -178,7 +178,7 @@
           <label for="poAuth">Authorized Responsible Person</label><input type="text" id="poAuth" maxlength="120" value="${esc(p?.authorized_person || "")}">
           <span>Request Created By</span><b>${esc(p?.created_by_name || S.profile?.full_name || "")}</b></div></fieldset>
         <fieldset class="opt"><legend>Items</legend><div id="poLines"></div></fieldset>
-        <fieldset class="opt"><legend>Notes / Details</legend><textarea id="poNotes" rows="3">${esc(p?.notes || "")}</textarea></fieldset>
+        <fieldset class="opt"><legend>Notes</legend><textarea id="poNotes" rows="3">${esc(p?.notes || "")}</textarea></fieldset>
         ${p?.status === "negotiation" ? `<div class="banner warn">${ic("bell")} EMON OVERRUNS authority does not agree with the price. Negotiate, change the prices and submit again.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
       </div><div class="wfoot"><button type="button" class="btn" id="poCancel">Cancel</button><button type="submit" class="btn primary">${p ? (isAdmin() ? "Save" : "Submit Again") : "Submit Lot Purchase"}</button></div></form>`);
     const here = E.stillHere();
@@ -324,7 +324,7 @@
       ${netBox(p)}
       ${p.voices?.length ? `<div class="po-notes po-voices"><b>${ic("mic")} Voice notes (${p.voices.length})</b>${p.voices.map((v, i) => `<div class="vo-row"><b>Voice ${i + 1}</b><audio controls preload="metadata" src="${esc(vurls.get(v) || "")}"></audio></div>`).join("")}
         <small class="muted">${isAdmin() ? "Listen before you decide. The voice notes are deleted from the server when you approve." : "They are deleted from the server when EMON HASAN approves."}</small></div>` : ""}
-      ${p.notes ? `<div class="po-notes"><b>Notes / Details</b><p>${esc(p.notes)}</p></div>` : ""}
+      ${p.notes ? `<div class="po-notes"><b>Notes</b><p>${esc(p.notes)}</p></div>` : ""}
       ${p.pending_update ? `<div class="linked-pays"><div class="lp-head"><b>Update asked by ${esc(p.pending_update.by || "")} · ${esc(E.dateTime(p.update_requested_at))}</b></div>
         ${E.grid({ cols: [{ label: "Item", get: (l) => l.item }, { label: "Brand", get: (l) => l.brand || "" }, { label: "Price (BDT)", num: true, get: (l) => peso(l.price) }, { label: "Quantity", num: true, get: (l) => qtyText(l.qty) }, { label: "Total (BDT)", num: true, get: (l) => peso(l.amount) }], rows: p.pending_update.items || [] })}
         ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn ok" data-up="accept_update">${ic("check")} Approve Update</button><button type="button" class="btn danger" data-up="refuse_update">Refuse</button></div>` : ""}</div>` : ""}

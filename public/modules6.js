@@ -372,7 +372,7 @@
         return;
       }
       box.innerHTML = `${canW() ? `<div class="btnrow act-tiles"><a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a></div>` : ""}
-        ${toCollect.length ? `<h3 class="sec">${ic("clock")} Unpaid — To Collect (${toCollect.length}) · PHP ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div><h3 class="sec">Collected — by month</h3>` : ""}
+        ${toCollect.length ? `<h3 class="sec">${ic("clock")} To Collect (${toCollect.length}) · PHP ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div><h3 class="sec">Collected — by month</h3>` : ""}
         <div id="cvMonths">${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m) }, { label: "Vouchers", num: true, get: (r) => r.n }, { label: "Total Collected", num: true, get: (r) => peso(r.total) }],
           rows: monthRows, onRow: true, empty: "No collection recorded yet." })}</div>`;
       if ($("#cvUnpaid")) E.bindGrid($("#cvUnpaid"), toCollect, (r) => (location.hash = "collection/" + r.id));
@@ -566,7 +566,7 @@
         <section class="qcl-card"><h3>${ic("shield")} Quality Check</h3><div class="qcl-list">${CHECKS.map(row).join("")}</div></section>
       </div>
       ${r.remarks ? `<section class="qcl-card"><h3>${ic("doc")} Notes</h3><p class="qcl-notes">${esc(r.remarks)}</p></section>` : ""}
-      <section class="qcl-card"><h3>${ic("upload")} QC Form (paper copy)</h3>
+      <section class="qcl-card"><h3>${ic("upload")} Paper Form</h3>
         
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></section>
@@ -600,7 +600,7 @@
       <input type="text" class="qcQ" inputmode="numeric" maxlength="9" placeholder="Pcs" value="${esc(digits(l.q))}" aria-label="Pieces of this color"${off}>
       <button type="button" class="linkbtn del qcX" aria-label="Remove this color"${off}>${ic("x")}</button></div>`;
     const field = (id, label, v, max, ph = "") => `<label for="${id}">${label}</label><input type="text" id="${id}" maxlength="${max}" value="${esc(v || "")}"${ph ? ` placeholder="${ph}"` : ""}${off}>`;
-    $("#main").innerHTML = `<div class="window" data-enter><div class="wtitle">${isNew ? "Add QC Test" : `${esc(t.qc_no)}${t.item ? ` · ${esc(t.item)}` : ""} ${pill(done ? "approved" : "pending", done ? "TESTED" : "NOT TESTED YET")}`}</div><div class="wbody">
+    $("#main").innerHTML = `<div class="window" data-enter><div class="wtitle">${isNew ? "QC Test Details" : `${esc(t.qc_no)}${t.item ? ` · ${esc(t.item)}` : ""} ${pill(done ? "approved" : "pending", done ? "TESTED" : "NOT TESTED YET")}`}</div><div class="wbody">
       ${isNew ? `` : ""}
       ${res ? `<div class="qc-banner ${res.verdict.toLowerCase()}"><b>${res.verdict}</b><span>${res.score} / 100 · Pass ${res.pass} · Fail ${res.fail}${t.qty != null ? ` · Qty ${E.qtyText(t.qty)}` : ""}${res.issue ? ` · Issue Found ${esc(res.issue)}` : ""}</span><small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>` : ""}
       ${isNew ? "" : `<div class="pgrid2 qc-head">${E.cell("QC No", t.qc_no)}${E.cell("Date", mdy(t.created_at))}</div>`}
