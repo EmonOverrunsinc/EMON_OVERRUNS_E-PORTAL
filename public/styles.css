@@ -8040,3 +8040,9 @@ svg.ic.ms path { stroke: none; }
 .viewer-body.vw2:not(.zm) { display: grid; place-items: center; }
 .f-t .fname { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .f-t { flex: 1; }
+
+/* 3.99.623: no page zoom (pinch or double tap): the page stays like an app; the viewer and maps zoom on their own */
+html { touch-action: pan-x pan-y; }
+.leaflet-container { touch-action: none; }
+/* the photo in the top bar fills its circle (the face, not the white around it) */
+.avatar-btn > img { object-fit: cover; object-position: 50% 20%; }
