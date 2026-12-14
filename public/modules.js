@@ -2286,7 +2286,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     MEMO_STATUS_COL];
   V.creditmemos = async () => {
     E.shell("creditmemos", "Credit Memos", `${E.eoTabs("creditmemos")}
-      <div class="btnrow">${E.canWrite("creditmemos") ? `<a class="btn primary" href="#newcreditmemo">+ New Credit Memo</a>` : ""}</div><div id="cmRes">${busy()}</div>`);
+      <div class="btnrow act-tiles">${E.canWrite("creditmemos") ? `<a class="btn primary" href="#newcreditmemo">${ic("plus")} New Credit Memo</a>` : ""}</div><div id="cmRes">${busy()}</div>`);
     const here = E.stillHere();
     const { data, error } = await E.allRows(() => sb.from("credit_memos").select("*, customers(first_name,middle_name,last_name,account_no)").order("created_at", { ascending: false }).order("id"));
     if (!here()) return;

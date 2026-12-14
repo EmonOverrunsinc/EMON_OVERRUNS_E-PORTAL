@@ -292,7 +292,7 @@
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
-      ${isAdmin() ? `<div class="pg-more"><button type="button" class="pg-more-btn" id="olMore" aria-label="More" aria-haspopup="true">⋯</button><div class="pg-more-list" id="olMoreList" hidden><button type="button" id="olNew">${ic("plus")} Add Store</button></div></div>` : ""}
+      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button></nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
         return `<a class="ol-card${r.o.status === "closed" ? " closed" : ""}" href="#outlet/${esc(r.o.id)}"><div class="ol-card-micro" aria-hidden="true">${Array.from({ length: 6 }, () => `<span>EMON OVERRUNS</span><span>${esc(bidText(r.o))}</span><span>${esc(r.o.code)}</span>`).join("")}</div>
@@ -303,7 +303,7 @@
           </div>
           <div class="ol-card-n"${r.hasActivity ? "" : " hidden"}><div><small>Today</small><b>PHP ${peso(r.today)}</b></div><div><small>Net Sales</small><b>PHP ${peso(r.net)}</b></div><div><small>Expenses</small><b>PHP ${peso(r.op)}</b></div>
             <div><small>Cash Out</small><b>PHP ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>PHP ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(r.pool)}</b></div></div></a>`;
-      }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>⋯</b> at the top right, then <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>`;
+      }).join("") : `<div class="empty">${isAdmin() ? "No store yet. Press <b>Add Store</b>: it gets SHOP-1." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>`;
     rankCards($("#olBody"), m);
     if (isAdmin()) storeFlow($("#olFlow"), act.map((r) => r.o)).catch(() => {}); // 3.99.500 · 3.99.536: the Director only
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
@@ -326,12 +326,7 @@
       if (o) o._closed = true;
       if (o && lv) { lv.className = "ol-live st-closed"; lv.innerHTML = cardLive(o); }
     }), () => {});
-    if ($("#olMore")) {
-      const list = $("#olMoreList"), close = () => { list.hidden = true; document.removeEventListener("click", away, true); };
-      const away = (e) => { if (!e.target.closest(".pg-more")) close(); };
-      $("#olMore").onclick = () => { list.hidden = !list.hidden; if (!list.hidden) document.addEventListener("click", away, true); };
-      $("#olNew").onclick = () => { close(); editOutlet(null, outlets.length, nextCode(outlets)); };
-    }
+    if ($("#olNew")) $("#olNew").onclick = () => editOutlet(null, outlets.length, nextCode(outlets));
     E.setRecords(`Stores: ${outlets.length}`);
   };
 

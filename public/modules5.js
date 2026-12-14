@@ -22,7 +22,7 @@
 
   // ---------- list: review box, requests, approved by month, cancelled ----------
   V.purchase = async (tab, month) => {
-    E.shell("purchase", "Lot Purchases", `${E.regTabs ? E.regTabs("purchase") : ""}<div class="btnrow"><a class="btn primary" href="#newpurchase">${ic("plus")} New Lot Purchase</a></div>
+    E.shell("purchase", "Lot Purchases", `${E.regTabs ? E.regTabs("purchase") : ""}<div class="btnrow act-tiles"><a class="btn primary" href="#newpurchase">${ic("plus")} New Lot Purchase</a></div>
       <div id="poBody">${busy()}</div>`);
     // 3.32: not the small photo copies kept for the PDF (print_photos, up to 5 per approved order): only the order page needs them
     const { data, error } = await sb.from("purchase_orders").select("id, po_no, po_date, lot_name, total_qty, total_amount, created_by_name, created_at, status, arrived_at, pending_update, photos, approved_at")

@@ -809,7 +809,7 @@
   V.payroll = async () => {
     E.shell("payroll", "Payroll", `${(E.empTabs || E.eoTabs)("payroll")}
       <div class="options"><fieldset class="opt"><legend>Month</legend><div class="fields"><label for="prMonth">For Month</label><input type="month" id="prMonth" value="${nowMonth()}"></div></fieldset></div>
-      <div class="btnrow">${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn ok" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></div>
+      <div class="btnrow act-tiles">${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn ok" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></div>
       <div id="prNote"></div>
       <div class="tiles" id="prTiles"></div>
       <h3 class="sec-h">Employees</h3><div id="prActive">${busy()}</div>
@@ -1076,7 +1076,7 @@
   V.projects = async () => {
     E.shell("projects", "Projects", `${E.eoTabs("projects")}
       <div class="tabs" id="pjTabs"><button type="button" class="on" data-f="approved">Approved</button><button type="button" data-f="pending">Waiting for Approval</button><button type="button" data-f="completed">Completed</button><button type="button" data-f="rejected">Rejected</button><button type="button" data-f="">All</button></div>
-      <div class="btnrow">${E.canWrite("projects") ? `<a class="btn primary" href="#newproject">+ New Project Application</a>` : ""}</div><div id="pjRes">${busy()}</div>`);
+      <div class="btnrow act-tiles">${E.canWrite("projects") ? `<a class="btn primary" href="#newproject">${ic("plus")} New Project Application</a>` : ""}</div><div id="pjRes">${busy()}</div>`);
     const fresh = E.loadGuard();
     const run = async (f) => {
       const ok = fresh(); // 3.35: the tab chosen last wins
@@ -1273,7 +1273,7 @@
     const w = E.canWrite(O.mod);
     E.shell(O.list, off === "manila" ? "Billing › Manila" : "Billing", `${off === "manila" ? (E.eoTabs ? E.eoTabs("mbilling") : "") : E.regTabs ? E.regTabs("billing") : ""}
       <div class="tiles" id="blTiles">${["Companies", "Total Paid (PHP)", "Total Paid (BDT)", "This Month (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
-      <div class="btnrow">${w ? `<a class="btn primary" href="#newvoucher/${off}">${ic("plus")} New Payment</a><a class="btn" href="#newpaycompany/${off}">${ic("plus")} Add Company</a>` : ""}</div>
+      <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newvoucher/${off}">${ic("plus")} New Payment</a><a class="btn" href="#newpaycompany/${off}">${ic("plus")} Add Company</a>` : ""}</div>
       <div id="blRes">${busy()}</div>`);
     const here = E.stillHere();
     // 3.99.127: the vouchers too: this month's (PAID / NOT PAID YET) and the last voucher of each company
