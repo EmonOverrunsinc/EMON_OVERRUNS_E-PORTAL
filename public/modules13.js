@@ -9,7 +9,7 @@
   const { sb, S, C, esc, mdy, $, $$, isAdmin, toast, fail, ic, busy } = E;
 
   // 3 agreements: PORTAL TERMS OF USE (every login), EMPLOYEE AGREEMENT (employees and staff, besides the portal terms) and
-  // CUSTOMER AGREEMENT (customers, by Public ID + Private PIN). Each has its own version and record.
+  // (3.99.640: the CUSTOMER AGREEMENT is closed: customers do not sign in.) Each has its own version and record.
   // the current version comes from the server (company_settings.legal_version, 078) so the screen and the server rule
   // always ask for the same one; a new version = everyone agrees again
   let REL = "3.72 · NOVEMBER 02 2026";
@@ -18,7 +18,8 @@
     .then(({ data, error }) => { if (!error && data?.legal_version) REL = data.legal_version; }, () => {}));
   syncVersion();
   const isCurrent = (v) => String(v || "").endsWith(" " + REL);
-  const TYPES = { portal: "PORTAL TERMS OF USE", employee: "EMPLOYEE AGREEMENT", customer: "CUSTOMER AGREEMENT" };
+  const TYPES = { portal: "PORTAL TERMS OF USE", employee: "EMPLOYEE AGREEMENT" }; // 3.99.640: no customer agreement (customers do not sign in)
+  const NAME = (t) => TYPES[t] || "CUSTOMER AGREEMENT (CLOSED)";
   const VER = (t) => `${t.toUpperCase()} ${REL}`;
   const typeOf = (v) => (/^EMPLOYEE /.test(v || "") ? "employee" : /^CUSTOMER /.test(v || "") ? "customer" : "portal");
   const needsOf = (p) => (["staff", "coadmin"].includes(p?.role) ? ["portal", "employee"] : ["portal"]);
@@ -87,25 +88,16 @@
       <li>A <b>new version must be agreed again</b>.</li>
       <li>Philippine law applies; courts of <b>Pasay City</b>.</li></ul>`]
   ];
-  const WHO = { portal: "every person who signs in", employee: "every employee of " + co(), customer: "every customer of " + co() + " and its authorized persons" };
+  const WHO = { portal: "every person who signs in", employee: "every employee of " + co() };
   const SUMMARY = {
     portal: () => SECTIONS()[0][1],
     employee: () => `<div class="lg-warn"><ul class="lg-keys">
       <li><b>CHECK BEFORE YOU SUBMIT:</b> a wrong record is your responsibility.</li>
       <li><b>CONFIDENTIAL:</b> leaking data is a crime, plus dismissal and damages.</li>
       <li><b>YOUR DIGITAL SIGNATURE</b> and every action with your login are your signature.</li>
-      <li><b>LOCATION:</b> recorded while the portal is open; only the Director sees it.</li></ul></div>`,
-    customer: () => `<div class="lg-warn"><ul class="lg-keys">
-      <li><b>TRUE INFORMATION</b> only.</li>
-      <li><b>YOUR RECORDS ARE ORIGINALS:</b> orders, invoices, payments and statements.</li>
-      <li><b>MISTAKE?</b> Tell the office within 7 days.</li>
-      <li><b>PAY ON TIME:</b> not paying allows legal action.</li></ul></div>` };
+      <li><b>LOCATION:</b> recorded while the portal is open; only the Director sees it.</li></ul></div>` };
   const about = (t) => `<ul><li>The EMON OVERRUNS E-PORTAL belongs to <b>${esc(co())}</b>, ${esc(addr())}, managed by <b>EMON HASAN</b> (${esc(C.company.email)}).</li>
       <li>This <b>${esc(TYPES[t])}</b> binds ${esc(WHO[t])}. Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> accepts all of it.</li></ul>`;
-  const PIN = () => `<ul><li>Your <b>Public ID</b> (QR) and <b>Private PIN</b> open your account. <b>Keep the PIN secret.</b></li>
-      <li>Everything done with them is <b>your act</b>.</li>
-      <li>Lost papers or PIN known by others? <b>Tell the office at once.</b> 5 wrong PINs lock it for 15 minutes.</li></ul>`;
-  const ESIGN_CUST = () => `<ul><li>Under the <b>E-Commerce Act (RA 8792)</b>, your signatures on forms, orders and receipts, and every confirmation with your Public ID and PIN, are <b>binding like your handwritten signature</b>.</li></ul>`;
   function sectionsFor(t) {
     const x = Object.fromEntries(SECTIONS().map(([h, b]) => [h.replace(/^\d+\.\s*/, ""), b]));
     const k = (name) => [name, x[name]];
@@ -114,9 +106,6 @@
         k("ELECTRONIC SIGNATURE CONSENT"), k("RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT"), k("THE INFORMATION YOU GIVE IS TRUE"), k("LOCATION"), k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")],
       employee: [["ABOUT THE PORTAL AND THIS AGREEMENT", about(t)], ["RESPONSIBILITY FOR WHAT YOU RECORD", x["FOR EMPLOYEES AND STAFF: RESPONSIBILITY FOR WHAT YOU RECORD"]],
         k("CONFIDENTIALITY AND NON-DISCLOSURE"), k("ELECTRONIC SIGNATURE CONSENT"), k("THE INFORMATION YOU GIVE IS TRUE"), k("LOCATION"),
-        k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")],
-      customer: [["ABOUT THE PORTAL AND THIS AGREEMENT", about(t)], k("THE INFORMATION YOU GIVE IS TRUE"), ["YOUR ACCOUNT RECORDS, CHARGES AND PAYMENT", x["RECORDS MADE IN THE PORTAL, CHARGES AND PAYMENT"]],
-        ["YOUR PUBLIC ID AND PRIVATE PIN", PIN()], k("DATA PRIVACY NOTICE AND CONSENT (REPUBLIC ACT No. 10173)"), ["ELECTRONIC SIGNATURE CONSENT", ESIGN_CUST()],
         k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")] }[t];
     return [["SUMMARY", SUMMARY[t]()], ...list.map(([h, b], i) => [`${i + 1}. ${h}`, b])];
   }
@@ -205,8 +194,8 @@
     if (!data?.found) return `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NOT FOUND</div><div class="vf-sub">No agreement was accepted with the no <b>${esc(String(code).toUpperCase())}</b>. The paper may be a copy: contact us.</div></div>`;
     const t = typeOf(data.terms_version);
     return `<div class="vf-ok vf-cv"><div class="vf-seal">${ic("check")}</div><div class="vf-title">AGREED</div>
-      <div class="vf-sub"><b>${esc(TYPES[t])} · ACCEPTED ON ${esc(E.dateTime(data.accepted_at))}</b></div>
-      <table class="vf-fields"><tbody><tr><th>Acceptance No</th><td>${esc(data.ref_no)}</td></tr><tr><th>Agreement</th><td>${esc(TYPES[t])}</td></tr>
+      <div class="vf-sub"><b>${esc(NAME(t))} · ACCEPTED ON ${esc(E.dateTime(data.accepted_at))}</b></div>
+      <table class="vf-fields"><tbody><tr><th>Acceptance No</th><td>${esc(data.ref_no)}</td></tr><tr><th>Agreement</th><td>${esc(NAME(t))}</td></tr>
         <tr><th>Version</th><td>${esc(data.terms_version)}</td></tr><tr><th>Accepted By</th><td>${esc(data.name || "")}</td></tr>
         <tr><th>Accepted On</th><td>${esc(E.dateTime(data.accepted_at))}</td></tr><tr><th>Text Fingerprint</th><td class="mono">${esc(data.hash)}…</td></tr></tbody></table>
       <small class="vf-checked">Kept on the server for good · cannot be changed or deleted · checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
@@ -320,9 +309,15 @@
     };
   }
 
-  // ---------- Legal Terms page (menu OTHER) ----------
+  // ---------- Legal Terms page ----------
+  // 3.99.640: REDESIGNED: the agreements as two cards (read · print), then the people as short rows (tap = their signed
+  // copy); who is still waiting and who rejected under it. No customer agreement any more (customers do not sign in).
+  const SHORT = { portal: "Portal Terms", employee: "Employee Agreement" };
+  const FOR = { portal: "Every login", employee: "Employees and staff" };
+  const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
+  const chips = (list, cls = "") => `<span class="lgx-chips">${list.map((t) => `<i class="${cls}">${esc(SHORT[t] || t)}</i>`).join("")}</span>`;
   V.legal = async () => {
-    E.shell("legal", "Legal Terms", `<div id="lgRes">${busy()}</div>`);
+    E.shell("legal", "Legal Terms", `<div id="lgRes" class="lgx">${busy()}</div>`);
     const here = E.stillHere();
     await syncVersion();
     const [acc, profs, rej] = await Promise.all([
@@ -330,185 +325,60 @@
       isAdmin() ? sb.from("profiles").select("id, full_name, email, role, status").order("full_name") : Promise.resolve({ data: [] }),
       isAdmin() ? sb.from("legal_rejections").select("*").order("rejected_at", { ascending: false }).limit(500).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] })]);
     if (!here() || !$("#lgRes")) return;
-    if (acc.error) { $("#lgRes").innerHTML = `<div class="empty">The server needs update 3.69 first (073_legal_terms.sql).</div>`; return; }
-    const rows = (acc.data || []).filter((r) => isCurrent(r.terms_version)); // 3.73: only the latest version shows (the older ones stay kept on the server)
-    // 3.73.4: one line per person — the latest; a rejection shows only when the person has not agreed after it
-    const who = (r) => r.user_id || r.customer_id || r.id;
+    if (acc.error) { $("#lgRes").innerHTML = `<div class="empty">Run the database update 073_legal_terms.sql first.</div>`; return; }
+    // only the current version, and only the logins' agreements (no customer agreement)
+    const staffRow = (r) => !r.customer_id && typeOf(r.terms_version) !== "customer";
+    const rows = (acc.data || []).filter((r) => isCurrent(r.terms_version) && staffRow(r));
+    const docCard = (t, mine) => `<article class="lgx-doc"><span class="lgx-doc-ic">${ic(t === "portal" ? "shield" : "handshake")}</span>
+        <div class="lgx-doc-m"><b>${esc(TYPES[t])}</b><small>${esc(FOR[t])} · Version ${esc(REL)}</small>
+          ${mine === undefined ? "" : mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(mine.ref_no || "")}</span>` : `<span class="lgx-no">${ic("clock")} Not agreed yet</span>`}</div>
+        <div class="lgx-doc-t"><button type="button" class="btn small" data-read="${t}" title="Read" aria-label="Read ${esc(TYPES[t])}">${ic("eye")}</button>
+          <button type="button" class="btn small" data-pr="${t}" title="Print" aria-label="Print ${esc(TYPES[t])}">${ic("print")}</button></div></article>`;
+    const bindDocs = (mineOf) => {
+      $$("#lgRes [data-read]").forEach((b) => (b.onclick = () => showTerms(b.dataset.read)));
+      $$("#lgRes [data-pr]").forEach((b) => (b.onclick = () => printTerms(mineOf(b.dataset.pr) || null, b.dataset.pr)));
+    };
+    if (!isAdmin()) { // an employee: their own agreements
+      const needs = needsOf(S.profile), mineOf = (t) => rows.find((r) => r.user_id === S.profile.id && r.terms_version === VER(t));
+      $("#lgRes").innerHTML = `<p class="lgx-lead">The agreements you accepted. Tap Print for your signed copy.</p><div class="lgx-docs">${needs.map((t) => docCard(t, mineOf(t) || null)).join("")}</div>`;
+      bindDocs(mineOf);
+      return;
+    }
+    const who = (r) => r.user_id || r.id;
     const agreedAt = new Map(); rows.forEach((r) => { const k = who(r) + "|" + r.terms_version; if (!agreedAt.has(k)) agreedAt.set(k, r.accepted_at); });
     const seenRej = new Set();
-    const rejected = (rej.data || []).filter((r) => isCurrent(r.terms_version) && !(agreedAt.get(who(r) + "|" + r.terms_version) > r.rejected_at) && !seenRej.has(who(r)) && seenRej.add(who(r)));
-    if (!isAdmin()) {
-      const needs = needsOf(S.profile);
-      $("#lgRes").innerHTML = needs.map((t) => {
-        const mine = rows.find((r) => r.terms_version === VER(t));
-        return `<fieldset class="opt"><legend>${esc(TYPES[t])}</legend>${mine ? `<div class="banner ok">✅ You accepted it on <b>${esc(E.dateTime(mine.accepted_at))}</b> · ${esc(mine.ref_no || "")}</div>` : `<div class="banner warn">Not accepted yet.</div>`}
-          <div class="btnrow"><button type="button" class="btn" data-read="${t}">${ic("doc")} Read</button><button type="button" class="btn primary" data-pr="${t}">${ic("print")} Print / Download</button></div></fieldset>`;
-      }).join("");
-      $$("#lgRes [data-read]").forEach((b) => (b.onclick = () => showTerms(b.dataset.read)));
-      $$("#lgRes [data-pr]").forEach((b) => (b.onclick = () => printTerms(rows.find((r) => r.terms_version === VER(b.dataset.pr)) || null, b.dataset.pr)));
-      return;
-    }
+    const rejected = (rej.data || []).filter((r) => isCurrent(r.terms_version) && staffRow(r) && !(agreedAt.get(who(r) + "|" + r.terms_version) > r.rejected_at) && !seenRej.has(who(r)) && seenRej.add(who(r)));
     const has = new Set(rows.map((r) => `${r.user_id}|${r.terms_version}`));
     const missingOf = (p) => needsOf(p).filter((t) => !has.has(`${p.id}|${VER(t)}`));
-    const waiting = (profs.data || []).filter((p) => p.status === "active" && missingOf(p).length);
-    const done = { size: (profs.data || []).filter((p) => p.status === "active" && !missingOf(p).length).length };
-    const custOk = new Set(rows.filter((r) => r.customer_id && r.terms_version === VER("customer")).map((r) => r.customer_id)).size;
+    const active = (profs.data || []).filter((p) => p.status === "active" && p.role !== "customer");
+    const waiting = active.filter((p) => missingOf(p).length), agreed = active.length - waiting.length;
     const byWho = new Map(); rows.forEach((r) => { const k = who(r); if (!byWho.has(k)) byWho.set(k, []); byWho.get(k).push(r); });
-    const people = [...byWho.values()].map((all) => ({ ...all[0], all, kinds: all.map((r) => TYPES[typeOf(r.terms_version)]).reverse().join(" + ") }));
-    const printAll = async (p) => { const all = p.all.slice().reverse(), prs = await Promise.all(all.map(proofOf)); E.openPreview(`${p.kinds} ${p.full_name || ""}`, all.flatMap((r, i) => pages(r, undefined, prs[i])), { locked: true }); };
+    const order = (all) => all.slice().sort((a, b) => Object.keys(TYPES).indexOf(typeOf(a.terms_version)) - Object.keys(TYPES).indexOf(typeOf(b.terms_version)));
+    const people = [...byWho.values()].map((all) => ({ ...all[0], all: order(all) }));
+    const printAll = async (p) => { const prs = await Promise.all(p.all.map(proofOf)); E.openPreview(`${p.all.map((r) => TYPES[typeOf(r.terms_version)]).join(" + ")} ${p.full_name || ""}`, p.all.flatMap((r, i) => pages(r, undefined, prs[i])), { locked: true }); };
+    const kpi = (k, v, icon, cls = "") => `<div class="lgx-k ${cls}"><span>${ic(icon)}</span><b>${v}</b><small>${k}</small></div>`;
+    $("#lgRes").innerHTML = `<div class="lgx-kpis">${kpi("Agreed", agreed, "check", "ok")}${kpi("Waiting", waiting.length, "clock", waiting.length ? "warn" : "")}${kpi("Rejected", rejected.length, "x", rejected.length ? "bad" : "")}</div>
+      <div class="ol-sub">The Agreements</div><div class="lgx-docs">${Object.keys(TYPES).map((t) => docCard(t)).join("")}</div>
+      <div class="ol-sub">Agreed <span class="lgx-n">${people.length}</span></div>
+      <input type="search" id="lgQ" class="lgx-q" placeholder="Search name, email or LT no" aria-label="Search the agreements">
+      <div id="lgList" class="lgx-list"></div>
+      ${waiting.length ? `<div class="ol-sub">Waiting <span class="lgx-n">${waiting.length}</span></div><p class="lgx-lead">They must agree at their next sign in before the portal opens.</p>
+        <div class="lgx-list">${waiting.map((p) => `<div class="lgx-row off"><span class="lgx-av">${esc(initials(p.full_name))}</span><span class="lgx-m"><b>${esc(String(p.full_name || p.email || "").toUpperCase())}</b><small>${esc(E.roleName(p.role))}${p.email ? " · " + esc(p.email) : ""}</small>${chips(missingOf(p), "w")}</span></div>`).join("")}</div>` : ""}
+      ${rejected.length ? `<div class="ol-sub">Rejected <span class="lgx-n">${rejected.length}</span></div><p class="lgx-lead">Signed out at once. They cannot use the portal until they agree.</p>
+        <div class="lgx-list">${rejected.map((r) => `<div class="lgx-row off"><span class="lgx-av bad">${esc(initials(r.full_name))}</span><span class="lgx-m"><b>${esc(String(r.full_name || r.email || "").toUpperCase())}</b><small>${esc(E.dateTime(r.rejected_at))}${r.ip_address ? " · IP " + esc(r.ip_address) : ""}</small>${chips([typeOf(r.terms_version)], "b")}</span></div>`).join("")}</div>` : ""}`;
+    bindDocs(() => null);
     const draw = () => {
       const q = ($("#lgQ")?.value || "").trim().toLowerCase();
-      const list = people.filter((r) => !q || [...r.all.map((x) => x.ref_no), r.full_name, r.email, r.ip_address, r.device, r.role, r.kinds].some((x) => String(x || "").toLowerCase().includes(q)));
-      $("#lgList").innerHTML = E.grid({ cols: [
-        { label: "Acceptance No", get: (r) => r.ref_no || "" }, { label: "Name", get: (r) => r.full_name || "" }, { label: "Email", get: (r) => r.email || "" },
-        { label: "Role", get: (r) => E.roleName(r.role) }, { label: "Agreement", get: (r) => r.kinds },
-        { label: "Accepted On", get: (r) => E.dateTime(r.accepted_at) }, { label: "IP Address", get: (r) => r.ip_address || "" },
-        { label: "Location", get: (r) => (r.location?.status === "allowed" ? "✔ FOUND" : "") },
-        { label: "Device", get: (r) => String(r.device || "").split(" · ").slice(0, 3).join(" · ") }], rows: list, onRow: true, empty: "No acceptance matches." });
-      E.bindGrid($("#lgList"), list, printAll);
+      const list = people.filter((r) => !q || [...r.all.map((x) => x.ref_no), r.full_name, r.email, r.ip_address, r.device, r.role].some((x) => String(x || "").toLowerCase().includes(q)));
+      $("#lgList").innerHTML = list.length ? list.map((p) => `<button type="button" class="lgx-row" data-p="${people.indexOf(p)}"><span class="lgx-av">${esc(initials(p.full_name))}</span>
+          <span class="lgx-m"><b>${esc(String(p.full_name || p.email || "").toUpperCase())}</b><small>${esc(E.roleName(p.role))}${p.location?.status === "allowed" ? " · location ✔" : ""}</small>${chips(p.all.map((r) => typeOf(r.terms_version)))}</span>
+          <span class="lgx-r"><small class="mono">${esc(p.all[0].ref_no || "")}</small><small>${esc(mdy(p.accepted_at))}</small>${ic("print")}</span></button>`).join("") : `<div class="empty">${q ? "No agreement matches." : "No one has agreed yet."}</div>`;
+      $$("#lgList [data-p]").forEach((b) => (b.onclick = () => printAll(people[Number(b.dataset.p)])));
     };
-    $("#lgRes").innerHTML = `<div class="tiles"><div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">Accepted</div><div class="v">${done.size}</div><small>portal + employee agreements</small></div>
-        <div class="tile"><span class="tile-ic">${ic("clock")}</span><div class="k">Not Accepted</div><div class="v">${waiting.length}</div><small>active logins</small></div>
-        <div class="tile"><span class="tile-ic">${ic("check")}</span><div class="k">Customers</div><div class="v">${custOk}</div><small>customer agreement</small></div>
-        <div class="tile"><span class="tile-ic">${ic("doc")}</span><div class="k">People Agreed</div><div class="v">${people.length}</div></div></div>
-      <div class="btnrow">${Object.entries(TYPES).map(([t, n]) => `<button type="button" class="btn" data-pt="${t}">${ic("print")} ${esc(n)}</button>`).join("")}</div>
-      <div class="btnrow"><input type="search" id="lgQ" placeholder="Find by name, email, acceptance no, agreement, IP or device" style="flex:1;min-width:200px"></div>
-      <div id="lgList"></div>
-      ${waiting.length ? `<h3 class="sec">Not Yet Accepted</h3><p class="muted">They see the agreements the next time they sign in; the portal opens for them only after they submit.</p>
-        <table class="grid"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Still to Accept</th></tr></thead><tbody>${waiting.map((p) => `<tr><td>${esc(p.full_name || "")}</td><td>${esc(p.email || "")}</td><td>${esc(E.roleName(p.role))}</td><td>${esc(missingOf(p).map((t) => TYPES[t]).join(", "))}</td></tr>`).join("")}</tbody></table>` : ""}`;
-    if (rejected.length) $("#lgRes").insertAdjacentHTML("beforeend", `<h3 class="sec">Rejected (${rejected.length})</h3><p class="muted">They were signed out at once and cannot use the portal until they agree.</p>
-      <table class="grid"><thead><tr><th>Date / Time</th><th>Name</th><th>Email</th><th>Role</th><th>Agreement</th><th>IP Address</th><th>Device</th></tr></thead><tbody>${rejected.map((r) => `<tr><td>${esc(E.dateTime(r.rejected_at))}</td><td>${esc(r.full_name || "")}</td><td>${esc(r.email || "")}</td><td>${esc(E.roleName(r.role))}</td><td>${esc(TYPES[typeOf(r.terms_version)])}</td><td>${esc(r.ip_address || "")}</td><td>${esc(String(r.device || "").split(" · ").slice(0, 3).join(" · "))}</td></tr>`).join("")}</tbody></table>`);
-    $$("#lgRes [data-pt]").forEach((b) => (b.onclick = () => printTerms(null, b.dataset.pt)));
     $("#lgQ").oninput = draw;
     draw();
+    E.setRecords?.(`Agreed: ${people.length}`);
   };
-
-  // ---------- 3.69: CUSTOMER SIGN IN: scan the Public ID QR, type the Private PIN; agree; VERIFIED ----------
-  const CUST_KEY = /EO[0-9A-F]{40}/i;
-  function renderCustLogin(scanned = "") {
-    let pub = "";
-    E.authFrame("Customer Sign In", `<form class="wbody login-form" id="cuForm" novalidate>
-      ${E.brandBlock()}
-      <div class="cl-scan"><button type="button" class="btn big primary" id="cuCam">${ic("camera")} Scan My Public ID</button>
-        <div class="cl-read" id="cuRead" hidden></div></div>
-      <div id="cuStep" hidden>
-        <label class="fl" for="cuPin">Private PIN</label>
-        <input type="password" id="cuPin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" inputmode="text">
-        <button class="btn primary big" type="submit">Sign In</button></div>
-      
-      <div class="login-links"><button type="button" class="linkbtn" id="cuBack">Back to Sign In</button></div></form>`);
-    const take = (t) => {
-      const m = String(t || "").match(CUST_KEY);
-      if (!m) return toast("This is not an EMON OVERRUNS customer Public ID. Scan the QR code of your Public ID.", true);
-      pub = m[0].toUpperCase();
-      const r = $("#cuRead"); r.hidden = false; r.innerHTML = `${ic("check")} Public ID ${esc(pub.slice(0, 6))}…${esc(pub.slice(-4))}`;
-      $("#cuStep").hidden = false; $("#cuPin").focus();
-    };
-    $("#cuCam").onclick = () => E.scanDialog(take, { title: "Scan Your Public ID", hint: "Hold the QR code of your Public ID in front of the camera." });
-    if (scanned) take(scanned); // 3.90: already scanned on Sign In
-    $("#cuBack").onclick = () => E.route();
-    $("#cuForm").onsubmit = async (e) => {
-      e.preventDefault();
-      const pin = $("#cuPin").value.trim();
-      if (!pub) return toast("Please scan your Public ID first.", true);
-      if (!pin) { toast("Please enter your Private PIN.", true); return $("#cuPin").focus(); }
-      E.setBusy(e.target, true, "Signing in");
-      await syncVersion();
-      const { data, error } = await sb.rpc("customer_portal", { p_public: pub, p_pin: pin, p_version: VER("customer") });
-      E.setBusy(e.target, false);
-      if (error) return fail(error, "Could not sign in");
-      if (!data?.ok) { $("#cuPin").value = ""; $("#cuPin").focus(); return toast(data?.error || "Wrong Public ID or Private PIN.", true); }
-      const open = (d) => custHome(d, () => E.route(), { pub, pin });
-      if (data.agreed) return open(data);
-      show({ type: "customer", who: `${data.name} (${data.account_no || ""})`, onOut: () => renderCustLogin(),
-        onReject: (dev) => sb.rpc("customer_reject_terms", { p_public: pub, p_pin: pin, p_version: VER("customer"), p_device: dev }),
-        onSubmit: async (hash, dev, extra = {}) => {
-          const base = { p_public: pub, p_pin: pin, p_version: VER("customer"), p_hash: hash, p_device: dev };
-          let r = await sb.rpc("customer_accept_terms", { ...base, p_details: extra.details || null, p_location: extra.location || null, p_signature: extra.signature || null });
-          if (r.error && /function|schema cache|PGRST202/i.test(r.error.message + (r.error.code || ""))) r = await sb.rpc("customer_accept_terms", base); // the server has not 076 yet
-          return r.error ? { ok: false, error: r.error.message } : r.data; },
-        after: (r) => open({ ...data, agreed: r }) });
-    };
-  }
-  function custHome(d, out, key = {}) {
-    const peso = (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    // 3.74: no agreement button once agreed (it shows only once); the history and the SOA instead
-    E.authFrame("My Account", `<div class="wbody login-form cust-home">
-      ${E.brandBlock()}<h3 class="cust-name${Number(d.credit_limit) >= 1000000 ? " vip-customer-name" : ""}">${esc(d.name)}<small>${esc([d.business_name, d.account_no].filter(Boolean).join(" · "))}</small></h3>
-      <div class="cust-ver ${d.agreed ? "ok" : ""}">${d.agreed ? "✅ <b>VERIFIED</b>" : "<b>NOT VERIFIED</b>"}</div>
-      <table class="grid cust-tbl"><tbody>
-        <tr><th>Account No</th><td>${esc(d.account_no || "")}</td></tr><tr><th>Account Status</th><td>${E.pill(d.status)}</td></tr>
-        <tr><th>Customer Since</th><td>${esc(E.mdy(d.opened) || "")}</td></tr>
-        ${d.credit_limit != null ? `<tr><th>Credit Limit</th><td>PHP ${peso(d.credit_limit)}</td></tr>` : ""}
-        ${d.balance_due != null ? `<tr><th>Balance Due</th><td><b>PHP ${peso(d.balance_due)}</b></td></tr>` : ""}</tbody></table>
-      <div id="chHist" class="cust-hist">${busy()}</div>
-      
-      <div class="btnrow"><button type="button" class="btn primary" id="chOut">Sign Out</button></div></div>`);
-    $("#chOut").onclick = out;
-    if (key.pub && key.pin && d.agreed) custHistory(key);
-    else if ($("#chHist")) $("#chHist").innerHTML = "";
-  }
-  // 3.88: the tracking of a customer's order: where it is now, and every step with its date and time
-  const C_TRACK = { sorting: "SORTING", preparing: "PREPARING", assigned: "ASSIGNED FOR DELIVERY", out_for_delivery: "OUT FOR DELIVERY" };
-  function custSteps(o) {
-    const t = o.tracking || [], last = (k) => [...t].reverse().find((x) => x.step === k);
-    return [["ORDER CREATED", o.order_date], ["CONFIRMED", o.approved_at], ...Object.keys(C_TRACK).map((k) => [C_TRACK[k], last(k)?.at, k === "assigned" ? last(k)?.employee : ""]),
-      ["DELIVERED", o.delivered_at], ["COMPLETED", o.completed_at], ...(o.proof_photos ? [["PROOF OF DELIVERY", null, `${o.proof_photos} photo(s)`, true]] : [])];
-  }
-  function custTrack(o) {
-    if (o.status === "cancelled") return { pill: ["rejected", "CANCELLED"], at: null };
-    const done = custSteps(o).filter((x) => x[1]);
-    const lastDone = done.reduce((m, x) => (!m || String(x[1]) >= String(m[1]) ? x : m), null);
-    return { pill: [o.status === "completed" ? "applied" : o.status === "pending" ? "pending" : "approved", lastDone ? lastDone[0] : "ORDER CREATED"], at: lastDone?.[1] || null };
-  }
-  function custTrackShow(o) {
-    if (!o) return;
-    // 3.98: the same tracking as in the office: the newest on top, with the car plate no of the delivery
-    const SAY = { sorting: "Order is being sorted", preparing: "Order is being prepared", assigned: "Delivery person assigned", out_for_delivery: "Order is out for delivery" };
-    const ev = [], add = (at, t, lines = [], cls = "") => { if (at) ev.push({ at, t, lines, cls }); };
-    add(o.created_at || o.order_date, "Order created");
-    add(o.approved_at, "Order confirmed");
-    if (Number(o.boxes_added) > 0) add(o.boxes_at, "Box serials added", [`${Number(o.boxes_added)} of ${Number(o.total_boxes || 0)} box(es)`]);
-    for (const t of o.tracking || []) add(t.at, SAY[t.step] || String(t.step || "").toUpperCase(), [t.employee ? `Delivery person: ${esc(t.employee)}` : ""]);
-    add(o.delivered_at, "Order has been delivered", [o.proof_photos ? `Proof of delivery: ${Number(o.proof_photos)} photo(s) on record` : "", o.plate_no ? `License Plate Number: <b>${esc(o.plate_no)}</b>` : "", o.vehicle_type ? `Type of Car: <b>${esc(o.vehicle_type)}</b>` : ""]);
-    if (o.completed_at && (!o.delivered_at || Math.abs(new Date(o.completed_at) - new Date(o.delivered_at)) > 120000)) add(o.completed_at, "Order completed");
-    const next = o.status === "pending" ? "Waiting for approval" : o.status === "approved" && !o.delivered_at ? "On the way: sorting, then delivery" : "";
-    const body = E.orderTimeline ? `<section class="trk">${E.orderTimeline(ev, next)}</section>` : "";
-    const m = E.modal(`Tracking — ${o.order_no}`, body, `<button type="button" class="btn" data-x>Close</button>`);
-    $("[data-x]", m.el).onclick = m.close;
-  }
-  // 3.74: the customer's orders, invoices, payments and the SOA (current month first; earlier months to choose)
-  async function custHistory(key) {
-    const box = $("#chHist");
-    const { data, error } = await sb.rpc("customer_history", { p_public: key.pub, p_pin: key.pin });
-    if (!box || !box.isConnected) return;
-    if (error || !data?.ok) { box.innerHTML = /customer_history|schema cache|PGRST202/.test(error?.message || "") ? "" : `<div class="banner warn">${esc(data?.error || error?.message || "Could not load your history.")}</div>`; return; }
-    const peso = (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const soa = E.custSoa ? E.custSoa(data) : null;
-    const tbl = (title, head, rows, empty) => `<h4 class="cust-h">${esc(title)}</h4>${rows.length ? `<div class="tblwrap"><table class="grid cust-list"><thead><tr>${head.map((h, i) => `<th${i >= head.length - 1 ? ' class="num"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="muted small">${esc(empty)}</div>`}`;
-    const cur = soa?.months[0];
-    box.innerHTML = `${soa ? `<div class="cust-soa"><div><small>STATEMENT OF ACCOUNT</small><b>${esc(soa.monthText(cur).toUpperCase())} (TO DATE)</b><span>${esc(soa.period(cur).no)}</span></div>
-        <button type="button" class="btn primary" id="chSoa">${ic("download")} Download SOA</button></div>
-        ${soa.months.length > 1 ? `<div class="btnrow"><select id="chSoaM">${soa.months.map((m, i) => `<option value="${m}">${esc(soa.monthText(m).toUpperCase())}${i ? "" : " (TO DATE)"}</option>`).join("")}</select><button type="button" class="btn" id="chSoaOld">${ic("print")} Other Month</button></div>` : ""}` : ""}
-      ${tbl("MY ORDERS", ["Order No", "Date", "Status", "Boxes", "Amount"], (data.orders || []).slice(0, 30).map((o, oi) => `<tr class="click" data-co="${oi}"><td>${esc(o.order_no || "")}</td><td>${esc(E.mdy(o.order_date))}</td><td>${E.pill(...custTrack(o).pill)}<br><small>${esc(custTrack(o).at ? E.dateTime(custTrack(o).at) : "")}</small></td><td>${esc(String(o.total_boxes || 0))}</td><td class="num">${peso(o.total_amount)}</td></tr>`), "No orders yet.")}
-      ${tbl("MY INVOICES", ["Invoice No", "Date", "Status", "Balance", "Amount"], (data.invoices || []).slice(0, 30).map((i) => `<tr><td>${esc(E.insOfInvoice?.(i) ? `COVERAGE ${E.insOfInvoice(i)}` : i.invoice_no || "")}</td><td>${esc(E.mdy(i.invoice_date))}</td><td>${E.pill(i.pay_status || "")}</td><td>${peso(i.balance)}</td><td class="num">${peso(i.total_amount)}</td></tr>`), "No invoices yet.")}
-      ${tbl("MY PAYMENTS", ["Receipt No", "Date", "Amount"], (data.payments || []).slice(0, 30).map((p) => `<tr><td>${esc(p.receipt_no || "")}</td><td>${esc(E.mdy(p.paid_date))}</td><td class="num">${peso(p.amount)}</td></tr>`), "No payments yet.")}`;
-    $$("[data-co]", box).forEach((tr) => (tr.onclick = () => custTrackShow((data.orders || [])[Number(tr.dataset.co)]))); // 3.88: the tracking
-    if ($("#chSoa")) $("#chSoa").onclick = () => soa.print(cur);
-    if ($("#chSoaOld")) $("#chSoaOld").onclick = () => soa.print($("#chSoaM").value);
-  }
-  // VERIFIED on the customer profile (staff)
-  async function custVerified(el, customerId) {
-    if (!el) return;
-    const { data, error } = await sb.rpc("customer_legal", { p_customer: customerId });
-    if (error || !el.isConnected) return;
-    if (data && isAdmin()) {
-      el.innerHTML = `<button type="button" class="ver-badge" title="Open the customer's signed agreement (PDF) · ${esc(E.dateTime(data.accepted_at))} · ${esc(data.ref_no || "")}">${ic("check")} VERIFIED</button>`;
-      el.firstChild.onclick = async () => { const { data: a } = await sb.from("legal_acceptances").select("*").eq("customer_id", customerId).order("accepted_at", { ascending: false }).limit(1).maybeSingle(); if (a) printTerms(a); };
-      return;
-    }
-    el.innerHTML = data ? `<span class="ver-badge" title="Agreed to all the legal terms on ${esc(E.dateTime(data.accepted_at))} · ${esc(data.ref_no || "")}">${ic("check")} VERIFIED</span>` : `<span class="ver-badge no" title="The customer has not signed in and agreed to the legal terms yet">NOT VERIFIED</span>`;
-  }
 
   // the terms in a window (the Create Account form, before signing in)
   const showTerms = (t = "portal") => {
@@ -540,5 +410,5 @@
       if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location access allowed. Thank you."); } else toast("Location is still off.", true); };
     $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
   }
-  Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, printTerms, legalVerify, renderCustLogin, custVerified, legalVersion: () => VER("portal") });
+  Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, printTerms, legalVerify, legalVersion: () => VER("portal") });
 })();
