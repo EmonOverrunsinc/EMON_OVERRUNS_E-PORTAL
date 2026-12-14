@@ -943,7 +943,7 @@
     const loc = String(o.address || "").split(",").slice(-2).join(",").trim() || o.address || "";
     const head = (title) => `<div class="mr-head"><div class="mr-co">${E.logoHtml("mr-logo")}<div><b>${esc(C.company.name)}</b><small>${esc(C.company.address.join(", "))}</small></div></div>
       <div class="mr-ht"><b>${esc(title)}</b><small>${esc(`${loc ? loc.toUpperCase() + "  ·  " : ""}${String(o.code).toUpperCase()} ${String(o.name).toUpperCase() === String(o.code).toUpperCase() ? "" : "· " + String(o.name).toUpperCase()}`)}</small></div></div>`;
-    const foot = (txt, pg) => `<div class="mr-foot"><span>${esc(txt)}</span><span>Page ${pg} of 2</span></div>`;
+    const foot = () => ""; // 3.99.638: no foot line on the Sales Report / Profit & Loss pages
     const cards = (list) => `<div class="mr-cards">${list.map(([l, v, sub, col, red]) => `<div class="mr-card" style="--c:${col}"><small>${esc(l)}</small><b${red ? ' class="neg"' : ""}>${esc(v)}</b><span>${esc(sub)}</span></div>`).join("")}</div>`;
     const NAVY = "#1d4fb0", GOLD = "#F2B705", GREEN = "#1E8E4E", RED = "#D23B3B", LINE = "#DCE3F0", MUTED = "#5B6B8C"; // 3.99.433: the portal theme
     const niceStep = (span) => [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find((st) => span / st <= 8) || 100000;
@@ -1003,7 +1003,7 @@
     const pTable = (idx, tot) => `<table class="mr-t mr-pt"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Cost*</th><th class="r">Net</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r">${n0(daySales[i])}</td><td class="r">${n2(gp[i])}</td><td class="r">${n2(DAILY)}</td><td class="r b ${net[i] > 0 ? "up" : "dn"}">${P(net[i]).replace("PHP", "")}</td></tr>`).join("")}</tbody>${tot ? `<tfoot><tr><td>TOTAL</td><td class="r">${n0(total)}</td><td class="r">${n2(Tgp)}</td><td class="r">${n2(Tcost)}</td><td class="r">${P(Tnet).replace("PHP", "")}</td></tr></tfoot>` : ""}</table>`;
     const pl2 = `<div class="mr">${head(pTitle)}<div class="mr-body"><h3>Daily Profit & Loss</h3><div class="mr-tt">${pTable(days.slice(0, half))}${pTable(days.slice(half), true)}</div>
       <p class="mr-small">* Cost per day = expenses PHP ${n0(Tcost)} ÷ ${nRec} days with sales. Brackets = loss.</p>
-      <div class="mr-sign-r">${sign(true)}</div></div>${foot(pFoot, 2)}</div>`;
+      </div>${foot(pFoot, 2)}</div>`; // 3.99.638: no Prepared by line on the Profit & Loss
     // 3.99.502: the four pages stand upright (portrait A4): the side-by-side parts go one under the other
     const upright = (h) => h.replace('<div class="mr">', '<div class="mr pt">');
     E.openPreview(`Sales Report and Profit & Loss ${o.code} ${E.monthText(m)}`, [sales1, sales2, pl1, pl2].map(upright), { bare: true });
@@ -1243,7 +1243,7 @@
     return { bills, sales: sa.data || [], outs: ou.data || [] };
   }
   function stockOf(id, d) {
-    const all = (d.bills || []).filter((b) => b.outlet_id === id), bills = all.filter((b) => b.status === "active");
+    const all = (d.bills || []).filter((b) => b.outlet_id === id && b.status === "active"), bills = all; // 3.99.638: no Cancel (old cancelled bills are not shown)
     const from = bills.map((b) => b.bill_date).sort()[0] || null;
     if (!from) return { from, all, bills, inQ: 0, sold: 0, left: 0, billed: 0, paid: 0, bal: 0, rows: [], noPcs: 0 };
     const sales = (d.sales || []).filter((r) => r.outlet_id === id && r.sale_date >= from), outs = (d.outs || []).filter((r) => r.outlet_id === id && r.exp_date >= from);
@@ -1264,13 +1264,24 @@
     const head = (sub) => `<div class="sb-h"><span class="sb-ic">${ic("box")}</span><div><b>Stock</b><small>${sub}</small></div><span class="sb-lock">${ic("lock")} Director only</span></div>`;
     if (d.error) { el.innerHTML = `${head("Stock in the shop and the amount to pay")}<div class="empty small">${need227(d.error) ? "Run the database update <b>227</b> first (updates page)." : esc(d.error.message || "Could not load the Stock Book.")}</div>`; return; }
     const k = stockOf(o.id, d);
-    const box = (cls, t, v) => `<div class="sb-k-i ${cls}"><small>${t}</small><b>${v}</b></div>`;
-    el.innerHTML = `${head(k.from ? `Since ${esc(mdy(k.from))} · ${k.bills.length} stock bill${k.bills.length === 1 ? "" : "s"}` : "No stock bill yet: add the stock you give to this shop")}
-      ${k.from ? `<div class="sb-k">${box("in", "Stock In", `${pcs(k.inQ)} <i>pcs</i>`)}${box("sold", "Sold", `${pcs(k.sold)} <i>pcs</i>`)}${box(`left${k.left < 0 ? " neg" : ""}`, "Stock Left", `${pcs(k.left)} <i>pcs</i>`)}
-        ${box("amt", "Billed", `PHP ${peso(k.billed)}`)}${box("paid", "Paid · Cash Out + GCash", `PHP ${peso(k.paid)}`)}${box(`bal${k.bal < 0 ? " neg" : ""}`, "Balance to Pay", `PHP ${peso(k.bal)}`)}</div>
-      ${k.noPcs ? `<div class="sb-warn">${k.noPcs} sales day${k.noPcs === 1 ? " has" : "s have"} no pcs sold. Edit ${k.noPcs === 1 ? "that day" : "those days"} and type the pcs.</div>` : ""}
-      <div class="sb-count"><label for="sbCnt">Count Check</label><input id="sbCnt" type="number" min="0" step="1" inputmode="numeric" placeholder="Pcs you counted"><span id="sbRes" aria-live="polite"></span></div>` : ""}
-      <div class="sb-btns"><button type="button" class="btn primary" data-sbnew>${ic("plus")} New Stock Bill</button>${k.all.length ? `<button type="button" class="btn" data-sbbook>${ic("doc")} Open Stock Book</button>` : ""}</div>`;
+    // 3.99.638: THE STOCK, redesigned: the stock left (big, with how much is sold), the balance to pay, 4 small figures,
+    // the count check and the latest stock bills
+    const box = (cls, icon, t, v) => `<div class="sb-k-i ${cls}"><span>${ic(icon)}</span><div><small>${t}</small><b>${v}</b></div></div>`;
+    const soldPct = k.inQ > 0 ? Math.max(0, Math.min(100, Math.round((k.sold / k.inQ) * 100))) : 0;
+    const recent = [...k.all].filter((b) => b.status === "active").reverse().slice(0, 3);
+    el.innerHTML = `${head(k.from ? `Since ${esc(mdy(k.from))} · ${k.bills.length} stock bill${k.bills.length === 1 ? "" : "s"}` : "Stock in the shop and the amount to pay")}
+      ${k.from ? "" : `<div class="sb-empty"><span>${ic("box")}</span><b>No stock yet</b><small>Add a stock bill for the goods you give to this shop. The stock left and the balance to pay start from it.</small></div>`}
+      ${k.from ? `<div class="sb-hero">
+          <div class="sb-hero-m${k.left < 0 ? " neg" : ""}"><small>Stock Left</small><b>${pcs(k.left)} <i>pcs</i></b>
+            <div class="sb-bar" role="img" aria-label="${soldPct}% sold"><span style="width:${soldPct}%"></span></div><em>${pcs(k.sold)} of ${pcs(k.inQ)} pcs sold · ${soldPct}%</em></div>
+          <div class="sb-hero-b${k.bal < 0 ? " neg" : k.bal <= 0.004 ? " paid" : ""}"><small>Balance to Pay</small><b>PHP ${peso(k.bal)}</b><em>${k.bal <= 0.004 && k.bal >= 0 ? "Fully paid" : "Billed − paid"}</em></div></div>
+        <div class="sb-k">${box("in", "download", "Stock In", `${pcs(k.inQ)} <i>pcs</i>`)}${box("sold", "receipt", "Sold", `${pcs(k.sold)} <i>pcs</i>`)}
+          ${box("amt", "doc", "Billed", `PHP ${peso(k.billed)}`)}${box("paid", "wallet", "Paid", `PHP ${peso(k.paid)}`)}</div>
+      ${k.noPcs ? `<div class="sb-warn">${ic("alert")} ${k.noPcs} sales day${k.noPcs === 1 ? " has" : "s have"} no pcs sold. Edit ${k.noPcs === 1 ? "that day" : "those days"} and type the pcs.</div>` : ""}
+      <div class="sb-count"><label for="sbCnt">${ic("check")} Count Check</label><input id="sbCnt" type="number" min="0" step="1" inputmode="numeric" placeholder="Pcs you counted"><span id="sbRes" aria-live="polite"></span></div>
+      ${recent.length ? `<div class="sb-recent"><small>Latest Stock Bills</small>${recent.map((b) => `<button type="button" class="sb-rb" data-sbr="${esc(b.id)}"><b class="mono">${esc(b.bill_no)}</b><span>${esc(mdy(b.bill_date))}</span><span>${pcs(b.total_qty)} pcs</span><em>PHP ${peso(b.total_amount)}</em></button>`).join("")}</div>` : ""}` : ""}
+      <div class="sb-btns"><button type="button" class="btn primary" data-sbnew>${ic("plus")} New Stock Bill</button>${k.all.length ? `<button type="button" class="btn" data-sbbook>${ic("doc")} Stock Book</button>` : ""}</div>`;
+    $$("[data-sbr]", el).forEach((b) => (b.onclick = () => printStockBill(o, k.all.find((x) => x.id === b.dataset.sbr))));
     const cnt = $("#sbCnt", el);
     if (cnt) cnt.oninput = () => { const res = $("#sbRes", el), v = cnt.value.trim(); if (v === "") { res.className = ""; res.textContent = ""; return; }
       const diff = Math.round(num(v)) - k.left; res.className = diff ? "bad" : "ok";
@@ -1332,23 +1343,24 @@
     const rows = [...k.rows].reverse();
     const qv = (v) => (v ? `${v > 0 ? "+" : "−"}${pcs(Math.abs(v))}` : ""), av = (v) => (v ? `${v > 0 ? "+" : "−"}${peso(Math.abs(v))}` : "");
     const m = E.modal(`${o.code} · Stock Book`, `<div class="sb-sum"><span>Stock Left <b>${pcs(k.left)} pcs</b></span><span>Balance to Pay <b>PHP ${peso(k.bal)}</b></span></div>
-      ${rows.length ? `<div class="grid-scroll"><table class="os-t sb-t"><thead><tr><th>DATE</th><th>ENTRY</th><th class="num">PCS</th><th class="num">STOCK LEFT</th><th class="num">AMOUNT</th><th class="num">BALANCE</th></tr></thead><tbody>
-        ${rows.map((r) => `<tr class="sb-${r.k}"><td><b>${esc(mdy(r.d))}</b></td><td>${r.b ? `<button type="button" class="linkbtn" data-sbill="${esc(r.b.id)}">${esc(r.what)}</button>` : esc(r.what)}</td><td class="num">${qv(r.q)}</td><td class="num"><b>${pcs(r.lq)}</b></td><td class="num">${av(r.a)}</td><td class="num"><b>${peso(r.la)}</b></td></tr>`).join("")}</tbody></table></div>` : empty("No entry yet.")}
+      ${rows.length ? `<div class="sb-log">${rows.map((r) => `<div class="sb-le sbk-${r.k}"><div class="sb-le-m">${r.b ? `<button type="button" class="linkbtn" data-sbill="${esc(r.b.id)}">${esc(r.what)}</button>` : `<b>${esc(r.what)}</b>`}<small>${esc(mdy(r.d))}</small></div>
+          <div class="sb-le-n"><b>${qv(r.q) || "—"}</b><small>Left ${pcs(r.lq)}</small></div><div class="sb-le-n"><b>${av(r.a) || "—"}</b><small>Bal ${peso(r.la)}</small></div></div>`).join("")}</div>` : empty("No entry yet.")}
       <div class="ol-sub">Stock Bills</div>
-      <div class="sb-bills">${[...k.all].reverse().map((b) => `<div class="sb-bill${b.status === "cancelled" ? " off" : ""}"><div><b class="mono">${esc(b.bill_no)}</b><small>${esc(mdy(b.bill_date))} · ${pcs(b.total_qty)} pcs · PHP ${peso(b.total_amount)}${b.status === "cancelled" ? " · CANCELLED" : ""}</small></div>
-        <span class="ol-tools"><button type="button" class="btn small" data-sbp="${esc(b.id)}" title="Print">${ic("print")}</button>${b.status === "active" ? `<button type="button" class="btn small" data-sbe="${esc(b.id)}" title="Edit">${ic("edit")}</button><button type="button" class="btn small danger" data-sbc="${esc(b.id)}" title="Cancel this bill">${ic("x")}</button>` : ""}</span></div>`).join("")}</div>`,
+      <div class="sb-bills">${[...k.all].reverse().map((b) => `<div class="sb-bill"><span class="sb-bill-ic">${ic("receipt")}</span>
+        <div class="sb-bill-m"><b class="mono">${esc(b.bill_no)}</b><small>${esc(mdy(b.bill_date))}</small><div class="sb-bill-f"><span><b>${pcs(b.total_qty)}</b> pcs</span><span>PHP <b>${peso(b.total_amount)}</b></span></div></div>
+        <span class="sb-bill-t"><button type="button" class="btn small" data-sbp="${esc(b.id)}" title="Print" aria-label="Print">${ic("print")}</button><button type="button" class="btn small" data-sbe="${esc(b.id)}" title="Edit" aria-label="Edit">${ic("edit")}</button><button type="button" class="btn small danger" data-sbd="${esc(b.id)}" title="Delete" aria-label="Delete">${ic("trash")}</button></span></div>`).join("")}</div>`,
       `<button type="button" class="btn" data-x>Close</button>${k.from ? `<button type="button" class="btn primary" id="sbPrint">${ic("print")} Print Stock Book</button>` : ""}`, { wide: true });
     const bill = (id) => k.all.find((b) => b.id === id);
     $("[data-x]", m.el).onclick = () => m.close();
     if ($("#sbPrint", m.el)) $("#sbPrint", m.el).onclick = () => { m.close(); printStockBook(o, k); };
     $$("[data-sbill],[data-sbp]", m.el).forEach((b) => (b.onclick = () => { m.close(); printStockBill(o, bill(b.dataset.sbill || b.dataset.sbp)); }));
     $$("[data-sbe]", m.el).forEach((b) => (b.onclick = () => { m.close(); stockBillForm(o, bill(b.dataset.sbe), done); }));
-    $$("[data-sbc]", m.el).forEach((b) => (b.onclick = async () => {
-      const x = bill(b.dataset.sbc);
-      if (!(await E.confirmBox(`Cancel <b>${esc(x.bill_no)}</b>?<br><br>Its ${pcs(x.total_qty)} pcs and PHP ${peso(x.total_amount)} are taken out of the Stock Book. This cannot be undone.`, { title: "Cancel Stock Bill", ok: "Cancel Bill", danger: true }))) return;
-      const r = await sb.from("shop_stock_bills").update({ status: "cancelled" }).eq("id", x.id);
-      if (r.error) return fail(r.error, "Could not cancel");
-      m.close(); toast(`${x.bill_no} cancelled.`); done();
+    $$("[data-sbd]", m.el).forEach((b) => (b.onclick = async () => { // 3.99.638: a wrong bill is DELETED by the Director (no Cancel)
+      const x = bill(b.dataset.sbd);
+      if (!(await E.confirmBox(`Delete <b>${esc(x.bill_no)}</b> permanently?<br><br>Its ${pcs(x.total_qty)} pcs and PHP ${peso(x.total_amount)} are taken out of the Stock Book. This cannot be undone.`, { title: "Delete Stock Bill", ok: "Delete", danger: true }))) return;
+      const r = await sb.from("shop_stock_bills").delete().eq("id", x.id).select("id");
+      if (r.error || !r.data?.length) return r.error ? fail(r.error, "Could not delete") : toast("Could not delete. Please run the database update 231 first (updates page).", true);
+      m.close(); toast(`${x.bill_no} deleted.`); done();
     }));
   }
   async function printStockBill(o, b) {

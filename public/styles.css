@@ -7839,8 +7839,8 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* the stock book window */
 .sb-sum { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; font-weight: 700; color: #6b7487; } .sb-sum b { color: #1d4fb0; }
 .sb-t tr.sb-bill td { background: #f4f7fd; } .sb-t .linkbtn { font-weight: 800; text-align: left; }
-.sb-bills { display: grid; gap: 6px; } .sb-bill { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #e3e8f2; border-radius: 10px; }
-.sb-bill > div { min-width: 0; } .sb-bill b { display: block; } .sb-bill small { color: #6b7487; } .sb-bill.off { opacity: .6; } .sb-bill.off b { text-decoration: line-through; }
+.sb-bills { display: grid; gap: 6px; } div.sb-bill { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #e3e8f2; border-radius: 10px; }
+div.sb-bill > div { min-width: 0; } div.sb-bill small { color: #6b7487; } .sb-bill.off { opacity: .6; } .sb-bill.off b { text-decoration: line-through; }
 /* the Manila Office: each shop's stock */
 .ol-row .ol-stk { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11.5px; font-weight: 700; color: #1d4fb0; } .ol-row .ol-stk .ic { width: 13px; height: 13px; } .ol-row .ol-stk .neg { color: #c62828; }
 /* the papers */
@@ -8063,3 +8063,60 @@ html { touch-action: pan-x pan-y; }
 .emp-priv-h { display: flex; align-items: center; gap: 6px; padding: 8px 12px; margin: 0 0 10px; border-radius: 10px; background: #fff7e0; color: #7a5a00; font-size: 13px; }
 .emp-priv-h .ic { width: 16px; height: 16px; }
 .emp-priv-btns { margin-bottom: 12px; }
+/* 3.99.638: THE STOCK, redesigned */
+.sb-hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+.sb-hero > div { border-radius: 14px; padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sb-hero small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.sb-hero em { font-style: normal; font-size: 12.5px; font-weight: 600; }
+.sb-hero-m { background: linear-gradient(135deg, #1d4fb0, #2f6fe0); color: #fff; }
+.sb-hero-m small, .sb-hero-m em { color: rgba(255, 255, 255, .85); }
+.sb-hero-m b { font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; } .sb-hero-m b i { font-style: normal; font-size: 15px; opacity: .85; }
+.sb-hero-m.neg { background: linear-gradient(135deg, #b3261e, #d84a3a); }
+.sb-bar { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; margin-top: 4px; }
+.sb-bar span { display: block; height: 100%; border-radius: inherit; background: #f2b705; }
+.sb-hero-b { background: #fff7e0; border: 1px solid #f3dfa4; color: #7a5200; justify-content: center; }
+.sb-hero-b b { font-size: 21px; color: #8a5a00; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sb-hero-b.paid { background: #eaf6ea; border-color: #c6e6c8; color: #1b7f3b; } .sb-hero-b.paid b { color: #1b7f3b; }
+.sb-hero-b.neg b { color: #c62828; }
+.sb-k { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sb-k-i { display: flex; align-items: center; gap: 10px; background: #f6f8fc; border: 1px solid #e8edf6; }
+.sb-k-i > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #fff; color: #1d4fb0; flex: none; } .sb-k-i > span .ic { width: 17px; height: 17px; }
+.sb-k-i > div { min-width: 0; } .sb-k-i b { font-size: 15px; }
+.sb-k-i.sold > span { color: #1b7f3b; } .sb-k-i.paid > span { color: #1b7f3b; } .sb-k-i.amt > span { color: #8a5a00; }
+.sb-warn { display: flex; align-items: center; gap: 8px; } .sb-warn .ic { width: 16px; height: 16px; flex: none; }
+.sb-count { padding: 10px 12px; border-radius: 12px; background: #f6f8fc; border: 1px dashed #c9d6ee; }
+.sb-count label { display: inline-flex; align-items: center; gap: 6px; } .sb-count label .ic { width: 16px; height: 16px; color: #1d4fb0; }
+.sb-count span.ok, .sb-count span.bad { padding: 3px 10px; border-radius: 99px; } .sb-count span.ok { background: #eaf6ea; } .sb-count span.bad { background: #fdecea; }
+.sb-recent { margin-top: 12px; display: grid; gap: 6px; }
+.sb-recent > small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #6b7487; }
+.sb-rb { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; text-align: left; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #e3e8f2; background: #fff; font: inherit; color: #14213d; cursor: pointer; }
+.sb-rb:hover { border-color: #1d4fb0; } .sb-rb span { color: #6b7487; font-size: 13px; } .sb-rb em { font-style: normal; font-weight: 800; color: #1d4fb0; text-align: right; }
+.sb-btns .btn { flex: 1 1 160px; justify-content: center; }
+@media (max-width: 560px) {
+  .sb-hero { grid-template-columns: 1fr; } .sb-hero-m b { font-size: 28px; }
+  .sb-k { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sb-rb { grid-template-columns: minmax(0, 1fr) auto; } .sb-rb span:nth-of-type(1) { grid-column: 1; } .sb-rb span:nth-of-type(2) { display: none; } .sb-rb em { grid-column: 2; grid-row: 1 / span 2; }
+}
+.sb-k-i b { white-space: nowrap; }
+.sb-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 18px 14px; border-radius: 14px; background: #f6f8fc; border: 1px dashed #c9d6ee; }
+.sb-empty > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #1d4fb0; margin-bottom: 4px; } .sb-empty > span .ic { width: 24px; height: 24px; }
+.sb-empty b { font-size: 16px; color: #14213d; } .sb-empty small { color: #6b7487; font-size: 13px; max-width: 340px; }
+/* the stock bills in the Stock Book */
+div.sb-bill { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #e3e8f2; border-left: 4px solid #1d4fb0; border-radius: 12px; background: #fff; }
+.sb-bill-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #eef3fc; color: #1d4fb0; } .sb-bill-ic .ic { width: 19px; height: 19px; }
+.sb-bill-m { min-width: 0; } .sb-bill-m > b.mono { display: block; font-size: 15px; color: #14213d; } .sb-bill-m > small { display: block; color: #6b7487; font-size: 12.5px; }
+.sb-bill-f { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 13px; color: #6b7487; } .sb-bill-f span { white-space: nowrap; } .sb-bill-f b { display: inline; color: #1d4fb0; font-size: 14px; }
+.sb-bill-t { display: flex; gap: 6px; } .sb-bill-t .btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
+@media (max-width: 480px) { div.sb-bill { grid-template-columns: auto minmax(0, 1fr); } .sb-bill-t { grid-column: 1 / -1; justify-content: flex-end; } }
+/* 3.99.638 Pay Salary: one total, the oldest payslip is paid first */
+.pa-due { margin: 6px 0 10px; }
+.pa-total { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: #fdf3f3; border: 1px solid #f3d3d3; }
+.pa-total small { color: #6b7487; font-size: 12.5px; } .pa-total b { font-size: 24px; color: #b00020; white-space: nowrap; } .pa-total span { color: #6b7487; font-size: 13px; }
+.pa-split { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; font-size: 13px; color: #6b7487; } .pa-split:empty { display: none; } .pa-split b { color: #14213d; }
+/* 3.99.638 Stock Book: a list that fits the phone (no cut table) */
+.sb-log { display: flex; flex-direction: column; border: 1px solid #e3e8f2; border-radius: 12px; overflow: hidden; }
+.sb-le { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid #eef1f7; background: #fff; }
+.sb-le:first-child { border-top: 0; } .sb-le.sbk-bill { background: #f4f7fd; }
+.sb-le-m { min-width: 0; display: flex; flex-direction: column; gap: 1px; } .sb-le-m b, .sb-le-m .linkbtn { font-size: 13.5px; color: #14213d; overflow-wrap: anywhere; text-align: left; padding: 0; }
+.sb-le-m .linkbtn { color: #1d4fb0; font-weight: 800; } .sb-le-m small { color: #6b7487; font-size: 12px; }
+.sb-le-n { text-align: right; display: flex; flex-direction: column; gap: 1px; white-space: nowrap; } .sb-le-n b { font-size: 13.5px; color: #14213d; } .sb-le-n small { color: #6b7487; font-size: 11.5px; }

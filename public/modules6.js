@@ -44,16 +44,14 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"], ["outlets","Stores","outlets"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"]]
     .filter((x) => E.hasModule(x[2]) && (x[2] !== "eooffice" || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
   const MNL = [["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["qctests", "QC Tests", "shield", "Quality checks of the goods", "eooffice"], ["cvouchers", "Collection Vouchers", "wallet", "Money to collect and collected", "eooffice"],
-    ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"],
-    ["outlets", "Stores", "building", "Store sales and monthly statements", "outlets"],
-    ["officevouchers", "Office Vouchers", "receipt", "Money received and paid out at once", "eooffice"]]; // 3.99.545: Download Log (was Registration) is in Settings
+    ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"]];
   const mnlCount = {
     qctests: () => sb.from("qc_tests").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} QC test${r.count === 1 ? "" : "s"}`)),
     cvouchers: () => sb.from("collection_vouchers").select("id", { count: "exact", head: true }).eq("status", "unpaid").gte("pay_by", E.isoToday())
@@ -62,10 +60,6 @@
     creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
     projects: () => sb.from("projects").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} project${r.count === 1 ? "" : "s"}`)),
     mbilling: () => sb.from("pay_companies").select("id", { count: "exact", head: true }).eq("office", "manila").then((r) => (r.error ? "" : `${r.count || 0} compan${r.count === 1 ? "y" : "ies"}`)),
-    // 3.99.418: Office Vouchers: today's pairs and their total (SQL 175)
-    officevouchers: () => sb.from("cash_vouchers").select("amount").eq("csh_date", E.isoToday()).then((r) => { if (r.error) return "";
-      const n = (r.data || []).length, t = (r.data || []).reduce((x, v) => x + Number(v.amount || 0), 0);
-      return n ? `${n} today · PHP ${E.peso(t)}` : "None today"; }),
     insurance: () => sb.from("order_insurance").select("id", { count: "exact", head: true }).in("status", ["unpaid", "review"]).then((r) => (r.error ? "" : r.count ? `${r.count} to check` : "Nothing to check"))
   };
   // 3.99.279: DOCUMENT REGISTER (the Director): every paper the portal made, newest first; search, type, open, download
@@ -79,117 +73,9 @@
     ["pay_vouchers", "PAYMENT VOUCHER", "voucher_no", "pay_date", "voucher", "amount"],
     ["purchase_orders", "LOT PURCHASE", "po_no", "po_date", "po", "total_amount"],
     ["payslips", "PAYSLIP", "payslip_no", "pay_date", "", "net_pay"],
-    ["cash_vouchers", "CASH VOUCHER", "csh_no", "csh_date", "officevouchers", "amount"]]; // 3.99.419
-  // 3.99.408: OFFICE VOUCHERS (SQL 175): one step makes a Collection Voucher (money received) and a Cash Voucher (the same
-  // money paid out right away), linked; one paper shows both
-  const pairPaper = (c, v) => {
-    const amt = Number(c.amount || 0), money = `PHP ${E.peso(amt)}`, inWords = E.words ? String(E.words(amt) || "").toUpperCase() : "";
-    const row = (k, val) => `<tr><th>${k}</th><td>${esc(val || "—")}</td></tr>`;
-    const box = (title, code, rows, signA, signB, nameA = "", stampB = "") => `<div class="ovp-box"><div class="ovp-h"${/^CASH VOUCHER/.test(title) ? " data-lock-slot" : ""}><b>${title}</b><span class="mono">${esc(code)}</span></div>
-      <table class="ovp-t"><tbody>${rows}</tbody></table>
-      <div class="ovp-amt"><small>AMOUNT</small><b>${money}</b>${inWords ? `<i>${esc(inWords)}</i>` : ""}</div>
-      <div class="ovp-sign"><div><div class="ovp-who">${nameA ? `<b>${esc(String(nameA).toUpperCase())}</b>` : ""}</div><div class="sl"></div><small>${signA}</small></div><div><div class="ovp-who">${stampB}</div><div class="sl"></div><small>${signB}</small></div></div></div>`;
-    if (!v) return `<div class="ovp">${E.printHead("PETTY CASH VOUCHER", `<div class="soa-no"><small>DATE</small><b>${esc(E.mdy(c.csh_date).toUpperCase())}</b><small>PETTY CASH</small></div>`)}
-      ${box("PETTY CASH · MONEY PAID OUT", c.csh_no, row("PAID TO", c.paid_to) + row("METHOD", String(c.method || "").toUpperCase()) + row("REFERENCE NO", c.reference_no) + row("PURPOSE", c.purpose) + row("PREPARED BY", c.created_by_name), "RECEIVED BY (PAYEE) · SIGNATURE", "APPROVED BY · DIRECTOR IN CHARGE", c.paid_to,
-        E.isAdmin() && E.stampHtml ? E.stampHtml({ ...E.stampOf(E.S.profile.id, E.S.profile.full_name || "", "", true), date: E.mdy(c.csh_date) }) : "")}
-      ${c.status === "cancelled" ? `<div class="ovp-void">CANCELLED${c.cancel_note ? ` · ${esc(String(c.cancel_note).toUpperCase())}` : ""}</div>` : ""}</div>`; // 3.99.461
-    return `<div class="ovp">${E.printHead("OFFICE VOUCHERS", `<div class="soa-no"><small>DATE</small><b>${esc(E.mdy(c.csh_date || v?.cv_date).toUpperCase())}</b><small>COLLECTION + CASH</small></div>`)}
-      ${box("COLLECTION VOUCHER · MONEY RECEIVED", v?.cv_no || "", row("RECEIVED FROM", v?.received_from) + row("METHOD", String(v?.method || "").toUpperCase()) + row("REFERENCE NO", v?.reference_no) + row("PURPOSE", v?.note) + row("RECEIVED BY", v?.received_by), "PAID BY (PAYER)", "RECEIVED BY · EMON OVERRUNS")}
-      ${box("CASH VOUCHER · MONEY PAID OUT", c.csh_no, row("PAID TO", c.paid_to) + row("METHOD", String(c.method || "").toUpperCase()) + row("REFERENCE NO", c.reference_no) + row("PURPOSE", c.purpose) + row("PREPARED BY", c.created_by_name), "RECEIVED BY (PAYEE) · SIGNATURE", "APPROVED BY · DIRECTOR IN CHARGE", c.paid_to, // 3.99.456: the payee signs; the Director in charge of the office approves
-        E.isAdmin() && E.stampHtml ? E.stampHtml({ ...E.stampOf(E.S.profile.id, E.S.profile.full_name || "", "", true), date: E.mdy(c.csh_date) }) : "")}
-      <p class="ovp-note">THE TWO VOUCHERS ARE LINKED: THE MONEY RECEIVED ABOVE WAS PAID OUT BELOW ON THE SAME DAY.</p>
-      ${c.status === "cancelled" ? `<div class="ovp-void">CANCELLED${c.cancel_note ? ` · ${esc(String(c.cancel_note).toUpperCase())}` : ""}</div>` : ""}</div>`;
-  };
-  // 3.99.539: EOID CARD APPLICATIONS on Office Vouchers (instead of the Net Flow chart, the Director only): every employee's
-  // card application, newest first: NEW (the first card), RENEWAL and REISSUE, with the card, the fee and the state
-  async function eoidApps(el) {
-    if (!el) return;
-    const safe = (q) => Promise.resolve(q).then((r) => r.data || [], () => []);
-    const [reqs, cards, emps] = await Promise.all([safe(sb.from("card_reissue_requests").select("*").order("filed_at", { ascending: false }).limit(500)),
-      safe(sb.from("employee_cards").select("id, employee_id, card_no, status, stage, issued_at, valid_until, fee_cv_id, fee_deducted_at, application_no, issued_by_name").order("issued_at", { ascending: true })),
-      safe(sb.from("employees").select("id, first_name, last_name, employee_no"))]);
-    if (!el.isConnected) return;
-    const emOf = new Map(emps.map((e) => [e.id, e]));
-    const rows = E.eoidAppRows(reqs, cards); // 3.99.543: the same list as Employees › Applications
-    const n = (k) => rows.filter((r) => r.kind === k).length, wait = rows.filter((r) => r.st === "WAITING FOR YOU").length;
-    el.innerHTML = `<h3>${ic("idcard")} EOID Card Applications <span class="ovx-n">${rows.length}</span></h3>
-      <div class="ovx-sum"><span><b>${n("NEW")}</b> New</span><span><b>${n("RENEWAL")}</b> Renewal</span><span><b>${n("REISSUE")}</b> Reissue</span>${wait ? `<span class="w"><b>${wait}</b> Waiting for you</span>` : ""}</div>
-      <div id="ovxRows">${E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
-        { label: "Employee", get: (r) => E.fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
-        { label: "Fee", get: (r) => r.fee }, { label: "Status", get: (r) => r.st }, ...(E.eoidDlCol ? [E.eoidDlCol] : [])], rows, onRow: true, limit: 10, empty: "No EOID card application yet." })}</div>`;
-    E.bindGrid($("#ovxRows", el), rows, (r) => (E.eoidAppOpen ? E.eoidAppOpen(r) : r.req && E.printReissueApp ? E.printReissueApp(r.req) : (location.hash = "employee/" + r.emp)));
-    E.eoidBindDl?.($("#ovxRows", el), rows); // 3.99.586: a Download button on each application
-  }
-  V.officevouchers = async () => {
-    const can = E.isAdmin() || E.canWrite("eooffice");
-    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow act-tiles ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
-    const here = E.stillHere();
-    if (E.isAdmin()) E.loadSigners?.([E.S.profile.id]).catch(() => {}); // the Director's stamp for the Cash Voucher
-    // 3.99.456: the office's money in one place: statistics, the month's chart and every Collection Voucher and Cash Voucher
-    const [cashR, colR, salR] = await Promise.all([sb.from("cash_vouchers").select("*").order("created_at", { ascending: false }).limit(500),
-      sb.from("collection_vouchers").select("*").order("created_at", { ascending: false }).limit(500),
-      sb.from("salary_payments").select("id, payment_no, employee_id, amount, pay_date, created_at, employees(first_name, last_name)").order("created_at", { ascending: false }).limit(500).then((r) => r, () => ({ data: [] }))]); // 3.99.495: salary = money out
-    if (!here()) return;
-    if (cashR.error && colR.error) { $("#ovList").innerHTML = `<div class="empty">${esc(cashR.error.message || colR.error.message)}</div>`; return; }
-    const wk = !E.isAdmin(), since = E.isoDay(new Date(Date.now() - 6 * 864e5)), in7 = (d) => !wk || String(d || "").slice(0, 10) >= since; // 3.99.619: an employee: the last 7 days only
-    const cash = (cashR.data || []).filter((c) => c.status !== "cancelled" && c.collection_id && in7(c.csh_date)) /* 3.99.634: no Petty Cash */, cols = (colR.data || []).filter((v) => v.status !== "cancelled" && (in7(v.cv_date) || v.status !== "paid")), cvOf = new Map(cols.map((v) => [v.id, v])); // 3.99.495: cancelled ones are not listed
-    const sal = (salR.data || []).filter((x) => in7(x.pay_date));
-    const m = E.isoToday().slice(0, 7), inM = (d) => String(d || "").slice(0, 7) === m, live = (r) => r.status !== "cancelled";
-    const sum = (rows) => rows.reduce((t, r) => t + Number(r.amount || 0), 0);
-    const colM = cols.filter((v) => live(v) && v.status === "paid" && inM(v.cv_date)), cashM = cash.filter((c) => live(c) && inM(c.csh_date)), salM = sal.filter((x) => inM(x.pay_date));
-    const outM = sum(cashM) + sum(salM);
-    const tile = (k, v, sub, cls = "") => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
-    // 3.99.502: the money flow is the NET FLOW chart (bars around zero and the running-total line), like the Manila Office
-    const rows = [...cols.map((v) => ({ kind: "col", id: v.id, no: v.cv_no, date: v.cv_date, who: v.received_from, what: v.note, amount: v.amount, status: v.status, r: v })),
-      ...cash.map((c) => ({ kind: "cash", id: c.id, no: c.csh_no, date: c.csh_date, who: c.paid_to, what: c.purpose, amount: c.amount, status: c.status, r: c })),
-      ...sal.map((x) => ({ kind: "sal", id: x.id, no: x.payment_no, date: x.pay_date, who: `${x.employees?.first_name || ""} ${x.employees?.last_name || ""}`.trim(), what: "SALARY", amount: x.amount, status: "paid", r: x }))]
-      .sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.r.created_at).localeCompare(String(x.r.created_at)));
-    $("#ovList").innerHTML = `<div class="tiles ov-tiles">${tile("Collected", `PHP ${E.peso(sum(colM))}`, `${colM.length} collection voucher${colM.length === 1 ? "" : "s"} · ${E.monthText ? E.monthText(m) : m}`, "ok")}
-        ${tile("Paid Out", `PHP ${E.peso(outM)}`, "Cash + salary")}
-        ${tile("Net", `PHP ${E.peso(sum(colM) - outM)}`, "Collected − paid out", sum(colM) - outM < 0 ? "bad" : "")}</div>
-      ${isAdmin() ? `<section class="box ovx" id="ovEoid"><h3>${ic("idcard")} EOID Card Applications</h3><div class="loading">Loading…</div></section>` : ""}
-      <div class="seg ov-seg" id="ovF"><button type="button" class="on" data-k="">All</button><button type="button" data-k="col">Collection</button><button type="button" data-k="cash">Cash</button><button type="button" data-k="sal">Salary</button></div>
-      <div id="ovRows"></div>`;
-    const pillOf = (r) => r.status === "cancelled" ? `<span class="pill rejected">CANCELLED</span>` : r.status === "unpaid" ? `<span class="pill pending">UNPAID</span>` : `<span class="pill approved">PAID</span>`;
-    const openRow = (r) => { // 3.99.461: a tap opens the voucher
-      if (r.kind === "col") { location.hash = `collection/${r.id}`; return; }
-      if (r.kind === "sal") { if (r.r.employee_id) location.hash = `employee/${r.r.employee_id}`; return; }
-      const c = cash.find((x) => x.id === r.id); E.openPreview(`${c.collection_id ? "OFFICE VOUCHERS" : "PETTY CASH VOUCHER"} ${c.csh_no}`, [pairPaper(c, cvOf.get(c.collection_id))], { trx: c.id, size: "letter", locked: true });
-    };
-    const paint = (k) => {
-      const list = rows.filter((r) => !k || r.kind === k);
-      $("#ovRows").innerHTML = list.length ? E.grid({ cols: [
-        { label: "Date", get: (r) => E.mdy(r.date) },
-        { label: "Voucher", html: (r) => `<b class="mono">${esc(r.no || "")}</b><small class="ov-k ${r.kind}">${r.kind === "cash" ? "PETTY CASH" : r.kind === "sal" ? "SALARY" : "COLLECTION"}</small>` },
-        { label: "Name", get: (r) => String(r.who || "").toUpperCase() },
-        { label: "Amount", get: (r) => E.peso(r.amount), num: true },
-        { label: "Status", html: pillOf },
-        { label: "", html: (r) => r.kind === "cash" && E.isAdmin() && r.status !== "cancelled" ? `<button type="button" class="btn small danger icon-only" data-ovx="${esc(r.id)}" aria-label="Cancel ${esc(r.no)}" title="Cancel">${ic("x")}</button>` : "" }],
-        rows: list, limit: 60, onRow: openRow }) : `<div class="empty">No vouchers here.</div>`;
-      E.bindGrid($("#ovRows"), list, openRow);
-      $$("[data-ovx]").forEach((b) => (b.onclick = async (ev) => {
-        ev.stopPropagation();
-        const c = cash.find((r) => r.id === b.dataset.ovx); if (!c) return;
-        const note = await new Promise((done) => {
-          let ok = false;
-          const md = E.modal("Cancel Voucher", `<p style="margin-top:0">Cancel <b>${esc(c.csh_no)}</b>${c.collection_id ? ` and its Collection Voucher <b>${esc(cvOf.get(c.collection_id)?.cv_no || "")}</b>` : ""}? Both stay on record, marked CANCELLED.</p>
-            <label for="ovWhy">Why is it cancelled?</label><input id="ovWhy" type="text" maxlength="300">`,
-            `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" id="ovXok">${ic("x")} Cancel Voucher</button>`, { onClose: () => { if (!ok) done(null); } });
-          $("[data-x]", md.el).onclick = () => { md.close(); };
-          $("#ovXok", md.el).onclick = () => { const v = $("#ovWhy", md.el).value.trim(); if (!v) return toast("Please state why it is cancelled.", true); ok = true; md.close(); done(v); };
-          setTimeout(() => $("#ovWhy", md.el)?.focus(), 200);
-        });
-        if (!note || !String(note).trim()) return;
-        const { error } = await sb.rpc("cancel_office_pair", { p_cash: c.id, p_note: String(note).trim() });
-        if (error) return E.fail(error, /cancel_office_pair|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 188 first" : "Could not cancel the voucher");
-        toast(`${c.csh_no} cancelled.`); V.officevouchers();
-      }));
-    };
-    $$("#ovF button").forEach((b) => (b.onclick = () => { $$("#ovF button").forEach((x) => x.classList.toggle("on", x === b)); paint(b.dataset.k); }));
-    paint("");
-    eoidApps($("#ovEoid")).catch(() => {}); // 3.99.539: instead of the Net Flow chart
-    E.setRecords?.(`Vouchers: ${rows.length}`);
-  };
+    ["cash_vouchers", "CASH VOUCHER", "csh_no", "csh_date", "", "amount"]]; // 3.99.419
+  // 3.99.638: no Office Vouchers page (Collection Vouchers does it; EOID applications are in Employees)
+  V.officevouchers = () => location.replace("#cvouchers");
   V.register = async () => {
     if (!E.isAdmin()) { E.shell("settings", "Download Log", `<div class="empty">Only the Director opens the Download Log.</div>`); return; }
     E.shell("settings", "Download Log", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by code, number, name or transaction ID" aria-label="Search">

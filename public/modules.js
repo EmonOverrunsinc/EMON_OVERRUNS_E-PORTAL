@@ -2791,7 +2791,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     return hits.find(Boolean) || "";
   }
   const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
-    RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "officevouchers"], ORD: ["Purchase Order", "custorder/"], BUY: ["Lot Purchase", "po/"],
+    RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "cvouchers"], ORD: ["Purchase Order", "custorder/"], BUY: ["Lot Purchase", "po/"],
     PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
   V.find = async (q) => {
     const t = cleanQ(q);
