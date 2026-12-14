@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.632"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.633"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.632"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.633"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2326,10 +2326,11 @@
         bodyHtml += list.map(([r, i]) => rowHtml(r, i)).join("");
       }
     } else bodyHtml = rows.map(rowHtml).join("");
-    const footHtml = foot ? `<tfoot><tr>${cols.map((c) => `<td class="${cls(c)}"${lab(c)}>${foot[c.key] ?? ""}</td>`).join("")}</tr></tfoot>` : "";
+    // 3.99.633: record lists (a row opens a record) show no grand total; item tables keep their TOTAL line
+    const footHtml = foot && !onRow ? `<tfoot><tr>${cols.map((c) => `<td class="${cls(c)}"${lab(c)}>${foot[c.key] ?? ""}</td>`).join("")}</tr></tfoot>` : "";
     return `<div class="grid-wrap">
       <div class="grid-scroll"><table class="grid cards"><thead><tr>${head}</tr></thead><tbody>${bodyHtml}</tbody>${footHtml}</table></div>
-      ${cap ? `<div class="grid-foot g-cap"><span>Showing ${limit} of ${rows.length} · search at the top to find the others</span><button type="button" class="btn small g-all">Show All ${rows.length}</button></div>` : ""}</div>`;
+      ${cap ? `<div class="grid-foot g-cap"><button type="button" class="btn small g-all">Show All ${rows.length}</button></div>` : ""}</div>`;
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".g-all");

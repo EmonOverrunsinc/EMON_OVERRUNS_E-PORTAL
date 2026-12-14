@@ -73,8 +73,9 @@
   };
   // Money records: their amounts and dates are not corrected (the Director deletes a wrong one and it is recorded again).
   const MONEY = ["customer_invoices", "payments_received", "credit_memos", "payslips", "pay_vouchers", "project_payments", "order_letters", "stock_bills", "stock_bill_entries"];
+  // Customer accounts are never deleted (closed or suspended instead).
   // Records the Director can delete — must match deletable_table() in the database.
-  const DELETABLE = ["customers", "customer_invoices", "payments_received", "credit_memos", "order_letters", "employees", "payslips", "projects", "project_payments", "pay_companies", "pay_accounts", "pay_vouchers", "job_applications", "job_positions", "stock_bills", "stock_bill_entries"];
+  const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "order_letters", "employees", "payslips", "projects", "project_payments", "pay_companies", "pay_accounts", "pay_vouchers", "job_applications", "job_positions", "stock_bills", "stock_bill_entries"];
   const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Payslip", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line" };
   const ROUTE_OF = { customers: "customer", customer_invoices: "invoice", payments_received: "payment", credit_memos: "creditmemo", employees: "employee", payslips: "payslip", projects: "project", pay_companies: "paycompany", pay_vouchers: "voucher", job_applications: "jobapp", order_letters: "order", stock_bills: "stockbill" };
   // What can be changed on an order waiting for approval (see update_pending_order in the database).
@@ -169,7 +170,7 @@
   }
   // The Director deletes a record permanently, with its files. Nothing of it is shown afterwards.
   async function deleteRecord(table, row, label, afterDelete) {
-    if (!isAdmin()) return;
+    if (!isAdmin() || !DELETABLE.includes(table)) return;
     // A carried-out order letter is also undone (see undo_order in the database).
     const undo = table === "order_letters" && row.status === "applied" && row.stock_bill_id
       ? `<br><br>This Released Notice was carried out, so deleting it also <b>undoes it</b>: the e-bill goes back to SHIP, and its released date, released charge and shipping fee are removed.`
