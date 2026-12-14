@@ -119,7 +119,7 @@
   }
   V.officevouchers = async () => {
     const can = E.isAdmin() || E.canWrite("eooffice");
-    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn primary" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
+    E.shell("officevouchers", "Office Vouchers", `${eoTabs("eooffice")}<div class="btnrow act-tiles ov-new">${can ? `<a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a><button type="button" class="btn" id="ovPetty">${ic("plus")} New Petty Cash Voucher</button>` : ""}</div><div id="ovList">${busy("Loading vouchers")}</div>`);
     const here = E.stillHere();
     if (E.isAdmin()) E.loadSigners?.([E.S.profile.id]).catch(() => {}); // the Director's stamp for the Cash Voucher
     // 3.99.456: the office's money in one place: statistics, the month's chart and every Collection Voucher and Cash Voucher
@@ -369,7 +369,7 @@
         $("#cvPrintM").onclick = () => E.openPreview(`Collection ${monthText(m)}`, monthPages(m, rs));
         return;
       }
-      box.innerHTML = `${canW() ? `<div class="btnrow"><a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a></div>` : ""}
+      box.innerHTML = `${canW() ? `<div class="btnrow act-tiles"><a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a></div>` : ""}
         ${toCollect.length ? `<h3 class="sec">${ic("clock")} Unpaid — To Collect (${toCollect.length}) · PHP ${peso(sum(toCollect))}</h3><div id="cvUnpaid">${E.grid({ cols: cvCols, rows: toCollect, onRow: true })}</div><h3 class="sec">Collected — by month</h3>` : ""}
         <div id="cvMonths">${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m) }, { label: "Vouchers", num: true, get: (r) => r.n }, { label: "Total Collected", num: true, get: (r) => peso(r.total) }],
           rows: monthRows, onRow: true, empty: "No collection recorded yet." })}</div>`;

@@ -3188,32 +3188,6 @@ body:has(.login) { background: #1d4fb0; }
 #main .due-card.warn { border-left-color: #c8102e; } #main .due-card.credit { border-left-color: #1d4fb0; }
 #main .due-card .k { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #5b6577; }
 #main .due-card .v { font-size: 34px; line-height: 1.1; }
-/* ONE Actions button: the list of everything that can be done here */
-#main .actionbar.am-done { display: block; margin: 12px 0; }
-.am { position: relative; display: inline-block; }
-.am-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; font-size: 15px; font-weight: 700; border-radius: 12px; gap: 9px; box-shadow: 0 6px 16px rgba(29, 79, 176,.22); }
-.am-btn .ic { width: 19px; height: 19px; }
-.am-n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #f2b705; color: #1d4fb0; font-size: 12px; font-weight: 800; }
-.am-back { position: fixed; inset: 0; z-index: 70; background: transparent; }
-.am-list { position: fixed; top: 0; left: 0; z-index: 71; width: max-content; min-width: 280px; max-width: min(92vw, 380px); max-height: min(70vh, 520px); overflow: auto; padding: 8px; border-radius: 16px; background: #fff; border: 1px solid #dfe5f0; box-shadow: 0 18px 44px rgba(10,20,50,.24); display: grid; gap: 2px; }
-.am-list[hidden] { display: none; }
-.am-head { display: none; align-items: center; justify-content: space-between; padding: 6px 8px 10px; font-size: 15px; color: #1d4fb0; }
-.am-list > .grow { display: none; }
-.am-list > :not(.am-head):not(.btn):not(input):not(.grow) { display: contents; } /* a group of buttons (Edit, Delete): its buttons are lines of the list too */
-.am-list .btn:not(.am-x) { display: flex; width: 100%; min-height: 46px; justify-content: flex-start; align-items: center; gap: 12px; margin: 0; padding: 0 14px; border-radius: 10px; border: 0; box-shadow: none; background: transparent; color: #1d4fb0; font-size: 15px; font-weight: 600; text-align: left; }
-.am-list .btn:not(.am-x) .ic { width: 19px; height: 19px; color: #1d4fb0; flex: none; }
-.am-list .btn:not(.am-x):hover, .am-list .btn:not(.am-x):focus-visible { background: #eef3fc; transform: none; }
-.am-list .btn.ok:not(.am-x), .am-list .btn.ok:not(.am-x) .ic { color: #1b6b33; }
-.am-list .btn.danger:not(.am-x), .am-list .btn.danger:not(.am-x) .ic { color: #b3261e; }
-.am-list .btn.danger:not(.am-x):hover { background: #fdf0ef; }
-@media (max-width: 700px) {
-  .am, .am-btn { display: flex; width: 100%; justify-content: center; }
-  .am-back { background: rgba(10,20,50,.45); }
-  .am-list { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 76vh; border-radius: 20px 20px 0 0; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); }
-  .am-head { display: flex; }
-  .am-list .btn:not(.am-x) { min-height: 52px; font-size: 16px; }
-  body:has(.am-back) .band-back { display: none; }
-}
 /* the tabs: one line that slides sideways; the open tab is navy with a gold line */
 #main .tabs { display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; gap: 4px; padding: 5px; border-radius: 13px; background: #e9edf5; }
 #main .tabs::-webkit-scrollbar { display: none; }
@@ -4423,7 +4397,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
    no bounce or pull at the edges of a phone screen; a press on a button, a card, a tab or the menu does not select its words
    or open the copy menu; taps answer at once (no double-tap zoom); a mouse shows the hand on everything that can be pressed */
 html, body { overscroll-behavior: none; } body { overflow-x: clip; }
-.preview .pv-desk, .modal .wbody, #drawer, .pop, .am-list, .grid-scroll { overscroll-behavior: contain; }
+.preview .pv-desk, .modal .wbody, #drawer, .pop, .grid-scroll { overscroll-behavior: contain; }
 button, .btn, a.btn, .tabs button, .subnav a, #drawer a, .tile, .ol-card, .reg-card, .os-kpi, .ol-kpi, .blx-tile, .mv-tile, .pill, .qa, .todo-chip, .doccard, .iconbtn, .scanbtn, .seg button, .os-tabs button, .pg-more-btn, .pg-more-list button, .statusbar, .band h1, .ch-name h2, label.btn, .store-logo, img, svg {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 a, button, .btn, input, select, textarea, label, .grid tbody tr.click, [data-i], .tabs button, .subnav a, #drawer a, .ol-card, .reg-card { touch-action: manipulation; }
@@ -5733,7 +5707,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
     transition: background-color .2s ease, border-color .2s ease, box-shadow .22s ease;
   }
   .tabpanes > div:not([hidden]) { animation: smoothPanelIn .22s cubic-bezier(.2,.8,.2,1) both; }
-  .pop:not([hidden]), .am-list:not([hidden]) { animation: smoothMenuIn .18s cubic-bezier(.2,.8,.2,1) both; transform-origin: top right; }
+  .pop:not([hidden]) { animation: smoothMenuIn .18s cubic-bezier(.2,.8,.2,1) both; transform-origin: top right; }
 }
 @media (hover: hover) and (pointer: fine) {
   :where(.doccard, .ol-card, .reg-card, .rank-row):hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(29, 79, 176,.12); }
@@ -7920,3 +7894,26 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* the papers */
 .soa-tiles.sb-tiles { grid-template-columns: repeat(3, 1fr); } .soa-tiles.sb-tiles6 { grid-template-columns: repeat(6, 1fr); }
 .os-days td small.os-pcs { display: block !important; font-size: 11px; color: #6b7487; font-weight: 700; margin-top: 1px; }
+
+/* 3.99.621: ALL THE PORTAL like the shop page: the actions of a page are big tiles (icon on top, the words under it);
+   the main one is filled blue (a whole line on a phone). Used by every profile page (.actionbar) and the top buttons of
+   the lists (.btnrow.act-tiles). */
+#main .actionbar, #main .btnrow.act-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; margin: 12px 0 14px; align-items: stretch; }
+#main :is(.actionbar, .btnrow.act-tiles) > :not(.btn):not(input) { display: contents; }
+#main :is(.actionbar, .btnrow.act-tiles) .grow, #main :is(.actionbar, .btnrow.act-tiles) [hidden] { display: none !important; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 76px; height: auto; margin: 0; padding: 10px 8px;
+  border: 1px solid #dfe5ef; border-radius: 14px; background: #fff; color: #1d4fb0; font-size: 13px; font-weight: 800; line-height: 1.2; text-align: center; white-space: normal; box-shadow: var(--shadow-1); transition: background .15s, transform .1s; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn .ic { width: 22px; height: 22px; margin: 0; flex: none; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn:hover { background: #eef3fc; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn:active { transform: scale(.97); }
+#main :is(.actionbar, .btnrow.act-tiles) .btn.primary { background: #1d4fb0; border-color: #1d4fb0; color: #fff; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn.primary:hover { background: #163f8f; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn.ok { color: #1b6b33; border-color: #cfe6d6; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn.danger { color: #b3261e; border-color: #f1d0cd; }
+#main :is(.actionbar, .btnrow.act-tiles) .btn.danger:hover { background: #fdf0ef; }
+@media (max-width: 520px) {
+  #main .actionbar, #main .btnrow.act-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #main :is(.actionbar, .btnrow.act-tiles) .btn { min-height: 68px; font-size: 12px; }
+  #main :is(.actionbar, .btnrow.act-tiles) > .btn.primary:first-child { grid-column: 1 / -1; flex-direction: row; min-height: 52px; font-size: 15px; }
+}
+@media print { #main .actionbar, #main .btnrow.act-tiles { display: none !important; } }
