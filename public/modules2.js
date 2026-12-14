@@ -654,7 +654,7 @@
         <label for="paEmp">Employee *</label><select id="paEmp"><option value="">— Choose the employee —</option>${list.map((e) => `<option value="${e.id}" ${pre?.employee?.id === e.id ? "selected" : ""}>${esc(fullName(e))} · ${esc(e.employee_no || "")} · unpaid PHP ${peso(owe.get(e.id))}</option>`).join("")}</select>
         <label for="paDate">Pay Date</label><input type="date" id="paDate" value="${isoToday()}" max="${isoToday()}">
       </div></div>
-      <fieldset class="opt"><legend>Payslip to Pay</legend><div id="paSlips" class="pa-slips"><p class="muted">Choose the employee.</p></div></fieldset>
+      <div id="paSlips" class="pa-due"><p class="muted">Choose the employee.</p></div>
       <div class="formgrid"><div class="fields wide">
         <label for="paAmt">Amount to Pay *</label><input type="number" id="paAmt" min="0" step="0.01">
         <label for="paMethod">Method</label><select id="paMethod"><option>Cash</option><option>Bank Transfer</option><option>GCash</option><option>Online Transfer</option></select>
@@ -668,10 +668,15 @@
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-save disabled>${ic("check")} Submit Payment</button>`, { wide: true });
     const d = m.el;
     const emp = () => list.find((e) => e.id === $("#paEmp", d).value);
-    const slip = () => open.find((p) => p.id === ($("input[name=paSlip]:checked", d) || {}).value);
+    // 3.99.638: no payslip list: one total unpaid; the money pays the OLDEST payslip first, then the next
+    const mine = () => { const e = emp(); return e ? open.filter((p) => p.employee_id === e.id && num(p.balance) > 0).sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)) || String(a.created_at || "").localeCompare(String(b.created_at || ""))) : []; };
+    const due = () => mine().reduce((t, p) => t + num(p.balance), 0);
+    const split = (amt) => { const out = []; let left = Math.round(amt * 100) / 100;
+      for (const p of mine()) { if (left <= 0.004) break; const take = Math.min(left, num(p.balance)); out.push([p, Math.round(take * 100) / 100]); left = Math.round((left - take) * 100) / 100; }
+      return out; };
     // 3.99.76: the Director may pay without the card (a card scanned must still be the employee's valid card)
     const cardOk = () => (card ? card.employee_id === emp()?.id && card.state === "VALID" : E.isAdmin());
-    const ready = () => { $("[data-save]", d).disabled = !(emp() && slip() && cardOk()); };
+    const ready = () => { $("[data-save]", d).disabled = !(emp() && due() > 0 && cardOk()); };
     const showCard = () => {
       const el = $("#paCard", d), e = emp();
       if (!card) { el.className = "pa-res muted"; el.textContent = E.isAdmin() ? "Director: you can pay without scanning the card." : "Not verified yet."; }
@@ -681,13 +686,16 @@
       else { el.className = "pa-res ok"; el.textContent = `✔ ID card verified — ${card.card_no} · ${card.name}${card.position ? " · " + card.position : ""}`; }
       ready();
     };
+    const drawSplit = () => {
+      const el = $("#paSplit", d); if (!el) return;
+      const amt = num($("#paAmt", d).value), parts = amt > 0 ? split(amt) : [];
+      el.innerHTML = parts.length ? parts.map(([p, x]) => `<span>${esc(monthText(p.period_month))} <b>PHP ${peso(x)}</b>${x >= num(p.balance) - 0.004 ? " · paid in full" : ""}</span>`).join("") : "";
+    };
     const drawSlips = () => {
-      const e = emp(), mine = e ? open.filter((p) => p.employee_id === e.id) : [];
-      $("#paSlips", d).innerHTML = !e ? `<p class="muted">Choose the employee.</p>` : mine.map((p, i) => `<label class="pa-slip"><input type="radio" name="paSlip" value="${p.id}" ${(pre?.payslip ? pre.payslip === p.id : i === 0) ? "checked" : ""}>
-        <span><b>${esc(p.payslip_no)}</b> · ${esc((PAY_TYPE[p.pay_type] || p.pay_type).toUpperCase())} · ${esc(monthText(p.period_month))}<small>Net PHP ${peso(p.net_pay)} · Paid PHP ${peso(p.paid)}</small></span><b class="pa-left">PHP ${peso(p.balance)}</b></label>`).join("");
-      $$("input[name=paSlip]", d).forEach((r) => (r.onchange = () => { $("#paAmt", d).value = num(slip()?.balance); ready(); }));
-      $("#paAmt", d).value = slip() ? num(slip().balance) : "";
-      showCard();
+      const e = emp(), n = mine().length;
+      $("#paSlips", d).innerHTML = !e ? `<p class="muted">Choose the employee.</p>` : `<div class="pa-total"><small>Total unpaid salary</small><b>PHP ${peso(due())}</b><span>${n} payslip${n === 1 ? "" : "s"} · the oldest is paid first</span></div><div id="paSplit" class="pa-split"></div>`;
+      $("#paAmt", d).value = e ? num(due()) : "";
+      drawSplit(); showCard();
     };
     const check = async (code) => {
       code = String(code || "").trim(); if (!code) return;
@@ -696,22 +704,26 @@
       showCard();
     };
     $("#paEmp", d).onchange = drawSlips;
+    $("#paAmt", d).oninput = drawSplit;
     $("#paScan", d).onclick = () => E.scanDialog((t) => { $("#paCode", d).value = t; check(t); }, { title: "Scan ID Card", hint: "Point the camera at the QR code on the ID card." });
     $("#paCode", d).onchange = () => check($("#paCode", d).value);
     $("#paCode", d).onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); check($("#paCode", d).value); } };
     drawSlips();
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
-      const p = slip(), amt = num($("#paAmt", d).value);
-      if (!p) return toast("Please select the payslip.", true);
+      const amt = num($("#paAmt", d).value), total = due();
       if (!(amt > 0)) return toast("Please enter the amount to pay.", true);
-      if (amt > num(p.balance) + 0.001) return toast(`Only PHP ${peso(p.balance)} is left on ${p.payslip_no}.`, true);
+      if (amt > total + 0.001) return toast(`Only PHP ${peso(total)} is unpaid.`, true);
       const btn = $("[data-save]", d); btn.disabled = true;
-      const { data, error } = await sb.rpc("pay_salary", { p_payslip: p.id, p_amount: amt, p_date: $("#paDate", d).value || isoToday(), p_method: $("#paMethod", d).value,
-        p_ref: $("#paRef", d).value.trim(), p_notes: $("#paNotes", d).value.trim(), p_card: card?.code || "" });
-      if (error) { btn.disabled = false; return missingSql(error, "Could not record the payment"); }
+      const args = { p_date: $("#paDate", d).value || isoToday(), p_method: $("#paMethod", d).value, p_ref: $("#paRef", d).value.trim(), p_notes: $("#paNotes", d).value.trim(), p_card: card?.code || "" };
+      let data = null; const done = [];
+      for (const [p, x] of split(amt)) {
+        const r = await sb.rpc("pay_salary", { p_payslip: p.id, p_amount: x, ...args });
+        if (r.error) { btn.disabled = false; if (done.length) { m.close(); toast(`PHP ${peso(done.reduce((t, y) => t + y, 0))} paid. The rest could not be recorded.`, true); onDone(data); return; } return missingSql(r.error, "Could not record the payment"); }
+        data = r.data; done.push(x);
+      }
       m.close();
-      toast(`Salary paid — ${data.payment_no}: PHP ${peso(data.amount)} on payslip ${p.payslip_no}.`);
+      toast(`Salary paid: PHP ${peso(amt)}${done.length > 1 ? ` on ${done.length} payslips (oldest first)` : ""}.`);
       onDone(data);
     };
   }
