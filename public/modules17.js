@@ -289,7 +289,7 @@
     const act = rows.filter((r) => r.o.status === "active");
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
-        ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
+        ${kpi(`Net Sales · ${new Date(m + "-01T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${storeBars(act, m)}`}
       ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button></nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {

@@ -3994,7 +3994,6 @@ html.eo-overlay :is(.chat-panel, .eva-panel) { top: calc(env(titlebar-area-heigh
 .os-kpi b { display: block; margin-top: 4px; color: #1d4fb0; font-size: clamp(14px, 10.5cqi, 24px); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .os-kpi.neg b, .os-kpi span.neg { color: #c81e1e; }
 .os-kpi span { display: block; margin-top: 4px; font-size: 12px; color: #6b7487; font-weight: 600; }
-.os-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .os-tabs { border: 0; background: #eef2fb; border-radius: 14px; padding: 4px; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .os-tabs button { border: 0; border-radius: 10px; padding: 9px 14px; background: transparent; color: #1d4fb0; font-weight: 700; white-space: nowrap; top: 0 !important; }
 .os-tabs button.on { background: #1d4fb0; color: #fff; box-shadow: 0 3px 10px rgba(29, 79, 176, .25); }
@@ -4379,14 +4378,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .store-logo .sl-img { position: relative; width: 56%; height: 56%; object-fit: contain; border-radius: 50%; background: #fff; }
 .store-logo.big { width: 92px; height: 92px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .3)); }
 .ol-card-h .store-logo { width: 52px; height: 52px; }
-.pg-more { position: absolute; top: -52px; right: 0; z-index: 20; }
 #olBody { position: relative; }
-.pg-more-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #dfe5ef; background: #fff; color: #1d4fb0; font-size: 24px; line-height: 1; font-weight: 800; box-shadow: var(--shadow-1); cursor: pointer; }
-.pg-more-btn:active { transform: scale(.94); }
-.pg-more-list { position: absolute; right: 0; top: 50px; min-width: 190px; background: #fff; border: 1px solid #dfe5ef; border-radius: 12px; box-shadow: 0 16px 36px rgba(10, 20, 50, .2); padding: 6px; display: grid; gap: 2px; }
-.pg-more-list[hidden] { display: none; }
-.pg-more-list button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: #1d4fb0; font-weight: 700; font-size: 15px; text-align: left; cursor: pointer; }
-.pg-more-list button:hover { background: #eef3fc; } .pg-more-list button .ic { width: 18px; height: 18px; }
 @media (max-width: 760px) { .store-logo.big { width: 74px; height: 74px; } }
 .store-logo .sl-t { font-size: 7.6px; letter-spacing: .02em; } .store-logo .sl-b { font-size: 7px; letter-spacing: .02em; }
 .os-chips .os-bid { background: rgba(226, 179, 60, .22); color: #fff3c4; letter-spacing: .06em; font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -4865,11 +4857,7 @@ input.locked { background: #f1f4f9; color: #42506b; font-weight: 700; letter-spa
 @media (max-width: 760px) { .ol-kpis.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .os-days td small { display: block; font-size: 10.5px; color: #6b7a99; font-weight: 600; margin-top: 2px; }
 .os-days tr.os-day { cursor: pointer; } .os-days tr.os-day:hover td { background: #f5f8fe; }
-.os-actions:empty { display: none; }
 /* 3.99.221: the ⋯ button: only the dots, transparent (every page) */
-.pg-more-btn, .lg-seg .lg-more-btn { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-.pg-more-btn { color: #1d4fb0; font-size: 28px; letter-spacing: .04em; }
-.pg-more-btn:focus-visible { outline: 2px solid #9db4e0; outline-offset: 2px; }
 .lg-seg .lg-more-btn { border-left: 0 !important; }
 /* 3.99.222: the shop cards' blue head has the security pattern of the shop profile */
 .ol-card .ol-card-top { background-color: #1d4fb0; background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27300%27%20height=%27300%27%20viewBox=%270%200%20300%20300%27%3E%3Cg%20fill=%27none%27%20stroke=%27%23ffffff%27%20stroke-opacity=%27.13%27%20stroke-width=%27.7%27%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(0%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(10%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(20%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(30%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(40%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(50%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(60%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(70%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(80%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(90%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(100%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(110%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(120%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(130%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(140%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(150%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(160%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(170%20150%20150)%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%2740%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%2770%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%27100%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%27146%27/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2760%27%20height=%2714%27%3E%3Cpath%20d=%27M0%207%20Q15%200%2030%207%20T60%207%27%20fill=%27none%27%20stroke=%27%23ffffff%27%20stroke-opacity=%27.07%27%20stroke-width=%27.8%27/%3E%3C/svg%3E"), linear-gradient(135deg, #1d4fb0 0%, #2f6fd6 100%); background-repeat: no-repeat, repeat, no-repeat; background-size: 220px 220px, 60px 14px, auto; background-position: right -50px center, 0 0, 0 0; }
@@ -5422,13 +5410,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .cv-day { font-size: 11px; }
 /* 3.99.326: the assigned employees on top of a regional office; company roles; E-PORTAL chat buttons */
 .off-staff { background: var(--card, #fff); border: 1px solid #e3e9f4; border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
-.off-staff .off-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.off-staff .off-h h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; color: #1d4fb0; }
-.off-staff .off-h h3 svg { width: 18px; height: 18px; }
-.off-staff .off-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.off-staff .off-emp { display: grid; gap: 1px; padding: 7px 12px; border-radius: 12px; background: #f3f6fc; border: 1px solid #e3e9f4; text-decoration: none; }
-.off-staff .off-emp b { font-size: 13px; color: #1d4fb0; } .off-staff .off-emp small { font-size: 11px; color: #5b6b8c; }
-.off-staff .off-none { margin-top: 8px; font-size: 13px; }
 .st-role { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; font-size: 9.5px; letter-spacing: .06em; background: #eef2f7; color: #5b6b8c; vertical-align: middle; }
 .st-role.auth { background: #fff3cd; color: #8a6400; }
 .cv-head { position: relative; } 
@@ -5482,7 +5463,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
   }
   .reg-cards .reg-card { min-width: 0; gap: 12px; }
   .reg-card em:empty { display: none; }
-  .off-staff .off-emp { max-width: 100%; overflow-wrap: anywhere; }
   #main .home-hero { flex-wrap: nowrap; align-items: flex-start; }
   .home-hero > div { min-width: 0; }
   .home-hero .welcome { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
@@ -5592,9 +5572,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .sales-entry-form .os-all-cash { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 #oxSuggest { margin: 0 0 6px; white-space: normal; text-align: left; }
 
-.off-staff:has(.off-slot) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:16px; }
-.off-slot { min-width:0; padding:12px; border:1px solid #d9e1ef; border-radius:12px; }
-.off-slot .off-h { flex-wrap:wrap; }
 .dsr-sign { align-items:start; margin-top:3mm; }
 
 .dsr-resp b i { display:block; font-style:normal; }
@@ -8049,3 +8026,8 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.625: the chat list time: short, on one line, never past the edge */
 .chat-panel .cp-contact .cp-time { flex: none; max-width: none; align-self: flex-start; margin: 4px 2px 0 6px; font-size: 11.5px; font-weight: 600; text-transform: none; white-space: nowrap; color: #8a97b1; }
 .chat-panel .cp-contact .cp-who { min-width: 0; flex: 1; }
+/* 3.99.626: the CASH LEFT band of a store card has room inside (the words did not touch its edges), like NET BALANCE */
+#main .ol-cards .ol-card-n > div:nth-child(5):not(.bal) { padding: 10px 12px !important; border-radius: 10px !important; border-bottom: 0 !important; margin-top: 6px; box-shadow: 0 0 0 1px #f3dc8f inset; }
+#main .ol-cards .ol-card-n > div:nth-child(5):not(.bal) + .bal { margin-top: 8px; }
+.ol-kpi small { white-space: normal; text-overflow: clip; overflow: visible; }
+.lg-seg .lg-more-btn { background: transparent !important; border: 0 !important; box-shadow: none !important; }
