@@ -713,6 +713,15 @@
     renderContacts();
     if (CH.other !== "__portal") await loadPortalChat();
   }
+  // 3.99.625: the time of the last message, short like a phone's chat list: 1:05 PM · Yesterday · Mon · Nov 19 · Nov 19, 2025
+  const chatWhen = (iso) => {
+    const d = new Date(iso); if (isNaN(d)) return "";
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), now = new Date(), diff = Math.round((day(now) - day(d)) / 864e5);
+    if (diff <= 0) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    if (diff === 1) return "Yesterday";
+    if (diff < 7) return d.toLocaleDateString("en-US", { weekday: "short" });
+    return d.toLocaleDateString("en-US", d.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  };
   function renderContacts() {
     const box = $(".cp-contacts"); if (!box) return;
     const q = ($(".cp-q")?.value || "").trim().toLowerCase();
@@ -720,7 +729,7 @@
     const people = list.map((c) => `<button type="button" class="cp-contact ${c.id === CH.other ? "on" : ""}" data-c="${c.id}">
         <span class="cp-av">${avatarOf(c)}<i class="dot ${E.online(c.last_seen_at) ? "on" : ""}"></i></span>
         <span class="cp-who"><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small>${esc(c.job_position || "")} · ${E.online(c.last_seen_at) ? `<span class="on-txt">Active now</span>` : "Offline"}</small></span>
-        ${c.unread ? `<span class="badge">${c.unread}</span>` : c.last_at ? `<small class="cp-time">${esc(E.timeAgo(c.last_at))}</small>` : ""}</button>`).join("");
+        ${c.unread ? `<span class="badge">${c.unread}</span>` : c.last_at ? `<small class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">${esc(chatWhen(c.last_at))}</small>` : ""}</button>`).join("");
     const portal = !q || "emon overruns e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""}" data-c="__portal">
         <span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span><span class="cp-who"><b>EMON OVERRUNS E-PORTAL<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Notifications</small></span>
         ${CH.sysUnread ? `<span class="badge">${CH.sysUnread}</span>` : ""}</button>` : "";
