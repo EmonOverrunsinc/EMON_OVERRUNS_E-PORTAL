@@ -867,10 +867,15 @@
     if (error) { el.hidden = true; return; }
     const holder = post.data?.[0];
     const list = (data || []).filter(x => x.id !== holder?.id);
-    el.innerHTML = `<section class="off-slot"><div class="off-h"><h3>AUTHORIZED RESPONSIBLE</h3>${isAdmin() && !post.error ? `<button type="button" class="btn small" id="offPost">${holder ? "Replace" : "Appoint employee"}</button>` : ""}</div>
-      ${post.error ? "Office post unavailable. Apply database update 157." : holder ? `<a class="off-emp assigned-work-person" href="#employee/${esc(holder.id)}"><span class="wp-ic">${ic("warehouse")}</span><span><b>${esc(holder.full_name)}</b><small>${esc([holder.card_no,holder.job_position].filter(Boolean).join(" · "))}</small></span></a>` : "No employee appointed."}</section>
-      <section class="off-slot"><div class="off-h"><h3>${ic("users")} Assigned Employees</h3>${isAdmin() ? `<button type="button" class="btn small primary" id="offAdd">${ic("plus")} Assign Employee</button>` : ""}</div>
-      ${list.length ? `<div class="off-list">${list.map((x) => `<a class="off-emp assigned-work-person" href="#employee/${esc(x.id)}"><span class="wp-ic">${ic("warehouse")}</span><span><b>${esc(String(x.full_name || "").toUpperCase())}</b><small>${esc([x.employee_no, x.job_position].filter(Boolean).join(" · ").toUpperCase())}</small></span></a>`).join("")}</div>` : `<div class="muted off-none">No employees are assigned to this office yet.</div>`}</section>`;
+    // 3.99.622: one clean team card: the AUTHORIZED RESPONSIBLE row, then the assigned employees
+    const who = (x, name, sub) => `<a class="ot-emp" href="#employee/${esc(x.id)}"><span class="ot-av">${ic("user")}</span><span><b>${esc(String(name || "").toUpperCase())}</b><small>${esc(sub.filter(Boolean).join(" · ").toUpperCase())}</small></span>${ic("next")}</a>`;
+    el.innerHTML = `<div class="ot-row ot-resp"><span class="ot-ic">${ic("shield")}</span><div class="ot-t"><small>AUTHORIZED RESPONSIBLE</small>${post.error ? `<em>Office post unavailable. Apply database update 157.</em>` : holder ? "" : `<em>Not appointed yet</em>`}</div>
+        ${isAdmin() && !post.error ? `${holder ? `<button type="button" class="btn small ico" id="offPost" title="Replace" aria-label="Replace the authorized responsible">${ic("edit")}</button>` : `<button type="button" class="btn small" id="offPost">${ic("plus")} Appoint</button>`}` : ""}</div>
+      ${holder ? `<div class="ot-list">${who(holder, holder.full_name, [holder.card_no, holder.job_position])}</div>` : ""}
+      <div class="ot-row"><span class="ot-ic">${ic("users")}</span><div class="ot-t"><small>ASSIGNED EMPLOYEES</small><em>${list.length ? `${list.length} employee${list.length === 1 ? "" : "s"}` : "None yet"}</em></div>
+        ${isAdmin() ? `<button type="button" class="btn small primary" id="offAdd">${ic("plus")} Assign</button>` : ""}</div>
+      ${list.length ? `<div class="ot-list">${list.map((x) => who(x, x.full_name, [x.employee_no, x.job_position])).join("")}</div>` : ""}`;
+    el.classList.add("off-team");
     el.hidden = false;
     const choose = async (postRole) => {
       const { data: emps, error: empError } = await sb.from("employees").select("id, first_name, last_name, employee_no, position, status").neq("status", "terminated").order("first_name");
