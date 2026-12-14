@@ -68,7 +68,7 @@
     if (error) return fail(error, "Could not load the e-bills (run the 2.1 database update)");
     const all = data || [];
     // 3.99.131: the serial range of each e-bill
-    const ser = await E.allRows(() => sb.from("stock_bills").select("id, serial_from, serial_to")).then((r) => r.data || [], () => []);
+    const ser = await E.allRows(() => sb.from("stock_bills").select("id, serial_from, serial_to").order("id")).then((r) => r.data || [], () => []);
     if (!here()) return;
     const serOf = new Map(ser.map((x) => [x.id, x.serial_from ? `${x.serial_from}${x.serial_to ? ` – ${x.serial_to}` : ""}` : ""]));
     all.forEach((r) => (r._ser = serOf.get(r.id) || ""));
@@ -240,7 +240,7 @@
     const boxCost = await sb.from("ai_settings").select("value").eq("key", "box_cost").maybeSingle().then((r) => num(r.data?.value?.amount) || 3200, () => 3200);
     let autoSales = 0, autoBoxes = 0, boxRows = [];
     if (sb2.serial_from && sb2.serial_to) {
-      const bx = await E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, ctn, style, qty, batch, price, ship_date, arrival_date, sold_date, sheet_invoice, extra").gte("serial_no", sb2.serial_from).lte("serial_no", sb2.serial_to)).then((r) => r.data || [], () => []);
+      const bx = await E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, ctn, style, qty, batch, price, ship_date, arrival_date, sold_date, sheet_invoice, extra").gte("serial_no", sb2.serial_from).lte("serial_no", sb2.serial_to).order("serial_no")).then((r) => r.data || [], () => []);
       const inRange = bx.filter((x) => x.serial_no.length === sb2.serial_from.length);
       const sales = inRange.length ? await sb.from("box_sales").select("serial_no, total").in("serial_no", inRange.slice(0, 900).map((x) => x.serial_no)).then((r) => r.data || [], () => []) : [];
       const sold = new Map(sales.map((x) => [x.serial_no, num(x.total)]));

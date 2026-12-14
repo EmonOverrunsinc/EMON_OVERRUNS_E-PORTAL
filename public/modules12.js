@@ -1435,7 +1435,7 @@
       e.target.disabled = true; step("Making the file…");
       try {
         const [st, on, sd, arr] = await Promise.all([E.allRows(() => sb.from("box_stock").select("*").order("serial_no")),
-          E.allRows(() => sb.from("customer_order_boxes").select("serial_no, customer_orders(order_no, status)")), E.allRows(() => sb.from("box_sales").select("serial_no, invoice_no")), hasArrival()]);
+          E.allRows(() => sb.from("customer_order_boxes").select("serial_no, customer_orders(order_no, status)").order("id")), E.allRows(() => sb.from("box_sales").select("serial_no, invoice_no").order("serial_no")), hasArrival()]);
         if (st.error) throw st.error;
         const ord = new Map(), sold = new Map();
         for (const x of on.data || []) if (x.customer_orders && x.customer_orders.status !== "cancelled") ord.set(x.serial_no, x.customer_orders);

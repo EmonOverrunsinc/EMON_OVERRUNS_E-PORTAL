@@ -326,7 +326,7 @@
     const here = E.stillHere();
     await syncVersion();
     const [acc, profs, rej] = await Promise.all([
-      sb.from("legal_acceptances").select("*").order("accepted_at", { ascending: false }).limit(2000),
+      E.allRows(() => sb.from("legal_acceptances").select("*").order("accepted_at", { ascending: false }), 1000, 2000),
       isAdmin() ? sb.from("profiles").select("id, full_name, email, role, status").order("full_name") : Promise.resolve({ data: [] }),
       isAdmin() ? sb.from("legal_rejections").select("*").order("rejected_at", { ascending: false }).limit(500).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] })]);
     if (!here() || !$("#lgRes")) return;

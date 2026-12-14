@@ -25,8 +25,8 @@
     E.shell("purchase", "Lot Purchases", `${E.regTabs ? E.regTabs("purchase") : ""}<div class="btnrow act-tiles"><a class="btn primary" href="#newpurchase">${ic("plus")} New Lot Purchase</a></div>
       <div id="poBody">${busy()}</div>`);
     // 3.32: not the small photo copies kept for the PDF (print_photos, up to 5 per approved order): only the order page needs them
-    const { data, error } = await sb.from("purchase_orders").select("id, po_no, po_date, lot_name, total_qty, total_amount, created_by_name, created_at, status, arrived_at, pending_update, photos, approved_at")
-      .order("created_at", { ascending: false }).limit(2000);
+    const { data, error } = await E.allRows(() => sb.from("purchase_orders").select("id, po_no, po_date, lot_name, total_qty, total_amount, created_by_name, created_at, status, arrived_at, pending_update, photos, approved_at")
+      .order("created_at", { ascending: false }), 1000, 2000);
     if (!$("#poBody")) return;
     if (error) { $("#poBody").innerHTML = notSet(error) ? needUpdate : `<div class="empty">${esc(error.message)}</div>`; return; }
     const all = data || [];

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.630"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.631"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.630"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.631"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -40,6 +40,8 @@
     const url = String(input?.url || input), key = `${method} ${url} ${init.body}`;
     let answer = sent.get(key);
     if (!answer) {
+      // 3.99.630: a different write to the same address (on, off, on again): the kept answers there are forgotten
+      for (const k of sent.keys()) if (k.startsWith(`${method} ${url} `)) sent.delete(k);
       answer = fetch(input, init);
       sent.set(key, answer);
       const hold = url.includes("/rest/v1/rpc/") ? 0 : 1500;
@@ -151,7 +153,7 @@
   };
   async function loadMiddleNames() {
     try {
-      const { data } = await allRows(() => sb.from("customers").select("id, middle_name").not("middle_name", "is", null));
+      const { data } = await allRows(() => sb.from("customers").select("id, middle_name").not("middle_name", "is", null).order("id"));
       MIDDLE.clear(); for (const c of data || []) if (c.middle_name) MIDDLE.set(c.id, c.middle_name);
     } catch (_) {}
   }
@@ -480,12 +482,13 @@
   const timedOut = (error) => [502, 503, 504].includes(error?.status);
   // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active Digital Signature (the ID card
   // activated at the office) a login may view but not save (SQL 193)
-  const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|not allowed/i.test(String(e.message || "")));
+  const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|^\s*not allowed\.?\s*$/i.test(String(e.message || "")));
   const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "Your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
   function fail(error, what) {
     console.error(error);
     // a value used twice: which one (from the server's details, e.g. Key (phone)=(0917…) already exists)
-    const dupKey = error?.code === "23505" && /Key \(([^)]+)\)=/.exec(String(error.details || ""));
+    const dupKey = error?.code === "23505" && /Key \((.+?)\)=\(/.exec(String(error.details || ""));
+    if (dupKey) dupKey[1] = dupKey[1].replace(/::\w+/g, "").replace(/\b(?:lower|upper|trim|btrim)\(/gi, "").replace(/[()]/g, "");
     const why = timedOut(error) ? `The server did not respond in time (HTTP ${error.status}). Please try again in a few minutes.` : refused(error) ? refusedText()
       : dupKey ? `This ${dupKey[1].replace(/_/g, " ").replace(/, /g, " and ")} is already used. Please use a different one.`
       : error?.message || error?.error_description || (typeof error === "string" ? error : "Something went wrong. Please try again.");
@@ -1090,7 +1093,7 @@
     clearTimeout(timer);
     const { data, error } = res || {};
     if (error || !data?.session) { if (error) console.warn("fingerprint:", error.name || error.code, error.message); return { why: (error && pkWhy(error)) || "No fingerprint used. Touch the reader, or type your password." }; }
-    if (data.user?.id !== me) { await sb.auth.signOut().catch(() => {}); location.reload(); return { why: "That fingerprint belongs to another login." }; }
+    if (data.user?.id !== me) { await sb.auth.signOut({ scope: "local" }).catch(() => {}); location.reload(); return { why: "That fingerprint belongs to another login." }; }
     pkMem.set("eoPasskey", "1");
     return { ok: true };
   }
@@ -2526,13 +2529,14 @@
   }
   // 3.35: every row of a list, also past the 1000 rows the server sends at once (the list is asked for in parts).
   // make() builds the query again for each part; it must be ordered by something unique (an id last).
-  async function allRows(make, part = 1000) {
+  // max: stop after that many rows (3.99.630: a list that asked .limit(3000) got only the server's 1000 rows a page)
+  async function allRows(make, part = 1000, max = Infinity) {
     const rows = [];
     for (let from = 0; ; from += part) {
-      const { data, error } = await make().range(from, from + part - 1);
+      const { data, error } = await make().range(from, Math.min(from + part, max) - 1);
       if (error) return { data: rows, error };
       rows.push(...(data || []));
-      if (!data || data.length < part) return { data: rows, error: null };
+      if (!data || data.length < part || rows.length >= max) return { data: rows, error: null };
     }
   }
 
@@ -3371,7 +3375,7 @@
       const person = byNumber.get(value.trim());
       const printedDate = stamp.querySelector(".st-date")?.textContent;
       const parsed = printedDate && Date.parse(printedDate);
-      const day = issuedOn || (Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "");
+      const day = issuedOn || (Number.isFinite(parsed) ? isoDay(new Date(parsed)) : "");
       const holdsPost = person?.posts?.some(([start, end]) => day
         ? localDay(start) <= day && (!end || localDay(end) > day)
         : !end);
@@ -4255,21 +4259,29 @@
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
   let kickNote = "", aliveAt = 0;
-  // called when this device is let in (after the device check and the agreements). The pending sign out is kept on
-  // the device, so a new device closed while it waits for approval still signs the others out when it is let in.
+  // called when this device is let in (after the device check and the agreements); a reload while it waits for approval
+  // keeps the pending sign out
   const KICK_KEY = "eoKickOthers";
   const store = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (_) { /* private mode */ } };
   const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } };
+  // the pending sign out is kept for this tab only (the sign in itself lives in this tab, so the two are lost together)
+  const kickGet = () => { try { return sessionStorage.getItem(KICK_KEY) || ""; } catch (_) { return ""; } };
+  const kickSet = (v) => { try { if (v) sessionStorage.setItem(KICK_KEY, v); else sessionStorage.removeItem(KICK_KEY); } catch (_) { /* private mode */ } };
   const kickOthers = () => {
-    const k = stored(KICK_KEY);
-    if (!k || sidOf(S.session) !== k) return;
-    sb.auth.signOut({ scope: "others" }).then((r) => { if (!r?.error) store(KICK_KEY, ""); }, () => {});
+    const k = kickGet();
+    if (!k || S.session?.user?.id !== k) return; // kept by login (not by session), so a second sign in meanwhile does not lose it
+    sb.auth.signOut({ scope: "others" }).then((r) => { if (!r?.error) kickSet(""); }, () => {});
   };
   // every sign out started on this device is remembered, so a sign out that came from the server is told apart
   let localOutAt = 0;
   const signOutRaw = sb.auth.signOut.bind(sb.auth);
   sb.auth.signOut = (o) => { if (!o || o.scope !== "others") localOutAt = Date.now(); return signOutRaw(o); };
-  const KICKED = "Your account was signed in on another device, so this device was signed out. Sign in again to use the portal here.";
+  // the reason the server ended this session: a newer sign in of the same login in this browser (another tab or window), on
+  // another device, or the session was ended (e.g. the device was removed)
+  let mySid = "";
+  const kickedWhy = () => (stored(SID_KEY) && mySid && stored(SID_KEY) !== mySid
+    ? "Your account was signed in again in another tab or window, so this one was signed out. Only one sign-in at a time is allowed."
+    : "This device was signed out because your account was signed in on another device, or the session was ended. Only one device at a time is allowed. Sign in again to use the portal here.");
   async function aliveCheck(force) {
     if (!S.session || document.hidden || (!force && Date.now() - aliveAt < 25000)) return;
     const t0 = aliveAt = Date.now();
@@ -4277,7 +4289,7 @@
     if (!error || localOutAt >= t0) return; // fine, or this device signed out by itself meanwhile
     // the server no longer has this session: the same login was signed in on another device
     if (error.name === "AuthSessionMissingError" || error.code === "session_not_found" || /session.*(not found|does not exist)/i.test(error.message || "")) {
-      kickNote = KICKED;
+      kickNote = kickedWhy();
       if (stored(SID_KEY)) await signOutRaw({ scope: "local" }).catch(() => {});
       setTimeout(() => { if ($("#lgForm .lg-or") && !$("#lgKick")) showKick(); }, 300); // the Sign In page may be open already
     }
@@ -4288,15 +4300,15 @@
   sb.auth.onAuthStateChange((event, session) => {
     const changedUser = (session?.user?.id || null) !== (S.session?.user?.id || null);
     const sid = sidOf(session);
+    if (event === "SIGNED_OUT" && S.session && Date.now() - localOutAt > 5000 && !kickNote) kickNote = kickedWhy(); // before mySid changes
+    if (sid) mySid = sid;
     if (sid) {
       const had = stored(SID_KEY); store(SID_KEY, sid);
       // a NEW sign in (nobody was signed in here, or another login): the other devices are signed out once this one is let
       // in. A check of the password or the fingerprint while already signed in is not a new sign in. A new device waiting
       // for approval does not sign out the approved one: EMON HASAN approves his own new device from it.
-      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && sid !== had && (!S.session || changedUser)) { kickNote = ""; store(KICK_KEY, sid); }
+      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && sid !== had && (!S.session || changedUser)) { kickNote = ""; kickSet(session.user.id); }
     }
-    // signed out by the server (a refresh that failed because the session was ended): say why on the Sign In page
-    if (event === "SIGNED_OUT" && S.session && Date.now() - localOutAt > 5000 && !kickNote) kickNote = "Your session has ended, usually because your account was signed in on another device. Please sign in again.";
     S.session = session;
     if (S.resetting) return; // the reset-code form finishes and routes itself
     if (event === "PASSWORD_RECOVERY") { booted = true; S.profile = null; setTimeout(() => renderSetPassword(true), 0); return; }

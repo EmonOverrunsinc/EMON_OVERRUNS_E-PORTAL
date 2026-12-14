@@ -286,8 +286,8 @@
     cards.forEach(([k]) => mnlCount[k] && mnlCount[k]().then((t) => { if (here() && $(`#mnlN-${k}`)) $(`#mnlN-${k}`).textContent = t; }, () => {}));
     if (!E.hasModule("eooffice") || !E.isStaff()) { $("#eoBody").innerHTML = ""; return; }
     const [qc, cv] = await Promise.all([
-      sb.from("qc_tests").select("*").order("created_at", { ascending: false }).limit(2000),
-      sb.from("collection_vouchers").select("*").order("cv_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000)]);
+      E.allRows(() => sb.from("qc_tests").select("*").order("created_at", { ascending: false }), 1000, 2000),
+      E.allRows(() => sb.from("collection_vouchers").select("*").order("cv_date", { ascending: false }).order("created_at", { ascending: false }), 1000, 5000)]);
     if (!here() || !$("#eoBody")) return;
     const bad = qc.error || cv.error;
     if (bad) { $("#eoBody").innerHTML = notSet(bad) ? needUpdate : `<div class="empty">${esc(bad.message)}</div>`; return; }

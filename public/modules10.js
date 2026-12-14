@@ -59,7 +59,7 @@
     if (!E.hasModule("eooffice") || !E.isStaff()) { location.hash = "eooffice"; return; }
     const here = E.stillHere();
     const [sold, stock] = await Promise.all([E.allRows(() => sb.from("box_sales").select("*").order("sold_at", { ascending: false }).order("serial_no")),
-      E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, style, batch"))]);
+      E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, style, batch").order("serial_no"))]);
     if (!here() || !$("#sbBody")) return;
     if (sold.error) { $("#sbBody").innerHTML = `<div class="empty">${/box_sales|schema cache|PGRST20/.test(sold.error.message || "") ? "Sold Boxes needs the database update <b>099</b> (RUN_050_BOXES_AND_099.sql)." : esc(sold.error.message)}</div>`; return; }
     const info = new Map((stock.data || []).map((b) => [b.serial_no, b]));
@@ -246,7 +246,7 @@
     // 3.99.56: the suggested price of a box: the average price (by pcs) of the boxes of the same product + brand in the sheet,
     // else of the same product, else the last price of the same code
     const SUG = new Map();
-    E.allRows(() => sb.from("box_stock").select("product, brand, qty, price").gt("price", 0)).then(({ data }) => {
+    E.allRows(() => sb.from("box_stock").select("product, brand, qty, price").gt("price", 0).order("serial_no")).then(({ data }) => {
       const add = (k, b) => { const x = SUG.get(k) || { a: 0, q: 0 }; const q = num(b.qty) || 1; x.a += num(b.price) * q; x.q += q; SUG.set(k, x); };
       for (const b of data || []) { const p = String(b.product || "").toUpperCase(), br = String(b.brand || "").toUpperCase(); if (p) { add(p + "|" + br, b); add(p + "|*", b); } }
     }, () => {});
