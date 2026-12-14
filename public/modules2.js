@@ -151,9 +151,31 @@
       if (sss !== String((ed ? x.sss_no : "") || "")) rec.sss_no = sss || null;
       if (sssAmt !== num(ed ? x.sss_amount : 0)) rec.sss_amount = sssAmt;
       E.setBusy(e.target, true, "Saving");
+      // 3.99.638: an ACTIVE EOID card is never edited: a change of the details printed on the card needs the Director's
+      // password or passkey; then the details are saved, a NEW EOID card is made and the old EOID is cancelled
+      let cardNew = null;
+      if (ed) {
+        const CARD_F = ["first_name", "last_name", "position", "phone", "blood_group", "date_hired", "emergency_name", "emergency_phone", "emergency_address"];
+        const moved = CARD_F.filter((k) => k in rec && String(rec[k] ?? "") !== String(x[k] ?? ""));
+        if (moved.length) {
+          const { data: act } = await sb.from("employee_cards").select("id, card_no").eq("employee_id", x.id).eq("status", "active").limit(1).then((r) => r, () => ({ data: [] }));
+          const cur = (act || [])[0];
+          if (cur) {
+            const go = await E.confirmBox(`<b>${esc(cur.card_no)}</b> is active. Its details cannot be edited.<br><br>Changed: <b>${esc(moved.map((k) => E.fieldLabel?.("employees", k) || k.replace(/_/g, " ")).join(", "))}</b><br><br>After you authorize, the details are saved, a <b>new EOID card</b> is made and <b>${esc(cur.card_no)}</b> is cancelled.`, { title: "Change EOID Details", ok: "Authorize" });
+            if (!go || !(await E.directorAuth?.("Change EOID Details"))) { E.setBusy(e.target, false); return; }
+            cardNew = cur;
+          }
+        }
+      }
       if (ed) {
         const { error } = await sb.rpc("director_edit_employee", { p_id: x.id, p_changes: rec });
         if (error) { E.setBusy(e.target, false); return fail(error, /work_location/.test(error.message || "") ? "Run the database update 092_employee_location.sql first (Assigned Location)" : /director_edit_employee/.test(error.message || "") ? "Run the database update 037_edit_employee.sql first" : "Could not save the changes"); }
+        if (cardNew) {
+          let { data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id, p_months: x.card_valid_months || 6 });
+          if (ce && /p_months|function|PGRST202/.test(ce.message || "")) ({ data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id }));
+          if (ce) { E.setBusy(e.target, false); toast(`Details saved. The new EOID card could not be made: ${ce.message || "error"}. Make it in the ID Card tab.`, true); location.hash = "employee/" + x.id; return; }
+          toast(`Saved. New EOID card ${nc?.card_no || ""} made · ${cardNew.card_no} cancelled.`); location.hash = "employee/" + x.id; return;
+        }
         toast(`${x.employee_no} saved.`); location.hash = "employee/" + x.id; return;
       }
       const id = E.uuid();
@@ -245,7 +267,7 @@
         ${isAdmin() && em.status !== "terminated" && em.profile_id !== S.profile.id ? `<button type="button" class="btn danger" id="emTerm">Terminate</button>` : ""}
         ${isAdmin() && em.status === "terminated" ? `<button type="button" class="btn ok" id="emRehire">Re-hire</button>` : ""}
         <span class="grow"></span>
-        ${tools("employees", em, `${em.employee_no} ${fullName(em)}`, { reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") })}
+        ${tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") })}
       </div>
       <div class="tabs" id="emTabs">${(() => { const L = ["Salary", `Payslips (${slips.length})`, `Payments (${pays.rows.length})`, "Private", ...(isAdmin() ? ["Access", "ID Card"] : []), "Details"], d = L.length - 1; // 3.99.397: Details first, open by default
           return [d, ...L.keys()].filter((v, k, x) => x.indexOf(v) === k && (v !== 3 || main)).map((i) => `<button type="button" class="${i === d ? "on" : ""}" data-t="${i}">${esc(L[i])}</button>`).join(""); })()}</div>
