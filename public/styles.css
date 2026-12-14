@@ -8059,4 +8059,9 @@ html { touch-action: pan-x pan-y; }
   .idj li b { font-size: 12.5px; }
   .idj li small { font-size: 10.5px; padding: 3px 9px; border-radius: 99px; background: #f1f4f9; }
   .idj li.done small { background: #e3f4ea; } .idj li.next b { font-size: 13.5px; }
-}
+}/* 3.99.630: pop-up messages with Google icons: a green tick for done, a white alert on red for a problem */
+.toast-ic { background: none !important; width: 24px; height: 24px; color: #34c759; }
+.toast-ic svg.ic { width: 24px; height: 24px; }
+.toast.err .toast-ic { background: none !important; color: #fff; }
+.toast-msg { line-height: 1.4; font-weight: 600; letter-spacing: .005em; }
+.toast-ic.info { color: #64b5ff; }

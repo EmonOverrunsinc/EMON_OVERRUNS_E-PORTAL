@@ -374,10 +374,10 @@
     $("#pmGo", el).onclick = go; $("#pmQ", el).onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } };
     $("#pmMe", el).onclick = () => {
       if (!navigator.geolocation) return toast("This device cannot share its location.", true);
-      navigator.geolocation.getCurrentPosition((g) => place({ lat: g.coords.latitude, lng: g.coords.longitude }), () => toast("Location not allowed on this device.", true), { enableHighAccuracy: true, timeout: 15000 });
+      navigator.geolocation.getCurrentPosition((g) => place({ lat: g.coords.latitude, lng: g.coords.longitude }), () => toast("Location access is not allowed on this device.", true), { enableHighAccuracy: true, timeout: 15000 });
     };
     $("#pmSave", el).onclick = async (ev) => {
-      if (!pt) return toast("Tap the map to put the point first.", true);
+      if (!pt) return toast("Please tap the map to put the point first.", true);
       const sv = ev.currentTarget; sv.disabled = true;
       const { error } = await sb.rpc("place_pin_set", { p_kind: p.kind, p_ref: p.ref, p_name: p.name, p_lat: pt.lat, p_lng: pt.lng, p_radius: rad(), p_address: $("#pmA", el).value.trim() });
       sv.disabled = false;
@@ -389,7 +389,7 @@
       if (!ok) return;
       const { error } = await sb.rpc("place_pin_delete", { p_key: p.key });
       if (error) return fail(error, "Could not remove the point");
-      m.close(); toast("Map point removed."); mapPoints();
+      m.close(); toast("Map point removed successfully."); mapPoints();
     };
   }
 

@@ -152,7 +152,7 @@
     $("[data-ok]", m.el).onclick = async () => {
       const changes = {};
       for (const f of fields) { const v = readField(f, m.el); if (!same(f, row[f.k], v)) changes[f.k] = v; }
-      if (!Object.keys(changes).length) return toast("Nothing was changed.", true);
+      if (!Object.keys(changes).length) return toast("No changes were made.", true);
       const reason = admin ? "" : $("#edReason", m.el).value.trim();
       const btn = $("[data-ok]", m.el); btn.disabled = true;
       const { data, error } = await sb.rpc("submit_change_request", { p_table: table, p_id: row.id, p_changes: changes, p_reason: reason, p_label: label });
@@ -581,11 +581,11 @@
     $("#ctForm").onsubmit = async (e) => {
       e.preventDefault();
       const name = $("#ctName").value.trim(), to = $("#ctTo").value.trim(), msg = $("#ctMsg").value.trim(), v = via();
-      if (name.length < 2) return toast("Enter your name.", true);
-      if (v === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return toast("Enter your email address.", true);
-      if (["call", "sms", "whatsapp", "viber"].includes(v) && !/^[0-9]{7,15}$/.test(to.replace(/[^0-9]/g, ""))) return toast("Enter your mobile number.", true);
+      if (name.length < 2) return toast("Please enter your name.", true);
+      if (v === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return toast("Please enter your email address.", true);
+      if (["call", "sms", "whatsapp", "viber"].includes(v) && !/^[0-9]{7,15}$/.test(to.replace(/[^0-9]/g, ""))) return toast("Please enter your mobile number.", true);
       if (to.length < 3) return toast(`Enter ${REPLY_TO[v].toLowerCase()}.`, true);
-      if (msg.length < 2) return toast("Write your message.", true);
+      if (msg.length < 2) return toast("Please enter your message.", true);
       E.setBusy(e.target, true, "Sending");
       if ($("#ctWeb").value) { await new Promise((r) => setTimeout(r, 800)); E.setBusy(e.target, false); return; } // a robot filled the hidden box
       const { data: ref, error } = await sb.rpc("submit_contact_message", { p_name: name, p_reply_via: v, p_reply_to: to, p_message: msg });
@@ -598,7 +598,7 @@
         <div class="ct-ref-l">Your Reference No</div><div class="ct-ref mono" id="ctRef">${esc(ref)}</div>
         <p>Thank you, ${esc(name)}. Keep this number. We will reply by <b>${esc(REPLY_VIA[v])}</b> to <b>${esc(to)}</b>.</p>
         <div class="btnrow center"><button type="button" class="btn" id="ctCopy">${ic("copy")} Copy Reference No</button><button type="button" class="btn" id="ctAgain">${ic("mail")} Send Another Message</button>${inside ? "" : `<a class="btn primary" href="#dashboard">${ic("user")} Sign In</a>`}</div></div>`;
-      $("#ctCopy").onclick = () => navigator.clipboard?.writeText(ref).then(() => toast("Reference No copied."), () => {});
+      $("#ctCopy").onclick = () => navigator.clipboard?.writeText(ref).then(() => toast("Reference No copied to the clipboard."), () => {});
       $("#ctAgain").onclick = () => V.contact();
       $("h2", done.closest(".contact-hero"))?.scrollIntoView({ block: "start", behavior: "smooth" });
     };

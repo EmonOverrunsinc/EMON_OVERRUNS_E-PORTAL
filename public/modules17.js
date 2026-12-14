@@ -353,9 +353,9 @@
         opens: hourText($("#olOpen", m.el).value) || null, closes: hourText($("#olClose", m.el).value) || null, monthly_rent: num($("#olRent", m.el).value),
         rent_day: Number($("#olDay", m.el).value) || null, notes: $("#olNote", m.el).value.trim() || null, ...(o ? { status: $("#olSt", m.el).value } : {}) };
       const mapUrl = $("#olMap", m.el)?.value.trim() || null;
-      if (mapUrl && !/^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)\//i.test(mapUrl)) return toast("Paste a Google Maps link (https://maps.google.com/… or https://maps.app.goo.gl/…).", true);
+      if (mapUrl && !/^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)\//i.test(mapUrl)) return toast("Please paste a Google Maps link (https://maps.google.com/… or https://maps.app.goo.gl/…).", true);
       if (mapUrl || o?.map_url) row.map_url = mapUrl;
-      if (!row.code || !row.name) return toast("Enter a shop name.", true);
+      if (!row.code || !row.name) return toast("Please enter a shop name.", true);
       if (!$("#olRent", m.el).reportValidity() || !$("#olDay", m.el).reportValidity()) return;
       e.target.disabled = true;
       let r = o ? await sb.from("outlets").update(row).eq("id", o.id).select().single() : await sb.from("outlets").insert(row).select().single();
@@ -544,7 +544,7 @@
       const [tbl, rid] = b.dataset.del.split(":");
       if (!(await E.confirmBox("Remove this record? This cannot be undone.", { title: "Remove", ok: "Remove", danger: true }))) return;
       const r = await sb.from(tbl).delete().eq("id", rid);
-      if (r.error) return fail(r.error, "Could not remove"); toast("Removed."); E.route();
+      if (r.error) return fail(r.error, "Could not remove"); toast("Removed successfully."); E.route();
     }));
     $$("[data-files]").forEach((b) => (b.onclick = () => {
       const list = filesOf(b.dataset.files);
@@ -718,9 +718,9 @@
     $("#oxSave", m.el).onclick = async (e) => {
       const data = { outlet_id: o.id, exp_date: $("#oxDate", m.el).value, kind: $("#oxKind", m.el).value, payee: $("#oxPayee", m.el).value.trim().toUpperCase() || null,
         amount: num($("#oxAmt", m.el).value), note: $("#oxNote", m.el).value.trim() || null, ...(row ? {} : { created_by_name: me() }) };
-      if (!data.exp_date) return toast("Choose the date.", true);
-      if (!(data.amount > 0)) return toast("Type the amount.", true);
-      if (isCash && !data.payee) return toast("Type who took the cash (Cash Out To).", true);
+      if (!data.exp_date) return toast("Please select the date.", true);
+      if (!(data.amount > 0)) return toast("Please enter the amount.", true);
+      if (isCash && !data.payee) return toast("Please enter who took the cash (Cash Out To).", true);
       e.target.disabled = true;
       const once = !!row; // 3.99.285: a change goes through the Director's safe edit (every field)
       const r = once ? await sb.rpc("outlet_expense_edit", { p_id: row.id, p_date: data.exp_date, p_kind: data.kind, p_payee: data.payee, p_amount: data.amount, p_note: data.note })
@@ -805,7 +805,7 @@
       if (!(await E.confirmBox(`Remove this employee from ${place.label}? The employee gets a notification.`, { title: "Assigned Employee", ok: "Remove" }))) return;
       const r = await sb.from(k.tbl).delete().eq(k.col, place.id).eq("employee_id", b.dataset.stdel);
       if (r.error) return fail(r.error, "Could not remove");
-      toast("Removed. The employee is notified."); E.route();
+      toast("Removed successfully. The employee has been notified."); E.route();
     }));
     $$("[data-stmove]", root).forEach((b) => (b.onclick = () => transferForm(kind, place, st.find((x) => x.employee_id === b.dataset.stmove))));
     $$("[data-strole]", root).forEach((b) => (b.onclick = async () => { // 3.99.326: a company's AUTHORIZER or EMPLOYEE (SQL 152)
@@ -834,7 +834,7 @@
       e.target.disabled = true;
       const r = await sb.rpc("employee_place_set", { p_kind: kind, p_to: place.id, p_employee: $("#oaEmp", m.el).value });
       if (r.error) { e.target.disabled = false; return fail(r.error, need114(r.error, "pay_company_staff") || "Could not assign"); }
-      m.close(); toast("Employee assigned. The employee is notified."); E.route();
+      m.close(); toast("Employee assigned successfully. The employee has been notified."); E.route();
     };
   }
   async function transferForm(kind, place, x) {
@@ -888,7 +888,7 @@
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
       $("[data-x]", m.el).onclick = m.close;
       $("[data-ok]", m.el).onclick = async (e) => {
-        const id = $("input[name=offEmp]:checked", m.el)?.value; if (!id) return toast("Choose the employee.", true);
+        const id = $("input[name=offEmp]:checked", m.el)?.value; if (!id) return toast("Please select the employee.", true);
         const button = e.currentTarget;
         E.setBusy(button, true);
         const { error: er } = postRole ? await sb.rpc("set_office_director_post", { p_employee: id, p_office: office }) : await sb.rpc("employee_place_set", { p_employee: id, p_kind: office, p_to: null });
@@ -1004,7 +1004,7 @@
   // left, who recorded it, and the signatures. Report No DSR-<shop>-<date>.
   // 3.99.204: TODAY'S HOURS (SQL 131): opened late, closed early or closed now; only for today (tomorrow: the normal hours)
   function hoursForm(o, m) {
-    if (!o._dayHoursOk) { toast("Run the database update 131 first (Today's Hours).", true); return; }
+    if (!o._dayHoursOk) { toast("Please run database update 131 first (Today's Hours).", true); return; }
     const nowHM = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hour12: false });
     const op = to24(o._today?.opens || o.opens), cl = to24(o._today?.closes || o.closes);
     const tmr = (() => { const d = new Date(`${today()}T00:00:00`); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
@@ -1040,12 +1040,12 @@
       let { error } = await sb.rpc("outlet_clear_day", { p_outlet: o.id, p_day: day() });
       if (error && old(error) && day() === today()) ({ error } = await sb.rpc("outlet_clear_today", { p_outlet: o.id }));
       if (error) return fail(error, "Could not reset");
-      toast("Normal hours again."); reload();
+      toast("Normal working hours restored."); reload();
     };
   }
   // 3.99.196: NON-WORKING DAYS (SQL 128): the days ahead (approved, waiting, not approved) and a calendar to ask for new ones
   function nwdForm(o, clos, m) {
-    if (clos === null) { toast("Run the database update 128 first (Non-Working Days).", true); return; }
+    if (clos === null) { toast("Please run database update 128 first (Non-Working Days).", true); return; }
     const t = today(), up = clos.filter((c) => c.day >= t);
     const ST = { approved: ["paid", "APPROVED"], pending: ["pending", "WAITING"], rejected: ["overdue", "NOT APPROVED"] };
     const rows = up.map((c) => `<div class="nwd-row"><div><b>${esc(mdy(c.day))}</b><small>${esc([c.reason, c.requested_by_name ? `asked by ${c.requested_by_name}` : ""].filter(Boolean).join(" · "))}</small></div>${E.pill(ST[c.status][0], ST[c.status][1])}
@@ -1063,7 +1063,7 @@
     el.querySelector("#nwdFrom").onchange = (e) => { const to = el.querySelector("#nwdTo"); to.min = e.target.value; if (to.value < e.target.value) to.value = e.target.value; };
     el.querySelector("#nwdGo").onclick = async (e) => {
       const a = el.querySelector("#nwdFrom").value, b = el.querySelector("#nwdTo").value || a, btn = e.currentTarget;
-      if (!a) return toast("Choose the day.", true);
+      if (!a) return toast("Please select the day.", true);
       const days = [];
       for (let d = new Date(`${a}T00:00:00`); E.isoDay(d) <= b && days.length < 32; d.setDate(d.getDate() + 1)) days.push(E.isoDay(d));
       if (days.length > 31) return toast("At most 31 days at a time.", true);
@@ -1084,7 +1084,7 @@
       const { error } = await sb.rpc("outlet_closure_cancel", { p_id: b.dataset.ndel });
       if (error) return fail(error, "Could not take it back");
       E.refreshNotifications();
-      toast("Taken back."); reload();
+      toast("Undone successfully."); reload();
     }));
   }
   // 3.99.219: the sales reports end with ISSUED BY (the name only) and APPROVED BY: a signature line, the name, the

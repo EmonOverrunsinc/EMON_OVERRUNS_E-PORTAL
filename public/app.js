@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.629"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.630"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.629"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.630"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -412,6 +412,9 @@
     inbox: '<path d="M450-538v-159q0-13 8.5-21.5T480-727q13 0 21.5 8.5T510-697v159l59-59q5-5 10.5-7t11-2q5.5 0 11.5 2t10 7q9 9 9 21.5t-9 21.5L501-443q-5 5-10 7t-11 2q-6 0-11-2t-10-7L348-554q-4-5-6.5-10.5t-2-11q.5-5.5 3-11.5t6.5-10q9-9 21.5-9t21.5 9l58 59ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-136H634q-26 40-67.5 61.5T480-233q-45 0-86.5-21.5T326-316H180v136Zm300-113q35 0 64.5-17.5T591-359q7-10 18.5-13.5T633-376h147v-404H180v404h147q12 0 23.5 3.5T369-359q17 31 46.5 48.5T480-293ZM180-180h600-600Z"/>',
     handshake: '<path d="M475-140q5 0 11.5-2.5T497-149l337-338q13-13 19.5-29.5T860-550q0-17-6.5-34T834-614L654-794q-13-13-30-19.5t-34-6.5q-17 0-33.5 6.5T527-794l-18 18 81 82q13 14 23 32.5t10 40.5q0 38-29.5 67T526-525q-25 0-41.5-7.5T454-554l-73-73-181 181q-5 5-7 10.5t-2 11.5q0 13 8.5 21.5T221-394q6 0 11.5-3t9.5-7l117-117q9-9 21-9t21 9q9 9 9 21t-9 21L285-363q-5 5-7 11t-2 12q0 12 9 21t21 9q6 0 11.5-2.5t9.5-6.5l117-117q9-9 21-9t21 9q9 9 9 21t-9 21L370-278q-4 4-6.5 10.5T361-255q0 12 9 21t21 9q6 0 11-2t10-7l117-117q9-9 21-9t21 9q9 9 9 21t-9 21L454-192q-5 5-7 11t-2 11q0 14 8 22t22 8Zm0 60q-33 0-59-24.5T385-165q-34-5-57-28t-28-57q-34-5-56.5-28.5T216-335q-37-5-61-30t-24-60q0-17 6.5-34t19.5-30l182-182q17-17 42-17t42 17l68 68q8 8 17.5 12.5T527-586q13 0 24.5-11.5T563-622q0-6-3.5-13.5T548-651L405-794q-13-13-30-19.5t-34-6.5q-17 0-33.5 6.5T278-794L126-642q-20 20-24.5 48.5T108-539q5 11 0 22.5T92-500q-11 5-23 0t-17-16q-17-45-10-89.5T84-685l151-151q22-22 50-32.5t57-10.5q29 0 56.5 10.5T448-836l18 18 18-18q22-22 50-32.5t57-10.5q29 0 56.5 10.5T697-836l179 179q22 22 33 50t11 57q0 29-11 56.5T876-444L539-107q-13 13-29.5 20T475-80Zm-97-546Z"/>',
     taskalt: '<path d="M480-80q-85 0-158-30.5T195-195q-54-54-84.5-127T80-480q0-84 30.5-157T195-764q54-54 127-85t158-31q60 0 117 17.5T704-811q11 7 13.5 19t-5.5 22q-8 10-20 11t-23-6q-42-27-90-41t-99-14q-145 0-242.5 97.5T140-480q0 145 97.5 242.5T480-140q145 0 242.5-97.5T820-480q0-19-1.5-37t-5.5-35q-2-13 4-24t18-13q13-3 24 4.5t13 20.5q4 20 6 41t2 43q0 85-31 158t-85 127q-54 54-127 84.5T480-80Zm-59-309 392-392q9-9 22-9t23 9q10 10 10 23t-10 23L442-319q-9 9-21 9t-21-9L278-442q-9-9-8.5-22.5T279-487q9-9 22.5-9t22.5 9l97 98Z"/>',
+    okc: '<path d="m421-389-98-98q-9-9-22-9t-23 10q-9 9-9 22t9 22l122 123q9 9 21 9t21-9l239-239q10-10 10-23t-10-23q-10-9-23.5-8.5T635-603L421-389Zm59 309q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/>',
+    alert: '<path d="M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/>',
+    info: '<path d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/>',
     ai: '<path d="M153-73q-33-33-33-81t33.25-81q33.25-33 80.75-33 14 0 24.5 2.5T280-258l85-106q-19-23-29-52.5t-5-61.5l-121-41q-15 25-39.5 39T114-466q-47.5 0-80.75-33.25T0-580q0-47.5 33.25-80.75T114-694q47.5 0 80.75 33.25T228-580v4l122 42q18-32 43.5-49t56.5-24v-129q-39-11-61.5-43T366-846q0-47.5 33-80.75T480-960q48 0 81 33.25T594-846q0 35-23 67t-61 43v129q31 7 57 24t44 49l121-42v-4q0-47.5 33.25-80.75T846-694q47.5 0 80.75 33T960-580q0 48-33.25 81T846-466q-32 0-57-14t-39-39l-121 41q5 32-4.5 61.5T595-364l85 106q11-5 21.5-7.5t24.06-2.5Q774-268 807-235t33 81q0 48-33 81t-81 33q-48 0-81-33.25T612-154q0-20 5.5-36t15.5-31l-85-106q-32.13 17-68.56 17Q443-310 411-327l-84 107q10 15 15.5 30.5T348-154q0 47.5-33 80.75T234-40q-48 0-81-33Zm-38.96-453q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5Q91-634 75.5-618.46 60-602.93 60-579.96 60-557 75.54-541.5q15.53 15.5 38.5 15.5ZM272.5-115.54q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54Zm246-692q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM480.5-370q37.5 0 63.5-26.5t26-64q0-37.5-26.1-63.5T480-550q-37 0-63.5 26.1T390-460q0 37 26.5 63.5t64 26.5Zm284 254.46q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54Zm120-426q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM480-846ZM114-580Zm366 120Zm366-120ZM234-154Zm492 0Z"/>',
   };
   const ic = (name, cls = "") => `<svg class="ic ms ${cls}" viewBox="0 -960 960 960" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -428,11 +431,44 @@
     t.setAttribute("role", err ? "alert" : "status");
     // 3.99.4: at the top of the screen, under the top bar (it was at the bottom, behind the Back button), with a mark
     // (✓ saved, ! a problem); a mark typed in the message itself is not shown twice
-    t.innerHTML = `<span class="toast-ic" aria-hidden="true">${err ? "!" : "✓"}</span><span class="toast-msg"></span>`;
-    t.lastChild.textContent = String(msg == null ? "" : msg).replace(/^\s*[✔✓✅✖⚠]\s*/u, "");
+    // 3.99.630: Google icons (a green tick: done; a red alert: a problem), and a server's technical error in plain words
+    const text = String(msg == null ? "" : msg).replace(/^\s*[✔✓✅✖⚠]\s*/u, "");
+    const info = !err && /^(Please|Uploading|Opening|Saving|Approved .*Saving|Note:)/.test(text); // an instruction or a wait: no "done" tick
+    t.innerHTML = `<span class="toast-ic${info ? " info" : ""}" aria-hidden="true">${ic(err ? "alert" : info ? "info" : "okc")}</span><span class="toast-msg"></span>`;
+    t.lastChild.textContent = err ? plainError(text) : text;
     document.body.insertBefore(t, $(".toast")); // the newest first (and highest on the screen)
     stackToasts();
     setTimeout(() => { t.classList.add("out"); setTimeout(() => { t.remove(); stackToasts(); }, 300); }, err ? 7000 : 3500);
+  }
+  // 3.99.630: what a server or browser error means, in plain words. When a rule matches, the whole technical part
+  // is replaced (the portal's own words before it, e.g. "Could not save.", stay)
+  const PLAIN = [
+    [/\bfailed to fetch\b|\bnetworkerror\b|\bload failed\.?$|\bnetwork request failed\b|err_internet_disconnected/i, "No internet connection. Please check your connection and try again."],
+    [/duplicate key value violates unique constraint/i, "This record already exists."],
+    [/violates foreign key constraint/i, "This record is linked to other records, so it cannot be changed or removed."],
+    [/null value in column "?(\w+)"?.*violates not-null constraint/i, (m) => `A required field is empty (${m[1].replace(/_/g, " ")}). Please fill in all required fields.`],
+    [/violates check constraint/i, "One of the values is not allowed. Please check the details and try again."],
+    [/invalid input syntax for type/i, "One of the values is not in the correct format."],
+    [/value too long for type/i, "One of the values is too long."],
+    [/numeric field overflow/i, "A number is too large."],
+    [/jwt expired|invalid jwt|jwserror|token is expired/i, "Your session has expired. Please sign in again."],
+    [/canceling statement due to statement timeout/i, "The server took too long to respond. Please try again."],
+    [/could not find the function|in the schema cache/i, "This feature needs a database update. Please contact EMON HASAN."],
+    [/invalid login credentials/i, "The login or password is incorrect."],
+    [/payload too large|exceeded the maximum allowed size|entity too large/i, "The file is too large."],
+    [/\[object Object\]/, "Something went wrong. Please try again."],
+  ];
+  function plainError(m) {
+    let t = String(m || "Something went wrong. Please try again.").replace(/\b(?:TypeError|Error|AuthApiError|AuthRetryableFetchError|PostgrestError|StorageApiError):\s*/g, "");
+    for (const [re, to] of PLAIN) {
+      const x = t.match(re);
+      if (!x) continue;
+      // the portal's own words before the technical part: up to the last ". " or ": " before it
+      const head = t.slice(0, x.index), cut = Math.max(head.lastIndexOf(". "), head.lastIndexOf(": "));
+      const pre = cut >= 0 ? head.slice(0, cut).trim() + ". " : "";
+      return pre + (typeof to === "function" ? to(x) : to);
+    }
+    return t.replace(/([^\s.!?)…])\s*$/, "$1.");
   }
   function stackToasts() {
     let y = document.querySelector(".topbar") ? 70 : 16;
@@ -445,10 +481,15 @@
   // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active Digital Signature (the ID card
   // activated at the office) a login may view but not save (SQL 193)
   const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|not allowed/i.test(String(e.message || "")));
-  const refusedText = () => (S.profile?.role === "admin" ? "the server refused it (no permission)." : "your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
+  const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "Your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
   function fail(error, what) {
     console.error(error);
-    toast(`${what}: ${timedOut(error) ? `the server did not answer in time (HTTP ${error.status}). Please try again in a few minutes.` : refused(error) ? refusedText() : error?.message || error}`, true);
+    // a value used twice: which one (from the server's details, e.g. Key (phone)=(0917…) already exists)
+    const dupKey = error?.code === "23505" && /Key \(([^)]+)\)=/.exec(String(error.details || ""));
+    const why = timedOut(error) ? `The server did not respond in time (HTTP ${error.status}). Please try again in a few minutes.` : refused(error) ? refusedText()
+      : dupKey ? `This ${dupKey[1].replace(/_/g, " ").replace(/, /g, " and ")} is already used. Please use a different one.`
+      : error?.message || error?.error_description || (typeof error === "string" ? error : "Something went wrong. Please try again.");
+    toast(`${what}. ${why}`, true);
   }
 
   // A dialog window over the page. Returns { el, close }.
@@ -1086,6 +1127,7 @@
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot password?</button></div>
     </form>`);
     bindEyes();
+    if (kickNote) showKick();
     if (linkError) {
       $("#lgForm .lg-or").insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
       linkError = "";
@@ -1150,7 +1192,7 @@
         // the auth listener opens the portal (or the Waiting for Approval page of a new account)
         if (form.isConnected) { $("button[type=submit]", form).innerHTML = `<span class="spin sm light"></span> Opening the portal`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
         try { sessionStorage.setItem("eoAskPasskey", "1"); } catch (_) {} // 3.99.75: offer a passkey once the portal is open
-        return toast("Signed in. Welcome!");
+        return toast("Signed in successfully. Welcome!");
       }
       setBusy(form, false);
       const m = String(error.message || error);
@@ -1205,7 +1247,7 @@
       if (!CARD_CODE.test(v)) { return toast("This is not an EMON OVERRUNS employee ID card. Scan the QR code on the back of your ID card.", true); }
       const r = $("#clRead"); r.hidden = false; r.innerHTML = `<span class="spin sm"></span> Reading the ID card…`;
       const { data, error } = await sb.rpc("card_state", { p_code: v });
-      if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check the internet and try again.", true); }
+      if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check your internet connection and try again.", true); }
       st = { ...data, code: v };
       const no = esc(v.split("|")[1].toUpperCase()), who = data.name ? ` · ${esc(data.name)}` : "";
       r.innerHTML = `${ic("check")} ID card ${no}${who}`;
@@ -1227,10 +1269,10 @@
     if (scanned) take(scanned); // 3.90: already scanned on Sign In
     $("#clForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!st) return toast("Scan your ID card first.", true);
+      if (!st) return toast("Please scan your ID card first.", true);
       if (st.state === "set_password") {
         const p1 = $("#clNew1").value, p2 = $("#clNew2").value;
-        if (p1.length < 6) { toast("Use a password of at least 6 characters.", true); return $("#clNew1").focus(); }
+        if (p1.length < 6) { toast("Please use a password of at least 6 characters.", true); return $("#clNew1").focus(); }
         if (p1 !== p2) { toast("The two passwords do not match.", true); return $("#clNew2").focus(); }
         setBusy(e.target, true, "Saving");
         const { data, error } = await sb.rpc("card_set_password", { p_code: st.code, p_password: p1 });
@@ -1242,7 +1284,7 @@
       }
       if (!st.email) return toast($("#clMsg").textContent || "This ID card cannot sign in.", true);
       const password = $("#clPass").value;
-      if (!password) { toast("Type your password.", true); return $("#clPass").focus(); }
+      if (!password) { toast("Please enter your password.", true); return $("#clPass").focus(); }
       setBusy(e.target, true, "Signing in");
       const { error } = await sb.auth.signInWithPassword({ email: st.email, password });
       if (!error) return; // the auth listener opens the portal
@@ -1295,7 +1337,7 @@
     $("#cdForm").onsubmit = async (e) => {
       e.preventDefault();
       const token = $("#cdCode").value.trim();
-      if (token.length < 6) return toast("Enter the code from the email.", true);
+      if (token.length < 6) return toast("Please enter the code from the email.", true);
       setBusy(e.target, true, "Checking");
       let { error } = await sb.auth.verifyOtp({ email, token, type: "signup" });
       if (error) ({ error } = await sb.auth.verifyOtp({ email, token, type: "email" }));
@@ -1318,7 +1360,7 @@
     $("#fgForm").onsubmit = async (e) => {
       e.preventDefault();
       const id = $("#fgId").value.trim();
-      if (!id) return toast("Enter your email or username.", true);
+      if (!id) return toast("Please enter your email or username.", true);
       setBusy(e.target, true, "Sending");
       const email = await loginEmail(id);
       if (!email) { setBusy(e.target, false); return toast(`No account uses the username “${id}”.`, true); }
@@ -1355,8 +1397,8 @@
     $("#rsForm").onsubmit = async (e) => {
       e.preventDefault();
       const token = $("#rsCode").value.trim(), p1 = $("#rsPass").value, p2 = $("#rsPass2").value;
-      if (token.length < 6) return toast("Enter the code from the email.", true);
-      if (p1.length < 6) return toast("Use at least 6 characters.", true);
+      if (token.length < 6) return toast("Please enter the code from the email.", true);
+      if (p1.length < 6) return toast("Please use at least 6 characters.", true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       S.resetting = true;
@@ -1388,20 +1430,20 @@
     $("#pwForm").onsubmit = async (e) => {
       e.preventDefault();
       const p1 = $("#pw1").value, p2 = $("#pw2").value;
-      if (p1.length < 6) return toast("Use at least 6 characters.", true);
+      if (p1.length < 6) return toast("Please use at least 6 characters.", true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       // 3.23: a change from My Profile needs the old password (a reset from the email link does not)
       if (!fromEmail) {
         const old = $("#pw0").value;
-        if (!old) { setBusy(e.target, false); toast("Type your old password.", true); return $("#pw0").focus(); }
+        if (!old) { setBusy(e.target, false); toast("Please enter your old password.", true); return $("#pw0").focus(); }
         const chk = await sb.auth.signInWithPassword({ email: S.session.user.email, password: old });
         if (chk.error) { setBusy(e.target, false); toast(/invalid login/i.test(chk.error.message) ? "The old password is wrong." : chk.error.message, true); return $("#pw0").focus(); }
       }
       const { error } = await sb.auth.updateUser({ password: p1 });
       setBusy(e.target, false);
       if (error) return fail(error, "Could not save the password");
-      toast("Password saved.");
+      toast("Password saved successfully.");
       recovering = false; // 3.35: the email link is used up, so the next page is not this form again
       history.replaceState(null, "", location.pathname + "#dashboard");
       route();
@@ -1775,7 +1817,7 @@
       if (location.hash.slice(1) === h) route(); else location.hash = h;
     };
     $("#tbScan").onclick = () => scanDialog((text) => openScanned(text));
-    $("#tbChat").onclick = () => { if (window.EO.openChat) window.EO.openChat(); else toast("Messages are not available yet.", true); };
+    $("#tbChat").onclick = () => { if (window.EO.openChat) window.EO.openChat(); else toast("Messages are not available at the moment.", true); };
     if ($("#tbEva")) $("#tbEva").onclick = () => { window.EO.eva?.open(); window.EO.eva?.seen?.(); paintBadges(); };
     const toggle = (id) => { const el = $(id); const show = el.hidden; $$(".pop").forEach((p) => (p.hidden = true)); el.hidden = !show; if (show && id === "#mailPop") loadMail(); };
     $("#tbBell").onclick = (e) => { e.stopPropagation(); toggle("#mailPop"); };
@@ -1904,7 +1946,7 @@
         toast("Permission is needed for background alerts.", true);
       }
     } catch {
-      toast("Couldn’t connect this device to background alerts. Try again or contact your portal administrator.", true);
+      toast("Could not connect this device to background alerts. Try again or contact your portal administrator.", true);
     } finally { refreshAlertBars(); }
   });
   const refreshBadge = () => refreshBadges(true);
@@ -2411,7 +2453,7 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".trx-copy"); if (!b) return;
     const id = b.closest(".trx-line")?.dataset.id || "";
-    navigator.clipboard?.writeText(id.toUpperCase()).then(() => toast("TRX ID copied."), () => {});
+    navigator.clipboard?.writeText(id.toUpperCase()).then(() => toast("TRX ID copied to the clipboard."), () => {});
   });
   const markWide = () => {
     markTrx();
@@ -2625,7 +2667,7 @@
       ui.setFiles([...inp.files].filter((x) => x !== f));
       fireChange(inp);
       ui.render();
-      toast("Scanned page deleted.");
+      toast("Scanned page deleted successfully.");
     }
     return ui;
   }
@@ -2715,7 +2757,7 @@
     const w = area?.querySelector?.(".scan-wrap.scanning");
     if (!w) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (window.EOApp?.cancelScan) return toast("Wait until the scan has finished (or press Cancel on it), then save.", true);
+    if (window.EOApp?.cancelScan) return toast("Please wait until the scan has finished (or press Cancel on it), then save.", true);
     if (await confirmBox("A page is still being scanned. Save without that page?", { title: "Scan", ok: "Save Without It" })) {
       w.dataset.abandoned = "1"; w.classList.remove("scanning");
       again();
@@ -3319,7 +3361,7 @@
     }
     if (!numbers.size) return;
     const { data, error } = await sb.rpc("document_people", { p_numbers: [...numbers], p_profiles: [] });
-    if (error) { toast("EOID details unavailable. Check your connection and database update 157.", true); return; }
+    if (error) { toast("EOID details unavailable. Check your internet connection and database update 157.", true); return; }
     const byNumber = new Map((data || []).map(row => [row.employee_no, row]));
     const localDay = stamp => new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     for (const { node, value } of nodes) {
@@ -3612,7 +3654,7 @@
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
       trx ? null : sb.rpc("issue_document_trx").then(({ data, error }) => {
-        if (error || !data) { toast("Document TRX unavailable. Check your connection and database update 157.", true); return; }
+        if (error || !data) { toast("Document TRX unavailable. Check your internet connection and database update 157.", true); return; }
         footers.forEach(f => { f.textContent = "TRX ID " + String(data).toUpperCase(); });
       }),
       // 3.99.491: a record signed with an Digital Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
@@ -3838,7 +3880,7 @@
     if ($("#fmForm")) $("#fmForm").onsubmit = async (e) => {
       e.preventDefault();
       const title = $("#fmTitle").value.trim(), category = $("#fmCat").value.trim() || "General";
-      if (!title || !$("#fmFile").files[0]) return toast("Enter a title and choose a file.", true);
+      if (!title || !$("#fmFile").files[0]) return toast("Please enter a title and choose a file.", true);
       setBusy(e.target, true, "Uploading"); // 3.35: before the picture is made smaller, so a second press cannot upload it twice
       try {
         const file = await slimFile($("#fmFile").files[0]);
@@ -3894,7 +3936,7 @@
         const patch = {}; $$(`select[data-u="${id}"]`).forEach((s) => (patch[s.dataset.f] = s.value));
         const { error: e2 } = await sb.from("profiles").update(patch).eq("id", id);
         if (e2) return fail(e2, "Could not save the user");
-        toast("User saved."); load();
+        toast("User saved successfully."); load();
       }));
       // 2.4: delete an account (when the person asks for it: Request Account Deletion arrives in Contact Messages)
       $$("[data-del]").forEach((b) => (b.onclick = async () => {
@@ -4096,7 +4138,7 @@
           const { error: e1 } = await sb.rpc("vault_set", { p_pin: a, p_old: null });
           btn.disabled = false;
           if (e1) return msg(String(e1.message || "Could not save the PIN."));
-          toast("Settings PIN created.");
+          toast("Settings PIN created successfully.");
         } else {
           const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: a });
           btn.disabled = false;
@@ -4161,6 +4203,7 @@
     if (window.EO.deviceGate && !(await window.EO.deviceGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     // 3.70: nothing of the portal opens until this login has agreed (Reject signs them out)
     if (window.EO.legalGate && !(await window.EO.legalGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
+    kickOthers(); // 3.99.630: one device at a time
     window.EO.locationGate?.(); // 3.99.469: employees: location ON (SQL 194)
     if (S.profile.status !== "active") {
       if (key === "verify" && V.verify) return V.verify(arg);
@@ -4205,8 +4248,55 @@
     linkError = /expired/i.test(code + " " + text) ? "This email link has expired or was already used." : `This email link did not work: ${text || code}.`;
   }
   takeLinkError();
+  // 3.99.630: ONE DEVICE AT A TIME. A new sign in (password, ID card, fingerprint, email code) ends every other
+  // session of the same login on the server; the old device finds out within 30 seconds (or as soon as it is opened)
+  // and goes back to the Sign In page with the reason. Opening the portal again on the same device keeps its session.
+  const sidOf = (s) => { try { return JSON.parse(atob(String(s?.access_token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id || ""; } catch (_) { return ""; } };
+  const SID_KEY = "eoSid";
+  function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
+  let kickNote = "", aliveAt = 0;
+  // called when this device is let in (after the device check and the agreements). The pending sign out is kept on
+  // the device, so a new device closed while it waits for approval still signs the others out when it is let in.
+  const KICK_KEY = "eoKickOthers";
+  const store = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (_) { /* private mode */ } };
+  const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } };
+  const kickOthers = () => {
+    const k = stored(KICK_KEY);
+    if (!k || sidOf(S.session) !== k) return;
+    sb.auth.signOut({ scope: "others" }).then((r) => { if (!r?.error) store(KICK_KEY, ""); }, () => {});
+  };
+  // every sign out started on this device is remembered, so a sign out that came from the server is told apart
+  let localOutAt = 0;
+  const signOutRaw = sb.auth.signOut.bind(sb.auth);
+  sb.auth.signOut = (o) => { if (!o || o.scope !== "others") localOutAt = Date.now(); return signOutRaw(o); };
+  const KICKED = "Your account was signed in on another device, so this device was signed out. Sign in again to use the portal here.";
+  async function aliveCheck(force) {
+    if (!S.session || document.hidden || (!force && Date.now() - aliveAt < 25000)) return;
+    const t0 = aliveAt = Date.now();
+    const { error } = await sb.auth.getUser().catch((e) => ({ error: e }));
+    if (!error || localOutAt >= t0) return; // fine, or this device signed out by itself meanwhile
+    // the server no longer has this session: the same login was signed in on another device
+    if (error.name === "AuthSessionMissingError" || error.code === "session_not_found" || /session.*(not found|does not exist)/i.test(error.message || "")) {
+      kickNote = KICKED;
+      if (stored(SID_KEY)) await signOutRaw({ scope: "local" }).catch(() => {});
+      setTimeout(() => { if ($("#lgForm .lg-or") && !$("#lgKick")) showKick(); }, 300); // the Sign In page may be open already
+    }
+  }
+  setInterval(() => aliveCheck(false), 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) aliveCheck(true); });
+  window.addEventListener("focus", () => aliveCheck(false));
   sb.auth.onAuthStateChange((event, session) => {
     const changedUser = (session?.user?.id || null) !== (S.session?.user?.id || null);
+    const sid = sidOf(session);
+    if (sid) {
+      const had = stored(SID_KEY); store(SID_KEY, sid);
+      // a NEW sign in (nobody was signed in here, or another login): the other devices are signed out once this one is let
+      // in. A check of the password or the fingerprint while already signed in is not a new sign in. A new device waiting
+      // for approval does not sign out the approved one: EMON HASAN approves his own new device from it.
+      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && sid !== had && (!S.session || changedUser)) { kickNote = ""; store(KICK_KEY, sid); }
+    }
+    // signed out by the server (a refresh that failed because the session was ended): say why on the Sign In page
+    if (event === "SIGNED_OUT" && S.session && Date.now() - localOutAt > 5000 && !kickNote) kickNote = "Your session has ended, usually because your account was signed in on another device. Please sign in again.";
     S.session = session;
     if (S.resetting) return; // the reset-code form finishes and routes itself
     if (event === "PASSWORD_RECOVERY") { booted = true; S.profile = null; setTimeout(() => renderSetPassword(true), 0); return; }
