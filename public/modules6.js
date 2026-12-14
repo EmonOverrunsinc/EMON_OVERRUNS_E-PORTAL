@@ -257,8 +257,10 @@
     btn.onclick = () => {
       const rows = [...cards.querySelectorAll(".reg-card")].map(card =>
         `<tr><td>${esc(card.querySelector("b")?.textContent || "")}</td><td>${esc(card.querySelector("em")?.textContent || card.querySelector("small")?.textContent || "")}</td></tr>`).join("");
-      const posts = [...document.querySelectorAll("#offStaff .off-slot")].map(slot =>
-        `<p><b>${esc(slot.querySelector("h3").textContent)}</b> · ${esc([...slot.querySelectorAll(".off-emp b")].map(b=>b.textContent).join(", ") || "No assignment shown")}</p>`).join("");
+      // 3.99.626: the team card (one row per post, its people in the list right under it)
+      const posts = [...document.querySelectorAll("#offStaff .ot-row")].map((row) => {
+        const list = row.nextElementSibling?.classList.contains("ot-list") ? [...row.nextElementSibling.querySelectorAll(".ot-emp b")].map((b) => b.textContent) : [];
+        return `<p><b>${esc(row.querySelector("small")?.textContent || "")}</b> · ${esc(list.join(", ") || "No assignment shown")}</p>`; }).join("");
       const metrics = [...document.querySelectorAll("#eoBody .tile, #officeOutlets .ol-kpi")].map(tile => {
         const label = tile.querySelector(".k, small")?.textContent || "";
         const value = tile.querySelector(".v, b")?.textContent || "";
