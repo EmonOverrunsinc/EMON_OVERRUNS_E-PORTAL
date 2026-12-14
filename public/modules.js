@@ -239,19 +239,26 @@
     // double tap / double click: zoom in there, again: back to fit
     let lastTap = 0;
     body.addEventListener("dblclick", (e) => { if (!target()) return; zoomAt(zs > 1.01 ? 1 : 2.5, e.clientX, e.clientY); });
-    // two fingers: pinch zoom; one finger on the fitted picture: swipe for the next / previous file
-    const pts = new Map(); let pinch = null, swipe = null;
-    body.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, e);
-      if (pts.size === 2) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY), z: zs }; swipe = null; }
-      else if (pts.size === 1 && zs <= 1.01) swipe = { x: e.clientX, y: e.clientY, t: Date.now() }; });
-    body.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
-      if (pinch && pts.size === 2) { const [p, q] = [...pts.values()]; const d = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY);
-        zoomAt(pinch.z * d / Math.max(1, pinch.d), (p.clientX + q.clientX) / 2, (p.clientY + q.clientY) / 2); } });
-    const up = (e) => { pts.delete(e.pointerId);
-      if (swipe && list.length > 1 && !pinch) { const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.t < 700) load(at + (dx < 0 ? 1 : -1)); }
-      if (pts.size < 2) pinch = null; if (!pts.size) swipe = null; };
-    body.addEventListener("pointerup", up); body.addEventListener("pointercancel", up);
+    // two fingers: pinch zoom (only here: the page itself never zooms); one finger on the fitted picture: swipe for the
+    // next / previous file. Touch events, so the browser cannot take the pinch away.
+    let pinch = null, swipe = null;
+    const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    body.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) { pinch = { d: gap(e.touches), z: zs }; swipe = null; }
+      else if (e.touches.length === 1 && zs <= 1.01) swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    }, { passive: true });
+    body.addEventListener("touchmove", (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      zoomAt(pinch.z * gap(e.touches) / Math.max(1, pinch.d), (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+    }, { passive: false });
+    body.addEventListener("touchend", (e) => {
+      if (swipe && list.length > 1 && !pinch && !e.touches.length) { const c = e.changedTouches[0], dx = c.clientX - swipe.x, dy = c.clientY - swipe.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.t < 700) { swipe = null; return load(at + (dx < 0 ? 1 : -1)); } }
+      if (e.touches.length < 2) pinch = null; if (!e.touches.length) swipe = null;
+    });
+    // a mouse: drag sideways for the next file is not needed (arrows and the keyboard); the wheel with Ctrl zooms
+    body.addEventListener("wheel", (e) => { if (!e.ctrlKey || !target()) return; e.preventDefault(); zoomAt(zs * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
     body.addEventListener("touchend", (e) => { if (e.touches.length) return; const t = Date.now(); if (t - lastTap < 280 && target()) { e.preventDefault(); const c = e.changedTouches[0]; zoomAt(zs > 1.01 ? 1 : 2.5, c.clientX, c.clientY); lastTap = 0; } else lastTap = t; });
     const onKey = (e) => { if (!m.el.isConnected) return document.removeEventListener("keydown", onKey);
       if (e.key === "ArrowRight" && list.length > 1) load(at + 1); else if (e.key === "ArrowLeft" && list.length > 1) load(at - 1); };
