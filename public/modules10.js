@@ -580,7 +580,7 @@
   // 3.99.30: THE GUIDE of an order: the steps (1 Order made, 2 Approved, 3 Boxes added, 4 Sorting, 5 Delivered) with the one
   // that is done ticked, and under them what to do NOW with one big button. go: the Complete Delivery button of the paper.
   function guideHtml(o, boxes, inv, w, go = "") {
-    const ser = boxes.filter((b) => b.serial_no).length, total = num(o.total_boxes), sorted = (o._trk || []).some((t) => t.step === "sorting");
+    const ser = boxes.filter((b) => b.serial_no).length, sorted = (o._trk || []).some((t) => t.step === "sorting");
     const done = o.status === "completed", cancelled = o.status === "cancelled", ok = o.status === "approved" || done, waiting = o.status === "approved" && !!o.delivery_request_at;
     const steps = [["Order made", true], ["Approved", ok], ["Boxes added", done || ser > 0], ...(o._trkOn ? [["Sorting", done || sorted]] : []), ["Delivered", done], ["Invoiced", done && !!(inv || o.invoice_id)]]; // 3.99.548: up to the invoice
     steps.forEach((x, i) => { if (i && !steps[i - 1][1]) x[1] = false; }); // one after the other: a step is done only after the ones before it

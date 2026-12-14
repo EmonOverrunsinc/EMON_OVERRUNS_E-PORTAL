@@ -16,7 +16,6 @@
   const up = (t) => String(t || "").toUpperCase();
   const dist = (a, b) => { const R = 6371000, r = (x) => (x * Math.PI) / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
     return 2 * R * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2)); };
-  const mText = (m) => (m == null ? "" : m < 1000 ? `${Math.round(m)} M` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} KM`);
   const initials = (n) => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const offName = (t) => String(t || "").replace(/^REGIONAL OFFICE (MANILA|DHAKA)$/i, "$1 OFFICE");
 

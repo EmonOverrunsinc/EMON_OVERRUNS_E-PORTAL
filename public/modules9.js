@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   const E = window.EO;
-  const { sb, C, esc, mdy, $, $$, isAdmin, toast, fail, ic, busy, fullName } = E;
+  const { sb, C, esc, mdy, $, isAdmin, toast, fail, ic, busy, fullName } = E;
   const W = 54, H = 86; // 3.99.605: 54 x 86 mm
   // 3.99.243: the company stamp of the card: the round EMON OVERRUNS logo stamp (navy ink, the yellow shirt), clear background
 
@@ -56,8 +56,6 @@
       <rect width="${W}" height="${H}" fill="url(#pf${k})" mask="url(#mb${k})" opacity=".55"/>
       <rect width="${W}" height="${H}" fill="url(#pc${k})" mask="url(#mw${k})" opacity=".55"/>`;
   }
-  const MICRO = "EMON OVERRUNS · "; // 3.23: tiny company name in the blue foot (anti-copy microtext)
-  const micro = (n) => esc(MICRO.repeat(n));
   // 3.99.563: the blue foot's microtext carries the office address (front and back)
   // 3.99.565: the office address in the foot, on ONE line, white and bold, so it reads on the printed card
   const FOOT = `<span class="idc-addr"><span>IGNACIO STREET ZONE 10 PASAY CITY METRO MANILA 1302</span></span>`;
@@ -142,21 +140,6 @@
       <div class="idc-foot">${FOOT}<b>${esc(d.serial || d.card.card_no)}</b></div>
     </div>`;
   }
-  // 3.99.558: the card back's top right (beside the emergency name and contact no): a fine wave ribbon in blue and gold with
-  // a light COPY · COPY in it, like the stickers; it fades in from the left and stays behind the writing
-  // 3.99.602: no longer on the card back (the Director asked; the hidden COPY in the background stays)
-  const copyWave = (k) => {
-    let w = "";
-    for (let i = 0; i < 14; i++) {
-      let d = "";
-      for (let x = 0; x <= 260; x += 4) d += `${x ? "L" : "M"}${x},${(70 + Math.sin(x / 30 + i * .22) * (22 + i * 1.6) + Math.sin(x / 9 + i * .5) * 1.5).toFixed(1)}`;
-      w += `<path d="${d}" stroke="${i % 4 === 3 ? "#b8901e" : "#1d4fb0"}"/>`;
-    }
-    const id = "idcw" + k;
-    return `<svg class="idc-cwave" viewBox="0 0 260 140" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient>
-      <mask id="${id}"><rect width="260" height="140" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id})"><g fill="none" stroke-width=".55" opacity=".42">${w}</g>
-      <g fill="#1d4fb0" opacity=".14" font-family="Arial Black, Arial, sans-serif" font-size="30" font-weight="900"><text x="95" y="60" text-anchor="middle">COPY</text><text x="200" y="106" text-anchor="middle">COPY</text></g></g></svg>`;
-  };
   // 3.99.558: the card back carries the SAME security sticker as the papers again (the old template), at its old small size
   // (3.99.563: back to it, after 3.99.560-562 made it wider): the ghost photo with the EOID beside it; square corners, no COPY
   function oldSticker(d) {
@@ -801,14 +784,7 @@
   }
 
   // 3.99.394: after sign-in, a temporary PIN must be changed: a window opens by itself (SQL 173)
-  let pinAsked = false;
-  async function tempPinCheck() {
-    return; // 3.99.578: no PIN (one login password)
-    if (pinAsked) return; pinAsked = true;
-    const { data: st } = await Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }));
-    if (!st?.must_change) return;
-    openTempPin(st);
-  }
+  async function tempPinCheck() {} // 3.99.578: no PIN (one login password); kept so old callers still work
   function openTempPin(st, after) {
     const m = E.modal("Set Your New PIN", `<p style="margin-top:0">Your ID card <b class="mono">${esc(st.card_no || "")}</b> has a <b>temporary PIN</b> (on your collection paper). Type it, then choose your own 4-number PIN.</p>
       <label for="tpOld">Temporary PIN</label><input id="tpOld" type="password" inputmode="numeric" maxlength="4" autocomplete="one-time-code">
