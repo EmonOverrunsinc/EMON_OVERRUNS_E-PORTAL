@@ -65,6 +65,7 @@
         <fieldset class="opt"><legend>Personal Details</legend><div class="formgrid">
           <div class="fields wide">
             <label for="neFirst">First Name *</label><input type="text" id="neFirst" required value="${val("first_name")}">
+            <label for="neMid">Middle Name</label><input type="text" id="neMid" placeholder="Leave empty if none" value="${val("middle_name")}">
             <label for="neLast">Last Name *</label><input type="text" id="neLast" required value="${val("last_name")}">
             <label for="nePos">Position</label><input type="text" id="nePos" placeholder="e.g. Warehouse Staff" value="${val("position")}">
             <label for="neHired">Date Hired</label><input type="date" id="neHired" value="${ed ? val("date_hired") : isoToday()}">
@@ -137,6 +138,8 @@
         birth_place: v("neBirth") || null, gender: v("neGender") || null, religion: v("neRel") || null, blood_group: v("neBlood") || null,
         experience: $$("#neExp tr").map((tr) => ({ company: $(".x1", tr).value.trim(), position: $(".x2", tr).value.trim(), from: $(".x3", tr).value.trim(), to: $(".x4", tr).value.trim() })).filter((r) => r.company || r.position)
       };
+      const mid = v("neMid").toUpperCase(); // 3.99.641: the middle name (SQL 233)
+      if (mid !== String((ed ? x.middle_name : "") || "").toUpperCase()) rec.middle_name = mid || null;
       if (!ed || dirty.has("addr")) {
         const pre = F.readAddr(nf, "nePre"), per = $("#neSame").checked ? pre : F.readAddr(nf, "nePer");
         Object.assign(rec, { address: pre.line || null, permanent_address: per.line || null, address_parts: pre.line || per.line ? { present: pre.parts, permanent: per.parts } : null });
@@ -169,6 +172,7 @@
       }
       if (ed) {
         const { error } = await sb.rpc("director_edit_employee", { p_id: x.id, p_changes: rec });
+        if (error && /middle_name/.test(error.message || "")) { E.setBusy(e.target, false); return toast("Please run the database update 233 first (Middle Name).", true); }
         if (error) { E.setBusy(e.target, false); return fail(error, /work_location/.test(error.message || "") ? "Run the database update 092_employee_location.sql first (Assigned Location)" : /director_edit_employee/.test(error.message || "") ? "Run the database update 037_edit_employee.sql first" : "Could not save the changes"); }
         if (cardNew) {
           let { data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id, p_months: x.card_valid_months || 6 });
@@ -181,6 +185,7 @@
       const id = E.uuid();
       const photo_path = await uploadPhoto("employee", id, $("#nePhoto").files[0]);
       let { data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" /* 3.25: EMON HASAN approves it next; then the ID card is generated (3.99.390) */ }).select().single();
+      if (error && /middle_name/.test(error.message || "")) { delete rec.middle_name; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); }
       if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
       if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Run the database update 035_employee_approval.sql first" : "Could not save the employee"); }
       let f = await E.uploadRecords("employee", id, "application", E.filesOf("neApp"));
@@ -442,7 +447,7 @@
       const DEV = { approved: "APPROVED", pending: "WAITING", blocked: "BLOCKED" };
       E.openPreview(`Employee Details ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, [`${E.printHead("EMPLOYEE DETAILS", `<img src="${E.pdf417DataUrl(E.eoidNo(em.employee_no) || "EMONEMP|" + em.employee_no)}" alt="" class="ph-bar"><div class="mono">${esc(em.employee_no)}</div>`)}
       ${E.box("Employee", `<div class="pgrid"><div class="pphoto">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div><div class="pgrid2">
-        ${E.cell("First Name", em.first_name)}${E.cell("Last Name", em.last_name)}${E.cell("Position", em.position)}${E.cell("Date Hired", mdy(em.date_hired))}${em.uid ? E.cell("UID", E.uidText(em.uid), "span2") : ""}
+        ${E.cell("First Name", em.first_name)}${em.middle_name ? E.cell("Middle Name", em.middle_name) : ""}${E.cell("Last Name", em.last_name)}${E.cell("Position", em.position)}${E.cell("Date Hired", mdy(em.date_hired))}${em.uid ? E.cell("UID", E.uidText(em.uid), "span2") : ""}
         ${E.cell("Email", em.email)}${E.cell("Phone", em.phone)}${E.cell("Monthly Salary (PHP)", peso(em.monthly_salary))}${E.cell("Status", em.status.toUpperCase())}
         ${E.cell("Present Address", em.address)}${E.cell("Permanent Address", em.permanent_address)}</div></div>`)}
       ${E.box("Approval and Assignment", `<div class="pgrid2">${E.cell("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "—")}${E.cell("Approval Date", em.approved_at ? E.dateTime(em.approved_at) : "")}

@@ -334,12 +334,12 @@
   // and Generate New ID opens.
   // ======================================================================
   const CA_REASONS = [["LOST", "search"], ["DAMAGED", "x"], ["STOLEN", "lock"], ["WRONG DETAILS", "edit"], ["OTHER", "doc"]];
-  const CA_TEXT = [["phone", "Phone"], ["birth_place", "Birth Place"], ["religion", "Religion"], ["father_name", "Father's Name"], ["mother_name", "Mother's Name"],
+  const CA_TEXT = [["middle_name", "Middle Name"], ["phone", "Phone"], ["birth_place", "Birth Place"], ["religion", "Religion"], ["father_name", "Father's Name"], ["mother_name", "Mother's Name"],
     ["spouse_name", "Wife's / Husband's Name"], ["emergency_name", "Emergency Contact"], ["emergency_relation", "Relationship"], ["emergency_phone", "Emergency Contact No"],
     ["emergency_address", "Emergency Address"]];
   const CA_LABEL = { ...Object.fromEntries(CA_TEXT), gender: "Gender", blood_group: "Blood Group", date_of_birth: "Date of Birth", id_type: "ID Type", id_number: "ID No",
     address: "Present Address", permanent_address: "Permanent Address" };
-  const CA_ORDER = ["phone", "address", "permanent_address", "date_of_birth", "birth_place", "gender", "religion", "blood_group", "father_name", "mother_name", "spouse_name",
+  const CA_ORDER = ["middle_name", "phone", "address", "permanent_address", "date_of_birth", "birth_place", "gender", "religion", "blood_group", "father_name", "mother_name", "spouse_name",
     "id_type", "id_number", "emergency_name", "emergency_relation", "emergency_phone", "emergency_address"];
   const kindName = (k) => (k === "renewal" ? "RENEWAL" : "REISSUE");
   const daysText = (n) => (n == null ? "" : n < 0 ? `EXPIRED ${-n} DAY${n === -1 ? "" : "S"} AGO` : n === 0 ? "ENDS TODAY" : `ENDS IN ${n} DAY${n === 1 ? "" : "S"}`);
@@ -432,7 +432,7 @@
         <div class="cap-g"><h5>${ic("home")} Permanent Address</h5><label class="cap-same"><input type="checkbox" id="caSame"${same ? " checked" : ""}> Same as the present address</label>
           <div id="caPerBox"${same ? " hidden" : ""}>${F.addrBoxes("caPer", ap.permanent, D.permanent_address)}</div></div>
         <div class="cap-g"><h5>${ic("user")} Personal</h5><div class="cap-dob"><span class="cap-l">Date of Birth</span>${F.dobRoller("caDob", D.date_of_birth || "")}</div>
-          <div class="ria-two">${tx("birth_place", "Birth Place", D.birth_place)}${sel("gender", "Gender", ["Male", "Female"], D.gender || "")}${tx("religion", "Religion", D.religion)}
+          <div class="ria-two">${"middle_name" in D ? tx("middle_name", "Middle Name", D.middle_name) : ""}${tx("birth_place", "Birth Place", D.birth_place)}${sel("gender", "Gender", ["Male", "Female"], D.gender || "")}${tx("religion", "Religion", D.religion)}
           ${sel("blood_group", "Blood Group", ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"], D.blood_group || "")}</div></div>
         <div class="cap-g"><h5>${ic("users")} Family</h5><div class="ria-two">${tx("father_name", "Father's Name", D.father_name)}${tx("mother_name", "Mother's Name", D.mother_name)}${tx("spouse_name", "Wife's / Husband's Name", D.spouse_name)}</div></div>
         <div class="cap-g"><h5>${ic("idcard")} Government ID</h5>${F.idField("caId", D.id_type, D.id_number)}</div>
