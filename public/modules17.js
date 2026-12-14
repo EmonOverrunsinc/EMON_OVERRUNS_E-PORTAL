@@ -501,7 +501,10 @@
       toast(f ? `${f} file(s) could not be uploaded.` : "Document saved.", !!f); E.route();
     };
     E.bindFiles($("#olBody"));
-    if ($("#olSale")) $("#olSale").onclick = () => saleForm(o, null, sales, prevOf, exps, m === monthNow() ? today() : first);
+    // 3.99.636: the date starts on the first day with no sales after the last one recorded (e.g. yesterday not filled yet), else today
+    const nextDay = () => { const t = today(), last = sales.reduce((x, r) => (r.sale_date > x ? r.sale_date : x), "");
+      if (!last || last >= t) return t; const d = new Date(`${last}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+    if ($("#olSale")) $("#olSale").onclick = () => saleForm(o, null, sales, prevOf, exps, m === monthNow() ? nextDay() : first);
     $$("[data-delday]").forEach((b) => (b.onclick = async (e) => { // 3.99.289: the Director deletes the whole day (SQL 148)
       e.stopPropagation(); const d = b.dataset.delday;
       if (!(await E.confirmBox(`Delete <b>${esc(mdy(d))}</b>?<br><br>Its sales, daily operation cost and cash out are all deleted. This cannot be undone.`, { title: "Delete Day", ok: "Delete", danger: true }))) return;
