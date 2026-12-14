@@ -3116,7 +3116,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     try {
       for (const [name, table] of BACKUP) {
         if (msg) msg.textContent = `Reading ${name}…`;
-        const r = await E.allRows(() => sb.from(table).select("*")).catch((e) => ({ error: e }));
+        // 3.99.630: read page by page in a fixed order (by id), so no row is skipped or read twice
+        let r = await E.allRows(() => sb.from(table).select("*").order("id")).catch((e) => ({ error: e }));
+        if (r.error) r = await E.allRows(() => sb.from(table).select("*")).catch((e) => ({ error: e })); // a table without id
         if (r.error) { skipped.push(name); continue; }
         const rows = r.data || [], keys = [...new Set(rows.flatMap((o) => Object.keys(o)))];
         const cell = (v) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : typeof v === "number" ? v : /^-?\d+(\.\d+)?$/.test(String(v)) && String(v).length < 15 && !/^0\d/.test(String(v)) ? Number(v) : String(v));

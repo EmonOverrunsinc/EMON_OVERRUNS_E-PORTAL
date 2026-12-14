@@ -113,7 +113,7 @@
     };
     const rows = data || [];
     // 3.99.469: one clean card per device: who, the device, status, last seen, IP; Approve / Block on the card
-    const allQ = await sb.from("user_devices_list").select("status").limit(2000).then((r) => r.data || [], () => []);
+    const allQ = await E.allRows(() => sb.from("user_devices_list").select("status").order("last_seen"), 1000, 2000).then((r) => r.data || [], () => []);
     const cnt = (k) => allQ.filter((x) => x.status === k).length;
     const ico = (n) => (/IPHONE|ANDROID|IPAD|TABLET/i.test(n || "") ? "device" : "globe");
     const ago = (t) => { if (!t) return ""; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? "online now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : E.mdy(String(t).slice(0, 10)); };

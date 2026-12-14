@@ -308,7 +308,7 @@
     }, () => {});
     if ($("#emTransfer")) $("#emTransfer").onclick = () => placeDialog(em, () => V.employee(id));
     if ($("#emLinkMe")) $("#emLinkMe").onclick = async () => {
-      if (!(await E.confirmBox?.(`Link YOUR login (${S.profile.full_name}) to the employee profile of ${fullName(em)}? This is locked: it cannot be changed later.`) ?? confirm("Link your login? It cannot be changed later."))) return;
+      if (!(await E.confirmBox?.(`Link YOUR login (${esc(S.profile.full_name)}) to the employee profile of ${esc(fullName(em))}? This is locked: it cannot be changed later.`) ?? confirm("Link your login? It cannot be changed later."))) return;
       const { error } = await sb.rpc("link_my_employee", { p_employee: em.id });
       if (error) return fail(error, /link_my_employee|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 141_employee_place_link.sql first" : "Could not link");
       toast("Your login is linked to this employee profile."); await E.loadProfile?.(); V.employee(id);
@@ -1279,7 +1279,7 @@
     // 3.99.127: the vouchers too: this month's (PAID / NOT PAID YET) and the last voucher of each company
     const ym = E.isoToday().slice(0, 7);
     const [{ data: all, error }, vq, ids] = await Promise.all([sb.from("pay_company_totals").select("*").order("name"),
-      E.allRows(() => sb.from("pay_vouchers").select("company_id, voucher_no, pay_date, created_at").order("pay_date", { ascending: false }).order("created_at", { ascending: false })), officeIds(off)]);
+      E.allRows(() => sb.from("pay_vouchers").select("company_id, voucher_no, pay_date, created_at").order("pay_date", { ascending: false }).order("created_at", { ascending: false }).order("voucher_no")), officeIds(off)]);
     if (!here()) return; // 3.35: another page was opened while the list loaded
     if (ids === null && off === "manila") { $("#blRes").innerHTML = `<div class="empty">Manila Billing needs the database update <b>120</b>. Run it on the updates page, then open this page again.</div>`; return; }
     const data = ids === null ? all : (all || []).filter((r) => ids.has(r.id)); // only this office's companies

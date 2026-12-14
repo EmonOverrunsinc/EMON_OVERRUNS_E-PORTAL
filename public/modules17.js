@@ -127,8 +127,8 @@
     const ids = outlets.map((o) => o.id);
     if (!ids.length) return { sales: [], exps: [], pays: [] };
     const [s, x] = await Promise.all([
-      E.allRows(() => sb.from("outlet_sales").select("outlet_id, sale_date, total, cash").in("outlet_id", ids).gte("sale_date", `${m}-01`).lte("sale_date", monthEnd(m))),
-      E.allRows(() => sb.from("outlet_expenses").select("outlet_id, exp_date, kind, amount").in("outlet_id", ids).gte("exp_date", `${m}-01`).lte("exp_date", monthEnd(m)))]);
+      E.allRows(() => sb.from("outlet_sales").select("outlet_id, sale_date, total, cash").in("outlet_id", ids).gte("sale_date", `${m}-01`).lte("sale_date", monthEnd(m)).order("id")),
+      E.allRows(() => sb.from("outlet_expenses").select("outlet_id, exp_date, kind, amount").in("outlet_id", ids).gte("exp_date", `${m}-01`).lte("exp_date", monthEnd(m)).order("id"))]);
     if (s.error || x.error) throw s.error || x.error;
     return { sales: s.data || [], exps: x.data || [], pays: [] };
   }
@@ -802,7 +802,7 @@
     const k = STAFF[kind];
     $$("[data-stadd]", root).forEach((b) => (b.onclick = () => assignForm(kind, place, st.map((x) => x.employee_id))));
     $$("[data-stdel]", root).forEach((b) => (b.onclick = async () => {
-      if (!(await E.confirmBox(`Remove this employee from ${place.label}? The employee gets a notification.`, { title: "Assigned Employee", ok: "Remove" }))) return;
+      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}? The employee gets a notification.`, { title: "Assigned Employee", ok: "Remove" }))) return;
       const r = await sb.from(k.tbl).delete().eq(k.col, place.id).eq("employee_id", b.dataset.stdel);
       if (r.error) return fail(r.error, "Could not remove");
       toast("Removed successfully. The employee has been notified."); E.route();
@@ -1228,8 +1228,8 @@
     if (!live.length) return { bills, sales: [], outs: [] };
     const from = live.map((x) => x.bill_date).sort()[0];
     const [sa, ou] = await Promise.all([
-      E.allRows(() => sb.from("outlet_sales").select("id, outlet_id, sale_date, total, cash, pcs_sold").in("outlet_id", ids).gte("sale_date", from).order("sale_date")),
-      E.allRows(() => sb.from("outlet_expenses").select("id, outlet_id, exp_date, amount, payee").in("outlet_id", ids).eq("kind", "cashout").gte("exp_date", from).order("exp_date"))]);
+      E.allRows(() => sb.from("outlet_sales").select("id, outlet_id, sale_date, total, cash, pcs_sold").in("outlet_id", ids).gte("sale_date", from).order("sale_date").order("id")),
+      E.allRows(() => sb.from("outlet_expenses").select("id, outlet_id, exp_date, amount, payee").in("outlet_id", ids).eq("kind", "cashout").gte("exp_date", from).order("exp_date").order("id"))]);
     if (sa.error || ou.error) return { error: sa.error || ou.error };
     return { bills, sales: sa.data || [], outs: ou.data || [] };
   }

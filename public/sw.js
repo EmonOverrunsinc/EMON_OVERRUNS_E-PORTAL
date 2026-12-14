@@ -20,6 +20,9 @@ self.addEventListener("fetch", (e) => {
     try {
       const cache = await caches.open(CACHE);
       const hit = await cache.match(req);
+      // 3.99.630: a library file without ?v= is used from the phone at once, and refreshed in the background for the next
+      // opening (so a replaced vendor file reaches every phone)
+      if (hit && !url.searchParams.has("v")) e.waitUntil(fetch(req).then((r) => (r.ok && r.type === "basic" ? cache.put(req, r) : null)).catch(() => {}));
       if (hit) return hit;
       const res = await fetch(req);
       if (res.ok && res.type === "basic") {

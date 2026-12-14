@@ -206,7 +206,7 @@
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#tkList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#tkMap").parentNode.hidden = true; return; }
     const emps = (await safe(sb.from("employees").select("id, first_name, last_name, employee_no, position, photo_path, profile_id, status").order("first_name"))).filter((e) => e.status !== "terminated");
-    const [locs, plc, photos] = await Promise.all([safe(sb.from("employee_locations").select("id, profile_id, at, lat, lng, accuracy_m, status, device, ip_address").order("at", { ascending: false }).limit(3000)),
+    const [locs, plc, photos] = await Promise.all([safe(E.allRows(() => sb.from("employee_locations").select("id, profile_id, at, lat, lng, accuracy_m, status, device, ip_address").order("at", { ascending: false }), 1000, 3000)),
       Promise.all(emps.map((e) => Promise.resolve(sb.rpc("employee_place", { p_employee: e.id })).then((r) => r.data || null, () => null))),
       E.signedMap(emps.map((e) => e.photo_path).filter(Boolean)).catch(() => new Map())]);
     if (!here()) return;
@@ -406,7 +406,7 @@
         <div class="seg" id="pfF" role="group" aria-label="Show">${[["", "All"], ["employee", "Employees"], ["job_application", "Applicants"], ["customer", "Customers"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
         <p class="pf-note">${ic("lock")} Sensitive area. These files are not shown in any other search.</p></section><div id="pfList">${busy()}</div>`);
     const here = E.stillHere();
-    const [files, emps, apps, custs] = await Promise.all([safe(sb.from("attachments").select("id, owner_type, owner_id, kind, storage_path, file_name, mime, size, created_at").in("owner_type", Object.keys(OWN)).order("created_at", { ascending: false }).limit(3000)),
+    const [files, emps, apps, custs] = await Promise.all([safe(E.allRows(() => sb.from("attachments").select("id, owner_type, owner_id, kind, storage_path, file_name, mime, size, created_at").in("owner_type", Object.keys(OWN)).order("created_at", { ascending: false }), 1000, 3000)),
       safe(sb.from("employees").select("id, first_name, last_name, employee_no, photo_path, signature_path")), safe(sb.from("job_applications").select("id, application_no, full_name, photo_path")),
       safe(sb.from("customers").select("id, account_no, first_name, middle_name, last_name, business_name, photo_path"))]);
     if (!here()) return;
