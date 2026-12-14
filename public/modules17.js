@@ -176,7 +176,6 @@
     const T = (f) => rows.reduce((s, r) => s + f(r), 0);
     holder.innerHTML = `<div class="ol-dash">
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
-      ${dayCandles(mm.sales, monthNow(), "Retail Sales Flow", outlets)}
       ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span><em class="ol-dd"><i class="${r.yday ? "" : "no"}">YESTERDAY <b>PHP ${peso(r.yday)}</b></i>${r.today ? `<i>TODAY <b>PHP ${peso(r.today)}</b></i>` : ""}</em><small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small>${opt.stock && isAdmin() ? `<small class="ol-stk" data-sid="${esc(r.o.id)}" hidden></small>` : ""}</a>`).join("")}</div>`;
     rankCards(holder, monthNow());
     if (opt.stock && isAdmin()) stockData(outlets.map((o) => o.id)).then((d) => { // 3.99.620: the stock left and the balance of each shop
@@ -291,7 +290,7 @@
     $("#olBody").innerHTML = `
       <div class="ol-kpis">${kpi("Today's Net Sales", act.reduce((s, r) => s + r.today, 0))}${kpi("Today's Expenses", act.reduce((s, r) => s + r.todayOut, 0))}${kpi("Today's Net", act.reduce((s, r) => s + r.today - r.todayOut, 0))}
         ${kpi(`Net Sales · ${E.monthText(m)}`, act.reduce((s, r) => s + r.net, 0))}${kpi("Cash Out", act.reduce((s, r) => s + r.cash, 0))}${kpi("Net Balance", act.reduce((s, r) => s + r.pool, 0), "bal")}</div>
-      ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${dayCandles(mm.sales.filter((x) => act.some((r) => r.o.id === x.outlet_id)), m, "Retail Sales Flow", act.map((r) => r.o))}${storeBars(act, m)}`}
+      ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${storeBars(act, m)}`}
       ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button></nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map((r) => {
         const rs = rentState(r.o, r.exps, m);
