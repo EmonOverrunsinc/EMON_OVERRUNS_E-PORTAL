@@ -464,7 +464,9 @@
       mine || week || !hasActivity ? "" : act("olMrep", "print", "Sales Report &amp; P/L"), // 3.99.432
       boss || edit ? act("olHours", "clock", "Today's Hours") + act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Records"),
-      boss ? act("olEdit", "edit", "Edit Shop") : ""].join("");
+      boss ? act("olEdit", "edit", "Edit Shop") : "",
+      boss ? act("olStock", "box", "Stock") : "", // 3.99.635: the Stock Book opens from a small button
+      act("olSales", "receipt", "Sales")].join("");
     $("#olBody").innerHTML = `
       <section class="os-hero">
         <div class="os-hero-top"><div class="os-logo-col">${storeLogo(o, "big")}<span class="os-rk" id="osRank" data-oid="${esc(o.id)}" data-m="${esc(m)}" hidden></span></div>
@@ -479,13 +481,17 @@
       <nav class="os-tiles" aria-label="Shop actions">${tiles}</nav>
       <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, week ? "Last 7 days" : "This month")}
         <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Cash out not used yet · used ${inP} PHP ${peso(usedM)} (rent · stock · bank · bills)</span></div></div>
-      ${boss ? `<section class="sb-card" id="sbCard" data-oid="${esc(o.id)}">${busy()}</section>` : ""}
       ${mine || week || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
-      <section class="os-daily"><div class="os-daily-h"><b>Daily Sales · ${esc(period)}</b>${mine || week || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
+      <section class="os-daily" id="osDaily"><div class="os-daily-h"><b>Daily Sales · ${esc(period)}</b>${mine || week || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
       <section class="os-info" id="osInfo" hidden><div class="os-info-head"><b>${ic("folder")} Records · ${esc(o.code)}</b><button type="button" class="btn small" id="osInfoClose">${ic("x")} Close</button></div>
         <div class="tabs os-tabs" id="osTabs">${tabs.map(([t, n], k) => `<button type="button" class="${k ? "" : "on"}" data-t="${k}">${esc(t)}${n ? ` <em>${n}</em>` : ""}</button>`).join("")}</div>
         <div class="tabpanes os-panes" id="osPanes">${tabs.map(([, , html], k) => `<div data-p="${k}" class="os-pane"${k ? " hidden" : ""}>${html}</div>`).join("")}</div></section>`;
-    if ($("#sbCard")) stockCard(o, $("#sbCard")); // 3.99.620: the Stock Book (the Director only)
+    if ($("#olStock")) $("#olStock").onclick = () => { // 3.99.635: the Stock Book in a window (the Director only)
+      const sm = E.modal(`${o.code} · Stock`, `<section class="sb-card sb-in-modal">${busy()}</section>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
+      $("[data-x]", sm.el).onclick = () => sm.close();
+      stockCard(o, $(".sb-card", sm.el));
+    };
+    if ($("#olSales")) $("#olSales").onclick = () => $("#osDaily")?.scrollIntoView({ behavior: "smooth", block: "start" }); // 3.99.635: to the daily sales
     $$("#osTabs button").forEach((t) => (t.onclick = () => { $$("#osTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#osPanes > div").forEach((q) => (q.hidden = q.dataset.p !== t.dataset.t)); }));
     E.keepTab("#osTabs", "outlet:" + id);
     if ($("#olEdit")) $("#olEdit").onclick = () => editOutlet(o);
@@ -588,7 +594,7 @@
         <div><label for="osNet">Total Net Sales *</label><input id="osNet" class="os-amt os-net" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.total) ? esc(row.total) : ""}" placeholder="0.00"></div>
         <div><label for="osPcs">Pcs Sold</label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         <div><label for="os_gcash">GCash</label><input id="os_gcash" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.gcash) ? esc(row.gcash) : ""}" placeholder="0.00"></div>
-        <div><label for="os_cash">${ic("lock")} Cash</label><input id="os_cash" class="locked" type="number" readonly tabindex="-1" value="${row ? esc(num(row.cash)) : ""}" placeholder="0.00"></div>
+        <div${row ? " hidden" : ""}><label for="os_cash">${ic("lock")} Cash</label><input id="os_cash" class="locked" type="number" readonly tabindex="-1" value="${row ? esc(num(row.cash)) : ""}" placeholder="0.00"></div>
 
         ${row ? "" : `<div class="span2 ol-prev">${ic("lock")} Cash Left from Yesterday <b id="osPrev">PHP 0.00</b></div>
         <div class="span2"><label for="osExp">Daily Operation</label><input id="osExp" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
@@ -1252,7 +1258,7 @@
     if (!el) return;
     const d = await stockData([o.id]);
     if (!el.isConnected) return;
-    const head = (sub) => `<div class="sb-h"><span class="sb-ic">${ic("box")}</span><div><b>Stock Book</b><small>${sub}</small></div><span class="sb-lock">${ic("lock")} Director only</span></div>`;
+    const head = (sub) => `<div class="sb-h"><span class="sb-ic">${ic("box")}</span><div><b>Stock</b><small>${sub}</small></div><span class="sb-lock">${ic("lock")} Director only</span></div>`;
     if (d.error) { el.innerHTML = `${head("Stock in the shop and the amount to pay")}<div class="empty small">${need227(d.error) ? "Run the database update <b>227</b> first (updates page)." : esc(d.error.message || "Could not load the Stock Book.")}</div>`; return; }
     const k = stockOf(o.id, d);
     const box = (cls, t, v) => `<div class="sb-k-i ${cls}"><small>${t}</small><b>${v}</b></div>`;

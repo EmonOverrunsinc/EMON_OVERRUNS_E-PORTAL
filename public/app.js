@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.634"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.635"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.634"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.635"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -485,6 +485,7 @@
   const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|^\s*not allowed\.?\s*$/i.test(String(e.message || "")));
   const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "Your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
   function fail(error, what) {
+    if (error?.code === "AUTH_CANCELLED") return; // 3.99.635: the Director closed the Authorization
     console.error(error);
     // a value used twice: which one (from the server's details, e.g. Key (phone)=(0917…) already exists)
     const dupKey = error?.code === "23505" && /Key \((.+?)\)=\(/.exec(String(error.details || ""));
@@ -4257,6 +4258,15 @@
   // session of the same login on the server; the old device finds out within 30 seconds (or as soon as it is opened)
   // and goes back to the Sign In page with the reason. Opening the portal again on the same device keeps its session.
   const sidOf = (s) => { try { return JSON.parse(atob(String(s?.access_token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id || ""; } catch (_) { return ""; } };
+  // 3.99.635: EVERY APPROVAL IS AN AUTHORIZATION: a Director's Approve asks for the login password or the fingerprint
+  // first (no approval by pressing a button only). Cancelled: nothing is sent.
+  const rpcRaw = sb.rpc.bind(sb);
+  const approving = (name, a) => !!a && (name === "approve_employee" || a.p_ok === true || a.p_action === "approve");
+  sb.rpc = (name, args, opts) => {
+    const auth = window.EO?.directorAuth;
+    if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);
+    return (async () => (await auth("Approve")) ? rpcRaw(name, args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } })();
+  };
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
   let kickNote = "", aliveAt = 0;

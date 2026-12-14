@@ -8057,3 +8057,9 @@ html { touch-action: pan-x pan-y; }
 .toast.err .toast-ic { background: none !important; color: #fff; }
 .toast-msg { line-height: 1.4; font-weight: 600; letter-spacing: .005em; }
 .toast-ic.info { color: #64b5ff; }
+.sb-card.sb-in-modal { box-shadow: none; padding: 0; margin: 0; background: transparent; border: 0; }
+.sb-card.sb-in-modal::before { display: none; }
+/* 3.99.635: the Private tab on the employee profile (EMON HASAN only) */
+.emp-priv-h { display: flex; align-items: center; gap: 6px; padding: 8px 12px; margin: 0 0 10px; border-radius: 10px; background: #fff7e0; color: #7a5a00; font-size: 13px; }
+.emp-priv-h .ic { width: 16px; height: 16px; }
+.emp-priv-btns { margin-bottom: 12px; }

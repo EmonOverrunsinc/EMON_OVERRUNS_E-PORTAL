@@ -191,7 +191,7 @@
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg) => {
-    if (!isAdmin()) { location.hash = "dashboard"; return; }
+    if (!E.S.mainDirector) /* 3.99.635: EMON HASAN only */ { location.hash = "dashboard"; return; }
     if (arg === "map") return mapPoints();
     if (arg) return person(arg);
     return people();
@@ -399,7 +399,7 @@
   const OWN = { employee: "EMPLOYEE", job_application: "APPLICANT", customer: "CUSTOMER" };
   const KINDS = { photo: "PHOTO", requirement: "REQUIREMENT / ID", signed_form: "SIGNED COPY", application: "APPLICATION FORM", signature: "SIGNATURE", other: "OTHER", contract: "CONTRACT", proof: "PROOF" };
   V.privatefiles = async () => {
-    if (!isAdmin()) { location.hash = "dashboard"; return; }
+    if (!E.S.mainDirector) /* 3.99.635: EMON HASAN only */ { location.hash = "dashboard"; return; }
     let f = "";
     E.shell("settings", "Private Files", `${nav("privatefiles")}
       <section class="pf-top"><div class="trk-search"><span>${ic("search")}</span><input type="search" id="pfQ" placeholder="Search name, ID, file" aria-label="Search the private files" autocomplete="off"></div>
