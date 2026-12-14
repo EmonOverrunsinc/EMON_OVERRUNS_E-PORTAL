@@ -925,10 +925,9 @@
     }
     const { data: wait } = await sb.from("print_requests").select("id").eq("requested_by", E.meId()).eq("kind", kind).eq("record_id", recordId).eq("status", "pending").limit(1);
     if (wait?.length) return toast(`${label}: your print request waits for EMON HASAN's approval.`);
-    if (!(await E.confirmBox(`Printing or downloading <b>${esc(label)}</b> needs EMON HASAN's approval.<br><br>Send the request now? You are told when it is approved; then you can print it once within 24 hours.`, { title: "Ask to Print", ok: "Send Request" }))) return;
     const r = await sb.rpc("request_print", { p_kind: kind, p_record: recordId, p_label: label });
     if (r.error) return fail(r.error, "Could not send the request");
-    toast("Request sent to EMON HASAN.");
+    toast(`Print request sent to EMON HASAN. When approved, you can print ${label} once within 24 hours.`); // 3.99.635: no extra question
   }
   E.gatePrint = gatePrint;
   // EMON HASAN's Print Requests page
@@ -3139,7 +3138,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // requests and the document log, the logo, the data backup and the file clean-up
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("register", "download", "Download Log")}${tool("tracking", "pin", "GPS")}${tool("privatefiles", "lock", "Private Files")}
+        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("register", "download", "Download Log")}
         <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Password</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
