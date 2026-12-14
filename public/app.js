@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.628"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.629"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.628"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.629"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1253,11 +1253,6 @@
     };
   }
 
-  // 3.99.7: the email domains people mistype most, and what they meant
-  const MAIL_FIX = { "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gmail.co": "gmail.com", "gmail.con": "gmail.com", "gmail.cm": "gmail.com",
-    "gmal.com": "gmail.com", "gnail.com": "gmail.com", "gmaill.com": "gmail.com", "gmail.om": "gmail.com", "yaho.com": "yahoo.com", "yahoo.con": "yahoo.com", "yhoo.com": "yahoo.com",
-    "hotmal.com": "hotmail.com", "hotmail.con": "hotmail.com", "outlok.com": "outlook.com", "outlook.con": "outlook.com", "icloud.con": "icloud.com" };
-  const mailFix = (email) => { const [u, d] = String(email).split("@"); const f = d && MAIL_FIX[d.toLowerCase()]; return f ? `${u}@${f}` : ""; };
   const authSteps = (on, mid = "Code from email") => `<ol class="su-steps">${["Your details", mid, "Done"].map((t, i) => `<li class="${i < on ? "done" : i === on ? "on" : ""}"><span>${i < on ? "✔" : i + 1}</span>${t}</li>`).join("")}</ol>`;
   // a mistake is shown in red under its own box
   function fieldErr(id, msg) {
@@ -1268,168 +1263,6 @@
     i.classList.add("bad");
     if (!m) { m = document.createElement("div"); m.className = "f-err"; m.setAttribute("role", "alert"); after.after(m); }
     m.textContent = msg;
-  }
-
-  function renderSignup() {
-    authFrame("Create Account", `<form class="wbody login-form" id="suForm" novalidate>
-      ${brandBlock()}
-      <div class="seg" role="tablist"><button type="button" role="tab" id="toSignin">Sign In</button><button type="button" class="on" role="tab" aria-selected="true">Create Account</button></div>
-      ${authSteps(0, "Sign in")}
-      <label class="fl" for="suName">Full Name</label><input type="text" id="suName" autocomplete="name" autocapitalize="words" placeholder="e.g. Juan Dela Cruz" required>
-      <label class="fl" for="suEmail">Email</label><input type="email" id="suEmail" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="name@gmail.com" required>
-      <div class="su-fix" id="suFix" hidden></div>
-      ${pwField("suPass", "Password", "new-password")}
-      <div class="uname-msg" id="suPassMsg">At least 6 characters. Press the eye to see it.</div>
-      <label class="fl" for="suUser">Username <span class="fl-note">— made for you, you can change it</span></label>
-      <input type="text" id="suUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="made from your email" required>
-      <div class="uname-msg" id="suUserMsg" aria-live="polite"></div>
-      <label class="lg-agree su-agree"><input type="checkbox" id="suAgree"> <span><b>I agree</b> to the <button type="button" class="linkbtn" id="suTerms">Portal Terms of Use</button> (data privacy, confidentiality, digital signature and records).</span></label>
-      <button class="btn primary big" type="submit">Create Account</button>
-      
-    </form>`);
-    bindEyes();
-    $("#suName").focus();
-    $("#toSignin").onclick = () => renderLogin("signin");
-    $("#suTerms").onclick = () => window.EO.showTerms?.(); // 3.69
-    $("#suPass").removeAttribute("minlength");
-    let unameOk = false, timer = null, seq = 0, ownName = false;
-    const show = (cls, text) => { const m = $("#suUserMsg"); m.className = "uname-msg " + cls; m.textContent = text; };
-    const check = async () => {
-      const u = $("#suUser").value.trim().toLowerCase(), my = ++seq;
-      unameOk = false;
-      if (!u) return show("", "");
-      if (!/^[a-z0-9._]{3,20}$/.test(u)) return show("bad", "Use 3–20 letters, numbers, dot or underscore (no spaces).");
-      const m = $("#suUserMsg"); m.className = "uname-msg"; m.innerHTML = `<span class="spin sm"></span> Checking…`;
-      const { data, error } = await sb.rpc("username_available", { p_username: u });
-      if (my !== seq) return;
-      if (error) { show("", ""); unameOk = true; return; } // the server checks again on sign-up
-      unameOk = !!data;
-      if (data) { fieldErr("suUser", ""); return show("ok", `✔ “${u}” is yours`); }
-      show("bad", `✖ “${u}” is already taken`);
-    };
-    // the username is made from the email (or the name); if it is taken a number is added, until a free one is found
-    const base = () => {
-      const from = $("#suEmail").value.split("@")[0] || $("#suName").value;
-      let b = from.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, ".").replace(/[^a-z0-9._]/g, "").replace(/^[._]+|[._]+$/g, "").replace(/[._]{2,}/g, ".").slice(0, 17);
-      if (b && b.length < 3) b = (b + "123").slice(0, 3);
-      return b;
-    };
-    const autoName = async () => {
-      if (ownName) return;
-      const b = base(); if (!b) return;
-      for (let n = 0; n < 6; n++) {
-        const u = n ? `${b}${n === 1 ? Math.floor(Math.random() * 90 + 10) : Math.floor(Math.random() * 900 + 100)}` : b;
-        if (ownName) return;
-        $("#suUser").value = u;
-        await check();
-        if (unameOk || ownName || $("#suUser").value !== u) return;
-      }
-    };
-    $("#suUser").oninput = () => { ownName = true; fieldErr("suUser", ""); clearTimeout(timer); timer = setTimeout(check, 300); };
-    $("#suName").oninput = () => fieldErr("suName", "");
-    $("#suName").onchange = () => { if (!$("#suEmail").value.includes("@")) autoName(); };
-    const fixMail = () => {
-      const f = mailFix($("#suEmail").value.trim()), box = $("#suFix");
-      box.hidden = !f;
-      if (f) { box.innerHTML = `Did you mean <b>${esc(f)}</b>? <button type="button" class="linkbtn" id="suFixYes">Yes, use it</button>`; $("#suFixYes").onclick = () => { $("#suEmail").value = f; box.hidden = true; autoName(); $("#suPass").focus(); }; }
-    };
-    $("#suEmail").oninput = () => { fieldErr("suEmail", ""); $("#suFix").hidden = true; };
-    $("#suEmail").onchange = () => { fixMail(); autoName(); };
-    $("#suPass").oninput = () => {
-      fieldErr("suPass", "");
-      const n = $("#suPass").value.length, m = $("#suPassMsg");
-      m.className = "uname-msg" + (n >= 6 ? " ok" : "");
-      m.textContent = n >= 6 ? "✔ Good password length" : n ? `${6 - n} more character${6 - n === 1 ? "" : "s"}` : "At least 6 characters. Press the eye to see it.";
-    };
-    $("#suAgree").onchange = () => $("#suAgree").closest("label").classList.remove("bad");
-    $("#suForm").onsubmit = async (e) => {
-      e.preventDefault();
-      $("#suProblem")?.remove();
-      const full_name = $("#suName").value.trim().replace(/\s+/g, " "), email = $("#suEmail").value.trim().toLowerCase(), p1 = $("#suPass").value;
-      let username = $("#suUser").value.trim().toLowerCase();
-      // every mistake shows under its own box; the first one gets the cursor
-      const errs = [];
-      if (!full_name) errs.push(["suName", "Type your full name."]);
-      if (!/^\S+@\S+\.\S+$/.test(email)) errs.push(["suEmail", "Type a valid email, like name@gmail.com"]);
-      if (p1.length < 6) { errs.push(["suPass", "The password needs at least 6 characters."]); $("#suPassMsg").textContent = ""; }
-      if (!username && !errs.length) { await autoName(); username = $("#suUser").value.trim().toLowerCase(); }
-      if (!/^[a-z0-9._]{3,20}$/.test(username) && (username || !errs.length)) errs.push(["suUser", "Use 3–20 letters, numbers, dot or underscore."]);
-      errs.forEach(([id, m]) => fieldErr(id, m));
-      if (errs.length) { $("#" + errs[0][0]).focus(); return toast(errs.length === 1 ? errs[0][1] : "Please fix the boxes marked in red.", true); }
-      if (!$("#suAgree").checked) { $("#suAgree").closest("label").classList.add("bad"); $("#suAgree").focus(); return toast("Tick “I agree” to the Portal Terms of Use.", true); }
-      clearTimeout(timer);
-      setBusy(e.target, true, "Creating account"); // 3.35: at once, so a second press cannot send the form twice
-      // 3.99.6: no step waits for ever (a slow network or a slow email server left the button on "Creating account"):
-      // the username check gets 12 seconds, the sign-up 45 seconds; after 10 seconds the button says it is still working
-      const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
-      await within(12000, check());
-      if (!unameOk) { setBusy(e.target, false); fieldErr("suUser", "This username is taken. Change it a little (add a number)."); $("#suUser").focus(); return toast(`The username “${username}” is taken. Choose another.`, true); }
-      // 3.99.8: the email server can take up to a minute: the button counts the seconds and a line says what is happening,
-      // so nobody thinks the page is stuck
-      const form = e.target, t0 = Date.now(), note = document.createElement("div");
-      note.className = "hint small center su-wait"; note.hidden = true;
-      note.innerHTML = "<b>Creating your account.</b><br>This can take up to 1 minute. Please keep this page open.";
-      $("button[type=submit]", form).after(note);
-      const slow = setInterval(() => {
-        const b = $("button[type=submit]", form), secs = Math.round((Date.now() - t0) / 1000);
-        if (!b?.disabled) return;
-        b.innerHTML = `<span class="spin sm light"></span> Creating account · ${secs}s`;
-        if (secs >= 4) note.hidden = false;
-      }, 1000);
-      S.resetting = true; // 3.99.9: the new account does not open the portal by itself: it goes to Sign In
-      const { data, error } = await within(45000, sb.auth.signUp({ email, password: p1, options: { data: { full_name, username, legal_agreed: window.EO.legalVersion?.() || "", legal_agreed_at: new Date().toISOString() }, emailRedirectTo: authRedirect() } }),
-        { data: {}, error: { status: 504, message: "The server did not answer in 45 seconds" } });
-      clearInterval(slow); note.remove();
-      if (data?.session) await sb.auth.signOut({ scope: "local" }).catch(() => {});
-      S.resetting = false;
-      if (!form.isConnected) return; // another page was opened meanwhile
-      setBusy(form, false);
-      // 3.99.10: a problem stays on the page in a red box (a message at the top goes away after 7 seconds and was missed),
-      // with what the server said, so a photo shows what happened
-      const problem = (say, server) => {
-        $("#suProblem")?.remove();
-        $("button[type=submit]", form).insertAdjacentHTML("afterend", `<div class="hint err small su-problem" id="suProblem" role="alert"><b>${esc(say)}</b>${server ? `<br><span class="muted">Server: ${esc(server)}</span>` : ""}</div>`);
-        toast(say, true);
-      };
-      if (error && timedOut(error)) {
-        // 3.29.1: the email server was slow. The account may still have been made (then its username is taken now):
-        // go on to the code, which can come late; otherwise nothing was made and the person tries again.
-        const { data: free } = await within(12000, sb.rpc("username_available", { p_username: username }), { data: null });
-        if (free === false) {
-          toast(`Your account was created. The email with the code can take a few minutes to reach ${email}.`);
-          return renderCode(email);
-        }
-        return problem(free === true ? "The account was not made: the server took too long (the confirmation email). Wait 2 minutes, then press Create Account again."
-          : "The server did not answer. Check your internet, wait a minute, then press Create Account again.", `${error.message || ""} (HTTP ${error.status})`);
-      }
-      if (error) {
-        const m = String(error.message || error), code = String(error.code || "");
-        // the email already has an account: go to Sign In with the email filled in
-        if (code === "user_already_exists" || /already (been )?registered|already exists/i.test(m)) {
-          renderLogin("signin", email);
-          $("#lgForm .seg").insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgMade"><b>${esc(email)} already has an account.</b> Sign in with its password below, or press <b>Forgot password?</b> to make a new one.</div>`);
-          return toast("This email already has an account. Sign in.", true);
-        }
-        if (code === "weak_password" || /password/i.test(m)) { fieldErr("suPass", "Choose a stronger password (mix letters and numbers)."); $("#suPass").focus(); }
-        if (code === "email_address_invalid" || /email address .*invalid|invalid email/i.test(m)) { fieldErr("suEmail", "The server does not accept this email. Check it."); $("#suEmail").focus(); }
-        return problem(error.status === 429 || /rate limit|security purposes/i.test(m) ? "Too many tries. Wait 10 minutes, then press Create Account again."
-          : /sending|confirmation email|smtp|mail/i.test(m) ? "The account was not made: the confirmation email could not be sent. Please try again later."
-          : /signups? not allowed|signup.*disabled/i.test(m) ? "New accounts are turned off on the server right now."
-          : /database error/i.test(m) ? "The server could not save the new account."
-          : "The account was not made.", `${m}${error.status ? ` (HTTP ${error.status})` : ""}`);
-      }
-      // Supabase answers an already-registered email with a user that has no identities.
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        toast(`${email} already has an account. Sign in with your password, or press “Forgot password?”`, true);
-        return renderLogin("signin", email);
-      }
-      // 3.99.9: no email code (Confirm email is OFF in Supabase): the account is made, the person signs in at once.
-      // With Confirm email ON, the code page comes as before.
-      if (!data.session) return renderCode(email);
-      renderLogin("signin", username);
-      $("#lgForm .seg").insertAdjacentHTML("beforebegin", `<div class="hint ok small" id="lgMade">✔ <b>Account created.</b> Sign in now with your username <b>${esc(username)}</b> and your password.</div>`);
-      toast("Account created. Sign in now.");
-    };
   }
 
   function renderCode(email) {

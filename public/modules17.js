@@ -216,7 +216,7 @@
     if (!cs.some((x) => x.c)) { el.innerHTML = `${top}<div class="cx-empty">No sales in the last ${span} days.</div>`; bind(); return; }
     const n = cs.length, sty = getComputedStyle(el), ph = el.clientWidth < 560;
     const W = Math.max(270, Math.min(1100, Math.round(el.clientWidth - parseFloat(sty.paddingLeft) - parseFloat(sty.paddingRight)) || 640));
-    const L = ph ? 38 : 46, R = 6, T = 10, HM = ph ? 190 : 250, H = T + HM + 22, VB = T + HM;
+    const L = ph ? 38 : 46, R = 6, T = 10, HM = ph ? 190 : 250, H = T + HM + 22;
     const pw = W - L - R, cw = pw / n, X = (i) => L + cw * (i + 0.5), bw = Math.max(1.6, Math.min(22, cw * 0.7)), f1 = (v) => v.toFixed(1);
     const sc = E.niceTicks(0, Math.max(1, ...cs.map((x) => Math.max(x.c, x.ma))) * 1.08, ph ? 4 : 5), Y = (v) => T + HM * (1 - (v - sc.bot) / (sc.top - sc.bot)), k = E.kNum;
     const md = (d) => new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
