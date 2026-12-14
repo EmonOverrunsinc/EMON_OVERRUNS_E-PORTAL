@@ -8046,3 +8046,6 @@ html { touch-action: pan-x pan-y; }
 .leaflet-container { touch-action: none; }
 /* the photo in the top bar fills its circle (the face, not the white around it) */
 .avatar-btn > img { object-fit: cover; object-position: 50% 20%; }
+/* 3.99.625: the chat list time: short, on one line, never past the edge */
+.chat-panel .cp-contact .cp-time { flex: none; max-width: none; align-self: flex-start; margin: 4px 2px 0 6px; font-size: 11.5px; font-weight: 600; text-transform: none; white-space: nowrap; color: #8a97b1; }
+.chat-panel .cp-contact .cp-who { min-width: 0; flex: 1; }
