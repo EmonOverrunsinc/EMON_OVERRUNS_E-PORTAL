@@ -338,15 +338,19 @@
   // date; the next step: gold with NEXT)
   const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING"],
     ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]]; // 3.99.578: no PIN step (one login password)
+  const JICON = { sub: "doc", appr: "verified", ready: "camera", generated: "idcard", waiting_print: "print", arrived: "building", received: "inbox", collected: "handshake", active: "taskalt" };
   const shortDay = (iso) => { const [, m, d] = String(iso || "").slice(0, 10).split("-"); return m ? `${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][+m - 1]} ${+d}` : ""; };
   function journeyHtml({ sub, appr, ready, card, pin }) {
     const at = stepOf(card), k = !card ? -1 : at === "old" ? 4 : STEPS.findIndex(([v]) => v === at), log = Array.isArray(card?.steps) ? card.steps : [];
     const when = { sub: sub?.at, appr: appr?.at, pin: pin?.set ? pin.set_at : null }, done = { sub: !!sub, appr: !!appr, ready: !!card || !!ready, pin: !!pin?.set };
     STEPS.forEach(([v], i) => { done[v] = k >= i; const e = log.filter((x) => x.step === v).pop(); if (e) when[v] = e.at; });
     if (card && !when.generated) when.generated = card.issued_at;
-    const next = JSTEPS.findIndex(([v]) => !done[v]);
-    return `<ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${done[v] ? ic("check") : i + 1}</span><b>${l}</b>
-      <small>${done[v] && when[v] ? esc(shortDay(when[v])) : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : ""}</small></li>`).join("")}</ol>`;
+    const next = JSTEPS.findIndex(([v]) => !done[v]), n = JSTEPS.filter(([v]) => done[v]).length, pc = Math.round(n * 100 / JSTEPS.length);
+    // 3.99.627: a progress bar and a timeline: each step with its own icon, done = green with the date, the next step = gold
+    return `<div class="idj-prog"><div><small>${next >= 0 ? "NEXT STEP" : "ALL DONE"}</small><b>${next >= 0 ? esc(JSTEPS[next][1]) : "CARD ACTIVE"}</b></div><span><b>${pc}%</b><small>${n} of ${JSTEPS.length} done</small></span>
+      <i style="--p:${pc}%"></i></div>
+      <ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${ic(done[v] ? "check" : JICON[v] || "doc")}</span><b>${l}</b>
+      <small>${done[v] && when[v] ? esc(shortDay(when[v])) : done[v] ? "DONE" : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : "WAITING"}</small></li>`).join("")}</ol>`;
   }
   // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
   const pinStateOf = (empId) => Promise.resolve(sb.rpc("employee_pin_state", { p_employee: empId })).then((r) => (r.error ? null : r.data), () => null);
