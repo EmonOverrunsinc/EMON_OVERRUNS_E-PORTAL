@@ -6294,15 +6294,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 #main .cust-hero:has(> .ch-band-tag) { padding-top: 54px !important; }
 #main .cust-hero > .ch-band-tag { top: 14px !important; right: 18px !important; }
 /* 3.99.450: THE ID CARD JOURNEY (step by step), the NEXT STEP box, More for the rare buttons; the PIN box */
-.idj { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.idj li { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 6px; border-radius: 14px; background: #f3f6fb; color: #7a879f; text-align: center; min-width: 0; border: 1px solid #e3e9f4; }
-.idj li b { font-size: 11px; letter-spacing: .05em; line-height: 1.25; }
-.idj li small { font-size: 10.5px; font-weight: 700; color: #5b6b8c; min-height: 13px; }
-.idj .idj-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #dfe6f3; color: #5b6b8c; font-weight: 800; font-size: 13px; }
-.idj .idj-dot svg { width: 15px; height: 15px; }
-.idj li.done { background: #e9f6ef; border-color: #bfe3cd; color: #17794a; } .idj li.done .idj-dot { background: #17794a; color: #fff; } .idj li.done small { color: #17794a; }
-.idj li.next { background: #fff6dc; border-color: #e2b33c; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .25); } .idj li.next .idj-dot { background: #f2b705; color: #3d2a00; } .idj li.next small { color: #a07a00; }
-@media (max-width: 760px) { .idj { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .idj-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: linear-gradient(135deg, #1d4fb0, #2f6fd6); color: #fff; border-bottom: 3px solid #f2b705; }
 .idj-next small { display: block; font-size: 11px; letter-spacing: .1em; color: #ffe08a; font-weight: 800; } .idj-next b { font-size: 15.5px; }
 .idj-next .btnrow { margin: 0; } .idj-next .btn:not(.primary) { background: #fff; color: #1d4fb0; } .idj-next .btn.primary { background: #f2b705; color: #3d2a00; border-color: #f2b705; }
@@ -6361,13 +6352,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .ovp-who { min-height: 12mm; display: grid; place-items: end center; } .page .ovp-who b { font-size: 9pt; color: #1d4fb0; }
 .page .ovp-void { margin-top: 4mm; padding: 2mm; text-align: center; border: .5mm solid #c8102e; color: #c8102e; font-weight: 900; letter-spacing: .2em; }
 .tiles.ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 600px) { .tiles.ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* 3.99.460: ID CARD page: the step bar small and in one line; the System Log beside the card */
-.idj { grid-template-columns: repeat(10, minmax(0, 1fr)) !important; gap: 4px !important; margin-bottom: 10px !important; }
-.idj li { padding: 6px 2px !important; border-radius: 10px !important; gap: 2px !important; }
-.idj li b { font-size: 8.5px !important; letter-spacing: .02em !important; }
-.idj li small { font-size: 8.5px !important; min-height: 0 !important; }
-.idj .idj-dot { width: 20px !important; height: 20px !important; font-size: 10px !important; } .idj .idj-dot svg { width: 11px !important; height: 11px !important; }
-@media (max-width: 760px) { .idj { display: flex !important; overflow-x: auto; scrollbar-width: none; } .idj li { flex: 0 0 74px; } }
 
  
 /* 3.99.460: E-SIGNATURE pad */
@@ -8042,11 +8026,37 @@ html { touch-action: pan-x pan-y; }
 #main .box.trk-head h2 { overflow-wrap: anywhere; }
 @media (max-width: 600px) { #main .box.trk-head > .btn { flex: 1 1 100%; justify-content: center; } }
 /* 3.99.627: the ID card steps on a phone: all seen in 2 rows (no step cut at the right edge, no sideways swipe) */
-@media (max-width: 760px) { .idj { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; overflow: visible; } .idj li { flex: none; } }
 /* a long window title wraps inside its card (never past its edge) */
 .wtitle span, .window .wtitle > span { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 /* 3.99.627: a long window title on phone wraps inside the card; record number and badges stay whole */
 @media (max-width: 700px) {
   #main .window > .wtitle { white-space: normal; overflow-wrap: anywhere; }
   #main .window > .wtitle > .nw, #main .window > .wtitle > .pill { white-space: nowrap; }
+}
+
+/* 3.99.627: ID card steps: a progress bar and a timeline with icons (across on a big screen, down on a phone) */
+.idj-prog { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: #f5f8fd; border: 1px solid #e3e9f4; }
+.idj-prog small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: #5b6b8c; }
+.idj-prog > div b { display: block; margin-top: 2px; font-size: 15px; color: #1d4fb0; letter-spacing: .02em; overflow-wrap: anywhere; }
+.idj-prog > span { text-align: right; } .idj-prog > span b { display: block; font-size: 20px; line-height: 1; color: #17794a; }
+.idj-prog > i { grid-column: 1 / -1; height: 8px; margin-top: 6px; border-radius: 99px; background: linear-gradient(90deg, #17794a, #2fa36b) 0 0 / var(--p) 100% no-repeat, #e1e8f4; }
+.idj { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0; counter-reset: none; }
+.idj li { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 0 3px; text-align: center; min-width: 0; color: #8090ab; }
+.idj li::before { content: ""; position: absolute; top: 17px; left: calc(50% + 20px); right: calc(-50% + 20px); height: 3px; border-radius: 3px; background: #e1e8f4; }
+.idj li:last-child::before { display: none; } .idj li.done::before { background: #2fa36b; }
+.idj .idj-dot { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #8090ab; border: 2px solid #d8e0ee; }
+.idj .idj-dot svg { width: 19px; height: 19px; }
+.idj li b { font-size: 10.5px; letter-spacing: .04em; line-height: 1.25; overflow-wrap: anywhere; }
+.idj li small { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: #9aa6bd; }
+.idj li.done { color: #17794a; } .idj li.done .idj-dot { background: #17794a; border-color: #17794a; color: #fff; } .idj li.done small { color: #17794a; }
+.idj li.next { color: #7a5600; } .idj li.next .idj-dot { background: #f2b705; border-color: #f2b705; color: #3d2a00; box-shadow: 0 0 0 5px rgba(242, 183, 5, .22); }
+.idj li.next small { color: #3d2a00; background: #ffe08a; padding: 1px 7px; border-radius: 99px; }
+@media (max-width: 760px) {
+  .idj { grid-template-columns: 1fr; gap: 0; }
+  .idj li { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 12px; padding: 0 0 14px; text-align: left; }
+  .idj li:last-child { padding-bottom: 0; }
+  .idj li::before { top: 38px; bottom: 0; left: 16.5px; right: auto; width: 3px; height: auto; }
+  .idj li b { font-size: 12.5px; }
+  .idj li small { font-size: 10.5px; padding: 3px 9px; border-radius: 99px; background: #f1f4f9; }
+  .idj li.done small { background: #e3f4ea; } .idj li.next b { font-size: 13.5px; }
 }
