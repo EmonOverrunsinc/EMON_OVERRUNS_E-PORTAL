@@ -350,7 +350,7 @@
     }
     if (!el.isConnected) return;
     const ready = !!(em && em.photo_path && (sig?.signature_status === "approved" || em.signature_path));
-    el.innerHTML = `<section class="idj-box"><div class="idj-h"><h3>${ic("user")} Identification Card</h3>${em ? `<a class="btn small" href="#employee/${esc(em.id)}">Open ID Card</a>` : ""}</div>
+    el.innerHTML = `<section class="idj-box"><div class="idj-h"><h3>${ic("idcard")} ID Card</h3>${em ? `<a class="btn small" href="#employee/${esc(em.id)}">Open ID Card</a>` : ""}</div>
       ${journeyHtml({ sub: { at: a.created_at }, appr: a.status === "approved" ? { at: a.approved_at } : null, ready, card, pin })}</section>`;
   }
   // the paper the employee signs when the card is handed over: all the card data, a coded QR, front and back
@@ -546,15 +546,6 @@
       if (error) return fail(error, /restore_previous_card|function|PGRST202/.test(error.message || "") ? "Run the database update 195 first" : "Could not undo");
       toast(`Card ${r.card_no} is ACTIVE again.`); again();
     };
-    // 3.99.450: a new ONE-TIME PIN for the employee (first PIN or a forgotten PIN): shown once, given by hand
-    if ($("#idfOtp", el)) $("#idfOtp", el).onclick = async () => {
-      if (!(await E.confirmBox(`Make a new one-time PIN for <b>${esc(fullName(em))}</b>?<br><br>Their PIN stops working until they type the one-time PIN and choose a new PIN.`, { title: "One-Time PIN", ok: "Make PIN" }))) return;
-      const { data, error } = await sb.rpc("card_temp_pin", { p_card: card.id });
-      if (error) return fail(error, "Could not make the one-time PIN");
-      const m = E.modal("One-Time PIN", `<div class="otp-show"><small>ONE-TIME PIN FOR ${esc(fullName(em).toUpperCase())}</small><b class="mono">${esc(String(data || ""))}</b>
-        <p>Give it by hand. After sign-in ${esc(em.first_name || "the employee")} types it once and chooses a new 4-number PIN. It is shown only now.</p></div>`, `<button type="button" class="btn primary" data-x>Done</button>`);
-      $("[data-x]", m.el).onclick = () => { m.close(); again(); };
-    };
     const step = async (rpc, args, okText, ask) => {
       if (ask && !(await E.confirmBox(ask, { title: "ID Card" }))) return;
       const { error } = await sb.rpc(rpc, args);
@@ -688,7 +679,7 @@
   async function cardInfoBox(el, employee, sec) {
     if (!el) return;
     const pinEl = sec || el; // 3.99.523: My Profile puts them in Account & Security
-    setTimeout(() => pinBox(pinEl).then(() => esignBox(pinEl)), 0); // 3.99.391 / 3.99.450: the PIN; 3.99.466: the Digital Signature
+    setTimeout(() => esignBox(pinEl), 0); // 3.99.466: the Digital Signature (3.99.632: no PIN box: one login password since 3.99.578)
     el.innerHTML = `<fieldset class="opt"><legend>My ID Card</legend><div class="own-id-page" aria-live="polite">Loading card…</div></fieldset>`;
     const box = el.querySelector(".own-id-page");
     // 3.99.471: my application: the status at every stage; 3.99.529: 1 MONTH BEFORE THE VALID UNTIL DATE the RENEWAL opens here
@@ -743,72 +734,9 @@
       ${data?.serial ? `<small class="mono">${esc(data.serial)} · valid until ${esc(mdy(data.valid_until))} · ${Number(data.signed || 0)} records signed</small>` : `<small>Issued when your ID card is activated.</small>`}
       <span class="pill ${data?.active ? "approved" : "pending"}">${data?.active ? "ACTIVE" : "NOT ACTIVE · VIEW ONLY"}</span></div></section>`);
   }
-  async function pinBox(el) {
-    if (!el?.isConnected || el.querySelector(".pin-box")) return;
-    if (isAdmin()) { // 3.99.507: ONE PIN: the Settings PIN also authorizes (SQL 208)
-      el.insertAdjacentHTML("beforeend", `<section class="pin-box"><span class="pin-ic">${ic("lock")}</span><div class="pin-m"><b>Your PIN</b>
-        <small>One 6-digit PIN for Settings, private details and Authorization.</small></div><div class="pin-act"><a class="btn" href="#settings">${ic("key")} Change PIN</a></div></section>`);
-      return;
-    }
-    const [{ data: set }, { data: st }] = await Promise.all([sb.rpc("my_pin_set").then((r) => r, () => ({ data: null })), Promise.resolve(sb.rpc("my_pin_state")).then((r) => r, () => ({ data: null }))]);
-    if (!el.isConnected || set === null) return;
-    // 3.99.450: a ONE-TIME PIN first (from the Director, on the release paper), then your own PIN; a change needs the old PIN (SQL 185)
-    const oneTime = !!st?.must_change, has = set && !oneTime;
-    const word = oneTime ? ["pending", "ONE-TIME PIN GIVEN"] : has ? ["approved", "PIN SET"] : ["pending", "NO PIN YET"];
-    const btn = oneTime ? `<button type="button" class="btn primary" data-pin="otp">${ic("key")} Enter One-Time PIN</button>`
-      : has ? `<button type="button" class="btn" data-pin="change">${ic("key")} Change PIN</button>`
-      : isAdmin() ? `<button type="button" class="btn primary" data-pin="set">${ic("key")} Set PIN</button>` : `<span class="muted">Ask the Director for a one-time PIN.</span>`;
-    el.insertAdjacentHTML("beforeend", `<section class="pin-box"><span class="pin-ic">${ic("lock")}</span><div class="pin-m"><b>Authorization PIN</b>
-      <small>Printing or downloading any ID card needs your ID card (scanned) and this PIN.</small><span class="pill ${word[0]}">${word[1]}</span></div><div class="pin-act">${btn}</div></section>`);
-    const redo = () => { el.querySelector(".pin-box")?.remove(); pinBox(el); };
-    const b = el.querySelector("[data-pin]"); if (!b) return;
-    b.onclick = () => {
-      if (b.dataset.pin === "otp") return openTempPin(st, redo);
-      const change = b.dataset.pin === "change";
-      const m = E.modal(change ? "Change PIN" : "Set PIN", `${change ? `<label for="pn0">Old PIN</label><input id="pn0" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password">` : ""}
-        <label for="pn1">New PIN (4 numbers)</label><input id="pn1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
-        <label for="pn2">New PIN again</label><input id="pn2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"><div id="pnMsg" class="muted" role="status"></div>`,
-        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="pnOk">${ic("check")} Save PIN</button>`);
-      $("[data-x]", m.el).onclick = () => m.close();
-      $("#pnOk", m.el).onclick = async () => {
-        const o = change ? $("#pn0", m.el).value.trim() : "", a = $("#pn1", m.el).value.trim(), c = $("#pn2", m.el).value.trim(), say = (t) => ($("#pnMsg", m.el).textContent = t);
-        if (change && !/^[0-9]{4}$/.test(o)) return say("Type your old 4-number PIN.");
-        if (!/^[0-9]{4}$/.test(a)) return say("The new PIN is 4 numbers.");
-        if (a !== c) return say("The two new PINs are not the same.");
-        const r = change ? await sb.rpc("change_card_pin", { p_old: o, p_new: a }) : await sb.rpc("set_card_pin", { p_pin: a });
-        if (r.error) return say(/function|schema cache|PGRST202/.test(r.error.message || "") ? "Run the database update 185 first." : r.error.message || "Could not save the PIN.");
-        if (change && !r.data?.ok) return say(r.data?.why || "Could not save the PIN.");
-        m.close(); toast(change ? "PIN changed." : "PIN saved."); redo();
-      };
-    };
-  }
 
   // 3.99.394: after sign-in, a temporary PIN must be changed: a window opens by itself (SQL 173)
   async function tempPinCheck() {} // 3.99.578: no PIN (one login password); kept so old callers still work
-  function openTempPin(st, after) {
-    const m = E.modal("Set Your New PIN", `<p style="margin-top:0">Your ID card <b class="mono">${esc(st.card_no || "")}</b> has a <b>temporary PIN</b> (on your collection paper). Type it, then choose your own 4-number PIN.</p>
-      <label for="tpOld">Temporary PIN</label><input id="tpOld" type="password" inputmode="numeric" maxlength="4" autocomplete="one-time-code">
-      <label for="tpNew">New PIN</label><input id="tpNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
-      <label for="tpNew2">New PIN again</label><input id="tpNew2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
-      <div id="tpMsg" class="muted" role="status"></div>`,
-      `<button type="button" class="btn" data-x>Later</button><button type="button" class="btn primary" id="tpOk">${ic("check")} Save New PIN</button>`);
-    $("[data-x]", m.el).onclick = () => m.close();
-    $("#tpOk", m.el).onclick = async () => {
-      const o = $("#tpOld", m.el).value.trim(), a = $("#tpNew", m.el).value.trim(), b = $("#tpNew2", m.el).value.trim(), say = (t) => ($("#tpMsg", m.el).textContent = t);
-      if (!/^[0-9]{4}$/.test(o)) return say("Type the 4-number temporary PIN.");
-      if (!/^[0-9]{4}$/.test(a)) return say("The new PIN is 4 numbers.");
-      if (a !== b) return say("The two new PINs are not the same.");
-      const { data, error } = await sb.rpc("change_temp_pin", { p_temp: o, p_new: a });
-      if (error) return say(error.message || "Could not save the PIN.");
-      if (!data?.ok) return say(data?.why || "Could not save the PIN.");
-      m.close();
-      const done = E.modal("PIN Setup Successful", `<div class="pin-ok">${ic("check")}<b>PIN setup has been successful.</b>
-        <table class="pin-ok-t"><tr><th>EOID</th><td class="mono">${esc(data.card_no || "—")}</td></tr><tr><th>TRX ID</th><td class="mono">${esc(String(data.trx || "").toUpperCase())}</td></tr></table>
-        <small>For more information, please email <a href="mailto:emonoverruns@gmail.com">emonoverruns@gmail.com</a></small></div>`, `<button type="button" class="btn primary" data-x>OK</button>`);
-      $("[data-x]", done.el).onclick = () => done.close();
-      after?.();
-    };
-  }
 
   // 3.99.605: a card-size file (2 pages of 54 x 86 mm): the pages side by side, a little white between them
   async function sideCanvases(doc, perSide) { // each page (front, back) as a picture, or null for an old A4 sheet

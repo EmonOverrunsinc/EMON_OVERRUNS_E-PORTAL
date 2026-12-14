@@ -966,7 +966,7 @@
   // ======================================================================
   V.customers = async () => {
     E.shell("customers", "Customers", `
-      <div class="options"><fieldset class="opt" style="flex:1 1 320px"><legend>Search Customer</legend>
+      <div class="options"><fieldset class="opt" style="flex:1 1 320px"><legend>Search</legend>
         <form id="cuForm" class="fields wide">
           <label for="cuQ">Name / Account</label><input type="search" id="cuQ" placeholder="Name, account no, business or phone">
         </form></fieldset></div>
@@ -1016,7 +1016,7 @@
     if (!E.canWrite("customers")) { toast("Only EMON HASAN and employees with Customer access can open customer accounts.", true); location.hash = "customers"; return; }
     E.shell("newcustomer", "New Customer", `
       <form class="window" id="ncForm" novalidate>
-        <div class="wtitle">Customer Account Application</div>
+        <div class="wtitle">Account Application</div>
         <div class="wbody">
           <div class="summary-box"><div class="fields wide">
             <span>Application No</span><b id="ncAppNo">Assigned on submit</b>
@@ -1403,7 +1403,7 @@
       const el = $("#pfFree"); if (!el || error || !data?.length) return;
       el.hidden = false;
       const sum = data.reduce((t, r) => t + num(r.available), 0);
-      el.innerHTML = `<h4>${ic("wallet")} Payments not linked to an invoice</h4><div class="pay-free"><b>PHP ${peso(sum)}</b> · ${data.length} payment${data.length === 1 ? "" : "s"} (${data.slice(0, 6).map((r) => esc(r.receipt_no || "")).join(", ")}${data.length > 6 ? " …" : ""})${num(b.balance_due) < 0 ? ` · Overpaid credit <b>PHP ${peso(-num(b.balance_due))}</b>` : ""}</div>`;
+      el.innerHTML = `<h4>${ic("wallet")} Unlinked Payments</h4><div class="pay-free"><b>PHP ${peso(sum)}</b> · ${data.length} payment${data.length === 1 ? "" : "s"} (${data.slice(0, 6).map((r) => esc(r.receipt_no || "")).join(", ")}${data.length > 6 ? " …" : ""})${num(b.balance_due) < 0 ? ` · Overpaid credit <b>PHP ${peso(-num(b.balance_due))}</b>` : ""}</div>`;
     }, () => {});
     E.bindGrid($('[data-p="4"]'), cms, (r) => (location.hash = "creditmemo/" + r.id));
     E.bindGrid($('[data-p="7"]'), overdue, (r) => (location.hash = "invoice/" + r.id));
@@ -1903,7 +1903,7 @@
     if (!E.canWrite("invoices")) { toast("Only EMON HASAN and employees with Invoice access can record invoices.", true); location.hash = "invoices"; return; }
     E.shell("newinvoice", "New Invoice", `
       <form class="window" id="niForm" novalidate>
-        <div class="wtitle">Record Invoice</div>
+        <div class="wtitle">Invoice Details</div>
         <div class="wbody">
           <fieldset class="opt"><legend>Customer</legend><div id="niCust"></div><div id="niCredit"></div></fieldset>
           <fieldset class="opt"><legend>Invoice</legend><div class="formgrid">
@@ -2226,7 +2226,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (!(E.canWrite("payments") || E.canWrite("invoices"))) { toast("Only EMON HASAN and employees with Payment access can record payments.", true); location.hash = "payments"; return; }
     E.shell("newpayment", "New Payment", `
       <form class="window" id="npForm" novalidate>
-        <div class="wtitle">Record Payment</div>
+        <div class="wtitle">Payment Details</div>
         <div class="wbody">
           <fieldset class="opt"><legend>Customer</legend><div id="npCust"></div><div class="np-due" id="npDue" hidden></div></fieldset>
           <fieldset class="opt"><legend>Payment</legend><div class="formgrid">
@@ -2388,15 +2388,15 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (!E.canWrite("creditmemos")) { toast("Only EMON HASAN and employees with Credit Memo access can create credit memos.", true); location.hash = "creditmemos"; return; }
     E.shell("newcreditmemo", "New Credit Memo", `
       <form class="window" id="cmForm" novalidate>
-        <div class="wtitle">Customer Complaint / Credit Memo</div>
+        <div class="wtitle">Customer Complaint</div>
         <div class="wbody">
-          <fieldset class="opt"><legend>Customer / Buyer Information</legend><div id="cmCust"></div>
+          <fieldset class="opt"><legend>Customer</legend><div id="cmCust"></div>
             <div class="fields wide" style="margin-top:6px">
               <label for="cmPay">Payment Reference</label><input type="text" id="cmPay" list="cmPays" placeholder="e.g. A-2026-0701-001 12,000 RECEIVED"><datalist id="cmPays"></datalist>
               <label for="cmPo">Purchase Order</label><input type="text" id="cmPo">
               <label for="cmDate">Report Date</label><input type="date" id="cmDate" value="${isoToday()}">
             </div></fieldset>
-          <fieldset class="opt"><legend>Garment &amp; Order Details</legend><div class="formgrid">
+          <fieldset class="opt"><legend>Order Details</legend><div class="formgrid">
             <div class="fields wide">
               <label for="cmArt">Garment Description / Article</label><input type="text" id="cmArt" placeholder="e.g. LADIES SHORT PANT">
               <label for="cmBrand">Brand</label><input type="text" id="cmBrand">
@@ -2407,9 +2407,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
               <label for="cmQty">Qty</label><input type="number" id="cmQty" min="0" step="1" value="0">
               <label for="cmPDate">Purchase Date</label><input type="date" id="cmPDate">
             </div></div></fieldset>
-          <fieldset class="opt"><legend>Serial No of Issue Boxes (up to ${SN_MAX})</legend>
+          <fieldset class="opt"><legend>Box Serial Nos (max ${SN_MAX})</legend>
             <div class="sn-grid">${Array.from({ length: SN_MAX }, (_, i) => `<label><small>Box ${i + 1}</small><input type="text" class="cm-sn" maxlength="40" aria-label="Serial No of box ${i + 1}"></label>`).join("")}</div></fieldset>
-          <fieldset class="opt"><legend>Defect Parameters &amp; Customer Request</legend><div class="formgrid">
+          <fieldset class="opt"><legend>Defects &amp; Request</legend><div class="formgrid">
             <div><b>Defect Category</b>${Object.entries(DEFECT).map(([k, v], i) => `<label class="rline"><input type="radio" name="cmDef" value="${k}" ${i ? "" : "checked"}> ${v}</label>`).join("")}
               <div class="fields wide"><label for="cmDefD">Details</label><input type="text" id="cmDefD" placeholder="e.g. DOMINANT 60% GREEN"></div></div>
             <div><b>Requested Action</b>${Object.entries(ACTION).map(([k, v]) => `<label class="rline"><input type="radio" name="cmAct" value="${k}" ${k === "discount" ? "checked" : ""}> ${v}</label>`).join("")}
@@ -2418,7 +2418,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
               <small id="cmCalc"></small>
               <div id="cmSettle"><b>Settle By</b> <small>(how the money goes back to the customer)</small>${Object.entries(SETTLE).map(([k, v]) => `<label class="rline"><input type="radio" name="cmSet" value="${k}" ${k === "account_credit" ? "checked" : ""}> ${v}</label>`).join("")}
                 <small id="cmSetNote"></small></div></div></div></fieldset>
-          <fieldset class="opt"><legend>Warehouse Verification</legend><div class="fields wide">
+          <fieldset class="opt"><legend>Warehouse Check</legend><div class="fields wide">
             <label for="cmAssign">Assigned By</label><input type="text" id="cmAssign" value="${esc(myName())}">
             <label for="cmNotes">Inspection Notes</label><textarea id="cmNotes" rows="3" placeholder="e.g. PROOF OF VIDEO 60% GREEN SUBMITTED"></textarea>
             <label for="cmFactory">Factory Status</label><textarea id="cmFactory" rows="2" placeholder="e.g. PENDING REVIEW FACTORY — MODINA APPARELS PVT, DHAKA"></textarea>
@@ -3078,7 +3078,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   async function passkeyBox() {
     if (!E.pkOk?.() || !sb.auth.passkey || !$("#main")) return;
     const host = $("#mpPk"); // 3.99.523: beside My Devices
-    if (host) { host.hidden = false; host.innerHTML = `<fieldset class="opt pk-card" id="pkBox"><legend>Fingerprint Sign-in (Passkey)</legend><div id="pkBody">${busy()}</div></fieldset>`; }
+    if (host) { host.hidden = false; host.innerHTML = `<fieldset class="opt pk-card" id="pkBox"><legend>Fingerprint Sign-in</legend><div id="pkBody">${busy()}</div></fieldset>`; }
     else $("#main").insertAdjacentHTML("beforeend", `<div class="window" id="pkBox"><div class="wtitle">${ic("key")} Passkeys</div><div class="wbody" id="pkBody">${busy()}</div></div>`);
     const draw = async () => {
       const { data, error } = await sb.auth.passkey.list().then((r) => r, (e) => ({ error: e }));
@@ -3096,7 +3096,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         E.pkMem.set("eoPasskey", "1"); toast("Passkey saved successfully."); draw();
       };
       $$("[data-pkdel]").forEach((b) => (b.onclick = async () => {
-        if (!confirm("Remove this passkey? You can still sign in with your password.")) return;
+        if (!(await E.confirmBox("Remove this passkey? You can still sign in with your password.", { title: "Remove Passkey", ok: "Remove", danger: true }))) return;
         const r = await sb.auth.passkey.delete({ passkeyId: b.dataset.pkdel });
         if (r.error) return toast(E.pkWhy(r.error) || "Could not remove it.", true);
         toast("Passkey removed successfully."); draw();

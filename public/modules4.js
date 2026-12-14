@@ -126,7 +126,7 @@
             <label for="sbDate">Bill Date</label><input type="date" id="sbDate" value="${isoToday()}">
             <label for="sbRef">Bill No</label><input type="text" id="sbRef" placeholder="Number on the company's bill (optional)">
           </div></div></fieldset>
-        <fieldset class="opt"><legend>Box Serial Numbers</legend><div class="formgrid">
+        <fieldset class="opt"><legend>Box Serials</legend><div class="formgrid">
           <div class="fields wide">
             <label for="sbCode">Code</label><input type="text" id="sbCode" maxlength="10" placeholder="e.g. A">
             <label for="sbFrom">From Serial</label><input type="text" id="sbFrom" maxlength="40" placeholder="e.g. A2026001">

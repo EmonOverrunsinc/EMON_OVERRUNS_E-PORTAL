@@ -217,9 +217,9 @@
             <label class="btn" for="cfPhoto">${ic("image")} Box Label Photo</label><input type="file" id="cfPhoto" accept="image/*" multiple hidden>
             <span class="cf-type"><input type="text" id="cfSer" maxlength="60" placeholder="or type a serial no, e.g. U20261238" aria-label="Box serial no"><button type="button" class="btn" id="cfAdd">${ic("plus")} Add</button></span></div>
           <div id="cfList"></div></fieldset>
-        <fieldset class="opt of-step"><legend><i>3</i> Order lines and price</legend>
+        <fieldset class="opt of-step"><legend><i>3</i> Items &amp; Price</legend>
           <p class="of-say">Check the boxes, pcs and product. Type the <b>price</b> of each line.</p><div id="coLines"></div></fieldset>
-        <fieldset class="opt of-step"><legend><i>4</i> Terms of payment</legend>
+        <fieldset class="opt of-step"><legend><i>4</i> Payment Terms</legend>
           <div class="fields wide">
             <label for="coTerms">Terms of Payment</label><select id="coTerms"><option value="">— Choose the terms —</option>${E.TERMS.map((x) => `<option ${x === terms0 ? "selected" : ""}>${x}</option>`).join("")}<option value="OTHER" ${known ? "" : "selected"}>OTHER (type the terms)</option></select>
             <label for="coTermsX" class="cotx" ${known ? "hidden" : ""}>Other Terms</label><input type="text" id="coTermsX" class="cotx" maxlength="60" value="${known ? "" : esc(terms0)}" ${known ? "hidden" : ""}>
@@ -286,7 +286,7 @@
       return `✔ Box ${ser}: ${[b.product, b.brand && b.brand !== "-" ? b.brand : "", b.qty ? `${qtyText(b.qty)} pcs` : "", b.batch].filter(Boolean).join(" · ")} · ${boxesText(picked.length)}`;
     };
     $("#cfScan").onclick = () => E.scanDialog((text) => scanBox(readLabel(text).serial_no), {
-      title: "Scan Boxes — Purchase Order", hint: "Point the camera at the QR or PDF417 code of each box label. Each box fills the order lines; press Close when done.", keep: true });
+      title: "Scan Boxes", hint: "Point the camera at the QR or PDF417 code of each box label. Each box fills the order lines; press Close when done.", keep: true });
     const typed = async () => { const r = await scanBox($("#cfSer").value); toast(r.slice(2), r.startsWith("✖")); if (r.startsWith("✔")) $("#cfSer").value = ""; $("#cfSer").focus(); };
     $("#cfAdd").onclick = typed;
     $("#cfSer").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); typed(); } };
@@ -548,7 +548,7 @@
   const noPlate = (e) => e?.code === "PGRST202" || /set_order_plate|delivery_plate|set_order_car|delivery_car|schema cache/.test(e?.message || "");
   const CAR_TYPES = ["MOTORCYCLE", "TRICYCLE", "CAR", "SUV", "VAN", "L300", "PICK-UP TRUCK", "CLOSED VAN", "TRUCK", "PICK UP BY CUSTOMER"];
   const CAR_LIST = `<datalist id="carTypes">${CAR_TYPES.map((t) => `<option value="${t}"></option>`).join("")}</datalist>`;
-  const plateField = (p, plate, type) => `<h4 class="co-h4">Car of the Delivery <small>(optional)</small></h4>
+  const plateField = (p, plate, type) => `<h4 class="co-h4">Delivery Car <small>(optional)</small></h4>
     <div class="plate-row"><label class="plate-in"><small>CAR PLATE NO</small><input type="text" id="${p}Plate" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. NBC 1234" value="${esc(plate || "")}"></label>
       <label class="plate-in"><small>TYPE OF CAR</small><input type="text" id="${p}Type" maxlength="40" autocapitalize="characters" autocomplete="off" list="carTypes" placeholder="e.g. VAN, TRUCK" value="${esc(type || "")}"></label>${CAR_LIST}
       <button type="button" class="btn primary" id="${p}PlateSave">${ic("check")} ${plate || type ? "Change" : "Save"}</button>${plate || type ? `<span class="plate-ok">${ic("check")} SAVED</span>` : ""}</div>`;
