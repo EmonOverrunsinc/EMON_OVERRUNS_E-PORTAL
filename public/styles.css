@@ -8031,3 +8031,22 @@ html { touch-action: pan-x pan-y; }
 #main .ol-cards .ol-card-n > div:nth-child(5):not(.bal) + .bal { margin-top: 8px; }
 .ol-kpi small { white-space: normal; text-overflow: clip; overflow: visible; }
 .lg-seg .lg-more-btn { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+/* 3.99.627: the employee location page: room inside every card (the words touched the card's edges) */
+#main .box.trk-wp, #main .box.trk-last, #main .box.trk-hrs { padding: 14px 16px 16px; }
+#main .box.trk-wp > h3, #main .box.trk-last > h3, #main .box.trk-hrs > h3 { padding: 0; margin: 0 0 10px; }
+#main .box.trk-box > .trk-lastloc { padding: 14px 16px 10px; }
+#main .box.trk-box > .trk-maptools { padding: 10px 16px 14px; }
+#main .box.trk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 14px 16px; }
+#main .box.trk-head > div { flex: 1 1 180px; min-width: 0; }
+#main .box.trk-head h2 { overflow-wrap: anywhere; }
+@media (max-width: 600px) { #main .box.trk-head > .btn { flex: 1 1 100%; justify-content: center; } }
+/* 3.99.627: the ID card steps on a phone: all seen in 2 rows (no step cut at the right edge, no sideways swipe) */
+@media (max-width: 760px) { .idj { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; overflow: visible; } .idj li { flex: none; } }
+/* a long window title wraps inside its card (never past its edge) */
+.wtitle span, .window .wtitle > span { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+/* 3.99.627: a long window title on phone wraps inside the card; record number and badges stay whole */
+@media (max-width: 700px) {
+  #main .window > .wtitle { white-space: normal; overflow-wrap: anywhere; }
+  #main .window > .wtitle > .nw, #main .window > .wtitle > .pill { white-space: nowrap; }
+}

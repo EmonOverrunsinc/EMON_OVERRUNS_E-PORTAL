@@ -296,7 +296,7 @@
           <p class="muted trk-how">Only working hours count (30 minutes before opening to 30 minutes after closing). If the phone is found near the work place, it is AT WORK.</p></section>
       </div>
       <section class="box trk-box"><div class="trk-lastloc" id="tpLast"><small>LAST LOCATION</small><b>No location from the phone yet.</b></div><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
-      <section class="box"><h3>${ic("clock")} Working Hours Check</h3>${dayRows.length ? `<ol class="trk-log">${dayRows.join("")}</ol>` : `<div class="muted">No location in working hours yet.</div>`}</section>`;
+      <section class="box trk-hrs"><h3>${ic("clock")} Working Hours Check</h3>${dayRows.length ? `<ol class="trk-log">${dayRows.join("")}</ol>` : `<div class="muted">No location in working hours yet.</div>`}</section>`;
     if (pin) geocode(pin.lat, pin.lng).then((g) => { const b = $("#tpWpParts"); if (!b) return; b.innerHTML = addrBoxes(g.parts); if (!pin.address && g.line) $("#tpWpAddr").textContent = g.line; });
     // the map: the work place only
     const mm = await makeMap($("#tpMap"), { lock: false, center: pin ? [pin.lat, pin.lng] : undefined, zoom: 17 }).catch(() => null);
