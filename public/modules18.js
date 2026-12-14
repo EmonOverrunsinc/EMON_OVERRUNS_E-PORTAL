@@ -265,9 +265,12 @@
     if (r.req && E.printReissueApp) return E.printReissueApp(r.req, auto);
     const a = r.ref ? await Promise.resolve(sb.from("job_applications").select("*").eq("application_no", r.ref).maybeSingle()).then((x) => x.data, () => null) : null;
     if (a && E.printJobApp) return E.printJobApp(a, auto);
+    // 3.99.634: no job application in the portal: the form is made from the employee's saved data and the card issued
+    if (r.kind === "NEW" && r.cardId && E.printReissueApp) return E.printReissueApp({ id: r.cardId, kind: "new", ref_no: r.ref || r.card, employee_id: r.emp, card_id: r.cardId, status: "done",
+      filed_at: r.date, filed_by_name: "", decided_at: r.date, decided_by_name: r.by || "" }, auto);
     if (auto) toast("This application has no form in the portal.", true); else location.hash = "employee/" + r.emp;
   }
-  const dlCol = { label: "Form", html: (r) => (r.req || r.ref ? `<button type="button" class="btn small" data-dl>${ic("download")} Download</button>` : "") };
+  const dlCol = { label: "Form", html: (r) => (r.req || r.ref || r.cardId ? `<button type="button" class="btn small" data-dl>${ic("download")} Download</button>` : "") };
   const bindDl = (box, rows) => $$("[data-dl]", box).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); eoidAppOpen(rows[Number(b.closest("tr").dataset.i)], "pdf"); }));
   const eoidAppRows = (reqs, cards) => {
     const cardOf = new Map(cards.map((c) => [c.id, c])), fromReq = new Set(reqs.map((r) => r.new_card_id).filter(Boolean));
@@ -276,7 +279,7 @@
     return [...reqs.map((r) => { const c = cardOf.get(r.new_card_id);
         return { kind: r.kind === "renewal" ? "RENEWAL" : "REISSUE", date: r.filed_at, ref: r.ref_no || "", emp: r.employee_id, card: c?.card_no || "",
           st: r.status === "pending" ? "WAITING FOR YOU" : r.status === "approved" ? (c ? state(c) : "APPROVED") : String(r.status || "").toUpperCase(), req: r }; }),
-      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: c.application_no || "", emp: c.employee_id, card: c.card_no, st: state(c) }))]
+      ...[...first.values()].filter((c) => !fromReq.has(c.id)).map((c) => ({ kind: "NEW", date: c.issued_at, ref: c.application_no || "", emp: c.employee_id, card: c.card_no, st: state(c), cardId: c.id, by: c.issued_by_name || "" }))]
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   };
   V.cardapps = async () => {
