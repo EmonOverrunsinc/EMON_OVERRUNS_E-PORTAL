@@ -8183,3 +8183,7 @@ html { touch-action: pan-x pan-y; }
 .toast.t2.out { animation: toastOut2 .28s ease forwards; }
 @keyframes toastOut2 { to { opacity: 0; transform: translateY(-10px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .toast.t2 .toast-bar { animation: none; } }
+
+/* 3.99.654: customer History (iPad / computer table): the date and the time wrap inside their column, never over the Action */
+.hist-fit table:not(.cards) td:nth-child(1), .hist-fit table:not(.cards) th:nth-child(1) { white-space: normal !important; word-break: normal !important; overflow-wrap: normal !important; width: 22%; padding-right: 12px !important; }
+@media (min-width: 601px) { .hist-fit table.grid.cards td:nth-child(1) { white-space: normal !important; word-break: normal !important; overflow-wrap: normal !important; } }

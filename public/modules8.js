@@ -326,7 +326,7 @@
   function updatePage(c, r, no) {
     const keys = Object.keys(r.changes || {}), ok = r.atOnce || r.req?.status === "approved";
     const sign = ok ? E.approvedBy(S.session?.user?.id, S.profile?.full_name, new Date().toISOString()) : null;
-    const val = (k, v) => esc(E.showVal(k === "credit_limit" && v != null ? `PHP ${peso(v)}` : v));
+    const val = (k, v) => esc(E.showVal(["credit_limit", "opening_balance"].includes(k) && v != null ? `PHP ${peso(v)}` : ["application_date", "business_start_date"].includes(k) && v ? mdy(String(v).slice(0, 10)) : v));
     return `${E.printHead("CUSTOMER INFORMATION UPDATE FORM", codes(c, no))}
       <div class="cert-no"><span>Request No: <b>${esc(no)}</b></span><span>Date: <b>${esc(mdy(isoToday()))}</b></span></div>
       <div class="uf-state ${ok ? "ok" : "wait"}">${ok ? "APPROVED — THE PROFILE SHOWS THE NEW INFORMATION" : "WAITING FOR THE DIRECTOR'S APPROVAL"}</div>
@@ -370,7 +370,9 @@
     $("[data-x]", m.el).onclick = m.close;
     $$("[data-rq]", m.el).forEach((b) => (b.onclick = async () => {
       const k = b.dataset.rq; m.close();
-      if (k === "update") return E.correctRecord("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, () => V.customer(c.id), { onSaved: (r) => printUpdate(c, r) });
+      if (k === "update") return isAdmin() && S.mainDirector && E.editCustomer // 3.99.654: one form for the Director (every detail)
+        ? E.editCustomer(c, () => V.customer(c.id), { onSaved: (r) => printUpdate(c, r) })
+        : E.correctRecord("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, () => V.customer(c.id), { onSaved: (r) => printUpdate(c, r) });
       await E.loadSignatures().catch(() => {});
       if (k === "balance") { const no = docNo("AB", c); return E.openPreview(`Account Balance ${no}`, [balancePage(c, ctx, no)], { customerId: c.id }); } // 3.97: only generated (not recorded)
       if (k === "closurecert") {

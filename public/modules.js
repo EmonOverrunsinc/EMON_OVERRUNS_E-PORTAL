@@ -595,12 +595,12 @@
   // the account number, application number and Public ID (on printed papers and QR codes), the status (its own steps)
   // and the photo (Change Photo). A new opening balance or opening date (the application date) also updates the
   // monthly statements: after Save everything is updated at once.
-  function editCustomer(c, reload) {
+  function editCustomer(c, reload, opts = {}) {
     if (!S.mainDirector) return toast("Only EMON HASAN can edit a customer's details.", true);
     const v = (x) => esc(x ?? "");
     const day = (x) => String(x || "").slice(0, 10);
     const yes = (on, name, a, b) => `<div class="checks"><label><input type="radio" name="${name}" value="no" ${on ? "" : "checked"}> ${a}</label><label><input type="radio" name="${name}" value="yes" ${on ? "checked" : ""}> ${b}</label></div>`;
-    const m = E.modal(`Edit Customer — ${fullName(c)}`, `
+    const m = E.modal(`Update Information — ${fullName(c)}`, `
       <fieldset class="opt"><legend>Personal Details</legend><div class="fields wide">
         <label for="ecFirst">First Name *</label><input type="text" id="ecFirst" value="${v(c.first_name)}" autocomplete="off">
         <label for="ecMiddle" class="mid-row"${c.no_middle_name ? " hidden" : ""}>Middle Name</label><input type="text" id="ecMiddle" class="mid-row"${c.no_middle_name ? " hidden" : ""} autocomplete="off" value="${v(c.middle_name)}">
@@ -681,7 +681,8 @@
       m.close();
       const n = (data?.changed || []).length, st = data?.statements || 0;
       toast(`Saved. ${n} detail${n === 1 ? "" : "s"} changed${st ? ` and ${st} SOA${st === 1 ? "" : "s"} updated` : ""}.`);
-      if (reload) reload();
+      if (reload) await reload();
+      opts.onSaved?.({ req: null, changes, previous: c, atOnce: true }); // 3.99.654: the Update Form with the old and new details
     };
   }
 
@@ -1320,7 +1321,7 @@
         ${isApprovedAccount(c) && isStaff() && !closed ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
         ${E.canWrite("customers") ? `<button type="button" class="btn${c.hide_identity ? " ok" : ""}" id="pfHide">${ic("lock")} ${c.hide_identity ? "Identity Hidden on Papers" : "Hide Identity on Papers"}</button>` : ""}
         <span class="grow"></span>
-        ${tools("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, { reload: () => V.customer(c.id), afterDelete: () => (location.hash = "customers"), noFix: isApprovedAccount(c) && isStaff() && !S.mainDirector })}
+        ${tools("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, { reload: () => V.customer(c.id), afterDelete: () => (location.hash = "customers"), noFix: isApprovedAccount(c) })}
       </div>
       ${isApprovedAccount(c) && isStaff() ? E.requestsHtml(c, orders) : ""}
       <div class="docgrid">${signed.length && !att.pending.some((a) => ["signed_form", "application"].includes(a.kind)) ? "" : copyCard({ key: "appcopy", title: "Customer Application Form", tag: "Upload", sub: "Signed form", ownerType: "customer", ownerId: c.id, att, kind: "signed_form", kinds: ["signed_form", "application"], canUpload: isStaff() && c.status !== "closed" })}</div>
