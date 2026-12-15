@@ -678,12 +678,13 @@
       const plus = (n) => { const [y, m, d] = today.split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); if (t.getUTCDate() !== d) t.setUTCDate(0); return t.toISOString().slice(0, 10); };
       const keep = !!prevCard && prevCard.valid_until >= today && !renewal;
       const until = !prevCard ? plus(3) : keep ? prevCard.valid_until : plus(12);
-      const vHead = !prevCard ? "Valid 3 months" : keep ? `Valid until ${mdy(until)}` : "Valid 1 year";
-      const vSub = !prevCard ? `First card · from today until ${mdy(until)}` : keep ? `Reissue · the same Valid Until as card ${prevCard.card_no}` : `${renewal ? "Renewal" : "Reissue"} · from today until ${mdy(until)}`;
+      // 3.99.660: short: the head and the end date only
+      const vHead = !prevCard ? "Valid 3 months" : keep ? "Same valid date" : "Valid 1 year";
+      const vSub = `Until ${mdy(until)}`;
       const go = await new Promise((done) => {
         let ok = false;
         const md = E.modal("Generate New ID", `<p style="margin-top:0">${card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>? Card <b>${esc(card.card_no)}</b> has expired.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`} The card shows the employee's details as they are now.</p>
-          <div class="idc-valid">${ic("t_calendar_month")}<div><b>${esc(vHead)}</b><small>${esc(vSub)} · set automatically, locked</small></div></div>`,
+          <div class="idc-valid">${ic("t_calendar_month")}<div><b>${esc(vHead)}</b><small>${esc(vSub)}</small></div></div>`,
           `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcGo">${ic("plus")} Generate New ID</button>`, { onClose: () => { if (!ok) done(false); } });
         $("[data-x]", md.el).onclick = () => md.close();
         $("#idcGo", md.el).onclick = () => { ok = true; md.close(); done(true); };
