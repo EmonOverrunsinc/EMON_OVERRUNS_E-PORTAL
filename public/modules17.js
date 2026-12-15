@@ -1234,6 +1234,22 @@
   // what the shop has to pay, its unpaid invoices, purchase orders and payments, and the buttons of the account.
   // ======================================================================
   const need234 = (er) => /shop_account_make|PGRST202|schema cache|does not exist/i.test(`${er?.code || ""} ${er?.message || ""}`);
+  // 3.99.646: the Director chooses the store's own account (SQL 235); after that it is locked for good
+  function chooseStoreAccount(o) {
+    const m = E.modal(`${o.code} · Choose Store Account`, `<div class="sa-pick"><p class="hint">Choose an approved customer account. ${ic("lock")} <b>After you save, nobody can change it.</b></p><div id="saPick"></div></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="saSet" disabled>${ic("lock")} Save and Lock</button>`, { wide: true });
+    $("[data-x]", m.el).onclick = () => m.close();
+    let cust = null;
+    E.customerPicker($("#saPick", m.el), { statuses: ["active"], onPick: (c) => { cust = c; $("#saSet", m.el).disabled = !c; } });
+    $("#saSet", m.el).onclick = async (e) => {
+      if (!cust) return;
+      if (!(await E.confirmBox(`Make <b>${esc(E.fullName(cust))}</b> (${esc(cust.account_no || "")}) the Store Account of <b>${esc(o.code)}</b>?<br><br>It is locked for good: nobody can change it later.`, { title: "Save and Lock", ok: "Save and Lock" }))) return;
+      E.setBusy(e.target, true, "Saving");
+      const { error } = await sb.rpc("shop_account_set", { p_outlet: o.id, p_customer: cust.id });
+      if (error) { E.setBusy(e.target, false); return toast(/shop_account_set|PGRST202|schema cache/i.test(error.message || "") ? "Please run the database update 235 first (Choose Store Account)." : error.message || "Could not save.", true); }
+      m.close(); toast(`${E.fullName(cust)} is now the Store Account of ${o.code} (locked).`); o.customer_id = cust.id; E.route();
+    };
+  }
   async function shopAccount(o) {
     const m = E.modal(`${o.code} · Store Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
     $("[data-x]", m.el).onclick = () => m.close();
@@ -1241,7 +1257,8 @@
     const el = $(".sa-body", m.el), cid = o.customer_id;
     if (!cid) {
       el.innerHTML = `<div class="sa-none">${ic("user")}<b>This store has no Store Account yet.</b><small>${isAdmin() ? "Make it now. It is locked to the shop." : "The Director makes it."}</small>
-        ${isAdmin() ? `<button type="button" class="btn primary" id="saMake">${ic("plus")} Make Store Account</button>` : ""}</div>`;
+        ${isAdmin() ? `<button type="button" class="btn primary" id="saMake">${ic("plus")} Make Store Account</button><button type="button" class="btn" data-sachoose>${ic("user")} Choose My Own Account</button>` : ""}</div>`;
+      if ($("[data-sachoose]", el)) $("[data-sachoose]", el).onclick = () => { m.close(); chooseStoreAccount(o); };
       if ($("#saMake", el)) $("#saMake", el).onclick = async (e) => {
         E.setBusy(e.target, true, "Making");
         const { data, error } = await sb.rpc("shop_account_make", { p_outlet: o.id });
@@ -1250,12 +1267,13 @@
       };
       return;
     }
-    const [c, bal, invs, ords, pays] = await Promise.all([
+    const [c, bal, invs, ords, pays, blank] = await Promise.all([
       sb.from("customers").select("id, first_name, middle_name, last_name, account_no, status").eq("id", cid).maybeSingle().then((r) => r.data, () => null),
       sb.from("customer_balances").select("*").eq("customer_id", cid).maybeSingle().then((r) => r.data || {}, () => ({})),
       sb.from("invoice_balances").select("id, invoice_no, invoice_date, due_date, total_amount, balance").eq("customer_id", cid).order("invoice_date", { ascending: false }).limit(100).then((r) => r.data || [], () => []),
       E.customerOrdersOf ? E.customerOrdersOf(cid).then((r) => r || [], () => []) : [],
-      sb.from("payments_received").select("id, receipt_no, paid_date, amount").eq("customer_id", cid).order("paid_date", { ascending: false }).limit(30).then((r) => r.data || [], () => [])]);
+      sb.from("payments_received").select("id, receipt_no, paid_date, amount").eq("customer_id", cid).order("paid_date", { ascending: false }).limit(30).then((r) => r.data || [], () => []),
+      isAdmin() ? Promise.resolve(sb.rpc("shop_account_is_blank", { p_customer: cid })).then((r) => r.data === true, () => false) : false]);
     if (!el.isConnected) return;
     if (!c) { el.innerHTML = empty("The customer account could not be read. Check your connection and try again."); return; }
     const due = num(bal.balance_due), open = invs.filter((r) => num(r.balance) > 0.004), active = c.status === "active";
@@ -1273,6 +1291,10 @@
       ${sec("Purchase Orders", ords.length, ords.slice(0, 20).map((r) => `<a class="ol-li link" href="#custorder/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.order_no || "")}</b><small>${esc(mdy(r.order_date))} · ${esc(String(r.status || "").toUpperCase())}</small></div><em class="ol-amt">PHP ${peso(r.total_amount)}</em></a>`).join(""), "No purchase order.")}
       ${sec("Payments", pays.length, pays.map((r) => li(`#payment/${esc(r.id)}`, r.receipt_no, esc(mdy(r.paid_date)), r.amount, "in")).join(""), "No payment yet.")}
       ${sec("All Invoices", invs.length, invs.slice(0, 30).map((r) => li(`#invoice/${esc(r.id)}`, r.invoice_no, `${esc(mdy(r.invoice_date))}${num(r.balance) > 0.004 ? ` · balance PHP ${peso(r.balance)}` : " · PAID"}`, r.total_amount)).join(""), "No invoice yet.")}`;
+    if (blank) { // 3.99.646: still the empty account the system made: the Director can choose another, once
+      el.insertAdjacentHTML("afterbegin", `<div class="sa-choose">${ic("lock")}<span>Not locked yet. Use this account, or choose your own. After a record is added, or after you choose, it is locked.</span><button type="button" class="btn small primary" data-sachoose>${ic("user")} Choose My Own Account</button></div>`);
+      $("[data-sachoose]", el).onclick = () => { m.close(); chooseStoreAccount(o); };
+    }
     $$("a", el).forEach((x) => x.addEventListener("click", () => m.close()));
   }
 
