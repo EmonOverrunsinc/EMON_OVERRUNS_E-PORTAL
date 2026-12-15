@@ -375,7 +375,7 @@
       const lease = o ? [] : Array.from($("#olLease", m.el)?.files || []);
       // 3.99.642: a new shop gets its own customer account (the database makes it; this asks again if it was not made)
       const acct = o ? null : await Promise.resolve(sb.rpc("shop_account_make", { p_outlet: r.data.id })).then((x) => (x.error ? null : x.data), () => null);
-      m.close(); toast(o ? "Store saved." : `${row.code} added${acct ? " with its own customer account" : ""}.`);
+      m.close(); toast(o ? "Store saved." : `${row.code} added${acct ? " with its own Store Account" : ""}.`);
       if (lease.length) await saveLease(r.data, lease);
       location.hash = "outlet/" + r.data.id; if (o) E.route();
     };
@@ -476,7 +476,7 @@
       boss || edit ? act("olHours", "clock", "Today's Hours") + act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Records"),
       boss ? act("olEdit", "edit", "Edit Shop") : "",
-      !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Customer Account") : "", // 3.99.642: the shop's own customer account
+      !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Store Account") : "", // 3.99.642: the shop's own customer account
       act("olSales", "receipt", "Sales")].join("");
     $("#olBody").innerHTML = `
       <section class="os-hero">
@@ -1235,18 +1235,18 @@
   // ======================================================================
   const need234 = (er) => /shop_account_make|PGRST202|schema cache|does not exist/i.test(`${er?.code || ""} ${er?.message || ""}`);
   async function shopAccount(o) {
-    const m = E.modal(`${o.code} · Customer Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
+    const m = E.modal(`${o.code} · Store Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
     $("[data-x]", m.el).onclick = () => m.close();
     window.addEventListener("hashchange", () => m.close(), { once: true }); // the window goes with the page (the phone's Back)
     const el = $(".sa-body", m.el), cid = o.customer_id;
     if (!cid) {
-      el.innerHTML = `<div class="sa-none">${ic("user")}<b>This shop has no customer account yet.</b><small>${isAdmin() ? "Make it now. It is locked to the shop." : "The Director makes it."}</small>
-        ${isAdmin() ? `<button type="button" class="btn primary" id="saMake">${ic("plus")} Make Shop Account</button>` : ""}</div>`;
+      el.innerHTML = `<div class="sa-none">${ic("user")}<b>This store has no Store Account yet.</b><small>${isAdmin() ? "Make it now. It is locked to the shop." : "The Director makes it."}</small>
+        ${isAdmin() ? `<button type="button" class="btn primary" id="saMake">${ic("plus")} Make Store Account</button>` : ""}</div>`;
       if ($("#saMake", el)) $("#saMake", el).onclick = async (e) => {
         E.setBusy(e.target, true, "Making");
         const { data, error } = await sb.rpc("shop_account_make", { p_outlet: o.id });
-        if (error) { E.setBusy(e.target, false); return toast(need234(error) ? "Please run the database update 234 first (Shop Accounts)." : error.message || "Could not make the account.", true); }
-        m.close(); toast(`${o.code} customer account made.`); o.customer_id = data; E.route();
+        if (error) { E.setBusy(e.target, false); return toast(need234(error) ? "Please run the database update 234 first (Store Accounts)." : error.message || "Could not make the account.", true); }
+        m.close(); toast(`${o.code} Store Account made.`); o.customer_id = data; E.route();
       };
       return;
     }
@@ -1262,7 +1262,7 @@
     const li = (href, no, sub, amt, cls = "") => `<a class="ol-li link" href="${href}"><div class="ol-li-m"><b class="mono">${esc(no)}</b><small>${sub}</small></div><em class="ol-amt ${cls}">PHP ${peso(amt)}</em></a>`;
     const sec = (t, n, html, none) => `<section class="sa-sec"><h4>${t}${n ? ` <em>${n}</em>` : ""}</h4>${html || empty(none)}</section>`;
     const go = (href, icon, label, main = "") => `<a class="os-tile${main}" href="${href}">${ic(icon)}<span>${label}</span></a>`;
-    el.innerHTML = `<a class="sa-head" href="#customer/${esc(c.id)}">${ic("user")}<div><b>${esc(E.fullName(c))}</b><small class="mono">${esc(c.account_no || "")}</small></div><span class="sa-lock">${ic("lock")} Shop Account</span></a>
+    el.innerHTML = `<a class="sa-head" href="#customer/${esc(c.id)}">${ic("user")}<div><b>${esc(E.fullName(c))}</b><small class="mono">${esc(c.account_no || "")}</small></div><span class="sa-lock">${ic("lock")} Store Account</span></a>
       <div class="sa-kpis"><div class="sa-k ${due > 0.004 ? "warn" : due < -0.004 ? "credit" : "ok"}"><small>To Pay</small><b>PHP ${peso(due)}</b></div><div class="sa-k"><small>Invoiced</small><b>PHP ${peso(bal.total_invoiced)}</b></div><div class="sa-k"><small>Paid</small><b>PHP ${peso(bal.total_paid)}</b></div></div>
       <nav class="os-tiles sa-tiles" aria-label="Account actions">
         ${active && E.canWrite("invoices") ? go(`#newinvoice/${c.id}`, "receipt", "Add Invoice", " main") : ""}
@@ -1300,7 +1300,7 @@
         <div><small>Monthly Rental</small><b>PHP ${P(o.monthly_rent)}</b></div>
         <div class="w2 dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(`${resp.first_name || ""} ${resp.last_name || ""}`.trim().toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
         <div class="w2 dsr-resp"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
-        ${d.cust ? `<div class="w2"><small>Customer Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
+        ${d.cust ? `<div class="w2"><small>Store Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
     const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
       <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Pcs sold <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
