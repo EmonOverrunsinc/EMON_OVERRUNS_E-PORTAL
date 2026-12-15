@@ -56,7 +56,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="emon-overruns.emonoverruns.workers.dev" />
                 <data android:host="www.emonoverruns.online" />
             </intent-filter>
         </activity>
