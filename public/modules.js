@@ -963,13 +963,16 @@
   // ======================================================================
   // 1. Customer
   // ======================================================================
+  // 3.99.642: the customer accounts that belong to a shop (made by the system, locked to the shop): customer id → shop
+  E.shopAccounts = () => Promise.resolve(sb.from("outlets").select("id, code, name, status, customer_id").not("customer_id", "is", null))
+    .then((r) => new Map((r.error ? [] : r.data || []).map((o) => [o.customer_id, o])), () => new Map());
   V.customers = async () => {
     E.shell("customers", "Customers", `
       <div class="options"><fieldset class="opt" style="flex:1 1 320px"><legend>Search</legend>
         <form id="cuForm" class="fields wide">
           <label for="cuQ">Name / Account</label><input type="search" id="cuQ" placeholder="Name, account no, business or phone">
         </form></fieldset></div>
-      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
+      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Shop Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
 </div>
       <div id="cuRes">${busy("Searching")}</div>`);
     const fresh = E.loadGuard();
@@ -980,12 +983,14 @@
       let q = sb.from("customers").select("*").order("created_at", { ascending: false }).limit(1000);
       if (st) q = q.eq("status", st);
       if (t) { const w = t.split(/\s+/)[0]; q = q.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%`); }
-      const [{ data, error }, bal, rk] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks()]);
+      const [{ data, error }, bal, rk, shops] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks(), E.shopAccounts()]);
       if (!ok()) return;
       if (error) return fail(error, "Could not load customers");
       const bm = new Map((bal.data || []).map((b) => [b.customer_id, b]));
       const ws = t.toLowerCase().split(/\s+/).filter(Boolean);
-      const rows = (data || []).filter((c) => ws.every((x) => `${fullName(c)} ${c.account_no || ""} ${c.business_name || ""} ${c.phone || ""} ${c.public_id} ${c.public_ident || ""}`.toLowerCase().includes(x)))
+      const onlyShops = $("#cuShops")?.getAttribute("aria-pressed") === "true"; // 3.99.642: the shops' own accounts
+      const rows = (data || []).map((c) => ({ ...c, _shop: shops.get(c.id) || null }))
+        .filter((c) => (!onlyShops || c._shop) && ws.every((x) => `${fullName(c)} ${c.account_no || ""} ${c.business_name || ""} ${c.phone || ""} ${c.public_id} ${c.public_ident || ""} ${c._shop?.code || ""}`.toLowerCase().includes(x)))
         .map((c) => ({ ...c, due: num(bm.get(c.id)?.balance_due) }));
       // 3.99.159: in the order of the account no (its date and running number: AB-202606001 first)
       const acctNo = (c) => Number(String(c.account_no || "").replace(/\D/g, "")) || 9e12;
@@ -997,7 +1002,7 @@
       rows.forEach((r, i) => (r._no = i + 1));
       $("#cuRes").innerHTML = E.grid({ cols: [
         { label: ws.length ? "No." : "Rank", num: true, get: (r) => r._no, html: (r) => { const x = !ws.length && rk.get(r.id); return x ? E.rankNo(x.rank, x.rank <= 10 ? "customer-rank-live" : "", x.tier || null) : String(r._no); } },
-        { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.shortName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.shortName(r))}</span>` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
+        { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.shortName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.shortName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the shop ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
         { label: "Status", html: (r) => pill(r.status) },
         { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
@@ -1008,6 +1013,7 @@
     $("#cuForm").onsubmit = (e) => { e.preventDefault(); run(); };
     $("#cuGo").onclick = run;
     if ($("#cuTop")) $("#cuTop").onclick = topCustomers;
+    $("#cuShops").onclick = (e) => { const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); b.classList.toggle("on", on); run(); };
     run();
   };
 
@@ -1244,7 +1250,7 @@
     E.shell("customer", "Customer", busy());
     const here = E.stillHere();
     // 3.0: the customer and everything on the page are asked for at the same time (all need only the id)
-    const [c, att, bal, invs, pays, memos, ev, ords, aiLog] = await Promise.all([
+    const [c, att, bal, invs, pays, memos, ev, ords, aiLog, shops] = await Promise.all([
       getCustomer(id),
       attachmentsOf("customer", id),
       sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
@@ -1253,7 +1259,8 @@
       sb.from("credit_memos").select("*").eq("customer_id", id).order("memo_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("customer_events").select("*").eq("customer_id", id).order("created_at"),
       sb.from("order_letters").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
-      E.canAI?.() ? sb.from("ai_gate_log").select("id, suggestion, p_clear, reasons, decision, decided_by_name, created_at").eq("customer_id", id).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] })
+      E.canAI?.() ? sb.from("ai_gate_log").select("id, suggestion, p_clear, reasons, decision, decided_by_name, created_at").eq("customer_id", id).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
+      E.shopAccounts()
     ]);
     if (!here()) return; // another page was opened while this one loaded
     if (!c) { $("#main").innerHTML = `<div class="empty">Customer not found. <a href="#customers">Back to Customers</a></div>`; return; }
@@ -1288,7 +1295,9 @@
           /* 3.99.386: history is kept permanently: no delete button (SQL 168) */], rows: history }) + `</div>`;
     const docsHtml = `${filesHtml(att.map((a) => a.kind === "signed_form" ? { ...a, kind: "application" } : a), "No documents yet.")}${isStaff() && c.status !== "closed" ? `<div class="fields wide" style="margin-top:8px">${fileField("pfAdd", "Add Requirement", "multiple data-save-now")}</div>` : ""}`;
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
+    const shop = shops.get(c.id); // 3.99.642: the account of a shop
     $("#main").innerHTML = `
+      ${shop ? `<a class="cu-shopbar" href="#outlet/${esc(shop.id)}">${ic("lock")}<div><b>SHOP ACCOUNT · ${esc(shop.code)}${shop.name && shop.name !== shop.code ? ` · ${esc(shop.name)}` : ""}</b><small>Made by the system and locked to the shop. Open the shop</small></div>${ic("next")}</a>` : ""}
       ${statusBanner(c, orders, ev.data || [])}
       <section class="cust-hero st-${esc(c.status)}">${c.status === "closed" ? closedInfo(c, orders, ev.data || []) : ""}${isApprovedAccount(c) && isStaff() && c.status !== "closed" ? `<div class="ch-band-tag"><span id="pfStanding"></span><span class="ch-medals" id="pfMedals"></span></div>` : ""}
         <div class="ch-pic ch-pic-qr"><div class="ch-photo ch-qrbox"><canvas id="pfQr" aria-label="Customer QR code"></canvas></div>
