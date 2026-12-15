@@ -1,8 +1,8 @@
 /* EMON OVERRUNS E-PORTAL - 3.99.116: OUTLETS (the shops: SHOP-1, SHOP-2 …)
    Outlets (menu) lists the shops with today's sales, this month's net sales and the balance; the totals of all shops are
    on top (and on the Dashboard). A shop's profile: address, opening / closing hours, monthly rental and its due day, the
-   employees assigned to it, its customer account (its stock comes as orders and invoices like a customer; every payment of
-   that account is taken off the shop's money), the DAILY SALES with the cash breakdown (cash, GCash, Maya, bank, card,
+   employees assigned to it, its own customer account (orders, invoices and payments like a customer; every payment of
+   that account is taken off the shop's cash out), the DAILY SALES with the cash breakdown (cash, GCash, Maya, bank, card,
    other) and a photo of the sales report, the EXPENSES (rental, supplier, bills, salary, other) and the BALANCE:
    net sales − expenses − payments, for the month and in all. The monthly statement (SOA) prints as a ledger.
    109_outlets.sql must be run first. */
@@ -181,10 +181,10 @@
     const T = (f) => rows.reduce((s, r) => s + f(r), 0);
     holder.innerHTML = `<div class="ol-dash">
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
-      ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span><em class="ol-dd"><i class="${r.yday ? "" : "no"}">YESTERDAY <b>PHP ${peso(r.yday)}</b></i>${r.today ? `<i>TODAY <b>PHP ${peso(r.today)}</b></i>` : ""}</em><small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small>${opt.stock && isAdmin() ? `<small class="ol-stk" data-sid="${esc(r.o.id)}" hidden></small>` : ""}</a>`).join("")}</div>`;
+      ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span><em class="ol-dd"><i class="${r.yday ? "" : "no"}">YESTERDAY <b>PHP ${peso(r.yday)}</b></i>${r.today ? `<i>TODAY <b>PHP ${peso(r.today)}</b></i>` : ""}</em><small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small>${opt.account && isAdmin() ? `<small class="ol-stk" data-sid="${esc(r.o.id)}" hidden></small>` : ""}</a>`).join("")}</div>`;
     rankCards(holder, monthNow());
     const custs = outlets.map((o) => o.customer_id).filter(Boolean); // 3.99.642: what each shop's customer account owes
-    if (opt.stock && isAdmin() && custs.length) Promise.resolve(sb.from("customer_balances").select("customer_id, balance_due").in("customer_id", custs)).then(({ data }) => {
+    if (opt.account && isAdmin() && custs.length) Promise.resolve(sb.from("customer_balances").select("customer_id, balance_due").in("customer_id", custs)).then(({ data }) => {
       const due = new Map((data || []).map((x) => [x.customer_id, num(x.balance_due)]));
       holder.querySelectorAll(".ol-stk").forEach((el) => { const o = outlets.find((x) => x.id === el.dataset.sid); if (!o?.customer_id || !due.has(o.customer_id)) return;
         const v = due.get(o.customer_id); el.innerHTML = `${ic("user")} ACCOUNT TO PAY <b class="${v < 0 ? "neg" : ""}">PHP ${peso(v)}</b>`; el.hidden = false; });
@@ -408,7 +408,7 @@
     o._closed = (clos || []).some((c) => c.day === today() && c.status === "approved"); // 3.99.196: an approved non-working day
     o._today = dayH || null; o._dayHoursOk = dayH !== undefined; // 3.99.204: today's hours (late open / early close)
     // 3.99.175: an employee without "13 See Balances & History": only the sales and expenses he or she recorded (with their
-    // amounts); no totals, balance, stock account or monthly statement
+    // amounts); no totals, balance, customer account or monthly statement
     if (mine) { const me = E.meId(); sales.splice(0, sales.length, ...sales.filter((r) => r.created_by === me)); exps.splice(0, exps.length, ...exps.filter((r) => r.created_by === me)); }
     const inWin = (d) => !week || d >= since;
     const sales7 = sales.filter((r) => inWin(r.sale_date)), exps7 = exps.filter((r) => inWin(r.exp_date)), pays7 = pays.filter((r) => inWin(r.paid_date));
@@ -427,7 +427,7 @@
     const del = () => ""; // 3.99.262: no delete on the shop's records (the Director edits them; the paper says CORRECTED)
 
     // 3.99.153: the shop page in a new layout: the head, 4 boxes, the buttons, and tabs (Daily Sales · Expenses & Cash Out ·
-    // Stock Account · Employees · Documents). Daily Sales is a day by day table: sales, the day's expenses, cash out, cash left.
+    // Employees · Documents). Daily Sales is a day by day table: sales, the day's expenses, cash out, cash left.
     const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
     const dayOf = (d, k) => sum(exps.filter((x) => x.exp_date === d && x.kind === k), "amount");
     // 3.99.220: CASH LEFT goes on to the next day: the cash left of yesterday + today's sales − the daily operation cost − the cash out
@@ -439,7 +439,7 @@
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
     const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH LEFT</th><th></th></tr></thead><tbody>
-        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b></td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
+        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b></td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b></td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
         <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Left">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
       : empty(`No sales recorded ${inP}.`);
     const xps = exps7.filter((r) => r.kind !== "cashout"), cos = exps7.filter((r) => r.kind === "cashout");
@@ -490,7 +490,7 @@
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
       <nav class="os-tiles" aria-label="Shop actions">${tiles}</nav>
       <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, week ? "Last 7 days" : "This month")}
-        <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Cash out not used yet · used ${inP} PHP ${peso(usedM)} (rent · stock · bank · bills)</span></div></div>
+        <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Cash out not used yet · used ${inP} PHP ${peso(usedM)} (rent · bank · bills · account payments)</span></div></div>
       ${mine || week || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
       <section class="os-daily" id="osDaily"><div class="os-daily-h"><b>Daily Sales · ${esc(period)}</b>${mine || week || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
       <section class="os-info" id="osInfo" hidden><div class="os-info-head"><b>${ic("folder")} Records · ${esc(o.code)}</b><button type="button" class="btn small" id="osInfoClose">${ic("x")} Close</button></div>
@@ -521,7 +521,7 @@
     $$("[data-addsale]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); saleForm(o, null, sales, prevOf, exps, b.dataset.addsale); })); // 3.99.288: a day without its sales
     $$("[data-esale]").forEach((b) => (b.onclick = () => saleForm(o, sales.find((r) => r.id === b.dataset.esale), sales, prevOf, exps)));
     if ($("#olExp")) $("#olExp").onclick = () => expenseForm(o);
-    // 3.99.224: INFO: expenses, cash out, stock account, employees, achieved, documents and every month's SOA
+    // 3.99.224: INFO: expenses, cash out, employees, achieved, documents and every month's SOA
     // the sheet goes to the top of the page while it is open (the page's slide-in would keep it under the top bar)
     const info = $("#osInfo"), home = info?.parentElement, infoClose = () => { info.hidden = true; document.body.classList.remove("os-info-open"); if (home?.isConnected) home.appendChild(info); else info.remove(); };
     if ($("#olInfo")) $("#olInfo").onclick = () => { document.body.appendChild(info); info.hidden = false; document.body.classList.add("os-info-open"); info.scrollTop = 0; };
@@ -649,7 +649,7 @@
       t.hidden = !has; t.textContent = has ? `${mdy(dateField.value)} already has a sales report.` : ""; };
     $$("[data-qd]", m.el).forEach((b) => (b.onclick = () => { const d = new Date(`${today()}T00:00:00`); d.setDate(d.getDate() - Number(b.dataset.qd));
       dateField.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; errorBox.hidden = true; taken(); show(); $("#osNet", m.el)?.focus(); }));
-    const order = ["osNet", "osPcs", "os_gcash", "osExp", "osOut"].map((id) => $("#" + id, m.el)).filter(Boolean);
+    const order = ["osNet", "os_gcash", "osExp", "osOut"].map((id) => $("#" + id, m.el)).filter(Boolean);
     order.forEach((inp, i) => inp.addEventListener("keydown", (ev) => { if (ev.key !== "Enter") return; ev.preventDefault();
       const nx = order[i + 1]; if (nx) { nx.focus(); nx.select?.(); } else $("#osSave", m.el)?.click(); }));
     setTimeout(() => { if (!row) $("#osNet", m.el)?.focus(); }, 250);
@@ -659,7 +659,7 @@
       const button = e.currentTarget, date = dateField.value;
       errorBox.hidden = true;
       if (!dateField.reportValidity()) return;
-      if (!$("#osNet", m.el).reportValidity() || !$("#osPcs", m.el).reportValidity() || !$("#os_gcash", m.el).reportValidity()) return;
+      if (!$("#osNet", m.el).reportValidity() || !$("#os_gcash", m.el).reportValidity()) return;
       if (!total()) return showError("Enter the total net sales.");
       if (gcashAmount() + otherPayments() > val("osNet") + 0.004) return showError("Non-cash payments cannot exceed total net sales.");
       const occupied = `${mdy(date)} already has a sales report. Edit that report, or move it to its correct date first.`;
@@ -1190,7 +1190,7 @@
         <div class="dsr-resp w2"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${r.note ? `<div class="w3"><small>Note</small><b>${esc(r.note)}</b></div>` : ""}</div>
       <div class="soa-tiles t5">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
-      <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}${r.pcs_sold != null ? row("Pcs Sold", `${pcs(r.pcs_sold)} PCS`) : ""}</tbody></table></div>
+      <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}</tbody></table></div>
       ${list("Expenses", xp.map((x) => `<tr><td>DAILY OPERATION COST</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Description"], ["Amount", 1]])}
       ${list("Cash Out", co.map((x) => `<tr><td>${esc(x.payee || "—")}</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Cash Out To"], ["Amount", 1]])}
       <div class="soa-sec"><h4>I Received</h4><table class="soa-t"><tbody>
@@ -1224,7 +1224,6 @@
     });
   }
 
-  const pcs = (n) => Math.round(num(n)).toLocaleString("en-US"); // old daily sales may have the pcs sold
   // ======================================================================
   // 3.99.642: THE SHOP'S OWN CUSTOMER ACCOUNT (SQL 234). The system makes it with the shop and locks it to the shop. Here:
   // what the shop has to pay, its unpaid invoices, purchase orders and payments, and the buttons of the account.
@@ -1273,7 +1272,7 @@
   }
 
   // 3.99.164: the OUTLET STATEMENT in a document layout: the company head, the shop, 5 summary boxes, the daily sales,
-  // the expenses, the cash out and the stock payments (each a table with its total), and the signatures. A long month
+  // the expenses, the cash out and the account payments (each a table with its total), and the signatures. A long month
   // goes on to the next page (the table head is repeated there).
   async function printSoa(o, m, d) {
     const mdy = shopDate; // 3.99.309
@@ -1299,7 +1298,7 @@
         ${d.cust ? `<div class="w2"><small>Customer Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
     const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
-      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Pcs sold <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
+      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span></div>`;
     blocks.push(head + info + tiles + await last30(o, m === monthNow() ? today() : monthEnd(m)).catch(() => ""));
     // a table: its title, its head, its rows (split over pages) and its total
     const table = (title, cols, rows, foot) => {
