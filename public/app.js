@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.656"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.657"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.656"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.657"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3297,7 +3297,7 @@
   // 3.99.564: each edge line is drawn for its OWN length (fitEdges, once the pages are made): whole words from the top to the
   // bottom, evenly spaced (no gap in the middle, no word cut at the end); the tile below is only the first look
   // 3.99.565: the places of the words along the line (the screen picture and the PDF's real text use the same ones)
-  const EDGE_FS = 7; // 1.8 mm letters (a drawing unit is 0.26 mm)
+  const EDGE_FS = 5.6; // 3.99.657: 1.45 mm letters (a drawing unit is 0.26 mm)
   const edgeLayout = (words, H) => {
     const fs = EDGE_FS, gap = 8, len = (w) => w.length * fs * 0.62, list = [];
     let used = 0;
@@ -3347,7 +3347,7 @@
       }
     }
   }
-  const EDGE_LOOK = { l: ["#1d4fb0", "1", true], r: ["#8a6412", "1", false] }; // full colour (a deeper gold): clear on paper
+  const EDGE_LOOK = { l: ["#a9bce2", "1", true], r: ["#d3c39f", "1", false] }; // 3.99.657: faint (a light blue and a light gold): seen when looked for, not over the paper
   const secEdge = (id, ident = "") => {
     const site = (siteName() || "emonoverruns.online").toUpperCase();
     const words = ["EMON OVERRUNS", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
