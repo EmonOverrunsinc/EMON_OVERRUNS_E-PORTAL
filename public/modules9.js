@@ -328,11 +328,10 @@
     const when = { sub: sub?.at, appr: appr?.at, pin: pin?.set ? pin.set_at : null }, done = { sub: !!sub, appr: !!appr, ready: !!card || !!ready, pin: !!pin?.set };
     STEPS.forEach(([v], i) => { done[v] = k >= i; const e = log.filter((x) => x.step === v).pop(); if (e) when[v] = e.at; });
     if (card && !when.generated) when.generated = card.issued_at;
-    const next = JSTEPS.findIndex(([v]) => !done[v]), n = JSTEPS.filter(([v]) => done[v]).length, pc = Math.round(n * 100 / JSTEPS.length);
+    const next = JSTEPS.findIndex(([v]) => !done[v]);
     // 3.99.627: a progress bar and a timeline: each step with its own icon, done = green with the date, the next step = gold
-    return `<div class="idj-prog"><div><small>${next >= 0 ? "NEXT STEP" : "ALL DONE"}</small><b>${next >= 0 ? esc(JSTEPS[next][1]) : "CARD ACTIVE"}</b></div><span><b>${pc}%</b><small>${n} of ${JSTEPS.length} done</small></span>
-      <i style="--p:${pc}%"></i></div>
-      <ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${ic(done[v] ? "check" : JICON[v] || "doc")}</span><b>${l}</b>
+    // 3.99.661: no progress box on top (the timeline and the NEXT STEP box show it)
+    return `<ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${ic(done[v] ? "check" : JICON[v] || "doc")}</span><b>${l}</b>
       <small>${done[v] && when[v] ? esc(shortDay(when[v])) : done[v] ? "DONE" : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : "WAITING"}</small></li>`).join("")}</ol>`;
   }
   // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
