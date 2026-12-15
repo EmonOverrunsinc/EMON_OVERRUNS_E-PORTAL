@@ -8093,3 +8093,14 @@ html { touch-action: pan-x pan-y; }
 .sa-choose > .ic { width: 18px; height: 18px; flex: none; } .sa-choose span { flex: 1 1 200px; min-width: 0; }
 .sa-none .btn + .btn { margin-top: 0; }
 .sa-pick .hint .ic { width: 14px; height: 14px; vertical-align: -2px; }
+/* 3.99.649: phone: the customer History cards use the full width (no fixed table column widths in card view) */
+@media (max-width: 600px) {
+  .hist-fit table.grid.cards { table-layout: auto; font-size: inherit; }
+  .hist-fit table.grid.cards td, .hist-fit table.grid.cards th { width: auto !important; white-space: normal !important; word-break: normal !important; overflow-wrap: break-word !important; padding-right: 0 !important; }
+  .hist-fit table.grid.cards tbody td:first-child { font-size: 15px; }
+  .hist-fit table.grid.cards td::before { max-width: 40%; }
+  .hist-fit table.grid.cards td > * { min-width: 0; }
+}
+/* 3.99.649: the profile photo at the top right is a true circle on every screen (no padding squeezing it into an oval) */
+#topbar .avatar-btn { padding: 0 !important; width: 38px !important; min-width: 38px; height: 38px !important; flex: none; aspect-ratio: 1; margin-right: 2px; }
+#topbar .avatar-btn > img, #topbar .avatar-btn > span { width: 100%; height: 100%; aspect-ratio: 1; border-radius: 50%; }
