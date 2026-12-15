@@ -8110,3 +8110,37 @@ html { touch-action: pan-x pan-y; }
 #main .me-hero .ch-sub .tbadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 #main .me-hero .ch-sub .tbadge b { white-space: normal; min-width: 0; }
 #main .me-hero .ch-sub .ch-mail { display: block; max-width: 100%; overflow-wrap: anywhere; margin: 0; }
+
+/* 3.99.652: the store Records window redesigned: head with the store logo, icon tiles that fit the phone (no cut tab), clean employee rows */
+.os-info.rec-v2 .os-info-head { padding-block: 10px; }
+.rec-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rec-h .wp-logo { width: 40px; height: 40px; flex: none; border-radius: 50%; }
+.rec-h > div { min-width: 0; display: flex; flex-direction: column; }
+.os-info-head .rec-h b { font-size: 18px; font-weight: 800; color: #1d4fb0; line-height: 1.15; display: block; }
+.rec-h small { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #6b7487; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.os-info .rec-x { width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.os-info .os-info-head .rec-x .ic { color: #1d4fb0; }
+.os-info .tabs.rec-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; overflow: visible; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.os-info .tabs.rec-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 68px; padding: 10px 6px; border-radius: 14px;
+  background: #fff; border: 1px solid #e3e8f2; box-shadow: 0 1px 3px rgba(16,32,72,.06); color: #3c4a66; font-size: 12.5px; font-weight: 700; white-space: normal; text-align: center; line-height: 1.2; }
+.os-info .tabs.rec-tabs button .ic { width: 22px; height: 22px; color: #1d4fb0; }
+.os-info .tabs.rec-tabs button em { position: absolute; top: 6px; right: 6px; margin: 0; min-width: 20px; height: 20px; font-size: 11px; }
+.os-info .tabs.rec-tabs button.on { background: #1d4fb0; border-color: #1d4fb0; color: #fff; box-shadow: inset 0 -3px 0 #f2b705, 0 4px 12px rgba(29,79,176,.25); }
+.os-info .tabs.rec-tabs button.on .ic { color: #f2b705; }
+@media (max-width: 600px) { .os-info .tabs.rec-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.os-info .os-pane { border-radius: 16px; padding: 12px; }
+.os-info .os-pane > .ol-emp + .ol-emp { margin-top: 8px; }
+.os-info .ol-emp { flex-wrap: nowrap; padding: 10px 12px; border-radius: 14px; background: #fff; gap: 10px; }
+.os-info .ol-emp > .assigned-work-person { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.os-info .ol-emp > .assigned-work-person .wp-logo { width: 40px; height: 40px; flex: none; }
+.os-info .ol-emp > .assigned-work-person > span { min-width: 0; }
+.os-info .ol-emp b { font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.os-info .ol-emp small { display: block; font-size: 12px; margin-top: 2px; }
+.os-info .ol-emp > .ol-emp-btns { width: auto; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 45%; }
+.os-info .ol-emp-btns .btn.ico { width: 36px; height: 36px; min-width: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.os-info .ol-emp-btns .btn.danger-ico .ic { color: #b42318; }
+.os-info .os-pane .btnrow:has([data-stadd]) { margin-top: 12px; }
+.os-info .os-pane [data-stadd] { width: 100%; justify-content: center; min-height: 44px; border-radius: 12px; }
+/* 3.99.652: My Profile: the title badge on one line, only as wide as its words */
+#main .me-hero .ch-sub .tbadge { width: auto; align-self: flex-start; white-space: nowrap; letter-spacing: .06em; font-size: 11px; padding: 4px 10px; overflow-wrap: normal; }
+#main .me-hero .ch-sub .tbadge b { white-space: nowrap; letter-spacing: .06em; }
