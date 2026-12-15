@@ -1,8 +1,9 @@
--- 3.99.646: THE DIRECTOR CHOOSES THE STORE ACCOUNT (one time), THEN IT IS LOCKED
--- On a store's Store Account window the Director can choose one of the customer accounts (an approved, active account
--- that is not another store's account). This is allowed only while the store has no account, or while its account is
--- still the empty one the system made (no invoice, payment, purchase order or credit memo). The empty system account is
--- then closed. After that the Store Account is LOCKED: nobody can change it, and its name stays.
+-- 3.99.646 / 3.99.649: THE DIRECTOR CHOOSES THE STORE ACCOUNT (one time), THEN IT IS LOCKED
+-- The system no longer makes a store's account by itself: a new store starts with no Store Account.
+-- The empty accounts the system made (update 234) are taken off their stores and closed (only when still empty:
+-- no invoice, payment, purchase order or credit memo). An account that has records stays and is locked.
+-- On a store's Store Account window the Director chooses one approved, active customer account that is not another
+-- store's account. After that the Store Account is LOCKED: nobody can change it, and its name stays.
 -- Needs 234. Safe to run again.
 
 -- the lock allows this one change (made by shop_account_set only)
@@ -73,8 +74,35 @@ $$;
 revoke execute on function public.shop_account_set(uuid, uuid) from public, anon;
 grant execute on function public.shop_account_set(uuid, uuid) to authenticated;
 
+-- 3.99.649: no account made by itself for a new store
+drop trigger if exists outlets_make_account on public.outlets;
+
+-- 3.99.649: the empty accounts the system made are taken off their stores and closed
+do $$
+declare r record;
+begin
+  for r in select o.id, o.code, o.customer_id from public.outlets o
+            where o.customer_id is not null and public.shop_account_is_blank(o.customer_id) order by o.code loop
+    begin
+      perform set_config('eo.shop_relink', 'on', true);
+      update public.outlets set customer_id = null where id = r.id;
+      perform set_config('eo.shop_relink', 'off', true);
+      perform public.allow_record_change();
+      update public.customers set status = 'closed', status_note = 'Not used: the Director chooses the Store Account of ' || r.code
+       where id = r.customer_id and status <> 'closed';
+      insert into public.customer_events (customer_id, action, note, actor_name)
+      values (r.customer_id, 'closed', 'Not used: the Director chooses the Store Account of ' || r.code, 'E-PORTAL');
+    exception when others then
+      perform set_config('eo.shop_relink', 'off', true);
+      raise warning 'The empty account of % was not taken off: %', r.code, sqlerrm;
+    end;
+  end loop;
+end $$;
+
 notify pgrst, 'reload schema';
 
 select case when to_regprocedure('public.shop_account_set(uuid, uuid)') is not null
-  then 'UPDATE 235 READY - the Director can choose the Store Account once, then it is locked'
+    and not exists (select 1 from pg_trigger where tgname = 'outlets_make_account')
+  then 'UPDATE 235 READY - stores start with no account; the Director chooses it once, then it is locked ('
+       || (select count(*) from public.outlets where customer_id is null) || ' stores waiting for an account)'
   else 'NOT READY - send this message to Claude' end as result;

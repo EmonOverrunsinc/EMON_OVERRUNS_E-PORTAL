@@ -373,9 +373,8 @@
       e.target.disabled = false;
       if (r.error) return fail(r.error, /duplicate|unique/i.test(r.error.message) ? `The code ${row.code} is already used.` : "Could not save the outlet");
       const lease = o ? [] : Array.from($("#olLease", m.el)?.files || []);
-      // 3.99.642: a new shop gets its own customer account (the database makes it; this asks again if it was not made)
-      const acct = o ? null : await Promise.resolve(sb.rpc("shop_account_make", { p_outlet: r.data.id })).then((x) => (x.error ? null : x.data), () => null);
-      m.close(); toast(o ? "Store saved." : `${row.code} added${acct ? " with its own Store Account" : ""}.`);
+      // 3.99.649: a new store starts with no Store Account: the Director chooses it (Store Account window)
+      m.close(); toast(o ? "Store saved." : `${row.code} added. Choose its Store Account on the store page.`);
       if (lease.length) await saveLease(r.data, lease);
       location.hash = "outlet/" + r.data.id; if (o) E.route();
     };
@@ -1233,7 +1232,6 @@
   // 3.99.642: THE SHOP'S OWN CUSTOMER ACCOUNT (SQL 234). The system makes it with the shop and locks it to the shop. Here:
   // what the shop has to pay, its unpaid invoices, purchase orders and payments, and the buttons of the account.
   // ======================================================================
-  const need234 = (er) => /shop_account_make|PGRST202|schema cache|does not exist/i.test(`${er?.code || ""} ${er?.message || ""}`);
   // 3.99.646: the Director chooses the store's own account (SQL 235); after that it is locked for good
   function chooseStoreAccount(o) {
     const m = E.modal(`${o.code} · Choose Store Account`, `<div class="sa-pick"><p class="hint">Choose an approved customer account. ${ic("lock")} <b>After you save, nobody can change it.</b></p><div id="saPick"></div></div>`,
@@ -1258,15 +1256,9 @@
     window.addEventListener("hashchange", () => m.close(), { once: true }); // the window goes with the page (the phone's Back)
     const el = $(".sa-body", m.el), cid = o.customer_id;
     if (!cid) {
-      el.innerHTML = `<div class="sa-none">${ic("user")}<b>This store has no Store Account yet.</b><small>${isAdmin() ? "Make it now. It is locked to the shop." : "The Director makes it."}</small>
-        ${isAdmin() ? `<button type="button" class="btn primary" id="saMake">${ic("plus")} Make Store Account</button><button type="button" class="btn" data-sachoose>${ic("user")} Choose My Own Account</button>` : ""}</div>`;
+      el.innerHTML = `<div class="sa-none">${ic("user")}<b>This store has no Store Account yet.</b><small>${isAdmin() ? "Choose the customer account of this store. After you save, it is locked." : "The Director chooses it."}</small>
+        ${isAdmin() ? `<button type="button" class="btn primary" data-sachoose>${ic("user")} Choose Store Account</button>` : ""}</div>`;
       if ($("[data-sachoose]", el)) $("[data-sachoose]", el).onclick = () => { m.close(); chooseStoreAccount(o); };
-      if ($("#saMake", el)) $("#saMake", el).onclick = async (e) => {
-        E.setBusy(e.target, true, "Making");
-        const { data, error } = await sb.rpc("shop_account_make", { p_outlet: o.id });
-        if (error) { E.setBusy(e.target, false); return toast(need234(error) ? "Please run the database update 234 first (Store Accounts)." : error.message || "Could not make the account.", true); }
-        m.close(); toast(`${o.code} Store Account made.`); o.customer_id = data; E.route();
-      };
       return;
     }
     const [c, bal, invs, ords, pays, blank] = await Promise.all([

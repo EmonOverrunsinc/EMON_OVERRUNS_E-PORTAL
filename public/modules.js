@@ -1297,7 +1297,7 @@
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
     const shop = shops.get(c.id); // 3.99.642: the account of a shop
     $("#main").innerHTML = `
-      ${shop ? `<a class="cu-shopbar" href="#outlet/${esc(shop.id)}">${ic("lock")}<div><b>STORE ACCOUNT · ${esc(shop.code)}${shop.name && shop.name !== shop.code ? ` · ${esc(shop.name)}` : ""}</b><small>Made by the system and locked to the shop. Open the shop</small></div>${ic("next")}</a>` : ""}
+      ${shop ? `<a class="cu-shopbar" href="#outlet/${esc(shop.id)}">${ic("lock")}<div><b>STORE ACCOUNT · ${esc(shop.code)}${shop.name && shop.name !== shop.code ? ` · ${esc(shop.name)}` : ""}</b><small>Locked to the store. Open the store</small></div>${ic("next")}</a>` : ""}
       ${statusBanner(c, orders, ev.data || [])}
       <section class="cust-hero st-${esc(c.status)}">${c.status === "closed" ? closedInfo(c, orders, ev.data || []) : ""}${isApprovedAccount(c) && isStaff() && c.status !== "closed" ? `<div class="ch-band-tag"><span id="pfStanding"></span><span class="ch-medals" id="pfMedals"></span></div>` : ""}
         <div class="ch-pic ch-pic-qr"><div class="ch-photo ch-qrbox"><canvas id="pfQr" aria-label="Customer QR code"></canvas></div>
