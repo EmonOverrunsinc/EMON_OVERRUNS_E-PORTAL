@@ -391,8 +391,27 @@
   let locTimer = null, locOn = false;
   const sendLoc = (l) => Promise.resolve(sb.rpc("record_location", { p_lat: l.lat ?? null, p_lng: l.lng ?? null, p_accuracy: l.accuracy_m ?? null,
     p_status: l.status === "allowed" ? "allowed" : "off", p_device: device().split(" · ").slice(0, 3).join(" · ") })).then(() => {}, () => {});
+  // 3.99.663: THE LOCATION NOTICE (Google Play): before the phone asks for the location the first time, the employee reads
+  // what is collected, when and why; Continue = then the phone asks; Sign Out = nothing is collected
+  const locKey = () => `eo-loc-notice-${S.profile?.id || ""}`;
+  const locNotice = () => new Promise((resolve) => {
+    const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
+    ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locNT"><div class="loc-ic">${ic("pin")}</div><b id="locNT">Location Notice</b>
+      <p>EMON OVERRUNS E-Portal collects your <b>location</b> when you open the E-Portal and <b>every 5 minutes while it is open on the screen</b>, to confirm where staff work and to keep your account safe.</p>
+      <p>It is <b>not</b> collected when the E-Portal is closed. Only the Director can see it. Employee accounts need location ON to use the E-Portal.</p>
+      <a class="loc-pp" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+      <div class="btnrow"><button type="button" class="btn primary" id="locGo">${ic("check")} Continue</button><button type="button" class="btn" id="locNo">${ic("x")} Sign Out</button></div></div>`;
+    document.body.appendChild(ov);
+    $("#locGo", ov).onclick = () => { try { localStorage.setItem(locKey(), "1"); } catch (_) {} ov.remove(); resolve(true); };
+    $("#locNo", ov).onclick = () => { ov.remove(); resolve(false); };
+  });
   async function locationGate() {
     if (!S.session || !S.profile?.role || S.profile.role === "admin" || locOn || $(".loc-ov")) return; // 3.99.494: every employee login (staff, co-admin, view only)
+    let seen = false; try { seen = localStorage.getItem(locKey()) === "1"; } catch (_) {}
+    if (!seen) {
+      let granted = false; try { granted = (await navigator.permissions?.query({ name: "geolocation" }))?.state === "granted"; } catch (_) {}
+      if (!granted && !(await locNotice())) { await sb.auth.signOut({ scope: "local" }); location.reload(); return; }
+    }
     const l = await getLocation(); sendLoc(l);
     if (!locTimer) locTimer = setInterval(async () => { if (document.visibilityState !== "visible" || !S.session) return; const x = await getLocation(); sendLoc(x); if (x.status !== "allowed") locWin(); }, 5 * 60 * 1000);
     if (l.status === "allowed") { locOn = true; return; }
@@ -402,7 +421,7 @@
     if ($(".loc-ov")) return; locOn = false;
     const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
     ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locT"><div class="loc-ic">${ic("pin")}</div><b id="locT">Allow Location</b>
-      <p>Location must be ON to use the portal (Terms · Location).</p>
+      <p>Location must be ON to use the portal. It is collected while the E-Portal is open, to confirm where staff work (Terms · Location).</p>
       <ol><li>Phone or iPad: <b>Settings › Privacy › Location</b> › your browser › <b>Allow</b></li><li>Browser: tap the <b>lock icon</b> beside the address › <b>Location › Allow</b></li></ol>
       <div class="btnrow"><button type="button" class="btn primary" id="locTry">${ic("check")} Try Again</button><button type="button" class="btn" id="locOut">${ic("x")} Sign Out</button></div></div>`;
     document.body.appendChild(ov);

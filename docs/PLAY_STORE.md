@@ -4,7 +4,7 @@ Everything the Play Store asks for is ready in this repository. This page lists 
 
 | Ready | Where |
 |---|---|
-| Android app 1.5 (Android 16, API 36; App Bundle `.aab`) | GitHub › Actions › **Android app** › newest run |
+| Android app 2.0 (versionCode 8; Android 16, API 36; App Bundle `.aab`) | GitHub › Actions › **Android app** › newest run |
 | Privacy Policy | https://www.emonoverruns.online/privacy |
 | Delete Account page | https://www.emonoverruns.online/delete-account |
 | App icon 512 × 512 | `apps/android/play/app-icon-512.png` |
@@ -33,7 +33,7 @@ Everything the Play Store asks for is ready in this repository. This page lists 
        [Convert]::ToBase64String([IO.File]::ReadAllBytes("eportal-release.jks")) | Set-Clipboard
 
    Then GitHub › **Actions › Android app › Run workflow**. When it is done, download **E-Portal-Android-signed**:
-   it holds `EMON-OVERRUNS-E-Portal-1.5.aab` (for the Play Store) and `EMON-OVERRUNS-E-Portal-1.5.apk`.
+   it holds `EMON-OVERRUNS-E-Portal-2.0.aab` (for the Play Store) and `EMON-OVERRUNS-E-Portal-2.0.apk`.
 
 4. **A login for Google's reviewers**: on the E-Portal tap **Create Account** with
    `emonoverruns+playreview@gmail.com` (the code arrives in emonoverruns@gmail.com), name `Play Review`. Then tell
@@ -48,11 +48,12 @@ Everything the Play Store asks for is ready in this repository. This page lists 
 - **Privacy policy**: `https://www.emonoverruns.online/privacy`
 - **App access**: *All or some functionality is restricted* › add instructions: name `Reviewer login`, username
   `emonoverruns+playreview@gmail.com`, password (the one you chose), note: *Sign in on the first screen. The account
-  has viewer access without customer records.*
+  has viewer access without customer records. This account needs location: press Continue on the Location Notice,
+  then allow location.*
 - **Ads**: No, the app has no ads.
 - **Content rating**: email emonoverruns@gmail.com, category *All other app types*. Violence, sexuality, language,
   drugs, gambling: **No**. Users can interact or exchange content: **Yes** (staff chat messages). Shares location:
-  **No**. Digital purchases: **No**.
+  **Yes** (an employee's location is seen by the Director only). Digital purchases: **No**.
 - **Target audience**: **18 and over** only. Not designed for children.
 - **News app**: No. **COVID-19 app**: No. **Government app**: No.
 - **Financial features**: *My app doesn't provide any financial features* (it keeps business records; no loans,
@@ -72,7 +73,10 @@ Everything the Play Store asks for is ready in this repository. This page lists 
     - Photos and videos: Photos
     - Files and docs
     - App info and performance: Diagnostics (page speed, purpose **Analytics**, not linked to a person)
-  - Not collected: location, contacts, calendar, web browsing, device IDs, audio.
+    - Location: **Precise location** (employee accounts only: when the E-Portal opens and every 5 minutes while it is
+      open on the screen, never in the background), purpose **App functionality** and **Fraud prevention, security, and
+      compliance**, not shared. The app shows a **Location Notice** before the phone asks for the location.
+  - Not collected: contacts, calendar, web browsing, device IDs, audio.
 
 ### Store listing (Grow users › Store presence › Main store listing)
 - **App name**: `EMON OVERRUNS E-Portal`
@@ -102,7 +106,7 @@ Everything the Play Store asks for is ready in this repository. This page lists 
 1. **Test and release** › *Production* (Organization account) or *Closed testing* (Personal account) ›
    **Create new release**.
 2. **App signing**: keep **Google-generated key** (recommended) and continue.
-3. Upload `EMON-OVERRUNS-E-Portal-1.5.aab`. Release name `1.5`. Release notes: `First release on Google Play.`
+3. Upload `EMON-OVERRUNS-E-Portal-2.0.aab`. Release name `2.0`. Release notes: `First release on Google Play.`
 4. **Next › Save › Send for review.** Google's review usually takes a few days.
 
 ## 4. After the first upload: full screen without the browser bar
