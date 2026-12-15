@@ -8082,3 +8082,8 @@ html { touch-action: pan-x pan-y; }
 .cu-shopbar div { flex: 1; min-width: 0; } .cu-shopbar b { display: block; color: #14213d; font-size: 14px; overflow-wrap: anywhere; } .cu-shopbar small { display: block; color: #6b7487; font-size: 12.5px; }
 @media (max-width: 420px) { .sa-kpis { grid-template-columns: 1fr 1fr; } .sa-kpis .sa-k:first-child { grid-column: 1 / -1; } .sa-head { flex-wrap: wrap; } }
 .sa-tiles a.os-tile, .sa-tiles a.os-tile span { text-decoration: none; color: inherit; } .sa-tiles a.os-tile.main { color: #fff; }
+
+/* 3.99.644: the pcs sold (optional) on the daily sales */
+.os-pcs { display: block; font-size: 11px; font-weight: 700; color: #6b7487; }
+.os-days td small.os-pcs { display: block !important; margin-top: 1px; }
+.os-pcs-f label small { font-weight: 600; color: #6b7487; }
