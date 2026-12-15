@@ -469,7 +469,9 @@
     const list = cards.data || [], card = list.find((c) => c.status === "active"), at = stepOf(card);
     const ri = await sb.from("card_reissue_requests").select("*").eq("employee_id", em.id).order("filed_at", { ascending: false }).limit(1).then((r) => (r.data || [])[0] || null, () => null);
     const riOpen = ri && ri.status === "pending", riApproved = ri && ri.status === "approved";
-    const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()));
+    // 3.99.658 (SQL 237): one card at a time: a card in use is CANCELLED first; the new card after a cancel keeps its valid date
+    const real = list.filter((c) => c.ended_note !== "MADE BY MISTAKE · UNDONE"), prevCard = real[0];
+    const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()) || prevCard?.status === "cancelled");
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
     const [d, pin] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id)]); // 3.99.577: no ID card fee
@@ -479,6 +481,7 @@
     const left = card?.valid_until ? Math.round((Date.parse(card.valid_until + "T00:00:00Z") - Date.parse(E.isoToday() + "T00:00:00Z")) / 86400000) : null;
     const renewOpen = !!card && left != null && left <= 30 && !riOpen && !riApproved && em.status !== "terminated";
     const remake = !!card && riApproved && em.status !== "terminated";
+    const live = !!card && !expired; // a card in use: cancel it first, then generate the new one
     // what Generate New ID needs: a photo, an approved signature, the name and the position
     // 3.99.505: no login needed: the signature of the login, or the one the Director adds here (SQL 207)
     const hasSig = prof.data?.signature_status === "approved" || !!em.signature_path;
@@ -503,10 +506,10 @@
       old: relBtns }[at] || "";
     const relText = released ? "Scan or upload the signed paper · 1 to 3 pages" : "Release the card";
     const riName = ri?.kind === "renewal" ? "Renewal" : "Reissue";
-    const nextText = riOpen ? `${riName} ${ri.ref_no} · ${ri.kind === "renewal" ? "renew the EOID card" : ri.reason} · review it` : remake ? `${riName} ${ri.ref_no} APPROVED · generate the new ID card` : renewOpen && (at === "active" || at === "old") ? `EOID card ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} ago` : `ends in ${left} day${left === 1 ? "" : "s"}`} · renew it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
+    const nextText = riOpen ? `${riName} ${ri.ref_no} · ${ri.kind === "renewal" ? "renew the EOID card" : ri.reason} · review it` : remake ? (live ? `${riName} ${ri.ref_no} APPROVED · cancel card ${card.card_no} first, then generate the new ID card` : `${riName} ${ri.ref_no} APPROVED · generate the new ID card`) : renewOpen && (at === "active" || at === "old") ? `EOID card ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} ago` : `ends in ${left} day${left === 1 ? "" : "s"}`} · renew it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
       : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
         received: relText, collected: "Scan the back of the card to activate it", old: relText }[at] || "";
-    const nextBtns = riOpen ? `${act("riOk", "Approve", "check", "primary")}${act("riNo", "Reject", "x")}` : remake ? (ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
+    const nextBtns = riOpen ? `${act("riOk", "Approve", "check", "primary")}${act("riNo", "Reject", "x")}` : remake ? (live ? act("idcCancel2", "Cancel Card", "x", "danger") : ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : renewOpen && (at === "active" || at === "old") ? act("riRenew2", "Renew EOID Card", "clock", "primary") : !card ? (em.status !== "terminated" && ready && mayGenerate ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : stepBtns;
     const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
@@ -520,10 +523,11 @@
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
-            ${em.status !== "terminated" && ((!card && mayGenerate) || expired || remake) ? `<button type="button" class="btn${card && !remake ? "" : " primary"}" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
+            ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn primary" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
             ${renewOpen && !(at === "active" || at === "old") ? act("riRenew", "Renew", "clock") : ""}
             ${card && !riOpen && !riApproved && em.status !== "terminated" ? act("riApply", "Reissue", "plus") : ""}
             ${card && em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Card</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Card</button>`) : ""}
+            ${live ? act("idcCancel", "Cancel Card", "x", "danger") : ""}
             ${card ? `<button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button>` : ""}
           </div>
         </div></div>
@@ -532,6 +536,7 @@
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
     const again = () => idCardTab(em, el, reload);
     if ($("#idcNew2", el)) $("#idcNew2", el).onclick = () => $("#idcNew", el)?.click();
+    if ($("#idcCancel2", el)) $("#idcCancel2", el).onclick = () => $("#idcCancel", el)?.click();
     const apply = (kind) => E.cardApply?.({ kind, ...eoidOf(em), after: again }); // 3.99.529: opens with the employee's details
     if ($("#riApply", el)) $("#riApply", el).onclick = () => apply("reissue");
     ["#riRenew", "#riRenew2"].forEach((b) => { if ($(b, el)) $(b, el).onclick = () => apply("renewal"); });
@@ -638,7 +643,11 @@
     if ($("#idcFreeze", el)) $("#idcFreeze", el).onclick = async () => { const n = await why("Freeze Access", `Freeze <b>${esc(fullName(em))}</b>?<br><br>Everything is put on hold: the ID card stops and the employee is signed out and cannot sign in, until you press Unfreeze.`, "Freeze"); if (n === null) return; run("freeze_employee", { p_employee: em.id, p_note: n }, `${fullName(em)} is frozen.`); };
     if ($("#idcUnfreeze", el)) $("#idcUnfreeze", el).onclick = async () => { if (!(await E.confirmBox(`Unfreeze <b>${esc(fullName(em))}</b>? The employee can sign in again.`, { title: "Unfreeze Access", ok: "Unfreeze" }))) return; run("unfreeze_employee", { p_employee: em.id }, `${fullName(em)} is unfrozen.`); };
     if ($("#idcBlack", el)) $("#idcBlack", el).onclick = async () => { const n = await why("Blacklist Card", `Blacklist card <b>${esc(card.card_no)}</b>? It can never be used again.`, "Blacklist"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "blacklisted", p_note: n }, `Card ${card.card_no} blacklisted.`); };
-    if ($("#idcCancel", el)) $("#idcCancel", el).onclick = async () => { const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops at once.`, "Cancel Card"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled.`); };
+    if ($("#idcCancel", el)) $("#idcCancel", el).onclick = async () => {
+      const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops working at once.<br><br>Then press <b>Generate New ID</b>: the new card keeps the same Valid Until (<b>${esc(mdy(card.valid_until))}</b>).`, "Cancel Card");
+      if (n === null || !(await E.directorAuth?.(`Cancel card ${card.card_no}`))) return;
+      run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled. Now generate the new ID card.`);
+    };
     // 3.99.505: the employee's signature, added by the Director before any login (approved at once, SQL 207)
     if ($("#idcSig", el)) E.pickSignature($("#idcSig", el), em.id, `Signature — ${fullName(em)}`, async (path) => {
       const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
@@ -657,19 +666,24 @@
     };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
-      // 3.99.457: how long the card is valid is chosen here, before the card; after it is made the dates are locked (SQL 189)
-      const months = await new Promise((done) => {
+      // 3.99.658: the valid date is automatic and locked (SQL 237): the first card 3 months; after a cancel the same valid date;
+      // after an expired card or an approved renewal 1 year
+      const today = E.isoToday(), renewal = riApproved && ri.kind === "renewal";
+      const plus = (n) => { const [y, m, d] = today.split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); if (t.getUTCDate() !== d) t.setUTCDate(0); return t.toISOString().slice(0, 10); };
+      const keep = !!prevCard && prevCard.valid_until >= today && !renewal;
+      const until = !prevCard ? plus(3) : keep ? prevCard.valid_until : plus(12);
+      const vHead = !prevCard ? "Valid 3 months" : keep ? `Valid until ${mdy(until)}` : "Valid 1 year";
+      const vSub = !prevCard ? `First card · from today until ${mdy(until)}` : keep ? `Reissue · the same Valid Until as card ${prevCard.card_no}` : `${renewal ? "Renewal" : "Reissue"} · from today until ${mdy(until)}`;
+      const go = await new Promise((done) => {
         let ok = false;
-        const md = E.modal("Generate New ID", `<p style="margin-top:0">${card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>? Card <b>${esc(card.card_no)}</b> stops working at once.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`} The card shows the employee's details as they are now.</p>
-          <div class="fields wide"><label for="idcVal">ID Card Valid</label><select id="idcVal"><option value="6" selected>6 months</option><option value="12">12 months</option></select></div>`,
-          `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcGo">${ic("plus")} Generate New ID</button>`, { onClose: () => { if (!ok) done(null); } });
-        if (em.card_valid_months) $("#idcVal", md.el).value = String(em.card_valid_months === 12 ? 12 : 6);
+        const md = E.modal("Generate New ID", `<p style="margin-top:0">${card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>? Card <b>${esc(card.card_no)}</b> has expired.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`} The card shows the employee's details as they are now.</p>
+          <div class="idc-valid">${ic("t_calendar_month")}<div><b>${esc(vHead)}</b><small>${esc(vSub)} · set automatically, locked</small></div></div>`,
+          `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcGo">${ic("plus")} Generate New ID</button>`, { onClose: () => { if (!ok) done(false); } });
         $("[data-x]", md.el).onclick = () => md.close();
-        $("#idcGo", md.el).onclick = () => { ok = true; const v = Number($("#idcVal", md.el).value) || 6; md.close(); done(v); };
+        $("#idcGo", md.el).onclick = () => { ok = true; md.close(); done(true); };
       });
-      if (!months) return;
-      let { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id, p_months: months });
-      if (error && /p_months|function|PGRST202/.test(error.message || "")) ({ data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id })); // before SQL 189
+      if (!go) return;
+      const { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id });
       if (error) return fail(error, "Could not generate the ID card");
       toast(`ID card ${data.card_no} generated. Next: Send to Printing.`); E.eoidsReady?.(true); again(); // 3.99.553: the new EOID
     };

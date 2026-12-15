@@ -8187,3 +8187,8 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.654: customer History (iPad / computer table): the date and the time wrap inside their column, never over the Action */
 .hist-fit table:not(.cards) td:nth-child(1), .hist-fit table:not(.cards) th:nth-child(1) { white-space: normal !important; word-break: normal !important; overflow-wrap: normal !important; width: 22%; padding-right: 12px !important; }
 @media (min-width: 601px) { .hist-fit table.grid.cards td:nth-child(1) { white-space: normal !important; word-break: normal !important; overflow-wrap: normal !important; } }
+/* 3.99.658: Generate New ID: the automatic valid time */
+.idc-valid { display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 12px 14px; border: 1px solid #cfdcf5; border-radius: 12px; background: #f3f7ff; }
+.idc-valid > svg.ic { width: 28px; height: 28px; flex: none; fill: #1d4fb0; }
+.idc-valid b { display: block; font-size: 15px; color: #0f2a5c; }
+.idc-valid small { display: block; margin-top: 2px; color: #4a5875; font-size: 12.5px; line-height: 1.35; }
