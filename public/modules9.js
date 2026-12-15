@@ -319,8 +319,9 @@
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
   // 3.99.450: THE ID CARD JOURNEY, step by step, from the job application to the employee's own PIN (done: green with the
   // date; the next step: gold with NEXT)
-  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["ready", "PHOTO & SIGNATURE"], ["generated", "GENERATED"], ["waiting_print", "PRINTING"],
-    ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]]; // 3.99.578: no PIN step (one login password)
+  // 3.99.662: no PHOTO & SIGNATURE, GENERATED or ARRIVED OFFICE rows: after PRINTING the office marks RECEIVED OFFICE at once
+  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["waiting_print", "PRINTING"],
+    ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]]; // 3.99.578: no PIN step (one login password)
   const JICON = { sub: "doc", appr: "verified", ready: "camera", generated: "idcard", waiting_print: "print", arrived: "building", received: "inbox", collected: "handshake", active: "taskalt" };
   const shortDay = (iso) => { const [, m, d] = String(iso || "").slice(0, 10).split("-"); return m ? `${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][+m - 1]} ${+d}` : ""; };
   function journeyHtml({ sub, appr, ready, card, pin }) {
@@ -498,7 +499,7 @@
         <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>` : ""}`;
     const stepBtns = !card ? "" : {
       generated: `${act("idfPrint", "Send to Printing", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
-      waiting_print: act("idfArrived", "Arrived Office", "check", "primary"),
+      waiting_print: act("idfArrived", "Received Office", "check", "primary"),
       arrived: act("idfReceived", "Received Office", "check", "primary"),
       received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
@@ -506,7 +507,7 @@
     const relText = released ? "Scan or upload the signed paper · 1 to 3 pages" : "Release the card";
     const riName = ri?.kind === "renewal" ? "Renewal" : "Reissue";
     const nextText = riOpen ? `${riName} ${ri.ref_no} · ${ri.kind === "renewal" ? "renew the EOID card" : ri.reason} · review it` : remake ? (live ? `${riName} ${ri.ref_no} APPROVED · cancel card ${card.card_no} first, then generate the new ID card` : `${riName} ${ri.ref_no} APPROVED · generate the new ID card`) : renewOpen && (at === "active" || at === "old") ? `EOID card ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} ago` : `ends in ${left} day${left === 1 ? "" : "s"}`} · renew it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
-      : { generated: "Send the card to printing", waiting_print: "Mark when the printed card arrives", arrived: "Mark the card received at the office",
+      : { generated: "Send the card to printing", waiting_print: "Mark the printed card received at the office", arrived: "Mark the card received at the office",
         received: relText, collected: "Scan the back of the card to activate it", old: relText }[at] || "";
     const nextBtns = riOpen ? `${act("riOk", "Approve", "check", "primary")}${act("riNo", "Reject", "x")}` : remake ? (live ? act("idcCancel2", "Cancel Card", "x", "danger") : ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
       : renewOpen && (at === "active" || at === "old") ? act("riRenew2", "Renew EOID Card", "clock", "primary") : !card ? (em.status !== "terminated" && ready && mayGenerate ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
@@ -570,10 +571,13 @@
       toast("Sent to printing.");
       again();
     };
+    // 3.99.662: ONE step after printing: RECEIVED OFFICE (the card file is saved final, then arrived + received together)
     if ($("#idfArrived", el)) $("#idfArrived", el).onclick = async () => { // 3.99.515: the last copy of the card file (with the latest data), then it is final
-      if (!(await E.confirmBox(`Mark card <b>${esc(card.card_no)}</b> ARRIVED at the office?<br><br>From now on the card cannot change. New data needs a reissue (a new card).`, { title: "ID Card", ok: "Arrived" }))) return;
+      if (!(await E.confirmBox(`The office received printed card <b>${esc(card.card_no)}</b>?<br><br>From now on the card cannot change. New data needs a new card.<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`, { title: "Received Office", ok: "Received" }))) return;
       try { await storeIssuedCard(em.id, true); } catch (e) { return fail(e, "Could not save the card file"); }
-      step("card_arrived", { p_card: card.id }, "Card arrived at the office. The card is final now.");
+      const a = await sb.rpc("card_arrived", { p_card: card.id });
+      if (a.error) return fail(a.error, /function|schema cache|PGRST202/.test(a.error.message || "") ? "Run the database update 170 first" : "Could not save this step");
+      step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`);
     };
     if ($("#idfReceived", el)) $("#idfReceived", el).onclick = () => step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`,
       `The office received card <b>${esc(card.card_no)}</b>?<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`);
