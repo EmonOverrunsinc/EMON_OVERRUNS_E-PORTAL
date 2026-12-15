@@ -8087,3 +8087,9 @@ html { touch-action: pan-x pan-y; }
 .os-pcs { display: block; font-size: 11px; font-weight: 700; color: #6b7487; }
 .os-days td small.os-pcs { display: block !important; margin-top: 1px; }
 .os-pcs-f label small { font-weight: 600; color: #6b7487; }
+
+/* 3.99.646: choose the Store Account (one time) */
+.sa-choose { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: #fff8e6; border: 1px solid #f1d28a; color: #7a5200; font-size: 13px; }
+.sa-choose > .ic { width: 18px; height: 18px; flex: none; } .sa-choose span { flex: 1 1 200px; min-width: 0; }
+.sa-none .btn + .btn { margin-top: 0; }
+.sa-pick .hint .ic { width: 14px; height: 14px; vertical-align: -2px; }
