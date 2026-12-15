@@ -2990,7 +2990,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="ch-pic"><div class="ch-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>
           <label class="btn small ico" for="mpFile" title="Change photo" aria-label="Change photo">${ic("camera")}</label><input type="file" id="mpFile" accept="image/*" hidden></div>
         <div class="ch-main"><div class="ch-name"><h2>${esc(myName())}</h2></div>
-          <div class="ch-sub">${E.titleHtml(S.profile.role, emp?.position)} · ${esc(S.session.user.email)}</div>
+          <div class="ch-sub">${E.titleHtml(S.profile.role, emp?.position)}<span class="ch-mail">${esc(S.session.user.email)}</span></div>
           ${emp ? `<div class="ch-ids">${idBox("Employee No", emp.employee_no)}${idBox("Position", emp.position)}${idBox("Date Hired", mdy(emp.date_hired))}${idBox("Monthly Salary", peso(emp.monthly_salary))}</div>` : ""}
         </div>
       </section>
