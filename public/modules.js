@@ -972,7 +972,7 @@
         <form id="cuForm" class="fields wide">
           <label for="cuQ">Name / Account</label><input type="search" id="cuQ" placeholder="Name, account no, business or phone">
         </form></fieldset></div>
-      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Shop Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
+      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Store Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
 </div>
       <div id="cuRes">${busy("Searching")}</div>`);
     const fresh = E.loadGuard();
@@ -1297,7 +1297,7 @@
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
     const shop = shops.get(c.id); // 3.99.642: the account of a shop
     $("#main").innerHTML = `
-      ${shop ? `<a class="cu-shopbar" href="#outlet/${esc(shop.id)}">${ic("lock")}<div><b>SHOP ACCOUNT · ${esc(shop.code)}${shop.name && shop.name !== shop.code ? ` · ${esc(shop.name)}` : ""}</b><small>Made by the system and locked to the shop. Open the shop</small></div>${ic("next")}</a>` : ""}
+      ${shop ? `<a class="cu-shopbar" href="#outlet/${esc(shop.id)}">${ic("lock")}<div><b>STORE ACCOUNT · ${esc(shop.code)}${shop.name && shop.name !== shop.code ? ` · ${esc(shop.name)}` : ""}</b><small>Made by the system and locked to the shop. Open the shop</small></div>${ic("next")}</a>` : ""}
       ${statusBanner(c, orders, ev.data || [])}
       <section class="cust-hero st-${esc(c.status)}">${c.status === "closed" ? closedInfo(c, orders, ev.data || []) : ""}${isApprovedAccount(c) && isStaff() && c.status !== "closed" ? `<div class="ch-band-tag"><span id="pfStanding"></span><span class="ch-medals" id="pfMedals"></span></div>` : ""}
         <div class="ch-pic ch-pic-qr"><div class="ch-photo ch-qrbox"><canvas id="pfQr" aria-label="Customer QR code"></canvas></div>
