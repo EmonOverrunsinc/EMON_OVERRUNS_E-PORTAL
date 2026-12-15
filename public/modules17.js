@@ -1244,6 +1244,8 @@
     $("#saSet", m.el).onclick = async (e) => {
       if (!cust) return;
       if (!(await E.confirmBox(`Make <b>${esc(E.fullName(cust))}</b> (${esc(cust.account_no || "")}) the Store Account of <b>${esc(o.code)}</b>?<br><br>It is locked for good: nobody can change it later.`, { title: "Save and Lock", ok: "Save and Lock" }))) return;
+      // 3.99.647: the Director's password or passkey first
+      if (!E.directorAuth || !(await E.directorAuth(`Lock the Store Account of ${o.code}`))) return;
       E.setBusy(e.target, true, "Saving");
       const { error } = await sb.rpc("shop_account_set", { p_outlet: o.id, p_customer: cust.id });
       if (error) { E.setBusy(e.target, false); return toast(/shop_account_set|PGRST202|schema cache/i.test(error.message || "") ? "Please run the database update 235 first (Choose Store Account)." : error.message || "Could not save.", true); }
