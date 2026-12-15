@@ -1284,7 +1284,7 @@
     const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || [], aiLog.data || []).length : 0})`];
     const showOrders = isStaff() && !!E.customerOrdersOf; // 3.37: the customer's orders (tab 10)
     if (showOrders) tabs.push("Purchase Orders");
-    const boss = isAdmin(); // 3.99.220: INFO only for the Director: the bio data, documents, medals history and forms
+    const boss = isAdmin(); // 3.99.220: INFO only for the Director: the personal information, documents, medals history and forms
     const achAt = isStaff() && !boss ? tabs.push("Achieved") - 1 : -1; // 3.99.180/200: medals and the prize pool (staff)
     const infoAt = boss ? tabs.push("Personal Details") - 1 : -1;
     E._cuLog = { title: `${c.account_no || c.application_no || ""} ${fullName(c)}`, entries: () => [
@@ -1339,7 +1339,7 @@
         ${showOrders ? `<div data-p="10" hidden id="pfOrders">${busy()}</div>` : ""}
         ${achAt >= 0 ? `<div data-p="${achAt}" hidden id="pfAchTab" data-cid="${esc(c.id)}">${busy()}</div>` : ""}
         ${boss ? `<div data-p="${infoAt}" hidden class="pf-info">
-          <div class="info-sec"><h4>${ic("user")} Bio Data</h4>${E.vaultBox("Bio Data", bioTable(c))}</div>
+          <div class="info-sec"><h4>${ic("user")} Personal Information</h4>${E.vaultBox("Personal Information", bioTable(c))}</div>
           <div class="docgrid">${docCard({ key: "app", title: isApprovedAccount(c) ? "Customer Details" : "Customer Application Form", tag: "System Generated",
         sub: isApprovedAccount(c) ? `${c.account_no || c.application_no} · System`: `${c.application_no} · Print · Sign`, ownerType: "customer", ownerId: c.id, att, kind: "__system", canUpload: false, print: () => printApplication(c),
         approved: isApprovedAccount(c) ? (() => { const a = [...(ev.data || [])].reverse().find((x) => x.action === "approve"); return { name: a?.actor_name || "", at: a?.created_at || c.reviewed_at }; })() : null })}</div>
@@ -1519,7 +1519,7 @@
       ["Settlement Adjustment", `${st < 0 ? "− " : st > 0 ? "+ " : ""}PHP ${peso(Math.abs(st))}`], ["Total Paid", "PHP " + peso(b.total_paid)],
       ["Credits / Discounts", "PHP " + peso(b.total_credits)], ["Balance Due", "PHP " + peso(b.balance_due)]] : [];
     const a = appRows(c);
-    const rows = [ // 3.99.220: the account figures only (the bio data is in the Director's Info tab)
+    const rows = [ // 3.99.220: the account figures only (the personal information is in the Director's Info tab)
       ["Full Name", fullName(c).toUpperCase()], ["Account No", c.account_no], ...(c.uid ? [["UID", E.uidText(c.uid)]] : []), a.credit, a.opening, ...money, // 3.99.262: the full name first
       [["pending", "verified", "rejected"].includes(c.status) ? "Application Date" : "Opening Date", mdy(c.application_date)], ["Account Status", c.status.toUpperCase()], ["Status Note", c.status_note]
     ];
