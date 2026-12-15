@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.652"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.653"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.652"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.653"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -436,11 +436,17 @@
     // 3.99.630: Google icons (a green tick: done; a red alert: a problem), and a server's technical error in plain words
     const text = String(msg == null ? "" : msg).replace(/^\s*[✔✓✅✖⚠]\s*/u, "");
     const info = !err && /^(Please|Uploading|Opening|Saving|Approved .*Saving|Note:)/.test(text); // an instruction or a wait: no "done" tick
-    t.innerHTML = `<span class="toast-ic${info ? " info" : ""}" aria-hidden="true">${ic(err ? "alert" : info ? "info" : "okc")}</span><span class="toast-msg"></span>`;
-    t.lastChild.textContent = err ? plainError(text) : text;
+    // 3.99.653: a clean white card: a coloured icon (green done · blue info · red problem), a title, the message, and a
+    // thin bar that shows how long it stays; a tap closes it
+    const ms = err ? 7000 : 3500, kind = err ? "bad" : info ? "inf" : "ok";
+    t.classList.add("t2", "t-" + kind);
+    t.innerHTML = `<span class="toast-ic${info ? " info" : ""}" aria-hidden="true">${ic(err ? "alert" : info ? "info" : "okc")}</span><span class="toast-tx"><b class="toast-tt">${err ? "Something went wrong" : info ? "Please note" : "Done"}</b><span class="toast-msg"></span></span><i class="toast-bar" style="animation-duration:${ms}ms" aria-hidden="true"></i>`;
+    $(".toast-msg", t).textContent = err ? plainError(text) : text;
     document.body.insertBefore(t, $(".toast")); // the newest first (and highest on the screen)
     stackToasts();
-    setTimeout(() => { t.classList.add("out"); setTimeout(() => { t.remove(); stackToasts(); }, 300); }, err ? 7000 : 3500);
+    const close = () => { if (t.classList.contains("out")) return; t.classList.add("out"); setTimeout(() => { t.remove(); stackToasts(); }, 300); };
+    t.addEventListener("click", close);
+    setTimeout(close, ms);
   }
   // 3.99.630: what a server or browser error means, in plain words. When a rule matches, the whole technical part
   // is replaced (the portal's own words before it, e.g. "Could not save.", stay)
@@ -2509,6 +2515,40 @@
   // that was open (Files, Documents …) opens again, so the new file is in view at once. Another record, or the same
   // record opened again later, starts on its first tab.
   const OPEN_TAB = { key: "", i: 0 };
+
+  // ---------- 3.99.653: every tab bar of the portal as icon tiles (like the store Records window) ----------
+  // Each tab gets a Google icon over its words; a count "(n)" becomes a small gold badge. Runs again by itself when a
+  // page, a window or a tab's words change (a MutationObserver, once per frame).
+  const TAB_IC = [
+    [/payslip|salary|bill\b|invoice|statement|voucher|expense|receipt/i, "receipt"], [/unpaid/i, "receipt"], [/payment|cash out|paid|partial|wallet/i, "wallet"],
+    [/waiting|pending|request|follow/i, "clock"], [/approved|completed|done|active/i, "check"], [/reject|cancel|void|blocked|removed/i, "x"],
+    [/overdue|problem|missing/i, "alert"], [/history|log|change/i, "clock"], [/document|file|attach/i, "folder"], [/box|lot|stock/i, "box"],
+    [/order|purchase|delivery|gate/i, "order"], [/tracking|location|gps/i, "pin"], [/return/i, "rotate"], [/credit/i, "tag"],
+    [/private|secret/i, "lock"], [/access|password/i, "key"], [/id card|eoid/i, "idcard"], [/achiev|award|rank|medal/i, "crown"],
+    [/employee|staff|account|people|users/i, "users"], [/detail|profile|personal|info/i, "user"], [/report|month|record|sales|soa/i, "doc"],
+    [/replied|sent|send/i, "send"], [/^new\b|unread/i, "mail"], [/notice|released/i, "stamp"], [/^all\b/i, "menu"], [/device/i, "device"],
+    [/line/i, "order"]];
+  const tabIcon = (t) => (TAB_IC.find(([re]) => re.test(t)) || [, "doc"])[1];
+  function tileTabs() {
+    document.querySelectorAll(".tabs:not(.rec-tabs)").forEach((bar) => {
+      if (!bar.classList.contains("tt-tabs")) bar.classList.add("tt-tabs");
+      for (const b of bar.children) {
+        if (b.tagName !== "BUTTON") continue;
+        b.querySelectorAll("[data-n]").forEach((s) => { const m = /^\s*\((\d+)\)\s*$/.exec(s.textContent); if (m) { s.textContent = m[1]; s.classList.add("tt-n"); } s.classList.toggle("tt-zero", /^\s*0?\s*$/.test(s.textContent)); });
+        if (b.querySelector(":scope > svg.ic")) continue;
+        for (const n of [...b.childNodes]) {
+          if (n.nodeType !== 3 || !n.textContent.trim()) { if (n.nodeType === 3) n.remove(); continue; }
+          const m = /^(.*?)\s*\((\d+)\)\s*$/.exec(n.textContent.trim());
+          const sp = document.createElement("span"); sp.className = "tt-l"; sp.textContent = m ? m[1] : n.textContent.trim();
+          n.replaceWith(sp);
+          if (m && m[2] !== "0") { const em = document.createElement("em"); em.className = "tt-n"; em.textContent = m[2]; sp.after(em); }
+        }
+        b.insertAdjacentHTML("afterbegin", ic(tabIcon(b.textContent.trim())));
+      }
+    });
+  }
+  { let q = 0; const run = () => { q = 0; tileTabs(); };
+    new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); }
   function keepTab(sel, key, first = 0) { // 3.99.548: first: the tab a record opens on (a purchase order: Tracking)
     const btns = $$(sel + " button");
     if (OPEN_TAB.key !== key) { OPEN_TAB.key = key; OPEN_TAB.i = first; }
