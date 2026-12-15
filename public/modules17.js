@@ -122,15 +122,16 @@
   const nowHtml = (o) => { const s = storeNow(o); if (!s) return "";
     return `<div class="on-top"><i></i><b>${s.word}</b><span>${esc(s.t)}</span></div><small>${ic("clock")} Today ${esc(todayText(o))}</small>`; };
 
-  // the money of the shops for a month (and today): sales and expenses (3.99.620: no customer account any more)
+  // the money of the shops for a month (and today): sales, expenses and the payments of the shop's customer account (3.99.642)
   async function monthMoney(outlets, m) {
-    const ids = outlets.map((o) => o.id);
+    const ids = outlets.map((o) => o.id), custs = outlets.map((o) => o.customer_id).filter(Boolean);
     if (!ids.length) return { sales: [], exps: [], pays: [] };
-    const [s, x] = await Promise.all([
+    const [s, x, p] = await Promise.all([
       E.allRows(() => sb.from("outlet_sales").select("outlet_id, sale_date, total, cash").in("outlet_id", ids).gte("sale_date", `${m}-01`).lte("sale_date", monthEnd(m)).order("id")),
-      E.allRows(() => sb.from("outlet_expenses").select("outlet_id, exp_date, kind, amount").in("outlet_id", ids).gte("exp_date", `${m}-01`).lte("exp_date", monthEnd(m)).order("id"))]);
+      E.allRows(() => sb.from("outlet_expenses").select("outlet_id, exp_date, kind, amount").in("outlet_id", ids).gte("exp_date", `${m}-01`).lte("exp_date", monthEnd(m)).order("id")),
+      custs.length ? E.allRows(() => sb.from("payments_received").select("customer_id, paid_date, amount").in("customer_id", custs).gte("paid_date", `${m}-01`).lte("paid_date", monthEnd(m)).order("id")) : { data: [] }]);
     if (s.error || x.error) throw s.error || x.error;
-    return { sales: s.data || [], exps: x.data || [], pays: [] };
+    return { sales: s.data || [], exps: x.data || [], pays: p.error ? [] : p.data || [] };
   }
   function monthTotals(sales, exps, pays) {
     const net = sum(sales, "total"), paid = sum(pays, "amount");
@@ -144,18 +145,22 @@
   const shopMoney = (o, money) => {
     const sales = money.sales.filter((r) => r.outlet_id === o.id);
     const exps = money.exps.filter((r) => r.outlet_id === o.id);
-    const pays = [];
+    const pays = acctPays(o, money.pays);
     return { ...monthTotals(sales, exps, pays), exps, hasActivity: Boolean(sales.length || exps.length || pays.length),
       today: sum(sales.filter((r) => r.sale_date === today()), "total"),
       todayOut: sum(exps.filter((r) => r.exp_date === today() && r.kind === "daily"), "amount") };
   };
 
+  // 3.99.642: the payments of the shop's customer account, from the day the shop was made (paid from its cash out)
+  const acctPays = (o, pays) => (o.customer_id ? pays.filter((r) => r.customer_id === o.customer_id && r.paid_date >= String(o.created_at).slice(0, 10)) : []);
   async function statementMonths(outlet, mine) {
     const id = outlet.id;
     const visible = (query) => mine ? query.eq("created_by", E.meId()) : query;
     const results = await Promise.all([
       E.allRows(() => visible(sb.from("outlet_sales").select("sale_date").eq("outlet_id", id)).order("sale_date")),
-      E.allRows(() => visible(sb.from("outlet_expenses").select("exp_date").eq("outlet_id", id)).order("exp_date").order("id"))
+      E.allRows(() => visible(sb.from("outlet_expenses").select("exp_date").eq("outlet_id", id)).order("exp_date").order("id")),
+      !mine && outlet.customer_id ? E.allRows(() => sb.from("payments_received").select("paid_date").eq("customer_id", outlet.customer_id)
+        .gte("paid_date", String(outlet.created_at).slice(0, 10)).order("paid_date").order("id")) : { data: [] }
     ]);
     if (results.some((result) => result.error)) return null;
     return [...new Set(results.flatMap(({ data }) => (data || []).map((row) => String(row.sale_date || row.exp_date || row.paid_date || "").slice(0, 7)).filter(Boolean)))].sort().reverse();
@@ -178,10 +183,11 @@
       <div class="ol-kpis k4">${kpi("Today's Net Sales", T((r) => r.today))}${kpi("Today's Expenses", T((r) => r.todayOut))}${kpi("Today's Net", T((r) => r.today - r.todayOut))}${kpi("Net Balance", T((r) => r.pool), "bal")}</div>
       ${rows.map((r) => `<a class="ol-row" href="#outlet/${esc(r.o.id)}"><b>${esc(r.o.code)}<span class="ol-rk" data-oid="${esc(r.o.id)}"></span></b><span>${esc(r.o.name !== r.o.code ? r.o.name : r.o.address || "")}</span><em class="ol-dd"><i class="${r.yday ? "" : "no"}">YESTERDAY <b>PHP ${peso(r.yday)}</b></i>${r.today ? `<i>TODAY <b>PHP ${peso(r.today)}</b></i>` : ""}</em><small class="${r.pool < 0 ? "neg" : ""}">Net Balance PHP ${peso(r.pool)}</small>${opt.stock && isAdmin() ? `<small class="ol-stk" data-sid="${esc(r.o.id)}" hidden></small>` : ""}</a>`).join("")}</div>`;
     rankCards(holder, monthNow());
-    if (opt.stock && isAdmin()) stockData(outlets.map((o) => o.id)).then((d) => { // 3.99.620: the stock left and the balance of each shop
-      if (d.error) return;
-      holder.querySelectorAll(".ol-stk").forEach((el) => { const k = stockOf(el.dataset.sid, d); if (!k.from) return;
-        el.innerHTML = `${ic("box")} STOCK <b>${pcs(k.left)} PCS</b> · TO PAY <b class="${k.bal < 0 ? "neg" : ""}">PHP ${peso(k.bal)}</b>`; el.hidden = false; });
+    const custs = outlets.map((o) => o.customer_id).filter(Boolean); // 3.99.642: what each shop's customer account owes
+    if (opt.stock && isAdmin() && custs.length) Promise.resolve(sb.from("customer_balances").select("customer_id, balance_due").in("customer_id", custs)).then(({ data }) => {
+      const due = new Map((data || []).map((x) => [x.customer_id, num(x.balance_due)]));
+      holder.querySelectorAll(".ol-stk").forEach((el) => { const o = outlets.find((x) => x.id === el.dataset.sid); if (!o?.customer_id || !due.has(o.customer_id)) return;
+        const v = due.get(o.customer_id); el.innerHTML = `${ic("user")} ACCOUNT TO PAY <b class="${v < 0 ? "neg" : ""}">PHP ${peso(v)}</b>`; el.hidden = false; });
     }, () => {});
   };
   // 3.99.178: the month's rank (Top 10 by net sales) on each shop
@@ -366,7 +372,9 @@
       e.target.disabled = false;
       if (r.error) return fail(r.error, /duplicate|unique/i.test(r.error.message) ? `The code ${row.code} is already used.` : "Could not save the outlet");
       const lease = o ? [] : Array.from($("#olLease", m.el)?.files || []);
-      m.close(); toast(o ? "Store saved." : `${row.code} added.`);
+      // 3.99.642: a new shop gets its own customer account (the database makes it; this asks again if it was not made)
+      const acct = o ? null : await Promise.resolve(sb.rpc("shop_account_make", { p_outlet: r.data.id })).then((x) => (x.error ? null : x.data), () => null);
+      m.close(); toast(o ? "Store saved." : `${row.code} added${acct ? " with its own customer account" : ""}.`);
       if (lease.length) await saveLease(r.data, lease);
       location.hash = "outlet/" + r.data.id; if (o) E.route();
     };
@@ -386,15 +394,17 @@
     if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
     const first = week ? `${since.slice(0, 7)}-01` : `${m}-01`, last = week ? today() : monthEnd(m);
     const mine = !!S.hideMoney && !isAdmin();
-    const [st, sales, exps, soaMonths, clos, dayH] = await Promise.all([
+    const [st, sales, exps, soaMonths, clos, dayH, payRows, cust] = await Promise.all([
       sb.from("outlet_staff").select(STAFF_SEL).eq("outlet_id", id).then((r) => r.data || []),
       sb.from("outlet_sales").select("*").eq("outlet_id", id).gte("sale_date", first).lte("sale_date", last).order("sale_date", { ascending: false }).then((r) => r.data || []),
       sb.from("outlet_expenses").select("*").eq("outlet_id", id).gte("exp_date", first).lte("exp_date", last).order("exp_date", { ascending: false }).then((r) => r.data || []),
       week ? [] : statementMonths(o, mine),
       sb.from("outlet_closures").select("*").eq("outlet_id", id).gte("day", first < today() ? first : today()).order("day").limit(120).then((r) => (r.error ? null : r.data || []), () => null),
-      sb.from("outlet_day_hours").select("*").eq("outlet_id", id).eq("day", today()).maybeSingle().then((r) => (r.error ? undefined : r.data), () => undefined)]);
+      sb.from("outlet_day_hours").select("*").eq("outlet_id", id).eq("day", today()).maybeSingle().then((r) => (r.error ? undefined : r.data), () => undefined),
+      o.customer_id && !mine ? sb.from("payments_received").select("id, receipt_no, paid_date, amount, customer_id").eq("customer_id", o.customer_id).gte("paid_date", first).lte("paid_date", last).order("paid_date", { ascending: false }).then((r) => r.data || [], () => []) : [],
+      o.customer_id && !mine ? sb.from("customers").select("id, first_name, middle_name, last_name, account_no").eq("id", o.customer_id).maybeSingle().then((r) => r.data, () => null) : null]);
     if (!here()) return;
-    const pays = []; // 3.99.620: no customer account: the stock is in the Stock Book
+    const pays = acctPays(o, payRows); // 3.99.642: the payments of the shop's customer account
     o._closed = (clos || []).some((c) => c.day === today() && c.status === "approved"); // 3.99.196: an approved non-working day
     o._today = dayH || null; o._dayHoursOk = dayH !== undefined; // 3.99.204: today's hours (late open / early close)
     // 3.99.175: an employee without "13 See Balances & History": only the sales and expenses he or she recorded (with their
@@ -465,7 +475,7 @@
       boss || edit ? act("olHours", "clock", "Today's Hours") + act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Records"),
       boss ? act("olEdit", "edit", "Edit Shop") : "",
-      boss ? act("olStock", "box", "Stock") : "", // 3.99.635: the Stock Book opens from a small button
+      !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Customer Account") : "", // 3.99.642: the shop's own customer account
       act("olSales", "receipt", "Sales")].join("");
     $("#olBody").innerHTML = `
       <section class="os-hero">
@@ -486,11 +496,7 @@
       <section class="os-info" id="osInfo" hidden><div class="os-info-head"><b>${ic("folder")} Records · ${esc(o.code)}</b><button type="button" class="btn small" id="osInfoClose">${ic("x")} Close</button></div>
         <div class="tabs os-tabs" id="osTabs">${tabs.map(([t, n], k) => `<button type="button" class="${k ? "" : "on"}" data-t="${k}">${esc(t)}${n ? ` <em>${n}</em>` : ""}</button>`).join("")}</div>
         <div class="tabpanes os-panes" id="osPanes">${tabs.map(([, , html], k) => `<div data-p="${k}" class="os-pane"${k ? " hidden" : ""}>${html}</div>`).join("")}</div></section>`;
-    if ($("#olStock")) $("#olStock").onclick = () => { // 3.99.635: the Stock Book in a window (the Director only)
-      const sm = E.modal(`${o.code} · Stock`, `<section class="sb-card sb-in-modal">${busy()}</section>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
-      $("[data-x]", sm.el).onclick = () => sm.close();
-      stockCard(o, $(".sb-card", sm.el));
-    };
+    if ($("#olAcct")) $("#olAcct").onclick = () => shopAccount(o); // 3.99.642
     if ($("#olSales")) $("#olSales").onclick = () => $("#osDaily")?.scrollIntoView({ behavior: "smooth", block: "start" }); // 3.99.635: to the daily sales
     $$("#osTabs button").forEach((t) => (t.onclick = () => { $$("#osTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#osPanes > div").forEach((q) => (q.hidden = q.dataset.p !== t.dataset.t)); }));
     E.keepTab("#osTabs", "outlet:" + id);
@@ -566,7 +572,7 @@
     if ($("#olHours")) $("#olHours").onclick = () => hoursForm(o, m);
     if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
     if ($("#olMrep")) $("#olMrep").onclick = () => monthReports(o, m, sales, exps); // 3.99.432
-    if ($("#olSoa")) $("#olSoa").onclick = () => printSoa(o, m, { sales, exps, pays, net, out, cash, paid, op: opCost, used: usedM, pool, drawer, staff: st });
+    if ($("#olSoa")) $("#olSoa").onclick = () => printSoa(o, m, { sales, exps, pays, net, out, cash, paid, cust, op: opCost, used: usedM, pool, drawer, staff: st });
     E.setRecords(`Store: ${o.code}`);
     document.body.classList.remove("os-info-open");
     let want = ""; try { want = sessionStorage.getItem("eoSoaPrint") || ""; } catch (_) {}
@@ -595,7 +601,6 @@
           <small id="osDateHelp">${row ? "Changing the sales date leaves separately recorded expenses and cash outs on their original dates." : "Choose the date the sales were made."}</small><small class="os-taken" id="osTaken" hidden></small></div>
         <p class="span2 hint err" id="osSaveError" role="alert" hidden></p>
         <div><label for="osNet">Total Net Sales *</label><input id="osNet" class="os-amt os-net" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.total) ? esc(row.total) : ""}" placeholder="0.00"></div>
-        <div><label for="osPcs">Pcs Sold</label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         <div><label for="os_gcash">GCash</label><input id="os_gcash" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.gcash) ? esc(row.gcash) : ""}" placeholder="0.00"></div>
         <div${row ? " hidden" : ""}><label for="os_cash">${ic("lock")} Cash</label><input id="os_cash" class="locked" type="number" readonly tabindex="-1" value="${row ? esc(num(row.cash)) : ""}" placeholder="0.00"></div>
 
@@ -664,14 +669,11 @@
       data.cash = val("os_cash");
       data.gcash = gcashAmount();
       if (allCash?.checked) legacyKeys.forEach((key) => { data[key] = 0; });
-      const pv = $("#osPcs", m.el).value.trim();
-      if (pv !== "" || row?.pcs_sold != null) data.pcs_sold = pv === "" ? null : Math.round(num(pv)); // 3.99.620: taken off the shop's stock
       button.disabled = true;
       const put = () => (row
         ? sb.from("outlet_sales").update(data).eq("id", row.id).eq("sale_date", row.sale_date).select().maybeSingle()
         : sb.from("outlet_sales").insert(data).select().single());
-      let r = await put(), noPcs = false;
-      if (r.error && "pcs_sold" in data && /pcs_sold|PGRST204|schema cache/i.test(r.error.message || "")) { delete data.pcs_sold; noPcs = true; r = await put(); } // before SQL 227: saved without the pcs
+      const r = await put();
       if (r.error || !r.data) {
         button.disabled = false;
         return showError(r.error?.code === "23505" ? occupied : r.error && E.refused?.(r.error) ? `Not saved: ${E.refusedText()}` : r.error ? "Could not save the sales report. Check your connection and try again." : "This report changed or you no longer have permission to edit it. Reopen it and try again.");
@@ -688,8 +690,7 @@
       m.close();
       E.salesSaved?.(); // 3.99.527: every other open page with a candle chart redraws (the new average)
       const why = bad ? (bad.code === "23514" || /kind_check/.test(bad.message || "") ? "run the database update 113 on the updates page, then add them with Expense / Bill" : bad.message || "try again with Expense / Bill") : "";
-      if (noPcs) toast("Sales saved without the pcs sold: run the database update 227 first.", true);
-      else toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${failed} photo(s) could not be uploaded.` : `Sales saved: PHP ${peso(r.data.total)}${outs.length ? ` · out PHP ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
+      toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${failed} photo(s) could not be uploaded.` : `Sales saved: PHP ${peso(r.data.total)}${outs.length ? ` · out PHP ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
       const destination = `#outlet/${o.id}/${date.slice(0, 7)}`;
       const currentMonth = location.hash.split("/")[2] || monthNow();
       if (date.slice(0, 7) !== currentMonth) location.hash = destination;
@@ -1223,177 +1224,52 @@
     });
   }
 
+  const pcs = (n) => Math.round(num(n)).toLocaleString("en-US"); // old daily sales may have the pcs sold
   // ======================================================================
-  // 3.99.620: THE SHOP'S STOCK BOOK (the Director only, SQL 227). A STOCK BILL gives the shop its stock (category, pcs,
-  // price, amount). Each daily sales report's PCS SOLD is taken off the stock; the cash out and the GCash of the shop are
-  // taken off the billed amount. The Director counts the shop's pcs and checks them against STOCK LEFT.
+  // 3.99.642: THE SHOP'S OWN CUSTOMER ACCOUNT (SQL 234). The system makes it with the shop and locks it to the shop. Here:
+  // what the shop has to pay, its unpaid invoices, purchase orders and payments, and the buttons of the account.
   // ======================================================================
-  const pcs = (n) => Math.round(num(n)).toLocaleString("en-US");
-  const need227 = (er) => /shop_stock|pcs_sold|PGRST20[45]|42P01|schema cache|does not exist/i.test(`${er?.code || ""} ${er?.message || ""}`);
-  async function stockData(ids) {
-    const b = await Promise.resolve(sb.from("shop_stock_bills").select("*").in("outlet_id", ids).order("bill_date").order("bill_no")).catch((error) => ({ error }));
-    if (b.error) return { error: b.error };
-    const bills = b.data || [], live = bills.filter((x) => x.status === "active");
-    if (!live.length) return { bills, sales: [], outs: [] };
-    const from = live.map((x) => x.bill_date).sort()[0];
-    const [sa, ou] = await Promise.all([
-      E.allRows(() => sb.from("outlet_sales").select("id, outlet_id, sale_date, total, cash, pcs_sold").in("outlet_id", ids).gte("sale_date", from).order("sale_date").order("id")),
-      E.allRows(() => sb.from("outlet_expenses").select("id, outlet_id, exp_date, amount, payee").in("outlet_id", ids).eq("kind", "cashout").gte("exp_date", from).order("exp_date").order("id"))]);
-    if (sa.error || ou.error) return { error: sa.error || ou.error };
-    return { bills, sales: sa.data || [], outs: ou.data || [] };
-  }
-  function stockOf(id, d) {
-    const all = (d.bills || []).filter((b) => b.outlet_id === id && b.status === "active"), bills = all; // 3.99.638: no Cancel (old cancelled bills are not shown)
-    const from = bills.map((b) => b.bill_date).sort()[0] || null;
-    if (!from) return { from, all, bills, inQ: 0, sold: 0, left: 0, billed: 0, paid: 0, bal: 0, rows: [], noPcs: 0 };
-    const sales = (d.sales || []).filter((r) => r.outlet_id === id && r.sale_date >= from), outs = (d.outs || []).filter((r) => r.outlet_id === id && r.exp_date >= from);
-    const rows = [
-      ...bills.map((b) => ({ d: b.bill_date, k: "bill", b, what: `STOCK BILL ${b.bill_no}`, q: num(b.total_qty), a: num(b.total_amount) })),
-      ...sales.filter((r) => num(r.pcs_sold) > 0 || nonCash(r) > 0).map((r) => ({ d: r.sale_date, k: "sale", what: `DAILY SALES${nonCash(r) > 0 ? " · GCASH" : ""}`, q: -num(r.pcs_sold), a: -nonCash(r) })),
-      ...outs.map((r) => ({ d: r.exp_date, k: "out", what: `CASH OUT${r.payee ? ` · ${String(r.payee).toUpperCase()}` : ""}`, q: 0, a: -num(r.amount) }))
-    ].sort((x, y) => x.d.localeCompare(y.d) || (x.k === "bill" ? -1 : y.k === "bill" ? 1 : 0));
-    let q = 0, a = 0; rows.forEach((r) => { q += r.q; a += r.a; r.lq = q; r.la = a; });
-    const inQ = sum(bills, "total_qty"), billed = sum(bills, "total_amount"), sold = sales.reduce((t, r) => t + num(r.pcs_sold), 0);
-    const paid = sum(outs, "amount") + sales.reduce((t, r) => t + nonCash(r), 0);
-    return { from, all, bills, inQ, sold, left: inQ - sold, billed, paid, bal: billed - paid, rows, noPcs: sales.filter((r) => r.pcs_sold == null).length };
-  }
-  async function stockCard(o, el) {
-    if (!el) return;
-    const d = await stockData([o.id]);
+  const need234 = (er) => /shop_account_make|PGRST202|schema cache|does not exist/i.test(`${er?.code || ""} ${er?.message || ""}`);
+  async function shopAccount(o) {
+    const m = E.modal(`${o.code} · Customer Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
+    $("[data-x]", m.el).onclick = () => m.close();
+    window.addEventListener("hashchange", () => m.close(), { once: true }); // the window goes with the page (the phone's Back)
+    const el = $(".sa-body", m.el), cid = o.customer_id;
+    if (!cid) {
+      el.innerHTML = `<div class="sa-none">${ic("user")}<b>This shop has no customer account yet.</b><small>${isAdmin() ? "Make it now. It is locked to the shop." : "The Director makes it."}</small>
+        ${isAdmin() ? `<button type="button" class="btn primary" id="saMake">${ic("plus")} Make Shop Account</button>` : ""}</div>`;
+      if ($("#saMake", el)) $("#saMake", el).onclick = async (e) => {
+        E.setBusy(e.target, true, "Making");
+        const { data, error } = await sb.rpc("shop_account_make", { p_outlet: o.id });
+        if (error) { E.setBusy(e.target, false); return toast(need234(error) ? "Please run the database update 234 first (Shop Accounts)." : error.message || "Could not make the account.", true); }
+        m.close(); toast(`${o.code} customer account made.`); o.customer_id = data; E.route();
+      };
+      return;
+    }
+    const [c, bal, invs, ords, pays] = await Promise.all([
+      sb.from("customers").select("id, first_name, middle_name, last_name, account_no, status").eq("id", cid).maybeSingle().then((r) => r.data, () => null),
+      sb.from("customer_balances").select("*").eq("customer_id", cid).maybeSingle().then((r) => r.data || {}, () => ({})),
+      sb.from("invoice_balances").select("id, invoice_no, invoice_date, due_date, total_amount, balance").eq("customer_id", cid).order("invoice_date", { ascending: false }).limit(100).then((r) => r.data || [], () => []),
+      E.customerOrdersOf ? E.customerOrdersOf(cid).then((r) => r || [], () => []) : [],
+      sb.from("payments_received").select("id, receipt_no, paid_date, amount").eq("customer_id", cid).order("paid_date", { ascending: false }).limit(30).then((r) => r.data || [], () => [])]);
     if (!el.isConnected) return;
-    const head = (sub) => `<div class="sb-h"><span class="sb-ic">${ic("box")}</span><div><b>Stock</b><small>${sub}</small></div><span class="sb-lock">${ic("lock")} Director only</span></div>`;
-    if (d.error) { el.innerHTML = `${head("Stock in the shop and the amount to pay")}<div class="empty small">${need227(d.error) ? "Run the database update <b>227</b> first (updates page)." : esc(d.error.message || "Could not load the Stock Book.")}</div>`; return; }
-    const k = stockOf(o.id, d);
-    // 3.99.638: THE STOCK, redesigned: the stock left (big, with how much is sold), the balance to pay, 4 small figures,
-    // the count check and the latest stock bills
-    const box = (cls, icon, t, v) => `<div class="sb-k-i ${cls}"><span>${ic(icon)}</span><div><small>${t}</small><b>${v}</b></div></div>`;
-    const soldPct = k.inQ > 0 ? Math.max(0, Math.min(100, Math.round((k.sold / k.inQ) * 100))) : 0;
-    const recent = [...k.all].filter((b) => b.status === "active").reverse().slice(0, 3);
-    el.innerHTML = `${head(k.from ? `Since ${esc(mdy(k.from))} · ${k.bills.length} stock bill${k.bills.length === 1 ? "" : "s"}` : "Stock in the shop and the amount to pay")}
-      ${k.from ? "" : `<div class="sb-empty"><span>${ic("box")}</span><b>No stock yet</b><small>Add a stock bill for the goods you give to this shop. The stock left and the balance to pay start from it.</small></div>`}
-      ${k.from ? `<div class="sb-hero">
-          <div class="sb-hero-m${k.left < 0 ? " neg" : ""}"><small>Stock Left</small><b>${pcs(k.left)} <i>pcs</i></b>
-            <div class="sb-bar" role="img" aria-label="${soldPct}% sold"><span style="width:${soldPct}%"></span></div><em>${pcs(k.sold)} of ${pcs(k.inQ)} pcs sold · ${soldPct}%</em></div>
-          <div class="sb-hero-b${k.bal < 0 ? " neg" : k.bal <= 0.004 ? " paid" : ""}"><small>Balance to Pay</small><b>PHP ${peso(k.bal)}</b><em>${k.bal <= 0.004 && k.bal >= 0 ? "Fully paid" : "Billed − paid"}</em></div></div>
-        <div class="sb-k">${box("in", "download", "Stock In", `${pcs(k.inQ)} <i>pcs</i>`)}${box("sold", "receipt", "Sold", `${pcs(k.sold)} <i>pcs</i>`)}
-          ${box("amt", "doc", "Billed", `PHP ${peso(k.billed)}`)}${box("paid", "wallet", "Paid", `PHP ${peso(k.paid)}`)}</div>
-      ${k.noPcs ? `<div class="sb-warn">${ic("alert")} ${k.noPcs} sales day${k.noPcs === 1 ? " has" : "s have"} no pcs sold. Edit ${k.noPcs === 1 ? "that day" : "those days"} and type the pcs.</div>` : ""}
-      <div class="sb-count"><label for="sbCnt">${ic("check")} Count Check</label><input id="sbCnt" type="number" min="0" step="1" inputmode="numeric" placeholder="Pcs you counted"><span id="sbRes" aria-live="polite"></span></div>
-      ${recent.length ? `<div class="sb-recent"><small>Latest Stock Bills</small>${recent.map((b) => `<button type="button" class="sb-rb" data-sbr="${esc(b.id)}"><b class="mono">${esc(b.bill_no)}</b><span>${esc(mdy(b.bill_date))}</span><span>${pcs(b.total_qty)} pcs</span><em>PHP ${peso(b.total_amount)}</em></button>`).join("")}</div>` : ""}` : ""}
-      <div class="sb-btns"><button type="button" class="btn primary" data-sbnew>${ic("plus")} New Stock Bill</button>${k.all.length ? `<button type="button" class="btn" data-sbbook>${ic("doc")} Stock Book</button>` : ""}</div>`;
-    $$("[data-sbr]", el).forEach((b) => (b.onclick = () => printStockBill(o, k.all.find((x) => x.id === b.dataset.sbr))));
-    const cnt = $("#sbCnt", el);
-    if (cnt) cnt.oninput = () => { const res = $("#sbRes", el), v = cnt.value.trim(); if (v === "") { res.className = ""; res.textContent = ""; return; }
-      const diff = Math.round(num(v)) - k.left; res.className = diff ? "bad" : "ok";
-      res.textContent = !diff ? "✓ MATCH" : diff < 0 ? `SHORT ${pcs(-diff)} PCS` : `OVER ${pcs(diff)} PCS`; };
-    $("[data-sbnew]", el).onclick = () => stockBillForm(o, null, () => stockCard(o, el));
-    if ($("[data-sbbook]", el)) $("[data-sbbook]", el).onclick = () => stockBookView(o, k, () => stockCard(o, el));
-  }
-  async function stockBillForm(o, row = null, done = () => {}) {
-    const cats = await Promise.resolve(sb.from("shop_stock_categories").select("name").order("name")).then((r) => (r.data || []).map((x) => x.name), () => []);
-    const lines = row ? row.lines.map((l) => ({ category: l.category, qty: String(l.qty), price: String(l.price), typed: false })) : [{ category: "", qty: "", price: "", typed: false }];
-    const m = E.modal(`${o.code} · ${row ? `Edit ${row.bill_no}` : "New Stock Bill"}`, `<div class="formgrid ol-form sb-form">
-        <div><label for="sbDate">Bill Date *</label><input id="sbDate" type="date" required value="${esc(row?.bill_date || today())}"></div>
-        <div><label>Shop</label><input value="${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}" readonly class="ro"></div>
-        <div class="span2 sb-lines" id="sbLines"></div>
-        <div class="span2"><button type="button" class="btn small" id="sbAdd">${ic("plus")} Add Line</button></div>
-        <div class="span2 sb-tot"><span>TOTAL <b id="sbTq">0</b> PCS</span><span>PHP <b id="sbTa">0.00</b></span></div>
-        <div class="span2"><label for="sbNote">Note</label><input id="sbNote" maxlength="500" value="${esc(row?.note || "")}"></div>
-        <p class="span2 hint err" id="sbErr" role="alert" hidden></p>
-      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="sbSave">${ic("check")} Save Stock Bill</button>`, { wide: true });
-    const box = $("#sbLines", m.el), amt = (l) => Math.round(num(l.qty)) * num(l.price);
-    const tot = () => { $("#sbTq", m.el).textContent = pcs(lines.reduce((t, l) => t + Math.round(num(l.qty)), 0)); $("#sbTa", m.el).textContent = peso(lines.reduce((t, l) => t + amt(l), 0)); };
-    const pick = (l) => l.typed ? `<input data-f="category" maxlength="60" placeholder="New category" value="${esc(l.category)}" aria-label="New category">`
-      : `<select data-f="category" aria-label="Category"><option value="">Category…</option>${[...new Set([...cats, l.category].filter(Boolean))].map((c) => `<option${c === l.category ? " selected" : ""}>${esc(c)}</option>`).join("")}<option value="__new">+ New category…</option></select>`;
-    const draw = () => {
-      box.innerHTML = `<div class="sb-lh" aria-hidden="true"><span>Category</span><span>Pcs</span><span>Price</span><span>Amount</span><span></span></div>${lines.map((l, i) => `<div class="sb-line" data-i="${i}">${pick(l)}
-        <input data-f="qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(l.qty)}" placeholder="Pcs" aria-label="Pcs">
-        <input data-f="price" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(l.price)}" placeholder="Price" aria-label="Price">
-        <b class="sb-amt">${peso(amt(l))}</b><button type="button" class="btn small" data-rm="${i}" aria-label="Remove line"${lines.length < 2 ? " disabled" : ""}>${ic("x")}</button></div>`).join("")}`;
-      tot();
-    };
-    box.addEventListener("input", (e) => { const f = e.target.dataset.f, ln = e.target.closest(".sb-line"); if (!f || !ln) return;
-      const l = lines[+ln.dataset.i]; l[f] = e.target.value; if (f === "category" && l.typed) l.category = e.target.value.toUpperCase();
-      $(".sb-amt", ln).textContent = peso(amt(l)); tot(); });
-    box.addEventListener("change", (e) => { if (e.target.tagName !== "SELECT") return; const ln = e.target.closest(".sb-line"), l = lines[+ln.dataset.i];
-      if (e.target.value === "__new") { l.typed = true; l.category = ""; draw(); $(`.sb-line[data-i="${ln.dataset.i}"] [data-f=category]`, m.el)?.focus(); } else l.category = e.target.value; });
-    box.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b || lines.length < 2) return; lines.splice(+b.dataset.rm, 1); draw(); });
-    $("#sbAdd", m.el).onclick = () => { lines.push({ category: "", qty: "", price: "", typed: false }); draw(); $$(".sb-line [data-f=category]", m.el).pop()?.focus(); };
-    $("[data-x]", m.el).onclick = () => m.close();
-    draw();
-    $("#sbSave", m.el).onclick = async (e) => {
-      const err = $("#sbErr", m.el), bad = (t) => { err.textContent = t; err.hidden = false; };
-      err.hidden = true;
-      const date = $("#sbDate", m.el).value;
-      if (!date) return bad("Choose the bill date.");
-      const clean = lines.map((l) => ({ category: String(l.category || "").trim().toUpperCase(), qty: Math.round(num(l.qty)), price: Math.round(num(l.price) * 100) / 100 }));
-      if (clean.some((l) => !l.category || !(l.qty > 0) || !(l.price >= 0) || String(lines[clean.indexOf(l)].price).trim() === "")) return bad("Each line needs a category, the pcs and the price.");
-      const btn = e.currentTarget; btn.disabled = true;
-      const data = { bill_date: date, lines: clean, note: $("#sbNote", m.el).value.trim() || null };
-      const r = row ? await sb.from("shop_stock_bills").update(data).eq("id", row.id).select().single()
-        : await sb.from("shop_stock_bills").insert({ ...data, outlet_id: o.id, created_by_name: me() }).select().single();
-      if (r.error) { btn.disabled = false; return bad(need227(r.error) ? "Run the database update 227 first (updates page)." : r.error.message || "Could not save the stock bill."); }
-      const fresh = [...new Set(clean.map((l) => l.category))].filter((c) => !cats.includes(c));
-      if (fresh.length) await Promise.resolve(sb.from("shop_stock_categories").upsert(fresh.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true })).catch(() => {});
-      m.close(); toast(`${r.data.bill_no} ${row ? "changed" : "saved"}: ${pcs(r.data.total_qty)} pcs · PHP ${peso(r.data.total_amount)}.`);
-      done(); printStockBill(o, r.data);
-    };
-  }
-  function stockBookView(o, k, done = () => {}) {
-    const rows = [...k.rows].reverse();
-    const qv = (v) => (v ? `${v > 0 ? "+" : "−"}${pcs(Math.abs(v))}` : ""), av = (v) => (v ? `${v > 0 ? "+" : "−"}${peso(Math.abs(v))}` : "");
-    const m = E.modal(`${o.code} · Stock Book`, `<div class="sb-sum"><span>Stock Left <b>${pcs(k.left)} pcs</b></span><span>Balance to Pay <b>PHP ${peso(k.bal)}</b></span></div>
-      ${rows.length ? `<div class="sb-log">${rows.map((r) => `<div class="sb-le sbk-${r.k}"><div class="sb-le-m">${r.b ? `<button type="button" class="linkbtn" data-sbill="${esc(r.b.id)}">${esc(r.what)}</button>` : `<b>${esc(r.what)}</b>`}<small>${esc(mdy(r.d))}</small></div>
-          <div class="sb-le-n"><b>${qv(r.q) || "—"}</b><small>Left ${pcs(r.lq)}</small></div><div class="sb-le-n"><b>${av(r.a) || "—"}</b><small>Bal ${peso(r.la)}</small></div></div>`).join("")}</div>` : empty("No entry yet.")}
-      <div class="ol-sub">Stock Bills</div>
-      <div class="sb-bills">${[...k.all].reverse().map((b) => `<div class="sb-bill"><span class="sb-bill-ic">${ic("receipt")}</span>
-        <div class="sb-bill-m"><b class="mono">${esc(b.bill_no)}</b><small>${esc(mdy(b.bill_date))}</small><div class="sb-bill-f"><span><b>${pcs(b.total_qty)}</b> pcs</span><span>PHP <b>${peso(b.total_amount)}</b></span></div></div>
-        <span class="sb-bill-t"><button type="button" class="btn small" data-sbp="${esc(b.id)}" title="Print" aria-label="Print">${ic("print")}</button><button type="button" class="btn small" data-sbe="${esc(b.id)}" title="Edit" aria-label="Edit">${ic("edit")}</button><button type="button" class="btn small danger" data-sbd="${esc(b.id)}" title="Delete" aria-label="Delete">${ic("trash")}</button></span></div>`).join("")}</div>`,
-      `<button type="button" class="btn" data-x>Close</button>${k.from ? `<button type="button" class="btn primary" id="sbPrint">${ic("print")} Print Stock Book</button>` : ""}`, { wide: true });
-    const bill = (id) => k.all.find((b) => b.id === id);
-    $("[data-x]", m.el).onclick = () => m.close();
-    if ($("#sbPrint", m.el)) $("#sbPrint", m.el).onclick = () => { m.close(); printStockBook(o, k); };
-    $$("[data-sbill],[data-sbp]", m.el).forEach((b) => (b.onclick = () => { m.close(); printStockBill(o, bill(b.dataset.sbill || b.dataset.sbp)); }));
-    $$("[data-sbe]", m.el).forEach((b) => (b.onclick = () => { m.close(); stockBillForm(o, bill(b.dataset.sbe), done); }));
-    $$("[data-sbd]", m.el).forEach((b) => (b.onclick = async () => { // 3.99.638: a wrong bill is DELETED by the Director (no Cancel)
-      const x = bill(b.dataset.sbd);
-      if (!(await E.confirmBox(`Delete <b>${esc(x.bill_no)}</b> permanently?<br><br>Its ${pcs(x.total_qty)} pcs and PHP ${peso(x.total_amount)} are taken out of the Stock Book. This cannot be undone.`, { title: "Delete Stock Bill", ok: "Delete", danger: true }))) return;
-      const r = await sb.from("shop_stock_bills").delete().eq("id", x.id).select("id");
-      if (r.error || !r.data?.length) return r.error ? fail(r.error, "Could not delete") : toast("Could not delete. Please run the database update 231 first (updates page).", true);
-      m.close(); toast(`${x.bill_no} deleted.`); done();
-    }));
-  }
-  async function printStockBill(o, b) {
-    if (!b) return;
-    const bossId = await loadBoss(), mdy = shopDate;
-    const page = `<div class="soa-doc" data-one-page>${E.printHead("STOCK BILL", `<div class="soa-no"><small>Stock Bill No</small><b class="mono">${esc(b.bill_no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(b.bill_date))}</small>${b.status === "cancelled" ? `<small class="soa-corr">CANCELLED</small>` : b.updated_at ? `<small class="soa-corr">CORRECTED</small>` : ""}</div>`)}
-      <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Bill Date</small><b>${esc(mdy(b.bill_date))}</b></div>
-        <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div><div><small>Issued By</small><b>${esc(BOSS)}</b></div></div>
-      <div class="soa-tiles sb-tiles"><div class="soa-tile in"><small>Total Pcs</small><b>${pcs(b.total_qty)} PCS</b></div><div class="soa-tile co"><small>Total Amount</small><b>PHP ${peso(b.total_amount)}</b></div><div class="soa-tile pay"><small>Categories</small><b>${b.lines.length}</b></div></div>
-      <div class="soa-sec"><h4>Stock Given to the Store</h4><table class="soa-t"><thead><tr><th>#</th><th>Category</th><th class="num">Pcs</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
-        <tbody>${b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.category)}</td><td class="num">${pcs(l.qty)}</td><td class="num">${peso(l.price)}</td><td class="num"><b>${peso(l.amount)}</b></td></tr>`).join("")}</tbody>
-        <tfoot><tr class="tot"><td colspan="2">TOTAL</td><td class="num">${pcs(b.total_qty)}</td><td></td><td class="num">${peso(b.total_amount)}</td></tr></tfoot></table></div>
-      ${b.note ? `<div class="soa-sec"><h4>Note</h4><div class="soa-none">${esc(b.note)}</div></div>` : ""}
-      ${dsrSign(bossId, mdy(b.bill_date))}</div>`;
-    E.openPreview(`Stock Bill ${b.bill_no}`, [page], { trx: b.id, issuedOn: b.bill_date });
-    storeHead(o);
-    $$(".preview .page").forEach((pg) => pg.classList.add("dsr-page"));
-  }
-  async function printStockBook(o, k) {
-    const bossId = await loadBoss(), mdy = shopDate, P = (v) => peso(v);
-    const no = `SBK-${o.code}-${today().replace(/-/g, "")}`;
-    const tile = (cls, t, v) => `<div class="soa-tile ${cls}"><small>${t}</small><b>${v}</b></div>`;
-    const html = `<div class="soa-doc">${E.printHead("STOCK BOOK", `<div class="soa-no"><small>Stock Book No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(today()))}</small></div>`)}
-      <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Period</small><b>${esc(mdy(k.from))} – ${esc(mdy(today()))}</b></div>
-        <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div><div><small>Stock Bills</small><b>${k.bills.length}</b></div></div>
-      <div class="soa-tiles sb-tiles6">${tile("in", "Stock In", `${pcs(k.inQ)} PCS`)}${tile("out", "Sold", `${pcs(k.sold)} PCS`)}${tile(`bal${k.left < 0 ? " neg" : ""}`, "Stock Left", `${pcs(k.left)} PCS`)}${tile("pay", "Billed", `PHP ${P(k.billed)}`)}${tile("co", "Paid", `PHP ${P(k.paid)}`)}${tile(`bal${k.bal < 0 ? " neg" : ""}`, "Balance to Pay", `PHP ${P(k.bal)}`)}</div>
-      <div class="soa-sec"><h4>Stock Book</h4><table class="soa-t"><thead><tr><th>Date</th><th>Entry</th><th class="num">Pcs In</th><th class="num">Pcs Sold</th><th class="num">Stock Left</th><th class="num">Billed</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
-        <tbody>${k.rows.map((r) => `<tr><td>${esc(mdy(r.d))}</td><td>${esc(r.what)}</td><td class="num">${r.q > 0 ? pcs(r.q) : ""}</td><td class="num">${r.q < 0 ? pcs(-r.q) : ""}</td><td class="num"><b>${pcs(r.lq)}</b></td><td class="num">${r.a > 0 ? P(r.a) : ""}</td><td class="num">${r.a < 0 ? P(-r.a) : ""}</td><td class="num"><b>${P(r.la)}</b></td></tr>`).join("")}</tbody>
-        <tfoot><tr class="tot"><td colspan="2">TOTAL</td><td class="num">${pcs(k.inQ)}</td><td class="num">${pcs(k.sold)}</td><td class="num">${pcs(k.left)}</td><td class="num">${P(k.billed)}</td><td class="num">${P(k.paid)}</td><td class="num">${P(k.bal)}</td></tr></tfoot></table></div>
-      ${dsrSign(bossId, mdy(today()))}</div>`;
-    E.openPreview(`Stock Book ${o.code} ${mdy(today())}`, [html], { trx: null });
-    storeHead(o);
-    $$(".preview .page").forEach((pg) => pg.classList.add("dsr-page"));
+    if (!c) { el.innerHTML = empty("The customer account could not be read. Check your connection and try again."); return; }
+    const due = num(bal.balance_due), open = invs.filter((r) => num(r.balance) > 0.004), active = c.status === "active";
+    const li = (href, no, sub, amt, cls = "") => `<a class="ol-li link" href="${href}"><div class="ol-li-m"><b class="mono">${esc(no)}</b><small>${sub}</small></div><em class="ol-amt ${cls}">PHP ${peso(amt)}</em></a>`;
+    const sec = (t, n, html, none) => `<section class="sa-sec"><h4>${t}${n ? ` <em>${n}</em>` : ""}</h4>${html || empty(none)}</section>`;
+    const go = (href, icon, label, main = "") => `<a class="os-tile${main}" href="${href}">${ic(icon)}<span>${label}</span></a>`;
+    el.innerHTML = `<a class="sa-head" href="#customer/${esc(c.id)}">${ic("user")}<div><b>${esc(E.fullName(c))}</b><small class="mono">${esc(c.account_no || "")}</small></div><span class="sa-lock">${ic("lock")} Shop Account</span></a>
+      <div class="sa-kpis"><div class="sa-k ${due > 0.004 ? "warn" : due < -0.004 ? "credit" : "ok"}"><small>To Pay</small><b>PHP ${peso(due)}</b></div><div class="sa-k"><small>Invoiced</small><b>PHP ${peso(bal.total_invoiced)}</b></div><div class="sa-k"><small>Paid</small><b>PHP ${peso(bal.total_paid)}</b></div></div>
+      <nav class="os-tiles sa-tiles" aria-label="Account actions">
+        ${active && E.canWrite("invoices") ? go(`#newinvoice/${c.id}`, "receipt", "Add Invoice", " main") : ""}
+        ${["active", "suspended"].includes(c.status) && (E.canWrite("payments") || E.canWrite("invoices")) ? go(`#newpayment/${c.id}`, "wallet", "Record Payment") : ""}
+        ${active && E.canWrite("eooffice") && E.customerOrdersOf ? go(`#newcustorder/${c.id}`, "box", "Purchase Order") : ""}
+        ${go(`#customer/${c.id}`, "folder", "Open Account")}</nav>
+      ${sec("Unpaid Invoices", open.length, open.map((r) => li(`#invoice/${esc(r.id)}`, r.invoice_no, `${esc(mdy(r.invoice_date))} · due ${esc(mdy(r.due_date))}`, r.balance, "out")).join(""), "No unpaid invoice.")}
+      ${sec("Purchase Orders", ords.length, ords.slice(0, 20).map((r) => `<a class="ol-li link" href="#custorder/${esc(r.id)}"><div class="ol-li-m"><b class="mono">${esc(r.order_no || "")}</b><small>${esc(mdy(r.order_date))} · ${esc(String(r.status || "").toUpperCase())}</small></div><em class="ol-amt">PHP ${peso(r.total_amount)}</em></a>`).join(""), "No purchase order.")}
+      ${sec("Payments", pays.length, pays.map((r) => li(`#payment/${esc(r.id)}`, r.receipt_no, esc(mdy(r.paid_date)), r.amount, "in")).join(""), "No payment yet.")}
+      ${sec("All Invoices", invs.length, invs.slice(0, 30).map((r) => li(`#invoice/${esc(r.id)}`, r.invoice_no, `${esc(mdy(r.invoice_date))}${num(r.balance) > 0.004 ? ` · balance PHP ${peso(r.balance)}` : " · PAID"}`, r.total_amount)).join(""), "No invoice yet.")}`;
+    $$("a", el).forEach((x) => x.addEventListener("click", () => m.close()));
   }
 
   // 3.99.164: the OUTLET STATEMENT in a document layout: the company head, the shop, 5 summary boxes, the daily sales,
@@ -1419,7 +1295,8 @@
         <div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
         <div><small>Monthly Rental</small><b>PHP ${P(o.monthly_rent)}</b></div>
         <div class="w2 dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(`${resp.first_name || ""} ${resp.last_name || ""}`.trim().toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
-        <div class="w2 dsr-resp"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div></div>`; // 3.99.305
+        <div class="w2 dsr-resp"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
+        ${d.cust ? `<div class="w2"><small>Customer Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
     const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
       <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Pcs sold <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
@@ -1439,6 +1316,9 @@
     table("Cash Out", [["Date"], ["Cash Out To"], ["Note"], ["Amount", 1]],
       [...d.sales.filter((r) => nonCash(r) > 0).map((r) => ({ exp_date: r.sale_date, payee: "GCash", amount: nonCash(r) })), ...cos].sort((a, b) => (a.exp_date < b.exp_date ? -1 : 1)).map((r) => `<tr><td>${esc(sdate(r.exp_date))}</td><td>${esc(String(r.payee || "—").toUpperCase())}</td><td>${esc(r.note && !/PAPER (SALES )?REPORT|RESTORED FROM/i.test(r.note) ? String(r.note).toUpperCase() : "—")}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="3">TOTAL CASH OUT</td><td class="num">${P(d.cash || 0)}</td></tr>`);
+    if (d.cust) table("Account Payments", [["Receipt No"], ["Date"], ["Amount", 1]], // 3.99.642: paid to the shop's customer account
+      [...(d.pays || [])].sort((a, b) => (a.paid_date < b.paid_date ? -1 : 1)).map((r) => `<tr><td class="mono">${esc(r.receipt_no || "")}</td><td>${esc(sdate(r.paid_date))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
+      `<tr><td colspan="2">TOTAL ACCOUNT PAYMENTS</td><td class="num">${P(d.paid)}</td></tr>`);
     // the signatures
     blocks.push(dsrSign(bossId, mdy(isoNow()))); // no Store Responsible signature; the tiles show the sums
     const html = [`<div class="soa-doc">${blocks.join("")}</div>`];
