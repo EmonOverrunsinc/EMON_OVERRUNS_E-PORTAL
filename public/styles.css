@@ -7806,10 +7806,8 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .os-tile.main { background: #1d4fb0; color: #fff; border-color: #1d4fb0; }
 .os-tile.main:hover { background: #163f8f; }
 @media (max-width: 520px) { .os-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .os-tile { min-height: 68px; font-size: 12px; } .os-tile.main { grid-column: 1 / -1; flex-direction: row; min-height: 52px; font-size: 15px; } }
-.os-pcs { display: block; font-size: 11px; font-weight: 700; color: #6b7487; }
 /* the Manila Office: what each shop's customer account has to pay (3.99.642) */
 .ol-row .ol-stk { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11.5px; font-weight: 700; color: #1d4fb0; } .ol-row .ol-stk .ic { width: 13px; height: 13px; } .ol-row .ol-stk .neg { color: #c62828; }
-.os-days td small.os-pcs { display: block !important; font-size: 11px; color: #6b7487; font-weight: 700; margin-top: 1px; }
 
 /* 3.99.621: ALL THE PORTAL like the shop page: the actions of a page are big tiles (icon on top, the words under it);
    the main one is filled blue (a whole line on a phone). Used by every profile page (.actionbar) and the top buttons of
