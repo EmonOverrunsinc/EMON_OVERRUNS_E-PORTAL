@@ -8104,3 +8104,9 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.649: the profile photo at the top right is a true circle on every screen (no padding squeezing it into an oval) */
 #topbar .avatar-btn { padding: 0 !important; width: 38px !important; min-width: 38px; height: 38px !important; flex: none; aspect-ratio: 1; margin-right: 2px; }
 #topbar .avatar-btn > img, #topbar .avatar-btn > span { width: 100%; height: 100%; aspect-ratio: 1; border-radius: 50%; }
+/* 3.99.651: My Profile: the title badge stays inside the blue card (long titles wrap); the email on its own line, no dot */
+#main .me-hero .ch-main { min-width: 0; }
+#main .me-hero .ch-sub { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
+#main .me-hero .ch-sub .tbadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+#main .me-hero .ch-sub .tbadge b { white-space: normal; min-width: 0; }
+#main .me-hero .ch-sub .ch-mail { display: block; max-width: 100%; overflow-wrap: anywhere; margin: 0; }
