@@ -908,9 +908,8 @@
       const profId = e.profile_id || ja?.profile_id;
       const [prof] = await Promise.all([profId ? sb.from("profiles").select("signature_path, signature_status").eq("id", profId).maybeSingle().then((x) => x.data, () => null) : null, E.loadSignatures?.().catch(() => {})]);
       out.kind = r ? (r.kind === "renewal" || /RENEW|EXPIR/i.test(r.reason || "") ? "RENEWAL" : "REISSUE") : old.count > 0 ? "RENEWAL" : "NEW";
-      // the card's end date; a card not made yet: how long it will be valid (6 or 12 months from the day it is made)
-      const months = e.card_valid_months === 12 ? 12 : 6;
-      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.kind === "renewal" ? "" : r?.reason || "", valid_until: c.valid_until ? mdy(c.valid_until) : `${months} MONTHS FROM ISSUE`, issued_at: c.issued_at,
+      // the card's end date; a card not made yet: how long it will be valid (3.99.658: first card 3 months, a reissue 1 year)
+      Object.assign(out, { ref_no: r?.ref_no || "", reason: r?.kind === "renewal" ? "" : r?.reason || "", valid_until: c.valid_until ? mdy(c.valid_until) : out.kind === "NEW" ? "3 MONTHS FROM ISSUE" : "1 YEAR FROM ISSUE", issued_at: c.issued_at,
         name: fullName(e) || ja?.full_name || "", employee_no: e.employee_no || "" });
       const sigPath = prof?.signature_status === "approved" ? prof.signature_path : e.signature_path;
       const photoPath = e.photo_path || ja?.photo_path || "";

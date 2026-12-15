@@ -164,7 +164,7 @@
           const { data: act } = await sb.from("employee_cards").select("id, card_no").eq("employee_id", x.id).eq("status", "active").limit(1).then((r) => r, () => ({ data: [] }));
           const cur = (act || [])[0];
           if (cur) {
-            const go = await E.confirmBox(`<b>${esc(cur.card_no)}</b> is active. Its details cannot be edited.<br><br>Changed: <b>${esc(moved.map((k) => E.fieldLabel?.("employees", k) || k.replace(/_/g, " ")).join(", "))}</b><br><br>After you authorize, the details are saved, a <b>new EOID card</b> is made and <b>${esc(cur.card_no)}</b> is cancelled.`, { title: "Change EOID Details", ok: "Authorize" });
+            const go = await E.confirmBox(`<b>${esc(cur.card_no)}</b> is active. Its details cannot be edited.<br><br>Changed: <b>${esc(moved.map((k) => E.fieldLabel?.("employees", k) || k.replace(/_/g, " ")).join(", "))}</b><br><br>After you authorize, the details are saved, <b>${esc(cur.card_no)}</b> is cancelled and a <b>new EOID card</b> is made with the same Valid Until.`, { title: "Change EOID Details", ok: "Authorize" });
             if (!go || !(await E.directorAuth?.("Change EOID Details"))) { E.setBusy(e.target, false); return; }
             cardNew = cur;
           }
@@ -175,8 +175,10 @@
         if (error && /middle_name/.test(error.message || "")) { E.setBusy(e.target, false); return toast("Please run the database update 233 first (Middle Name).", true); }
         if (error) { E.setBusy(e.target, false); return fail(error, /work_location/.test(error.message || "") ? "Run the database update 092_employee_location.sql first (Assigned Location)" : /director_edit_employee/.test(error.message || "") ? "Run the database update 037_edit_employee.sql first" : "Could not save the changes"); }
         if (cardNew) {
-          let { data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id, p_months: x.card_valid_months || 6 });
-          if (ce && /p_months|function|PGRST202/.test(ce.message || "")) ({ data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id }));
+          // 3.99.658 (SQL 237): the card in use is cancelled first; the new card keeps its valid date
+          const { error: xe } = await sb.rpc("end_employee_card", { p_card: cardNew.id, p_how: "cancelled", p_note: "DETAILS CHANGED" });
+          if (xe && !/not in use/i.test(xe.message || "")) { E.setBusy(e.target, false); toast(`Details saved. Card ${cardNew.card_no} could not be cancelled: ${xe.message || "error"}. Cancel it in the ID Card tab.`, true); location.hash = "employee/" + x.id; return; }
+          const { data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id });
           if (ce) { E.setBusy(e.target, false); toast(`Details saved. The new EOID card could not be made: ${ce.message || "error"}. Make it in the ID Card tab.`, true); location.hash = "employee/" + x.id; return; }
           toast(`Saved. New EOID card ${nc?.card_no || ""} made · ${cardNew.card_no} cancelled.`); location.hash = "employee/" + x.id; return;
         }
@@ -1077,7 +1079,7 @@
         <li><b>Print</b> · applicant signs</li>
         <li><b>Upload the form signed by the applicant:</b> ${signed ? `<span class="ok-txt">✔ Uploaded.</span>` : `<span class="bad-txt">not uploaded yet</span> — press <b>Upload Signed Copy</b> on the form card.`}</li>
         <li><b>Choose access</b> for the new employee:<div class="fields wide" style="margin-top:6px">${accessFields("staff", ["customers"])}</div></li>
-        <li><b>ID card valid</b> (locked once the card is made):<div class="fields wide" style="margin-top:6px"><label for="jaValid">ID Card Valid</label><select id="jaValid"><option value="6" selected>6 months</option><option value="12">12 months</option></select></div></li>
+        <li><b>ID card valid:</b> 3 months from the day the card is made (first card), set automatically</li>
         <li><b>Decide:</b><div class="fields wide"><label for="jaNote">Note</label><input type="text" id="jaNote" placeholder="Optional"></div>
           <div class="btnrow"><button type="button" class="btn ok" id="jaApprove" ${signed ? "" : 'disabled title="Upload the signed application form first"'}>Approve — Create Employee</button><button type="button" class="btn danger" id="jaReject">Reject</button></div></li>
       </ol></fieldset>` : ""}
@@ -1098,7 +1100,6 @@
       btn.disabled = true; // 3.35: one employee is made, never two
       const { data, error } = await sb.rpc("review_job_application", { p_id: id, p_action: "approve", p_role: acc.role, p_modules: acc.modules, p_note: $("#jaNote").value.trim() || null });
       if (error) { btn.disabled = false; return fail(error, "Could not approve"); }
-      if (data.employee_id && $("#jaValid")) await sb.rpc("set_employee_card_validity", { p_employee: data.employee_id, p_months: Number($("#jaValid").value) || 6 }).then(() => {}, () => {}); // 3.99.457 (SQL 189)
       toast(`Approved ${data.approval_no}. Saving the ID card PDF…`);
       if (await E.saveApprovedCard(data.employee_id)) toast("ID card PDF saved successfully.");
       V.jobapp(id);
