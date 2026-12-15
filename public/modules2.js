@@ -313,8 +313,12 @@
         <div data-p="${isAdmin() ? 6 : 4}">
       <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${isAdmin() && em.status !== "terminated" ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
         <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
-          <h4 class="doc-h">Employee Details</h4>${E.kvTable([["Employee No", em.employee_no], ["Name", fullName(em)], ["Position", em.position], ["Email (login)", em.email], ["Phone", em.phone], ["Assigned Location", E.officeText(em.work_location)], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""], ["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Date Hired", mdy(em.date_hired)], ["Monthly Salary", "PHP " + peso(em.monthly_salary)], ["Duty Hours", em.duty_hours],
-          ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")], ["Access", accessText(em.role, em.modules)], ["Status", em.status.toUpperCase()], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""], ["Created By", em.created_by_name]])}
+          <h4 class="doc-h">Employee Details</h4>${(() => { // 3.99.659: the details in 4 clear groups
+            const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
+            return `<div class="emx">${sec("t_id_card", "Job", [["EOID", E.eoidNo(em.employee_no) || "Given with the ID card"], ["Name", fullName(em)], ["Position", em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Assigned Location", E.officeText(em.work_location)], ["Status", em.status.toUpperCase()], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
+              ${sec("t_person", "Contact & Access", [["Email (login)", em.email], ["Phone", em.phone], ["Access", accessText(em.role, em.modules)]])}
+              ${sec("t_account_balance_wallet", "Pay", [["Monthly Salary", "PHP " + peso(em.monthly_salary)], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""]])}
+              ${sec("t_info", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>`; })()}
 </div>
       </div>`;
     // 3.99.234: where the employee works (a badge); the Director moves the employee; the Director's own login link
@@ -904,9 +908,10 @@
       $("#prNote").innerHTML = missing ? (isAdmin() ? `<div class="banner warn">Run the database update <b>063_payroll_pay_salary.sql</b> to issue payslips and pay salary.</div>` : "")
         : notIn ? `<div class="banner warn">${notIn} employee${notIn === 1 ? "" : "s"}: no salary payslip for ${esc(monthText(m))} yet. Press <b>Issue Payslip</b>.</div>`
         : staff.length ? `<div class="banner ok">✔ Every employee has the salary payslip of ${esc(monthText(m))}.</div>` : "";
-      $("#prActive").innerHTML = E.grid({ cols: [{ label: "Employee No", get: (r) => r.employee_no }, { label: "Name", get: (r) => fullName(r) }, { label: "Position", get: (r) => r.position || "" },
-        { label: "Estimated Salary", key: "monthly_salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Payslip", get: (r) => r.slip_no || "—" },
-        { label: "Net Salary", key: "net", num: true, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Paid This Month", key: "paidM", num: true, get: (r) => peso(r.paidM) },
+      // 3.99.659: the name first and the EOID next; on a phone the payslip no and the net salary stay in the payslip
+      $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", get: (r) => r.position || "" },
+        { label: "Estimated Salary", key: "monthly_salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Payslip", phone: false, get: (r) => r.slip_no || "—" },
+        { label: "Net Salary", key: "net", num: true, phone: false, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Paid This Month", key: "paidM", num: true, get: (r) => peso(r.paidM) },
         { label: "Unpaid Salary", key: "unpaid", num: true, get: (r) => peso(r.unpaid) }, { label: "Status", html: (r) => (r.slip ? slipPill(r.slip) : pill("pending", "NO PAYSLIP")) }],
         rows: staff, onRow: true, foot: { monthly_salary: sum(staff, "monthly_salary"), net: sum(staff, "net"), paidM: sum(staff, "paidM"), unpaid: sum(staff, "unpaid") }, empty: "No employees." });
       E.bindGrid($("#prActive"), staff, (r) => (location.hash = "employee/" + r.id));
@@ -1042,7 +1047,7 @@
       ${E.box("Work Experience", `<table class="rp ja-tbl"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>
         ${exp.length ? exp.map((r) => row4([r.company, r.position, r.from, r.to])).join("") : `<tr><td colspan="4">No previous experience</td></tr>`}</tbody></table>`)}
       ${E.box("Position Applied For", `<div class="pgrid2">${E.cell("Position", a.position_title, "hl")}${E.cell("Company", a.company_name, "hl")}${E.cell("Monthly Salary (PHP)", a.apply_salary != null ? peso(a.apply_salary) : "")}${E.cell("Duty Hours", a.apply_duty_hours)}
-        ${E.cell("Joining Date", E.mdy(a.apply_joining_date), "span2")}</div>`)}
+        ${E.cell("Joining Date", E.mdy(a.apply_joining_date))}${E.cell("EOID Card Valid", "3 MONTHS FROM ISSUE · FIRST CARD")}</div>`)}
       ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct to the best of my knowledge. If any information is found to be false, my application or employment may be cancelled.</p>`)}
       ${E.sigs("Applicant's Signature / Date", sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign)}
       ${a.blank || !a.application_no ? "" : `<div class="doc-qr"><img src="${E.qrDataUrl("EMONJA|" + a.application_no)}" alt="QR code"><small>${esc(a.application_no)}</small></div>`}`;
