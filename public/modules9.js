@@ -517,9 +517,15 @@
     el.innerHTML = `${ri && ri.status !== "done" ? reissueTrack(ri, em) : ""}${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">
-          ${card ? E.kvTable([
-            ["Card No", "", `<b class="mono">${esc(card.card_no)}</b> ${pill}`],
-            ["Valid Until", mdy(card.valid_until)]]) : ""}
+          ${card ? (() => { // 3.99.659: the valid time at a glance (locked; the rule it was made with)
+            const from = Date.parse(String(card.issued_at).slice(0, 10) + "T00:00:00Z"), to = Date.parse(card.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
+            const pct = to > from ? Math.max(0, Math.min(100, Math.round(((now - from) / (to - from)) * 100))) : 100;
+            const rule = String((card.steps || []).find((x) => x?.step === "generated")?.note || "").replace(/ VALID$/, "");
+            const tone = expired ? "bad" : left != null && left <= 30 ? "due" : "ok";
+            return `<div class="idc-vbox ${tone}"><div class="idc-vrow"><span><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b></span>${pill}</div>
+              <div class="idc-vrow"><span><small>VALID UNTIL</small><b>${esc(mdy(card.valid_until))}</b></span><em>${left == null ? "" : left < 0 ? `Expired ${-left} day${left === -1 ? "" : "s"} ago` : left === 0 ? "Ends today" : `${left} day${left === 1 ? "" : "s"} left`}</em></div>
+              <div class="icl-bar"><i style="width:${pct}%"></i></div>
+              <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(String(card.issued_at).slice(0, 10)))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}

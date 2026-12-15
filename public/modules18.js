@@ -115,10 +115,11 @@
 
   // 3.99.529: EMPLOYEES HAS ITS OWN MENU (no longer inside Manila Office): Employees (the dashboard and every employee),
   // Payroll, Job Applications, Positions and ID Cards (every EOID card and the card applications waiting for the Director)
-  const EMP_TABS = [["employees", "users", "Employees"], ["payroll", "wallet", "Payroll"], ["cardapps", "doc", "Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
-    ["idcards", "idcard", "ID Cards", () => isAdmin()]];
-  const empTabs = (on) => `<nav class="subnav reg-nav emp-nav" aria-label="Employee sections">${EMP_TABS.filter((x) => !x[3] || x[3]())
-    .map(([k, icon, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${ic(icon)} ${l}</a>`).join("")}</nav>`;
+  const EMP_TABS = [["employees", "t_group", "Employees"], ["payroll", "t_account_balance_wallet", "Payroll"], ["cardapps", "t_description", "Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
+    ["idcards", "t_id_card", "ID Cards", () => isAdmin()]];
+  // 3.99.659: the sections as icon tiles in one row
+  const empTabs = (on) => `<nav class="subnav reg-nav emp-nav emp-nav2" aria-label="Employee sections">${EMP_TABS.filter((x) => !x[3] || x[3]())
+    .map(([k, icon, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${ic(icon)}<span>${l}</span></a>`).join("")}</nav>`;
   const safe = (p) => Promise.resolve(p).then((r) => (r && !r.error ? r.data || [] : []), () => []);
   const daysTo = (d) => (d ? Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(E.isoToday() + "T00:00:00Z")) / 86400000) : null);
   // the employee's EOID card in one chip: no card · on hold · expired · renew (30 days) · valid
@@ -238,6 +239,10 @@
       safe(sb.from("employees").select("*"))]);
     if (!here()) return;
     const emOf = new Map(emps.map((r) => [r.id, r]));
+    const photoPaths = [...new Set(emps.map((r) => r.photo_path).filter(Boolean))];
+    const pics = photoPaths.length ? await E.signedMap(photoPaths).catch(() => new Map()) : new Map();
+    if (!here()) return;
+    $("#icRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName === "IMG" && img.closest(".icl-pic")) img.outerHTML = "<span></span>"; }, true);
     const draw = () => {
       const pend = apps.filter((a) => a.status === "pending"), appr = apps.filter((a) => a.status === "approved");
       $("#icApps").innerHTML = pend.length || appr.length ? `<a class="ic-wait" href="#cardapps">${ic("doc")}<span><b>${pend.length ? `${pend.length} card application${pend.length > 1 ? "s" : ""} waiting for you` : ""}${pend.length && appr.length ? " · " : ""}${appr.length ? `${appr.length} approved · make the new card` : ""}</b><small>Open Applications</small></span>${ic("next")}</a>` : "";
@@ -245,11 +250,19 @@
       let rows = [...latest.values()].map((c) => ({ ...c, em: emOf.get(c.employee_id) || {}, left: daysTo(c.valid_until) }));
       rows = rows.filter((c) => (f === "all" ? true : f === "due" ? c.status === "active" && c.left >= 0 && c.left <= 30 : f === "expired" ? c.left < 0 && c.status === "active" : c.status === "blocked"));
       rows.sort((a, b) => (a.left ?? 99999) - (b.left ?? 99999));
-      const stTxt = (c) => (c.status === "blocked" ? "ON HOLD" : c.status !== "active" ? String(c.status).toUpperCase() : c.left < 0 ? "EXPIRED" : c.left <= 30 ? "RENEW" : "VALID");
-      $("#icRes").innerHTML = E.grid({ cols: [{ label: "Employee", get: (c) => fullName(c.em) }, { label: "EOID Card No", get: (c) => c.card_no }, { label: "Status", html: (c) => cardChip(c.status === "active" || c.status === "blocked" ? c : null) },
-        { label: "Issued", get: (c) => mdy(String(c.issued_at).slice(0, 10)) }, { label: "Valid Until", get: (c) => mdy(c.valid_until) }, { label: "Days Left", num: true, get: (c) => (c.left == null ? "" : c.left < 0 ? `${-c.left} AGO` : String(c.left)) },
-        { label: "State", get: stTxt }], rows, onRow: true, limit: 50, empty: "No card matches." });
-      E.bindGrid($("#icRes"), rows, (c) => (location.hash = "employee/" + c.employee_id));
+      // 3.99.659: a card per employee: the photo, the card no, the state and how much of the valid time is used
+      const tone = (c) => (c.status === "blocked" || (c.status === "active" && c.left < 0) ? "bad" : c.status !== "active" ? "off" : c.left <= 30 ? "due" : "ok");
+      const used = (c) => { const from = Date.parse(String(c.issued_at).slice(0, 10) + "T00:00:00Z"), to = Date.parse(c.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
+        return to > from ? Math.max(0, Math.min(100, Math.round(((now - from) / (to - from)) * 100))) : 100; };
+      const leftTxt = (c) => (c.left == null ? "" : c.left < 0 ? `Expired ${-c.left} day${c.left === -1 ? "" : "s"} ago` : c.left === 0 ? "Ends today" : `${c.left} day${c.left === 1 ? "" : "s"} left`);
+      $("#icRes").innerHTML = rows.length ? `<div class="icl">${rows.map((c, i) => { const u = pics.get(c.em.photo_path);
+        return `<a class="icl-c ${tone(c)}" href="#employee/${c.employee_id}" style="--i:${Math.min(i, 12)}">
+          <div class="icl-top"><span class="icl-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(c.em))}</span>`}</span>
+            <span class="icl-id"><b>${esc(fullName(c.em) || "—")}</b><small>${esc(String(c.em.position || "").toUpperCase())}</small><em class="mono">${esc(c.card_no)}</em></span></div>
+          <div class="icl-chip">${cardChip(c.status === "active" || c.status === "blocked" ? c : null)}${c.status !== "active" && c.status !== "blocked" ? `<span class="emc-chip none">${esc(String(c.status).toUpperCase())}</span>` : ""}<em class="icl-left">${esc(leftTxt(c))}</em></div>
+          ${c.status === "active" || c.status === "blocked" ? `<div class="icl-bar" role="img" aria-label="${used(c)}% of the valid time used"><i style="width:${used(c)}%"></i></div>` : ""}
+          <div class="icl-d"><span><small>ISSUED</small>${esc(mdy(String(c.issued_at).slice(0, 10)))}</span><span><small>VALID UNTIL</small>${esc(mdy(c.valid_until))}</span></div></a>`; }).join("")}</div>`
+        : `<div class="empty">No card matches.</div>`;
       E.setRecords(`ID cards: ${rows.length}`);
     };
     $$("#icF button").forEach((b) => (b.onclick = () => { f = b.dataset.f; $$("#icF button").forEach((x) => x.classList.toggle("on", x === b)); draw(); }));
