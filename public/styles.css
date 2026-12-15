@@ -8144,3 +8144,42 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.652: My Profile: the title badge on one line, only as wide as its words */
 #main .me-hero .ch-sub .tbadge { width: auto; align-self: flex-start; white-space: nowrap; letter-spacing: .06em; font-size: 11px; padding: 4px 10px; overflow-wrap: normal; }
 #main .me-hero .ch-sub .tbadge b { white-space: nowrap; letter-spacing: .06em; }
+
+/* 3.99.653: every tab bar of the portal as icon tiles (like the store Records window): they fit the phone, no cut tab */
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; overflow: visible; padding: 0; margin: 4px 0 12px;
+  background: transparent; border: 0; box-shadow: none; max-width: 100%; width: 100%; }
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs > button { position: relative; top: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: initial;
+  min-width: 0; min-height: 66px; padding: 10px 8px; border-radius: 14px; background: #fff; border: 1px solid #e3e8f2; box-shadow: 0 1px 3px rgba(16,32,72,.06);
+  color: #3c4a66; font-size: 12.5px; font-weight: 700; white-space: normal; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs > button[hidden] { display: none; }
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs > button > svg.ic { width: 22px; height: 22px; flex: none; color: #1d4fb0; }
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs > button:hover { border-color: #c9d6f0; background: #f8faff; }
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs > button.on { background: #1d4fb0; border-color: #1d4fb0; color: #fff; box-shadow: inset 0 -3px 0 #f2b705, 0 4px 12px rgba(29,79,176,.25); }
+:is(#main, .modal, .os-info, body) .tabs.tt-tabs > button.on > svg.ic { color: #f2b705; }
+.tabs.tt-tabs .tt-n { position: absolute; top: 6px; right: 6px; margin: 0; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: #e2b33c; color: #1d4fb0; font-size: 11px; font-weight: 800; font-style: normal; line-height: 1; }
+.tabs.tt-tabs .tt-n.tt-zero { display: none; }
+.tabs.tt-tabs .tt-l { display: block; }
+@media (max-width: 600px) {
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs > button { min-height: 60px; padding: 8px 4px; font-size: 11.5px; }
+}
+@media (prefers-reduced-motion: no-preference) { .tabs.tt-tabs > button { transition: background .2s, color .2s, box-shadow .2s, transform .15s; } .tabs.tt-tabs > button:active { transform: scale(.96); } }
+
+/* 3.99.653: system messages upgraded: a clean white card with a coloured icon, a short title, the message and a time bar; tap to close */
+.toast.t2 { background: #fff !important; color: #14213d; border: 1px solid #e3e8f2; border-left: 0; border-radius: 16px; padding: 12px 16px 14px 12px; gap: 12px; align-items: center;
+  box-shadow: 0 18px 40px rgba(16,32,72,.22), 0 2px 6px rgba(16,32,72,.08); pointer-events: auto; cursor: pointer; overflow: hidden; position: fixed; min-width: min(320px, calc(100vw - 24px)); }
+.toast.t2 .toast-ic { width: 38px !important; height: 38px !important; border-radius: 12px; display: grid; place-items: center; flex: none; background: #e7f7ee !important; color: #16a34a !important; }
+.toast.t2 .toast-ic svg.ic { width: 24px; height: 24px; }
+.toast.t2.t-inf .toast-ic { background: #e8effc !important; color: #1d4fb0 !important; }
+.toast.t2.t-bad .toast-ic { background: #fdecea !important; color: #b3261e !important; }
+.toast.t2 .toast-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.toast.t2 .toast-tt { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #16a34a; }
+.toast.t2.t-inf .toast-tt { color: #1d4fb0; } .toast.t2.t-bad .toast-tt { color: #b3261e; }
+.toast.t2 .toast-msg { font-size: 14.5px; font-weight: 600; color: #14213d; line-height: 1.4; }
+.toast.t2 .toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #16a34a; transform-origin: left; animation: toastBar linear forwards; }
+.toast.t2.t-inf .toast-bar { background: #1d4fb0; } .toast.t2.t-bad .toast-bar { background: #b3261e; }
+@keyframes toastBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.toast.t2.out { animation: toastOut2 .28s ease forwards; }
+@keyframes toastOut2 { to { opacity: 0; transform: translateY(-10px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .toast.t2 .toast-bar { animation: none; } }
