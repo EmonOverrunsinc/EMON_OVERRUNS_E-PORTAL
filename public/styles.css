@@ -8376,3 +8376,49 @@ html { touch-action: pan-x pan-y; }
   .rt2-it .rt2-q { text-align: right; }
   .rt2-a { text-align: right; }
 }
+
+/* 3.99.667: RECORD RETURN FROM THE INVOICE'S BOX LIST — tick the boxes returned (pcs and amount can be changed), boxes
+   returned before are shown but cannot be ticked; Record Return by invoice no (Credit Memos) */
+.rt3-tools { display: flex; gap: 8px; align-items: center; }
+.rt3-tools input { flex: 1; min-width: 0; }
+.rt3-tools .btn { margin-left: auto; white-space: nowrap; }
+.rt3-list { display: grid; gap: 6px; max-height: 48vh; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.rt3-row { border: 1.5px solid #e3e9f4; border-radius: 12px; background: #fff; transition: border-color .15s, background .15s; }
+.rt3-row[hidden] { display: none; }
+.rt3-row.on { border-color: #1d4fb0; background: #f3f7ff; }
+.rt3-row.done { background: #f6f7f9; }
+.rt3-row.done .rt3-body, .rt3-row.done .rt3-tick { opacity: .55; }
+.rt3-pick { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; margin: 0; padding: 9px 10px; cursor: pointer; }
+.rt3-row.done .rt3-pick { cursor: default; }
+.rt3-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.rt3-tick { width: 24px; height: 24px; border-radius: 7px; border: 2px solid #b8c4da; background: #fff; color: transparent; display: grid; place-items: center; transition: background .15s, border-color .15s; }
+.rt3-tick .ic { width: 16px; height: 16px; }
+.rt3-row.on .rt3-tick { background: #1d4fb0; border-color: #1d4fb0; color: #fff; }
+.rt3-pick input:focus-visible + .rt3-tick { outline: 3px solid rgba(29, 79, 176, .4); }
+.rt3-body { min-width: 0; display: flex; flex-direction: column; }
+.rt3-body b { font-size: 14px; color: #1c2433; overflow-wrap: anywhere; }
+.rt3-body small { font-size: 11.5px; line-height: 1.3; color: #5b6577; overflow-wrap: break-word; }
+.rt3-qty { display: flex; flex-direction: column; align-items: flex-end; text-align: right; white-space: nowrap; }
+.rt3-qty b { font-size: 13px; }
+.rt3-qty small { font-size: 11.5px; color: #5b6577; }
+.rt3-qty .pill { margin: 0; }
+.rt3-edit { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 10px 10px 44px; }
+.rt3-edit.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rt3-row.on .rt3-edit { display: grid; }
+.rt3-edit label { display: flex; flex-direction: column; gap: 2px; margin: 0; min-width: 0; }
+.rt3-edit span { font-size: 11px; font-weight: 700; color: #5b6577; }
+.rt3-edit input { width: 100%; min-width: 0; }
+.rt3-none { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #fff7e6; border: 1px solid #f3dca6; color: #6b4e00; font-size: 13px; }
+.rt3-none .ic { width: 18px; height: 18px; flex: none; }
+.rb-form { display: grid; gap: 6px; }
+.rb-form label { font-weight: 700; font-size: 13px; }
+.rb-find { display: flex; gap: 8px; }
+.rb-find input { flex: 1; min-width: 0; text-transform: uppercase; }
+.rb-find .btn { white-space: nowrap; }
+.rb-res { display: grid; gap: 6px; margin-top: 12px; }
+.rb-res > p { margin: 0; }
+.rb-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n d" "c c"; gap: 2px 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #e3e9f4; background: #fff; font: inherit; cursor: pointer; }
+.rb-pick:hover { border-color: #1d4fb0; background: #f3f7ff; }
+.rb-pick b { grid-area: n; color: #1d4fb0; }
+.rb-pick small { grid-area: d; color: #5b6577; white-space: nowrap; }
+.rb-pick span { grid-area: c; color: #1c2433; font-size: 13px; overflow-wrap: anywhere; }
