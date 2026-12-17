@@ -2045,9 +2045,28 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // 2.9: record a return with up to 20 item lines (item, description, boxes, pcs, amount) and their totals. RETURN OF
     // ITEMS waits for the warehouse (NOT RECEIVED until it is marked RECEIVED); PRICE LESS, DAMAGE and OTHERS bring no
     // goods back. The amount is taken off this invoice (the Director's at once, an employee's after approval).
-    if ($("#ivReturn")) $("#ivReturn").onclick = () => {
-      const left = num(inv.total_amount) - rets.filter((r) => r.status !== "rejected").reduce((a, r) => a + num(r.request_amount), 0);
-      // 3.99.666: each item is a small card (no sideways table on a phone): item / serial no and description, then boxes,
+    // 3.99.667: FROM THE INVOICE'S BOX LIST: the boxes of the invoice's order (serial no, items, pcs x the line's price) are
+    // listed to tick; a box already in an earlier return shows RETURNED and cannot be ticked. Without boxes, the order's
+    // lines are listed; without an order, the items are typed by hand. Items by hand can be added to any return.
+    if ($("#ivReturn")) $("#ivReturn").onclick = async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      const live = rets.filter((r) => r.status !== "rejected");
+      const left = num(inv.total_amount) - live.reduce((a, r) => a + num(r.request_amount), 0);
+      const up = (v) => String(v || "").toUpperCase().replace(/^\s*(CODE|LOT)\s*/, "").replace(/[^A-Z0-9]/g, "");
+      const back = new Set(live.flatMap((r) => retLines(r).flatMap((l) => String(l.item || "").split(/[\s,;]+/))).map(up).filter(Boolean));
+      const bx = ord?.id ? await sb.from("customer_order_boxes").select("*").eq("order_id", ord.id).order("created_at").order("id").then((r) => (r.error ? [] : r.data || []), () => []) : [];
+      btn.disabled = false;
+      if (!here()) return;
+      const oLines = ord?.lines || [], tag = (t, v) => (!v ? "" : new RegExp(`^${t}\\b`, "i").test(String(v)) ? String(v) : `${t} ${v}`);
+      const lineOf = (b) => oLines.find((x) => (!up(x.lot) || up(x.lot) === up(b.batch_no)) && (!up(x.code) || up(x.code) === up(b.code)));
+      const boxes = bx.filter((b) => b.serial_no), isBox = !!boxes.length;
+      const src = isBox
+        ? boxes.map((b) => { const pr = num(lineOf(b)?.price), pcs = num(b.pcs);
+          return { item: b.serial_no, desc: b.items || lineOf(b)?.product || "", sub: [b.brand, tag("CODE", b.code), tag("LOT", b.batch_no), tag("CTN", b.ctn)].filter(Boolean).join(" · "),
+            key: `${up(b.code)}|${up(b.batch_no)}|${b.items || ""}`, boxes: 1, pcs, price: pr, amount: +(pcs * pr).toFixed(2), done: back.has(up(b.serial_no)) }; })
+        : oLines.filter((l) => num(l.qty) || num(l.amount)).map((l) => ({ item: [tag("CODE", l.code), tag("LOT", l.lot)].filter(Boolean).join(" · ") || l.product || "Item",
+          desc: l.product || "", sub: "", boxes: num(l.boxes), pcs: num(l.qty), price: num(l.price), amount: num(l.amount), done: false }));
+      // each item by hand is a small card (no sideways table on a phone): item / serial no and description, then boxes,
       // pcs and amount side by side; the kind is a tile with its icon and what it means
       const line = () => `<div class="rt-line rt2-line"><div class="rt2-lh"><b class="rt2-no">ITEM</b><button type="button" class="linkbtn del rtX" aria-label="Remove item">${ic("x")}</button></div>
         <div class="rt2-g"><label class="rt2-f w2"><span>Item / Serial No</span><input type="text" class="rtI" maxlength="60" placeholder="e.g. G2026034G"></label>
@@ -2055,36 +2074,78 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           <label class="rt2-f"><span>Boxes</span><input type="number" class="rtB" min="0" step="1" inputmode="numeric" placeholder="0"></label>
           <label class="rt2-f"><span>Pcs</span><input type="number" class="rtP" min="0" step="1" inputmode="numeric" placeholder="0"></label>
           <label class="rt2-f"><span>Amount</span><input type="number" class="rtA" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label></div></div>`;
+      const row = (x, i) => `<div class="rt3-row${x.done ? " done" : ""}" data-i="${i}" data-q="${esc(`${x.item} ${x.desc} ${x.sub}`.toUpperCase())}">
+        <label class="rt3-pick"><input type="checkbox" class="rt3-ck"${x.done ? " disabled" : ""}><span class="rt3-tick">${ic("check")}</span>
+          <span class="rt3-body"><b>${esc(x.item)}</b>${x.desc ? `<small>${esc(x.desc)}</small>` : ""}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>
+          <span class="rt3-qty">${x.done ? `<span class="pill">RETURNED</span>` : `<b>${qtyText(x.pcs)} pcs</b><small>${x.amount ? `PHP ${peso(x.amount)}` : "no price"}</small>`}</span></label>
+        ${x.done ? "" : `<div class="rt3-edit${isBox ? "" : " c3"}">${isBox ? "" : `<label><span>Boxes</span><input type="number" class="rt3-b" min="0" step="1" inputmode="numeric" value="${x.boxes || ""}"></label>`}
+          <label><span>Pcs</span><input type="number" class="rt3-p" min="0" step="1" inputmode="numeric" value="${x.pcs || ""}"></label>
+          <label><span>Amount</span><input type="number" class="rt3-a" min="0" step="0.01" inputmode="decimal" value="${x.amount ? x.amount.toFixed(2) : ""}"></label></div>`}</div>`;
+      const free = src.filter((x) => !x.done).length;
       const m = E.modal(`Record Return — ${inv.invoice_no}`, `<form id="rtForm" class="rt2-form" novalidate>
           <div class="rt2-lbl">Kind of Return</div>
           <div class="rt2-kinds" id="rtKind">${Object.entries(RET_KIND).map(([k, v], i) => `<label class="rt2-kind k-${k}"><input type="radio" name="rtK" value="${k}" ${i ? "" : "checked"}><span>${ic(RET_IC[k])}<b>${esc(v)}</b><small>${esc(RET_SUB[k])}</small></span></label>`).join("")}</div>
           <div class="rt2-date"><label for="rtDate">Return Date</label><input type="date" id="rtDate" value="${isoToday()}"></div>
-          <div class="rt2-lbl">Items <small>up to 20</small></div>
-          <div class="rt2-lines" id="rtLines">${line()}</div>
-          <button type="button" class="rt2-add" id="rtAdd">${ic("plus")} Add Item</button>
+          ${src.length ? `<div class="rt2-lbl">${isBox ? "Boxes of this invoice" : "Items of this invoice"} <small id="rtSel"></small></div>
+            <div class="rt3-tools">${src.length > 5 ? `<input type="search" id="rtFind" placeholder="${isBox ? "Find serial no or item" : "Find item"}" autocomplete="off">` : ""}${free ? `<button type="button" class="btn small" id="rtAll">Select All</button>` : ""}</div>
+            <div class="rt3-list" id="rtSrc">${src.map(row).join("")}</div>`
+            : `<div class="rt3-none">${ic("info")}<span>This invoice has no box list. Add the items by hand.</span></div>`}
+          <div class="rt2-lbl">${src.length ? "Other Items <small>by hand · optional</small>" : "Items <small>up to 20</small>"}</div>
+          <div class="rt2-lines" id="rtLines">${src.length ? "" : line()}</div>
+          <button type="button" class="rt2-add" id="rtAdd">${ic("plus")} ${src.length ? "Add Item by Hand" : "Add Item"}</button>
           <div class="rt2-tot"><span><small>Boxes</small><b id="rtTB">0</b></span><span><small>Pcs</small><b id="rtTP">0</b></span><span><small>Items Amount</small><b>PHP <i id="rtTA">0.00</i></b></span></div>
           <div class="rt2-money"><label for="rtAmt">Return Amount *</label><div class="rt2-peso"><span>PHP</span><input type="number" id="rtAmt" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></div>
             <small>Up to PHP ${peso(left)} · taken off this invoice</small>
             <label for="rtNote">Note</label><input type="text" id="rtNote" maxlength="300" placeholder="Optional, e.g. refund 14,000 given"></div>
         </form><div class="rt2-hint">${ic("info")}<span id="rtHint"></span></div>`,
         `<button type="button" class="btn" id="rtCancel">Cancel</button><button type="button" class="btn primary" id="rtSave">${ic("check")} Save Return</button>`, { wide: true });
-      const lines = () => $$("#rtLines .rt-line", m.el).map((tr) => ({ item: $(".rtI", tr).value.trim(), desc: $(".rtD", tr).value.trim(),
+      const typed = () => $$("#rtLines .rt-line", m.el).map((tr) => ({ item: $(".rtI", tr).value.trim(), desc: $(".rtD", tr).value.trim(),
         boxes: Math.max(0, Math.round(num($(".rtB", tr).value))), pcs: Math.max(0, Math.round(num($(".rtP", tr).value))), amount: Math.max(0, num($(".rtA", tr).value)) }))
         .filter((l) => l.item || l.desc || l.pcs || l.boxes || l.amount);
+      // the boxes ticked: one line each; more than fit in 20 lines: one line for each product (its serial nos together)
+      const picked = () => {
+        const p = $$("#rtSrc .rt3-row.on", m.el).map((r) => { const x = src[Number(r.dataset.i)];
+          return { key: x.key, item: x.item, desc: x.desc, boxes: isBox ? 1 : Math.max(0, Math.round(num($(".rt3-b", r)?.value))), pcs: Math.max(0, Math.round(num($(".rt3-p", r).value))), amount: Math.max(0, num($(".rt3-a", r).value)) }; });
+        if (!isBox || p.length + typed().length <= 20) return p.map(({ key, ...l }) => l);
+        const g = new Map();
+        p.forEach((l) => { const t = g.get(l.key) || { item: [], desc: l.desc, boxes: 0, pcs: 0, amount: 0 }; t.item.push(l.item); t.boxes += l.boxes; t.pcs += l.pcs; t.amount += l.amount; g.set(l.key, t); });
+        return [...g.values()].map((t) => ({ ...t, item: t.item.join(", "), amount: +t.amount.toFixed(2) }));
+      };
+      const lines = () => [...picked(), ...typed()];
       const kind = () => $("input[name=rtK]:checked", m.el)?.value || "return";
       let amtTyped = false;
       const sum = () => {
-        const ls = lines(), tb = ls.reduce((s, l) => s + l.boxes, 0), tp = ls.reduce((s, l) => s + l.pcs, 0), ta = ls.reduce((s, l) => s + l.amount, 0);
+        const ls = lines(), tb = ls.reduce((s2, l) => s2 + l.boxes, 0), tp = ls.reduce((s2, l) => s2 + l.pcs, 0), ta = ls.reduce((s2, l) => s2 + l.amount, 0);
         $("#rtTB", m.el).textContent = tb; $("#rtTP", m.el).textContent = tp; $("#rtTA", m.el).textContent = peso(ta);
-        if (!amtTyped && ta > 0) $("#rtAmt", m.el).value = ta.toFixed(2);
+        if (!amtTyped) $("#rtAmt", m.el).value = ta > 0 ? ta.toFixed(2) : "";
         const all = $$("#rtLines .rt-line", m.el);
         all.forEach((tr, i) => { $(".rt2-no", tr).textContent = `ITEM ${i + 1}`; });
         $("#rtAdd", m.el).disabled = all.length >= 20;
+        const on = $$("#rtSrc .rt3-row.on", m.el).length;
+        if ($("#rtSel", m.el)) $("#rtSel", m.el).textContent = `${on} of ${src.length} selected${src.length - free ? ` · ${src.length - free} returned before` : ""}`;
+        if ($("#rtAll", m.el)) $("#rtAll", m.el).textContent = on && on === $$("#rtSrc .rt3-row:not(.done):not([hidden])", m.el).length ? "Clear" : "Select All";
         $("#rtHint", m.el).textContent = `${kind() === "return" ? "The items come back; the warehouse marks them received." : "No items come back."} The amount is taken off this invoice and the balance${isAdmin() ? "." : " after EMON HASAN approves it."}`;
+      };
+      $$("#rtSrc .rt3-row", m.el).forEach((r) => {
+        const x = src[Number(r.dataset.i)], ck = $(".rt3-ck", r);
+        if (!ck || ck.disabled) return;
+        ck.onchange = () => { r.classList.toggle("on", ck.checked); sum(); };
+        if ($(".rt3-p", r)) $(".rt3-p", r).oninput = () => { if (x.price > 0) $(".rt3-a", r).value = (Math.max(0, Math.round(num($(".rt3-p", r).value))) * x.price).toFixed(2); sum(); };
+        $$(".rt3-a, .rt3-b", r).forEach((i) => (i.oninput = sum));
+      });
+      if ($("#rtFind", m.el)) $("#rtFind", m.el).oninput = () => {
+        const q = $("#rtFind", m.el).value.trim().toUpperCase();
+        $$("#rtSrc .rt3-row", m.el).forEach((r) => (r.hidden = !!q && !r.dataset.q.includes(q)));
+        sum();
+      };
+      if ($("#rtAll", m.el)) $("#rtAll", m.el).onclick = () => {
+        const vis = $$("#rtSrc .rt3-row:not(.done):not([hidden])", m.el), on = vis.length && vis.every((r) => r.classList.contains("on"));
+        vis.forEach((r) => { $(".rt3-ck", r).checked = !on; r.classList.toggle("on", !on); });
+        sum();
       };
       const bindLines = () => $$("#rtLines .rt-line", m.el).forEach((tr) => {
         $$("input", tr).forEach((x) => (x.oninput = sum));
-        $(".rtX", tr).onclick = () => { if ($$("#rtLines .rt-line", m.el).length > 1) tr.remove(); else $$("input", tr).forEach((x) => (x.value = "")); sum(); };
+        $(".rtX", tr).onclick = () => { if (src.length || $$("#rtLines .rt-line", m.el).length > 1) tr.remove(); else $$("input", tr).forEach((x) => (x.value = "")); sum(); };
       });
       $("#rtAdd", m.el).onclick = () => { if ($$("#rtLines .rt-line", m.el).length >= 20) return; $("#rtLines", m.el).insertAdjacentHTML("beforeend", line()); bindLines(); sum(); $("#rtLines .rt-line:last-child .rtI", m.el).focus(); };
       $("#rtAmt", m.el).oninput = () => (amtTyped = true);
@@ -2093,18 +2154,22 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       $("#rtCancel", m.el).onclick = m.close;
       $("#rtSave", m.el).onclick = async () => {
         const ls = lines(), amt = num($("#rtAmt", m.el).value);
-        if (!ls.length || ls.some((l) => !l.item && !l.desc)) return toast("Please enter the item or description on every line.", true);
+        if (!ls.length) return toast(src.length ? "Please select the boxes returned, or add an item by hand." : "Please enter the items returned.", true);
+        if (typed().some((l) => !l.item && !l.desc)) return toast("Please enter the item or description on every item by hand.", true);
+        if (ls.length > 20) return toast("A return has up to 20 lines. Please record the rest in a second return.", true);
         if (!(amt > 0)) return toast("Please enter the return amount.", true);
         if (amt > left + 0.001) return toast(`The return cannot be more than PHP ${peso(left)}.`, true);
         const b = $("#rtSave", m.el); b.disabled = true;
         const items = ls.map((l) => l.item || l.desc).join(", ");
         const { error } = await sb.rpc("record_return", { p_invoice: inv.id, p_amount: amt, p_date: $("#rtDate", m.el).value || null, p_items: items.slice(0, 300),
-          p_qty: ls.reduce((s, l) => s + l.pcs, 0), p_note: $("#rtNote", m.el).value.trim() || null, p_lines: ls, p_kind: kind(), p_boxes: ls.reduce((s, l) => s + l.boxes, 0) });
+          p_qty: ls.reduce((s2, l) => s2 + l.pcs, 0), p_note: $("#rtNote", m.el).value.trim() || null, p_lines: ls, p_kind: kind(), p_boxes: ls.reduce((s2, l) => s2 + l.boxes, 0) });
         if (error) { b.disabled = false; return fail(error, /record_return|p_lines/.test(error.message || "") ? "Run the database update 022_update_2_9.sql first" : "Could not save the return"); }
         m.close(); toast(isAdmin() ? "Return saved and taken off the invoice." : "Return saved. It waits for EMON HASAN's approval."); V.invoice(id);
       };
-      setTimeout(() => $(".rtI", m.el)?.focus(), 50);
+      setTimeout(() => ($("#rtFind", m.el) || $(".rtI", m.el))?.focus(), 50);
     };
+    // 3.99.667: opened from Credit Memos › Record Return (the invoice no was typed there): the return window opens at once
+    if (E._returnFor === id) { E._returnFor = null; $("#ivReturn")?.click(); }
     // 2.9: unlink one link (its amount is available again; 3.22: it leaves the list)
     $$("[data-unlink]").forEach((b) => (b.onclick = async () => {
       const l = links.find((x) => x.id === b.dataset.unlink);
@@ -2417,7 +2482,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     MEMO_STATUS_COL];
   V.creditmemos = async () => {
     E.shell("creditmemos", "Credit Memos", `${E.eoTabs("creditmemos")}
-      <div class="btnrow act-tiles">${E.canWrite("creditmemos") ? `<a class="btn primary" href="#newcreditmemo">${ic("plus")} New Credit Memo</a>` : ""}</div><div id="cmRes">${busy()}</div>`);
+      <div class="btnrow act-tiles">${E.canWrite("creditmemos") ? `<a class="btn primary" href="#newcreditmemo">${ic("plus")} New Credit Memo</a>` : ""}${
+        E.canWrite("invoices") || E.canWrite("creditmemos") ? `<button type="button" class="btn" id="cmReturn">${ic("t_assignment_return")} Record Return</button>` : ""}</div><div id="cmRes">${busy()}</div>`);
+    if ($("#cmReturn")) $("#cmReturn").onclick = returnByInvoice;
     const here = E.stillHere();
     const { data, error } = await E.allRows(() => sb.from("credit_memos").select("*, customers(first_name,middle_name,last_name,account_no)").order("created_at", { ascending: false }).order("id"));
     if (!here()) return;
@@ -2427,6 +2494,30 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     E.bindGrid($("#cmRes"), rows, (r) => (location.hash = "creditmemo/" + r.id));
     E.setRecords(`Credit memos: ${rows.length}`);
   };
+
+  // 3.99.667: RECORD RETURN BY INVOICE NO: type the invoice no (or a part of it), pick the invoice, and its page opens with
+  // the Record Return window and the invoice's box list
+  function returnByInvoice() {
+    const m = E.modal("Record Return", `<form id="rbForm" class="rb-form" novalidate><label for="rbNo">Invoice No</label>
+        <div class="rb-find"><input type="search" id="rbNo" placeholder="e.g. CU-2026-0123" autocomplete="off" autocapitalize="characters"><button type="submit" class="btn primary">${ic("search")} Find</button></div></form>
+      <div id="rbRes" class="rb-res"><p class="muted">Type the invoice no, then pick the invoice to see its boxes.</p></div>`);
+    const go = (inv) => { m.close(); E._returnFor = inv.id; if (location.hash === "#invoice/" + inv.id) V.invoice(inv.id); else location.hash = "invoice/" + inv.id; };
+    $("#rbForm", m.el).onsubmit = async (e) => {
+      e.preventDefault();
+      const q = cleanQ($("#rbNo", m.el).value).toUpperCase();
+      if (!q) return toast("Please type the invoice no.", true);
+      $("#rbRes", m.el).innerHTML = busy();
+      const { data, error } = await sb.from("invoice_balances").select("*")
+        .ilike("invoice_no", `%${q}%`).order("invoice_date", { ascending: false }).limit(10);
+      if (error) { $("#rbRes", m.el).innerHTML = ""; return fail(error, "Could not find the invoice"); }
+      const rows = data || [], exact = rows.find((r) => String(r.invoice_no || "").toUpperCase() === q);
+      if (exact) return go(exact);
+      $("#rbRes", m.el).innerHTML = rows.length ? rows.map((r, i) => `<button type="button" class="rb-pick" data-i="${i}"><b>${esc(r.invoice_no)}</b><span>${esc(fullName(r) || r.customer_name || "")}</span>
+          <small>${mdy(r.invoice_date)} · PHP ${peso(r.total_amount)}</small></button>`).join("") : `<div class="empty small">No invoice found for "${esc(q)}".</div>`;
+      $$("[data-i]", $("#rbRes", m.el)).forEach((b) => (b.onclick = () => go(rows[Number(b.dataset.i)])));
+    };
+    setTimeout(() => $("#rbNo", m.el)?.focus(), 50);
+  }
 
   V.newcreditmemo = async (custId) => {
     if (!E.canWrite("creditmemos")) { toast("Only EMON HASAN and employees with Credit Memo access can create credit memos.", true); location.hash = "creditmemos"; return; }
