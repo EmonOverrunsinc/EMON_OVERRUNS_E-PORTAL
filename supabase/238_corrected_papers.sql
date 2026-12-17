@@ -55,9 +55,11 @@ create trigger log_shop_edit after update on public.outlet_expenses for each row
 
 -- a Daily Sales Report changed before this update (its paper already said CORRECTED) keeps its CORRECTED mark
 insert into public.record_changes (target_table, target_id, action, changes, target_label, actor_name, created_at)
-select 'outlet_sales', s.id, 'edited', jsonb_build_object('sales', 'changed before the change log'), s.sale_date::text, 'BEFORE UPDATE 238', s.updated_at
+-- (outlet_sales may have no updated_at column: it is read from the row as JSON, so nothing breaks when it is missing)
+select 'outlet_sales', s.id, 'edited', jsonb_build_object('sales', 'changed before the change log'), s.sale_date::text, 'BEFORE UPDATE 238', (to_jsonb(s) ->> 'updated_at')::timestamptz
   from public.outlet_sales s
- where s.updated_at is not null and date_trunc('minute', s.updated_at) <> date_trunc('minute', s.created_at)
+ where (to_jsonb(s) ->> 'updated_at') is not null
+   and date_trunc('minute', (to_jsonb(s) ->> 'updated_at')::timestamptz) <> date_trunc('minute', s.created_at)
    and not exists (select 1 from public.record_changes r where r.target_id = s.id);
 
 -- 4) employee details changed by the Director: kept in the change log (the field names only; private values are not copied)
