@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.670"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.671"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.670"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.671"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3965,9 +3965,10 @@
   async function viewForms() {
     const admin = isAdmin();
     const BUILT = [
-      { key: "signature", title: "SIGNATURE VERIFICATION FORM", note: "Signature specimens · A4",
-        act: `<a class="btn primary" id="fmSvfPdf" href="forms/EMON-OVERRUNS-Signature-Verification-Form.pdf" download="EMON-OVERRUNS-Signature-Verification-Form.pdf">${ic("download")} Download PDF</a>
-          <button type="button" class="btn" id="fmSvfPrint">${ic("print")} Print</button>`, run: () => window.EO.openBlankSignatureForm() },
+      { key: "sigform", title: "SIGNATURE FORM", note: "Employee signs 3 times · for the E-Portal and EOID card · A4", // 3.99.671
+        act: `<button type="button" class="btn primary" id="fmSgPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printSignatureForm2() },
+      { key: "retform", title: "RETURN RECORD FORM", note: "Returned boxes and items · fill by hand · A4",
+        act: `<button type="button" class="btn primary" id="fmRtPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printReturnForm2() },
       { key: "jobapp", title: "EMPLOYEE JOB APPLICATION FORM", note: "New employee · fill by hand · A4",
         act: `<button type="button" class="btn primary" id="fmJaPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printBlankJobApp() },
       { key: "qc", title: "QC TEST FORM", note: "QC check by hand · A4",

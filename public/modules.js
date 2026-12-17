@@ -3060,6 +3060,37 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       signature_at: prof.signature_at, signature_note: prof.signature_note,
       approval: prof.signature_status === "approved" ? approvedBy(prof.signature_approved_by, prof.signature_approved_by_name, prof.signature_approved_at) : null })]);
   }
+  // 3.99.671: the blank forms in the portal's paper design (Download Forms), filled in by hand
+  // SIGNATURE: the employee signs 3 times; the office chooses one for the E-Portal and the EOID card
+  const fmBlank = (rows) => `<div class="pgrid2 fm-blank">${rows.map(([k, c]) => cell(k, "", c || "")).join("")}</div>`;
+  const fmBoss = (word = "") => `<div class="fm-boss"><div class="fm-bx"></div><b>EMON HASAN</b>${word ? `<small>${esc(word)}</small>` : ""}</div>`;
+  function signatureForm2() {
+    return `<div class="fm2 fm-sig">${printHead("SIGNATURE").replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="fm-sub">FOR THE E-PORTAL AND EOID CARD</div>')}
+      ${box("Employee", fmBlank([["Full Name"], ["EOID No"], ["Position"], ["Store / Office"]]))}
+      ${box("Signature", `<p class="fm-note">Sign <b>3 times</b>, the same way you sign every document. The office chooses the clearest one and keeps it as <b>your signature in the ${esc(E.APP)} and on your EOID card</b>.</p>
+        <div class="fm-sigs"><div></div><div></div><div></div></div>`)}
+      ${box("My Agreement", `<div class="fm-agree"><p>I, the employee named above, agree that:</p><ol>
+        <li>The 3 signatures above are <b>my own true signature</b>.</li>
+        <li>${esc(C.company.name)} may scan them and <b>use my signature in the ${esc(E.APP)} and on my EOID card</b>.</li>
+        <li><b>My signature in the portal is valid as my handwritten signature.</b> Every document, record and ID card that carries it is signed by me and binds me, the same as a paper I signed by hand (Electronic Commerce Act, RA 8792).</li>
+        <li>Every <b>Submit, Save or Approve</b> I do with my login is also my signature. <b>I will not deny it.</b></li>
+        <li>My signature is kept safe and used <b>only for company work</b> (Data Privacy Act, RA 10173). If my signature changes, I will fill in a new form.</li></ol>
+        <div class="fm-ok"><i></i>I HAVE READ THIS FORM AND I AGREE</div><div class="fm-sl"><div class="line"></div>Employee's signature over printed name</div></div>`)}
+      ${box("For Office Use", `<div class="fm-office"><div class="fm-pick">Signature chosen:<i></i>1<i></i>2<i></i>3</div>${fmBoss()}</div>`)}</div>`;
+  }
+  // RETURN RECORD: the boxes / items a customer returns, written by hand; checked by the office, approved by EMON HASAN
+  function returnForm2() {
+    const rows = Array.from({ length: 14 }, (_, i) => `<tr><td>${i + 1}</td><td></td><td></td><td></td><td></td></tr>`).join("");
+    return `<div class="fm2 fm-ret">${printHead("RETURN RECORD")}
+      ${box("Customer", fmBlank([["Customer Name"], ["Account No"], ["Invoice No"], ["Return Date"]]))}
+      ${box("Returned Items", `<table class="rp fm-rt"><colgroup><col style="width:9mm"><col style="width:36mm"><col><col style="width:20mm"><col style="width:30mm"></colgroup>
+        <thead><tr><th>No</th><th>Box / Serial No</th><th>Style / Description</th><th class="num">Pcs</th><th>Condition</th></tr></thead><tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="3">TOTAL BOXES</td><td class="v"></td><td class="v"></td></tr><tr><td colspan="3">TOTAL PCS</td><td class="v"></td><td class="v"></td></tr></tfoot></table>`)}
+      ${box("Remarks", `<div class="fm-rem"></div>`)}
+      <div class="fm-signs"><div class="fm-sl"><div class="line"></div>Received and checked by</div>${fmBoss("APPROVED")}</div></div>`;
+  }
+  const printSignatureForm2 = () => E.openPreview("Signature Form", [signatureForm2()], { undated: true });
+  const printReturnForm2 = () => E.openPreview("Return Record Form", [returnForm2()], { undated: true });
   // The blank form, to print or save as PDF (Download Forms).
   const openBlankSignatureForm = () => E.openPreview("Signature Verification Form", [signatureFormPage(null)], { undated: true });
   // Choose a signature photo: it is cleaned (white paper removed) and shown before it is saved. save(path) stores it.
@@ -3334,7 +3365,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   Object.assign(E, {
     extOf, viewFile, latestSigned, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxTop, cxSec, cxKv, uuid, cleanQ, idBox, METHOD,
-    loadSignatures, approvedBy, signaturePic, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, signatureFormPage, openSignatureForm, openBlankSignatureForm, editCustomer
+    loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, signatureForm2, returnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, signatureFormPage, openSignatureForm, openBlankSignatureForm, editCustomer
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
 })();
