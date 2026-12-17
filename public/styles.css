@@ -5146,7 +5146,6 @@ body.os-info-open > .band-back { display: none !important; }
 .hist-fit th:nth-child(3), .hist-fit td:nth-child(3) { width: 16%; }
 .hist-fit td { white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; vertical-align: top; }
 .hist-fit th:last-child:empty, .hist-fit td:last-child:has(.btn) { width: 46px; }
-.soa-no .soa-corr { display: inline-block; margin: .6mm 0 0; padding: .3mm 1.6mm; border: .3mm solid #b42318; border-radius: .8mm; color: #b42318; font-weight: 800; letter-spacing: .1em; }
 .eo-stamp .st-date { font-size: 6.4pt; letter-spacing: .1em; margin-top: .3mm; }
 /* 3.99.262: ID card back: the Director's signature at a normal size */
 .idc-sigpic img { max-width: 22mm !important; max-height: 6mm !important; }
@@ -8263,3 +8262,13 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.663: the location notice */
 .loc-win .loc-pp { font-size: 13px; font-weight: 700; color: #1d4fb0; }
 .loc-win p b { color: #1d2b4a; }
+/* 3.99.664: CORRECTED: a main detail of the record was changed after it was made. Small, under the paper's title */
+.page .pg-corr { display: inline-block; justify-self: end; width: max-content; margin: 1.1mm 0 0; padding: .2mm 1.5mm; border: .25mm solid #b42318; border-radius: .7mm; background: #fff; color: #b42318; font: 800 6.3pt/1.4 Arial, "Liberation Sans", sans-serif; letter-spacing: .13em; white-space: nowrap; text-transform: uppercase; }
+.page .cvr-corr { text-align: center; margin-top: .4mm; line-height: 1; }
+.page .cvr-corr .pg-corr { margin: 0; }
+.page .pg-corr-solo { position: absolute; top: 3.5mm; right: 5mm; z-index: 4; }
+.page .pg-corr-solo .pg-corr { margin: 0; }
+/* 3.99.664: a change waiting for the Director (Collection Voucher) */
+.cv-chg { margin: 10px 0; padding: 8px 10px; border-left: 3px solid #c69214; border-radius: 6px; background: rgba(29, 79, 176, .07); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.cv-wait > div { min-width: 0; overflow-wrap: anywhere; }
+.cv-wait .btnrow { margin-top: 8px; }

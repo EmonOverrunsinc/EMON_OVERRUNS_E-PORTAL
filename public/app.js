@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.663"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.664"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.663"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.664"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3700,6 +3700,18 @@
   // top border, on a marked place ([data-lock-slot]) or, with no header, in the top corner. An editable paper has none.
   const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9M12 14.6v2.2"/></svg>`;
   const lockMark = (at) => `<span class="pg-lock ${at}" role="img" aria-label="Locked document" title="Locked: no one can change this document"><i>${LOCK_SVG}</i></span>`; // the logo only, no word
+  // 3.99.664: CORRECTED: a major detail of the record was changed after it was made (an edit or an approved correction;
+  // a change of only a date, a reference or a note does not count). Under the paper's title, small; in the top corner
+  // of a paper with no title head.
+  function markCorrected(desk, at) {
+    const mark = `<span class="pg-corr" title="A main detail of this record was changed after it was made">CORRECTED · ${esc(mdy(at))}</span>`;
+    $$(".page", desk).forEach((pg) => {
+      if (pg.querySelector(".pg-corr")) return;
+      const slots = pg.querySelectorAll("[data-corr-slot], .ph2 .ph-mid, .cvr-sub");
+      if (slots.length) slots.forEach((s) => s.insertAdjacentHTML(s.matches(".cvr-sub") ? "afterend" : "beforeend", s.matches(".cvr-sub") ? `<div class="cvr-corr">${mark}</div>` : mark));
+      else pg.insertAdjacentHTML("beforeend", `<div class="pg-corr-solo">${mark}</div>`);
+    });
+  }
   function lockPapers(desk) {
     $$(".page", desk).forEach((pg) => {
       if (pg.querySelector(".pg-lock, .idc-pair, .idc-saved")) return; // 3.99.608: no lock logo on the ID card (54 x 86 mm)
@@ -3787,7 +3799,14 @@
       footer.textContent = trx ? "TRX ID " + trx.toUpperCase() : "";
       return footer;
     });
+    // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
+    // written in the print log (SQL 179). 3.99.664: a MAJOR change (not only a date, reference or note) after the record
+    // was made: a small CORRECTED mark at the top of the paper, before it can be printed (SQL 238)
+    const isUuid = (x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || ""));
+    const recId = isUuid(opts.recId) ? opts.recId : isUuid(opts.trx) ? opts.trx : ""; // 3.99.431: recId: the record of a paper whose TRX ID is its own
+    const verP = recId ? Promise.resolve(sb.rpc("doc_version", { p_id: recId })).then(({ data, error }) => (error ? null : data), () => null) : Promise.resolve(null);
     const ready = Promise.all([
+      verP.then((d) => { if (d?.corrected_at && pv.isConnected) markCorrected($("#pvDesk", pv), d.corrected_at); }),
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
@@ -3827,13 +3846,9 @@
     });
     document.body.appendChild(pv);
     bwPictures($("#pvDesk", pv)); // 3.99.15
-    // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
-    // written in the print log (a printed Collection Voucher is then locked for staff); SQL 179
-    const isUuid = (x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || ""));
-    const recId = isUuid(opts.recId) ? opts.recId : isUuid(opts.trx) ? opts.trx : ""; // 3.99.431: recId: the record of a paper whose TRX ID is its own
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
-    if (recId) Promise.resolve(sb.rpc("doc_version", { p_id: recId })).then(({ data, error }) => {
-      if (error || !data || !(data.version > 1) || !pv.isConnected) return;
+    verP.then((data) => {
+      if (!data || !(data.version > 1) || !pv.isConnected) return;
       footers.forEach((f) => { if (!/VERSION \d/.test(f.textContent)) f.textContent += ` · VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; });
     }, () => {});
     // 3.99.239: the paper's barcode (PDF417) goes from the head to the bottom right of the page, with its number; the TRX ID

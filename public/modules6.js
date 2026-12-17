@@ -672,6 +672,7 @@
     if (!canW()) { location.hash = "eooffice"; return; }
     E.shell(v ? "editcollection" : "newcollection", v ? `Edit ${v.cv_no}` : "New Collection Voucher", `
       <form class="window" id="cvoForm" novalidate><div class="wtitle">${v ? `Collection Voucher ${esc(v.cv_no)}` : "Collection Voucher"}</div><div class="wbody">
+        ${v && !isAdmin() ? `<div class="banner info">${ic("lock")} A change of the <b>amount, received from, method or payer</b>${canChange(v) ? "" : ", or any change after 24 hours,"} is sent to the Director and saved only when approved.</div>` : ""}
         <fieldset class="opt"><legend>Collection</legend><div class="fields wide">
           <label for="cvDate">Date</label><input type="date" id="cvDate" value="${esc(v?.cv_date || isoToday())}">
           <label for="cvWho">Collected From</label><select id="cvWho"><option value="">Other person</option><option value="customer" ${v?.customer_id ? "selected" : ""}>Customer</option><option value="employee" ${v?.employee_id ? "selected" : ""}>Employee</option></select>
@@ -682,14 +683,13 @@
           <label for="cvMethod">Method</label><select id="cvMethod">${Object.entries(METHODS).map(([k, l]) => `<option value="${k}" ${v?.method === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
           <label for="cvRef">Reference No</label><input type="text" id="cvRef" maxlength="60" value="${esc(v?.reference_no || "")}">
           <label for="cvNote">Note</label><input type="text" id="cvNote" maxlength="300" value="${esc(v?.note || "")}"></div></fieldset>
-        <fieldset class="opt"><legend>Receipt Picture</legend>
+        <fieldset class="opt"${v && !canChange(v) ? " hidden" : ""}><legend>Receipt Picture</legend>
           
           <div class="cv-prev" id="cvPrev"></div>
           <div class="btnrow"><label class="btn primary" for="cvoFile">${ic("camera")} ${v?.receipt_path ? "Change Receipt" : "Add Receipt"}</label><input type="file" id="cvoFile" hidden accept="image/*,application/pdf">
             <label class="chk" id="cvWholeL" hidden><input type="checkbox" id="cvWhole"> Keep the whole picture (do not cut)</label></div></fieldset>
       </div><div class="wfoot"><button type="button" class="btn" id="cvCancel">Cancel</button><button type="submit" class="btn primary">${v ? "Save" : "Save Collection Voucher"}</button></div></form>`);
     const here = E.stillHere();
-    if (v && !canChange(v)) { toast("Only EMON HASAN can change this voucher now.", true); location.hash = "collection/" + v.id; return; }
     let orig = null, ready = null, pending = null, token = 0, shownUrl = ""; // the picture chosen, the cleaned copy to save, the cleaning that is running
     const oldUrl = v?.receipt_path ? (await E.signedMap([v.receipt_path])).get(v.receipt_path) : "";
     if (!here() || !$("#cvPrev")) return;
@@ -755,20 +755,41 @@
       if (w === "employee" && !empId) return toast("Please select the employee.", true);
       E.setBusy(e.target, true, "Saving");
       if (pending) await pending.catch(() => {}); // the receipt picture is ready before it is saved
-      const { data: row, error } = await sb.rpc("save_collection", { p_id: v?.id || null, p_data: { cv_date: $("#cvDate").value || null, received_from: from, amount: amt,
-        method: $("#cvMethod").value, reference_no: $("#cvRef").value, note: $("#cvNote").value,
-        customer_id: w === "customer" ? cust.id : "", employee_id: w === "employee" ? empId : "" } });
-      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Run the database update 024_eo_office.sql first" : "Could not save the voucher"); }
-      if (ready) {
-        const path = `collection/${row.id}/receipt_${Date.now()}_${rand()}.${E.extOf(ready)}`;
+      const pdata = { cv_date: $("#cvDate").value || null, received_from: from, amount: amt, method: $("#cvMethod").value, reference_no: $("#cvRef").value,
+        note: $("#cvNote").value, customer_id: w === "customer" ? cust.id : "", employee_id: w === "employee" ? empId : "" };
+      const upReceipt = async (id) => {
+        if (!ready) return;
+        const path = `collection/${id}/receipt_${Date.now()}_${rand()}.${E.extOf(ready)}`;
         const up = await sb.storage.from("records").upload(path, ready, { contentType: ready.type || "image/jpeg" });
-        if (up.error) toast("The receipt could not be uploaded: " + up.error.message, true);
-        else {
-          const r = await sb.rpc("set_collection_receipt", { p_id: row.id, p_path: path });
-          if (r.error) { toast("The receipt could not be saved: " + r.error.message, true); sb.storage.from("records").remove([path]).then(() => {}, () => {}); }
-          else if (r.data) sb.storage.from("records").remove([r.data]).then(() => {}, () => {});
+        if (up.error) return toast("The receipt could not be uploaded: " + up.error.message, true);
+        const r = await sb.rpc("set_collection_receipt", { p_id: id, p_path: path });
+        if (r.error) { toast("The receipt could not be saved: " + r.error.message, true); sb.storage.from("records").remove([path]).then(() => {}, () => {}); }
+        else if (r.data) sb.storage.from("records").remove([r.data]).then(() => {}, () => {});
+      };
+      // 3.99.664: AN EMPLOYEE'S CHANGE: a small one (date, reference no, note) by the maker within 24 hours is saved at once;
+      // a MAIN change (amount, received from, method, customer / employee), or any change later, waits for the Director (SQL 238)
+      if (v && !isAdmin()) {
+        const chk = await sb.rpc("edit_submit", { p_kind: "collection", p_id: v.id, p_data: pdata });
+        if (chk.error && !/edit_submit|PGRST202|schema cache/i.test(chk.error.message || "")) { E.setBusy(e.target, false); return fail(chk.error, "Could not save the voucher"); }
+        if (!chk.error) {
+          if (chk.data?.mode === "needs") {
+            E.setBusy(e.target, false);
+            if (!(await E.confirmBox(`<b>${esc(v.cv_no)}</b>: this change needs the <b>Director's approval</b>.<div class="cv-chg">${esc(chk.data.text || "")}</div>It is saved only when the Director approves it.`, { title: "Send to the Director", ok: "Send to Director" }))) return;
+            E.setBusy(e.target, true, "Sending");
+            const sent = await sb.rpc("edit_submit", { p_kind: "collection", p_id: v.id, p_data: pdata, p_send: true });
+            if (sent.error) { E.setBusy(e.target, false); return fail(sent.error, "Could not send the change"); }
+            if (canChange(v)) await upReceipt(v.id);
+            toast(`Sent to the Director for approval${sent.data?.no ? ` (${sent.data.no})` : ""}.`);
+            location.hash = "collection/" + v.id; return;
+          }
+          await upReceipt(v.id);
+          toast(chk.data?.mode === "none" && !ready ? "Nothing changed." : "Saved.");
+          location.hash = "collection/" + v.id; return;
         }
       }
+      const { data: row, error } = await sb.rpc("save_collection", { p_id: v?.id || null, p_data: pdata });
+      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Run the database update 024_eo_office.sql first" : "Could not save the voucher"); }
+      await upReceipt(row.id);
       toast(v ? "Saved." : `Collection voucher ${row.cv_no} saved.`);
       location.hash = "collection/" + row.id;
     };
@@ -785,9 +806,11 @@
     if (!here()) return;
     const isPdf = /\.pdf$/i.test(v.receipt_path || "");
     // 3.99.426: printed = locked for staff (only the Director changes it); every change is a new version (SQL 179)
-    const [ver, vers] = await Promise.all([
+    const [ver, vers, waiting] = await Promise.all([
       Promise.resolve(sb.rpc("doc_version", { p_id: v.id })).then((r) => (r.error ? null : r.data), () => null),
-      isAdmin() ? Promise.resolve(sb.from("record_changes").select("action, changes, previous, actor_name, created_at").eq("target_id", v.id).in("action", ["edited", "correction", "correction approved"]).order("created_at")).then((r) => r.data || [], () => []) : []]);
+      isAdmin() ? Promise.resolve(sb.from("record_changes").select("action, changes, previous, actor_name, created_at").eq("target_id", v.id).in("action", ["edited", "correction", "correction approved"]).order("created_at")).then((r) => r.data || [], () => []) : [],
+      // 3.99.664: a change of this voucher waiting for the Director (SQL 238; the Director and the person who asked see it)
+      Promise.resolve(sb.from("edit_requests").select("id, request_no, body, requested_by_name, created_at").eq("target_id", v.id).eq("status", "pending").maybeSingle()).then((r) => r.data || null, () => null)]);
     if (!here()) return;
     const locked = false; // 3.99.503: no lock after print (a printed voucher can still be changed; every change is a new version)
     const FIELD = { cv_date: "Date", received_from: "Received From", amount: "Amount", method: "Method", reference_no: "Reference No", note: "Note", customer_id: "Customer", employee_id: "Employee", payer_no: "Account / ID No" };
@@ -796,6 +819,8 @@
         <span>${Object.keys(r.changes || {}).filter((k) => FIELD[k]).map((k) => `${esc(FIELD[k])}: <s>${esc(shown(k, r.previous?.[k]))}</s> → <b>${esc(shown(k, r.changes[k]))}</b>`).join(" · ") || "details changed"}</span></li>`).join("")}</ol></fieldset>` : "";
     $(".band h1") && ($(".band h1").textContent = `Collection Voucher › ${v.cv_no}`);
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · PHP ${peso(v.amount)} ${cvState(v)}${ver?.version > 1 ? ` <span class="pill">VERSION ${ver.version}</span>` : ""}</div><div class="wbody">
+      ${waiting ? `<div class="banner warn cv-wait">${ic("clock")} <div><b>CHANGE WAITING FOR THE DIRECTOR</b> · ${esc(waiting.request_no)} · ${esc(E.dateTime(waiting.created_at))}<br>${esc(waiting.body || "")}
+        ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn small ok" id="cvChgOk">${ic("check")} Approve</button><button type="button" class="btn small" id="cvChgNo">${ic("x")} Reject</button></div>` : ""}</div></div>` : ""}
       ${overdue(v) ? `<div class="banner closed">${ic("x")} <b>CANCELLED — EXPIRED</b> · it was not paid by ${esc(mdy(v.pay_by))}, so it was cancelled automatically and <b>cannot be paid</b>. Make a new voucher if the money is still to be collected.</div>`
         : unpaid(v) ? `<div class="banner warn">${ic("clock")} <b>UNPAID</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Not counted in the collection until the payment is received: press <b>Receive Payment</b> and scan the QR code of the printed voucher (no scan for the Customer Account).</div>`
         : v.paid_at ? `<div class="banner ok">${ic("check")} <b>PAID</b> on ${esc(mdy(v.cv_date))}${v.received_by ? ` · received by ${esc(v.received_by)}` : ""} · recorded by ${esc(v.paid_by_name || "")} · issued ${esc(mdy(v.issued_on))}</div>` : ""}
@@ -805,7 +830,7 @@
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
     </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}<button type="button" class="btn primary" id="cvPdf">${ic("print")} PDF</button>
-      ${canW() && canChange(v) && !locked ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} Edit</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
+      ${canW() && !locked && !waiting ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} ${canChange(v) ? "Edit" : "Request Change"}</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
       <a class="btn" href="#cvouchers">Close</a></div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
@@ -813,6 +838,16 @@
     $("#cvPdf").onclick = async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
       E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, file: v.cv_no, size: "letter" }); }; // 3.99.527: the PDF is named by the voucher no
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
+    // 3.99.664: the Director approves (the change is saved now and the paper says CORRECTED) or rejects the change; the employee is told
+    const decide = async (ok) => {
+      if (!(await E.confirmBox(`${ok ? "Approve" : "Reject"} the change of <b>${esc(v.cv_no)}</b>?<div class="cv-chg">${esc(waiting.body || "")}</div>`, { title: "Change Request", ok: ok ? "Approve" : "Reject", danger: !ok }))) return;
+      const { error: e3 } = await sb.rpc("edit_request_decide", { p_id: waiting.id, p_ok: ok });
+      if (e3) return fail(e3, "Could not decide the change");
+      toast(ok ? "Approved. The change is saved." : "Rejected. The employee is told.");
+      E.refreshNotifications?.(); V.collection(v.id);
+    };
+    if ($("#cvChgOk")) $("#cvChgOk").onclick = () => decide(true);
+    if ($("#cvChgNo")) $("#cvChgNo").onclick = () => decide(false);
     if ($("#cvDel")) $("#cvDel").onclick = async () => {
       if (!(await E.confirmBox(`Delete collection voucher <b>${esc(v.cv_no)}</b> (PHP ${peso(v.amount)} from ${esc(v.received_from)})? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
       const { data: gone, error: e2 } = await sb.rpc("delete_collection", { p_id: v.id });

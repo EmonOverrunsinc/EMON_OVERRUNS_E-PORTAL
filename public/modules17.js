@@ -423,7 +423,7 @@
     const period = week ? "Last 7 Days" : E.monthText(m), inP = week ? "in the last 7 days" : "this month";
     const filesOf = (oid) => files.filter((f) => f.owner_id === oid);
     const photoBtn = (oid) => filesOf(oid).length ? `<button type="button" class="btn small" data-files="${esc(oid)}" title="View uploaded image" aria-label="View uploaded image">${ic("eye")} View</button>` : "";
-    const del = () => ""; // 3.99.262: no delete on the shop's records (the Director edits them; the paper says CORRECTED)
+    const del = () => ""; // 3.99.262: no delete on the shop's records (the Director edits them; the paper says CORRECTED: 3.99.664, a main change only)
 
     // 3.99.153: the shop page in a new layout: the head, 4 boxes, the buttons, and tabs (Daily Sales · Expenses & Cash Out ·
     // Employees · Documents). Daily Sales is a day by day table: sales, the day's expenses, cash out, cash left.
@@ -1186,7 +1186,7 @@
       : Math.abs(left) < 0.005 || after ? vst("ok", `<b><svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>VERIFIED</b>${stampAmount}`)
       : vst("wait", `<b>PENDING</b>${stampAmount}`);
     const list = (title, rows, cols) => `<div class="soa-sec"><h4>${title}</h4>${rows.length ? `<table class="soa-t"><thead><tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>` : `<div class="soa-none">None this day.</div>`}</div>`;
-    const page = `<div class="soa-doc" data-one-page>${E.printHead("DAILY SALES REPORT", `<div class="soa-no"><small>Sales Record No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(date))}</small>${r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? `<small class="soa-corr">CORRECTED ${esc(mdy(new Date(r.updated_at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })))}</small>` : ""}</div>`)}
+    const page = `<div class="soa-doc" data-one-page>${E.printHead("DAILY SALES REPORT", `<div class="soa-no"><small>Sales Record No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(date))}</small></div>`)}
       <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Date</small><b>${esc(mdy(date))}</b></div>
         <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div><div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
         <div class="dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(`${resp.first_name || ""} ${resp.last_name || ""}`.trim().toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
