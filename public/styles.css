@@ -8426,3 +8426,44 @@ html { touch-action: pan-x pan-y; }
 
 /* 3.99.668: no blend on the printed paper (a blend made some office printers draw the page twice) */
 @media print { .page .rem-sign .rem-sig { mix-blend-mode: normal; } }
+
+/* 3.99.669: a signature and its Date apart: the signature line, then a short Date line beside it (small, minimal) */
+.sig-dt { display: grid; grid-template-columns: 1fr 24mm; gap: 5mm; align-items: start; }
+.sig-dt > * { min-width: 0; }
+.sig-dt .sdt { font-size: 7.5pt; letter-spacing: .08em; text-transform: uppercase; color: #5b6b8c; }
+.ol-auth .sig-dt { margin-top: 0; }
+.cvr-sign:has(.cvr-sd) { gap: 12mm; }
+.cvr-sign .cvr-sd { display: grid; grid-template-columns: 1fr 20mm; gap: 3mm; }
+.cvr-sign .cvr-sd > div:last-child small { color: #5b6b8c; }
+
+/* 3.99.669: the EOID APPLICATION FORM, printed like the released paper: the employee's latest details, only the ones with data */
+.page .eoa { font: 9pt/1.3 Arial, Helvetica, sans-serif; color: #10204a; }
+.page .eoa-top { display: grid; grid-template-columns: 28mm 1fr; gap: 5mm; align-items: center; margin: 3mm 0 1mm; padding: 2.6mm 3mm; border: .3mm solid #1d4fb0; border-radius: 2mm; background: linear-gradient(90deg, #f3f7fe, #fff 70%); }
+.page .eoa-photo { width: 28mm; height: 34mm; border: .3mm solid #1d4fb0; border-radius: 1mm; overflow: hidden; display: grid; place-items: center; font-size: 8pt; color: #7f9ed8; background: #fff; }
+.page .eoa-photo img { width: 100%; height: 100%; object-fit: cover; }
+.page .eoa-id { min-width: 0; }
+.page .eoa-id h2 { margin: 0; font: 800 15pt/1.15 Arial, Helvetica, sans-serif; color: #1d4fb0; letter-spacing: .02em; overflow-wrap: anywhere; }
+.page .eoa-pos { margin-top: .8mm; font-weight: 700; font-size: 9.5pt; letter-spacing: .03em; }
+.page .eoa-chips { display: flex; flex-wrap: wrap; margin-top: 2.4mm; border: .25mm solid #a9bfe6; border-radius: 1.2mm; overflow: hidden; width: max-content; max-width: 100%; background: #fff; }
+.page .eoa-chips > div { padding: 1mm 3.2mm; border-left: .25mm solid #a9bfe6; }
+.page .eoa-chips > div:first-child { border-left: 0; }
+.page .eoa-chips small, .page .eoa-f small { display: block; font: 700 6.3pt/1.25 Arial, Helvetica, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #5b74a8; }
+.page .eoa-chips b { font-size: 9.5pt; white-space: nowrap; }
+.page .eoa-ok { display: inline-flex; align-items: center; gap: 1.2mm; margin-top: 2.2mm; padding: .7mm 2.6mm .7mm 1.8mm; border: .3mm solid #2e7d32; border-radius: 4mm; color: #1b5e20; font-weight: 800; font-size: 8pt; letter-spacing: .04em; }
+.page .eoa-ok svg { width: 3.4mm; height: 3.4mm; fill: currentColor; }
+.page .eoa-sec { margin-top: 2.6mm; break-inside: avoid; page-break-inside: avoid; }
+.page .eoa-sec h4 { display: flex; align-items: center; gap: 2mm; margin: 0 0 1.2mm; font: 800 7.6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #1d4fb0; }
+.page .eoa-sec h4::before { content: ""; flex: none; width: 1.1mm; height: 3.2mm; border-radius: .3mm; background: #f2b705; }
+.page .eoa-sec h4::after { content: ""; flex: 1; height: .25mm; background: #a9bfe6; }
+.page .eoa-kv { display: grid; grid-template-columns: repeat(var(--c, 3), minmax(0, 1fr)); gap: .25mm; background: #d3def2; border: .25mm solid #b9cbea; border-radius: 1.2mm; overflow: hidden; }
+.page .eoa-f { padding: 1.1mm 2.4mm 1.2mm; background: #fff; min-width: 0; }
+.page .eoa-f b { display: block; font-size: 9.2pt; font-weight: 700; color: #0d1b3d; overflow-wrap: anywhere; }
+.page .eoa-f.hl b { color: #1d4fb0; }
+.page .eoa-tbl { width: 100%; border-collapse: collapse; border: .25mm solid #b9cbea; font-size: 8.6pt; }
+.page .eoa-tbl th { background: #eef3fc; color: #1d4fb0; font: 800 6.6pt/1.2 Arial, Helvetica, sans-serif; letter-spacing: .08em; text-transform: uppercase; text-align: left; padding: 1mm 2.4mm; border-bottom: .25mm solid #b9cbea; }
+.page .eoa-tbl td { padding: 1mm 2.4mm; border-top: .25mm solid #e1e8f6; font-weight: 700; }
+.page .eoa-decl { margin: 0; padding: 1.4mm 2.6mm; border-left: .8mm solid #1d4fb0; background: #f5f8fe; font-size: 8.4pt; line-height: 1.4; color: #24324f; }
+.page .eoa .psig.eoa-sigs { margin-top: 20mm; }
+.page .eoa .psig.eoa-sigs:has(.esig), .page .eoa .psig.eoa-sigs:has(.eo-stamp) { margin-top: 24mm; }
+.page .eoa .eoa-sn { display: block; margin-bottom: .4mm; font-size: 9pt; letter-spacing: .03em; color: #0d1b3d; }
+.page .eoa .doc-qr { margin-top: 4mm; }

@@ -336,8 +336,8 @@
       <table class="ol-grid uf-grid"><thead><tr><th>Detail</th><th>Old Information</th><th>New Information</th></tr></thead><tbody>
         ${keys.map((k) => `<tr><td>${esc(E.fieldLabel("customers", k))}</td><td>${val(k, r.previous?.[k])}</td><td><b>${val(k, r.changes[k])}</b></td></tr>`).join("")}</tbody></table>
       <p class="cert-body">I confirm that the new information above is true and correct, and I ask ${esc(C.company.name)} to update my account with it.</p>
-      <div class="ol-sign"><div class="ol-auth"><div class="ol-auth-name">${esc(fullName(r.previous).toUpperCase())}</div><div class="line"></div>Customer · Signature over Printed Name / Date</div>
-        <div class="ol-auth${sign ? " has-sig" : ""}"><div class="ol-auth-name"></div><div class="line"></div>${sign ? E.sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: mdy(isoToday()) } }) : "Approved by / Date"}</div></div>
+      <div class="ol-sign"><div class="ol-auth"><div class="ol-auth-name">${esc(fullName(r.previous).toUpperCase())}</div><div class="sig-dt"><div><div class="line"></div>Customer · Signature over Printed Name</div><div class="sdt"><div class="line"></div>Date</div></div></div>
+        <div class="ol-auth${sign ? " has-sig" : ""}"><div class="ol-auth-name"></div>${sign ? "<div class=\"line\"></div>" + E.sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: mdy(isoToday()) } }) : `<div class="sig-dt"><div><div class="line"></div>Approved by</div><div class="sdt"><div class="line"></div>Date</div></div>`}</div></div>
       ${c.public_id ? `<div class="doc-qr"><img src="${E.qrDataUrl(verifyUrl(c.public_id))}" alt="Verification QR code"><small>Scan to check this account</small></div>` : ""}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
   }

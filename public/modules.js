@@ -703,12 +703,17 @@
 
   // Two signature lines. sign (approvedBy): the Director approved the document, so the Director's blue stamp stands
   // on the right line, with the name and the date under it.
+  const SIG_DATE = /\s*\/\s*date\s*$/i; // 3.99.669: "… / Date": the Date has its own small line beside the signature
+  const sigDate = (html) => `<div class="sig-dt">${html}<div class="sdt"><div class="line"></div>Date</div></div>`;
   const sigCol = (label, sign) => {
     const mark = sigMark(sign);
+    const dt = SIG_DATE.test(label); label = String(label).replace(SIG_DATE, "");
+    // sign.esig: the person's own signature picture over the line (e.g. the applicant's), no stamp
+    if (!mark && sign?.esig) return (dt ? sigDate : (x) => x)(`<div class="sig-on"><img class="esig" src="${esc(sign.esig)}" alt="Signature"><div class="line"></div>${label}</div>`);
     // 3.99.262: the date goes inside the stamp; no "Approved by" words under it
     if (mark) return `<div class="sig-on">${sign.pic && !sign.dir ? `<img class="esig" src="${esc(sign.pic)}" alt="Signature">` : ""}<div class="line"></div>${sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: sign.at ? mdy(sign.at) : "" } })}</div>`;
     return sign ? `<div class="sig-on"><div class="line"></div>${label}${sign.name ? `: <b class="nw">${esc(sign.name)}</b>` : ""}${sign.at ? ` &nbsp;·&nbsp; <span class="nw">${esc(mdy(sign.at))}</span>` : ""}</div>`
-      : `<div><div class="line"></div>${label}</div>`;
+      : dt ? sigDate(`<div><div class="line"></div>${label}</div>`) : `<div><div class="line"></div>${label}</div>`;
   };
   const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${sigCol(left, leftSign)}${sigCol(right, sign)}</div>`;
   // 3.17 certificate style: a top row (left · centre number · right), a thin section title and "Label : value" lines
