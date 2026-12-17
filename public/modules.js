@@ -1177,7 +1177,7 @@
     const att = await attachmentsOf("customer", c.id), reqs = att.filter((a) => a.kind === "requirement");
     // 3.80: an approved account prints the CUSTOMER DETAILS (one page, no signature lines); the signatures are collected
     // only on the application form, before the approval
-    if (isApprovedAccount(c)) return E.openPreview(`Customer Details ${c.account_no || c.application_no}`, [await detailsPage(c, att, reqs)], { onePage: true, customerId: c.id });
+    if (isApprovedAccount(c)) return E.openPreview(`Customer Details ${c.account_no || c.application_no}`, [await detailsPage(c, att, reqs)], { onePage: true, customerId: c.id, recId: c.id });
     E.openPreview(`Application ${c.application_no}`, [applicationPage(c, null, reqs)], { customerId: c.id });
   }
 
@@ -2034,7 +2034,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           : `<div class="empty small">No payment is linked to this invoice.</div>`}
         ${linksOn && active.length ? `<div class="lp-sum"><span>Linked to this invoice</span><b>PHP ${peso(active.reduce((s, l) => s + num(l.amount), 0))}</b>${need > 0.004 ? `<span>Still needed from a payment</span><b>PHP ${peso(need)}</b>` : ""}</div>` : ""}</div>
       ${ins && E.insBox ? E.insBox(ins) : ""}
-      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the E-Portal · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await Promise.all([E.sealCode("invoice", inv.invoice_no), loadSignatures()]); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id }); }) })}
+      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the E-Portal · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await Promise.all([E.sealCode("invoice", inv.invoice_no), loadSignatures()]); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id, recId: inv.id }); }) })}
         ${copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", sub: "Upload the invoice", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form" })}</div>
       <div><b>Other Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No other files.")}</div>
       </div>
@@ -2323,7 +2323,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${links.length ? links.map((l) => `<div class="lp-row"><a href="#invoice/${l.invoice_id}"><b>${esc(l.customer_invoices?.invoice_no || "")}</b></a><span>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</span><b>PHP ${peso(l.amount)}</b><span class="pill active">LINKED</span></div>`).join("")
           : `<div class="empty small">Not linked</div>`}
         <div class="lp-sum"><span>Available to link</span><b>PHP ${peso(num(p.amount) - linked)}</b></div></div>`}
-      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => { await E.sealCode("receipt", p.receipt_no); E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id }); }), uploadLabel: "Upload Copy", copyName: "Copy" })}</div>
+      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => { await E.sealCode("receipt", p.receipt_no); E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id }); }), uploadLabel: "Upload Copy", copyName: "Copy" })}</div>
       <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No receipts uploaded.")}</div>
       </div>
       <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}<a class="btn" href="#payments">Close</a></div></div>`;
@@ -2494,7 +2494,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <span>Approved By</span><span>${esc(m.approved_by_name || "—")} ${m.approved_at ? mdy(m.approved_at) : ""}</span>
         <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>
       ${m.is_return ? returnBox(m) : ""}
-      <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `PHP ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id }),
+      <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `PHP ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id, recId: m.id }),
         approved: memoApproved(m) ? { name: m.approved_by_name, at: m.approved_at } : null })}</div>
       <div><b>Proof</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No proof uploaded.")}</div>
       ${isAdmin() && ["pending", "approved"].includes(m.status) ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend>
