@@ -2021,10 +2021,7 @@
         <span>Payment Status</span><span>${payPill(inv)}${isOverdue(inv) ? ` <small class="muted">${daysOver(inv)} day(s) overdue</small>` : ""}${bal < 0 ? ` <small class="muted">overpaid PHP ${peso(-bal)}</small>` : ""}</span></div></div>
       ${ord ? `<div class="linked-pays"><div class="lp-head"><b>Order Items · ${esc(ord.order_no)}</b></div>${orderItems(ord, false)}</div>` : ""}
 ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
-      <div class="linked-pays"><div class="lp-head"><b>Returns</b>${canReturn ? `<button type="button" class="btn small" id="ivReturn">${ic("back")} Record Return</button>` : ""}</div>
-        ${rets.length ? rets.map((r) => `<div class="lp-row lp-ret"><a href="#creditmemo/${r.id}"><b>${esc(r.memo_no || "")}</b></a><span>${mdy(r.memo_date)} · ${esc(r.serial_no || "")}${r.qty ? ` · ${r.qty} pcs` : ""}</span><b>− PHP ${peso(r.request_amount)}</b>
-          ${r.status === "pending" ? `<span class="pill pending">WAITING FOR APPROVAL</span>` : r.status === "rejected" ? pill("rejected") : `<span class="pill active">TAKEN OFF</span>`}${r.warehouse_status ? ` <span class="pill ${r.warehouse_status === "received" ? "active" : "pending"}">${WAREHOUSE[r.warehouse_status] || ""}</span>` : ""}</div>`).join("")
-          : `<div class="empty small">No returns on this invoice.</div>`}</div>
+      ${retList(rets, canReturn, returned)}
       <div class="linked-pays"><div class="lp-head"><b>Linked Payments</b>${canLink && need > 0.004 ? `<button type="button" class="btn small" id="ivLink">${ic("plus")} Link a Payment</button>` : ""}</div>
         ${!linksOn ? `<div class="empty small">Linking payments needs the database update 022_update_2_9.sql.</div>`
           // 3.22: an unlinked payment leaves no trace on the invoice
@@ -2050,18 +2047,26 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // goods back. The amount is taken off this invoice (the Director's at once, an employee's after approval).
     if ($("#ivReturn")) $("#ivReturn").onclick = () => {
       const left = num(inv.total_amount) - rets.filter((r) => r.status !== "rejected").reduce((a, r) => a + num(r.request_amount), 0);
-      const line = () => `<tr class="rt-line"><td data-l="Item / Serial No"><input type="text" class="rtI" maxlength="60" placeholder="e.g. G2026034G"></td><td data-l="Description"><input type="text" class="rtD" maxlength="80" placeholder="e.g. Ladies short pant"></td>
-        <td data-l="Boxes"><input type="number" class="rtB" min="0" step="1" inputmode="numeric"></td><td data-l="Pcs"><input type="number" class="rtP" min="0" step="1" inputmode="numeric"></td>
-        <td data-l="Amount"><input type="number" class="rtA" min="0" step="0.01" inputmode="decimal"></td><td><button type="button" class="linkbtn del rtX" aria-label="Remove line">${ic("x")}</button></td></tr>`;
-      const m = E.modal(`Record Return — ${inv.invoice_no}`, `<form id="rtForm" novalidate>
-          <div class="fields wide"><span>Kind</span><div class="subj-grid" id="rtKind">${Object.entries(RET_KIND).map(([k, v], i) => `<label class="subj"><input type="radio" name="rtK" value="${k}" ${i ? "" : "checked"}><span>${esc(v)}</span></label>`).join("")}</div>
-            <label for="rtDate">Return Date</label><input type="date" id="rtDate" value="${isoToday()}"></div>
-          <div class="grid-wrap rt-wrap"><table class="grid rt-table"><thead><tr><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount</th><th></th></tr></thead>
-            <tbody id="rtLines">${line()}</tbody><tfoot><tr><td colspan="2"><button type="button" class="btn small" id="rtAdd">${ic("plus")} Add Item</button> <small class="muted">up to 20 items</small></td>
-            <td class="num" id="rtTB">0</td><td class="num" id="rtTP">0</td><td class="num" id="rtTA">0.00</td><td></td></tr></tfoot></table></div>
-          <div class="fields wide"><label for="rtAmt">Return Amount *</label><input type="number" id="rtAmt" min="0.01" step="0.01" inputmode="decimal" placeholder="Up to ${peso(left)}">
+      // 3.99.666: each item is a small card (no sideways table on a phone): item / serial no and description, then boxes,
+      // pcs and amount side by side; the kind is a tile with its icon and what it means
+      const line = () => `<div class="rt-line rt2-line"><div class="rt2-lh"><b class="rt2-no">ITEM</b><button type="button" class="linkbtn del rtX" aria-label="Remove item">${ic("x")}</button></div>
+        <div class="rt2-g"><label class="rt2-f w2"><span>Item / Serial No</span><input type="text" class="rtI" maxlength="60" placeholder="e.g. G2026034G"></label>
+          <label class="rt2-f w2"><span>Description</span><input type="text" class="rtD" maxlength="80" placeholder="e.g. Ladies short pant"></label>
+          <label class="rt2-f"><span>Boxes</span><input type="number" class="rtB" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+          <label class="rt2-f"><span>Pcs</span><input type="number" class="rtP" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+          <label class="rt2-f"><span>Amount</span><input type="number" class="rtA" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label></div></div>`;
+      const m = E.modal(`Record Return — ${inv.invoice_no}`, `<form id="rtForm" class="rt2-form" novalidate>
+          <div class="rt2-lbl">Kind of Return</div>
+          <div class="rt2-kinds" id="rtKind">${Object.entries(RET_KIND).map(([k, v], i) => `<label class="rt2-kind k-${k}"><input type="radio" name="rtK" value="${k}" ${i ? "" : "checked"}><span>${ic(RET_IC[k])}<b>${esc(v)}</b><small>${esc(RET_SUB[k])}</small></span></label>`).join("")}</div>
+          <div class="rt2-date"><label for="rtDate">Return Date</label><input type="date" id="rtDate" value="${isoToday()}"></div>
+          <div class="rt2-lbl">Items <small>up to 20</small></div>
+          <div class="rt2-lines" id="rtLines">${line()}</div>
+          <button type="button" class="rt2-add" id="rtAdd">${ic("plus")} Add Item</button>
+          <div class="rt2-tot"><span><small>Boxes</small><b id="rtTB">0</b></span><span><small>Pcs</small><b id="rtTP">0</b></span><span><small>Items Amount</small><b>PHP <i id="rtTA">0.00</i></b></span></div>
+          <div class="rt2-money"><label for="rtAmt">Return Amount *</label><div class="rt2-peso"><span>PHP</span><input type="number" id="rtAmt" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+            <small>Up to PHP ${peso(left)} · taken off this invoice</small>
             <label for="rtNote">Note</label><input type="text" id="rtNote" maxlength="300" placeholder="Optional, e.g. refund 14,000 given"></div>
-        </form><p class="muted" style="margin:8px 0 0" id="rtHint"></p>`,
+        </form><div class="rt2-hint">${ic("info")}<span id="rtHint"></span></div>`,
         `<button type="button" class="btn" id="rtCancel">Cancel</button><button type="button" class="btn primary" id="rtSave">${ic("check")} Save Return</button>`, { wide: true });
       const lines = () => $$("#rtLines .rt-line", m.el).map((tr) => ({ item: $(".rtI", tr).value.trim(), desc: $(".rtD", tr).value.trim(),
         boxes: Math.max(0, Math.round(num($(".rtB", tr).value))), pcs: Math.max(0, Math.round(num($(".rtP", tr).value))), amount: Math.max(0, num($(".rtA", tr).value)) }))
@@ -2072,8 +2077,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         const ls = lines(), tb = ls.reduce((s, l) => s + l.boxes, 0), tp = ls.reduce((s, l) => s + l.pcs, 0), ta = ls.reduce((s, l) => s + l.amount, 0);
         $("#rtTB", m.el).textContent = tb; $("#rtTP", m.el).textContent = tp; $("#rtTA", m.el).textContent = peso(ta);
         if (!amtTyped && ta > 0) $("#rtAmt", m.el).value = ta.toFixed(2);
-        $("#rtAdd", m.el).disabled = $$("#rtLines .rt-line", m.el).length >= 20;
-        $("#rtHint", m.el).textContent = `${kind() === "return" ? "Items come back · warehouse receives" : "No items back"} · off the invoice and balance${isAdmin() ? "" : " · needs approval"}`;
+        const all = $$("#rtLines .rt-line", m.el);
+        all.forEach((tr, i) => { $(".rt2-no", tr).textContent = `ITEM ${i + 1}`; });
+        $("#rtAdd", m.el).disabled = all.length >= 20;
+        $("#rtHint", m.el).textContent = `${kind() === "return" ? "The items come back; the warehouse marks them received." : "No items come back."} The amount is taken off this invoice and the balance${isAdmin() ? "." : " after EMON HASAN approves it."}`;
       };
       const bindLines = () => $$("#rtLines .rt-line", m.el).forEach((tr) => {
         $$("input", tr).forEach((x) => (x.oninput = sum));
@@ -2351,6 +2358,46 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // 2.9: the kinds of return (RETURN OF ITEMS brings goods back to the warehouse)
   const RET_KIND = { return: "Return of Items", price_less: "Price Less", damage: "Damage", other: "Others" };
   const WAREHOUSE = { not_received: "NOT RECEIVED", received: "RECEIVED AT WAREHOUSE" };
+  // 3.99.666: RETURNS, a cleaner look: each kind has its icon and a short line saying what it means
+  const RET_IC = { return: "t_assignment_return", price_less: "t_money_off", damage: "alert", other: "t_edit_note" };
+  const RET_SUB = { return: "Items come back", price_less: "Lower price · no items back", damage: "Damaged · no items back", other: "Other reason · no items back" };
+  const retKind = (m) => (RET_KIND[m.return_kind] ? m.return_kind : "return");
+  const retCount = (m) => {
+    const ls = retLines(m), n = ls.length, bx = ls.reduce((t, l) => t + num(l.boxes), 0), pc = ls.reduce((t, l) => t + num(l.pcs), 0);
+    return [`${n} item${n === 1 ? "" : "s"}`, bx ? `${bx} box${bx === 1 ? "" : "es"}` : "", pc ? `${pc} pcs` : ""].filter(Boolean).join(" · ");
+  };
+  const retPills = (r) => `${r.status === "pending" ? `<span class="pill pending">WAITING FOR APPROVAL</span>` : r.status === "rejected" ? pill("rejected") : `<span class="pill active">TAKEN OFF</span>`}${
+    r.warehouse_status ? `<span class="pill ${r.warehouse_status === "received" ? "active" : "pending"}">${WAREHOUSE[r.warehouse_status] || ""}</span>` : ""}`;
+  // the invoice's returns: one card each (icon, number, kind and date, items, amount, status), then what was taken off
+  function retList(rets, canReturn, returned) {
+    const waiting = rets.filter((r) => r.status === "pending").reduce((t, r) => t + num(r.request_amount), 0);
+    const sum = `${returned > 0 ? `<span>Taken off this invoice</span><b>− PHP ${peso(returned)}</b>` : ""}${waiting > 0 ? `<span>Waiting for approval</span><b>PHP ${peso(waiting)}</b>` : ""}`;
+    return `<div class="linked-pays rt2" id="ivRets"><div class="lp-head"><b>Returns${rets.length ? ` <span class="rt2-cnt">${rets.length}</span>` : ""}</b>${
+      canReturn ? `<button type="button" class="btn small" id="ivReturn">${ic("t_assignment_return")} Record Return</button>` : ""}</div>
+      ${rets.length ? `<div class="rt2-list">${rets.map((r) => { const k = retKind(r);
+        return `<a class="rt2-card k-${k}${r.status === "rejected" ? " off" : ""}" href="#creditmemo/${r.id}"><span class="rt2-ic">${ic(RET_IC[k])}</span>
+          <span class="rt2-main"><span class="rt2-top"><b>${esc(r.memo_no || "")}</b><span class="rt2-amt">− PHP ${peso(r.request_amount)}</span></span>
+            <small>${esc(RET_KIND[k])} · ${mdy(r.memo_date)}</small><small>${esc(retCount(r))}</small></span><span class="rt2-st">${retPills(r)}</span></a>`; }).join("")}</div>${sum ? `<div class="lp-sum">${sum}</div>` : ""}`
+        : `<div class="rt2-empty">${ic("t_assignment_return")}<span>No returns on this invoice.</span></div>`}</div>`;
+  }
+  // a return's own page: the kind, amount and status at the top, the details, then the items and the warehouse step
+  function returnView(m) {
+    const k = retKind(m), c = m.customers || {};
+    const st = m.status === "pending" ? "WAITING FOR APPROVAL" : m.status === "rejected" ? "REJECTED" : m.status === "paid" ? "SETTLED" : "TAKEN OFF THE INVOICE";
+    return `<div class="rt2-hero k-${k}"><span class="rt2-ic">${ic(RET_IC[k])}</span><div class="rt2-main"><small>${esc(RET_KIND[k].toUpperCase())}</small><b>− PHP ${peso(m.request_amount)}</b><span>${esc(retCount(m))}</span></div>
+        <div class="rt2-st">${retPills(m)}</div></div>
+      <div class="formgrid"><div class="fields wide">
+        <span>Customer</span><span><a href="#customer/${m.customer_id}"><b>${esc(fullName(c))}</b>${c.account_no ? ` (${esc(c.account_no)})` : ""}</a> ${c.status && c.status !== "active" ? pill(c.status) : ""}</span>
+        <span>Invoice</span><span>${m.invoice_id ? `<a href="#invoice/${m.invoice_id}"><b>${esc(m.po_number || "Invoice")}</b></a>` : esc(m.po_number || "—")}</span>
+        <span>Return Date</span><span>${mdy(m.memo_date)}</span>
+        <span>Kind of Return</span><span>${esc(RET_KIND[k])} <small class="muted">${esc(RET_SUB[k])}</small></span></div>
+      <div class="fields wide">
+        <span>Status</span><span>${st}${m.status_note ? ` · ${esc(m.status_note)}` : ""}</span>
+        <span>Recorded By</span><span>${esc(m.created_by_name || "—")}${m.created_at ? ` <small class="muted">${esc(E.dateTime(m.created_at))}</small>` : ""}</span>
+        <span>Approved By</span><span>${m.approved_by_name && m.status !== "pending" ? `${esc(m.approved_by_name)}${m.approved_at ? ` <small class="muted">${mdy(m.approved_at)}</small>` : ""}` : "—"}</span>
+        ${m.inspection_notes ? `<span>Note</span><span>${esc(m.inspection_notes)}</span>` : ""}</div></div>
+      ${returnBox(m)}`;
+  }
   const MEMO_COLS = [
     { label: "Report No", get: (r) => r.memo_no }, { label: "Date", get: (r) => mdy(r.memo_date) },
     { label: "Customer", get: (r) => E.shortName(r.customers || {}) }, { label: "Article", get: (r) => r.article || "" },
@@ -2476,9 +2523,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const [{ data: m }, att] = await Promise.all([sb.from("credit_memos").select("*, customers(*)").eq("id", id).maybeSingle(), attachmentsOf("credit_memo", id)]);
     if (!here()) return; // another page was opened while this one loaded
     if (!m) { $("#main").innerHTML = `<div class="empty">Credit memo not found. <a href="#creditmemos">Back to Credit Memos</a></div>`; return; }
-    $(".band h1").textContent = `Credit Memo › ${m.memo_no}`;
+    $(".band h1").textContent = `${m.is_return ? "Return" : "Credit Memo"} › ${m.memo_no}`;
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(m.memo_no)} ${pill(m.status)}</div><div class="wbody">
-      <div class="formgrid"><div class="fields wide">
+      ${m.is_return ? returnView(m) : `<div class="formgrid"><div class="fields wide">
         <span>Customer</span><span><a href="#customer/${m.customer_id}"><b>${esc(fullName(m.customers))}</b> (${esc(m.customers.account_no)})</a> ${m.customers.status !== "active" ? pill(m.customers.status) : ""}</span>
         <span>Payment Reference</span><span>${esc(m.payment_ref || "—")}</span><span>Purchase Order</span><span>${esc(m.po_number || "—")}</span>
         <span>Article</span><span>${esc(m.article || "—")}</span><span>Brand / Style</span><span>${esc([m.brand, m.style].filter(Boolean).join(" / ") || "—")}</span>
@@ -2492,15 +2539,14 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <span>Assigned By</span><span>${esc(m.assigned_by || "—")}</span><span>Inspection Notes</span><span>${esc(m.inspection_notes || "")}</span>
         <span>Factory Status</span><span>${esc(m.factory_status || "—")}</span>
         <span>Approved By</span><span>${esc(m.approved_by_name || "—")} ${m.approved_at ? mdy(m.approved_at) : ""}</span>
-        <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>
-      ${m.is_return ? returnBox(m) : ""}
+        <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>`}
       <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `PHP ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id, recId: m.id }),
         approved: memoApproved(m) ? { name: m.approved_by_name, at: m.approved_at } : null })}</div>
       <div><b>Proof</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No proof uploaded.")}</div>
       ${isAdmin() && ["pending", "approved"].includes(m.status) ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend>
         <div class="fields wide"><label for="cmNote">Note</label><input type="text" id="cmNote"></div>
         <div class="btnrow">${m.status === "pending" ? `<button type="button" class="btn ok" data-a="approve">Approve</button><button type="button" class="btn danger" data-a="reject">Reject</button>` : `<button type="button" class="btn ok" data-a="paid">Mark as PAID / Settled</button>`}</div></fieldset>` : ""}
-      </div><div class="wfoot">${tools("credit_memos", m, `Credit Memo ${m.memo_no}`, { reload: () => V.creditmemo(id), afterDelete: () => (location.hash = "creditmemos") })}<a class="btn" href="#creditmemos">Close</a></div></div>`;
+      </div><div class="wfoot">${tools("credit_memos", m, `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, { reload: () => V.creditmemo(id), afterDelete: () => (location.hash = m.is_return && m.invoice_id ? "invoice/" + m.invoice_id : "creditmemos") })}<a class="btn" href="${m.is_return && m.invoice_id ? `#invoice/${m.invoice_id}` : "#creditmemos"}">Close</a></div></div>`;
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.creditmemo(id));
     bindTools($("#main"));
@@ -2517,19 +2563,21 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (r.error) { b.disabled = false; return fail(r.error, "Could not update the credit memo"); }
       toast(`${m.memo_no} updated.`); V.creditmemo(m.id);
     }));
-    E.setRecords(`Credit memo: ${m.memo_no}`);
+    E.setRecords(`${m.is_return ? "Return" : "Credit memo"}: ${m.memo_no}`);
   };
   // 2.9: a return's items (up to 20 lines) with totals, and the warehouse status (RETURN OF ITEMS only).
   const retLines = (m) => (Array.isArray(m.return_lines) && m.return_lines.length ? m.return_lines
     : [{ item: m.serial_no || "", desc: "", boxes: m.return_boxes || 0, pcs: m.qty || 0, amount: num(m.request_amount) }]);
   function returnBox(m) {
     const ls = retLines(m), can = (E.canWrite("invoices") || E.canWrite("creditmemos")) && m.warehouse_status === "not_received" && m.status !== "rejected";
-    return `<div class="linked-pays"><div class="lp-head"><b>Returned Items · ${esc(RET_KIND[m.return_kind] || "Return of Items")}</b>
-        ${m.warehouse_status ? `<span class="pill ${m.warehouse_status === "received" ? "active" : "pending"}">${esc(WAREHOUSE[m.warehouse_status] || String(m.warehouse_status).toUpperCase())}</span>` : `<span class="pill">NO GOODS RETURNED</span>`}</div>
-      <div class="grid-wrap"><table class="grid"><thead><tr><th>#</th><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount</th></tr></thead><tbody>
-        ${ls.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item || "")}</td><td>${esc(l.desc || "")}</td><td class="num">${num(l.boxes)}</td><td class="num">${num(l.pcs)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td colspan="3">TOTAL</td><td class="num">${ls.reduce((s, l) => s + num(l.boxes), 0)}</td><td class="num">${ls.reduce((s, l) => s + num(l.pcs), 0)}</td><td class="num">${peso(m.request_amount)}</td></tr></tfoot></table></div>
-      ${m.warehouse_status === "received" ? `<small class="muted">Received at the warehouse ${esc(E.dateTime(m.warehouse_at))}${m.warehouse_by_name ? ` by ${esc(m.warehouse_by_name)}` : ""}.</small>` : ""}
+    const tb = ls.reduce((s2, l) => s2 + num(l.boxes), 0), tp = ls.reduce((s2, l) => s2 + num(l.pcs), 0), got = m.warehouse_status === "received";
+    return `<div class="linked-pays rt2"><div class="lp-head"><b>Returned Items <span class="rt2-cnt">${ls.length}</span></b></div>
+      <div class="rt2-items">${ls.map((l, i) => `<div class="rt2-it"><span class="rt2-n">${i + 1}</span><span class="rt2-main"><b>${esc(l.item || l.desc || "—")}</b>${l.item && l.desc ? `<small>${esc(l.desc)}</small>` : ""}</span>
+        <span class="rt2-q">${num(l.boxes) ? `${num(l.boxes)} box${num(l.boxes) === 1 ? "" : "es"} · ` : ""}${num(l.pcs)} pcs</span><b class="rt2-a">PHP ${peso(l.amount)}</b></div>`).join("")}</div>
+      <div class="rt2-total"><span>TOTAL</span><span class="rt2-q">${tb ? `${tb} box${tb === 1 ? "" : "es"} · ` : ""}${tp} pcs</span><b>− PHP ${peso(m.request_amount)}</b></div>
+      ${m.warehouse_status ? `<div class="rt2-wh${got ? " done" : ""}"><span class="on">${ic("check")} Recorded</span><i></i><span${got ? ` class="on"` : ""}>${ic("warehouse")} Received at Warehouse</span></div>
+        ${got ? `<small class="muted">Received ${esc(E.dateTime(m.warehouse_at))}${m.warehouse_by_name ? ` by ${esc(m.warehouse_by_name)}` : ""}.</small>` : ""}`
+        : `<div class="rt2-nogoods">${ic("info")}<span>No goods come back for this kind of return.</span></div>`}
       ${can ? `<div class="btnrow"><button type="button" class="btn ok" id="rtRecv">${ic("check")} Mark Received at Warehouse</button></div>` : ""}</div>`;
   }
   // The return's own printed form (system generated, in the company form style).
