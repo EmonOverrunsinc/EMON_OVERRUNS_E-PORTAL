@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.667"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.668"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.667"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.668"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3297,9 +3297,9 @@
   // 3.99.564: each edge line is drawn for its OWN length (fitEdges, once the pages are made): whole words from the top to the
   // bottom, evenly spaced (no gap in the middle, no word cut at the end); the tile below is only the first look
   // 3.99.565: the places of the words along the line (the screen picture and the PDF's real text use the same ones)
-  const EDGE_FS = 5.6; // 3.99.657: 1.45 mm letters (a drawing unit is 0.26 mm)
+  const EDGE_FS = 4.8; // 3.99.668: 1.25 mm letters (a drawing unit is 0.26 mm), a little smaller than 3.99.657's 1.45 mm
   const edgeLayout = (words, H) => {
-    const fs = EDGE_FS, gap = 8, len = (w) => w.length * fs * 0.62, list = [];
+    const fs = EDGE_FS, gap = 9, len = (w) => w.length * fs * 0.86, list = []; // 3.99.668: the letters' own width and a clear space after every letter and word (never squeezed)
     let used = 0;
     for (let i = 0; ; i++) {
       const w = words[i % words.length], tl = len(w);
@@ -3322,7 +3322,7 @@
     return out;
   };
   const edgeSvg = (words, fill, op, up, H) => {
-    const out = edgeLayout(words, H).map((o) => `<text x="${o.x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${EDGE_FS}"${o.tl ? ` textLength="${o.tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ""} fill="${fill}" fill-opacity="${op}">${esc(o.t)}</text>`).join("");
+    const out = edgeLayout(words, H).map((o) => `<text x="${o.x.toFixed(1)}" y="0" font-family="Arial" font-weight="700" font-size="${EDGE_FS}"${o.tl ? ` textLength="${o.tl.toFixed(1)}" lengthAdjust="spacing"` : ""} fill="${fill}" fill-opacity="${op}">${esc(o.t)}</text>`).join("");
     const t = up ? `<g transform="translate(7 ${H.toFixed(1)}) rotate(-90)">${out}</g>` : `<g transform="translate(3 0) rotate(90)">${out}</g>`;
     return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="${H.toFixed(1)}" viewBox="0 0 10 ${H.toFixed(1)}" preserveAspectRatio="none">${t}</svg>`)}')`;
   };
@@ -3342,12 +3342,12 @@
         const bx = x0 + (up ? 7 : 3) * ux, by = y0 + (up ? H - o.x : o.x) * uy, end = by + (up ? -1 : 1) * (o.tl || 2) * uy;
         if (Math.min(by, end) < 0 || Math.max(by, end) > sheetHeight) continue; // on this sheet only
         const opt = { angle: up ? 90 : -90 };
-        if (o.tl) opt.horizontalScale = (o.tl * uy) / pdf.getTextWidth(o.t);
+        if (o.tl) { const nat = pdf.getTextWidth(o.t), want = o.tl * uy; if (want > nat && o.t.length > 1) opt.charSpace = (want - nat) / (o.t.length - 1); else opt.horizontalScale = want / nat; } // 3.99.668: a space between the letters
         pdf.text(o.t, bx, by, opt);
       }
     }
   }
-  const EDGE_LOOK = { l: ["#a9bce2", "1", true], r: ["#d3c39f", "1", false] }; // 3.99.657: faint (a light blue and a light gold): seen when looked for, not over the paper
+  const EDGE_LOOK = { l: ["#7f98cc", "1", true], r: ["#b39a62", "1", false] }; // 3.99.668: smaller letters in a clear mid blue / mid gold (3.99.657's very light tints printed as loose dots: the words could not be read)
   const secEdge = (id, ident = "") => {
     const site = (siteName() || "emonoverruns.online").toUpperCase();
     const words = ["EMON OVERRUNS", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
