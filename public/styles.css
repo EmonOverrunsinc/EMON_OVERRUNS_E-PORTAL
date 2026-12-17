@@ -8472,3 +8472,52 @@ html { touch-action: pan-x pan-y; }
 .page .eoa-ghost img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .3; filter: grayscale(1) contrast(1.2); }
 .page .eoa-ghost span { position: absolute; left: -12mm; right: -12mm; top: 50%; transform: translateY(-50%) rotate(-30deg); font: 700 1.15mm/1.25 Arial, sans-serif; letter-spacing: .04em; color: #1d4fb0; opacity: .75; word-break: break-all; text-align: center; }
 .page .eoa .psig.eoa-sigs { align-items: end; } /* the signature lines level (the Director's signature sits on its own line) */
+
+/* 3.99.671: the blank SIGNATURE and RETURN RECORD forms in the portal's paper design */
+.page .fm2 { display: flex; flex-direction: column; gap: 2.6mm; font: 9pt/1.38 Arial, Helvetica, sans-serif; color: #10204a; }
+.page .fm2 .pbox { margin: 0; }
+.page .fm-for, .page .fm-no { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 30mm; padding: 1.2mm 3mm; border: .3mm solid #a9bfe6; border-radius: 1.4mm; text-align: center; }
+.page .fm-for small, .page .fm-no small { font: 700 6.4pt/1.25 Arial, sans-serif; letter-spacing: .1em; color: #5b74a8; }
+.page .fm-for b { font: 900 9.5pt/1.2 Arial, sans-serif; color: #1d4fb0; letter-spacing: .06em; }
+.page .fm-no { align-items: flex-start; min-width: 40mm; min-height: 11mm; justify-content: flex-start; }
+.page .fm-blank .pcell .pv { min-height: 7.2mm; }
+.page .fm-note { margin: 0; padding: 1.8mm 3mm; font-size: 8.6pt; border-bottom: .25mm solid #c5d4ef; }
+.page .fm-sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; padding: 3mm; }
+.page .fm-sigs > div { height: 58mm; border: .35mm solid #1d4fb0; border-radius: 1.4mm; background: #fff; }
+.page .fm-agree { padding: 2.2mm 3.2mm 3mm; }
+.page .fm-agree p { margin: 0 0 1.2mm; }
+.page .fm-agree ol { margin: 0; padding-left: 5mm; }
+.page .fm-agree li { margin: 0 0 1.1mm; padding-left: .6mm; }
+.page .fm-ok { display: flex; align-items: center; gap: 2.4mm; margin-top: 2.2mm; font-weight: 900; letter-spacing: .05em; color: #1d4fb0; }
+.page .fm-ok i, .page .fm-pick i { display: inline-block; width: 4.2mm; height: 4.2mm; border: .35mm solid #10204a; border-radius: .6mm; flex: none; }
+.page .fm-sd { margin-top: 15mm; grid-template-columns: 1fr 34mm; gap: 10mm; text-align: center; font-size: 7.8pt; }
+.page .fm-sd .line { border-top: .3mm solid #1d4fb0; margin-bottom: 1mm; }
+.page .fm-office { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 3mm 3.2mm; }
+.page .fm-pick { align-self: flex-start; font-size: 8.6pt; display: flex; align-items: center; gap: 1.2mm; }
+.page .fm-pick i { margin-left: 2.4mm; }
+.page .fm-boss { width: 54mm; flex: none; text-align: center; }
+.page .fm-bx { height: 16mm; border: .35mm solid #1d4fb0; border-radius: 1.2mm; background: #fff; }
+.page .fm-boss b { display: block; margin-top: 1.3mm; font: 900 8.6pt/1.2 Arial, sans-serif; letter-spacing: .06em; color: #10204a; }
+.page .fm-boss small { display: block; font-size: 6.8pt; letter-spacing: .12em; color: #5b74a8; }
+.page .fm-rt { table-layout: fixed; margin: 0; }
+.page .fm-rt th { text-align: center; }
+.page .fm-rt tbody td { height: 7mm; text-align: center; color: #5b74a8; font-size: 8pt; }
+.page .fm-rt tfoot td { height: 8mm; text-align: right; padding-right: 2.4mm; font: 900 7.6pt/1.2 Arial, sans-serif; letter-spacing: .1em; color: #1d4fb0; background: #eef3fc; }
+.page .fm-rt tfoot td.v { background: #fff; }
+.page .fm-rem { height: 16mm; }
+.page .fm-signs { display: flex; justify-content: space-between; align-items: flex-end; gap: 12mm; margin-top: 2mm; padding: 0 2mm; }
+.page .fm-signs .fm-sd { flex: 1; margin-top: 0; grid-template-columns: 1fr 30mm; }
+.page .fm2 .fm-for, .page .fm2 .fm-no { border: 0; padding: 0 1mm; }
+.page .fm2 .fm-no { min-width: 44mm; min-height: 12mm; }
+.page .fm2 .fm-rt th, .page .fm2 .fm-rt td { border: .25mm solid #b9cbea !important; }
+.page .fm2 .fm-rt tr > :first-child { border-left: 0 !important; } .page .fm2 .fm-rt tr > :last-child { border-right: 0 !important; }
+.page .fm2 .fm-rt thead th { border-top: 0 !important; } .page .fm2 .fm-rt tfoot td { border-bottom: 0 !important; }
+.page .fm2 .fm-rt tbody td { height: 8mm; }
+.page .fm2 .fm-rem { height: 19mm; }
+/* 3.99.671: the SIGNATURE form: the words under the title; the security waves over the Employee part (never across the 3 signature boxes); no Date line */
+.page .fm-sig .fm-sub { margin-top: 1.4mm; font: 700 7.4pt/1.2 Arial, sans-serif; letter-spacing: .16em; color: #10204a; white-space: nowrap; }
+.page:has(.fm-sig) > .pg-sec { background-position: center 17.5% !important; }
+.page .fm2 .fm-sl { width: 110mm; margin: 15mm auto 0; text-align: center; font-size: 7.8pt; }
+.page .fm2 .fm-sl .line { border-top: .3mm solid #1d4fb0; margin-bottom: 1mm; }
+.page .fm-signs .fm-sl { width: 92mm; margin: 0; }
+.page .fm2 .fm-rt tfoot tr + tr td { border-top: .25mm solid #b9cbea !important; }
