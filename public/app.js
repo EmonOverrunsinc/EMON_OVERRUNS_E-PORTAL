@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.664"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.665"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.664"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.665"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3703,8 +3703,8 @@
   // 3.99.664: CORRECTED: a major detail of the record was changed after it was made (an edit or an approved correction;
   // a change of only a date, a reference or a note does not count). Under the paper's title, small; in the top corner
   // of a paper with no title head.
-  function markCorrected(desk, at) {
-    const mark = `<span class="pg-corr" title="A main detail of this record was changed after it was made">CORRECTED · ${esc(mdy(at))}</span>`;
+  function markCorrected(desk) {
+    const mark = `<span class="pg-corr" title="A main detail of this record was changed after it was made">CORRECTED</span>`;
     $$(".page", desk).forEach((pg) => {
       if (pg.querySelector(".pg-corr")) return;
       const slots = pg.querySelectorAll("[data-corr-slot], .ph2 .ph-mid, .cvr-sub");
@@ -3806,7 +3806,7 @@
     const recId = isUuid(opts.recId) ? opts.recId : isUuid(opts.trx) ? opts.trx : ""; // 3.99.431: recId: the record of a paper whose TRX ID is its own
     const verP = recId ? Promise.resolve(sb.rpc("doc_version", { p_id: recId })).then(({ data, error }) => (error ? null : data), () => null) : Promise.resolve(null);
     const ready = Promise.all([
-      verP.then((d) => { if (d?.corrected_at && pv.isConnected) markCorrected($("#pvDesk", pv), d.corrected_at); }),
+      verP.then((d) => { if (d?.corrected_at && pv.isConnected) markCorrected($("#pvDesk", pv)); }),
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
