@@ -276,6 +276,8 @@
   // job application it was made from (its application no, e.g. EOE-2026-0001). auto "pdf": the PDF downloads at once
   async function eoidAppOpen(r, auto = "") {
     if (r.req && E.printReissueApp) return E.printReissueApp(r.req, auto);
+    // 3.99.669: a NEW card: the EOID APPLICATION FORM with the employee's LATEST details (not the old application's)
+    if (r.kind === "NEW" && r.emp && E.printEoidApp) return E.printEoidApp(r.emp, auto);
     const a = r.ref ? await Promise.resolve(sb.from("job_applications").select("*").eq("application_no", r.ref).maybeSingle()).then((x) => x.data, () => null) : null;
     if (a && E.printJobApp) return E.printJobApp(a, auto);
     // 3.99.634: no job application in the portal: the form is made from the employee's saved data and the card issued
