@@ -9,6 +9,8 @@ An Electron window with the E-Portal:
 - E-Portal pages and uploaded files that open in a new tab get their own app window.
 - The camera (scanning codes) and the clipboard are allowed for the E-Portal only.
 - Without internet it shows a page that tries again by itself.
+- **1.9**: the logo and a loading circle show while the E-Portal opens; **Print** opens the Windows print window at
+  once; **Download** saves the file in Downloads at once (same name again gets (1), (2)…), with a message in the page.
 - Only one copy of the app runs at a time, and it remembers its window size.
 - **Scanning (1.4)**: every document upload of the E-Portal (signed copies, requirements, receipts, e-bill files,
   signatures, forms) has a **Scan** button. It scans the page with the scanner of the computer (any scanner Windows
@@ -35,10 +37,11 @@ Build it yourself (Linux, macOS or Windows; needs Node.js and NSIS's `makensis`)
 The program is not code-signed, so Windows SmartScreen asks once: **More info › Run anyway**.
 
 ## Android: `android/`
-A Trusted Web Activity (package `com.emonoverruns.eportal`): the E-Portal opens full screen in the phone's Chrome.
-Printing (Save as PDF), uploads, the camera and downloads work as they do in Chrome.
-The site confirms the app in `public/.well-known/assetlinks.json` with the fingerprint of the release key. Without
-that file the app still works, but shows an address bar.
+From 3.0 the app has its own browser (Android WebView, package `com.emonoverruns.eportal`), not Chrome: no address
+bar ever, the logo and a loading circle while the E-Portal opens, **Print** opens the Android print window at once,
+**Download** saves the file in Downloads › EMON OVERRUNS at once, and uploads, the camera, the microphone and the
+location work inside the app. Passkeys work through `public/.well-known/assetlinks.json` (fingerprint of the key);
+a passkey made in Chrome may need to be added again once. Web push alerts need Chrome, so the app has none.
 
 Build: GitHub Actions (`.github/workflows/android-app.yml`) builds an **unsigned** APK when `apps/android` changes,
 and keeps it with the build log under the run's Artifacts (**Actions › Android app**). The release key is **not** in this public repository. EMON

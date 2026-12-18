@@ -8,10 +8,10 @@ android {
 
     defaultConfig {
         applicationId "com.emonoverruns.eportal"
-        minSdk 21
+        minSdk 24
         targetSdk 36
-        versionCode 8
-        versionName "2.0"
+        versionCode 9
+        versionName "3.0"
     }
 
     // The release key is not in this public repository: the APK is signed after the build (see apps/README.md).
@@ -33,5 +33,6 @@ android {
 }
 
 dependencies {
-    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+    implementation "androidx.core:core:1.13.1"
+    implementation "androidx.webkit:webkit:1.14.0"
 }
