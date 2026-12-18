@@ -429,5 +429,5 @@
       if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location access allowed. Thank you."); } else toast("Location is still off.", true); };
     $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
   }
-  Object.assign(E, { locationGate, legalGate, legalWarm, showTerms, printTerms, legalVerify, legalVersion: () => VER("portal") });
+  Object.assign(E, { locationGate, legalGate, legalWarm, printTerms, legalVerify });
 })();

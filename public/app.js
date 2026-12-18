@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.671"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.672"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.671"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.672"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -33,10 +33,25 @@
     h.set("x-client-info", `${info} eo-device/${DEVICE}`);
     return { ...init, headers: h };
   }
+  // 3.99.672: the same read asked twice at the same time (two parts of a page) goes to the server once; both get the answer
+  const reading = new Map();
+  function readOnce(input, init, method) {
+    if (init.signal) return fetch(input, init);
+    const url = String(input?.url || input), key = `${method} ${url} ${[...new Headers(init.headers || undefined)].join("|")}`;
+    let answer = reading.get(key);
+    if (!answer) {
+      answer = fetch(input, init);
+      reading.set(key, answer);
+      const drop = () => reading.delete(key);
+      answer.then(drop, drop);
+    }
+    return answer.then((r) => r.clone());
+  }
   function sendOnce(input, init = {}) {
     init = withDevice(input, init);
     const method = String(init.method || "GET").toUpperCase();
-    if (method === "GET" || method === "HEAD" || typeof init.body !== "string") return fetch(input, init);
+    if (method === "GET" || method === "HEAD") return readOnce(input, init, method);
+    if (typeof init.body !== "string") return fetch(input, init);
     const url = String(input?.url || input), key = `${method} ${url} ${init.body}`;
     let answer = sent.get(key);
     if (!answer) {
@@ -355,7 +370,8 @@
 
   // 3.99.623: the app never zooms as a whole page (like an installed app); the document viewer has its own zoom
   ["gesturestart", "gesturechange"].forEach((k) => document.addEventListener(k, (e) => e.preventDefault(), { passive: false }));
-  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 && !e.target.closest?.(".vw2, .leaflet-container")) e.preventDefault(); }, { passive: false });
+  // 3.99.672: no blocking touch handler on the whole page (it made every scroll wait for the app): the page never pinch-zooms
+  // by the style rule html { touch-action: pan-x pan-y } and the viewport setting, so scrolling stays smooth
   // 3.99.622: Google Material Symbols (Rounded, Apache 2.0), stored here: no download, sharp at any size
   const ICONS = {
     // 3.99.656: Google Material Symbols (rounded) for the tab tiles: each tab its own icon
@@ -4533,14 +4549,14 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { xlsxBlob, isCoAdmin, candles, salesSaved, uidBox, uidText, officeText,
-    notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, pushAlert, alertBar, refreshNotifications,
+  Object.assign(window.EO, { xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
+    notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
-    APP, VERSION, sb, S, C, esc, peso, pad, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
+    APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, bossName, customerRanks, medalHtml, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, closePreview, listingPages, siteName, siteText,
-    needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, drawPdf417, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, stickerSerials, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, refreshBadges, initials, avatarUrl, route, authFrame, brandBlock,
+    shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
+    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
   });
 })();

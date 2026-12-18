@@ -551,5 +551,5 @@
     if (eoid && name) verify(); else setTimeout(() => $("#caEoid", el)?.focus(), 60);
   }
 
-  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide, eoidAppRows, eoidAppOpen, eoidDlCol: dlCol, eoidBindDl: bindDl });
+  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide,});
 })();

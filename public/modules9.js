@@ -699,55 +699,6 @@
     };
   }
 
-  // ---------- the employee's ID card in My Profile (3.28: signs in with the card and the account password, no PIN) ----------
-  async function cardInfoBox(el, employee, sec) {
-    if (!el) return;
-    const pinEl = sec || el; // 3.99.523: My Profile puts them in Account & Security
-    setTimeout(() => esignBox(pinEl), 0); // 3.99.466: the Digital Signature (3.99.632: no PIN box: one login password since 3.99.578)
-    el.innerHTML = `<fieldset class="opt"><legend>My ID Card</legend><div class="own-id-page" aria-live="polite">Loading card…</div></fieldset>`;
-    const box = el.querySelector(".own-id-page");
-    // 3.99.471: my application: the status at every stage; 3.99.529: 1 MONTH BEFORE THE VALID UNTIL DATE the RENEWAL opens here
-    // by itself (Renew EOID Card), and Report Lost · Reissue for a lost, damaged or stolen card (SQL 212)
-    if (employee?.id) Promise.all([sb.from("card_reissue_requests").select("*").eq("employee_id", employee.id).order("filed_at", { ascending: false }).limit(1).then((x) => x, () => ({ data: [] })),
-      Promise.resolve(sb.rpc("my_card_renewal")).then((x) => (x.error ? null : x.data), () => null)]).then(([{ data: rs }, rn]) => {
-      const fs = el.querySelector("fieldset"); if (!fs) return; const r = (rs || [])[0];
-      const open = r && ["pending", "approved"].includes(r.status), me = { eoid: rn?.employee_no || employee.employee_no || "", name: rn?.name || eoidOf(employee).name };
-      const due = !open && rn?.card_no && rn.renewal_open, n = Number(rn?.days_left);
-      fs.insertAdjacentHTML("beforeend", `<div class="ri-mine">${r && r.status !== "done" ? reissueTrack(r) : ""}
-        ${due ? `<div class="cap-due"><span class="cap-ki">${ic("clock")}</span><div><b>${n < 0 ? "YOUR EOID CARD HAS EXPIRED" : `YOUR EOID CARD ENDS IN ${n} DAY${n === 1 ? "" : "S"}`}</b><small>${esc(rn.card_no)} · VALID UNTIL ${esc(mdy(rn.valid_until).toUpperCase())} · renew it now</small></div>
-          <button type="button" class="btn primary" id="riRenewMe">${ic("clock")} Renew EOID Card</button></div>` : ""}
-        ${open ? "" : `<div class="btnrow"><button type="button" class="btn" id="riMine">${ic("plus")} Report Lost · Reissue</button></div>`}</div>`);
-      const again = () => cardInfoBox(el, employee, sec);
-      const b = fs.querySelector("#riMine"); if (b) b.onclick = () => E.cardApply?.({ kind: "reissue", ...me, after: again });
-      const rb = fs.querySelector("#riRenewMe"); if (rb) rb.onclick = () => E.cardApply?.({ kind: "renewal", ...me, after: again });
-      const pr = fs.querySelector("[data-riprint]"); if (pr && r) pr.onclick = () => printReissueApp(r); // 3.99.523
-    }, () => {});
-    const { data: card, error } = await sb.rpc("my_id_card");
-    if (!box.isConnected) return;
-    if (error || !card?.card_no) {
-      box.textContent = error ? "Your card could not be loaded." : "No active ID card.";
-      return;
-    }
-    // 3.99.390: the card's step: collect it at the office, or wait for the activation
-    const st = card.stage || "active";
-    if (st !== "active") el.querySelector("fieldset").insertAdjacentHTML("afterbegin", `<div class="idf-mine ${st === "received" ? "go" : ""}">${ic(st === "received" ? "building" : "clock")}<div><b>${st === "received" ? "Please collect your Employee ID at the EMON OVERRUNS Office." : st === "collected" ? "Your Employee ID is waiting for the Director's activation." : st === "old" ? "Your Employee ID is not activated yet. Ask the Director." : "Your new Employee ID is being prepared."}</b><small>${esc(card.card_no)} · it works once it is ACTIVE</small></div></div>`);
-    const name = card.card_no + ".pdf";
-    const { data: file } = await sb.storage.from("eoid-originals").download(name);
-    if (!box.isConnected) return;
-    if (!file) { box.innerHTML = `<small class="muted">The card file is not ready yet.</small>`; return; }
-    // 3.99.476: no card picture on the profile, only the Download ID Card button (the Director's PIN is needed)
-    box.innerHTML = `<div class="btnrow"><button type="button" class="btn primary" data-dl>${ic("lock")} Download ID Card</button></div>`;
-    const btn = box;
-    btn.querySelector("[data-dl]").onclick = async () => {
-      const ok = await directorAuth(`Download ID card ${card.card_no}`);
-      if (!ok) return;
-      const png = await cardPng(file, 1600).catch(() => "");
-      if (!png) { toast("The card could not be made.", "error"); return; }
-      const a = document.createElement("a"); a.href = png; a.download = `${card.card_no}.png`; document.body.appendChild(a); a.click(); a.remove();
-      toast("ID card downloaded successfully.");
-    };
-  }
-
   // 3.99.391: the Director's authorization PIN (to print / download ID cards), set or changed in My Profile
   // 3.99.466: MY DIGITAL SIGNATURE: the serial no, valid date and how many records it signed (SQL 193)
   async function esignBox(el) {
@@ -840,29 +791,6 @@
       return canvas.toDataURL("image/png");
     } finally { task.destroy(); }
   }
-  async function cardPng(file, wantWidth = 900) {
-    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
-    try {
-      const doc = await task.promise, both = await sidesPng(doc, Math.max(1600, wantWidth)); if (both) return both;
-      const page = await doc.getPage(1), base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(1800 / Math.max(base.width, base.height), Math.max(1, wantWidth / base.width)) });
-      const canvas = document.createElement("canvas"); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-      const g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, px = g.getImageData(0, 0, W, H).data;
-      const ink = (i) => px[i] < 242 || px[i + 1] < 242 || px[i + 2] < 242;
-      const rows = new Array(H).fill(0), cols = new Array(W).fill(0);
-      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 2) if (ink((y * W + x) * 4)) { rows[y] += 2; cols[x] += 1; }
-      const rMin = W * 0.18, cMin = H * 0.06;
-      let y0 = rows.findIndex((n) => n > rMin), y1 = H - 1 - [...rows].reverse().findIndex((n) => n > rMin);
-      let x0 = cols.findIndex((n) => n > cMin), x1 = W - 1 - [...cols].reverse().findIndex((n) => n > cMin);
-      if (y0 < 0 || x0 < 0 || y1 <= y0 || x1 <= x0) { y0 = 0; x0 = 0; y1 = H - 1; x1 = W - 1; }
-      const out = document.createElement("canvas"); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
-      out.getContext("2d").drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-      return out.toDataURL("image/png");
-    } finally { await task.destroy(); }
-  }
 
   // 3.99.578: the Authorization uses the LOGIN PASSWORD (no PIN; SQL 221). 3.99.507: THE DIRECTOR'S AUTHORIZATION with ONE PIN: the Director's 6-digit Settings PIN (SQL 208). The Director signed in:
   // the PIN alone; someone else's login: the Director's ID card (scanned) and that PIN. Gives { code, pin } or null.
@@ -948,5 +876,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardInfoBox, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, savedCardSides: savedSides, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, savedCardSides: savedSides, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();

@@ -1032,6 +1032,6 @@
       caps: { single: 22, first: 26, next: 32, last: 16 } });
   }
 
-  Object.assign(E, { cutEmpty, eoTabs, qcVerdict: verdict, printBlankQc, qcStickerPage: stickerPage, cvVerify }); // qcStickerPage: for the print checks
+  Object.assign(E, { eoTabs, qcVerdict: verdict, printBlankQc, qcStickerPage: stickerPage, cvVerify }); // qcStickerPage: for the print checks
   E._docs = { ...(E._docs || {}), cvPage, cvTwo }; // 3.94: for the print checks
 })();

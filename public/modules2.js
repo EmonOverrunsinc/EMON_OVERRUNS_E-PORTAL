@@ -1752,5 +1752,5 @@
     E.setRecords(`Voucher: ${v.voucher_no}`);
   };
 
-  Object.assign(E, { printJobApp, printBlankJobApp, jobAppPage, printEoidApp, EXP_COLS, MODULES });
+  Object.assign(E, { printJobApp, printBlankJobApp, printEoidApp,});
 })();

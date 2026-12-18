@@ -133,5 +133,5 @@
   };
   new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n); }).observe(document.body, { childList: true, subtree: true });
   scan(document.body);
-  Object.assign(E, { stepify });
+  Object.assign(E, { });
 })();

@@ -970,5 +970,5 @@
     if (CH.tick % 4 === 0) loadContacts();
   }
 
-  Object.assign(E, { showVal, recordTools, bindRecordTools, correctRecord, deleteRecord, fieldLabel, openChat, closeChat, shrinkImage, signedMap, lightbox });
+  Object.assign(E, { showVal, recordTools, bindRecordTools, correctRecord, fieldLabel, openChat, closeChat, signedMap, lightbox });
 })();
