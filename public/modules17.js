@@ -603,8 +603,15 @@
         <div><label for="os_gcash">GCash</label><input id="os_gcash" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.gcash) ? esc(row.gcash) : ""}" placeholder="0.00"></div>
         <div${row ? " hidden" : ""}><label for="os_cash">${ic("lock")} Cash</label><input id="os_cash" class="locked" type="number" readonly tabindex="-1" value="${row ? esc(num(row.cash)) : ""}" placeholder="0.00"></div>
 
-        ${row ? "" : `<div class="span2 ol-prev">${ic("lock")} Cash Left from Yesterday <b id="osPrev">PHP 0.00</b></div>
-        <div class="span2"><label for="osExp">Daily Operation</label><input id="osExp" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        ${row ? "" : `<div class="span2"><label for="osExp">Daily Operation</label><input id="osExp" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <section class="span2 os-drawer" aria-labelledby="osDrH"><h4 id="osDrH">${ic("wallet")} Cash in the Drawer</h4>
+          <div class="os-dr-row"><span>${ic("lock")} Cash at opening <small>left from yesterday</small></span><b id="osPrev">PHP 0.00</b></div>
+          <div class="os-dr-row"><span>Cash sales today</span><b id="osDrCash">PHP 0.00</b></div>
+          <div class="os-dr-row minus" id="osDrExpRow" hidden><span>Expenses and cash out today</span><b id="osDrExp">− PHP 0.00</b></div>
+          <div class="os-dr-row main"><span>Should be in the drawer</span><b id="osDrShould">PHP 0.00</b></div>
+          <div class="os-dr-row soft"><span>GCash sales, not in the drawer</span><b id="osDrGc">PHP 0.00</b></div>
+          <label for="osCount">Cash counted tonight</label><input id="osCount" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Count the drawer and type it here">
+          <div class="os-diff" id="osDiff" role="status" hidden><b></b><small></small></div></section>
         <div><label for="osOut">Cash Out <button type="button" class="linkbtn os-all" id="osAll">All</button></label><input id="osOut" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
         <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
@@ -633,6 +640,21 @@
       $("#os_gcash", m.el).classList.toggle("bad", gc + otherPayments() > net + 0.004);
       if ($("#osPrev", m.el)) $("#osPrev", m.el).textContent = `PHP ${peso(prev())}`;
       if ($("#osOutEdit", m.el)) $("#osOutEdit", m.el).hidden = !(val("osOut") > 0); // 3.99.338
+      // 3.99.673: CASH IN THE DRAWER: what should be there tonight and what was counted (short / over / matches)
+      if ($("#osDrShould", m.el)) {
+        const P = (v) => `PHP ${peso(v)}`, spent = dayX("daily") + dayX("cashout") + val("osExp"), should = avail();
+        $("#osDrCash", m.el).textContent = P(num($("#os_cash", m.el).value));
+        $("#osDrExpRow", m.el).hidden = !(spent > 0); $("#osDrExp", m.el).textContent = `− ${P(spent)}`;
+        $("#osDrShould", m.el).textContent = P(should); $("#osDrGc", m.el).textContent = P(gc);
+        const cv = $("#osCount", m.el).value.trim(), box = $("#osDiff", m.el);
+        box.hidden = cv === "";
+        if (cv !== "") {
+          const d = Math.round((num(cv) - should) * 100) / 100;
+          box.className = `os-diff ${d < 0 ? "short" : d > 0 ? "over" : "ok"}`;
+          box.querySelector("b").textContent = d === 0 ? P(0) : `${d < 0 ? "−" : "+"}${P(Math.abs(d))}`;
+          box.querySelector("small").textContent = d < 0 ? "The drawer is short. Count again and check today's sales and expenses." : d > 0 ? "The drawer has more than it should. Check that every sale is entered." : "The drawer matches. Good.";
+        }
+      }
       if ($("#osLeft", m.el)) { const left = avail() - val("osOut"); $("#osLeft", m.el).textContent = `PHP ${peso(left)}`; $("#osLeft", m.el).classList.toggle("neg", left < 0); }
     };
     if (allCash) allCash.onchange = () => { gcash.disabled = allCash.checked; show(); };
@@ -649,7 +671,7 @@
       t.hidden = !has; t.textContent = has ? `${mdy(dateField.value)} already has a sales report.` : ""; };
     $$("[data-qd]", m.el).forEach((b) => (b.onclick = () => { const d = new Date(`${today()}T00:00:00`); d.setDate(d.getDate() - Number(b.dataset.qd));
       dateField.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; errorBox.hidden = true; taken(); show(); $("#osNet", m.el)?.focus(); }));
-    const order = ["osNet", "os_gcash", "osExp", "osOut"].map((id) => $("#" + id, m.el)).filter(Boolean);
+    const order = ["osNet", "os_gcash", "osExp", "osCount", "osOut"].map((id) => $("#" + id, m.el)).filter(Boolean);
     order.forEach((inp, i) => inp.addEventListener("keydown", (ev) => { if (ev.key !== "Enter") return; ev.preventDefault();
       const nx = order[i + 1]; if (nx) { nx.focus(); nx.select?.(); } else $("#osSave", m.el)?.click(); }));
     setTimeout(() => { if (!row) $("#osNet", m.el)?.focus(); }, 250);
@@ -665,6 +687,10 @@
       const occupied = `${mdy(date)} already has a sales report. Edit that report, or move it to its correct date first.`;
       if (existing.some((sale) => sale.sale_date === date && sale.id !== row?.id)) return showError(occupied);
       const data = { outlet_id: o.id, sale_date: date, note: $("#osNote", m.el).value.trim() || null };
+      // 3.99.673: the drawer count is kept with the sales (in the note): counted, and short / over
+      const cnt = $("#osCount", m.el)?.value.trim() || "";
+      if (cnt !== "") { const d = Math.round((num(cnt) - avail()) * 100) / 100;
+        data.note = [data.note, `DRAWER COUNTED PHP ${peso(num(cnt))}${d < 0 ? ` · SHORT PHP ${peso(-d)}` : d > 0 ? ` · OVER PHP ${peso(d)}` : " · MATCHES"}`].filter(Boolean).join(" | ").slice(0, 500); }
       if (!row) data.created_by_name = me();
       data.cash = val("os_cash");
       data.gcash = gcashAmount();

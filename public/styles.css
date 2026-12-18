@@ -8312,3 +8312,18 @@ html { touch-action: pan-x pan-y; }
 .page .ph-tw { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
 .page .ph-tw > .ph-title { align-self: auto !important; }
 .page .ph-tw > .pg-corr { margin: 1mm 0 0; }
+/* 3.99.673: CASH IN THE DRAWER in Add Daily Sales: what should be in the drawer tonight, the count, short / over */
+.os-drawer { display: grid; gap: 0; padding: 12px 14px; border: 1px solid #d6e0f0; border-radius: 12px; background: #f7f9fd; }
+.os-drawer h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font-size: 15px; color: #1d4fb0; } .os-drawer h4 .ic { width: 17px; height: 17px; color: #a87a22; }
+.os-dr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #e3e9f4; font-size: 14px; color: #33415e; }
+.os-dr-row > span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .os-dr-row > span .ic { width: 13px; height: 13px; color: #8a96ad; }
+.os-dr-row small { color: #7a869c; font-size: 11.5px; } .os-dr-row b { white-space: nowrap; color: #1d2b4a; }
+.os-dr-row.minus b { color: #b42318; }
+.os-dr-row.main { padding: 10px 0; } .os-dr-row.main span { font-weight: 700; color: #1d2b4a; } .os-dr-row.main b { font-size: 20px; color: #1d4fb0; }
+.os-dr-row.soft { border-bottom: 0; } .os-dr-row.soft span, .os-dr-row.soft b { color: #7a869c; font-weight: 600; }
+.os-drawer label { margin-top: 8px; } .os-drawer #osCount { font-size: 18px; font-weight: 700; }
+.os-diff { display: grid; gap: 2px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; }
+.os-diff b { font-size: 24px; line-height: 1.1; } .os-diff small { font-size: 12.5px; color: #4b5568; }
+.os-diff.short { background: #fdecec; } .os-diff.short b { color: #c41e3a; }
+.os-diff.over { background: #fff6e0; } .os-diff.over b { color: #a86a00; }
+.os-diff.ok { background: #e8f6ec; } .os-diff.ok b { color: #1b7a3a; }
