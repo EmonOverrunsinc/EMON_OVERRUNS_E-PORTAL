@@ -8320,10 +8320,4 @@ html { touch-action: pan-x pan-y; }
 .os-dr-row small { color: #7a869c; font-size: 11.5px; } .os-dr-row b { white-space: nowrap; color: #1d2b4a; }
 .os-dr-row.minus b { color: #b42318; }
 .os-dr-row.main { padding: 10px 0; } .os-dr-row.main span { font-weight: 700; color: #1d2b4a; } .os-dr-row.main b { font-size: 20px; color: #1d4fb0; }
-.os-dr-row.soft { border-bottom: 0; } .os-dr-row.soft span, .os-dr-row.soft b { color: #7a869c; font-weight: 600; }
-.os-drawer label { margin-top: 8px; } .os-drawer #osCount { font-size: 18px; font-weight: 700; }
-.os-diff { display: grid; gap: 2px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; }
-.os-diff b { font-size: 24px; line-height: 1.1; } .os-diff small { font-size: 12.5px; color: #4b5568; }
-.os-diff.short { background: #fdecec; } .os-diff.short b { color: #c41e3a; }
-.os-diff.over { background: #fff6e0; } .os-diff.over b { color: #a86a00; }
-.os-diff.ok { background: #e8f6ec; } .os-diff.ok b { color: #1b7a3a; }
+.os-dr-row.main { border-bottom: 0; padding-bottom: 2px; } .os-dr-row.main b.neg { color: #c41e3a; }
