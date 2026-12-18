@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "postcss": "^8.4.49",
-    "terser": "^5.37.0",
+    "terser": "^5.51.3",
     "wrangler": "^4.166.0"
   }
 }
