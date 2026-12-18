@@ -730,5 +730,5 @@
     location.replace("#billing");
   };
 
-  Object.assign(E, { qtyText, printEbill });
+  Object.assign(E, { qtyText });
 })();

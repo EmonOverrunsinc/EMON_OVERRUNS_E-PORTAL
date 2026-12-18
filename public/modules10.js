@@ -1588,5 +1588,5 @@
         { label: "Amount", num: true, get: (o) => peso(o.total_amount) }, { label: "Status", html: stPill }], rows, onRow: true, empty: "No purchase orders yet." })}`;
   }
 
-  Object.assign(E, { customerOrdersOf: ordersOf, customerOrdersHtml: ordersHtml, deliveryHashOf, orderTimeline: timelineHtml });
+  Object.assign(E, { customerOrdersOf: ordersOf, customerOrdersHtml: ordersHtml, deliveryHashOf });
 })();

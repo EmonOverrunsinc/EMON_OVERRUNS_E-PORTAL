@@ -182,5 +182,5 @@
     }));
   }
 
-  Object.assign(E, { deviceGate, deviceName, myDevices });
+  Object.assign(E, { deviceGate, myDevices });
 })();
