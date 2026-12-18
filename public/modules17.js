@@ -604,11 +604,11 @@
         <div${row ? " hidden" : ""}><label for="os_cash">${ic("lock")} Cash</label><input id="os_cash" class="locked" type="number" readonly tabindex="-1" value="${row ? esc(num(row.cash)) : ""}" placeholder="0.00"></div>
 
         ${row ? "" : `<div class="span2"><label for="osExp">Daily Operation</label><input id="osExp" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
-        <section class="span2 os-drawer" aria-labelledby="osDrH"><h4 id="osDrH">${ic("wallet")} Cash in the Drawer</h4>
+        <section class="span2 os-drawer" aria-label="Cash in the drawer">
           <div class="os-dr-row"><span>${ic("lock")} Cash at opening <small>left from yesterday</small></span><b id="osPrev">PHP 0.00</b></div>
           <div class="os-dr-row"><span>Cash sales today</span><b id="osDrCash">PHP 0.00</b></div>
           <div class="os-dr-row minus" id="osDrExpRow" hidden><span>Expenses and cash out today</span><b id="osDrExp">− PHP 0.00</b></div>
-          <div class="os-dr-row main" role="status"><span>Cash in the drawer now</span><b id="osDrShould">PHP 0.00</b></div></section>
+          <div class="os-dr-row main" role="status"><span>Cash in the drawer</span><b id="osDrShould">PHP 0.00</b></div></section>
         <div><label for="osOut">Cash Out <button type="button" class="linkbtn os-all" id="osAll">All</button></label><input id="osOut" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
         <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
