@@ -1,0 +1,534 @@
+package com.emonoverruns.eportal;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * EMON OVERRUNS E-Portal for Android 3.0: the live E-Portal in the app's own browser (Android WebView), not in Chrome.
+ * No address bar, a loading circle while a page opens, PRINT opens the Android print window at once, DOWNLOAD saves the
+ * file in Downloads at once, and uploads, the camera, the microphone and the location work inside the app.
+ */
+public class MainActivity extends Activity {
+    private static final String SITE = "https://www.emonoverruns.online";
+    private static final String HOME = SITE + "/#dashboard";
+    private static final int BG = Color.parseColor("#F5F5F7");
+    private static final int BLUE = Color.parseColor("#113E93");
+    private static final int REQ_FILES = 11, REQ_CAMERA = 12, REQ_MEDIA = 13, REQ_LOCATION = 14, REQ_STORAGE = 15;
+
+    private WebView web;
+    private View loader, offline;
+    private boolean firstLoad = true;
+    private volatile String origin = "";
+    private String filesOrigin = "";
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private ValueCallback<Uri[]> fileCallback;
+    private WebChromeClient.FileChooserParams fileParams;
+    private Uri cameraPhoto;
+    private PermissionRequest mediaRequest;
+    private String geoOrigin;
+    private GeolocationPermissions.Callback geoCallback;
+    private String pageScript = "";
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        // edge to edge: the page sits between the status bar and the navigation bar (and above the keyboard)
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(true);
+        bars.setAppearanceLightNavigationBars(true);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        web = new WebView(this);
+        web.setBackgroundColor(BG);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        loader = makeLoader();
+        root.addView(loader, new FrameLayout.LayoutParams(-1, -1));
+        offline = makeOffline();
+        offline.setVisibility(View.GONE);
+        root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets i = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        setContentView(root);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setGeolocationEnabled(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
+        s.setUserAgentString(s.getUserAgentString() + " EOPortalAndroid/3.0");
+        // passkeys (fingerprint, face, screen lock) work in the app
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+            WebSettingsCompat.setWebAuthenticationSupport(s, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP);
+        }
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+
+        web.addJavascriptInterface(new Bridge(), "EOAndroid");
+        pageScript = readAsset("portal.js");
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, pageScript, Collections.singleton(SITE));
+        }
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chrome());
+        web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, ua, disposition, mime));
+
+        Uri link = getIntent() != null ? getIntent().getData() : null;
+        if (saved != null) web.restoreState(saved);
+        else web.loadUrl(link != null && SITE.equals(originOf(link.toString())) ? link.toString() : HOME);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri link = intent.getData();
+        if (link != null && SITE.equals(originOf(link.toString()))) web.loadUrl(link.toString());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onResume() { super.onResume(); web.onResume(); }
+
+    @Override
+    protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+
+    @Override
+    protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (offline.getVisibility() == View.VISIBLE) { super.onBackPressed(); return; }
+        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    // ---------- the loading circle and the no-internet page ----------
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private View makeLoader() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(BG);
+        box.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.splash);
+        box.addView(logo, new LinearLayout.LayoutParams(dp(148), dp(148)));
+        ProgressBar circle = new ProgressBar(this);
+        circle.setIndeterminate(true);
+        circle.setIndeterminateTintList(ColorStateList.valueOf(BLUE));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        lp.topMargin = dp(26);
+        box.addView(circle, lp);
+        return box;
+    }
+
+    private View makeOffline() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(BG);
+        box.setPadding(dp(32), dp(32), dp(32), dp(32));
+        box.setClickable(true);
+        TextView t = new TextView(this);
+        t.setText("No internet connection");
+        t.setTextSize(19);
+        t.setTextColor(Color.parseColor("#1D2B4A"));
+        t.setGravity(Gravity.CENTER);
+        box.addView(t);
+        TextView d = new TextView(this);
+        d.setText("Check the Wi-Fi or mobile data. The E-Portal opens again by itself.");
+        d.setTextSize(14);
+        d.setTextColor(Color.parseColor("#5B667D"));
+        d.setGravity(Gravity.CENTER);
+        d.setPadding(0, dp(8), 0, dp(20));
+        box.addView(d);
+        Button again = new Button(this);
+        again.setText("Try Again");
+        again.setOnClickListener(v -> retry());
+        box.addView(again, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return box;
+    }
+
+    private final Runnable autoRetry = () -> { if (offline.getVisibility() == View.VISIBLE) retry(); };
+
+    private void retry() {
+        offline.setVisibility(View.GONE);
+        showLoader(true);
+        String u = web.getUrl();
+        if (u == null || u.startsWith("about:") || u.startsWith("data:")) web.loadUrl(HOME); else web.reload();
+    }
+
+    private void showLoader(boolean on) {
+        loader.animate().cancel();
+        if (on) { loader.setAlpha(1f); loader.setVisibility(View.VISIBLE); return; }
+        if (loader.getVisibility() != View.VISIBLE) return;
+        loader.animate().alpha(0f).setDuration(250).withEndAction(() -> loader.setVisibility(View.GONE)).start();
+    }
+
+    // ---------- pages: the E-Portal and its files stay in the app; other sites open outside ----------
+    private static String originOf(String u) {
+        try { Uri x = Uri.parse(u); return x.getScheme() + "://" + x.getHost() + (x.getPort() > 0 ? ":" + x.getPort() : ""); }
+        catch (Exception e) { return ""; }
+    }
+
+    private boolean inApp(String u) {
+        String o = originOf(u);
+        return SITE.equals(o) || (!filesOrigin.isEmpty() && filesOrigin.equals(o));
+    }
+
+    private void openOutside(String u) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (ActivityNotFoundException e) { Toast.makeText(this, "No app can open this link.", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private class Client extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            String u = r.getUrl().toString();
+            if (u.startsWith("blob:") || u.startsWith("data:") || u.startsWith("about:") || u.startsWith("javascript:")) return false;
+            if (inApp(u)) return false;
+            openOutside(u);
+            return true;
+        }
+
+        @Override
+        public void onPageStarted(WebView v, String url, Bitmap icon) {
+            origin = originOf(url);
+            if (firstLoad) showLoader(true);
+        }
+
+        @Override
+        public void onPageFinished(WebView v, String url) {
+            origin = originOf(url);
+            if (SITE.equals(origin)) {
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) v.evaluateJavascript(pageScript, null);
+                // the files server of the E-Portal (uploads open from its signed links)
+                v.evaluateJavascript("(window.EMON_CONFIG && window.EMON_CONFIG.supabaseUrl) || ''", (res) -> {
+                    String o = originOf(res == null ? "" : res.replace("\"", ""));
+                    if (o.matches("https://[a-z0-9]{10,40}\\.supabase\\.co")) filesOrigin = o;
+                });
+            }
+            if (offline.getVisibility() != View.VISIBLE) { firstLoad = false; ui.postDelayed(() -> showLoader(false), 150); }
+        }
+
+        @Override
+        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+            if (!r.isForMainFrame()) return;
+            offline.setVisibility(View.VISIBLE);
+            showLoader(false);
+            ui.removeCallbacks(autoRetry);
+            ui.postDelayed(autoRetry, 8000);
+        }
+    }
+
+    private class Chrome extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView v, int p) {
+            if (p >= 90 && !firstLoad) showLoader(false);
+        }
+
+        // uploads: files, photos and PDFs; the camera when the page asks for a photo
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+            if (fileCallback != null) fileCallback.onReceiveValue(null);
+            fileCallback = cb;
+            fileParams = params;
+            if (wantsCamera(params) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+                return true;
+            }
+            openChooser();
+            return true;
+        }
+
+        // the camera (scanning codes) and the microphone (voice notes), for the E-Portal only
+        @Override
+        public void onPermissionRequest(PermissionRequest r) {
+            if (!SITE.equals(originOf(r.getOrigin().toString()))) { r.deny(); return; }
+            List<String> need = new ArrayList<>();
+            for (String res : r.getResources()) {
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.CAMERA);
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+            }
+            if (need.isEmpty()) { r.grant(r.getResources()); return; }
+            mediaRequest = r;
+            requestPermissions(need.toArray(new String[0]), REQ_MEDIA);
+        }
+
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback cb) {
+            if (!SITE.equals(originOf(o))) { cb.invoke(o, false, false); return; }
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { cb.invoke(o, true, false); return; }
+            geoOrigin = o;
+            geoCallback = cb;
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+        }
+    }
+
+    private static boolean wantsCamera(WebChromeClient.FileChooserParams p) {
+        if (p == null) return false;
+        for (String t : p.getAcceptTypes()) if (t != null && (t.isEmpty() || t.startsWith("image/") || t.equals("*/*"))) return p.isCaptureEnabled();
+        return false;
+    }
+
+    private void openChooser() {
+        WebChromeClient.FileChooserParams p = fileParams;
+        Intent pick;
+        try { pick = p.createIntent(); } catch (Exception e) { pick = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*"); }
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        if (p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        String[] types = p.getAcceptTypes();
+        List<String> mimes = new ArrayList<>();
+        for (String t : types) if (t != null && t.contains("/")) mimes.add(t.trim());
+        if (mimes.size() > 1) { pick.setType("*/*"); pick.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0])); }
+        cameraPhoto = null;
+        Intent chooser = Intent.createChooser(pick, "Choose a file");
+        boolean imagesOk = mimes.isEmpty();
+        for (String m : mimes) if (m.startsWith("image/") || m.equals("*/*")) imagesOk = true;
+        if (imagesOk && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            try {
+                File dir = new File(getCacheDir(), "camera");
+                dir.mkdirs();
+                File photo = File.createTempFile("photo-", ".jpg", dir);
+                cameraPhoto = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photo);
+                Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraPhoto)
+                        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (p.isCaptureEnabled()) chooser = cam;
+                else chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+            } catch (Exception ignored) { cameraPhoto = null; }
+        }
+        try { startActivityForResult(chooser, REQ_FILES); }
+        catch (ActivityNotFoundException e) { fileCallback.onReceiveValue(null); fileCallback = null; }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int code, Intent data) {
+        super.onActivityResult(req, code, data);
+        if (req != REQ_FILES || fileCallback == null) return;
+        Uri[] out = null;
+        if (code == RESULT_OK) {
+            if (data != null && data.getClipData() != null) {
+                int n = data.getClipData().getItemCount();
+                out = new Uri[n];
+                for (int i = 0; i < n; i++) out[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data != null && data.getData() != null) {
+                out = new Uri[]{data.getData()};
+            } else if (cameraPhoto != null) {
+                out = new Uri[]{cameraPhoto};
+            }
+        }
+        fileCallback.onReceiveValue(out);
+        fileCallback = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        boolean all = results.length > 0;
+        for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) all = false;
+        if (req == REQ_CAMERA && fileCallback != null) openChooser();
+        else if (req == REQ_MEDIA && mediaRequest != null) {
+            List<String> ok = new ArrayList<>();
+            for (String res : mediaRequest.getResources()) {
+                String perm = PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) ? Manifest.permission.CAMERA
+                        : PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) ? Manifest.permission.RECORD_AUDIO : null;
+                if (perm != null && checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) ok.add(res);
+            }
+            if (ok.isEmpty()) mediaRequest.deny(); else mediaRequest.grant(ok.toArray(new String[0]));
+            mediaRequest = null;
+        } else if (req == REQ_LOCATION && geoCallback != null) {
+            boolean granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            geoCallback.invoke(geoOrigin, granted, false);
+            geoCallback = null;
+        } else if (req == REQ_STORAGE && !all) {
+            Toast.makeText(this, "Allow storage to save downloads in the Downloads folder.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ---------- downloads ----------
+    private void download(String url, String ua, String disposition, String mime) {
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
+            String name = URLUtil.guessFileName(url, disposition, mime);
+            web.evaluateJavascript("window.__eoSave && window.__eoSave(" + jsString(url) + "," + jsString(name) + ")", null);
+            return;
+        }
+        if (!url.startsWith("https://")) return;
+        try {
+            String name = URLUtil.guessFileName(url, disposition, mime);
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+            r.setMimeType(mime);
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null) r.addRequestHeader("Cookie", cookie);
+            r.addRequestHeader("User-Agent", ua);
+            r.setTitle(name);
+            r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "EMON OVERRUNS/" + name);
+            ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
+            Toast.makeText(this, "Downloading: " + name, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not download the file.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String jsString(String s) {
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ") + "\"";
+    }
+
+    private static String safeName(String name) {
+        String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]+", "-").trim();
+        if (n.length() > 120) n = n.substring(n.length() - 120);
+        return n.isEmpty() ? "Download" : n;
+    }
+
+    /** Saves a file in Downloads/EMON OVERRUNS. Gives back the name it was saved with, or null. */
+    private String saveDownload(byte[] bytes, String name, String mime) {
+        name = safeName(name);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                cv.put(MediaStore.Downloads.MIME_TYPE, mime);
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/EMON OVERRUNS");
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) return null;
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) { if (os == null) return null; os.write(bytes); }
+                return name;
+            }
+            File dir;
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+                dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "EMON OVERRUNS");
+            } else {
+                ui.post(() -> requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE));
+                dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            }
+            if (dir == null) return null;
+            dir.mkdirs();
+            File f = new File(dir, name);
+            String base = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
+            String ext = name.contains(".") ? name.substring(name.lastIndexOf('.')) : "";
+            for (int i = 1; f.exists(); i++) f = new File(dir, base + " (" + i + ")" + ext);
+            try (FileOutputStream os = new FileOutputStream(f)) { os.write(bytes); }
+            return f.getName();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String readAsset(String name) {
+        try (InputStream in = getAssets().open(name); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] b = new byte[8192];
+            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    // ---------- what the E-Portal page can ask the app (only from the E-Portal itself) ----------
+    private class Bridge {
+        @JavascriptInterface
+        public void print(String title) {
+            if (!SITE.equals(origin)) return;
+            ui.post(() -> {
+                String job = safeName(title == null || title.trim().isEmpty() ? "E-Portal" : title.trim());
+                PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                PrintAttributes a = new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
+                pm.print(job, web.createPrintDocumentAdapter(job), a);
+            });
+        }
+
+        @JavascriptInterface
+        public String saveFile(String base64, String name, String mime) {
+            if (!SITE.equals(origin) || base64 == null) return null;
+            try { return saveDownload(Base64.decode(base64, Base64.DEFAULT), name, mime == null || mime.isEmpty() ? "application/octet-stream" : mime); }
+            catch (Exception e) { return null; }
+        }
+
+        @JavascriptInterface
+        public String version() { return "3.0"; }
+    }
+}

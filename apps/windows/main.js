@@ -116,7 +116,11 @@ function createWindow() {
   win.show();
   win.on("close", () => saveState(win));
   wire(win);
-  win.loadURL(HOME);
+  // 1.9: a loading circle (the app's own page) shows until the E-Portal has opened; it is not kept in Back
+  win.loadFile(path.join(__dirname, "loading.html")).catch(() => {}).finally(() => {
+    win.webContents.once("did-finish-load", () => { try { win.webContents.navigationHistory.clear(); } catch {} });
+    win.loadURL(HOME).catch(() => {});
+  });
   return win;
 }
 
@@ -423,22 +427,35 @@ function scanPercent(stage, ms, expected) {
 }
 
 // 1.8: the E-Portal page opens the app menu (its profile menu has "App Menu")
-// 1.8.7: PRINT opens the page as a PDF in the Windows PDF viewer (Edge or the one set in Windows): a full preview, and
-// the printer, copies, pages, size and scale can all be changed there (the print window of the app had no preview)
-async function printAsPdf(wc, name) {
-  const pdf = await wc.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 }, pageSize: "A4" });
-  const dir = path.join(app.getPath("temp"), "EMON-OVERRUNS-Print");
-  fs.mkdirSync(dir, { recursive: true });
-  const safe = String(name || "Document").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Document";
-  const file = path.join(dir, `${safe}.pdf`);
-  fs.writeFileSync(file, pdf);
-  const err = await shell.openPath(file);
-  return err ? { error: err } : { ok: true };
+// 1.9: PRINT opens the Windows print window at once (printer, copies, pages); no PDF viewer or browser in between
+function printNow(wc) {
+  return new Promise((resolve) => wc.print({ silent: false, printBackground: true }, (ok, why) => resolve(ok || why === "cancelled" ? { ok: true } : { error: why || "print failed" })));
 }
-ipcMain.handle("eo-print-pdf", async (e, opts) => {
+ipcMain.handle("eo-print", async (e) => {
   if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "not allowed" };
-  try { return await printAsPdf(e.sender, opts && opts.name); } catch (err) { return { error: String((err && err.message) || err) }; }
+  try { return await printNow(e.sender); } catch (err) { return { error: String((err && err.message) || err) }; }
 });
+
+// 1.9: DOWNLOAD saves the file in Downloads at once (no Save As window); a file with the same name gets (1), (2)…
+function freeName(dir, name) {
+  const safe = String(name || "Download").replace(/[\\/:*?"<>|]+/g, "-").trim() || "Download";
+  const ext = path.extname(safe), base = safe.slice(0, safe.length - ext.length);
+  let file = path.join(dir, safe);
+  for (let i = 1; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i})${ext}`);
+  return file;
+}
+function tell(wc, text, bad) {
+  if (!wc || wc.isDestroyed() || !inApp(wc.getURL())) return;
+  wc.executeJavaScript(`window.EO && window.EO.toast && window.EO.toast(${JSON.stringify(text)}, ${bad ? "true" : "false"})`, false).catch(() => {});
+}
+function autoDownload(e, item, wc) {
+  const file = freeName(app.getPath("downloads"), item.getFilename());
+  item.setSavePath(file);
+  item.once("done", (_e, state) => {
+    if (state === "completed") { tell(wc, `Downloaded: ${path.basename(file)} (Downloads folder)`); app.addRecentDocument(file); }
+    else if (state !== "cancelled") tell(wc, "Could not save the file. Try again.", true);
+  });
+}
 
 ipcMain.handle("eo-menu", (e) => {
   if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return false;
@@ -569,7 +586,8 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: "E-Portal", submenu: [
       { label: "Dashboard", accelerator: "Alt+Home", click: () => current() && current().loadURL(HOME) },
-      { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => { const w = current(); if (w) printAsPdf(w.webContents, w.getTitle()).then((r) => { if (r.error) w.webContents.print(); }, () => w.webContents.print()); } },
+      { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => { const w = current(); if (w) printNow(w.webContents); } },
+      { label: "Open Downloads Folder", click: () => shell.openPath(app.getPath("downloads")).catch(() => {}) },
       { label: "Reload", accelerator: "F5", click: () => current() && current().webContents.reload() },
       { label: "Reload", accelerator: "CmdOrCtrl+R", visible: false, click: () => current() && current().webContents.reload() },
       { type: "separator" },
@@ -619,6 +637,7 @@ if (!app.requestSingleInstanceLock()) {
     // The camera (scanning codes), the clipboard and full screen are allowed for the E-Portal only.
     session.defaultSession.setPermissionRequestHandler((wc, permission, done, details) => done(inApp(details.requestingUrl || wc.getURL())));
     session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => inApp(origin));
+    session.defaultSession.on("will-download", autoDownload);
     buildMenu();
     createWindow();
     // a new version of the app is downloaded and installed by itself (1.6.0)

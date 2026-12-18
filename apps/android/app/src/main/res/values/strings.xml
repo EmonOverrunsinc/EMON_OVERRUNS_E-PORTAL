@@ -3,11 +3,10 @@
     <string name="appName">EMON OVERRUNS</string>
     <string name="launcherName">EMON OVERRUNS</string>
     <string name="launchUrl">https://www.emonoverruns.online/#dashboard</string>
-    <string name="webManifestUrl">https://www.emonoverruns.online/manifest.webmanifest</string>
     <string name="providerAuthority">com.emonoverruns.eportal.fileprovider</string>
-    <!-- 2.0: the E-Portal opens at www.emonoverruns.online (Cloudflare; the old workers.dev address is off). The site confirms this app in /.well-known/assetlinks.json, so it opens full screen. -->
+    <!-- 3.0: the app opens www.emonoverruns.online in its own browser. The site confirms this app in /.well-known/assetlinks.json (links open in the app; passkeys work). -->
     <string name="assetStatements" translatable="false">
-        [{ \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+        [{ \"relation\": [\"delegate_permission/common.handle_all_urls\", \"delegate_permission/common.get_login_creds\"],
            \"target\": { \"namespace\": \"web\", \"site\": \"https://www.emonoverruns.online\" } }]
     </string>
 </resources>
