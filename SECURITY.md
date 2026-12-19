@@ -1,21 +1,22 @@
 # Security Policy
 
-## Supported Versions
+EMON OVERRUNS E-PORTAL (www.emonoverruns.online, the Android app and the Windows app).
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## Supported versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Only the latest release of the portal, of the Android app and of the Windows app gets security fixes.
+The portal updates itself; please keep the apps up to date.
 
-## Reporting a Vulnerability
+## How the portal is protected
 
-Use this section to tell people how to report a vulnerability.
+- Every database table has row level security; visitors who are not signed in can only use the public pages
+  (sign-in, Verify, delivery paper with its code, reports with their key), each limited to a few tries a minute.
+- Documents, receipts and records are stored privately and opened only with short-lived links.
+- Secret keys (phone alerts, backups) are kept only in the database or in the hosting settings, never in this repository.
+- The website sends strict security headers (HTTPS only, no framing by other sites, no content sniffing) and accepts TLS 1.2 or newer.
+- Run `supabase/243_security_health_check.sql` (read only) to check the database at any time.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+## Reporting a vulnerability
+
+Please do not open a public issue. Email the company at the address on the website's Contact page with the details
+and the steps to reproduce. We reply within 3 working days and tell you when the fix is released.
