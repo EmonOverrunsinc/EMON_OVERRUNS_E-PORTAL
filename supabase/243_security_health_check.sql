@@ -67,9 +67,11 @@ t as (
   from storage.buckets
   union all
   -- 10. a visitor cannot list or upload files
-  select 10, case when count(*) = 0 then 'OK     10. visitors cannot upload, change or delete files'
+  select 10, case when count(*) = 0 then 'OK     10. visitors cannot upload, change or delete files (only the delivery paper adds its photos)'
     else 'CHECK  10. file rules open to visitors: ' || string_agg(policyname, ', ') end
   from pg_policies where schemaname = 'storage' and tablename = 'objects' and ('anon' = any(roles) or 'public' = any(roles)) and cmd <> 'SELECT'
+    and not (policyname = 'storage records: paper delivery upload'
+          or (policyname = 'storage records: paper delivery delete' and position('created_at' in coalesce(qual, '')) > 0))
   union all
   -- 11. robots: the public pages allow only a few tries a minute
   select 11, case when to_regprocedure('private.guard(text,integer)') is not null
