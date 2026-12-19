@@ -19,9 +19,42 @@ const file = join(pub, "index.html");
 let html = readFileSync(file, "utf8");
 
 // the stylesheet without notes and spaces, every rule and value kept as written
+// 3.99.697: a value every phone browser understands (numbers, px/em/rem/%/vh/vw, colours, plain words, rgb()/rgba()/var()).
+// A newer value (dvh, clamp(), min(), color-mix() …) may be skipped by an older phone, which then uses the earlier one,
+// so an earlier declaration is only left out when the later one is a plain value.
+const PLAIN = /^(?:[-\w.#%,\s/"']|(?:rgba?|var|url)\([^()]*\))*(?:\s*!important)?$/;
+const NEW_UNIT = /\d(?:dvh|svh|lvh|dvw|svw|lvw|cq[whib]|cqmin|cqmax)\b/;
+// 3.99.697: SMALLER STYLESHEET: the same box (exactly the same selector, alone in its rule, in the same @media) often gets
+// the same property again further down (a later version changed it). Only the last one ever shows, so the earlier ones
+// are left out of the small copy. Nothing else is merged or moved, so the order of the rules stays as written.
+function dropOverridden(root) {
+  const seen = new Map(), gone = [];
+  const where = (n) => { const c = []; for (let p = n.parent; p && p.type !== "root"; p = p.parent) c.push(p.type === "atrule" ? `@${p.name} ${p.params}` : p.type); return c.join("|"); };
+  const rules = [];
+  root.walkRules((r) => { rules.push(r); });
+  for (let i = rules.length - 1; i >= 0; i--) { // from the end: the last declaration of a property is the one kept
+    const r = rules[i];
+    if (r.selectors.length !== 1 || (r.parent && r.parent.type === "rule") || /keyframes/.test(where(r))) continue;
+    const key = where(r) + "§" + r.selector.replace(/\s+/g, " ").trim();
+    const props = seen.get(key) || new Map();
+    const here = new Set();
+    r.each((d) => {
+      if (d.type !== "decl") return;
+      const later = props.get(d.prop);
+      if (later && !here.has(d.prop) && (!d.important || later.important) && PLAIN.test(later.value) && !NEW_UNIT.test(later.value)) gone.push(d);
+      else if (!later) props.set(d.prop, d);
+      here.add(d.prop);
+    });
+    seen.set(key, props);
+  }
+  for (const d of gone) { const r = d.parent; d.remove(); if (r && !r.nodes.length) r.remove(); }
+  return gone.length;
+}
+
 function smallCss(code) {
   const root = postcss.parse(code);
   root.walkComments((c) => c.remove());
+  console.log(`stylesheet: ${dropOverridden(root)} replaced declarations left out`);
   const flat = (t) => (/["']/.test(t) ? t.trim() : t.replace(/\s+/g, " ").trim());
   root.walk((n) => {
     n.raws.before = ""; n.raws.after = "";
