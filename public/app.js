@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.689"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.690"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.689"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.690"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -810,87 +810,30 @@
   // 3.99.15: a document (a receipt, a bank slip, a signed form) keeps about 3 million pixels: in black and white that is
   // still sharp on an A4 page and the file is much smaller. "color": a document kept in colour (an employee's ID).
   const SLIM = { doc: 3e6, receipt: 3e6, color: 3e6, photo: 1.2e6, avatar: 0.5e6 };
-  // 3.99.15: a document picture becomes a clear BLACK AND WHITE scan: grey, the paper white and the writing black, the
-  // file small. A screenshot with light writing on a dark or coloured screen (a bank app) is turned round first, so it
-  // also prints as black writing on white. (It was 2.9's "clear ink" in colour, which turned a blue bank screen cyan.)
-  function scanBW(g, w, h) {
-    const d = g.getImageData(0, 0, w, h), px = d.data, n = w * h, lum = new Uint8ClampedArray(n);
-    for (let i = 0, j = 0; j < n; i += 4, j++) lum[j] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
-    // the background: the most common grey in the middle of the picture (a table around the paper is left out)
-    const hist = new Uint32Array(256), x0 = (w * 0.2) | 0, x1 = Math.max(x0 + 1, (w * 0.8) | 0), y0 = (h * 0.2) | 0, y1 = Math.max(y0 + 1, (h * 0.8) | 0);
-    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) hist[lum[y * w + x]]++;
-    let bg = 255, most = -1;
-    for (let v = 0; v < 256; v++) { let c = 0; for (let k = Math.max(0, v - 6); k <= Math.min(255, v + 6); k++) c += hist[k]; if (c > most) { most = c; bg = v; } }
-    let lighter = 0, darker = 0;
-    for (let v = 0; v < 256; v++) { if (v > bg + 40) lighter += hist[v]; else if (v < bg - 40) darker += hist[v]; }
-    if (bg < 200 && lighter > darker * 1.5) for (let j = 0; j < n; j++) lum[j] = 255 - lum[j];
-    // the paper level around each spot (a shadow, a coloured panel): the light level of cells of about 1/40 of the
-    // picture, smoothed); each spot is measured against it, so every background becomes white
-    const cs = Math.max(8, Math.round(Math.max(w, h) / 40)), gw = Math.ceil(w / cs), gh = Math.ceil(h / cs);
-    const cell = new Float32Array(gw * gh), ch = new Uint32Array(64);
-    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
-      ch.fill(0); let m = 0;
-      for (let y = gy * cs; y < Math.min(h, gy * cs + cs); y += 2) for (let x = gx * cs; x < Math.min(w, gx * cs + cs); x += 2) { ch[lum[y * w + x] >> 2]++; m++; }
-      let c = 0, v = 63; for (; v > 0; v--) { c += ch[v]; if (c >= m * 0.1) break; }
-      cell[gy * gw + gx] = v * 4 + 2;
-    }
-    const back = new Float32Array(gw * gh);
-    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { let a = 0, k = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = gy + dy, xx = gx + dx; if (yy >= 0 && xx >= 0 && yy < gh && xx < gw) { a += cell[yy * gw + xx]; k++; } }
-      back[gy * gw + gx] = a / k; }
-    const at = (x, y) => { const fx = Math.min(gw - 1, Math.max(0, x / cs - 0.5)), fy = Math.min(gh - 1, Math.max(0, y / cs - 0.5)), x0 = fx | 0, y0 = fy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
-      return (back[y0 * gw + x0] * (1 - tx) + back[y0 * gw + x1] * tx) * (1 - ty) + (back[y1 * gw + x0] * (1 - tx) + back[y1 * gw + x1] * tx) * ty; };
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x; lum[j] = Math.min(255, (lum[j] * 255) / Math.max(24, at(x, y))); }
-    // the darkest writing black, the paper (and lighter) white, the grey between a little darker (bolder writing)
-    const nh = new Uint32Array(256);
-    for (let j = 0; j < n; j += 3) nh[lum[j]]++;
-    let total = 0, acc = 0, lo = 0;
-    for (const c of nh) total += c;
-    for (let v = 0; v < 256; v++) { acc += nh[v]; if (acc >= total * 0.01) { lo = v; break; } }
-    const hi = Math.max(lo + 50, 232), lut = new Uint8ClampedArray(256);
-    for (let v = 0; v < 256; v++) { const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo))); lut[v] = Math.round(255 * Math.pow(t, 1.5)); }
-    for (let i = 0, j = 0; j < n; i += 4, j++) px[i] = px[i + 1] = px[i + 2] = lut[lum[j]];
-    g.putImageData(d, 0, 0);
-  }
-  // 3.99.15: a document picture already saved (in colour) shows in black and white on a printed page too
-  async function bwPictures(root) {
-    for (const im of $$(".v-rcpt img, .cvr-pic img, .soa-imgs img", root)) {
-      if (im.dataset.bw) continue;
-      im.dataset.bw = "1";
-      try {
-        const pic = await new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = bad; i.src = im.currentSrc || im.src; });
-        const W = pic.naturalWidth, H = pic.naturalHeight, k = Math.min(1, Math.sqrt(SLIM.doc / (W * H)));
-        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
-        const g = c.getContext("2d", { willReadFrequently: true });
-        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(pic, 0, 0, c.width, c.height);
-        scanBW(g, c.width, c.height);
-        im.src = c.toDataURL("image/jpeg", 0.88);
-      } catch (_) { im.classList.add("bw-css"); } // a picture that cannot be read: made grey by the browser
-    }
-  }
+  // 3.99.690: a receipt or document picture keeps its own look (colour, as taken). The old black-and-white "scan"
+  // broke phone screenshots (a bank app receipt) into dark smudges, so it is gone.
   async function slimFile(file, kind = "doc") {
     if (!file || !/^image\/(jpeg|png|webp|bmp)$/i.test(file.type || "")) return file;
-    if (kind === "receipt") kind = "doc";
-    if (kind !== "doc" && file.size < 300 * 1024) return file;
+    if (kind === "receipt" || kind === "color") kind = "doc";
+    if (file.size < 300 * 1024) return file;
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) return file;
       const k = Math.min(1, Math.sqrt((SLIM[kind] || SLIM.doc) / (w * h)));
-      if (kind !== "doc" && k === 1 && /jpeg/i.test(file.type) && file.size <= 1.5 * 1048576) return file; // small enough already
+      if (k === 1 && /jpeg/i.test(file.type) && file.size <= 1.5 * 1048576) return file; // small enough already
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
       const g = c.getContext("2d");
       g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
       g.imageSmoothingQuality = "high";
       g.drawImage(img, 0, 0, c.width, c.height);
-      if (kind === "doc") scanBW(g, c.width, c.height);
       const encode = (type, q) => new Promise((res) => c.toBlob(res, type, q));
-      let best = await encode("image/jpeg", kind === "doc" ? 0.8 : 0.82);
+      let best = await encode("image/jpeg", kind === "doc" ? 0.88 : 0.82);
       // a PNG picture (a clean scan) stays a PNG when that file is smaller (3.35: also when it keeps its size)
       if (/png/i.test(file.type)) { const png = await encode("image/png"); if (png && (!best || png.size < best.size)) best = png; }
-      if (!best || (kind !== "doc" && best.size >= file.size)) return file;
+      if (!best || best.size >= file.size) return file;
       const ext = best.type === "image/png" ? ".png" : ".jpg";
       return new File([best], (file.name || "Picture").replace(/\.[^.]*$/, "") + ext, { type: best.type, lastModified: Date.now() });
     } catch (_) {
@@ -3900,7 +3843,6 @@
       if (opts.auto && pv.isConnected) setTimeout(() => $(opts.auto === "print" ? "#pvPrint" : "#pvPdf", pv)?.click(), 250);
     });
     document.body.appendChild(pv);
-    bwPictures($("#pvDesk", pv)); // 3.99.15
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
     verP.then((data) => {
       if (!data || !(data.version > 1) || !pv.isConnected) return;
