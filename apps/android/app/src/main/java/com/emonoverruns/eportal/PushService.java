@@ -1,0 +1,48 @@
+package com.emonoverruns.eportal;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+
+import com.google.firebase.messaging.FirebaseMessagingService;
+import com.google.firebase.messaging.RemoteMessage;
+
+/** 3.1: shows an E-Portal alert with its title and text; a tap opens the E-Portal page of the notification. */
+public class PushService extends FirebaseMessagingService {
+    @Override
+    public void onNewToken(String token) {
+        Push.saveToken(this, token);
+    }
+
+    @Override
+    public void onMessageReceived(RemoteMessage m) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        String link = m.getData() != null ? m.getData().get("link") : null;
+        String title = m.getData() != null ? m.getData().get("title") : null, text = m.getData() != null ? m.getData().get("body") : null;
+        if (title == null || title.trim().isEmpty()) title = "EMON OVERRUNS E-PORTAL";
+        if (text == null || text.trim().isEmpty()) text = "You have a new notification or message. Tap to open.";
+        String url = "https://www.emonoverruns.online/#" + (link == null || link.isEmpty() ? "dashboard" : link.replaceFirst("^#", ""));
+        Intent open = new Intent(this, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap = PendingIntent.getActivity(this, (int) System.currentTimeMillis(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, Push.CHANNEL) : new Notification.Builder(this);
+        b.setSmallIcon(R.drawable.ic_notify)
+                .setColor(Color.parseColor("#113E93"))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setSubText("E-Portal")
+                .setShowWhen(true)
+                .setAutoCancel(true)
+                .setContentIntent(tap)
+                .setDefaults(Notification.DEFAULT_ALL)
+                .setPriority(Notification.PRIORITY_HIGH);
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build()); // each alert stays (a new one does not replace it)
+    }
+}

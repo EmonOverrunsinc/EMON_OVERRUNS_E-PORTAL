@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
     private static final String HOME = SITE + "/#dashboard";
     private static final int BG = Color.parseColor("#F5F5F7");
     private static final int BLUE = Color.parseColor("#113E93");
-    private static final int REQ_FILES = 11, REQ_CAMERA = 12, REQ_MEDIA = 13, REQ_LOCATION = 14, REQ_STORAGE = 15;
+    private static final int REQ_FILES = 11, REQ_CAMERA = 12, REQ_MEDIA = 13, REQ_LOCATION = 14, REQ_STORAGE = 15, REQ_NOTIFY = 16;
 
     private WebView web;
     private View loader, offline;
@@ -148,6 +148,9 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, ua, disposition, mime));
+
+        // 3.1: phone alerts: the newest Firebase details and this phone's alert address; the page connects it
+        Push.refresh(this, () -> ui.post(() -> web.evaluateJavascript("window.__eoPushToken && window.__eoPushToken()", null)));
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
@@ -423,6 +426,8 @@ public class MainActivity extends Activity {
                     || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
             geoCallback.invoke(geoOrigin, granted, false);
             geoCallback = null;
+        } else if (req == REQ_NOTIFY) {
+            web.evaluateJavascript("window.__eoPush && window.__eoPush(" + jsString(pushState()) + ")", null);
         } else if (req == REQ_STORAGE && !all) {
             Toast.makeText(this, "Allow storage to save downloads in the Downloads folder.", Toast.LENGTH_LONG).show();
         }
@@ -507,6 +512,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** off: alerts not set up yet; granted / denied / default: like Notification.permission of a browser */
+    private String pushState() {
+        if (!Push.ready(this)) return "off";
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return "granted";
+            boolean asked = Push.prefs(this).getBoolean("asked", false);
+            return asked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ? "denied" : "default";
+        }
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled() ? "granted" : "denied";
+    }
+
     // ---------- what the E-Portal page can ask the app (only from the E-Portal itself) ----------
     private class Bridge {
         @JavascriptInterface
@@ -529,6 +546,35 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.0"; }
+        public String version() { return "3.1"; }
+
+        // 3.1: phone alerts
+        @JavascriptInterface
+        public String pushState() { return SITE.equals(origin) ? MainActivity.this.pushState() : "off"; }
+
+        @JavascriptInterface
+        public String pushToken() { return SITE.equals(origin) ? Push.token(MainActivity.this) : ""; }
+
+        @JavascriptInterface
+        public void askPush() {
+            if (!SITE.equals(origin)) return;
+            ui.post(() -> {
+                String st = MainActivity.this.pushState();
+                if (Build.VERSION.SDK_INT >= 33 && "default".equals(st)) {
+                    Push.prefs(MainActivity.this).edit().putBoolean("asked", true).apply();
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+                } else {
+                    web.evaluateJavascript("window.__eoPush && window.__eoPush(" + jsString(st) + ")", null);
+                }
+            });
+        }
+
+        // 3.1: can this phone's browser make passkeys? "on|off <Android System WebView version>"
+        @JavascriptInterface
+        public String passkeyInfo() {
+            String v = "";
+            try { android.content.pm.PackageInfo p = WebViewCompat.getCurrentWebViewPackage(MainActivity.this); if (p != null) v = p.versionName; } catch (Exception ignored) {}
+            return (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION) ? "on " : "off ") + v;
+        }
     }
 }

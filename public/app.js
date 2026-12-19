@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.678"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.679"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.678"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.679"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1123,6 +1123,8 @@
     if (/email_not_confirmed/.test(c + m)) return "Your email is not confirmed yet.";
     if (/banned/i.test(m)) return "This account is blocked. Contact EMON HASAN.";
     // 3.99.678: the Android app (3.0) signs passkeys as the app, not as the website: Supabase must allow the app too
+    const pkInfo = String(window.EOAndroid?.passkeyInfo?.() || "");
+    if (/^off/.test(pkInfo)) return `This phone's Android System WebView (${pkInfo.slice(4) || "old"}) cannot make passkeys. Update "Android System WebView" and "Google Play services" in the Play Store, then try again.`;
     if (window.EOAndroid && /NotSupported|not supported|UnknownError/i.test(c + m + (err?.name || ""))) return "Passkeys need a newer Android System WebView. Update \"Android System WebView\" in the Play Store, then try again.";
     if (window.EOAndroid && /verification|SecurityError|rp ?id|origin|apk-key-hash/i.test(c + m + (err?.name || ""))) return "The app is not allowed for passkeys yet. EMON HASAN adds the app in Supabase › Authentication › Passkeys › Relying Party Origins.";
     if (/SecurityError|rp ?id|origin/i.test(c + m + (err?.name || ""))) {
@@ -1957,19 +1959,25 @@
   let pushUser = null;
   let registrationTask = null;
   let registrationUser = null;
-  const supportsPush = () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+  // 3.99.679: the Android app (3.1) has its own phone alerts (Firebase): it answers like Notification.permission
+  const appPush = () => !!window.EOAndroid?.pushState;
+  const notifyPerm = () => appPush() ? window.EOAndroid.pushState() : ("Notification" in window ? Notification.permission : "default");
+  const askNotify = () => !appPush() ? Notification.requestPermission() : new Promise((done) => {
+    const t = setTimeout(() => done(window.EOAndroid.pushState()), 60000);
+    window.__eoPush = (st) => { clearTimeout(t); done(st); }; window.EOAndroid.askPush(); });
+  const supportsPush = () => appPush() ? window.EOAndroid.pushState() !== "off" : "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
   function alertBar() {
     let message, action;
     if (!supportsPush()) {
       const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      message = apple ? "For background alerts, add the portal to your Home Screen, then open it there." : "For background alerts, open the portal in a browser that supports push notifications.";
-    } else if (Notification.permission === "denied") {
+      message = appPush() ? "Phone alerts are not set up yet. EMON HASAN finishes the setup." : apple ? "For background alerts, add the portal to your Home Screen, then open it there." : "For background alerts, open the portal in a browser that supports push notifications.";
+    } else if (notifyPerm() === "denied") {
       message = "To receive alerts, allow notifications for this portal in your device or browser settings.";
-    } else if (Notification.permission === "granted" && pushUser === meId()) {
+    } else if (notifyPerm() === "granted" && pushUser === meId()) {
       return "";
     } else {
       message = "Get alerts for new messages and notifications when the portal is closed.";
-      action = Notification.permission === "granted" ? "Connect device" : "Enable alerts";
+      action = notifyPerm() === "granted" ? "Connect device" : "Enable alerts";
     }
     return `<div class="al-bar${action ? "" : " off"}">${ic("bell")}<span>${message}</span>${action ? `<button type="button" class="btn small primary" data-allow-alerts>${action}</button>` : ""}</div>`;
   }
@@ -1979,6 +1987,14 @@
   const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const fromB64u = (t) => Uint8Array.from(atob(String(t).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(t).length + 3) % 4)), (c) => c.charCodeAt(0));
   async function registerPush(user) {
+    if (appPush()) { // 3.99.679: the Android app: its Firebase alert address
+      const token = window.EOAndroid.pushToken();
+      if (!token) throw new Error("The phone alert address is not ready yet.");
+      const saved = await sb.rpc("push_subscribe", { p_endpoint: "fcm:" + token });
+      if (saved.error) throw saved.error;
+      if (meId() === user) pushUser = user;
+      return;
+    }
     let { data: pub, error } = await sb.rpc("push_public_key");
     if (error) throw error;
     if (!pub && isAdmin()) {
@@ -2004,7 +2020,7 @@
   }
   function pushSubscribe() {
     const user = meId();
-    if (!user || !supportsPush() || Notification.permission !== "granted") return Promise.resolve();
+    if (!user || !supportsPush() || notifyPerm() !== "granted") return Promise.resolve();
     if (registrationTask && user === registrationUser) return registrationTask;
     registrationUser = user;
     registrationTask = registerPush(user).finally(() => {
@@ -2013,12 +2029,13 @@
     });
     return registrationTask;
   }
+  window.__eoPushToken = () => { pushSubscribe().catch(() => {}); };
   document.addEventListener("click", async (e) => {
     const b = e.target.closest?.("[data-allow-alerts]");
     if (!b || b.disabled) return;
     b.disabled = true;
     try {
-      const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      const permission = notifyPerm() === "granted" ? "granted" : await askNotify();
       if (permission === "granted") {
         await pushSubscribe();
         if (pushUser && pushUser === meId()) toast("Background alerts are on for this device.");
