@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.686"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.687"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.686"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.687"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1965,11 +1965,23 @@
   const askNotify = () => !appPush() ? Notification.requestPermission() : new Promise((done) => {
     const t = setTimeout(() => done(window.EOAndroid.pushState()), 60000);
     window.__eoPush = (st) => { clearTimeout(t); done(st); }; window.EOAndroid.askPush(); });
-  const supportsPush = () => appPush() ? window.EOAndroid.pushState() !== "off" : "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+  // 3.99.687: an Android phone gets its alerts only from the E-Portal app (no Chrome alerts): the portal in a phone browser
+  // does not ask, and a browser alert address saved before is removed
+  const androidWeb = () => !appPush() && !window.EOAndroid && /Android/i.test(navigator.userAgent);
+  const supportsPush = () => appPush() ? window.EOAndroid.pushState() !== "off" : !androidWeb() && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+  let webPushDropped = false;
+  async function dropWebPush() {
+    if (webPushDropped || !("serviceWorker" in navigator)) return; webPushDropped = true;
+    const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager?.getSubscription();
+    if (!sub) return;
+    await sb.rpc("push_unsubscribe", { p_endpoint: sub.endpoint }).then(() => {}, () => {});
+    await sub.unsubscribe().catch(() => {});
+  }
   function alertBar() {
     let message, action;
     if (!supportsPush()) {
       const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (androidWeb()) return ""; // alerts come from the E-Portal app
       message = appPush() ? "Phone alerts are not set up yet. EMON HASAN finishes the setup." : apple ? "For background alerts, add the portal to your Home Screen, then open it there." : "For background alerts, open the portal in a browser that supports push notifications.";
     } else if (notifyPerm() === "denied") {
       message = "To receive alerts, allow notifications for this portal in your device or browser settings.";
@@ -2020,6 +2032,7 @@
   }
   function pushSubscribe() {
     const user = meId();
+    if (user && androidWeb()) return dropWebPush().catch(() => {});
     if (!user || !supportsPush() || notifyPerm() !== "granted") return Promise.resolve();
     if (registrationTask && user === registrationUser) return registrationTask;
     registrationUser = user;

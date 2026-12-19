@@ -8306,3 +8306,11 @@ html { touch-action: pan-x pan-y; }
 .fu-last small { display: inline; } .fu-last b { font-size: 13.5px; color: #1d2b4f; }
 .fu-card .fu-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .fu-card .fu-act .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; min-height: 40px; }
+/* 3.99.687: the last notice sent (follow-up card) and the NOTICE records (search, History) */
+.fu-hist { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: #5b6b8c; }
+.fu-hist .ic { width: 14px; height: 14px; vertical-align: -2px; } .fu-hist b { color: #1d2b4f; }
+.ntc-list { display: grid; gap: 12px; }
+.ntc-rec { background: #fff; border: 1px solid #e3e9f4; border-radius: 14px; padding: 12px; }
+.ntc-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ntc-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #e8f0fe; color: #1d4fb0; flex: none; }
+.ntc-h small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #7183a6; } .ntc-h b { font-size: 15px; color: #1d4fb0; overflow-wrap: anywhere; }
