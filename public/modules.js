@@ -1825,7 +1825,7 @@
     if (S.hideMoney) $("#ivRes").insertAdjacentHTML("beforebegin", `<div class="banner info">${ic("shield")} Your invoices only</div>`);
     $$("#ivTabs [data-n]").forEach((x) => (x.textContent = `(${invPick(all, x.dataset.n).length})`));
     const run = (f) => {
-      if (f === "follow") return followUp(invPick(all, "overdue")); // 3.99.443
+      if (f === "follow") return followUp(invPick(all, "overdue"), all); // 3.99.443
       const rows = invPick(all, f);
       const sum = (k) => peso(rows.reduce((s, r) => s + num(r[k]), 0));
       $("#ivRes").innerHTML = E.grid({ cols: INV_COLS, rows, onRow: true, foot: { total_amount: sum("total_amount"), amount_returned: sum("amount_returned"), amount_paid: sum("amount_paid"), balance: sum("balance") }, empty: "No invoices here." });
@@ -1838,7 +1838,7 @@
 
   // 3.99.443: OVERDUE FOLLOW-UP: one row per customer with overdue invoices: how much, how late, the last payment, a tap
   // to call, and a printable payment reminder
-  async function followUp(over) {
+  async function followUp(over, every = over) {
     const box = $("#ivRes"); if (!box) return;
     if (!over.length) { box.innerHTML = `<div class="empty">No overdue invoices. ${ic("check")}</div>`; E.setRecords("Follow-up: 0"); return; }
     box.innerHTML = busy();
@@ -1849,14 +1849,17 @@
     if (!$("#ivRes")) return;
     const groups = ids.map((id) => {
       const inv = over.filter((r) => r.customer_id === id).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
-      return { id, inv, c: cs.find((x) => x.id === id) || {}, last: ps.find((p) => p.customer_id === id), total: inv.reduce((s, r) => s + num(r.balance), 0), days: Math.max(...inv.map(daysOver)) };
+      // 3.99.681: the customer's TOTAL DUE NOW is every unpaid invoice (overdue and not yet due), as on the customer's page
+      const notYet = every.filter((r) => r.customer_id === id && !isOverdue(r) && r.pay_status !== "paid" && num(r.balance) > 0.004).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+      const late = inv.reduce((s, r) => s + num(r.balance), 0), soon = notYet.reduce((s, r) => s + num(r.balance), 0);
+      return { id, inv, notYet, late, soon, c: cs.find((x) => x.id === id) || {}, last: ps.find((p) => p.customer_id === id), total: late + soon, days: Math.max(...inv.map(daysOver)) };
     }).sort((a, b) => String(a.inv[0].due_date).localeCompare(String(b.inv[0].due_date))); // 3.99.462: the oldest due first
-    const total = groups.reduce((s, g) => s + g.total, 0), late60 = groups.filter((g) => g.days > 60);
+    const total = groups.reduce((s, g) => s + g.late, 0), late60 = groups.filter((g) => g.days > 60);
     const band = (d) => (d > 60 ? "bad" : d > 30 ? "warn" : "ok");
     const rowHtml = (g) => { const r0 = g.inv[0];
       return `<div class="fu-row fu-${band(g.days)}" data-fu="${esc(g.id)}">
         <div class="fu-who"><a href="#customer/${esc(g.id)}"><b>${esc(E.shortName(r0))}</b></a><small class="mono">${esc(r0.account_no || "")}</small></div>
-        <div class="fu-amt"><b>PHP ${peso(g.total)}</b><small class="fu-invs">${g.inv.map((r) => `<a class="mono" href="#invoice/${esc(r.id)}">${esc(r.invoice_no)}</a>`).join(" ")}</small></div>
+        <div class="fu-amt"><b>PHP ${peso(g.total)}</b>${g.soon > 0.004 ? `<small class="fu-split">Overdue PHP ${peso(g.late)} · not yet due PHP ${peso(g.soon)}</small>` : ""}<small class="fu-invs">${g.inv.map((r) => `<a class="mono" href="#invoice/${esc(r.id)}">${esc(r.invoice_no)}</a>`).join(" ")}</small></div>
         <div class="fu-meta"><div class="fu-days"><b>${g.days}</b><small>days late</small></div>
         <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div></div>
         <div class="fu-act">${g.c.phone ? `<a class="btn small" href="tel:${esc(String(g.c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}<button type="button" class="btn small" data-msg="${esc(g.id)}">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" data-rem="${esc(g.id)}">${ic("print")} Notice</button></div></div>`; };
@@ -1881,6 +1884,7 @@
     return [`Good day ${nm},`, "",
       `This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "",
       ...g.inv.map((r) => `• ${r.invoice_no} · due ${mdy(r.due_date)} · PHP ${peso(r.balance)}`), "",
+      ...(g.soon > 0.004 ? [`OVERDUE: PHP ${peso(g.late)}`, "", "Not yet due:", ...g.notYet.map((r) => `• ${r.invoice_no} · due ${mdy(r.due_date)} · PHP ${peso(r.balance)}`), ""] : []),
       `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${noticeNo(g)}`, "",
       "Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.", "",
       "Thank you.", C.company.name].join("\n");
@@ -1893,9 +1897,9 @@
     const page = `${printHead("PAYMENT NOTICE", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>NOTICE REF NO</small><b class="mono">${esc(no)}</b></div>`)}
       <div class="rem-to"><small>TO</small><b>${esc(fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase())}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
       <p class="rem-p">Dear Customer,</p>
-      <p class="rem-p">Our records show that the invoices below are past their due date. The total amount due is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.</p>
+      <p class="rem-p">Our records show that ${g.soon > 0.004 ? `PHP ${peso(g.late)} of your account is past its due date` : "the invoices below are past their due date"}. The total amount due is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.</p>
       <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
-        <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
+        <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}${(g.notYet || []).map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">Not yet due</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="4">TOTAL AMOUNT DUE</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
       <p class="rem-p">Thank you for your business.</p>
       <div class="rem-sign">${sigPicOf(S.profile.id) ? `<img class="rem-sig" src="${sigPicOf(S.profile.id)}" alt="Signature">` : ""}<div class="rem-st">${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div></div>`;
