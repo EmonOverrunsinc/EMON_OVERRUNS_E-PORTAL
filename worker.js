@@ -46,7 +46,7 @@ async function sendFcm(fcm) {
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, { method: "POST",
         headers: { Authorization: `Bearer ${auth}`, "content-type": "application/json" },
         body: JSON.stringify({ message: { token: String(token), data: { link, title, body: text }, android: { priority: "HIGH", ttl: "86400s" } } }) });
-      out.push({ fcm: String(token).slice(0, 12), status: r.status });
+      out.push({ fcm: String(token).slice(0, 12), status: r.status + (r.ok ? "" : " " + String((await r.json().catch(() => ({}))).error?.status || "")) });
     } catch (e) { out.push({ fcm: String(token).slice(0, 12), status: "error" }); }
   }
   return out;
@@ -81,6 +81,8 @@ async function push(request) {
     } catch (e) { out.push({ ep, status: "error" }); }
   }
   out.push(...await sendFcm(body.fcm));
+  // 3.99.692: a short log line for checking alerts (only the result codes, no addresses or keys)
+  console.log("push", JSON.stringify(out.map((o) => (o.fcm ? "app:" : "web:") + o.status)));
   return json({ sent: out });
 }
 
