@@ -1279,7 +1279,7 @@
     // 3.99.528: A CLOSED ACCOUNT makes nothing new (no invoice, credit memo, order or request): it takes only payments, and
     // only until its balance is paid
     const closed = c.status === "closed";
-    const fu = S.hideMoney || !isStaff() ? { html: "", bind: () => {} } : E.followCard(c, invs.data, pays.data); // 3.99.682
+    const fu = S.hideMoney || !isStaff() ? { html: "", bind: () => {} } : E.followCard(c, invs.data, pays.data); // 3.99.682; 3.99.683: it replaces the Balance Due card
     const canPay = (closed ? num(b.balance_due) > 0.004 : ["active", "suspended"].includes(c.status)) && (E.canWrite("payments") || E.canWrite("invoices"));
     const canMemo = ["active", "suspended"].includes(c.status) && E.canWrite("creditmemos");
     const history = [
@@ -1317,8 +1317,8 @@
           </div>
         </div>
       </section>
-      <div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
-        <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>
+      ${fu.html && !closed ? "" : `<div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
+        <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>`}
       ${fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
