@@ -1857,18 +1857,55 @@
         ${g.late > 0.004 ? `<span class="fu-tag">${g.soon > 0.004 ? "Partly overdue" : "Overdue"}</span>` : `<span class="fu-tag soon">Not yet due</span>`}</div>
       ${g.late > 0.004 && g.soon > 0.004 ? `<div class="fu-split"><span>Overdue <b>PHP ${peso(g.late)}</b></span><span>Not yet due <b>PHP ${peso(g.soon)}</b></span></div>` : ""}
       <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div>
-      <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div></section>`;
+      <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
+      <div class="fu-hist" id="fuHist" hidden></div></section>`;
     const bind = () => {
-      if ($("#fuRem")) $("#fuRem").onclick = () => reminder(g);
-      if ($("#fuMsg")) $("#fuMsg").onclick = async () => {
+      const after = () => noticeHist(g);
+      if ($("#fuRem")) $("#fuRem").onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "notice"); bt.disabled = false; after(); reminder(g); };
+      if ($("#fuMsg")) $("#fuMsg").onclick = async (ev) => {
+        const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "message"); bt.disabled = false; after();
         const t = noticeText(g);
-        try { await navigator.clipboard.writeText(t); toast("Message copied. Paste it to the customer."); }
+        try { await navigator.clipboard.writeText(t); toast(`Message copied (${noticeNo(g)}). Paste it to the customer.`); }
         catch (_) { const m = E.modal("Message", `<textarea class="fu-msg" rows="10" readonly>${esc(t)}</textarea>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); $(".fu-msg", m.el).select(); }
       };
+      // 3.99.687: EMAIL: the mail app opens with the customer's email, the subject and the message filled in
+      if ($("#fuMail")) $("#fuMail").onclick = async (ev) => {
+        const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "email"); bt.disabled = false; after();
+        const subj = `Payment Notice ${noticeNo(g)} · ${C.company.name}`;
+        location.href = `mailto:${encodeURIComponent(String(c.email).trim())}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(noticeText(g))}`;
+      };
+      after();
     };
     return { html, bind };
   };
-  const noticeNo = (g) => `NTC-${String(g.head.account_no || "").replace(/\W/g, "")}-${isoToday().replace(/-/g, "")}`;
+  // 3.99.687: every notice, copied message and email gets its own NOTICE ref no, kept with who sent it and when (SQL 242);
+  // before database update 242 the ref no is NOTICE-<account no>-<date>
+  const noticeNo = (g) => g.ref || `NOTICE-${String(g.head.account_no || "").replace(/\W/g, "")}-${isoToday().replace(/-/g, "")}`;
+  const noSql242 = (e) => /notice_(issue|find)|schema cache|PGRST20[25]/i.test(e?.message || "");
+  async function issueNotice(g, kind) {
+    const inv = [...g.inv, ...g.notYet].map((r) => ({ id: r.id, invoice_no: r.invoice_no, due_date: r.due_date, balance: num(r.balance), days_late: isOverdue(r) ? daysOver(r) : 0 }));
+    const { data, error } = await Promise.resolve(sb.rpc("notice_issue", { p_customer: g.id, p_kind: kind, p_total: g.total, p_overdue: g.late, p_invoices: inv })).then((r) => r, (e) => ({ error: e }));
+    g.ref = data?.ref_no || null;
+    if (error) toast(noSql242(error) ? "Run the database update 242 to keep a record of each notice." : "The notice was not recorded. Check the connection.", true);
+  }
+  const NOTICE_KIND = { notice: "PAYMENT NOTICE · PRINTED", message: "REMINDER MESSAGE · COPIED", email: "REMINDER · EMAIL" };
+  const atText = (at) => `${mdy(isoDay(new Date(at)))} · ${new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+  // one notice record: the ref no, the type, when, who sent it, the customer, the amounts and the invoices
+  E.noticeRecordHtml = (n) => `<section class="ntc-rec"><div class="ntc-h"><span class="ntc-ic">${ic(n.kind === "email" ? "mail" : n.kind === "message" ? "copy" : "print")}</span><div><small>${esc(NOTICE_KIND[n.kind] || "NOTICE")}</small><b class="mono">${esc(n.ref_no)}</b></div></div>
+    ${E.kvTable([["Date & Time", atText(n.created_at)], ["Sent By", String(n.sent_by_name || "—").toUpperCase()],
+      ["Customer", "", `<a href="#customer/${esc(n.customer_id)}">${esc(String(n.customer_name || "").toUpperCase())}</a>`], ["Account No", n.account_no || ""],
+      ["Total Amount Due", `PHP ${peso(n.total)}`], ["Overdue", `PHP ${peso(n.overdue)}`],
+      ["Invoices", "", (n.invoices || []).map((r) => `<a class="mono" href="#invoice/${esc(r.id)}">${esc(r.invoice_no)}</a> · due ${esc(mdy(r.due_date))}${r.days_late ? ` · ${r.days_late} days late` : ""} · PHP ${peso(r.balance)}`).join("<br>") || "—"]])}</section>`;
+  // the card's last line: the last notice sent (and all of them in a window)
+  async function noticeHist(g) {
+    const el = $("#fuHist"); if (!el) return;
+    const { data, error } = await Promise.resolve(sb.rpc("notice_find", { p_ref: null, p_customer: g.id })).then((r) => r, (e) => ({ error: e }));
+    if (!el.isConnected || error || !data?.length) return;
+    const n = data[0];
+    el.innerHTML = `<span>${ic("clock")} Last sent <b>${esc(atText(n.created_at))}</b> · ${esc(String(n.sent_by_name || "").toUpperCase())}</span><button type="button" class="linkbtn" id="fuAll">History (${data.length})</button>`;
+    el.hidden = false;
+    $("#fuAll").onclick = () => { const m = E.modal("Notices Sent", `<div class="ntc-list">${data.map(E.noticeRecordHtml).join("")}</div>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); };
+  }
   // 3.99.462: the message to send the customer (copied with one tap), the same as the PAYMENT NOTICE paper
   function noticeText(g) {
     if (!g?.head) return "";
@@ -2943,6 +2980,11 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const H = E.hasModule;
     const none = Promise.resolve({ data: [] });
     if (/^EMONQCK?\|/i.test(t) && (await E.openScanned(t)) !== false) { done(); return; }
+    if (/^(NOTICE|NTC)-/i.test(t) && isStaff()) { // 3.99.687: a NOTICE ref no shows when, who and to which customer it was sent (SQL 242)
+      const { data: nt } = await Promise.resolve(sb.rpc("notice_find", { p_ref: t.replace(/^NTC-/i, "NOTICE-"), p_customer: null })).then((r) => r, () => ({ data: null }));
+      if (!here()) return;
+      if (nt?.length) { done(); $("#main").innerHTML = `<div class="find-sum">${ic("search")} ${nt.length} notice${nt.length === 1 ? "" : "s"} found for “${esc(t)}”</div><div class="ntc-list">${nt.map(E.noticeRecordHtml).join("")}</div>`; E.setRecords(`Notices: ${nt.length}`); return; }
+    }
     const trx = (t.replace(/^TRX\s*(ID)?\s*/i, "").match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) || [])[0];
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
     const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a purchase order no opens that order
