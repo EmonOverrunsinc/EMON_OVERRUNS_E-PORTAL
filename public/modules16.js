@@ -33,7 +33,10 @@
     // checked again every 5 minutes while in use (a device removed or blocked meanwhile shows the gate)
     if (S.deviceOk === S.profile.id && Date.now() - (S.deviceAt || 0) < 300000) return true;
     if ($(".dev-ov")) return false;
-    if (checking) return checking;
+    // 3.99.694: a device approved before is checked again IN THE BACKGROUND (the page opens at once; a removed or blocked
+    // device still gets the gate when the answer comes)
+    const before = S.deviceOk === S.profile.id;
+    if (checking) return before || checking;
     checking = (async () => {
       const { data, error } = await sb.rpc("device_check", { p_device: E.deviceId, p_name: deviceName() });
       if (error) {
@@ -47,7 +50,7 @@
       show(data || {});
       return false;
     })().finally(() => { checking = null; });
-    return checking;
+    return before || checking;
   }
   function show(d) {
     clearInterval(poll);

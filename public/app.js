@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.694"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.695"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.694"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.695"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4568,6 +4568,15 @@
     shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
-    requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false)
+    requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
+    // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
+    pushCheck: async () => {
+      const app = appPush(); let st = notifyPerm();
+      if (app && st === "default") st = await askNotify();
+      const tok = app ? !!window.EOAndroid.pushToken() : null;
+      if (st !== "granted") return { ok: false, app, st, tok, why: st === "off" ? "The app has no Firebase setup yet. Close the app fully and open it again." : "Notifications are not allowed for the app. Allow them in the phone's Settings › Apps › EMON OVERRUNS › Notifications." };
+      try { await registerPush(meId()); refreshAlertBars(); return { ok: true, app, st, tok: app ? !!window.EOAndroid.pushToken() : null }; }
+      catch (e) { return { ok: false, app, st, tok, why: String(e?.message || e || "Unknown error") }; }
+    }
   });
 })();
