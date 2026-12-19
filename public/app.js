@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.693"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.694"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.693"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.694"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3606,6 +3606,28 @@
           const height = sheet.width * (pg.matches(".a5l") ? 148 / 210 : landscape ? 210 / 297 : pg.matches(".letter") ? 279.4 / 215.9 : 297 / 210);
           const spare = pg.matches(".bare") ? 0 : PAGE_SPARE; // 3.99.573: the space kept free at the foot
           if ((spare ? pageNeed(pg) : pg.scrollHeight) <= height - spare + 2) break;
+          // 3.99.694: TWO-COLUMN TEXT (the agreements): whole parts go on to the next page until this page fits, so each page
+          // is full (a cut inside the columns left pages half empty, or the head alone on the first page)
+          const cols = pg.querySelector(":scope > .lg-cols");
+          if (cols && cols.children.length > 1) {
+            const fits = () => pageNeed(pg) <= height - spare + 2;
+            const fixed = [...pg.children].filter((el) => getComputedStyle(el).position === "absolute");
+            fixed.forEach((el) => el.remove());
+            const rest = []; for (let n = cols.nextSibling; n; n = n.nextSibling) rest.push(n);
+            rest.forEach((n) => n.remove());
+            const more = cols.cloneNode(false); more.classList.add("lg-next"); // its first part is not the summary
+            while (!fits() && cols.children.length > 1) more.prepend(cols.lastElementChild);
+            if (fits()) {
+              if (!more.children.length) { rest.forEach((n) => pg.appendChild(n)); if (!fits()) rest.forEach((n) => n.remove()); }
+              const next = pg.cloneNode(false);
+              if (more.children.length) next.appendChild(more);
+              rest.filter((n) => !n.parentNode).forEach((n) => next.appendChild(n));
+              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
+              if (next.childNodes.length > fixed.length) { pg.after(next); pg = next; }
+              continue;
+            }
+            [...more.children].forEach((k) => cols.appendChild(k)); rest.forEach((n) => pg.appendChild(n)); fixed.forEach((el) => pg.appendChild(el)); // one part too long: cut as before
+          }
           const css = getComputedStyle(pg);
           const top = sheet.top + parseFloat(css.paddingTop);
           const bottom = sheet.top + height - Math.max(34, parseFloat(css.paddingBottom)) - 20 - spare;
