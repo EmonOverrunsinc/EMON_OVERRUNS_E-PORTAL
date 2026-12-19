@@ -8315,3 +8315,6 @@ html { touch-action: pan-x pan-y; }
 .ntc-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .ntc-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #e8f0fe; color: #1d4fb0; flex: none; }
 .ntc-h small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #7183a6; } .ntc-h b { font-size: 15px; color: #1d4fb0; overflow-wrap: anywhere; }
+/* 3.99.689: Copy Message: the whole message before Confirm */
+.fu-prev { margin: 0; max-height: 52vh; overflow: auto; padding: 12px; background: #f6f8fc; border: 1px solid #e3e9f4; border-radius: 10px; font: 13px/1.5 inherit; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; color: #1d2b4f; }
+.fu-ask { margin: 0 0 8px; }
