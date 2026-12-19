@@ -6121,21 +6121,10 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .sales-entry-form .os-more > div { margin-top: 10px; }
 @media (max-width: 700px) { .sales-entry-form .os-amt { font-size: 22px; } }
 /* 3.99.443: OVERDUE FOLLOW-UP (Invoices › Follow-up) and the Payment Reminder paper */
-.fu-tiles { margin-bottom: 14px; }
-.fu-seg { margin-bottom: 12px; }
-.fu-list { display: grid; gap: 10px; }
-.fu-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) 1fr .6fr 1.2fr auto; grid-template-areas: none; align-items: center; gap: 10px 16px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 12px; }
-.fu-row.fu-warn { border-left-color: #f2b705; } .fu-row.fu-bad { border-left-color: #d23b3b; }
-.fu-row small { display: block; font-size: 11.5px; color: #7183a6; } .fu-row b { color: #1d4fb0; }
-.fu-who a { text-decoration: none; } .fu-amt b { font-size: 16px; }
-.fu-days b { font-size: 18px; } .fu-bad .fu-days b { color: #d23b3b; } .fu-warn .fu-days b { color: #a07a00; }
-.fu-act { display: flex; gap: 6px; justify-content: flex-end; }
-@media (max-width: 760px) { .fu-row { grid-template-columns: 1fr auto; } .fu-last { grid-column: 1 / -1; } .fu-act { grid-column: 1 / -1; justify-content: flex-start; } }
 .page .rem-to { display: grid; gap: 2px; margin: 4mm 0; padding: 3mm 4mm; border: .3mm solid #b9c7e2; border-left: 1.2mm solid #1d4fb0; border-radius: 1.5mm; }
 .page .rem-to small { font-size: 7pt; color: #5b6b8c; letter-spacing: .1em; } .page .rem-to b { font-size: 11pt; color: #1d4fb0; } .page .rem-to span { font-size: 8.5pt; }
 .page .rem-p { font-size: 9.5pt; line-height: 1.55; margin: 2.5mm 0; }
 .page .rem-t { margin: 4mm 0; } .page .rem-t tfoot td { font-weight: 800; border-top: .5mm solid #1d4fb0; }
-#main .fu-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } @media (max-width: 700px) { #main .fu-tiles .tile .v { font-size: 17px; } #main .fu-tiles .tile { padding: 12px; } }
 /* 3.99.444: ROYAL BLUE everywhere (no dark navy); the sticker head has the ID card's royal band with its white waves; the
    ID card line under the header is plain gold (no rainbow); the card text keeps its size on a phone / iPad */
 .eos .eos-head { background: #1d4fb0 url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 15%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23134299%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%231d4fb0%22/%3E%3Cstop offset=%221%22 stop-color=%22%232f6fd6%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22200%22 height=%2215%22 fill=%22url%28%23g%29%22/%3E%3Cg opacity=%22.22%22%3E%3Cpath d=%22M0 3 Q5 1.4 10 3 Q15 4.6 20 3 Q25 1.4 30 3 Q35 4.6 40 3 Q45 1.4 50 3 Q55 4.6 60 3 Q65 1.4 70 3 Q75 4.6 80 3 Q85 1.4 90 3 Q95 4.6 100 3 Q105 1.4 110 3 Q115 4.6 120 3 Q125 1.4 130 3 Q135 4.6 140 3 Q145 1.4 150 3 Q155 4.6 160 3 Q165 1.4 170 3 Q175 4.6 180 3 Q185 1.4 190 3 Q195 4.6 200 3%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3Cpath d=%22M0 6 Q5 4.4 10 6 Q15 7.6 20 6 Q25 4.4 30 6 Q35 7.6 40 6 Q45 4.4 50 6 Q55 7.6 60 6 Q65 4.4 70 6 Q75 7.6 80 6 Q85 4.4 90 6 Q95 7.6 100 6 Q105 4.4 110 6 Q115 7.6 120 6 Q125 4.4 130 6 Q135 7.6 140 6 Q145 4.4 150 6 Q155 7.6 160 6 Q165 4.4 170 6 Q175 7.6 180 6 Q185 4.4 190 6 Q195 7.6 200 6%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3Cpath d=%22M0 9 Q5 7.4 10 9 Q15 10.6 20 9 Q25 7.4 30 9 Q35 10.6 40 9 Q45 7.4 50 9 Q55 10.6 60 9 Q65 7.4 70 9 Q75 10.6 80 9 Q85 7.4 90 9 Q95 10.6 100 9 Q105 7.4 110 9 Q115 10.6 120 9 Q125 7.4 130 9 Q135 10.6 140 9 Q145 7.4 150 9 Q155 10.6 160 9 Q165 7.4 170 9 Q175 10.6 180 9 Q185 7.4 190 9 Q195 10.6 200 9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3Cpath d=%22M0 12 Q5 10.4 10 12 Q15 13.6 20 12 Q25 10.4 30 12 Q35 13.6 40 12 Q45 10.4 50 12 Q55 13.6 60 12 Q65 10.4 70 12 Q75 13.6 80 12 Q85 10.4 90 12 Q95 13.6 100 12 Q105 10.4 110 12 Q115 13.6 120 12 Q125 10.4 130 12 Q135 13.6 140 12 Q145 10.4 150 12 Q155 13.6 160 12 Q165 10.4 170 12 Q175 13.6 180 12 Q185 10.4 190 12 Q195 13.6 200 12%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat !important; }
@@ -6214,24 +6203,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .rem-sign .rem-line { width: 100%; border-top: .3mm solid #1d4fb0; }
 .page .rem-sign small { font-size: 7.5pt; letter-spacing: .1em; color: #1d4fb0; font-weight: 700; }
 .eo-stamp.st-boss { --ink: #e30404 !important; } .eo-stamp.st-boss b { font-weight: 900; }
-/* 3.99.454: OVERDUE FOLLOW-UP: a compact, clean card on iPad and phone (name + amount on top; days late, last payment and
-   the buttons in one tidy line under it) */
-@media (max-width: 900px) {
-  .fu-list { gap: 8px; }
-  .fu-row { grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "who amt" "meta act"; gap: 8px 12px; padding: 12px 14px; }
-  .fu-row .fu-who { grid-area: who; } .fu-row .fu-amt { grid-area: amt; text-align: right; }
-  .fu-row .fu-meta { grid-area: meta; display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; min-width: 0; }
-  .fu-row .fu-days { display: inline-flex; align-items: baseline; gap: 4px; align-self: center; }
-  .fu-row .fu-days small { display: inline; }
-  .fu-row .fu-last { display: flex; align-items: baseline; gap: 5px; align-self: center; min-width: 0; }
-  .fu-row .fu-last small { display: inline; white-space: nowrap; } .fu-row .fu-last b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fu-row .fu-days b { font-size: 16px; } .fu-row .fu-amt b { font-size: 16px; }
-  .fu-row .fu-act { grid-area: act; grid-column: auto !important; justify-content: flex-end !important; }
-  .fu-row .fu-act .btn { min-height: 36px; padding: 0 12px; }
-}
-@media (max-width: 520px) { .fu-row { grid-template-areas: "who amt" "meta meta" "act act"; } .fu-row .fu-act { justify-content: flex-start !important; } }
-.fu-meta { display: contents; } /* desktop: days and last payment stay in their own columns */
-@media (max-width: 900px) { .fu-row .fu-meta { display: flex; } }
 /* 3.99.455: the reminder: the total due in red; the issuer's signature over the stamp */
 .page .rem-p .rem-amt { color: #e30404; }
 .page .rem-sign .rem-st { position: relative; }
@@ -6261,7 +6232,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .rem-sign .rem-sig { position: static !important; transform: none !important; height: 12mm; max-width: 50mm; object-fit: contain; margin-bottom: -2mm; }
 .page .rem-sign .rem-st { min-height: 0 !important; }
 .fu-msg { width: 100%; font: 14px/1.5 inherit; }
-.fu-invs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; } .fu-invs a { font-size: 12px; font-weight: 700; color: #1d4fb0; text-decoration: underline; }
 /* 3.99.464: the unpaid voucher's InstaPay QR, small beside the voucher QR */
 .cvr-main:has(.cvr-pay) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .cvr-pay img { image-rendering: auto; }
@@ -8322,12 +8292,17 @@ html { touch-action: pan-x pan-y; }
 .os-dr-row.main { padding: 10px 0; } .os-dr-row.main span { font-weight: 700; color: #1d2b4a; } .os-dr-row.main b { font-size: 20px; color: #1d4fb0; }
 .os-dr-row.main { border-bottom: 0; padding-bottom: 2px; } .os-dr-row.main b.neg { color: #c41e3a; }
 
-/* 3.99.681: follow-up card on a phone: the buttons use the full width (no squeezed buttons), a long name breaks, the
-   invoice numbers stay in their column, and the overdue / not yet due split under the total */
-@media (max-width: 520px) {
-  .fu-row .fu-act { grid-column: 1 / -1 !important; flex-wrap: wrap; }
-  .fu-row .fu-act .btn { white-space: nowrap; flex: 0 0 auto; }
-  .fu-row .fu-who { min-width: 0; } .fu-row .fu-who b { overflow-wrap: anywhere; }
-  .fu-row .fu-amt { min-width: 0; max-width: 62vw; }
-}
-.fu-row .fu-split { font-size: 11px; color: #7183a6; }
+/* 3.99.682: PAYMENT FOLLOW-UP card on the customer's page, under Balance Due: days late, total due now, last payment and
+   the Call / Copy Message / Notice buttons */
+.fu-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin: 10px 0 12px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 12px; }
+.fu-card.fu-soon { border-left-color: #1d4fb0; } .fu-card.fu-warn { border-left-color: #f2b705; } .fu-card.fu-bad { border-left-color: #d23b3b; }
+.fu-cinfo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px; min-width: 0; }
+.fu-card small { display: block; font-size: 11.5px; color: #7183a6; } .fu-card b { color: #1d4fb0; }
+.fu-card .fu-days { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
+.fu-card .fu-days b { font-size: 22px; line-height: 1.1; } .fu-card .fu-days b svg { width: 22px; height: 22px; }
+.fu-card.fu-bad .fu-days b { color: #d23b3b; } .fu-card.fu-warn .fu-days b { color: #a07a00; } .fu-card.fu-ok .fu-days b { color: #1e8e4e; }
+.fu-card .fu-csum { flex: 1 1 170px; min-width: 0; } .fu-card .fu-csum b { font-size: 17px; } .fu-card .fu-split { font-size: 11px; }
+.fu-card .fu-last b { font-size: 13px; }
+.fu-card .fu-act { display: flex; flex-wrap: wrap; gap: 6px; }
+.fu-card .fu-act .btn { white-space: nowrap; min-height: 36px; }
+@media (max-width: 520px) { .fu-card { padding: 12px; } .fu-cinfo { gap: 8px 16px; } .fu-card .fu-act { width: 100%; } .fu-card .fu-act .btn { flex: 1 1 auto; justify-content: center; } }
