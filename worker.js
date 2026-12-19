@@ -68,7 +68,12 @@ async function ownProject() {
 async function push(request) {
   if (Number(request.headers.get("content-length") || 0) > 65536) return json({ error: "too big" }, 413);
   let body; try { const raw = await request.text(); if (raw.length > 65536) return json({ error: "too big" }, 413); body = JSON.parse(raw); } catch (_) { return json({ error: "bad body" }, 400); }
-  if (body && body.fcm) { const own = await ownProject(); if (own && String(body.fcm.sa && body.fcm.sa.project_id || "") !== own) delete body.fcm; }
+  let why = body && body.fcm ? "app:asked" : "app:none-from-db";
+  if (body && body.fcm) {
+    const own = await ownProject(), f = body.fcm, sa = f.sa || {};
+    why = `app:asked tokens=${Array.isArray(f.tokens) ? f.tokens.length : "x"} key=${sa.private_key ? 1 : 0} mail=${sa.client_email ? 1 : 0} same=${own === String(sa.project_id || "") ? 1 : own ? 0 : "?"}`;
+    if (own && String(sa.project_id || "") !== own) delete body.fcm;
+  }
   const jwk = body && body.jwk, list = jwk && Array.isArray(body.endpoints) ? body.endpoints.slice(0, 20) : [];
   if ((!jwk || !jwk.d || !jwk.x || !jwk.y || !list.length) && !(body && body.fcm)) return json({ error: "nothing to send" }, 400);
   const out = [];
@@ -82,7 +87,7 @@ async function push(request) {
   }
   out.push(...await sendFcm(body.fcm));
   // 3.99.692: a short log line for checking alerts (only the result codes, no addresses or keys)
-  console.log("push", JSON.stringify(out.map((o) => (o.fcm ? "app:" : "web:") + o.status)));
+  console.log("push", why, JSON.stringify(out.map((o) => (o.fcm ? "app:" : "web:") + o.status)));
   return json({ sent: out });
 }
 
