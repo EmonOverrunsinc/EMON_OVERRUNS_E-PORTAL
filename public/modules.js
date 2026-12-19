@@ -3320,10 +3320,50 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="window bk-win"><div class="wtitle">Data Backup</div><div class="wbody">
         <p class="muted" style="margin-top:0">All records · one Excel file</p>
         <button type="button" class="btn primary" id="bkGo">${ic("download")} Download Backup (Excel)</button><div id="bkMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>
+      <div class="window"><div class="wtitle">Phone Alerts · Android App</div><div class="wbody">
+        <p class="muted" style="margin-top:0" id="faState" role="status">Checking…</p>
+        <div class="fields wide"><label for="faApp">1 · App file (google-services.json)</label><input type="file" id="faApp"></div>
+        <div class="fields wide"><label for="faKey">2 · Firebase key (service account .json)</label><input type="file" id="faKey"></div>
+        <small>Firebase › Project settings. The key stays in the database only.</small></div></div>
       <div class="window"><div class="wtitle">Clean Unused Files</div><div class="wbody">
         <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
         <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
+    // 3.99.680: PHONE ALERTS of the Android app: the Director picks the two Firebase files here (SQL 241); nothing to paste
+    const faShow = async () => {
+      const el = $("#faState"); if (!el) return;
+      const { data, error } = await sb.rpc("fcm_status");
+      if (error) { el.textContent = "Run SQL 241 first (Copy page)."; return; }
+      const d = data || {};
+      el.innerHTML = `App file: <b>${d.app ? esc(d.app) + " ✓" : "not added"}</b> · Key: <b>${d.key ? esc(d.key) + " ✓" : "not added"}</b> · Phones connected: <b>${Number(d.devices) || 0}</b>`
+        + (d.app && d.key ? "<br>Phone alerts are on. Each user opens the app and taps Enable alerts once." : "");
+    };
+    const faRead = (input) => new Promise((ok, bad) => { const f = input.files?.[0]; if (!f) return ok(null);
+      if (f.size > 100000) return bad(new Error("This file is too big for a Firebase file."));
+      f.text().then((t) => { try { ok(JSON.parse(t)); } catch (_) { bad(new Error("This file is not a .json file.")); } }, bad); });
+    const faSave = (input, make) => async () => {
+      try {
+        const j = await faRead(input); if (!j) return;
+        const args = make(j);
+        const { error } = await sb.rpc("fcm_setup", args);
+        if (error) throw error;
+        toast("Saved. Phone alerts are being set up.");
+      } catch (e) { toast(e.message || "Could not save the file.", true); }
+      input.value = ""; faShow();
+    };
+    if ($("#faApp")) {
+      $("#faApp").onchange = faSave($("#faApp"), (j) => {
+        const c = (j.client || []).find((x) => x?.client_info?.android_client_info?.package_name === "com.emonoverruns.eportal") || (j.client || [])[0];
+        const app = { apiKey: c?.api_key?.[0]?.current_key, appId: c?.client_info?.mobilesdk_app_id, projectId: j.project_info?.project_id, senderId: j.project_info?.project_number };
+        if (!app.apiKey || !app.appId || !app.projectId || !app.senderId) throw new Error("This is not the google-services.json file. In Firebase › Project settings, download google-services.json.");
+        return { p_app: app, p_key: null };
+      });
+      $("#faKey").onchange = faSave($("#faKey"), (j) => {
+        if (j.type !== "service_account" || !j.private_key) throw new Error("This is not the Firebase key. In Firebase › Project settings › Service accounts, press Generate new private key.");
+        return { p_app: null, p_key: j };
+      });
+      faShow();
+    }
     // 3.99.578: ONE PASSWORD (no PIN): the login password opens Settings, so Change Password is here too
     $("#vpChange").onclick = () => E.changePassword();
     // 3.99.488: the replaced signatures and photos no record uses (SQL 202): listed, then deleted after the Director confirms
