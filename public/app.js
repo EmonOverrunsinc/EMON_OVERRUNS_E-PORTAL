@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.692"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.693"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.692"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.693"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1061,6 +1061,7 @@
     const c = String(err?.code || err?.error_code || ""), m = String(err?.message || err || "");
     if (/passkey_disabled/.test(c + m)) return "Passkeys are not turned on yet. EMON HASAN turns them on in Supabase: Authentication › Passkeys.";
     if (/NotAllowed|abort|cancel|timed out/i.test(c + m + (err?.name || ""))) return "";
+    if (!window.EOAndroid && /webauthn_verification_failed/.test(c + m)) return "This device's passkey is old and no longer works. Sign in with your password: the portal then asks you to save a new passkey.";
     if (/credential_not_found/.test(c + m)) return "This passkey is not saved for any account. Sign in with your password, then save a new passkey.";
     if (/credential_exists/.test(c + m)) return "This device already has a passkey for your account.";
     if (/email_not_confirmed/.test(c + m)) return "Your email is not confirmed yet.";
@@ -1093,6 +1094,8 @@
       clearTimeout(timer);
       const { data, error } = res || {};
       if (!error && data?.session) { pkMem.set("eoPasskey", "1"); toast("Signed in with your passkey. Welcome!"); return true; }
+      // 3.99.693: a passkey the server no longer accepts: after the password sign-in, offer to save a new one at once
+      if (/webauthn_verification_failed|credential_not_found/.test(String(error?.code || error?.error_code || error?.message || ""))) { pkMem.set("eoPasskey", "0"); pkMem.set("eoPasskeyNo", "0"); }
       if (run.quiet) return false;
       // 3.99.81: a pressed button always says why it did not sign in
       const w = error ? pkWhy(error) : "";
