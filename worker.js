@@ -69,10 +69,22 @@ async function push(request) {
   return json({ sent: out });
 }
 
+// 3.99.680: the public Firebase details of the Android app (saved by the Director in Settings › Phone Alerts)
+const SB = "https://cvmqjerbbejvmzypbawi.supabase.co", SB_KEY = "sb_publishable_z7RMQOs1KiLuiAfOJvqFxA_k793EDQO"; // public (as public/config.js)
+async function appPush() {
+  try {
+    const r = await fetch(`${SB}/rest/v1/rpc/app_push_config`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: "{}" });
+    const j = r.ok ? await r.json() : null;
+    if (!j || !j.appId) return json({ error: "not set up" }, 404);
+    return new Response(JSON.stringify({ apiKey: j.apiKey, appId: j.appId, projectId: j.projectId, senderId: j.senderId }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  } catch (e) { return json({ error: "not available" }, 503); }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/push") return request.method === "POST" ? push(request) : json({ ok: true });
+    if (url.pathname === "/app-push.json") return appPush(); // 3.99.680: the Android app's Firebase details
     return env.ASSETS.fetch(request);
   }
 };
