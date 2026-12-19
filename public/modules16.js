@@ -97,7 +97,8 @@
     $$("#dvF [data-f]").forEach((b) => (b.onclick = () => V.devices(b.dataset.f)));
     if (error) { $("#dvRes").innerHTML = `<div class="empty">Run the database update <b>085_devices.sql</b> first.</div>`; return; }
     const st = set.data || {}, on = st.device_approval !== false, grace = st.device_grace_until && new Date(st.device_grace_until) > new Date() ? st.device_grace_until : null;
-    $("#dvSet").innerHTML = `<div class="dev-set ${on ? "on" : "off"}">${ic(on ? "shield" : "x")}<div><b>NEW DEVICE APPROVAL: ${on ? "ON" : "OFF"}</b>
+    // 3.99.685: while the approval is ON the box is not shown (no Turn Off); it shows only when it is OFF or in the auto period
+    $("#dvSet").innerHTML = on && !grace ? "" : `<div class="dev-set ${on ? "on" : "off"}">${ic(on ? "shield" : "x")}<div><b>NEW DEVICE APPROVAL: ${on ? "ON" : "OFF"}</b>
         <small>${on ? (grace ? `Auto until ${esc(fmt(grace))}` : "New device · needs approval") : "Auto (no approval)"}</small></div>
       <span class="grow"></span>${on && grace ? `<button type="button" class="btn" id="dvEnd">${ic("clock")} Start Approval Now</button>` : ""}
       <button type="button" class="btn ${on ? "danger" : "ok"}" id="dvTog">${on ? "Turn Off" : `${ic("check")} Turn On`}</button></div>`;
@@ -107,7 +108,7 @@
       toast("Saved successfully."); V.devices(filter);
     };
     if ($("#dvEnd")) $("#dvEnd").onclick = async () => { if (await E.confirmBox("Start the approval now? From now on, every <b>new device</b> waits for your approval.", { ok: "Start Now" })) setIt({ p_on: null, p_end_grace: true }); };
-    $("#dvTog").onclick = async () => {
+    if ($("#dvTog")) $("#dvTog").onclick = async () => {
       if (on && !(await E.confirmBox("<b>Turn off the new device approval?</b><br><br>Any device can then sign in with the password only.", { ok: "Turn Off", danger: true }))) return;
       setIt({ p_on: !on, p_end_grace: false });
     };
