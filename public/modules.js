@@ -1850,10 +1850,13 @@
     const g = fuGroup(c, invs, pays);
     if (!g.head) return { html: "", bind: () => {} };
     const band = g.days > 60 ? "bad" : g.days > 30 ? "warn" : g.days ? "ok" : "soon";
-    const html = `<section class="fu-card fu-${band}" aria-label="Payment follow-up"><div class="fu-cinfo">
-        <div class="fu-days">${g.days ? `<b>${g.days}</b><small>days late</small>` : `<b>${ic("check")}</b><small>Not late yet</small>`}</div>
-        <div class="fu-csum"><small>Total due now</small><b>PHP ${peso(g.total)}</b>${g.late > 0.004 && g.soon > 0.004 ? `<small class="fu-split">Overdue PHP ${peso(g.late)} · not yet due PHP ${peso(g.soon)}</small>` : g.late > 0.004 ? `<small class="fu-split">All overdue</small>` : `<small class="fu-split">Next due ${esc(mdy(g.head.due_date))}</small>`}</div>
-        <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div></div>
+    // 3.99.686: clean card: the total due, the overdue split and the last payment (the days late and the invoices are in
+    // the message and the notice)
+    const html = `<section class="fu-card fu-${band}" aria-label="Payment follow-up">
+      <div class="fu-top"><div class="fu-csum"><small>TOTAL DUE</small><b>PHP ${peso(g.total)}</b></div>
+        ${g.late > 0.004 ? `<span class="fu-tag">${g.soon > 0.004 ? "Partly overdue" : "Overdue"}</span>` : `<span class="fu-tag soon">Not yet due</span>`}</div>
+      ${g.late > 0.004 && g.soon > 0.004 ? `<div class="fu-split"><span>Overdue <b>PHP ${peso(g.late)}</b></span><span>Not yet due <b>PHP ${peso(g.soon)}</b></span></div>` : ""}
+      <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div>
       <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div></section>`;
     const bind = () => {
       if ($("#fuRem")) $("#fuRem").onclick = () => reminder(g);
@@ -1870,7 +1873,7 @@
   function noticeText(g) {
     if (!g?.head) return "";
     const r0 = g.head, nm = fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase();
-    const line = (r) => `• ${r.invoice_no} · due ${mdy(r.due_date)} · PHP ${peso(r.balance)}`;
+    const line = (r) => `• ${r.invoice_no} · due ${mdy(r.due_date)}${isOverdue(r) ? ` · ${daysOver(r)} day${daysOver(r) === 1 ? "" : "s"} late` : ""} · PHP ${peso(r.balance)}`;
     return [`Good day ${nm},`, "",
       ...(g.inv.length ? [`This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "", ...g.inv.map(line), ""] : [`This is ${C.company.name}. A friendly reminder of the open invoice${g.notYet.length === 1 ? "" : "s"} on your account:`, "", ...g.notYet.map(line), ""]),
       ...(g.inv.length && g.soon > 0.004 ? [`OVERDUE: PHP ${peso(g.late)}`, "", "Not yet due:", ...g.notYet.map(line), ""] : []),

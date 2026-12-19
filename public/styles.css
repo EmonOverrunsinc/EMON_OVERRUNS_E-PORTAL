@@ -8292,17 +8292,17 @@ html { touch-action: pan-x pan-y; }
 .os-dr-row.main { padding: 10px 0; } .os-dr-row.main span { font-weight: 700; color: #1d2b4a; } .os-dr-row.main b { font-size: 20px; color: #1d4fb0; }
 .os-dr-row.main { border-bottom: 0; padding-bottom: 2px; } .os-dr-row.main b.neg { color: #c41e3a; }
 
-/* 3.99.682: PAYMENT FOLLOW-UP card on the customer's page, under Balance Due: days late, total due now, last payment and
-   the Call / Copy Message / Notice buttons */
-.fu-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin: 10px 0 12px; padding: 12px 14px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 12px; }
+/* 3.99.682/686: PAYMENT FOLLOW-UP card on the customer's page: the total due, the overdue split, the last payment and the
+   Call / Copy Message / Notice buttons (clean, no days count) */
+.fu-card { display: grid; gap: 10px; margin: 10px 0 12px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f4; border-left: 5px solid #1e8e4e; border-radius: 14px; }
 .fu-card.fu-soon { border-left-color: #1d4fb0; } .fu-card.fu-warn { border-left-color: #f2b705; } .fu-card.fu-bad { border-left-color: #d23b3b; }
-.fu-cinfo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px; min-width: 0; }
-.fu-card small { display: block; font-size: 11.5px; color: #7183a6; } .fu-card b { color: #1d4fb0; }
-.fu-card .fu-days { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
-.fu-card .fu-days b { font-size: 22px; line-height: 1.1; } .fu-card .fu-days b svg { width: 22px; height: 22px; }
-.fu-card.fu-bad .fu-days b { color: #d23b3b; } .fu-card.fu-warn .fu-days b { color: #a07a00; } .fu-card.fu-ok .fu-days b { color: #1e8e4e; }
-.fu-card .fu-csum { flex: 1 1 170px; min-width: 0; } .fu-card .fu-csum b { font-size: 17px; } .fu-card .fu-split { font-size: 11px; }
-.fu-card .fu-last b { font-size: 13px; }
-.fu-card .fu-act { display: flex; flex-wrap: wrap; gap: 6px; }
-.fu-card .fu-act .btn { white-space: nowrap; min-height: 36px; }
-@media (max-width: 520px) { .fu-card { padding: 12px; } .fu-cinfo { gap: 8px 16px; } .fu-card .fu-act { width: 100%; } .fu-card .fu-act .btn { flex: 1 1 auto; justify-content: center; } }
+.fu-card small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #7183a6; }
+.fu-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.fu-csum { min-width: 0; } .fu-csum b { display: block; font-size: 24px; line-height: 1.2; color: #1d4fb0; overflow-wrap: anywhere; }
+.fu-tag { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #fdecec; color: #c41e3a; }
+.fu-tag.soon { background: #e8f0fe; color: #1d4fb0; }
+.fu-split { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: #5b6b8c; } .fu-split b { color: #1d2b4f; font-weight: 700; }
+.fu-last { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding-top: 10px; border-top: 1px solid #eef2f8; }
+.fu-last small { display: inline; } .fu-last b { font-size: 13.5px; color: #1d2b4f; }
+.fu-card .fu-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.fu-card .fu-act .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; min-height: 40px; }
