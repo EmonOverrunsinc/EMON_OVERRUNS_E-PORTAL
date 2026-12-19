@@ -8298,7 +8298,7 @@ html { touch-action: pan-x pan-y; }
 .fu-card.fu-soon { border-left-color: #1d4fb0; } .fu-card.fu-warn { border-left-color: #f2b705; } .fu-card.fu-bad { border-left-color: #d23b3b; }
 .fu-card small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #7183a6; }
 .fu-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.fu-csum { min-width: 0; } .fu-csum b { display: block; font-size: 24px; line-height: 1.2; color: #1d4fb0; overflow-wrap: anywhere; }
+.fu-csum { min-width: 0; } .fu-csum b { display: block; font-size: clamp(18px, 5.6vw, 24px); line-height: 1.2; color: #1d4fb0; white-space: nowrap; }
 .fu-tag { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #fdecec; color: #c41e3a; }
 .fu-tag.soon { background: #e8f0fe; color: #1d4fb0; }
 .fu-split { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: #5b6b8c; } .fu-split b { color: #1d2b4f; font-weight: 700; }
@@ -8307,8 +8307,9 @@ html { touch-action: pan-x pan-y; }
 .fu-card .fu-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .fu-card .fu-act .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; min-height: 40px; }
 /* 3.99.687: the last notice sent (follow-up card) and the NOTICE records (search, History) */
-.fu-hist { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: #5b6b8c; }
-.fu-hist .ic { width: 14px; height: 14px; vertical-align: -2px; } .fu-hist b { color: #1d2b4f; }
+.fu-hrow { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 0 2px; background: none; border: 0; font: inherit; font-size: clamp(9.5px, 2.85vw, 12px); color: #5b6b8c; text-align: left; cursor: pointer; }
+.fu-hrow span { flex: 1; min-width: 0; white-space: nowrap; letter-spacing: -.01em; } .fu-hrow b { color: #1d2b4f; }
+.fu-hrow .ic { width: 14px; height: 14px; flex: none; } .fu-hrow em { flex: none; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #e8f0fe; color: #1d4fb0; font-style: normal; font-weight: 700; text-align: center; }
 .ntc-list { display: grid; gap: 12px; }
 .ntc-rec { background: #fff; border: 1px solid #e3e9f4; border-radius: 14px; padding: 12px; }
 .ntc-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
