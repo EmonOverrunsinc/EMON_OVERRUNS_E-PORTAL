@@ -1862,11 +1862,18 @@
     const bind = () => {
       const after = () => noticeHist(g);
       if ($("#fuRem")) $("#fuRem").onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "notice"); bt.disabled = false; after(); reminder(g); };
-      if ($("#fuMsg")) $("#fuMsg").onclick = async (ev) => {
-        const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "message"); bt.disabled = false; after();
-        const t = noticeText(g);
-        try { await navigator.clipboard.writeText(t); toast(`Message copied (${noticeNo(g)}). Paste it to the customer.`); }
-        catch (_) { const m = E.modal("Message", `<textarea class="fu-msg" rows="10" readonly>${esc(t)}</textarea>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); $(".fu-msg", m.el).select(); }
+      // 3.99.689: COPY MESSAGE: the whole message is shown first; Confirm gives the NOTICE ref no, keeps the record (who,
+      // when) and copies the message
+      if ($("#fuMsg")) $("#fuMsg").onclick = () => {
+        const m = E.modal("Copy Message", `<p class="muted fu-ask">Copy this message to send to the customer?</p><pre class="fu-prev">${esc(noticeText(g, true))}</pre>`,
+          `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Confirm</button>`);
+        $("[data-x]", m.el).onclick = () => m.close();
+        $("[data-ok]", m.el).onclick = async (ev) => {
+          const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "message"); after();
+          const t = noticeText(g);
+          try { await navigator.clipboard.writeText(t); m.close(); toast(`Message copied · ${noticeNo(g)}. Paste it to the customer.`); }
+          catch (_) { $(".fu-prev", m.el).outerHTML = `<textarea class="fu-msg" rows="12" readonly>${esc(t)}</textarea>`; $(".fu-ask", m.el).textContent = `Saved · ${noticeNo(g)}. Select the message and copy it.`; bt.remove(); $("[data-x]", m.el).textContent = "Close"; $(".fu-msg", m.el).select(); }
+        };
       };
       // 3.99.687: EMAIL: the mail app opens with the customer's email, the subject and the message filled in
       if ($("#fuMail")) $("#fuMail").onclick = async (ev) => {
@@ -1909,14 +1916,14 @@
     $("#fuAll").onclick = () => { const m = E.modal("Notices Sent", `<div class="ntc-list">${data.map(E.noticeRecordHtml).join("")}</div>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); };
   }
   // 3.99.462: the message to send the customer (copied with one tap), the same as the PAYMENT NOTICE paper
-  function noticeText(g) {
+  function noticeText(g, preview = false) {
     if (!g?.head) return "";
     const r0 = g.head, nm = fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase();
     const line = (r) => `• ${r.invoice_no} · due ${mdy(r.due_date)}${isOverdue(r) ? ` · ${daysOver(r)} day${daysOver(r) === 1 ? "" : "s"} late` : ""} · PHP ${peso(r.balance)}`;
     return [`Good day ${nm},`, "",
       ...(g.inv.length ? [`This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "", ...g.inv.map(line), ""] : [`This is ${C.company.name}. A friendly reminder of the open invoice${g.notYet.length === 1 ? "" : "s"} on your account:`, "", ...g.notYet.map(line), ""]),
       ...(g.inv.length && g.soon > 0.004 ? [`OVERDUE: PHP ${peso(g.late)}`, "", "Not yet due:", ...g.notYet.map(line), ""] : []),
-      `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${noticeNo(g)}`, "",
+      `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${preview ? "(given when you confirm)" : noticeNo(g)}`, "",
       "Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.", "",
       "Thank you.", C.company.name].join("\n");
   }
