@@ -1864,7 +1864,11 @@
       if ($("#fuRem")) $("#fuRem").onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "notice"); bt.disabled = false; after(); reminder(g); };
       // 3.99.689: COPY MESSAGE: the whole message is shown first; Confirm gives the NOTICE ref no, keeps the record (who,
       // when) and copies the message
-      if ($("#fuMsg")) $("#fuMsg").onclick = () => {
+      if ($("#fuMsg")) $("#fuMsg").onclick = async (ev) => {
+        // 3.99.694: the preview shows the ref no the system gives (EO20261220001, SQL 247)
+        const mb = ev.currentTarget; if (mb.disabled) return; mb.disabled = true;
+        g.next = await Promise.resolve(sb.rpc("notice_next")).then(({ data }) => (typeof data === "string" ? data : ""), () => "");
+        mb.disabled = false;
         const m = E.modal("Copy Message", `<p class="muted fu-ask">Copy this message to send to the customer?</p><pre class="fu-prev">${esc(noticeText(g, true))}</pre>`,
           `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Confirm</button>`);
         $("[data-x]", m.el).onclick = () => m.close();
@@ -1923,7 +1927,7 @@
     return [`Good day ${nm},`, "",
       ...(g.inv.length ? [`This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "", ...g.inv.map(line), ""] : [`This is ${C.company.name}. A friendly reminder of the open invoice${g.notYet.length === 1 ? "" : "s"} on your account:`, "", ...g.notYet.map(line), ""]),
       ...(g.inv.length && g.soon > 0.004 ? [`OVERDUE: PHP ${peso(g.late)}`, "", "Not yet due:", ...g.notYet.map(line), ""] : []),
-      `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${preview ? "(given when you confirm)" : noticeNo(g)}`, "",
+      `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${preview ? g.next || "(given when you confirm)" : noticeNo(g)}`, "",
       "Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.", "",
       "Thank you.", C.company.name].join("\n");
   }
@@ -2989,7 +2993,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const H = E.hasModule;
     const none = Promise.resolve({ data: [] });
     if (/^EMONQCK?\|/i.test(t) && (await E.openScanned(t)) !== false) { done(); return; }
-    if (/^(NOTICE|NTC)-/i.test(t) && isStaff()) { // 3.99.687: a NOTICE ref no shows when, who and to which customer it was sent (SQL 242)
+    if ((/^(NOTICE|NTC)-/i.test(t) || /^EO\d{11,}$/i.test(t)) && isStaff()) { // 3.99.687: a NOTICE ref no shows when, who and to which customer it was sent (SQL 242)
       const { data: nt } = await Promise.resolve(sb.rpc("notice_find", { p_ref: t.replace(/^NTC-/i, "NOTICE-"), p_customer: null })).then((r) => r, () => ({ data: null }));
       if (!here()) return;
       if (nt?.length) { done(); $("#main").innerHTML = `<div class="find-sum">${ic("search")} ${nt.length} notice${nt.length === 1 ? "" : "s"} found for “${esc(t)}”</div><div class="ntc-list">${nt.map(E.noticeRecordHtml).join("")}</div>`; E.setRecords(`Notices: ${nt.length}`); return; }
