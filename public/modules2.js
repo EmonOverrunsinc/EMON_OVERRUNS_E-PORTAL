@@ -1064,7 +1064,8 @@
     const chips = [chip("EOID No", card?.card_no), chip("Date Hired", mdy(em.date_hired)), chip("Status", up(em.status))].join("");
     const idDoc = [em.id_type, em.id_number].filter(has).join(" · ");
     const head = E.printHead("EOID APPLICATION FORM", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
-    const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature / Date`, sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign, sig ? { esig: sig } : null).replace('class="psig"', 'class="psig eoa-sigs"');
+    // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
+    const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign, sig ? { esig: sig } : null).replace('class="psig"', 'class="psig eoa-sigs"');
     return `<div class="eoa">${head}
       <div class="eoa-top"><div class="eoa-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
         <div class="eoa-id"><h2>${esc(nm)}</h2><div class="eoa-pos">${esc([up(em.position), up(E.officeText(em.work_location))].filter(Boolean).join(" · "))}</div>
