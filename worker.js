@@ -52,8 +52,23 @@ async function sendFcm(fcm) {
   return out;
 }
 
+// 3.99.691: only the portal's own Firebase project can be used here (an outsider cannot send alerts through this
+// address with another project), and a call is at most 64 KB
+let appCfg = { at: 0, project: "" };
+async function ownProject() {
+  if (Date.now() - appCfg.at < 10 * 60 * 1000) return appCfg.project;
+  try {
+    const r = await fetch(`${SB}/rest/v1/rpc/app_push_config`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: "{}" });
+    const j = r.ok ? await r.json() : null;
+    appCfg = { at: Date.now(), project: String((j && j.projectId) || "") };
+  } catch (_) { appCfg = { at: Date.now() - 9 * 60 * 1000, project: "" }; } // try again in a minute
+  return appCfg.project;
+}
+
 async function push(request) {
-  let body; try { body = await request.json(); } catch (_) { return json({ error: "bad body" }, 400); }
+  if (Number(request.headers.get("content-length") || 0) > 65536) return json({ error: "too big" }, 413);
+  let body; try { const raw = await request.text(); if (raw.length > 65536) return json({ error: "too big" }, 413); body = JSON.parse(raw); } catch (_) { return json({ error: "bad body" }, 400); }
+  if (body && body.fcm) { const own = await ownProject(); if (own && String(body.fcm.sa && body.fcm.sa.project_id || "") !== own) delete body.fcm; }
   const jwk = body && body.jwk, list = jwk && Array.isArray(body.endpoints) ? body.endpoints.slice(0, 20) : [];
   if ((!jwk || !jwk.d || !jwk.x || !jwk.y || !list.length) && !(body && body.fcm)) return json({ error: "nothing to send" }, 400);
   const out = [];
