@@ -36,6 +36,11 @@ final class Push {
 
     static boolean ready(Context c) { return !FirebaseApp.getApps(c).isEmpty(); }
 
+    /** 3.2: why this phone has no alert address yet (empty when it has one): shown in the E-Portal */
+    static String error(Context c) { return prefs(c).getString("err", ""); }
+
+    private static void fail(Context c, String why) { prefs(c).edit().putString("err", why == null ? "unknown error" : why).apply(); }
+
     /** At every start (also when an alert wakes the app): Firebase from the saved details, and the alert channel. */
     static void init(Context c) {
         if (Build.VERSION.SDK_INT >= 26) {
@@ -62,6 +67,7 @@ final class Push {
             FirebaseApp.initializeApp(c.getApplicationContext(), opt);
             return true;
         } catch (Exception e) {
+            fail(c, "Firebase did not start: " + e.getMessage());
             return false;
         }
     }
@@ -75,13 +81,14 @@ final class Push {
                 prefs(app).edit().putString("config", json).apply();
                 start(app, json);
             }
-            if (!ready(app)) return;
+            if (!ready(app)) { if (error(app).isEmpty()) fail(app, json == null ? "the Firebase details could not be read from the portal" : "Firebase did not start"); return; }
             try {
                 FirebaseMessaging.getInstance().getToken().addOnSuccessListener((t) -> {
                     if (t != null && !t.equals(token(app))) saveToken(app, t);
+                    if (t != null) prefs(app).edit().remove("err").apply();
                     if (t != null && onToken != null) onToken.run();
-                });
-            } catch (Exception ignored) {}
+                }).addOnFailureListener((e) -> fail(app, "Firebase: " + e.getMessage())); // 3.2: the reason is kept
+            } catch (Exception e) { fail(app, "Firebase: " + e.getMessage()); }
         }).start();
     }
 
