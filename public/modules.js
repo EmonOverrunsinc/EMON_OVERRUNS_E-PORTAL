@@ -892,7 +892,14 @@
   }
   // Admin to-do: everything waiting for a decision. 3.36: only what has something shows (1 Customer application,
   // 2 Corrections …); with nothing waiting the box stays hidden. 3.60: EVA reads the same list ([count, label, link]).
-  async function todoItems() {
+  // 3.99.694: the 13 counts are asked at most every 20 seconds (each page opened asked them again: a slower page on a phone)
+  let todoKept = null;
+  function todoItems(force) {
+    if (!force && todoKept && Date.now() - todoKept.at < 20000) return todoKept.p;
+    const p = todoFetch(); todoKept = { at: Date.now(), p }; p.catch(() => { todoKept = null; });
+    return p;
+  }
+  async function todoFetch() {
     const cnt = (q) => q.then((r) => (r.error ? 0 : r.count || 0), () => 0);
     const head = { count: "exact", head: true };
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
@@ -3387,7 +3394,14 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (error) { el.textContent = "Run SQL 241 first (Copy page)."; return; }
       const d = data || {};
       el.innerHTML = `App file: <b>${d.app ? esc(d.app) + " ✓" : "not added"}</b> · Key: <b>${d.key ? esc(d.key) + " ✓" : "not added"}</b> · Phones connected: <b>${Number(d.devices) || 0}</b>`
-        + (d.app && d.key ? "<br>Phone alerts are on. Each user opens the app and taps Enable alerts once." : "");
+        + (d.app && d.key ? "<br>Phone alerts are on. Each user opens the app and taps Enable alerts once." : "")
+        + (window.EOAndroid ? `<br><button type="button" class="btn small primary" id="faThis" style="margin-top:8px">${ic("bell")} Connect this phone</button><span id="faThisMsg" class="muted" role="status" style="display:block;margin-top:6px"></span>` : "");
+      if ($("#faThis")) $("#faThis").onclick = async (ev) => { // 3.99.694: connects this phone now, or says why not
+        const bt = ev.currentTarget, out = $("#faThisMsg"); bt.disabled = true; out.textContent = "Connecting… (up to 20 seconds)";
+        const r = await E.pushCheck(); bt.disabled = false;
+        out.textContent = r.ok ? "This phone is connected. A test alert comes with the next notification." : `Not connected: ${r.why} (alerts: ${r.st}, phone address: ${r.tok ? "ready" : "not ready"})`;
+        if (r.ok) setTimeout(faShow, 800);
+      };
     };
     const faRead = (input) => new Promise((ok, bad) => { const f = input.files?.[0]; if (!f) return ok(null);
       if (f.size > 100000) return bad(new Error("This file is too big for a Firebase file."));
