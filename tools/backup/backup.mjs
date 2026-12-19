@@ -7,12 +7,17 @@ import pg from "pg";
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const cfgFile = path.join(here, "settings.txt");
-if (!fs.existsSync(cfgFile)) { console.error("settings.txt is missing: copy settings.example.txt to settings.txt and fill it in."); process.exit(1); }
-const cfg = Object.fromEntries(fs.readFileSync(cfgFile, "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
+// On GitHub Actions (or any server) the same settings can come from environment variables instead of settings.txt.
+const KEYS = ["BACKUP_FOLDER", "DATABASE_URL", "SUPABASE_URL", "SERVICE_ROLE_KEY", "KEEP_DAYS"];
+const fromEnv = Object.fromEntries(KEYS.filter((k) => process.env[k]).map((k) => [k, process.env[k].trim()]));
+if (!fs.existsSync(cfgFile) && !fromEnv.DATABASE_URL) { console.error("settings.txt is missing: copy settings.example.txt to settings.txt and fill it in."); process.exit(1); }
+const cfg = { ...(fs.existsSync(cfgFile) ? Object.fromEntries(fs.readFileSync(cfgFile, "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()])) : {}), ...fromEnv };
+// The repository is public, so its Actions logs are too: there only the totals are shown; the full log is in the backup.
+const quiet = !!process.env.GITHUB_ACTIONS;
 const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); // Manila date
 const out = path.join(cfg.BACKUP_FOLDER || "backup", day);
 fs.mkdirSync(path.join(out, "tables"), { recursive: true });
-const log = (m) => { console.log(m); fs.appendFileSync(path.join(out, "backup-log.txt"), m + "\n"); };
+const log = (m, detail = /^\s/.test(m)) => { if (!(quiet && detail)) console.log(m); fs.appendFileSync(path.join(out, "backup-log.txt"), m + "\n"); };
 
 const lit = (v) => (v === null || v === undefined ? "NULL"
   : typeof v === "number" || typeof v === "boolean" ? String(v)
