@@ -10,8 +10,8 @@ android {
         applicationId "com.emonoverruns.eportal"
         minSdk 24
         targetSdk 36
-        versionCode 9
-        versionName "3.0"
+        versionCode 10
+        versionName "3.1"
     }
 
     // The release key is not in this public repository: the APK is signed after the build (see apps/README.md).
@@ -35,4 +35,5 @@ android {
 dependencies {
     implementation "androidx.core:core:1.13.1"
     implementation "androidx.webkit:webkit:1.14.0"
+    implementation "com.google.firebase:firebase-messaging:25.0.1"
 }

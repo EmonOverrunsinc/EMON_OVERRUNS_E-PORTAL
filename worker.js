@@ -2,6 +2,8 @@
 // person when a notification is saved (the database calls this; see supabase/154_web_push.sql). The push has no
 // content (no encryption needed): the phone shows "EMON OVERRUNS E-PORTAL · You have a new notification".
 // Only the push services of the browsers are called; the VAPID key comes with the call from the database.
+// 3.99.679: the Android app (3.1) gets its alerts through Firebase Cloud Messaging: the database sends the app's alert
+// addresses (tokens) and the Firebase service account; the alert shows the notification's title and text.
 
 const PUSH_HOSTS = [/\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.notify\.windows\.com$/, /\.push\.apple\.com$/];
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -17,10 +19,43 @@ async function vapidHeader(jwk, endpoint) {
   return `vapid t=${unsigned}.${b64u(sig)}, k=${b64u(pub)}`;
 }
 
+// Google sign-in for Firebase (OAuth 2 with the service account), kept for 50 minutes
+let gTok = { email: "", token: "", until: 0 };
+async function googleToken(sa) {
+  if (gTok.email === sa.client_email && gTok.until > Date.now()) return gTok.token;
+  const der = Uint8Array.from(atob(String(sa.private_key).replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o))), now = Math.floor(Date.now() / 1000);
+  const unsigned = `${enc({ alg: "RS256", typ: "JWT" })}.${enc({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${unsigned}.${b64u(sig)}` });
+  const j = await r.json().catch(() => ({}));
+  if (!j.access_token) throw new Error("google sign-in failed");
+  gTok = { email: sa.client_email, token: j.access_token, until: Date.now() + 50 * 60 * 1000 };
+  return gTok.token;
+}
+
+async function sendFcm(fcm) {
+  const sa = fcm && fcm.sa, tokens = Array.isArray(fcm && fcm.tokens) ? fcm.tokens.slice(0, 10) : [];
+  if (!sa || !sa.private_key || !sa.client_email || !/^[a-z0-9-]{4,40}$/.test(String(sa.project_id || "")) || !tokens.length) return [];
+  let auth; try { auth = await googleToken(sa); } catch (e) { return [{ fcm: "all", status: "sign-in failed" }]; }
+  const link = String(fcm.link || "").slice(0, 200), title = String(fcm.title || "").slice(0, 120), text = String(fcm.body || "").slice(0, 300), out = [];
+  for (const token of tokens) {
+    try {
+      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, { method: "POST",
+        headers: { Authorization: `Bearer ${auth}`, "content-type": "application/json" },
+        body: JSON.stringify({ message: { token: String(token), data: { link, title, body: text }, android: { priority: "HIGH", ttl: "86400s" } } }) });
+      out.push({ fcm: String(token).slice(0, 12), status: r.status });
+    } catch (e) { out.push({ fcm: String(token).slice(0, 12), status: "error" }); }
+  }
+  return out;
+}
+
 async function push(request) {
   let body; try { body = await request.json(); } catch (_) { return json({ error: "bad body" }, 400); }
-  const jwk = body && body.jwk, list = Array.isArray(body && body.endpoints) ? body.endpoints.slice(0, 20) : [];
-  if (!jwk || !jwk.d || !jwk.x || !jwk.y || !list.length) return json({ error: "nothing to send" }, 400);
+  const jwk = body && body.jwk, list = jwk && Array.isArray(body.endpoints) ? body.endpoints.slice(0, 20) : [];
+  if ((!jwk || !jwk.d || !jwk.x || !jwk.y || !list.length) && !(body && body.fcm)) return json({ error: "nothing to send" }, 400);
   const out = [];
   for (const ep of list) {
     let host = ""; try { host = new URL(ep).hostname; } catch (_) { out.push({ ep, status: "bad" }); continue; }
@@ -30,6 +65,7 @@ async function push(request) {
       out.push({ ep, status: r.status });
     } catch (e) { out.push({ ep, status: "error" }); }
   }
+  out.push(...await sendFcm(body.fcm));
   return json({ sent: out });
 }
 
