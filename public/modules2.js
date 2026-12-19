@@ -1695,7 +1695,7 @@
         <label for="vaSel">Account</label><select id="vaSel"><option value="">— No account —</option>${(accs || []).map((a) => `<option value="${a.id}" ${a.id === v.account_id ? "selected" : ""}>${esc(label(a))}</option>`).join("")}<option value="new">＋ Add a new account…</option></select></div>
       <div class="fields wide" id="vaNew" hidden style="margin-top:8px">
         <label for="vaName">Account Name *</label><input type="text" id="vaName" maxlength="120" placeholder="e.g. SUMON">
-        <label for="vaNo">Account Number</label><input type="text" id="vaNo" maxlength="60" placeholder="e.g. 01626849207">
+        <label for="vaNo">Account Number</label><input type="text" id="vaNo" maxlength="60" placeholder="e.g. 0123456789">
         <label for="vaBank">Bank</label><input type="text" id="vaBank" maxlength="80" placeholder="e.g. bKash, BRAC BANK">
         <label for="vaBranch">Branch</label><input type="text" id="vaBranch" maxlength="80"></div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>Save</button>`);
