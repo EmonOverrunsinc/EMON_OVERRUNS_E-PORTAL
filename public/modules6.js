@@ -144,7 +144,16 @@
       <section class="prize-pool" id="dPrize" hidden></section>
 `);
     E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets"), { account: true }); E.officeStaff?.($("#offStaff"), "manila"); E.officeHoursBox?.($("#offHours"), "MANILA"); // 3.99.583 // 3.99.326: the office's assigned employees on top
-    if ($("#dPrize")) sb.rpc("prize_pool").then(({ data: p }) => { // 3.99.250: the prize pool, on the office page
+    // 3.99.250: the prize pool, on the office page. 3.99.684: only EMON HASAN and the employees assigned to the office
+    // (the authorized responsible and the assigned employees) see it
+    const inOffice = async () => {
+      if (E.isAdmin()) return true;
+      const { data: me } = await sb.from("employees").select("id").eq("profile_id", E.meId()).maybeSingle();
+      if (!me?.id) return false;
+      const [st, post] = await Promise.all([sb.rpc("office_staff", { p_office: "manila" }), sb.rpc("office_director_post", { p_office: "manila" })]);
+      return [...(st.data || []), ...(post.data || [])].some((x) => x.id === me.id);
+    };
+    if ($("#dPrize")) inOffice().then((ok) => (ok ? sb.rpc("prize_pool") : { data: null })).then(({ data: p }) => {
       const el = $("#dPrize"); if (!el || !p) return;
       el.innerHTML = `<div class="pz-ic">${ic("crown")}</div><div class="pz-main"><small>PRIZE POOL</small><b>PHP ${peso(p.redeemed)}</b><em>REDEEMED · ${p.redeemed_n} TIME${p.redeemed_n === 1 ? "" : "S"}</em></div>
         <div class="pz-main pz-open"><small>TO REDEEM</small><b>PHP ${peso(p.open)}</b><em>${p.gold} GOLD · ${p.silver} SILVER · ${p.bronze} BRONZE</em></div>`;
