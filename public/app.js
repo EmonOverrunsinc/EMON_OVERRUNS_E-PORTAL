@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.691"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.692"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.691"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.692"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1912,7 +1912,7 @@
   // does not ask, and a browser alert address saved before is removed
   const androidWeb = () => !appPush() && !window.EOAndroid && /Android/i.test(navigator.userAgent);
   const supportsPush = () => appPush() ? window.EOAndroid.pushState() !== "off" : !androidWeb() && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
-  let webPushDropped = false;
+  let webPushDropped = false, autoConnectAt = 0;
   async function dropWebPush() {
     if (webPushDropped || !("serviceWorker" in navigator)) return; webPushDropped = true;
     const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager?.getSubscription();
@@ -1931,6 +1931,9 @@
     } else if (notifyPerm() === "granted" && pushUser === meId()) {
       return "";
     } else {
+      // 3.99.692: alerts already allowed but this device not connected yet (the phone's address came late): connect it by
+      // itself (at most every 30 seconds), the bar goes away when it is done
+      if (notifyPerm() === "granted" && Date.now() - autoConnectAt > 30000) { autoConnectAt = Date.now(); setTimeout(() => pushSubscribe().catch(() => {}), 0); }
       message = "Get alerts for new messages and notifications when the portal is closed.";
       action = notifyPerm() === "granted" ? "Connect device" : "Enable alerts";
     }
