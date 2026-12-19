@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.677"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.678"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.677"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.678"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1122,13 +1122,17 @@
     if (/credential_exists/.test(c + m)) return "This device already has a passkey for your account.";
     if (/email_not_confirmed/.test(c + m)) return "Your email is not confirmed yet.";
     if (/banned/i.test(m)) return "This account is blocked. Contact EMON HASAN.";
+    // 3.99.678: the Android app (3.0) signs passkeys as the app, not as the website: Supabase must allow the app too
+    if (window.EOAndroid && /NotSupported|not supported|UnknownError/i.test(c + m + (err?.name || ""))) return "Passkeys need a newer Android System WebView. Update \"Android System WebView\" in the Play Store, then try again.";
+    if (window.EOAndroid && /verification|SecurityError|rp ?id|origin|apk-key-hash/i.test(c + m + (err?.name || ""))) return "The app is not allowed for passkeys yet. EMON HASAN adds the app in Supabase › Authentication › Passkeys › Relying Party Origins.";
     if (/SecurityError|rp ?id|origin/i.test(c + m + (err?.name || ""))) {
       const rp = (/RP ID "([^"]+)"/i.exec(m) || [])[1];
       if (!/emonoverruns\.online$/.test(location.hostname)) return "Passkeys work only on www.emonoverruns.online. Open that address and try again.";
       return rp && rp !== "emonoverruns.online" ? `Passkeys are not set up yet. In Supabase, the Relying Party ID is "${rp}". EMON HASAN must change it to emonoverruns.online.`
         : "Passkeys are not set up yet. In Supabase › Authentication › Passkeys, add https://" + location.hostname + " to the Relying Party Origins.";
     }
-    return "Passkey sign-in did not work. Sign in with your password.";
+    const why = c || err?.name || ""; // 3.99.678: the reason code helps to find the problem
+    return `Passkey did not work${why ? ` (${why})` : ""}. Use your password.`;
   }
   // 3.99.86: ONE passkey request at a time: a second one cancels the first (its PIN window then signs nobody in) and
   // Windows refuses the second. Pressing the button while the page's own request runs joins that request.
