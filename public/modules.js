@@ -1902,7 +1902,9 @@
     const { data, error } = await Promise.resolve(sb.rpc("notice_find", { p_ref: null, p_customer: g.id })).then((r) => r, (e) => ({ error: e }));
     if (!el.isConnected || error || !data?.length) return;
     const n = data[0];
-    el.innerHTML = `<span>${ic("clock")} Last sent <b>${esc(atText(n.created_at))}</b> · ${esc(String(n.sent_by_name || "").toUpperCase())}</span><button type="button" class="linkbtn" id="fuAll">History (${data.length})</button>`;
+    const dt = new Date(n.created_at), short = `${dt.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }).replace(",", "").toUpperCase()} · ${dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+    // 3.99.688: one line (no cut): when, who; the line opens all the notices sent
+    el.innerHTML = `<button type="button" class="fu-hrow" id="fuAll" aria-label="Notices sent: ${data.length}">${ic("clock")}<span>Sent <b>${esc(short)}</b> · ${esc(String(n.sent_by_name || "").toUpperCase())}</span><em>${data.length}</em>${ic("next")}</button>`;
     el.hidden = false;
     $("#fuAll").onclick = () => { const m = E.modal("Notices Sent", `<div class="ntc-list">${data.map(E.noticeRecordHtml).join("")}</div>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); };
   }
