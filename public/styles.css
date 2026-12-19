@@ -8321,3 +8321,13 @@ html { touch-action: pan-x pan-y; }
 .os-dr-row.minus b { color: #b42318; }
 .os-dr-row.main { padding: 10px 0; } .os-dr-row.main span { font-weight: 700; color: #1d2b4a; } .os-dr-row.main b { font-size: 20px; color: #1d4fb0; }
 .os-dr-row.main { border-bottom: 0; padding-bottom: 2px; } .os-dr-row.main b.neg { color: #c41e3a; }
+
+/* 3.99.681: follow-up card on a phone: the buttons use the full width (no squeezed buttons), a long name breaks, the
+   invoice numbers stay in their column, and the overdue / not yet due split under the total */
+@media (max-width: 520px) {
+  .fu-row .fu-act { grid-column: 1 / -1 !important; flex-wrap: wrap; }
+  .fu-row .fu-act .btn { white-space: nowrap; flex: 0 0 auto; }
+  .fu-row .fu-who { min-width: 0; } .fu-row .fu-who b { overflow-wrap: anywhere; }
+  .fu-row .fu-amt { min-width: 0; max-width: 62vw; }
+}
+.fu-row .fu-split { font-size: 11px; color: #7183a6; }
