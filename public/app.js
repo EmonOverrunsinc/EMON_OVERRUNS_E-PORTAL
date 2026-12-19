@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.695"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.696"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.695"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.696"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1951,10 +1951,12 @@
     if (appPush()) { // 3.99.679: the Android app: its Firebase alert address
       // 3.99.691: right after Allow, Firebase needs a few seconds to make the phone's alert address: wait for it
       let token = window.EOAndroid.pushToken();
+      if (!token) window.EOAndroid.pushRetry?.(); // app 3.2: asks Firebase again
       for (let i = 0; !token && i < 40; i++) { await new Promise((ok) => setTimeout(ok, 500)); token = window.EOAndroid.pushToken(); }
-      if (!token) throw new Error("The phone alert address is not ready yet.");
+      // 3.99.696: the reason from the app (3.2) when Firebase gave no address
+      if (!token) { const why = String(window.EOAndroid.pushError?.() || ""); throw new Error(why ? `Firebase gave this phone no alert address (${why}).` : window.EOAndroid.pushError ? "Firebase gave this phone no alert address yet." : "The phone alert address is not ready. Update the E-Portal app to 3.2."); }
       const saved = await sb.rpc("push_subscribe", { p_endpoint: "fcm:" + token });
-      if (saved.error) throw saved.error;
+      if (saved.error) throw new Error("The database did not save this phone (" + (saved.error.message || saved.error.code || "error") + ").");
       if (meId() === user) pushUser = user;
       return;
     }
@@ -2006,9 +2008,9 @@
       } else {
         toast("Permission is needed for background alerts.", true);
       }
-    } catch {
+    } catch (err) {
       if (pushUser && pushUser === meId()) toast("Background alerts are on for this device."); // connected meanwhile (the app sends its address when ready)
-      else toast("Could not connect this device to background alerts. Please wait a few seconds and tap Enable alerts again.", true);
+      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Could not connect this device to background alerts. Please wait a few seconds and tap Enable alerts again.", true);
     } finally { refreshAlertBars(); }
   });
   const refreshBadge = () => refreshBadges(true);

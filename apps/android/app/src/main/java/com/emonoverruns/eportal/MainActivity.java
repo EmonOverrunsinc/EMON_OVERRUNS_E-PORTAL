@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, ua, disposition, mime));
 
         // 3.1: phone alerts: the newest Firebase details and this phone's alert address; the page connects it
-        Push.refresh(this, () -> ui.post(() -> web.evaluateJavascript("window.__eoPushToken && window.__eoPushToken()", null)));
+        refreshPush();
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
@@ -427,6 +427,7 @@ public class MainActivity extends Activity {
             geoCallback.invoke(geoOrigin, granted, false);
             geoCallback = null;
         } else if (req == REQ_NOTIFY) {
+            refreshPush(); // 3.2: ask Firebase again for the alert address once alerts are allowed
             web.evaluateJavascript("window.__eoPush && window.__eoPush(" + jsString(pushState()) + ")", null);
         } else if (req == REQ_STORAGE && !all) {
             Toast.makeText(this, "Allow storage to save downloads in the Downloads folder.", Toast.LENGTH_LONG).show();
@@ -512,6 +513,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 3.1: the newest Firebase details and this phone's alert address; the page connects it */
+    private void refreshPush() {
+        Push.refresh(this, () -> ui.post(() -> web.evaluateJavascript("window.__eoPushToken && window.__eoPushToken()", null)));
+    }
+
     /** off: alerts not set up yet; granted / denied / default: like Notification.permission of a browser */
     private String pushState() {
         if (!Push.ready(this)) return "off";
@@ -546,7 +552,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.1"; }
+        public String version() { return "3.2"; }
 
         // 3.1: phone alerts
         @JavascriptInterface
@@ -554,6 +560,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String pushToken() { return SITE.equals(origin) ? Push.token(MainActivity.this) : ""; }
+
+        // 3.2: why there is no alert address yet, and ask Firebase again
+        @JavascriptInterface
+        public String pushError() { return SITE.equals(origin) ? Push.error(MainActivity.this) : ""; }
+
+        @JavascriptInterface
+        public void pushRetry() { if (SITE.equals(origin)) ui.post(MainActivity.this::refreshPush); }
 
         @JavascriptInterface
         public void askPush() {
