@@ -1,12 +1,27 @@
-# Emon Overruns Portal (E-Portal v2.2)
+# Emon Overruns Portal (E-Portal 3.99.696)
 
-**Live:** https://www.emonoverruns.online (hosted on **Cloudflare Pages** from November 2026: project connected to this
-repository, production branch `main`, no build command, output directory `public`; the headers are in `public/_headers`.)
+**Live:** https://www.emonoverruns.online
+
+**Version:** E-Portal **3.99.696** (DECEMBER 19 2026) · Android app **3.2** · Windows app **1.9.0**.
+The version is in `public/version.json` and `BUILD` in `public/app.js`; the history is in the git log (each commit
+starts with its version).
+
+**Hosting:** **Cloudflare Workers with static assets** (Workers & Pages › `emon-overruns`), set in `wrangler.jsonc`.
+Production is the branch `main`. The worker (`worker.js`) serves the files of `public/` as they are (no build step;
+the headers are in `public/_headers`) and adds one address, `/api/push`, that sends the phone and computer alerts
+(web push, and Firebase Cloud Messaging for the Android app). The `workers.dev` address and preview addresses are
+turned off (`workers_dev: false`, `preview_urls: false`), so only emonoverruns.online serves the portal.
+
+**Database:** Supabase project EMON OVERRUNS (`cvmqjerbbejvmzypbawi`, Singapore), Free plan. See *The server* and
+*Setup* below.
 
 Business portal for **EMON OVERRUNS**, Pasay City, Metro Manila · emonoverruns@gmail.com · emonoverruns.online.
 It is laid out like AutoCount: option panel, then Inquiry, Preview and Print, then a grid, and printable report pages.
 
-## Modules (side menu)
+## Modules (side menu, as described up to update 2.6)
+The menu has grown a lot since 2.6 (EO Office, customer orders and boxes, outlets, ID cards, e-signatures, insurance,
+legal papers, phone alerts and more; see the git log and the SQL files). The table below is the core of the portal.
+
 | Menu | What it does |
 |---|---|
 | Dashboard | Totals, what is waiting for the Director (applications, orders, corrections, credit memos) and the monthly chart |
@@ -130,19 +145,22 @@ Amounts are in **PHP (₱)** (Billing also uses BDT; E-Bill uses BDT). Dates sho
 
 Numbers: account no initials-YYYYMM### (e.g. EH-202610001), payment receipt A-YYYY-MMDD-###, credit memo EOC-YYYYMM###, order letter EO-YYYY-MM-#### (e.g. EO-2026-10-0001; orders made before update 2.0 keep ORDER-YYYY-###), e-bill company letters-YYYY-#### (e.g. MF-2026-0001 for MODINA FASHION).
 
-Database scripts, run once each in this order in the Supabase SQL Editor: `portal_init.sql`, `002_customers_invoices_payments.sql`,
-`003_statements.sql`, `004_update_1_1.sql`, `005_update_1_2.sql` (orders for customers, employees and billing companies),
-`006_update_1_3.sql` (billing currency PHP / BDT / both, order details, balance certificate, wallet-style Public ID key),
-`007_update_1_4.sql` (change or remove a customer's photo),
-`008_update_1_5.sql` (order letter Additional Charge added to the balance and the SOA; old photos leave Files),
-`009_update_1_6.sql` (dates follow Manila time: between midnight and 8 AM the database no longer uses the day before;
-run it again after any later update that replaces a function, so the replaced function keeps Manila time).
-`010_update_1_7.sql` (wording: the database says Director instead of CEO, Employee instead of Staff, and clearer messages and history lines).
-`011_update_1_8.sql` (a wrong upload can be removed and uploaded again; customer credit limit, opening balance, address checked by hand, account number preview).
-`012_update_1_9.sql` (Inventory, now E-Bill: stock-bills, release order, e-bills in Billing, sales report, PAID with the profit or loss and the secret code).
-`013_update_2_0.sql` (Update 2.0: E-Bill numbers by company letters, the steps SHIP → RELEASED → SALES → PAID with no ARRIVED step, the Released Notice with price per box, exchange rate and shipping fee in BDT, order letters numbered EO-YYYY-MM-####, an order waiting for approval can be changed, and signatures: uploaded in My Profile, approved by the Director, printed on approved documents).
-`014_update_2_1.sql` (Update 2.1: a memo to a company in PESOS × the exchange rate = BDT, paid on the e-bill it names once approved; the shipping company of an e-bill; Sales Report lines after PAID; what the Director deletes leaves no line in any history, and the old "deleted" lines are removed; a project budget line is its amount, with the qty optional; a customer's LOCATION check — FOUND, NO NEED TO CHECK LOCATION or NOT FOUND — takes the place of the address check; an approved correction changes the record and leaves no history, and the approved corrections kept before are removed; the Facebook account link and the one-person-one-account check).
-`015_update_2_2.sql` (Update 2.2: Contact Us with MS- reference numbers and the Director's Contact Messages; the first SOA of an account is the month it was opened, with any earlier entries, and the SOAs made before for months before it are removed; an old paper recorded later updates the SOAs by itself; the main Director — the first Director account — edits every detail of a customer with Edit Customer, with no history, and the monthly statements follow a new opening balance or application date; a customer correction from anyone else waits for the main Director; a rejected correction is removed like an approved one, so a decided correction leaves no record, and the decided corrections kept before are removed).
+**Database scripts:** `supabase/` holds one numbered SQL file per database update, from `portal_init.sql` and
+`002_customers_invoices_payments.sql` up to `247_notice_ref_eo.sql` (3.99.694). There is no migration tool: each file
+is pasted into the Supabase **SQL Editor** and run by hand, in number order. Each file says at the top what it changes
+and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240). The other files are:
+- `NEW_SERVER_SETUP.sql`: every file from `portal_init.sql` to `161_restore_customer_rank_weekly_winner.sql` in one
+  paste-safe file, for a new, empty project (made by `python3 supabase/build_new_server_setup.py`).
+- `RUN_*.sql` and `ALL_IN_ONE_3_99.sql`: bundles of several updates made for the live server at the time. A new
+  server does not need them.
+- `243_security_health_check.sql` and `SECURITY_CHECK.sql`: read-only checks (they change nothing); every line should
+  say OK or INFO.
+- `functions/card-login/`: the Supabase Edge Function for signing in with the employee ID card and PIN (deployed with
+  JWT verification off).
+- Other files in capitals (for example `REMOVE_TEST_ORDERS.sql`, `TEST_phone_alert.sql`) are one-off scripts for the
+  live server; do not run them on a new one.
+
+`009_update_1_6.sql` makes the database use Manila time. The later files keep Manila time themselves.
 
 **The server** (since 2.2.1, OCTOBER 2026): the Supabase project EMON OVERRUNS (`cvmqjerbbejvmzypbawi`) in Singapore
 (ap-southeast-1), organization EMON HASAN, set up with `supabase/NEW_SERVER_SETUP.sql`. The first project (California)
@@ -150,24 +168,36 @@ was deleted by mistake with its records, files and logins; the records are enter
 email texts and the first sign-up: [docs/SINGAPORE_SERVER.md](docs/SINGAPORE_SERVER.md).
 
 ## Setup (one time)
-1. **Database**: in a new, empty Supabase project open **SQL Editor**, paste all of `supabase/NEW_SERVER_SETUP.sql`
-   and press Run, once. It holds every database file above, in order, up to update 2.2 (made by
-   `python3 supabase/build_new_server_setup.py`), and ends with **E-PORTAL SERVER READY**: the tables, security rules,
-   numbering, audit trail, storage buckets and monthly schedules. Then point `public/config.js` to the project (Project
-   URL and publishable key), raise the version (`version.json`, `BUILD` in `app.js`) and run `node tools/stamp-files.mjs`.
-2. **Host the site**: upload the `public/` folder to any static host, such as Cloudflare Pages or Netlify. There is no build step.
-   - Cloudflare: Workers & Pages › Create › connect this repository, no build command, output directory `public`.
-   - Netlify: drag the `public` folder onto app.netlify.com/drop.
-3. **Auth links**: in Supabase, open **Authentication › URL Configuration** and set **Site URL** to your site address
-   (https://emonoverruns.online), and add `https://emonoverruns.online/**` and `https://emon-overruns.emonoverruns.workers.dev/**` under
-   **Redirect URLs**. Otherwise sign-up confirmation emails point to the wrong place. Also in **Authentication**: custom
-   **SMTP Settings** (Supabase's own sender only reaches the organization's members), the 6-digit code `{{ .Token }}` in
-   the **Confirm signup** and **Reset password** emails, and **Confirm email** kept ON; see
+1. **Database**: in a new, empty Supabase project open **SQL Editor**:
+   1. paste all of `supabase/NEW_SERVER_SETUP.sql` and press Run, once. It ends with **E-PORTAL SERVER READY** (the
+      tables, security rules, numbering, audit trail, storage buckets and schedules up to update 161);
+   2. then run every numbered file after it, one at a time in number order: `164_fix_deleted_users.sql`,
+      `165_sales_record_no.sql` … up to `247_notice_ref_eo.sql`. Run each only after the one before it worked;
+   3. run `supabase/243_security_health_check.sql` and check that every line says OK or INFO;
+   4. deploy the Edge Function `supabase/functions/card-login` (Supabase › Edge Functions, JWT verification off) if
+      staff sign in with their ID card.
+
+   Then point `public/config.js` to the project (Project URL and publishable key), raise the version (`version.json`,
+   `BUILD` in `app.js`) and run `node tools/stamp-files.mjs`.
+2. **Host the site** on Cloudflare Workers: `npm install`, then `npx wrangler deploy` (uses `wrangler.jsonc`), or in
+   Cloudflare open **Workers & Pages › emon-overruns › Settings › Build** and connect this repository with production
+   branch `main`, so every push to `main` goes live. There is no build step. Without the worker the site still works
+   on any static host (upload `public/`), but phone alerts (`/api/push`) do not.
+3. **Auth links**: in Supabase, open **Authentication › URL Configuration** and set **Site URL** to
+   https://emonoverruns.online, and add `https://emonoverruns.online/**` and `https://www.emonoverruns.online/**` under
+   **Redirect URLs** (the old `workers.dev` address is turned off). Otherwise sign-up confirmation emails point to the
+   wrong place. Also in **Authentication**: custom **SMTP Settings** (Supabase's own sender only reaches the
+   organization's members), the 6-digit code `{{ .Token }}` in the **Confirm signup** and **Reset password** emails,
+   **Confirm email** kept ON, and the Android app under **Passkeys › Relying Party Origins**; see
    [docs/SINGAPORE_SERVER.md](docs/SINGAPORE_SERVER.md).
-4. **Website address**: in Cloudflare, open the project › **Settings › Domains & Routes**, add `emonoverruns.online` (and
-   `www.emonoverruns.online`) as **Custom Domain**; the domain's nameservers point to Cloudflare.
-5. **First sign-up**: the Director signs up first. The first account becomes an active Director and the main Director;
+4. **Website address**: in Cloudflare, open **Workers & Pages › emon-overruns › Settings › Domains & Routes**, add
+   `emonoverruns.online` and `www.emonoverruns.online` as **Custom Domain**; the domain's nameservers point to Cloudflare.
+5. **Phone alerts**: the Director picks the two Firebase files (google-services.json and the service account key) in
+   the portal under **Settings › Phone Alerts** (update 241).
+6. **First sign-up**: the Director signs up first. The first account becomes an active Director and the main Director;
    emonoverruns@gmail.com also becomes a Director when it signs up. Everyone else waits as *Pending* (see Daily use).
+7. **Backups**: on the Free plan Supabase keeps no daily backups. `tools/backup` copies the whole database and every
+   uploaded file to a PC each day; see [tools/backup/README.md](tools/backup/README.md).
 
 ## Supabase Pro plan
 The organization EMON HASAN is on the **Free** plan (OCTOBER 2026): no daily backups to restore, and the project is
@@ -194,25 +224,34 @@ smaller before upload, 2.2.2) and a custom domain for the database address.
 - Scan the PDF417 on any printed voucher in **Search** to jump straight to the record.
 
 ## Apps for Windows and Android
-- **Windows 11**: `EMON-OVERRUNS-E-Portal-Setup-<version>.exe` installs the E-Portal as an app, with a desktop shortcut.
-  From version 1.4 it scans with the computer's scanner (any scanner Windows knows, the same one the Windows Scan app
-  uses; no HP Smart app is needed): a **Scan** button stands beside
-  every document upload, the scanned page is uploaded, and a green ✔ shows it. From E-Portal 2.2, **Scan** always opens
-  the Windows scanner window: choose the scanner (colour and size too), press **Scan** there, and the page is saved by
-  itself (no new app is needed).
-  From version 1.6 the app **updates itself**: at start and every 4 hours it looks for a newer version (the release
-  `windows-v<version>` that GitHub Actions publishes when `apps/windows/package.json` gets a new version on main),
-  downloads it, checks its SHA-256, and asks **Restart now** or **Later** (Later installs it when the app is closed).
-  **Help › Check for Updates…** looks at once. Download: https://github.com/EmonOverrunsinc/EMON-OVERRUNS/releases/latest
-- **Android**: `EMON-OVERRUNS-E-Portal-<version>.apk` opens the E-Portal full screen in Chrome. GitHub Actions signs it with
-  the release key in the repository secrets (new key from 1.6, November 2026) and publishes it as the release
-  `android-v<version>`. Download (the repository is private from November 2026, so the app is served by the website): https://www.emonoverruns.online/downloads/EMON-OVERRUNS-E-Portal.apk (copy each new signed APK to `public/downloads/`; now 1.9)
-- How they are built and signed: [apps/README.md](apps/README.md).
+Both apps open the live E-Portal, so a change to the portal reaches them at once. They are built by GitHub Actions
+when their folder changes on `main` and published as GitHub releases of this repository.
+- **Windows 11, app 1.9.0** (`apps/windows`, Electron): `EMON-OVERRUNS-E-Portal-Setup-1.9.0.exe` installs the E-Portal
+  as an app, with a desktop shortcut. **Scan** beside every document upload scans with the computer's scanner (any
+  scanner Windows knows; the Windows scanner window opens). **Print** opens the Windows print window and **Download**
+  saves to Downloads at once (1.9). The app **updates itself** (from 1.6): at start and every 4 hours it looks for the
+  newest release `windows-v<version>`, checks its SHA-256, and asks **Restart now** or **Later**. **Help › Check for
+  Updates…** looks at once. Download: https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.0
+- **Android, app 3.2** (`apps/android`, package `com.emonoverruns.eportal`): from 3.0 the app has its own browser
+  (Android WebView) with no address bar; print, downloads, uploads, the camera and location work inside the app, and
+  from 3.1 it gets phone alerts through Firebase Cloud Messaging. GitHub Actions signs it with the release key in the
+  repository secrets and publishes it as the release `android-v<version>`. Download:
+  https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.2. The website also serves an APK at
+  https://www.emonoverruns.online/downloads/EMON-OVERRUNS-E-Portal.apk: copy each new signed APK to
+  `public/downloads/` (the copy there is from DECEMBER 15 2026, older than 3.2).
+- How they are built and signed, and the Google Play Store bundle: [apps/README.md](apps/README.md) and
+  [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
 
 ## Files
-- `public/index.html`, `app.js`, `modules.js` to `modules4.js`, `styles.css`: the app
+- `public/index.html`, `app.js`, `modules.js` to `modules19.js`, `styles.css`: the app (the `.min.js` / `.min.css`
+  files and the `?v=` fingerprints are made by `node tools/stamp-files.mjs`)
 - `public/config.js`: Supabase URL, publishable key and company details
+- `public/sw.js`, `manifest.webmanifest`: the installable web app and web push alerts
+- `public/verify.html`, `privacy.html`, `delete-account.html`: pages that open without sign-in
 - `public/vendor/`: bundled libraries (supabase-js; bwip-js for PDF417 and QR codes and the ZXing scanner, both loaded only when needed)
-- `supabase/portal_init.sql`: database setup
-- `public/.well-known/assetlinks.json`: lets the Android app open the E-Portal full screen
-- `apps/windows/`, `apps/android/`: the Windows and Android apps
+- `public/.well-known/assetlinks.json`: lets the Android app use the E-Portal's passkeys
+- `worker.js`, `wrangler.jsonc`: the Cloudflare worker (the site and `/api/push`)
+- `supabase/`: the database updates (see *Database scripts* above) and the `card-login` Edge Function
+- `apps/windows/`, `apps/android/`, `.github/workflows/`: the Windows and Android apps and how they are built
+- `tools/stamp-files.mjs`: makes the small files and fingerprints for a new version; `tools/backup/`: backup to a PC
+- `docs/`: the Singapore server and the Play Store
