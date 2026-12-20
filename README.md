@@ -9,8 +9,9 @@ starts with its version).
 **Hosting:** **Cloudflare Workers with static assets** (Workers & Pages › `emon-overruns`), set in `wrangler.jsonc`.
 Production is the branch `main`. The worker (`worker.js`) serves the files of `public/` as they are (no build step;
 the headers are in `public/_headers`) and adds one address, `/api/push`, that sends the phone and computer alerts
-(web push, and Firebase Cloud Messaging for the Android app). The `workers.dev` address and preview addresses are
-turned off (`workers_dev: false`, `preview_urls: false`), so only emonoverruns.online serves the portal.
+(web push, and Firebase Cloud Messaging for the Android app). The `workers.dev` address is turned off
+(`workers_dev: false`). Each pull request gets its own preview build (`previews` in `wrangler.jsonc`, 3.99.697), and
+Cloudflare's bot links it on the pull request.
 
 **Database:** Supabase project EMON OVERRUNS (`cvmqjerbbejvmzypbawi`, Singapore), Free plan. See *The server* and
 *Setup* below.
