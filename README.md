@@ -1,8 +1,8 @@
-# Emon Overruns Portal (E-Portal 3.99.696)
+# Emon Overruns Portal (E-Portal 3.99.697)
 
 **Live:** https://www.emonoverruns.online
 
-**Version:** E-Portal **3.99.696** (DECEMBER 19 2026) · Android app **3.2** · Windows app **1.9.0**.
+**Version:** E-Portal **3.99.697** (DECEMBER 20 2026) · Android app **3.2** · Windows app **1.9.0**.
 The version is in `public/version.json` and `BUILD` in `public/app.js`; the history is in the git log (each commit
 starts with its version).
 
@@ -147,7 +147,7 @@ Amounts are in **PHP (₱)** (Billing also uses BDT; E-Bill uses BDT). Dates sho
 Numbers: account no initials-YYYYMM### (e.g. EH-202610001), payment receipt A-YYYY-MMDD-###, credit memo EOC-YYYYMM###, order letter EO-YYYY-MM-#### (e.g. EO-2026-10-0001; orders made before update 2.0 keep ORDER-YYYY-###), e-bill company letters-YYYY-#### (e.g. MF-2026-0001 for MODINA FASHION).
 
 **Database scripts:** `supabase/` holds one numbered SQL file per database update, from `portal_init.sql` and
-`002_customers_invoices_payments.sql` up to `247_notice_ref_eo.sql` (3.99.694). There is no migration tool: each file
+`002_customers_invoices_payments.sql` up to `248_phone_alert_address_fix.sql` (3.99.697). There is no migration tool: each file
 is pasted into the Supabase **SQL Editor** and run by hand, in number order. Each file says at the top what it changes
 and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240). The other files are:
 - `NEW_SERVER_SETUP.sql`: every file from `portal_init.sql` to `161_restore_customer_rank_weekly_winner.sql` in one
@@ -173,7 +173,7 @@ email texts and the first sign-up: [docs/SINGAPORE_SERVER.md](docs/SINGAPORE_SER
    1. paste all of `supabase/NEW_SERVER_SETUP.sql` and press Run, once. It ends with **E-PORTAL SERVER READY** (the
       tables, security rules, numbering, audit trail, storage buckets and schedules up to update 161);
    2. then run every numbered file after it, one at a time in number order: `164_fix_deleted_users.sql`,
-      `165_sales_record_no.sql` … up to `247_notice_ref_eo.sql`. Run each only after the one before it worked;
+      `165_sales_record_no.sql` … up to `248_phone_alert_address_fix.sql`. Run each only after the one before it worked;
    3. run `supabase/243_security_health_check.sql` and check that every line says OK or INFO;
    4. deploy the Edge Function `supabase/functions/card-login` (Supabase › Edge Functions, JWT verification off) if
       staff sign in with their ID card.
