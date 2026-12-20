@@ -15,7 +15,7 @@ create or replace function public.push_subscribe(p_endpoint text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_active() then raise exception 'Not signed in.'; end if;
-  if not (p_endpoint ~ '^https://' or p_endpoint ~ '^fcm:[A-Za-z0-9_:-]{20,400}$') or length(p_endpoint) > 1000 then
+  if not (p_endpoint ~ '^https://' or (p_endpoint ~ '^fcm:[A-Za-z0-9_:-]+$' and length(p_endpoint) between 24 and 404)) or length(p_endpoint) > 1000 then
     raise exception 'Not a push address.';
   end if;
   insert into public.push_subscriptions (endpoint, user_id) values (p_endpoint, auth.uid())
