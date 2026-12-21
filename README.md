@@ -7,12 +7,13 @@
 **The business management portal of EMON OVERRUNS, Pasay City, Metro Manila.**
 
 Customers, invoicing, payments, statements of account, e-bills, staff and approvals in one secure system,
-on the web and as apps for Android and Windows.
+on the web and as apps for Android, Windows and Linux (Ubuntu).
 
 [![Website](https://img.shields.io/badge/website-emonoverruns.online-1f7a3a)](https://www.emonoverruns.online)
-[![Portal](https://img.shields.io/badge/portal-3.99.697-1f7a3a)](public/version.json)
+[![Portal](https://img.shields.io/badge/portal-3.99.700-1f7a3a)](public/version.json)
 [![Android](https://img.shields.io/badge/Android-3.2-3ddc84?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.2)
-[![Windows](https://img.shields.io/badge/Windows-1.9.0-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.0)
+[![Windows](https://img.shields.io/badge/Windows-1.9.1-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.1)
+[![Linux](https://img.shields.io/badge/Ubuntu-1.0.0-e95420?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.0)
 
 [Website](https://www.emonoverruns.online) ·
 [Feature guide](docs/FEATURES.md) ·
@@ -50,9 +51,10 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Get it |
 |---|---|---|
-| Web | 3.99.697 | [www.emonoverruns.online](https://www.emonoverruns.online) |
+| Web | 3.99.700 | [www.emonoverruns.online](https://www.emonoverruns.online) |
 | Android | 3.2 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.2) |
-| Windows 11 | 1.9.0 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.0) (updates itself) |
+| Windows 11 | 1.9.1 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.1) (updates itself) |
+| Linux (Ubuntu) | 1.0.0 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.0) |
 
 The apps open the live portal, so every portal update reaches them at once. The Windows app adds document scanning
 with the computer's scanner. How the apps are built and signed: [apps/README.md](apps/README.md).
@@ -66,6 +68,7 @@ with the computer's scanner. How the apps are built and signed: [apps/README.md]
 | Hosting | [Cloudflare Workers](https://workers.cloudflare.com) with static assets; `worker.js` adds the `/api/push` alert endpoint |
 | Android app | Java / Android WebView with Firebase Cloud Messaging (`apps/android`) |
 | Windows app | Electron with NSIS installer and automatic updates (`apps/windows`) |
+| Linux app | The same Electron app packaged as an Ubuntu `.deb` (`apps/linux`) |
 | Build and release | GitHub Actions (`.github/workflows`): app builds, releases and CodeQL code scanning |
 
 ## Repository structure
@@ -78,6 +81,7 @@ with the computer's scanner. How the apps are built and signed: [apps/README.md]
 ├── supabase/          Numbered database scripts and the card-login Edge Function
 ├── apps/
 │   ├── android/       Android app
+│   ├── linux/         Linux (Ubuntu) app
 │   └── windows/       Windows app
 ├── tools/             Release helper (stamp-files.mjs) and PC backup tool
 ├── docs/              Feature guide, setup guide, server and Play Store notes
