@@ -2,4 +2,6 @@
 <!-- 3.0: photos taken with the camera for an upload are kept here for a moment -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <!-- 3.3: a downloaded update, until Android's installer opens it -->
+    <cache-path name="updates" path="updates/" />
 </paths>

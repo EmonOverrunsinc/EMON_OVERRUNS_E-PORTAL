@@ -8400,3 +8400,32 @@ html { touch-action: pan-x pan-y; }
 .band .amt-eye ~ .trx-line, .band .trx-line:has(~ .amt-eye) { order: 1; } /* the TRX ID stays on its own line under both */
 @media (max-width: 640px) { .band .amt-eye { width: 44px; height: 44px; padding: 0; justify-content: center; } .band .amt-eye span { display: none; } .band .amt-eye .ic { width: 22px; height: 22px; margin: 0; } } /* a phone: only the eye, so the title keeps its room */
 @media print { .band .amt-eye { display: none; } }
+
+/* 3.99.724: VOICE MESSAGES: the microphone in the chat, the red recording bar, and the ▶ player in a message */
+.chat-panel .cv-mic { display: grid; place-items: center; border: 1px solid #d6e0f1; background: #eef3fc; color: #1d4fb0; cursor: pointer; transition: transform .15s; }
+.chat-panel .cv-mic:active { transform: scale(.9); }
+.cv-rec { display: none; flex: 1; min-width: 0; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 0; border-radius: 22px; background: #fdecec; color: #b3261e; }
+.chat-panel .cv-compose .cv-rec-x { background: transparent; border: 0; color: #b3261e; display: grid; place-items: center; cursor: pointer; }
+.cv-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #d93025; flex: none; animation: cvRec 1s ease-in-out infinite; }
+.cv-rec-t { font-variant-numeric: tabular-nums; font-size: 15px; }
+.cv-rec-l { font-size: 13px; opacity: .85; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@keyframes cvRec { 50% { opacity: .25; } }
+.cv-compose.rec .cv-rec { display: flex; }
+.cv-compose.rec .cv-attach, .cv-compose.rec #cvText, .cv-compose.rec .cv-mic { display: none; }
+.cv-voice { display: flex; align-items: center; gap: 10px; min-width: 190px; max-width: 260px; padding: 2px 0; }
+.cv-voice .cv-play { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: rgba(255,255,255,.22); color: inherit; }
+.cv-msg.them .cv-voice .cv-play { background: #1d4fb0; color: #fff; }
+.cv-voice .cv-play svg { width: 22px; height: 22px; }
+.cv-voice .cv-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; cursor: pointer; }
+.cv-msg.them .cv-voice .cv-bar { background: #dbe4f3; }
+.cv-voice .cv-bar i { display: block; height: 100%; width: 0; background: currentColor; border-radius: 3px; transition: width .2s linear; }
+.cv-voice .cv-dur { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+.cv-voice .cv-dur svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .cv-rec-dot { animation: none; } }
+/* 3.99.724: CHAT BUBBLES (Android app 3.3): the bar that offers them, and no ✕ inside the bubble's own window */
+.cp-bubble { display: flex; align-items: center; gap: 10px; margin: 8px 10px 4px; padding: 10px 10px 10px 12px; border-radius: 14px; background: #eef3fc; border: 1px solid #d6e0f1; color: #1d4fb0; }
+.cp-bubble > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cp-bubble small { color: #45597a; font-size: 12px; line-height: 1.35; }
+.cp-bubble-c { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
+.cp-bubble-x { flex: none; border: 0; background: none; color: #45597a; cursor: pointer; padding: 4px; display: grid; place-items: center; }
+.chat-panel.in-bubble .cp-x { display: none; }

@@ -96,3 +96,18 @@ jobs:
               --notes "EMON OVERRUNS E-Portal for Android $VERSION. Download $FILE on the Android phone and open it to install (allow installing from this source when the phone asks)."
           fi
           echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+          # 3.3: the installed apps (3.3 and newer) read android-update.json from the release android-latest and offer
+          # the new version with a progress bar (apps/android/.../Updater.java); notes from apps/android/whats-new.txt
+          CODE=$(grep -oP 'versionCode \K[0-9]+' ../../../build.gradle)
+          SHA=$(sha256sum "$FILE" | cut -d' ' -f1)
+          SIZE=$(stat -c %s "$FILE")
+          jq -n --arg v "$VERSION" --argjson c "$CODE" --arg u "https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/download/$TAG/$FILE" \
+            --arg s "$SHA" --argjson z "$SIZE" --rawfile n ../../../../whats-new.txt \
+            '{version: $v, code: $c, url: $u, sha256: $s, size: $z, notes: $n}' > android-update.json
+          cat android-update.json
+          if ! gh release view android-latest >/dev/null 2>&1; then
+            gh release create android-latest --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "E-Portal for Android: update notice" \
+              --notes "Holds android-update.json for the installed Android apps (3.3 and newer). Download the app from the newest android-v release."
+          fi
+          gh release upload android-latest android-update.json --clobber
