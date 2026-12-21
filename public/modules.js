@@ -435,13 +435,17 @@
   // approved ({ name, at }): the Director approved the document. Its print carries the Director's signature, so there is
   // no signed copy to upload; a copy uploaded before the approval can still be opened.
   const DC = new Map();
-  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print / Download", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "" }) {
+  // Print, and round buttons for Download and View
+  const paperAct = (key, printLabel = "Print") => `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`;
+  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "" }) {
     const tg = tag ? `<span class="dc-tag">${esc(tag)}</span>` : "";
     DC.set(key, { att, print, kind, copyName });
     const signed = latestSigned(att, kind);
-    // 3.98: an approved, system-generated document is one button: press to view or print it
-    if (approved) return `<div class="doc-btns"><button type="button" class="btn doc-btn" data-dc-print="${esc(key)}" title="Approved${approved.name ? ` by ${esc(approved.name)}` : ""}${approved.at ? ` on ${mdy(approved.at)}` : ""}">${ic("doc")}<span><b>${esc(title)}</b><small>View · Print</small></span>${ic("print")}</button>
-        ${signed ? `<button type="button" class="btn" data-dc-view="${esc(key)}">${ic("eye")} ${esc(copyName)}</button>` : ""}</div>`;
+    // 3.98: an approved document needs no upload; 3.99.726: the same card as every other paper, with who approved it
+    if (approved) return `<div class="doccard signed">
+      <div class="dc-ic">${ic("doc")}<span class="dc-ok">${ic("check")}</span></div>
+      <div class="dc-main">${tg}<b>${esc(title)}</b><small>Approved${approved.name ? ` by ${esc(approved.name)}` : ""}${approved.at ? ` · ${mdy(approved.at)}` : ""}</small></div>
+      <div class="dc-act">${paperAct(key)}${signed ? `<button type="button" class="btn" data-dc-view="${esc(key)}">${ic("eye")} ${esc(copyName)}</button>` : ""}</div></div>`;
     const upId = `dcUp_${key.replace(/\W/g, "_")}`;
     const mayUpload = signed ? isAdmin() : canUpload;
     return `<div class="doccard${signed ? " signed" : ""}">
@@ -449,7 +453,7 @@
       <div class="dc-main">${tg}<b>${esc(title)}</b><small>${signed ? `${esc(copyName)} · uploaded ${mdy(signed.created_at)}` : esc(sub || "Print · Sign · Upload")}</small></div>
       <div class="dc-act">
         ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${rmBtn(signed)}`
-          : `<button type="button" class="btn primary" data-dc-print="${esc(key)}">${ic("print")} ${esc(printLabel)}</button>`}
+          : paperAct(key, printLabel)}
         ${mayUpload ? `<label class="btn" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
           <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}
       </div></div>`;
@@ -693,7 +697,7 @@
     return `<div class="ph ph2">
       <div class="ph-left"><span class="ph-logo-ring">${E.logoHtml("ph-logo")}</span><div><div class="ph-co">${esc(C.company.name)}</div>
         ${C.company.tagline ? `<div class="ph-tag">${esc(C.company.tagline)}</div>` : ""}
-        <div class="ph-addr">${esc(C.company.letterhead || C.company.address.join(", "))} &nbsp;·&nbsp; ${esc(C.company.email)}${E.siteText()}</div></div></div>
+        <div class="ph-addr">${esc(C.company.letterhead || C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
       <div class="ph-mid${String(title).length > 16 ? " long" : ""}"><div class="ph-title">${esc(title)}</div><i class="ph-gl"></i></div>
       ${rightHtml ? `<div class="ph-right">${rightHtml}</div>` : ""}</div><div class="ph2-gold"></div>`;
   }
@@ -1295,7 +1299,7 @@
     const overdue = (invs.data || []).filter(isOverdue).sort((x, y) => String(x.due_date).localeCompare(String(y.due_date)));
     const rets = [], cms = [];
     for (const m of memos.data || []) (m.is_return ? rets : cms).push(m);
-    const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || [], aiLog.data || []).length : 0})`];
+    const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || []).length : 0})`];
     const showOrders = isStaff() && !!E.customerOrdersOf; // 3.37: the customer's orders (tab 10)
     if (showOrders) tabs.push("Purchase Orders");
     const boss = isAdmin(); // 3.99.220: INFO only for the Director: the personal information, documents, medals history and forms
@@ -1655,7 +1659,7 @@
         </div>
         <div class="sub-qr"><canvas id="subQr"></canvas><small>Scan to open this account</small></div></div>
       </div>
-      <div class="wfoot"><button type="button" class="btn primary" id="subPrint">${ic("print")} Print / Download Application</button><a class="btn" href="#customer/${c.id}">Open Customer Profile</a><a class="btn" href="#newcustomer">New Customer</a></div></div>`;
+      <div class="wfoot">${E.paperBtns("subPrint", "Print Application")}<a class="btn" href="#customer/${c.id}">Open Customer Profile</a><a class="btn" href="#newcustomer">New Customer</a></div></div>`;
     E.drawQr($("#subQr"), custQr(c));
     $("#subPrint").onclick = () => printApplication(c);
   }
@@ -2775,7 +2779,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div><small>Amount in Words</small><span class="words">${esc(words(m.request_amount))}</span>
           ${set ? `<span class="cx-how">${offBalance(m) ? "Taken off the customer's balance (account credit)." : `Given back to the customer by ${esc(SETTLE[set].toLowerCase())}; the balance does not change.`}</span>` : ""}</div></div>
       ${cxSec("Warehouse Check", "Office use only")}${cxKv([["Assigned By", m.assigned_by], ["Status", (m.factory_status || "").toUpperCase()], ["Inspection Notes", m.inspection_notes, "wide"]])}
-      ${sigs("Customer Signature &nbsp; Date: ____________", sign ? "Approval Signature" : "Approval Signature &nbsp; Date: ____________", sign)}`;
+      ${sigs("Customer Signature", "Approval Signature", sign)}`;
   }
 
   // ======================================================================
@@ -2786,6 +2790,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // sold dates, company) and a clean table; the print shows only the invoice no and the date sold of each sold box
   async function findBoxes(t, here) {
     let key = t.toUpperCase().replace(/\s+/g, " ").slice(0, 60);
+    const batchOf = (k) => E.allRows(() => sb.from("box_stock").select("*").eq("batch", k).order("serial_no")).then((r) => r.data || [], () => []);
+    const typed = key, batchP = batchOf(key); // 3.99.720: asked together with the serial no
     const one = await sb.from("box_stock").select("*").eq("serial_no", key).limit(1).then((r) => r, () => ({ error: true }));
     if (one.error) return false; // no box database (or no access): the normal search
     let boxes = one.data || [], kind = "serial";
@@ -2801,7 +2807,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         .filter((b) => String(b.serial_no).toUpperCase().replace(/^[A-Z]+-?/, "") === key);
       if (boxes.length === 1) key = boxes[0].serial_no; else if (boxes.length) kind = "match";
     }
-    if (!boxes.length) { boxes = (await E.allRows(() => sb.from("box_stock").select("*").eq("batch", key).order("serial_no"))).data || []; kind = "batch"; }
+    if (!boxes.length) { boxes = await (key === typed ? batchP : batchOf(key)); kind = "batch"; }
     // 3.99.175: typed without (or with another) dash or space: QQ13 finds QQ-13, QQ 13 and QQ13; A-2026001 finds A2026001
     const m2 = /^([A-Z]+)[\s-]*(\d[\d\s-]*)$/.exec(key);
     if (!boxes.length && m2) {
@@ -2909,7 +2915,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           <div class="bxr-amt${big[0] === "Suggested Price" ? " sug" : ""}"><small>${big[0]}</small><b>${big[1]}</b></div></div>
         <div class="bx1-card"><small>Tracking</small>${track}</div>
         <div class="bxr-facts">${det.map(([k, v, n]) => `<div><small>${esc(k)}</small><b>${link(k, v)}</b>${n ? `<em>${esc(n)}</em>` : ""}</div>`).join("")}</div>
-        <div class="btnrow"><button type="button" class="btn primary" id="fbPrint">${ic("print")} Print / Download</button>
+        <div class="btnrow">${E.paperBtns("fbPrint")}
           <a class="btn" href="#find/${encodeURIComponent(t)}" id="fbAll">${ic("search")} Search All Records</a></div></div>`;
       $("#fbAll").onclick = (e) => { e.preventDefault(); findAll = t; V.find(t); };
       // 3.99.59: the print like the screen: cards, with security marks against copies (fine wave lines in the background,
@@ -2939,7 +2945,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="bxr-amt"><small>Total Amount Sold</small><b>PHP ${peso(soldAmt)}</b></div></div>
       <div class="bxr-counts">${counts.map(([k, v, c]) => `<div class="${c || ""}"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
       ${facts.length > 1 ? `<div class="bxr-facts">${facts.slice(1).filter(([k]) => !["Product", "Brand"].includes(k)).map(([k, v]) => `<div><small>${esc(k)}</small><b>${/ – /.test(v) ? v.split(" – ").map((x) => `<span class="nw">${esc(x)}</span>`).join(" – ") : esc(v)}</b></div>`).join("")}</div>` : ""}
-      <div class="btnrow"><button type="button" class="btn primary" id="fbPrint">${ic("print")} Print / Download</button>
+      <div class="btnrow">${E.paperBtns("fbPrint")}
         <a class="btn" href="#find/${encodeURIComponent(t)}" id="fbAll">${ic("search")} Search All Records</a></div>
       <div id="fbGrid"></div></div>`;
     $("#fbGrid").innerHTML = E.grid({ cols, rows, empty: "No box.", foot: { serial: `<b>TOTAL · ${qtyText(rows.length)} BOX${rows.length === 1 ? "" : "ES"}</b>`, pcs: `<b>${qtyText(pcs)}</b>`,
@@ -2990,6 +2996,43 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
     RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "cvouchers"], ORD: ["Purchase Order", "custorder/"], BUY: ["Lot Purchase", "po/"],
     PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
+  // 3.99.720: the first records for the words typed so far (the list under the search bar): few columns, no amounts
+  E.quickFind = async (q) => {
+    const t = cleanQ(q), w = t.split(/\s+/)[0]; if (!w || w.length < 2) return [];
+    const H = E.hasModule, ws = t.toLowerCase().split(/\s+/);
+    const nm = (c) => (c ? String(fullName(c)).toUpperCase() : "");
+    const get = (on, table, cols, cond, map, more = (x) => x) => (on ? Promise.resolve(more(sb.from(table).select(cols).or(cond)).limit(12)).then((r) => (r.data || []).map(map), () => []) : []);
+    const like = (...cols) => cols.map((c) => `${c}.ilike.%${w}%`).join(",");
+    const got = await Promise.all([
+      get(H("customers"), "customers", "id, first_name, middle_name, last_name, account_no, business_name, phone, public_ident", like("first_name", "last_name", "account_no", "public_ident", "business_name", "phone"),
+        (r) => ({ kind: "Customer", icon: "user", title: nm(r), sub: [r.account_no, r.business_name].filter(Boolean).join(" · "), all: `${r.phone || ""} ${r.public_ident || ""}`, href: "customer/" + r.id }), (x) => x.neq("status", "closed")),
+      get(H("invoices"), "customer_invoices", "id, invoice_no, invoice_date, customers(first_name, middle_name, last_name)", like("invoice_no", "po_number"),
+        (r) => ({ kind: "Invoice", icon: "doc", title: r.invoice_no, sub: [nm(r.customers), mdy(r.invoice_date)].filter(Boolean).join(" · "), any: 1, href: "invoice/" + r.id }), (x) => x.order("invoice_date", { ascending: false })),
+      get(H("payments"), "payments_received", "id, receipt_no, paid_date, reference_no, customers(first_name, middle_name, last_name)", like("receipt_no", "reference_no"),
+        (r) => ({ kind: "Payment", icon: "wallet", title: r.receipt_no, sub: [nm(r.customers), mdy(r.paid_date)].filter(Boolean).join(" · "), any: 1, href: "payment/" + r.id }), (x) => x.order("paid_date", { ascending: false })),
+      get(H("employees"), "employees", "id, first_name, middle_name, last_name, employee_no, position", like("first_name", "last_name", "employee_no"),
+        (r) => ({ kind: "Employee", icon: "users", title: nm(r), sub: [r.employee_no, r.position].filter(Boolean).join(" · "), href: "employee/" + r.id })),
+      get(E.canOpen?.("custorder"), "customer_orders", "id, order_no, order_date, customers(first_name, middle_name, last_name)", like("order_no"),
+        (r) => ({ kind: "Order", icon: "box", title: r.order_no, sub: [nm(r.customers), mdy(r.order_date)].filter(Boolean).join(" · "), any: 1, href: "custorder/" + r.id }), (x) => x.order("order_date", { ascending: false })),
+      get(H("outlets"), "outlets", "id, name, code", like("name", "code"), (r) => ({ kind: "Store", icon: "building", title: r.name || r.code, sub: r.code || "", href: "outlet/" + r.id }))
+    ]);
+    // every word typed must be in the record; at most 4 of a kind and 9 in all
+    return got.map((l) => l.filter((r) => r.title && (r.any || ws.every((x) => `${r.title} ${r.sub} ${r.all || ""}`.toLowerCase().includes(x)))).slice(0, 4)).flat().slice(0, 9);
+  };
+  const findRecords = (w) => {
+    const H = E.hasModule, none = Promise.resolve({ data: [] });
+    return Promise.all([
+      H("customers") ? sb.from("customers").select("*").neq("status", "closed").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%`).limit(100) : none,
+      H("invoices") ? sb.from("invoice_balances").select("*").neq("customer_status", "closed").or(`invoice_no.ilike.%${w}%,po_number.ilike.%${w}%`).limit(50) : none,
+      H("payments") ? sb.from("payments_received").select("*, customers(first_name,middle_name,last_name,account_no,status)").or(`receipt_no.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(50) : none,
+      H("billing") ? sb.from("pay_vouchers").select("*, pay_companies(name)").or(`voucher_no.ilike.%${w}%,reference_no.ilike.%${w}%,purpose.ilike.%${w}%`).limit(30) : none,
+      H("employees") ? sb.from("employees").select("*").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,employee_no.ilike.%${w}%,email.ilike.%${w}%`).limit(30) : none,
+      isStaff() && H("eooffice") ? sb.from("qc_tests").select("*").or(`qc_no.ilike.%${w}%,serial_no.ilike.%${w}%,item.ilike.%${w}%,brand.ilike.%${w}%,batch.ilike.%${w}%`).limit(30) : none,
+      isStaff() && H("eooffice") ? sb.from("collection_vouchers").select("*").or(`cv_no.ilike.%${w}%,received_from.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(30) : none,
+      H("customers") ? sb.from("customers").select("id, application_no, application_date, first_name, middle_name, last_name, account_no, status, created_at").ilike("application_no", `%${w}%`).limit(30) : none, // 3.99.294: applications by number
+      H("employees") ? sb.from("job_applications").select("id, application_no, full_name, position_title, company_name, status, created_at, approved_at, approval_no, employee_id").or(`application_no.ilike.%${w}%,full_name.ilike.%${w}%`).limit(30) : none
+    ]);
+  };
   V.find = async (q) => {
     const t = cleanQ(q);
     E.shell("find", `Search: ${t}`, `<div id="fdRes">${busy("Searching")}</div>`);
@@ -3000,7 +3043,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const sp = $("#tbSpin"); if (sp) sp.hidden = false;
     const w = t.split(/\s+/)[0];
     const H = E.hasModule;
-    const none = Promise.resolve({ data: [] });
     if (/^EMONQCK?\|/i.test(t) && (await E.openScanned(t)) !== false) { done(); return; }
     if ((/^(NOTICE|NTC)-/i.test(t) || /^EO\d{11,}$/i.test(t)) && isStaff()) { // 3.99.687: a NOTICE ref no shows when, who and to which customer it was sent (SQL 242)
       const { data: nt } = await Promise.resolve(sb.rpc("notice_find", { p_ref: t.replace(/^NTC-/i, "NOTICE-"), p_customer: null })).then((r) => r, () => ({ data: null }));
@@ -3018,22 +3060,14 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const appNo = /^EO-\d{4}(-\d*)?$/i.test(t); // 3.99.294: an application number is never a box
     // 3.99.416: a paper's code in any form (CLN-4827-26001, cln482726001) or its number alone (26001) finds the papers first (SQL 178)
     const dcP = isStaff() && /\d/.test(t) && t.length <= 20 ? Promise.resolve(sb.rpc("doc_code_search", { p_q: t })).then((r) => (r.error ? [] : r.data || []), () => []) : Promise.resolve([]);
+    // 3.99.720: all the lists are asked for at the same time as the paper codes and the boxes (they were asked one after another)
+    const recP = findRecords(w);
     const dcFirst = await dcP;
     // 3.99.545: ONE paper found by its code or number: open it (no list); the Back button goes to the page before the search
     if (findAll !== t && dcFirst.length === 1) { const k = DOC_KIND[dcFirst[0].kind]; if (k && here()) { done(); location.replace("#" + (k[1].endsWith("/") ? k[1] + dcFirst[0].record_id : k[1])); return; } }
     if (findAll === t) findAll = ""; else if (!appNo && !dcFirst.length && isStaff() && (await findBoxes(t, here))) { done(); return; } // 3.99.35: a box serial no or batch no // a QC form code opens that form (if there is none, the search goes on) // a typed or pasted QC form code opens the (locked) QC form
     // 3.99.415: the number alone (2026-0001, 20260001, 0001) or a full code finds the papers by their document code (SQL 177)
-    const [cs, iv, py, vo, em, qc, cv, r7, r8] = await Promise.all([
-      H("customers") ? sb.from("customers").select("*").neq("status", "closed").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%`).limit(100) : none,
-      H("invoices") ? sb.from("invoice_balances").select("*").neq("customer_status", "closed").or(`invoice_no.ilike.%${w}%,po_number.ilike.%${w}%`).limit(50) : none,
-      H("payments") ? sb.from("payments_received").select("*, customers(first_name,middle_name,last_name,account_no,status)").or(`receipt_no.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(50) : none,
-      H("billing") ? sb.from("pay_vouchers").select("*, pay_companies(name)").or(`voucher_no.ilike.%${w}%,reference_no.ilike.%${w}%,purpose.ilike.%${w}%`).limit(30) : none,
-      H("employees") ? sb.from("employees").select("*").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,employee_no.ilike.%${w}%,email.ilike.%${w}%`).limit(30) : none,
-      isStaff() && H("eooffice") ? sb.from("qc_tests").select("*").or(`qc_no.ilike.%${w}%,serial_no.ilike.%${w}%,item.ilike.%${w}%,brand.ilike.%${w}%,batch.ilike.%${w}%`).limit(30) : none,
-      isStaff() && H("eooffice") ? sb.from("collection_vouchers").select("*").or(`cv_no.ilike.%${w}%,received_from.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(30) : none,
-      H("customers") ? sb.from("customers").select("id, application_no, application_date, first_name, middle_name, last_name, account_no, status, created_at").ilike("application_no", `%${w}%`).limit(30) : none, // 3.99.294: applications by number
-      H("employees") ? sb.from("job_applications").select("id, application_no, full_name, position_title, company_name, status, created_at, approved_at, approval_no, employee_id").or(`application_no.ilike.%${w}%,full_name.ilike.%${w}%`).limit(30) : none
-    ]);
+    const [cs, iv, py, vo, em, qc, cv, r7, r8] = await recP;
     const [ca, ja] = [r7, r8].map((x) => x || { data: [] });
     if (!here()) return; // another search or page came after this one
     done();

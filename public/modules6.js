@@ -228,7 +228,7 @@
       if (m) {
         const rs = byMonth.get(m) || [];
         box.innerHTML = `<div class="btnrow"><button type="button" class="btn small" id="cvBack">${ic("back")} All months</button><b class="po-mh">${esc(monthText(m))}</b>
-          <button type="button" class="btn small" id="cvPrintM">${ic("print")} PDF</button></div>
+          ${E.paperBtns("cvPrintM", "Print", "small")}</div>
           ${E.grid({ cols: cvCols, rows: rs, onRow: true, empty: "No collection this month." })}
           <div class="lp-sum"><span>Vouchers</span><b>${rs.length}</b><span>Total collected</span><b>PHP ${peso(sum(rs))}</b></div>`;
         E.bindGrid(box, rs, (r) => (location.hash = "collection/" + r.id));
@@ -340,7 +340,7 @@
       <div class="qx-h">RESULT <small>To PASS the QC test the score must be ${PASS_MARK} or more. Each FAIL takes 10 points off.</small></div>
       <div class="qx-res">${sum("Total Pass")}${sum("Total Fail")}${sum("Issue Found")}<div class="qx-sum qx-verdict"><small>QC Result</small><span>${boxTick(false)} PASS</span><span>${boxTick(false)} FAIL</span></div></div>
       <div class="qx-foot"><div class="qx-foot-l"><div class="qx-notes"><b>NOTES</b></div>
-        <div class="qx-sign"><div><b>&nbsp;</b><span>Checked By · Signature</span></div><div><b>&nbsp;</b><span>Checked Date</span></div></div></div>
+        <div class="qx-sign one"><div><b>&nbsp;</b><span>Checked By · Signature</span></div></div></div>
         <div class="qx-stk"><div class="qx-stk-in"></div></div></div></div>`;
   }
   const printBlankQc = () => E.openPreview("QC Test Form", [qcPaper()], { onePage: true });
@@ -823,7 +823,7 @@
       <p class="muted">${esc(E.words(v.amount, "PESOS"))}</p>
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
-    </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}<button type="button" class="btn primary" id="cvPdf">${ic("print")} PDF</button>
+    </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}${E.paperBtns("cvPdf")}
       ${canW() && !locked && !waiting ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} ${canChange(v) ? "Edit" : "Request Change"}</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
       <a class="btn" href="#cvouchers">Close</a></div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
@@ -1005,7 +1005,7 @@
     return `<div class="${cls} vf-cv"><div class="vf-seal">${s === "PAID" ? ic("check") : s === "EXPIRED" ? "!" : ic("clock")}</div><div class="vf-title">${esc(s)}</div>
       <div class="vf-sub"><b>COLLECTION VOUCHER ${esc(data.cv_no)} · ${esc(s === "PAID" ? `PAID ON ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `NOT PAID YET · PAY BEFORE ${mdy(data.pay_by)}`)}</b></div>
       <table class="vf-fields"><tbody><tr><th>Voucher No</th><td>${esc(data.cv_no)}</td></tr><tr><th>Purpose</th><td>${esc(data.purpose)}</td></tr>
-        <tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr><tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
+        ${data.amount == null ? "" : `<tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr>`}<tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
         <tr><th>Status</th><td>${esc(s === "PAID" ? `PAID · ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `UNPAID · PAY BEFORE ${mdy(data.pay_by)}`)}</td></tr></tbody></table>
       <small class="vf-checked">Checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
   }

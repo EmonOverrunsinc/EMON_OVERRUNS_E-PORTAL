@@ -109,7 +109,7 @@
     // 2.4: the Terms of Payment of an invoice: the usual terms, or other terms typed in
     if (f.type === "terms") {
       const other = !!v && !E.TERMS.includes(v);
-      return `${lab}<select id="${id}" onchange="this.parentNode.querySelector('#${id}_x').hidden = this.parentNode.querySelector('[for=${id}_x]').hidden = this.value !== 'OTHER'">
+      return `${lab}<select id="${id}" data-other="${id}_x">
           <option value="">—</option>${E.TERMS.map((t) => `<option ${t === v ? "selected" : ""}>${t}</option>`).join("")}<option value="OTHER" ${other ? "selected" : ""}>OTHER (type the terms)</option></select>
         <label for="${id}_x" ${other ? "" : "hidden"}>Other Terms</label><input type="text" id="${id}_x" maxlength="60" value="${esc(other ? v : "")}" ${other ? "" : "hidden"}>`;
     }
@@ -118,6 +118,11 @@
     const val = f.type === "date" ? String(v || "").slice(0, 10) : v ?? "";
     return `${lab}<input type="${t}" id="${id}" value="${esc(val)}" ${step ? `step="${step}" min="0"` : ""}>`;
   }
+  document.addEventListener("change", (e) => { // OTHER shows the box to type the terms
+    const box = e.target.dataset?.other; if (!box) return;
+    const root = e.target.parentNode;
+    root.querySelector("#" + box).hidden = root.querySelector(`[for=${box}]`).hidden = e.target.value !== "OTHER";
+  });
   function readField(f, root) {
     const el = $("#ed_" + f.k, root);
     if (f.type === "bool") return el.checked;
@@ -368,6 +373,8 @@
     Employee: ["employees", "employee_no", "employee"], Project: ["projects", "project_no", "project"], "Project Payment": ["project_payments", "payment_no", "project", "project_id"],
     "E-Bill": ["stock_bills", "bill_no", "stockbill"], "E-Bill Statistics": ["stock_bills", "bill_no", "stockbill"], "Stock-Bill Statistics": ["stock_bills", "bill_no", "stockbill"]
   };
+  // the papers with one total amount: their first numbers and their document codes (payslips are never checked)
+  const AMOUNT_NO = /^(?:(?:INV|ACK|PAY|CLN|EOC|CV|RPT|SOA|ORD|PO|PVC)-|(?:BD|MN)\d{8})/;
   V.verify = async (code) => {
     const inside = !!(S.session && S.profile?.status === "active");
     const body = `
@@ -380,10 +387,41 @@
           <button type="submit" class="btn primary">${ic("check")} Verify</button>
         </form>
         <div class="btnrow center"><button type="button" class="btn" id="vfScan">${ic("camera")} Scan with Camera</button><label class="btn" for="vfImg">${ic("image")} Upload Photo of Code</label><input type="file" id="vfImg" accept="image/*" hidden></div>
+        ${inside ? "" : `<p class="vf-site">${ic("lock")} The only official page is <b>${esc((C.company.website || "").replace(/^https?:\/\//, ""))}/verify</b></p>`}
       </section>
-      <div id="vfResult"></div>`;
+      <div id="vfResult"></div><div id="vfMore"></div>`;
     if (inside) E.shell("verify", "Verification", body); else E.miniShell("Verification", body, { home: "#verify" });
     const run = async (raw) => {
+      if ($("#vfMore")) $("#vfMore").innerHTML = "";
+      await check(raw);
+      more();
+    };
+    // 3.99.716: under a result: the AMOUNT CHECK (a changed amount on a paper is found without showing the real one) and
+    // a button for the next paper
+    const more = () => {
+      const box = $("#vfMore"), out = $("#vfResult"); if (!box || !out || !$(".verify-hero")?.hidden) return;
+      const no = $("#vfCode").value.trim().toUpperCase();
+      const withAmount = !inside && !out.querySelector(".vf-bad") && AMOUNT_NO.test(no);
+      box.innerHTML = `${withAmount ? `<form class="vf-amt" id="vfAmt" autocomplete="off"><label for="vfAmtIn">${ic("shield")} Is the amount on your paper correct?</label>
+          <div><input type="text" inputmode="decimal" id="vfAmtIn" maxlength="18" placeholder="Total written on the paper"><button type="submit" class="btn primary">Check</button></div>
+          <p id="vfAmtOut" role="status">Type the total amount of ${esc(no)} exactly as printed.</p></form>` : ""}
+        <div class="btnrow center"><button type="button" class="btn" id="vfNext">${ic("search")} Check Another Paper</button></div>`;
+      $("#vfNext").onclick = () => { history.replaceState(null, "", "#verify"); V.verify(""); window.scrollTo(0, 0); };
+      if ($("#vfAmt")) $("#vfAmt").onsubmit = async (e) => {
+        e.preventDefault();
+        const say = (cls, html) => { const o = $("#vfAmtOut"); if (o) { o.className = cls; o.innerHTML = html; } };
+        const typed = $("#vfAmtIn").value.replace(/[^0-9.]/g, "");
+        if (!/^\d+(\.\d{1,2})?$/.test(typed)) return say("bad", "Type the amount in numbers, for example 12,500.00");
+        const btn = $("button", e.target); btn.disabled = true;
+        const { data, error } = await sb.rpc("verify_amount", { p_no: no, p_amount: Number(typed) }).then((r) => r, (x) => ({ error: x }));
+        btn.disabled = false;
+        if (error) return say("bad", esc(/Too many/.test(error.message || "") ? error.message : "The amount cannot be checked right now. Please try again later."));
+        if (!data?.found) return say("", "This record has no amount to check.");
+        say(data.match ? "ok" : "bad", data.match ? `${ic("check")} CORRECT: ${esc(peso(typed))} is the amount on record.`
+          : `${ic("x")} NOT THE SAME: ${esc(peso(typed))} is not the amount on record. The paper may have been changed. Do not accept it, and <a href="#contact">contact us</a>.`);
+      };
+    };
+    const check = async (raw) => {
       let t = String(raw || "").trim();
       if (!t) return toast("Type a record number or scan its code.", true);
       const dv = E.deliveryHashOf?.(t); // 3.39: an order paper: its Complete Delivery page
@@ -470,7 +508,7 @@
       if (error) { out.innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(error.message)}</div></div>`; return; }
       if (!data?.found) {
         const sealOf = await sb.rpc("seal_by_ref", { p_ref: shown }).then((r) => r.data, () => null); // 3.99.240
-        if (sealOf && !run._seal) { run._seal = true; try { await run(sealOf); } finally { run._seal = false; } return; }
+        if (sealOf && !check._seal) { check._seal = true; try { await check(sealOf); } finally { check._seal = false; } return; }
         out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NO RECORD FOUND</div>
           <div class="vf-sub">“${esc(shown)}” is not a record in the ${esc(E.APP)}. Check the number and try again.</div></div>`;
         return;

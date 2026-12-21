@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.725"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.726"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.725"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.726"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -289,7 +289,8 @@
   const eyeOpen = () => !!eyeFor && eyeFor === S.session?.user?.id;
   const eyeCovers = () => isAdmin() && !eyeOpen() && EYE_PAGES.has(location.hash.slice(1).split("/")[0]);
   const AMOUNT = /(^|[^\d.,])-?\d[\d,]*\.\d{2}(?!\d|\.\d)/g; // an amount as peso() writes it: 1,234.00
-  const coverText = (v) => v.replace(AMOUNT, "$1•••••");
+  const IN_WORDS = /\b(PESOS|TAKA) [A-Z][A-Z ,&-]*(\d\d\/100 )?ONLY\b/g; // the same amount in words
+  const coverText = (v) => v.replace(AMOUNT, "$1•••••").replace(IN_WORDS, "$1 •••••");
   const covered = new WeakMap(); // the cover (or the box with a covered tip) -> the real words
   function coverAmounts(root) {
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = root.nodeType === 3 ? [root] : [];
@@ -402,19 +403,14 @@
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
     const text = [`${C.company.name} E-PORTAL · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${rows.length} line(s)`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
-    saveFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself (no ZIP), opens in Notepad
+    downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself, opens in Notepad
   }
-  async function downloadZip(name, original) {
-    const Zip = await need("zip"), archive = new Zip();
-    archive.file(name, original);
-    const blob = await archive.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
-    saveFile(name.replace(/\.[^.]+$/, "") + ".zip", blob);
-  }
-  function saveFile(name, blob) {
-    const url = URL.createObjectURL(blob), save = document.createElement("a");
+  // 3.99.720: a download is the file itself (a PDF opens with one tap), no longer inside a ZIP
+  async function downloadFile(name, original) {
+    const url = URL.createObjectURL(original), save = document.createElement("a");
     save.href = url;
     save.download = name;
-    save.dataset.zipReady = "1";
+    save.dataset.ready = "1";
     document.body.appendChild(save);
     save.click();
     save.remove();
@@ -422,7 +418,7 @@
   }
   document.addEventListener("click", async (event) => {
     const link = event.target.closest?.("a[download]");
-    if (!link || link.dataset.zipReady === "1" || !/\.(pdf|csv|docx?|xlsx?)$/i.test(link.getAttribute("download") || "")) return;
+    if (!link || link.dataset.ready === "1" || !/\.(pdf|txt|csv|docx?|xlsx?)$/i.test(link.getAttribute("download") || "")) return;
     event.preventDefault();
     const originalName = link.getAttribute("download") || "Document";
     const url = link.href;
@@ -430,9 +426,9 @@
       link.setAttribute("aria-busy", "true");
       const response = await fetch(url);
       if (!response.ok) throw new Error("Download unavailable");
-      await downloadZip(originalName, await response.blob());
+      await downloadFile(originalName, await response.blob());
     } catch (error) {
-      toast(`Could not download the ZIP: ${error.message || error}`, true);
+      toast(`Could not download the file: ${error.message || error}`, true);
     } finally {
       link.removeAttribute("aria-busy");
     }
@@ -571,7 +567,7 @@
     alert: '<path d="M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/>',
     info: '<path d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/>',
   };
-  const ic = (name, cls = "") => `<svg class="ic ms ${cls}" viewBox="0 -960 960 960" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  const ic = (name, cls = "") => `<svg class="ic ms ${cls}" data-i="${name}" viewBox="0 -960 960 960" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
   // A new message takes the place of the one before, except that an error stays for its time when a message that is
   // not an error comes after it (so "saved" can never hide that something failed); the newer message shows below it.
@@ -736,6 +732,7 @@
     }));
   }
   const whenIdle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   addEventListener("load", () => whenIdle(() => need("bwip").catch(() => {})), { once: true });
 
   // ---------- Enter goes to the next box (2.6.2) ----------
@@ -1895,6 +1892,7 @@
           <input type="search" id="tbQ" placeholder="Search" aria-label="Search records" autocomplete="off">
           <span class="spin sm" id="tbSpin" hidden></span>
           <button type="button" class="scanbtn" id="tbScan" aria-label="Scan a QR code or barcode" title="Scan a QR code or barcode">${ic("scan")}<span>Scan</span></button>
+          <div class="tb-hits" id="tbHits" role="listbox" aria-label="Results" hidden></div>
         </form>
         <div class="tb-right">
           <button type="button" class="iconbtn" id="tbChat" aria-label="Messages" title="Messages">${ic("chat")}<span class="badge" id="tbChatBadge" hidden>0</span></button>
@@ -1956,6 +1954,7 @@
       const h = "find/" + encodeURIComponent(q);
       if (location.hash.slice(1) === h) route(); else location.hash = h;
     };
+    bindQuickFind();
     $("#tbScan").onclick = () => scanDialog((text) => openScanned(text));
     $("#tbChat").onclick = () => { if (window.EO.openChat) window.EO.openChat(); else toast("Messages are not available at the moment.", true); };
     const toggle = (id) => { const el = $(id); const show = el.hidden; $$(".pop").forEach((p) => (p.hidden = true)); el.hidden = !show; if (show && id === "#mailPop") loadMail(); };
@@ -1963,6 +1962,49 @@
     $("#tbUser").onclick = (e) => { e.stopPropagation(); toggle("#userPop"); };
     document.onclick = (e) => { if (!e.target.closest(".pop")) $$(".pop").forEach((p) => (p.hidden = true)); };
     refreshBadges();
+  }
+
+  // 3.99.720: RESULTS WHILE TYPING: the pages of the menu at once, and the records (customers, invoices, receipts, employees,
+  // orders, stores) a moment after the last letter. Arrow keys and Enter choose; Enter alone searches everything as before.
+  function bindQuickFind() {
+    const q = $("#tbQ"), box = $("#tbHits"); if (!q || !box) return;
+    let timer = 0, turn = 0, at = -1;
+    const seen = new Map(); // what was found for the words typed in the last minute
+    const hide = () => { clearTimeout(timer); turn++; box.hidden = true; at = -1; };
+    const pagesFor = (t) => [...MENU.map((m) => [m.k, m.label, m.icon]), ...OTHER.filter((o) => o[2]()).map((o) => [o[0], o[1], o[3]])]
+      .filter(([k, l]) => l.toLowerCase().split(/\s+/).some((x) => x.startsWith(t)) && canOpen(k)).slice(0, 3)
+      .map(([k, l, i]) => ({ kind: "Page", icon: i, title: l, sub: "", href: k }));
+    const draw = (t, rows, busyNow) => {
+      const list = [...pagesFor(t.toLowerCase()), ...rows];
+      at = -1;
+      box.innerHTML = list.map((r) => `<a role="option" href="#${esc(r.href)}"><span class="th-ic">${ic(r.icon)}</span><span class="th-m"><b>${esc(r.title)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span><em>${esc(r.kind)}</em></a>`).join("")
+        + (busyNow ? `<div class="th-wait"><span class="spin sm"></span> Searching</div>` : `<button type="submit" class="th-all">${ic("search")} ${list.length ? "See all results" : "Search everything"} for “${esc(t)}”</button>`);
+      box.hidden = false;
+    };
+    q.addEventListener("input", () => {
+      const t = q.value.trim(); clearTimeout(timer); const my = ++turn;
+      if (t.length < 2) { box.hidden = true; return; }
+      const old = seen.get(t.toLowerCase());
+      if (old && Date.now() - old.at < 60000) return draw(t, old.rows, false);
+      draw(t, [], true);
+      timer = setTimeout(async () => {
+        const rows = await Promise.resolve(window.EO.quickFind?.(t)).then((r) => r || [], () => []);
+        if (my !== turn || !box.isConnected) return; // more was typed
+        seen.set(t.toLowerCase(), { at: Date.now(), rows }); draw(t, rows, false);
+      }, 220);
+    });
+    q.addEventListener("keydown", (e) => {
+      if (box.hidden) return;
+      const all = $$("a", box);
+      if (e.key === "Escape") { hide(); return; }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && all.length) {
+        e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : at < 0 ? 0 : -1) + all.length) % all.length;
+        all.forEach((a, i) => a.classList.toggle("on", i === at)); all[at].scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && at >= 0) { e.preventDefault(); all[at].click(); }
+    });
+    box.addEventListener("click", (e) => { if (e.target.closest("a")) { q.blur(); hide(); } });
+    $("#tbSearch").addEventListener("submit", hide);
+    $("#tbSearch").addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#tbSearch")?.contains(e.relatedTarget)) setTimeout(() => { if (!$("#tbSearch")?.contains(document.activeElement)) hide(); }, 180); });
   }
 
   // Notification (bell) and unread message (chat) counters; fetched at most every 15 seconds.
@@ -2607,6 +2649,8 @@
         at = i + code.length;
       }
       if (at < txt.length) frag.append(txt.slice(at));
+      // 3.99.720: in a row of boxes (flex) every piece would become its own box with a gap: the whole text stays in one
+      if (parts.length && frag.childNodes.length > 1 && /flex|grid/.test(getComputedStyle(t.parentElement).display)) { const one = document.createElement("span"); one.append(frag); t.replaceWith(one); continue; }
       t.replaceWith(frag);
     }
   });
@@ -3131,9 +3175,9 @@
   });
   // ---------- report preview window ----------
   // size: "" (A4 portrait), "landscape" (A4 landscape), "a5l" (A5 landscape slip) or "letter" (US Letter portrait, 3.99.423).
-  // Download: each page of the preview becomes a page of an original-resolution PDF inside a ZIP (A4; A5 or A4 across), but
+  // Download: each page of the preview becomes a page of an original-resolution PDF (A4; A5 or A4 across), but
   // without the web address, date and page number that an iPad (Safari) prints at the bottom of every web page. A page
-  // longer than one sheet goes on to the next sheet (cut at a white line between rows). The ZIP downloads directly.
+  // longer than one sheet goes on to the next sheet (cut at a white line between rows). The PDF downloads directly.
   // Keep the straight security lines as PDF text so magnifying an issued card preserves each letter.
   function drawCardMicrotext(pdf, page, mmPerPixel, left, top, sheetHeight, ar = false) {
     const bounds = page.getBoundingClientRect();
@@ -3284,6 +3328,8 @@
       if (card) await arimo(document);
       let words = card ? cardTextRuns(card) : []; // 3.99.562: the card's words, written as real text after the picture
       const canvas = await h2c(pg, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false,
+        // 3.99.720: only this page is copied (not the open screen with its lists nor the other pages): much faster on a phone
+        ignoreElements: (el) => (el.parentNode === document.body && !el.contains(pg)) || (el !== pg && el.classList?.contains("page")),
         onclone: async (doc, clone) => {
           for (const el of clone.querySelectorAll(":scope > .pg-edge[data-words]")) if (edgeWords(el)) el.style.backgroundImage = "none"; // 3.99.565: written as real text
           if (!card) return;
@@ -3350,14 +3396,12 @@
       author: C.company.name, creator: `${C.company.name} E-PORTAL`, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
     return pdf.output("blob");
   }
-  async function savePdf(pv, desk, title, btn, file = "") { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
+  async function savePdf(pv, desk, title, btn, file = "", pop = null) { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
     if (btn.disabled) return;
     const label = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = `<span class="spin sm"></span> Preparing ZIP…`;
+    btn.disabled = true; btn.innerHTML = `<span class="spin sm"></span> Preparing PDF…`;
     // 3.99.386: a loading pop-up while the PDF is made; "Downloaded" when it is done
-    const pop = document.createElement("div"); pop.className = "dl-pop"; pop.setAttribute("role", "status");
-    pop.innerHTML = `<div class="dl-card"><span class="dl-ring"><i></i></span><b>Preparing your document</b><small>${esc(title)}</small><span class="dl-bar"><i></i></span></div>`;
-    document.body.appendChild(pop); requestAnimationFrame(() => pop.classList.add("in"));
+    pop ||= workPop("Preparing your document", title);
     let ok = false;
     const capture = desk.cloneNode(true);
     capture.removeAttribute("id");
@@ -3370,7 +3414,7 @@
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
       const blob = await renderPdf(capture, { title, trx: capture.querySelector(".pg-trx")?.textContent.replace(/^TRX ID\s*/, "") || "" });
       const name = (String(file || title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
-      await downloadZip(name, blob); ok = true;
+      await downloadFile(name, blob); ok = true;
     } catch (e) {
       console.error(e);
       toast(`Could not make the PDF: ${e.message || e}. Use Print instead.`, true);
@@ -3379,6 +3423,7 @@
       btn.disabled = false; btn.innerHTML = label;
       if (ok) { pop.classList.add("done"); pop.querySelector("b").textContent = "Downloaded"; setTimeout(() => pop.remove(), 1400); } else pop.remove();
     }
+    return ok;
   }
   // 3.99.192: the security band of every printed page: fine waves and two lines of EMON OVERRUNS with the document's own number
   // (from the title: Invoice INV-202611-0001 → INV-202611-0001), small to big; nothing else
@@ -3901,7 +3946,46 @@
       while (el.scrollWidth > el.clientWidth + 1 && f > fs * .55) { f -= fs * .04; el.style.setProperty("font-size", f.toFixed(2) + "px", "important"); el.style.setProperty("letter-spacing", "0", "important"); }
     });
   }
+  // 3.99.720: PRINT PRINTS: a button with the printer opens the print window at once, a button with the download arrow saves the
+  // PDF at once, and only View (the eye) shows the paper first. The last button pressed says what is wanted; data-paper
+  // ("print", "pdf" or "view") says it in the button itself, and data-press presses the paper's own button for it.
+  let paperWant = null;
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    const b = e.target.closest?.("button, a, [role=button]");
+    if (!b || b.closest(".preview")) { if (!b) paperWant = null; return; }
+    const icon = b.querySelector('svg[data-i="print"], svg[data-i="download"]')?.dataset.i;
+    const how = b.dataset.paper || (icon && !/^\s*(open|view)\b/i.test(b.textContent) ? (icon === "print" ? "print" : "pdf") : "");
+    paperWant = how ? { how, at: Date.now() } : null;
+    if (b.dataset.press) { e.preventDefault(); document.getElementById(b.dataset.press)?.click(); }
+  }, true);
+  const wantedPaper = () => { const w = paperWant; paperWant = null; return w && w.how !== "view" && Date.now() - w.at < 60000 ? w.how : ""; };
+  // the three buttons of a paper: View, Print, Download (id: the button whose onclick opens the paper)
+  const paperBtns = (id, label = "Print", cls = "primary") => `<span class="paper-btns"><button type="button" class="btn ${cls}" id="${id}">${ic("print")} ${esc(label)}</button><button type="button" class="btn ico" data-paper="pdf" data-press="${id}" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-paper="view" data-press="${id}" title="View" aria-label="View">${ic("eye")}</button></span>`;
+  function workPop(text, title) { // the small "Preparing" window
+    const pop = document.createElement("div"); pop.className = "dl-pop"; pop.setAttribute("role", "status");
+    pop.innerHTML = `<div class="dl-card"><span class="dl-ring"><i></i></span><b>${text}</b><small>${esc(title)}</small><span class="dl-bar"><i></i></span></div>`;
+    document.body.appendChild(pop); requestAnimationFrame(() => pop.classList.add("in"));
+    return pop;
+  }
+  // the print window for a paper that is not shown: the paper goes away when the printing is over. A phone or tablet still
+  // reads the paper while its print window is open, so there it goes at the next touch. When the browser does not open the
+  // print window by itself, the paper is shown with its Print button.
+  async function printDirect(pv, print) {
+    let opened = false;
+    const began = () => { opened = true; };
+    const over = () => { if (pv.isConnected && pv.classList.contains("direct")) closePreview(); };
+    const show = () => { if (pv.isConnected) { pv.classList.remove("direct"); toast("Press Print to open the print window."); } };
+    const touch = matchMedia("(pointer: coarse)").matches || !!window.EOApp?.print;
+    addEventListener("beforeprint", began, { once: true });
+    if (touch) setTimeout(() => addEventListener("pointerdown", over, { once: true, capture: true }), 1000);
+    else addEventListener("afterprint", over, { once: true });
+    try { await print(); } catch (_) { return show(); }
+    if (window.EOApp?.print) return;
+    setTimeout(() => { removeEventListener("beforeprint", began); if (!opened) show(); }, 1500);
+  }
   function openPreview(title, pages, opts = {}) {
+    if (!("auto" in opts) || !opts.auto) opts = { ...opts, auto: wantedPaper() };
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
     pages = pages.map((p) => String(p).replace(/>(\s|&nbsp;)*[—–-](\s|&nbsp;)*</g, "><")); // 3.99.228: nothing written: nothing printed
     // the barcodes are drawn first: a print made while the barcode maker was still loading opens when it is there
@@ -3920,12 +4004,16 @@
     S.docTitle = document.title;
     document.title = title; // "Save as PDF" uses this as the file name
     const pv = document.createElement("div");
-    pv.className = "preview";
+    const direct = !!opts.auto;
+    pv.className = "preview" + (direct ? " direct" : "");
+    let pop = direct ? workPop(opts.auto === "print" ? "Preparing to print" : "Preparing your document", title) : null;
+    const popGone = () => { pop?.remove(); pop = null; };
+    if (opts.auto !== "print") Promise.all([need("h2c"), need("jspdf")]).catch(() => {}); // ready before Download is pressed
     pv.innerHTML = `
       <div class="pv-title">Preview — ${esc(title).replace(/-/g, "\u2011")}${opts.locked ? `<span class="pv-lock">${ic("lock")} LOCKED</span>` : ""}</div>
       <div class="pv-tools">
         <button type="button" class="btn primary" id="pvPrint">${ic("print")} Print</button>
-        <button type="button" class="btn" id="pvPdf">${ic("download")} Download ZIP</button>
+        <button type="button" class="btn" id="pvPdf">${ic("download")} Download PDF</button>
         <label for="pvZoom">Zoom</label>
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
@@ -3983,7 +4071,15 @@
       if (opts.locked && pv.isConnected) lockPapers($("#pvDesk", pv)); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
       // 3.99.527: opened from "Download Form" / "Print Form": the download or the print starts by itself when the paper is ready
-      if (opts.auto && pv.isConnected) setTimeout(() => $(opts.auto === "print" ? "#pvPrint" : "#pvPdf", pv)?.click(), 250);
+      if (!direct) return;
+      if (!pv.isConnected) { popGone(); return; }
+      requestAnimationFrame(() => requestAnimationFrame(async () => {
+        if (opts.auto === "print") { popGone(); printDirect(pv, printNow); return; }
+        const p = pop; pop = null;
+        logPrint("download"); refitOnePage(desk);
+        if (await savePdf(pv, desk, title, $("#pvPdf", pv), opts.file, p)) { if (pv.isConnected) closePreview(); }
+        else pv.classList.remove("direct");
+      }));
     });
     document.body.appendChild(pv);
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
@@ -4020,12 +4116,13 @@
     const desk = $("#pvDesk", pv);
     // 3.99.677: PRINT opens the print window at once (Windows app 1.9: the Windows print window; Android app 3.0: the
     // Android print window); no PDF viewer or browser in between
-    $("#pvPrint", pv).onclick = async () => {
+    const printNow = async () => {
       logPrint("print"); refitOnePage(desk);
       if (!window.EOApp?.print) { window.print(); return; }
       const r = await window.EOApp.print().catch((e) => ({ error: String(e) }));
       if (r?.error) window.print();
     };
+    $("#pvPrint", pv).onclick = printNow;
     $("#pvPdf", pv).onclick = (e) => { logPrint("download"); refitOnePage(desk); savePdf(pv, desk, title, e.currentTarget, opts.file); };
     $("#pvClose", pv).onclick = closePreview;
     // 3.29: every document keeps its A4 layout; on a screen narrower than the page (a phone), Fit shows the whole A4
@@ -4105,13 +4202,13 @@
     const admin = isAdmin();
     const BUILT = [
       { key: "sigform", title: "SIGNATURE FORM", note: "Employee signs 3 times · for the E-Portal and EOID card · A4", // 3.99.671
-        act: `<button type="button" class="btn primary" id="fmSgPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printSignatureForm2() },
+        act: paperBtns("fmSgPrint"), run: () => window.EO.printSignatureForm2() },
       { key: "retform", title: "RETURN RECORD FORM", note: "Returned boxes and items · fill by hand · A4",
-        act: `<button type="button" class="btn primary" id="fmRtPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printReturnForm2() },
+        act: paperBtns("fmRtPrint"), run: () => window.EO.printReturnForm2() },
       { key: "jobapp", title: "EMPLOYEE JOB APPLICATION FORM", note: "New employee · fill by hand · A4",
-        act: `<button type="button" class="btn primary" id="fmJaPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printBlankJobApp() },
+        act: paperBtns("fmJaPrint"), run: () => window.EO.printBlankJobApp() },
       { key: "qc", title: "QC TEST FORM", note: "QC check by hand · A4",
-        act: `<button type="button" class="btn primary" id="fmQcPrint">${ic("print")} Print / Download PDF</button>`, run: () => window.EO.printBlankQc() }
+        act: paperBtns("fmQcPrint"), run: () => window.EO.printBlankQc() }
     ];
     shell("forms", "Forms", `
       ${admin ? `<form class="options" id="fmForm"><fieldset class="opt" style="flex:1 1 100%"><legend>Upload New Form</legend>
@@ -4143,7 +4240,7 @@
           `<button type="button" class="btn primary" data-dl="${r.id}">${ic("download")} Download</button>${admin ? `<button type="button" class="btn danger" data-rm="${r.id}">${ic("trash")} Remove</button>` : ""}`,
           r.visible === false)))).join(""))
         || `<div class="grid-wrap"><div class="empty">No forms have been posted yet.</div></div>`;
-      built.forEach((x) => { const fm = $(`[data-fm="${x.key}"]`); $$("button:not([data-vis])", fm).forEach((b) => (b.onclick = x.run)); });
+      built.forEach((x) => { const fm = $(`[data-fm="${x.key}"]`); $(".paper-btns .btn", fm).onclick = x.run; });
       $$("[data-dl]").forEach((b) => (b.onclick = async () => {
         const f = rows.find((r) => r.id === b.dataset.dl);
         const { data: s, error: e2 } = await sb.storage.from("forms").createSignedUrl(f.storage_path, 120, { download: f.file_name });
@@ -4626,7 +4723,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),

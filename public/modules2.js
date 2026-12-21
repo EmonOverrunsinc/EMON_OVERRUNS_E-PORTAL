@@ -45,9 +45,12 @@
       <option value="viewer" ${role === "viewer" ? "selected" : ""}>User (view only) — chosen menus, can only look</option>
       <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin — every menu; no approvals, deletes or access changes</option>
       <option value="admin" ${role === "admin" ? "selected" : ""}>Admin — everything, approves</option></select>
-    <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" onclick="document.querySelectorAll('input[name=emMod]').forEach((x) => (x.checked = true))">All</button><button type="button" class="btn small" onclick="document.querySelectorAll('input[name=emMod]').forEach((x) => (x.checked = false))">None</button></div>
+    <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" data-allmenus="1">All</button><button type="button" class="btn small" data-allmenus="0">None</button></div>
       <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) || (k === "billing" && mods.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
+  document.addEventListener("click", (e) => { // Menu Access: All / None
+    const b = e.target.closest?.("[data-allmenus]"); if (b) $$("input[name=emMod]").forEach((x) => (x.checked = b.dataset.allmenus === "1"));
+  });
   const readAccess = () => ({ role: $("#emRole").value, modules: $$("input[name=emMod]:checked").map((x) => x.value) });
 
   // 3.27: one form for New Employee and Edit Employee (the Director edits every detail of an employee)
@@ -925,10 +928,10 @@
       const ym = $("#prMonth").value, m = ym + "-01";
       const nm = (() => { const [y, n] = ym.split("-").map(Number); return n === 12 ? `${y + 1}-01-01` : `${y}-${String(n + 1).padStart(2, "0")}-01`; })();
       const [{ data, error }, act, bal, pays, allSlips] = await Promise.all([
-        sb.from("payslips").select("*, employees(first_name,last_name,employee_no,position)").eq("period_month", m).order("pay_date"),
+        sb.from("payslips").select("*, employees(first_name,middle_name,last_name,employee_no,position)").eq("period_month", m).order("pay_date"),
         sb.from("employees").select("*").neq("status", "terminated").order("employee_no"),
         readPay(sb.from("payslip_balances").select("*")),
-        readPay(sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name,last_name,employee_no)").gte("pay_date", m).lt("pay_date", nm).order("pay_date").order("created_at")),
+        readPay(sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name,middle_name,last_name,employee_no)").gte("pay_date", m).lt("pay_date", nm).order("pay_date").order("created_at")),
         sb.from("payslips").select("id, employee_id, pay_type, period_month, pay_date, net_pay, advance_deduction, other_deductions, issued_at").gte("pay_date", m).lt("pay_date", nm)]);
       if (!ok()) return;
       if (error) return fail(error, "Could not load payroll");
@@ -979,7 +982,7 @@
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", num: true, get: (r) => peso(r.paid) },
           { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
         rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] },
-        criteria: `Month: ${$("#prMonth").value}`
+        criteria: `Month: ${monthText(m)}`
       }));
     };
     load();

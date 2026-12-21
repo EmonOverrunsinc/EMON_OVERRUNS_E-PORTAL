@@ -1,0 +1,132 @@
+// WHO CAN SEE WHAT. Every SQL file of supabase/ is run in its own empty database (so a file that cannot run is found
+// too), then the rules are tried as a visitor, as staff with few menus, and as the Director.
+// Needs DATABASE_URL (see README.md); without it these tests are skipped.
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { DB } from "./setup.mjs";
+
+const skip = DB ? false : "DATABASE_URL is not set (an empty PostgreSQL database for the tests)";
+const SUPA = new URL("../../supabase/", import.meta.url);
+const NAME = "eo_security_test";
+const at = (name) => { const u = new URL(DB); u.pathname = "/" + name; return u.href; };
+const run = (url, sql) => execFileSync("psql", [url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: 1e8,
+  env: { ...process.env, PGOPTIONS: "-c client_min_messages=error -c search_path=public,extensions" } });
+const ONLY_LIVE = /^(197|224)_/; // these two give back one real ID card: they need the live records
+
+const U = { boss: "10000000-0000-4000-8000-000000000001", money: "10000000-0000-4000-8000-000000000002", shop: "10000000-0000-4000-8000-000000000003", waiting: "10000000-0000-4000-8000-000000000004" };
+const CUST = "20000000-0000-4000-8000-000000000001", ORD = "30000000-0000-4000-8000-000000000001", EMP = "40000000-0000-4000-8000-000000000001";
+
+before(() => {
+  if (!DB) return;
+  run(DB, `drop database if exists ${NAME} with (force);`);
+  run(DB, `create database ${NAME};`);
+  const files = ["portal_init.sql", ...readdirSync(SUPA).filter((f) => /^\d{3}_.*\.sql$/.test(f) && !ONLY_LIVE.test(f)).sort()];
+  run(at(NAME), readFileSync(new URL("supabase-shim.sql", import.meta.url), "utf8"));
+  // all in one go (a lot faster than one psql for each file); an error names the file it came from
+  const all = files.map((f) => `\\echo ${f}\nbegin;\n${readFileSync(new URL(f, SUPA), "utf8").replace(/\r/g, "").replace(/create extension if not exists pg_(cron|net)[^;\n]*;?/gi, "select 1;")}\n;commit;`);
+  try { run(at(NAME), `set synchronous_commit = off;\n${all.join("\n")}`); }
+  catch (e) { throw new Error(`${(String(e.stdout).match(/^\w+\.sql$/gm) || ["?"]).pop()}: ${String(e.stderr || e).slice(0, 600)}`); }
+  run(at(NAME), `set session_replication_role = replica;
+    do $x$ declare c record; begin -- the test rows fill only what the tests read
+      for c in select table_name, column_name from information_schema.columns k where table_schema = 'public' and is_nullable = 'NO' and is_generated = 'NEVER' and column_default is null
+          and table_name in ('customers', 'customer_invoices', 'employees', 'payslips', 'customer_orders', 'collection_vouchers', 'order_letters')
+          and column_name <> 'id' loop
+        execute format('alter table public.%I alter column %I drop not null', c.table_name, c.column_name); end loop; end $x$;
+    update public.company_settings set legal_version = '' where id = 1;
+    insert into public.profiles (id, email, full_name, role, status, modules) values
+      ('${U.boss}', 'boss@example.test', 'THE BOSS', 'admin', 'active', null),
+      ('${U.money}', 'money@example.test', 'MONEY STAFF', 'staff', 'active', '{customers,invoices,payments,money}'),
+      ('${U.shop}', 'shop@example.test', 'SHOP STAFF', 'staff', 'active', '{outlets}'),
+      ('${U.waiting}', 'new@example.test', 'NOT APPROVED', 'viewer', 'pending', null);
+    insert into public.customers (id, first_name, last_name, account_no, application_no, public_id, status, application_date) values ('${CUST}', 'Ana', 'Cruz', 'A-2026-0001', 'EO-2026-0001', 'BD20260001', 'active', '2026-01-05');
+    insert into public.customer_invoices (invoice_no, customer_id, invoice_date, total_amount) values ('INV-202601-0001', '${CUST}', '2026-01-10', 5000);
+    insert into public.employees (id, employee_no, first_name, last_name, status) values ('${EMP}', 'EOID-2026-0001', 'Ben', 'Reyes', 'active');
+    insert into public.payslips (payslip_no, employee_id, period_month, pay_date, basic_pay) values ('PS-202601-0001', '${EMP}', '2026-01-01', '2026-01-31', 21000);
+    insert into public.customer_orders (id, order_no, customer_id, status) values ('${ORD}', 'PO-202601-0001', '${CUST}', 'approved');
+    insert into public.collection_vouchers (cv_no, amount, received_from, status, cv_date) values ('CV-202601-001', 7500, 'ANA CRUZ', 'paid', '2026-01-12');
+    insert into public.order_letters (order_no, customer_id, subject, status) values ('EO-2026-01-0001', '${CUST}', 'Test letter', 'approved');
+    insert into public.messages (sender_id, recipient_id, file_path) values ('${U.boss}', '${U.money}', 'chat/x/private.jpg');
+    insert into storage.objects (bucket_id, name, owner, owner_id) values
+      ('records', 'chat/x/private.jpg', '${U.boss}', '${U.boss}'), ('records', 'corder/${ORD}/delivery_1_a.jpg', null, null);`);
+});
+
+// what a login (or a visitor: null) gets for a query; the changes are undone
+function as(who, sql, { headers = "", op = "" } = {}) {
+  const claims = who ? JSON.stringify({ sub: U[who], role: "authenticated" }) : "";
+  return run(at(NAME), `begin; select set_config('request.jwt.claims', '${claims}', true), set_config('request.headers', '${headers}', true), set_config('storage.operation', '${op}', true) \\g /dev/null
+    set local role ${who ? "authenticated" : "anon"};\n${sql};\nrollback;`).trim();
+}
+const json = (...a) => JSON.parse(as(...a));
+const field = (r, name) => (r.fields.find(([k]) => k === name) || [])[1];
+
+test("every table has row level security", { skip }, () => {
+  assert.equal(run(at(NAME), "select string_agg(relname, ', ') from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity").trim(), "");
+});
+
+test("a visitor and a login not approved yet read no private table", { skip }, () => {
+  // counts the rows of every table and view in one go; a table that is refused outright counts as nothing
+  const seen = (who) => as(who, `do $x$ declare t text; n bigint; hit text := ''; begin
+      for t in select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v') order by 1 loop
+        begin execute format('select count(*) from public.%I', t) into n; if n > 0 then hit := hit || ' ' || t; end if;
+        exception when others then null; end;
+      end loop; perform set_config('test.hit', btrim(hit), true); end $x$; select current_setting('test.hit')`)
+    .split(" ").filter((t) => t && !["company_settings", "job_positions", "office_hours"].includes(t)); // public on purpose
+  assert.deepEqual(seen(null), []);
+  assert.deepEqual(seen("waiting"), ["profiles"]);
+  assert.equal(as("waiting", "select count(*) from public.profiles"), "1"); // only the login's own row
+});
+
+test("no rule lets a visitor add or change a record", { skip }, () => {
+  assert.equal(run(at(NAME), "select string_agg(tablename || ': ' || policyname, ', ') from pg_policies where schemaname = 'public' and cmd <> 'SELECT' and ('anon' = any(roles) or 'public' = any(roles))").trim(), "");
+});
+
+test("a chat file opens only for its two people and the Director", { skip }, () => {
+  const q = "select count(*) from storage.objects where name like 'chat/%'";
+  assert.equal(as("money", q), "1");
+  assert.equal(as("boss", q), "1");
+  assert.equal(as("shop", q), "0");
+  assert.equal(as(null, q), "0");
+});
+
+test("a visitor opens a delivery photo by its address but cannot list them", { skip }, () => {
+  const q = "select count(*) from storage.objects";
+  assert.equal(as(null, q, { op: "storage.object.sign" }), "1");
+  assert.equal(as(null, q, { op: "storage.object.list" }), "0");
+  assert.equal(as(null, q, { op: "storage.object.list_v2" }), "0");
+});
+
+test("Verify: a number gives a visitor no name and no amount", { skip }, () => {
+  const inv = json(null, "select public.verify_record('INV-202601-0001')");
+  assert.equal(inv.found, true); assert.equal(inv.limited, true);
+  assert.equal(field(inv, "Amount (PHP)"), undefined); assert.equal(field(inv, "Customer"), undefined);
+  const cv = json(null, "select public.cv_verify('CV-202601-001')");
+  assert.equal(cv.state, "PAID"); assert.equal(cv.amount, undefined);
+});
+
+test("Verify: staff see the details only of the menus they have", { skip }, () => {
+  assert.equal(field(json("money", "select public.verify_record('INV-202601-0001')"), "Amount (PHP)"), "5,000.00");
+  assert.equal(json("shop", "select public.verify_record('INV-202601-0001')").limited, true);
+  assert.equal(field(json("money", "select public.verify_record('PS-202601-0001')"), "Net Pay (PHP)"), undefined);
+  assert.equal(field(json("boss", "select public.verify_record('PS-202601-0001')"), "Net Pay (PHP)"), "21,000.00");
+});
+
+test("Verify: the amount check says only match or no match", { skip }, () => {
+  assert.deepEqual(json(null, "select public.verify_amount('INV-202601-0001', 5000)"), { found: true, match: true });
+  assert.deepEqual(json(null, "select public.verify_amount('inv-202601-0001', 50000)"), { found: true, match: false });
+  assert.deepEqual(json(null, "select public.verify_amount('PS-202601-0001', 21000)"), { found: false });
+});
+
+test("Verify: a robot is stopped after 30 tries a minute", { skip }, () => {
+  const many = (fn, n) => as(null, `select count(coalesce(public.${fn}::text, '-')) from generate_series(1, ${n})`, { headers: '{"cf-connecting-ip":"203.0.113.9"}' });
+  for (const fn of ["verify_record('X-1')", "cv_verify('CV-202601-001')", "verify_insurance('INS-1')", "seal_by_ref('INV-1')", "legal_verify('LT-20260101001-ABCD')"]) {
+    assert.equal(many(fn, 30), "30", fn);
+    assert.throws(() => many(fn, 31), /Too many tries/, fn);
+  }
+});
+
+test("customer letters are for the menus with customers", { skip }, () => {
+  const q = "select count(*) from public.order_letters";
+  assert.equal(as("money", q), "1"); assert.equal(as("shop", q), "0"); assert.equal(as("boss", q), "1");
+});

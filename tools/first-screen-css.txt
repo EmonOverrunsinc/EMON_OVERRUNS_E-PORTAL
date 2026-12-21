@@ -48,6 +48,8 @@
 @media (max-width: 620px)§.topbar
 @media (max-width: 640px)§#main .home-hero h2
 @media (max-width: 640px)§#main .ol-kpis,#main .ol-kpis:not(.four)
+@media (max-width: 640px)§.tb-hits
+@media (max-width: 640px)§table.grid.cards td::before
 @media (max-width: 700px)§#main .home-hero
 @media (max-width: 700px)§#main .ol-dash-box .ol-kpis.k4
 @media (max-width: 700px)§#main .ol-kpis:not(.four)
@@ -108,6 +110,7 @@
 @supports (height: 100dvh)§.layout
 @supports (height: 100dvh)§.legal-win
 @supports (height: 100dvh)§.login
+§#app > .statusbar
 §#dTiles
 §#dTiles .tile
 §#dTiles .tile .k
@@ -374,6 +377,8 @@
 §.tb-gold .ic
 §.tb-gold .ic.ms
 §.tb-gold::after
+§.tb-hits
+§.tb-hits[hidden]
 §.tb-plain
 §.tb-right
 §.tb-search
