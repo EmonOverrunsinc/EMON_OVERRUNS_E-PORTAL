@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.701"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.702"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.701"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.702"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -108,7 +108,8 @@
   // 3.99.71: the customer's middle name everywhere (FIRST MIDDLE LAST): a record read without it (a list read from a view)
   // takes it from MIDDLE, the middle names of the customers read once after sign-in
   const MIDDLE = new Map();
-  const middleOf = (r) => (r?.middle_name !== undefined ? r.middle_name : r?.first_name && r?.last_name ? MIDDLE.get(r.customer_id) || MIDDLE.get(r.id) || "" : "");
+  // 3.99.702: the employees' middle names too (a list of employees read without it: store staff, the Daily Sales Report …)
+  const middleOf = (r) => (r?.middle_name !== undefined ? r.middle_name : r?.first_name && r?.last_name ? MIDDLE.get(r.customer_id) || MIDDLE.get(r.employee_id) || MIDDLE.get(r.id) || "" : "");
   const fullName = (r) => [r?.first_name, middleOf(r), r?.last_name].filter(Boolean).join(" ").trim();
   // 3.99.161: a long name made short for the lists (one line): FIRST M. LAST - the middle name as its initial; still long,
   // the words of the surname before its last one as initials too (DELA CRUZ SANTOS: D. C. SANTOS). Profiles and prints keep the full name.
@@ -190,8 +191,11 @@
   };
   async function loadMiddleNames() {
     try {
-      const { data } = await allRows(() => sb.from("customers").select("id, middle_name").not("middle_name", "is", null).order("id"));
-      MIDDLE.clear(); for (const c of data || []) if (c.middle_name) MIDDLE.set(c.id, c.middle_name);
+      // 3.99.702: every login (a customer reads their own; the staff the customers and employees they may see)
+      const [cs, es] = await Promise.all([
+        allRows(() => sb.from("customers").select("id, middle_name").not("middle_name", "is", null).order("id")).catch(() => ({})),
+        allRows(() => sb.from("employees").select("id, middle_name").not("middle_name", "is", null).order("id")).catch(() => ({}))]);
+      MIDDLE.clear(); for (const c of [...(cs?.data || []), ...(es?.data || [])]) if (c.middle_name) MIDDLE.set(c.id, c.middle_name);
     } catch (_) {}
   }
   const qtyText = (n) => QTY_FMT.format(Number(n || 0));
@@ -1007,7 +1011,7 @@
     const [md, pos] = await Promise.all([
       data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
       data ? sb.from("employees").select("id, position, employee_no, status").eq("profile_id", data.id).limit(1).maybeSingle().then((r) => { S.employee = r.data; S.empId = r.data?.id || ""; return r.data?.position || ""; }, () => "") : "", // 3.99.234: the Director too
-      data && ["admin", "staff"].includes(data.role) ? loadMiddleNames() : null // 3.99.71: the customers' middle names (FIRST MIDDLE LAST everywhere)
+      data ? loadMiddleNames() : null // 3.99.71: the middle names (FIRST MIDDLE LAST everywhere); 3.99.701: for every login
     ]);
     S.mainDirector = md === true; S.position = pos;
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
