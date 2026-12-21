@@ -50,7 +50,7 @@ Follow these steps once, in order, to run the E-Portal on a new Supabase project
 5. **Phone alerts**: the Director picks the two Firebase files (google-services.json and the service account key) in
    the portal under **Settings › Phone Alerts** (update 241).
 6. **First sign-up**: the Director signs up first. The first account becomes an active Director and the main Director;
-   emonoverruns@gmail.com also becomes a Director when it signs up. Everyone else waits as *Pending* (see Daily use).
+   emonoverruns@gmail.com also becomes a Director when it signs up. Everyone else waits as *Pending* (see *Everyday use* in the [Feature guide](FEATURES.md#everyday-use)).
 7. **Backups**: on the Free plan Supabase keeps no daily backups. `tools/backup` copies the whole database and every
    uploaded file to a PC each day; see [tools/backup/README.md](../tools/backup/README.md).
 

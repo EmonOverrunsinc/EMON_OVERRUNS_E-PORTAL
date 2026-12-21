@@ -1,6 +1,6 @@
 # The E-Portal server (Singapore)
 
-Since version 2.2.1 (OCTOBER 2026) the E-Portal uses the Supabase project **EMON OVERRUNS**:
+Since version 2.2.1 (OCTOBER 2026), the E-Portal has used the Supabase project **EMON OVERRUNS**:
 
 | | |
 |---|---|
@@ -26,7 +26,7 @@ and daily schedules `emon-monthly-soa` and `emon-community-cleanup`.
 ## Settings by hand (Supabase dashboard › Authentication)
 
 1. **URL Configuration**: Site URL `https://emonoverruns.online`; Redirect URLs `https://emonoverruns.online/**` and
-   `https://emon-overruns.emonoverruns.workers.dev/**`.
+   `https://www.emonoverruns.online/**`. (The old `workers.dev` address is turned off and can be removed from the list.)
 2. **Emails › SMTP Settings**: turn on custom SMTP. Supabase's own sender only sends to the members of the
    organization (Team) and only a few emails an hour, so staff would get no code. With Gmail: host `smtp.gmail.com`,
    port `465`, username `emonoverruns@gmail.com`, password a Google **App Password** (Google Account › Security ›
@@ -66,14 +66,16 @@ Subject: `EMON OVERRUNS E-PORTAL - your password reset code`
 ## First sign-up
 
 The first account that signs up becomes an active Director and the **main Director** (the only one who can use Edit
-Customer). So the Director signs up first, with the Director's own email and the name EMON HASAN, as soon as the website
-is on 2.2.1. Then the staff sign up; each one waits as Pending until the Director opens **Users**, sets the role and
-Active, and presses Save. The company email `emonoverruns@gmail.com` also becomes a Director when it signs up.
+Customer). On a new server the Director therefore signs up first, with the Director's own email and the name EMON HASAN. Then the
+staff sign up; each one waits as *Pending* until the Director opens **User**, sets the role and status to *Active*, and
+presses Save. The company email `emonoverruns@gmail.com` also becomes a Director when it signs up.
 
 ## Plan and backups
 
 The organization EMON HASAN is on the **Free** plan: there are no daily backups to restore, and a project with little
 use for 7 days is paused. The **Pro** plan (Organization › Billing) keeps 7 daily backups and never pauses the project.
-Pro is paid per organization: if an organization with no projects still has Pro, change that one to Free.
+Pro is paid per organization: if an organization with no projects is still on Pro, change it to Free. Until then, the
+daily PC backup ([tools/backup](../tools/backup/README.md)) is the only copy of the data.
 
-Never press **Delete project** (Project Settings › General). A deleted project cannot be brought back, not even on Pro.
+> **Warning:** never press **Delete project** (Project Settings › General). A deleted project cannot be brought back,
+> not even on Pro.
