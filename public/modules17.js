@@ -117,11 +117,11 @@
     return { k, word: { open: "OPEN", lunch: "LUNCH BREAK", closed: "CLOSED" }[k], t, sales: dur(sales) };
   };
   const todayText = (o) => `${hourText(o._today?.opens || o.opens) || "—"} – ${hourText(o._today?.closes || o.closes) || "—"}`;
-  const cardLive = (o) => { const s = storeNow(o); return s ? `<i></i><b>${s.word}</b> ${esc(s.t)}` : ""; };
+  // 3.99.708: no OPEN / CLOSED mark on the store (the Director): only today's opening and closing time
+  const cardLive = () => "";
   // 3.99.449: THE STORE NOW in one chip that changes by itself: OPEN · Lunch in 33 Min → LUNCH BREAK · Back in 20 Min → OPEN ·
   // Closes in 1 Hr → CLOSED · Opens in …; under it today's hours (marked when changed for today)
-  const nowHtml = (o) => { const s = storeNow(o); if (!s) return "";
-    return `<div class="on-top"><i></i><b>${s.word}</b><span>${esc(s.t)}</span></div><small>${ic("clock")} Today ${esc(todayText(o))}</small>`; };
+  const nowHtml = (o) => (storeNow(o) ? `<small>${ic("clock")} Today ${esc(todayText(o))}</small>` : "");
 
   // ---------- 3.99.705: THE STORE DOOR: OPEN NOW, then CLOSED NOW, then locked for the day ----------
   // The employee assigned to the shop presses OPEN NOW when the shop opens: the time is saved as today's opening (today's
@@ -169,10 +169,10 @@
   const doorHtml = (o, can, head = "") => {
     const s = doorOf(o), t = o._today || {}, by = t.set_by_name ? ` · ${esc(String(t.set_by_name).toUpperCase())}` : "";
     const reset = isAdmin() && s !== "new" ? `<button type="button" class="linkbtn door-reset" data-door-reset="${esc(o.id)}">Reset today</button>` : "";
-    if (s === "closed") return `<div class="door is-locked">${head}<div class="door-state"><span class="door-ic">${ic("lock")}</span><div><b>CLOSED FOR TODAY</b><small>Opened ${esc(hourText(t.opens))} · Closed ${esc(hourText(t.closes))}${by}</small></div></div>${reset}</div>`;
-    if (!can) return `<div class="door is-view ${s === "open" ? "is-open" : "is-wait"}">${head}<div class="door-state"><i class="door-dot"></i><div><b>${s === "open" ? `OPEN SINCE ${esc(hourText(t.opens))}` : "NOT OPENED YET TODAY"}</b><small>${s === "open" ? by.replace(/^ · /, "") || "Opened with OPEN NOW" : "The shop's employee presses OPEN NOW"}</small></div></div>${reset}</div>`;
+    if (s === "closed") return `<div class="door is-locked">${head}<div class="door-state"><span class="door-ic">${ic("clock")}</span><div><b>TODAY ${esc(hourText(t.opens))} – ${esc(hourText(t.closes))}</b><small>Opening ${esc(hourText(t.opens))} · Closing ${esc(hourText(t.closes))}${by}</small></div></div>${reset}</div>`;
+    if (!can) return `<div class="door is-view ${s === "open" ? "is-open" : "is-wait"}">${head}<div class="door-state"><i class="door-dot"></i><div><b>${s === "open" ? `TODAY'S OPENING ${esc(hourText(t.opens))}` : "NO OPENING TIME YET TODAY"}</b><small>${s === "open" ? by.replace(/^ · /, "") || "Saved with OPEN NOW" : "The shop's employee presses OPEN NOW"}</small></div></div>${reset}</div>`;
     return s === "open"
-      ? `<div class="door">${head}<button type="button" class="door-btn shut" data-door="close" data-oid="${esc(o.id)}"><span class="door-face">${ic("x")}<b>CLOSED NOW</b></span></button><small class="door-note"><i class="door-dot"></i> Open since <b>${esc(hourText(t.opens))}</b></small></div>`
+      ? `<div class="door">${head}<button type="button" class="door-btn shut" data-door="close" data-oid="${esc(o.id)}"><span class="door-face">${ic("x")}<b>CLOSED NOW</b></span></button><small class="door-note">Today's opening <b>${esc(hourText(t.opens))}</b></small></div>`
       : `<div class="door">${head}<button type="button" class="door-btn go" data-door="open" data-oid="${esc(o.id)}"><span class="door-face">${ic("check")}<b>OPEN NOW</b></span></button><small class="door-note">Press when the shop opens · the time is saved by itself</small></div>`;
   };
   // the buttons of every door in root; shops: the shops shown (with their _today)
@@ -182,20 +182,20 @@
       b.onclick = async () => {
         const o = shops.find((x) => x.id === b.dataset.oid); if (!o || b.disabled) return;
         const open = b.dataset.door === "open", t = hmNow();
-        if (!open && !(await E.confirmBox(`Are you sure you want to close <b>${esc(o.code)}</b> now?<br><br>The closing time <b>${esc(hourText(t))}</b> is saved and both buttons are locked until tomorrow.`, { title: "Close the Store", ok: "Yes, Close Now", danger: true }))) return;
+        if (!open && !(await E.confirmBox(`Are you sure you want to close <b>${esc(o.code)}</b> now?<br><br>Today's closing time <b>${esc(hourText(t))}</b> is saved and both buttons are locked until tomorrow.`, { title: "Close the Store", ok: "Yes, Close Now", danger: true }))) return;
         b.disabled = true; b.classList.add("is-busy");
         const args = { p_outlet: o.id, p_opens: open ? t : to24(o._today?.opens) || t, p_closes: open ? null : t, p_note: open ? OPEN_MARK : `${OPEN_MARK} · ${CLOSE_MARK}` };
         let { error } = await sb.rpc("outlet_set_day", { ...args, p_day: today() });
         if (error && /outlet_set_day|schema cache|PGRST202|function/i.test(`${error.code} ${error.message}`)) ({ error } = await sb.rpc("outlet_set_today", args));
         if (error) { b.disabled = false; b.classList.remove("is-busy"); return fail(error, "Could not save the time"); }
         doorBell(open ? "open" : "close");
-        toast(open ? `${o.code} is OPEN · ${hourText(t)}` : `${o.code} is CLOSED · ${hourText(t)}`);
+        toast(open ? `${o.code} · opening time ${hourText(t)} saved` : `${o.code} · closing time ${hourText(t)} saved`);
         setTimeout(after, 450);
       };
     });
     root?.querySelectorAll("[data-door-reset]").forEach((b) => (b.onclick = async () => {
       const o = shops.find((x) => x.id === b.dataset.doorReset); if (!o) return;
-      if (!(await E.confirmBox(`Reset today's OPEN NOW / CLOSED NOW of <b>${esc(o.code)}</b>? The normal hours are used again and the employee can press OPEN NOW again.`, { title: "Reset Today", ok: "Reset" }))) return;
+      if (!(await E.confirmBox(`Reset today's opening and closing time of <b>${esc(o.code)}</b>? The normal hours are used again and the employee can press OPEN NOW again.`, { title: "Reset Today", ok: "Reset" }))) return;
       const { error } = await sb.rpc("outlet_clear_today", { p_outlet: o.id });
       if (error) return fail(error, "Could not reset");
       toast("Today reset."); after();
@@ -389,7 +389,7 @@
     const rows = all.filter((r) => !r.gone), gone = all.filter((r) => r.gone);
     const act = rows.filter((r) => r.o.status === "active");
     const card = (r) => {
-      const rs = rentState(r.o, r.exps, m), off = !!r.gone, live = !off && storeNow(r.o);
+      const rs = rentState(r.o, r.exps, m), off = !!r.gone, live = false; // 3.99.708: no OPEN / CLOSED chip
       return `<a class="ol-card${off ? " closed" : ""}" href="#outlet/${esc(r.o.id)}"><div class="ol-card-micro" aria-hidden="true">${Array.from({ length: 6 }, () => `<span>EMON OVERRUNS</span><span>${esc(bidText(r.o))}</span><span>${esc(r.o.code)}</span>`).join("")}</div>
           <div class="ol-card-top">${cardSeal(r.o)}<div class="ol-card-h">${storeLogo(r.o)}<div><div class="ol-code-row"><b class="ol-code">${esc(r.o.code)}</b><span class="ol-rk" data-oid="${esc(r.o.id)}"></span></div><small class="ol-bid">${esc(bidText(r.o))}</small><span>${esc(r.o.name !== r.o.code ? r.o.name : "")}</span></div></div>
           <div class="ol-card-s">${off ? E.pill("closed", `CLOSED${r.gone.since ? ` · ${dDay(r.gone.since)}` : ""}`) : rentPill(rs)}</div>
@@ -594,7 +594,7 @@
         <div class="os-chips"><span class="os-bid">${ic("lock")} Branch ID ${esc(bidText(o))}</span>
           ${rs.k === "none" ? "" : `<span class="r-${rs.k}">${rs.k === "paid" ? ic("check") + " " : ""}${esc(rentLine(rs))}</span>`}${o.status === "closed" ? `<span class="r-overdue">CLOSED</span>` : ""}</div>
         <div class="os-side"><div class="os-month">${week ? `<span aria-hidden="true"></span><b>${esc(period)}</b><span aria-hidden="true"></span>` : `${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}`}</div>
-          ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-${storeNow(o).k}" id="osLive">${nowHtml(o)}</div>` : ""}</div>
+          ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-hours" id="osLive">${nowHtml(o)}</div>` : ""}</div>
       </section>
       ${door}
       ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store is closed and opens again tomorrow.</span></div>` : ""}
@@ -663,7 +663,7 @@
     }));
     bindStaff($("#olBody"), "outlet", { id: o.id, label: o.code }, st);
     // the store status counts by itself (every 30 seconds while this page is open)
-    const live = setInterval(() => { const el = $("#osLive"), s = storeNow(o); if (!el || !s) { clearInterval(live); return; } el.className = `os-now st-${s.k}`; el.innerHTML = nowHtml(o); }, 30000);
+    const live = setInterval(() => { const el = $("#osLive"), s = storeNow(o); if (!el || !s) { clearInterval(live); return; } el.className = "os-now st-hours"; el.innerHTML = nowHtml(o); }, 30000);
     (E.outletWeekRanks || E.outletRanks)(m).then((rk) => { // 3.99.226: the rank of THIS WEEK (Monday to Sunday) under the store logo
       const el = $("#osRank"), r = rk.get(o.id);
       if (!r || !el || el.dataset.oid !== o.id) return;
