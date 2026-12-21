@@ -1,8 +1,8 @@
 /* EMON OVERRUNS E-PORTAL - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
    The device a login uses is registered automatically (the first device, and every device already in use for the first
    days after the update). A sign in on a NEW device waits on "NEW DEVICE - WAITING FOR APPROVAL" until EMON HASAN approves
-   it on OTHER > Devices (EMON HASAN's own new device: from his other device). The server gives a login's data only to its
-   approved devices (085_devices.sql). Every login sees its own devices on My Profile and can remove the old ones. */
+   it on Settings > Login & Access (EMON HASAN's own new device: from his other device). The server gives a login's data only
+   to its approved device (085_devices.sql). SQL 270: one device for each login: a newly approved one replaces the old one. */
 (() => {
   const E = window.EO;
   const V = (window.EO_VIEWS = window.EO_VIEWS || {});
@@ -54,22 +54,23 @@
   }
   function show(d) {
     clearInterval(poll);
-    const blocked = d.status === "blocked", admin = !!d.admin;
+    const blocked = d.status === "blocked", admin = !!d.admin, old = d.status === "removed"; // old: another device took its place
     const ov = document.createElement("div");
     ov.className = "dev-ov";
     ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dvTitle">
-      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dvTitle">${d.error ? "THIS DEVICE COULD NOT BE CHECKED" : blocked ? "THIS DEVICE IS BLOCKED" : "NEW DEVICE — WAITING FOR APPROVAL"}</b><small>${esc(E.APP)} · Device Login</small></div></div>
+      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dvTitle">${d.error ? "THIS DEVICE COULD NOT BE CHECKED" : blocked ? "THIS DEVICE IS BLOCKED" : old ? "YOU USE ANOTHER DEVICE NOW" : "NEW DEVICE — WAITING FOR APPROVAL"}</b><small>${esc(E.APP)} · Device Login</small></div></div>
       <div class="dev-body">
         <div class="dev-ic ${blocked || d.error ? "bad" : ""}">${ic(blocked ? "x" : d.error ? "globe" : "device")}</div>
         <div class="dev-name"><small>THIS DEVICE</small><b>${esc(d.name || deviceName())}</b></div>
         ${d.error ? `<p>${esc(d.error)}</p><p>Check the internet connection and press <b>Check Again</b>.</p>`
           : blocked ? `<p>EMON HASAN blocked this device. It cannot open the E-Portal. Use your approved device, or ask EMON HASAN.</p>`
+          : old ? `<p>Each login has <b>one device</b>. Your other device was approved, so this one is signed out.</p><p>To use this device again, sign out and sign in here. EMON HASAN approves it.</p>`
           : `<p>You signed in on a <b>new device</b>. For your safety, a new device must be approved before the E-Portal opens.</p>
-             <p>${admin ? "Approve it from your <b>other device</b>: <b>OTHER &gt; Devices</b>. It opens here by itself." : "<b>EMON HASAN</b> is told now. When he approves it, the E-Portal opens here by itself."}</p>`}
+             <p>${admin ? "Approve it from your <b>other device</b>: <b>Settings &gt; Login &amp; Access</b>. It opens here by itself." : "<b>EMON HASAN</b> is told now. When he approves it, the E-Portal opens here by itself."}</p>`}
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small>
       </div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dvOut">${ic("out")} Sign Out</button>
-        ${blocked ? "" : `<button type="button" class="btn primary" id="dvAgain">${ic("check")} Check Again</button>`}</div></div></div>`;
+        ${blocked || old ? "" : `<button type="button" class="btn primary" id="dvAgain">${ic("check")} Check Again</button>`}</div></div></div>`;
     document.body.appendChild(ov);
     const close = () => { clearInterval(poll); ov.remove(); };
     const again = async (quiet) => {
@@ -84,107 +85,156 @@
     };
     $("#dvOut", ov).onclick = async () => { close(); S.deviceOk = null; await sb.auth.signOut({ scope: "local" }); };
     if ($("#dvAgain", ov)) $("#dvAgain", ov).onclick = () => again(false);
-    if (!blocked) poll = setInterval(() => (ov.isConnected && !document.hidden ? again(true) : null), 15000);
+    if (!blocked && !old) poll = setInterval(() => (ov.isConnected && !document.hidden ? again(true) : null), 15000);
   }
 
-  // ---------- OTHER > Devices (EMON HASAN) ----------
+  // ---------- SQL 270: DAY OFF: a day off or no work place = the portal stays closed (asked again every 2 minutes) ----------
+  let dayAsk = null;
+  async function workdayGate() {
+    if (!S.profile || S.profile.status !== "active" || isAdmin()) return true;
+    if ($(".day-ov")) return false;
+    if (S.workday?.who === S.profile.id && Date.now() - S.workday.at < 120000) return true;
+    const before = S.workday?.who === S.profile.id;
+    dayAsk ||= (async () => {
+      const { data, error } = await sb.rpc("my_workday");
+      if (error) { // before SQL 270, or no internet: the server still checks every record
+        S.workday = { ok: true, who: S.profile?.id, at: missing(error) || /my_workday/.test(error.message || "") ? Date.now() + 864e5 : Date.now() };
+        return true;
+      }
+      const cover = data?.cover?.outlet_id, was = S.workday?.cover?.outlet_id;
+      if (data?.ok === false) { S.workday = null; showDayOff(data.reason); if (before) setTimeout(() => E.route(), 0); return false; } // already open: the page behind is cleared
+      S.workday = { ...data, who: S.profile?.id, at: Date.now() };
+      if (before && cover !== was) setTimeout(() => E.route(), 0); // the shop of the day changed while the portal is open
+      return true;
+    })().finally(() => { dayAsk = null; });
+    return before || dayAsk;
+  }
+  function showDayOff(reason) {
+    const off = reason === "off", ov = document.createElement("div");
+    ov.className = "dev-ov day-ov";
+    ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dayT">
+      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dayT">${off ? "DAY OFF TODAY" : "NO WORK PLACE"}</b><small>${esc(E.APP)}</small></div></div>
+      <div class="dev-body"><div class="dev-ic">${ic(off ? "clock" : "building")}</div>
+        <p>${off ? "You do not work today. The E-Portal opens again on your next work day." : "You have no work place now. The E-Portal opens when EMON HASAN assigns you to one."}</p>
+        <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small></div>
+      <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dayOut">${ic("out")} Sign Out</button><button type="button" class="btn primary" id="dayAgain">${ic("check")} Check Again</button></div></div></div>`;
+    document.body.appendChild(ov);
+    $("#dayOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); };
+    $("#dayAgain", ov).onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const { data } = await sb.rpc("my_workday"); b.disabled = false;
+      if (data?.ok) { ov.remove(); E.route(); } else toast(off ? "Today is still your day off." : "No work place yet.");
+    };
+  }
+
+  // ---------- SQL 270: SETTINGS > LOGIN & ACCESS: one page for the login, the menu access and the device of each person ----------
+  // (it was three: Logins, Devices, and the Access tab of the employee). #logins/<employee or login id> opens one person.
   const fmt = (t) => (t ? E.dateTime(t) : "");
-  V.devices = async (filter = "pending") => {
+  const ago = (t) => { if (!t) return "never"; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : E.mdy(String(t).slice(0, 10)); };
+  const nameOf = (x) => String((x.emp && E.fullName(x.emp)) || x.p?.full_name || x.p?.email || "").toUpperCase();
+  V.logins = async (openId) => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("devices", "Devices", `<div id="dvSet"></div><div class="tabs" id="dvF">${[["pending", "Waiting for Approval"], ["approved", "Approved"], ["blocked", "Blocked"], ["removed", "Removed"], ["", "All"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === filter ? "on" : ""}">${l}</button>`).join("")}</div><div id="dvRes">${busy()}</div>`);
+    E.shell("logins", "Login & Access", `<div id="laSet"></div><input type="search" id="laQ" class="lgx-q" placeholder="Search name, email or EOID" aria-label="Search"><div id="laRes">${busy()}</div>`);
     const here = E.stillHere();
-    let q = sb.from("user_devices_list").select("*").order("last_seen", { ascending: false }).limit(500);
-    if (filter) q = q.eq("status", filter);
-    const [{ data, error }, set] = await Promise.all([q, sb.from("company_settings").select("device_approval, device_grace_until").eq("id", 1).maybeSingle()]);
+    const [pr, em, dv, set] = await Promise.all([sb.from("profiles").select("*").order("full_name"), sb.from("employees").select("*").order("first_name"),
+      E.allRows(() => sb.from("user_devices_list").select("*").neq("status", "removed").order("last_seen", { ascending: false }).order("id"), 1000, 2000),
+      sb.from("company_settings").select("device_approval").eq("id", 1).maybeSingle()]);
     if (!here()) return;
-    $$("#dvF [data-f]").forEach((b) => (b.onclick = () => V.devices(b.dataset.f)));
-    if (error) { $("#dvRes").innerHTML = `<div class="empty">Run the database update <b>085_devices.sql</b> first.</div>`; return; }
-    const st = set.data || {}, on = st.device_approval !== false, grace = st.device_grace_until && new Date(st.device_grace_until) > new Date() ? st.device_grace_until : null;
-    // 3.99.685: while the approval is ON the box is not shown (no Turn Off); it shows only when it is OFF or in the auto period
-    $("#dvSet").innerHTML = on && !grace ? "" : `<div class="dev-set ${on ? "on" : "off"}">${ic(on ? "shield" : "x")}<div><b>NEW DEVICE APPROVAL: ${on ? "ON" : "OFF"}</b>
-        <small>${on ? (grace ? `Auto until ${esc(fmt(grace))}` : "New device · needs approval") : "Auto (no approval)"}</small></div>
-      <span class="grow"></span>${on && grace ? `<button type="button" class="btn" id="dvEnd">${ic("clock")} Start Approval Now</button>` : ""}
-      <button type="button" class="btn ${on ? "danger" : "ok"}" id="dvTog">${on ? "Turn Off" : `${ic("check")} Turn On`}</button></div>`;
-    const setIt = async (p) => {
-      const { error: e } = await sb.rpc("device_settings", p);
-      if (e) return fail(e, "Could not change the device approval");
-      toast("Saved successfully."); V.devices(filter);
+    if (pr.error || em.error) return fail(pr.error || em.error, "Could not load the logins");
+    const empOf = new Map((em.data || []).filter((e) => e.profile_id).map((e) => [e.profile_id, e]));
+    const people = [...(pr.data || []).filter((p) => p.full_name !== "Deleted User" || p.email).map((p) => ({ p, emp: empOf.get(p.id), dev: (dv.data || []).filter((d) => d.user_id === p.id) })),
+      ...(em.data || []).filter((e) => !e.profile_id && e.status !== "terminated").map((emp) => ({ emp, dev: [] }))];
+    const free = people.filter((x) => x.p && !x.emp && x.p.status !== "disabled").map((x) => x.p);
+    const waits = (x) => x.dev.some((d) => d.status === "pending") || x.p?.status === "pending" || x.p?.signature_status === "pending";
+    people.sort((a, b) => waits(b) - waits(a) || nameOf(a).localeCompare(nameOf(b)));
+    if (set.data?.device_approval === false) { // it shows only while the approval is off
+      $("#laSet").innerHTML = `<div class="dev-set off">${ic("x")}<div><b>NEW DEVICE APPROVAL: OFF</b><small>Any device can sign in with the password only</small></div><span class="grow"></span><button type="button" class="btn ok" id="laOn">${ic("check")} Turn On</button></div>`;
+      $("#laOn").onclick = async () => { const { error } = await sb.rpc("device_settings", { p_on: true, p_end_grace: true }); if (error) return fail(error, "Could not turn it on"); toast("New devices need your approval now."); V.logins(); };
+    }
+    const again = () => V.logins();
+    const row = (x, i) => {
+      const role = x.p?.role || x.emp?.role, live = x.dev.find((d) => d.status === "approved"), wait = x.dev.filter((d) => d.status === "pending"), off = x.p?.status === "disabled" || x.emp?.status === "inactive";
+      const st = !x.p ? E.pill("closed", "NO LOGIN YET") : x.p.status === "pending" ? E.pill("pending", "WAITING") : off ? E.pill("rejected", "BLOCKED") : E.pill("approved", "ACTIVE");
+      return `<div class="dv-card st-${waits(x) ? "pending" : off ? "blocked" : x.p ? "approved" : "removed"}" data-i="${i}" tabindex="0" role="button">
+        <span class="dv-ic">${ic(role === "admin" ? "crown" : "user")}</span>
+        <div class="dv-m"><b>${esc(nameOf(x))}</b><span>${esc(E.personTitle(role, x.emp?.position))} · ${esc(E.roleName(role).toUpperCase())}</span>
+          <small>${x.p ? `${ic("device")} ${live ? `${esc(live.name || "DEVICE")} · ${esc(ago(live.last_seen))}` : "No device yet"}` : "The login is made at the first sign in"}</small></div>
+        <div class="dv-act">${st}</div></div>
+        ${wait.map((d) => `<div class="la-wait">${ic("device")}<span><b>NEW DEVICE</b> ${esc(d.name || "UNKNOWN DEVICE")}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""}${live && role !== "admin" ? `<small>Approving it signs out ${esc(live.name || "the other device")}</small>` : ""}</span>
+          <button type="button" class="btn small ok" data-dq="approve" data-id="${esc(d.id)}">${ic("check")} Approve</button><button type="button" class="btn small danger" data-dq="block" data-id="${esc(d.id)}">${ic("x")} Block</button></div>`).join("")}`;
     };
-    if ($("#dvEnd")) $("#dvEnd").onclick = async () => { if (await E.confirmBox("Start the approval now? From now on, every <b>new device</b> waits for your approval.", { ok: "Start Now" })) setIt({ p_on: null, p_end_grace: true }); };
-    if ($("#dvTog")) $("#dvTog").onclick = async () => {
-      if (on && !(await E.confirmBox("<b>Turn off the new device approval?</b><br><br>Any device can then sign in with the password only.", { ok: "Turn Off", danger: true }))) return;
-      setIt({ p_on: !on, p_end_grace: false });
+    const draw = () => {
+      const q = $("#laQ").value.trim().toLowerCase();
+      const list = people.filter((x) => !q || [nameOf(x), x.p?.email, x.p?.username, x.emp?.employee_no, x.emp?.position].some((t) => String(t || "").toLowerCase().includes(q)));
+      $("#laRes").innerHTML = list.length ? `<div class="dv-list">${list.map((x) => row(x, people.indexOf(x))).join("")}</div>` : `<div class="empty">No one matches.</div>`;
+      $$("#laRes .dv-card").forEach((c) => { const go = () => person(people[+c.dataset.i], free, again); c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
+      $$("#laRes [data-dq]").forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.dq, again)));
+      E.setRecords?.(`People: ${list.length}`);
     };
-    const rows = data || [];
-    // 3.99.469: one clean card per device: who, the device, status, last seen, IP; Approve / Block on the card
-    const allQ = await E.allRows(() => sb.from("user_devices_list").select("status").order("last_seen"), 1000, 2000).then((r) => r.data || [], () => []);
-    const cnt = (k) => allQ.filter((x) => x.status === k).length;
-    const ico = (n) => (/IPHONE|ANDROID|IPAD|TABLET/i.test(n || "") ? "device" : "globe");
-    const ago = (t) => { if (!t) return ""; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? "online now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : E.mdy(String(t).slice(0, 10)); };
-    $("#dvRes").innerHTML = `<div class="tiles dv-tiles"><div class="tile ${cnt("pending") ? "warn" : ""}"><div class="k">Waiting</div><div class="v">${cnt("pending")}</div></div>
-        <div class="tile ok"><div class="k">Approved</div><div class="v">${cnt("approved")}</div></div><div class="tile ${cnt("blocked") ? "bad" : ""}"><div class="k">Blocked</div><div class="v">${cnt("blocked")}</div></div></div>
-      ${rows.length ? `<div class="dv-list">${rows.map((r, i) => `<div class="dv-card st-${esc(r.status)}" data-i="${i}" tabindex="0">
-        <span class="dv-ic">${ic(ico(r.name))}</span>
-        <div class="dv-m"><b>${esc(r.name || "UNKNOWN DEVICE")}${r.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
-          <span>${esc(r.full_name || r.email || "")} · ${esc(E.roleName(r.role).toUpperCase())}</span>
-          <small>${esc(ago(r.last_seen))}${r.ip_address ? ` · IP ${esc(r.ip_address)}` : ""}</small></div>
-        <div class="dv-act">${pill(r.status)}${r.status === "pending" ? `<button type="button" class="btn small ok" data-q="approve" data-i="${i}">${ic("check")} Approve</button><button type="button" class="btn small danger" data-q="block" data-i="${i}" aria-label="Block">${ic("x")}</button>` : ""}</div></div>`).join("")}</div>`
-        : `<div class="empty">${filter === "pending" ? "No device is waiting for approval." : "No devices here."}</div>`}`;
-    $$("#dvRes .dv-card").forEach((c) => (c.onclick = (e) => { if (!e.target.closest("button")) open(rows[+c.dataset.i], () => V.devices(filter)); }));
-    $$("#dvRes [data-q]").forEach((b) => (b.onclick = async () => {
-      const r = rows[+b.dataset.i], a = b.dataset.q;
-      if (a === "block" && !(await E.confirmBox(`Block <b>${esc(r.name || "this device")}</b> of ${esc(r.full_name || "")}?`, { ok: "Block", danger: true }))) return;
-      b.disabled = true;
-      const { error: er } = await sb.rpc("device_decide", { p_id: r.id, p_action: a });
-      if (er) { b.disabled = false; return fail(er, "Could not save"); }
-      toast(a === "approve" ? "Device approved." : "Device blocked."); V.devices(filter);
-    }));
-    E.setRecords?.(`Devices: ${rows.length}`);
+    $("#laQ").oninput = draw; draw();
+    const one = openId && people.find((x) => x.p?.id === openId || x.emp?.id === openId);
+    if (one) person(one, free, again);
   };
-  function open(r, after) {
-    const self = r.device_id === E.deviceId;
-    const m = E.modal(`Device — ${r.full_name || r.email || ""}`, `<table class="grid kyc-tbl"><tbody>
-        <tr><th>Login</th><td>${esc(r.full_name || "")} · ${esc(r.email || "")} · ${esc(E.roleName(r.role).toUpperCase())}</td></tr>
-        <tr><th>Device</th><td><b>${esc(r.name || "UNKNOWN DEVICE")}</b>${self ? " · THIS DEVICE" : ""}</td></tr>
-        <tr><th>Status</th><td>${pill(r.status)}${r.how ? ` · ${esc(r.how)}` : ""}${r.decided_at ? ` · ${esc(fmt(r.decided_at))}` : ""}</td></tr>
-        <tr><th>IP Address</th><td>${esc(r.ip_address || "—")}</td></tr>
-        <tr><th>First Seen</th><td>${esc(fmt(r.first_seen))}</td></tr><tr><th>Last Seen</th><td>${esc(fmt(r.last_seen))}</td></tr></tbody></table>`,
-      `<button type="button" class="btn" data-x>Close</button>
-       ${r.status !== "blocked" && !self ? `<button type="button" class="btn danger" data-a="block">${ic("x")} Block</button>` : ""}
-       ${r.status !== "removed" && !self ? `<button type="button" class="btn" data-a="remove">${ic("trash")} Remove</button>` : ""}
-       ${r.status !== "approved" ? `<button type="button" class="btn ok" data-a="approve">${ic("check")} Approve Device</button>` : ""}`);
-    $("[data-x]", m.el).onclick = m.close;
-    $$("[data-a]", m.el).forEach((b) => (b.onclick = async () => {
-      const a = b.dataset.a;
-      if (a !== "approve" && !(await E.confirmBox(`${a === "block" ? "Block" : "Remove"} <b>${esc(r.name || "this device")}</b> of ${esc(r.full_name || r.email || "")}? ${a === "block" ? "It cannot open the E-Portal until you approve it again." : "It is signed out and needs approval again."}`, { ok: a === "block" ? "Block" : "Remove", danger: true }))) return;
-      b.disabled = true;
-      const { error } = await sb.rpc("device_decide", { p_id: r.id, p_action: a });
-      b.disabled = false;
-      if (error) return fail(error, "Could not change the device");
-      E.refreshNotifications();
-      m.close(); toast(a === "approve" ? "Device approved. It opens by itself." : a === "block" ? "Device blocked." : "Device removed."); after?.();
-    }));
+  async function decide(btn, id, action, after) {
+    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the E-Portal until you approve it." : "Remove this device? It is signed out and needs your approval again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
+    btn.disabled = true;
+    const { error } = await sb.rpc("device_decide", { p_id: id, p_action: action });
+    btn.disabled = false;
+    if (error) return fail(error, "Could not change the device");
+    E.refreshNotifications();
+    toast(action === "approve" ? "Device approved. It opens by itself." : action === "block" ? "Device blocked." : "Device removed."); after();
+  }
+  // one person: the login, the access, the device, the signature
+  function person({ p, emp, dev }, free, after) {
+    const self = p?.id === S.profile.id, role = emp?.role || p?.role || "staff", canStatus = emp ? ["active", "inactive"].includes(emp.status) : !!p;
+    const live = emp ? emp.status === "active" : p?.status === "active";
+    const m = E.modal(`Login & Access · ${nameOf({ p, emp })}`, `
+      ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · it is made at the first sign in with the ID card</div>`}
+      ${self ? `<p class="muted">This is your own login. Its access cannot be changed here.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
+        ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
+        ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}
+        ${emp ? `<label for="laLang">Notices in</label><select id="laLang"><option value="en">ENGLISH</option><option value="bn" ${emp.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>` : ""}</div></fieldset>`}
+      ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
+          <small>${pill(d.status)} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
+          ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet. The first one is registered at the first sign in.</p>`}
+        ${role === "admin" ? "" : `<small class="muted">One device for each login: a new device replaces this one when you approve it.</small>`}</fieldset>` : ""}
+      ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
+        <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
+      `${p ? `<button type="button" class="btn" id="laSig">${ic("edit")} Signature</button>` : ""}${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
+       <button type="button" class="btn" data-x>Close</button>${self ? "" : `<button type="button" class="btn primary" id="laSave">${ic("check")} Save</button>`}`, { wide: true });
+    const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
+    on("[data-x]", () => m.close());
+    $$("[data-d]", m.el).forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.d, done)));
+    on("#laSig", () => { m.close(); E.signatureDialog(p, emp, after); });
+    on("#laSave", async (e) => {
+      const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
+      let r;
+      if (emp) {
+        const acc = E.readAccess();
+        r = await sb.rpc("set_employee_access", { p_id: emp.id, p_role: acc.role, p_modules: acc.modules, p_status: canStatus ? (active ? "active" : "inactive") : null });
+        const lang = $("#laLang", m.el).value;
+        if (!r.error && lang !== (emp.msg_lang || "en")) r = await sb.rpc("set_employee_msg_lang", { p_employee: emp.id, p_lang: lang });
+      } else r = await sb.from("profiles").update({ role: $("#laRole", m.el).value, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
+      if (r.error) { E.setBusy(btn, false); return fail(r.error, "Could not save"); }
+      toast("Saved successfully."); done();
+    });
+    on("#laLinkGo", async () => {
+      const x = free.find((f) => f.id === $("#laLink", m.el).value); if (!x) return toast("Please select the login account.", true);
+      if (!(await E.confirmBox(`Link <b>${esc(E.fullName(emp))}</b> to the login account <b>${esc(x.full_name || "")}</b> (${esc(x.email || "")})?<br><br>This is done once: the link cannot be removed.`, { ok: "Link Account" }))) return;
+      const { error } = await sb.rpc("link_employee_account", { p_employee: emp.id, p_profile: x.id });
+      if (error) return fail(error, "Could not link the account");
+      toast("Login account linked successfully."); done();
+    });
+    // 2.4: delete an account (when the person asks for it: Request Account Deletion arrives in Contact Messages)
+    on("#laDel", async () => {
+      if (!(await E.confirmBox(`Delete the account of <b>${esc(p.full_name || p.email)}</b>?<br><br>Their login, name, photo, signature and messages are deleted. Records the business keeps (invoices, receipts, payslips, order letters) stay and show <b>Deleted User</b>. This cannot be undone.`, { title: "Delete Account", ok: "Delete Account", danger: true }))) return;
+      const { data, error } = await sb.rpc("delete_user_account", { p_id: p.id });
+      if (error) return fail(error, "Could not delete the account");
+      if (data?.avatars?.length) await sb.storage.from("avatars").remove(data.avatars); // the stored files of the account
+      if (data?.records?.length) await sb.storage.from("records").remove(data.records);
+      toast(data?.result === "deleted" ? "Account deleted." : "Account deleted. The records the business keeps now show Deleted User."); done();
+    });
   }
 
-  // ---------- My Profile: my devices ----------
-  async function myDevices(el) {
-    if (!el || !S.profile) return;
-    const { data, error } = await sb.from("user_devices").select("*").eq("user_id", S.profile.id).neq("status", "removed").order("last_seen", { ascending: false });
-    if (!el.isConnected) return;
-    if (error) { el.hidden = true; return; }
-    el.hidden = false;
-    const rows = data || [];
-    el.innerHTML = `<legend>My Devices</legend>
-      <div class="dev-list">${rows.map((r) => `<div class="dev-row">${ic("device")}<div><b>${esc(r.name || "UNKNOWN DEVICE")}${r.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
-        <small>${pill(r.status)} · last used ${esc(fmt(r.last_seen))}</small></div>${r.device_id !== E.deviceId ? `<button type="button" class="btn small" data-rm="${esc(r.id)}">${ic("trash")} Remove</button>` : ""}</div>`).join("") || `<div class="muted">No devices yet.</div>`}</div>`;
-    $$("[data-rm]", el).forEach((b) => (b.onclick = async () => {
-      const r = rows.find((x) => x.id === b.dataset.rm);
-      if (!(await E.confirmBox(`Remove <b>${esc(r?.name || "this device")}</b>? It is signed out and needs approval again.`, { ok: "Remove", danger: true }))) return;
-      const { error: e } = await sb.rpc("device_decide", { p_id: b.dataset.rm, p_action: "remove" });
-      if (e) return fail(e, "Could not remove the device");
-      toast("Device removed successfully."); myDevices(el);
-    }));
-  }
-
-  Object.assign(E, { deviceGate, myDevices });
+  Object.assign(E, { deviceGate, workdayGate, loginAccess: true });
 })();

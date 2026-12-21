@@ -1,8 +1,7 @@
 /* EMON OVERRUNS E-PORTAL — 3.69: LEGAL TERMS, DATA PRIVACY, CONFIDENTIALITY AND ELECTRONIC SIGNATURE CONSENT.
    After signing in, every login reads the terms, ticks "I have read all and I agree" and presses Submit. The server keeps
    each acceptance for good (073_legal_terms.sql): who, the version and SHA-256 fingerprint of the exact text, date and
-   time, device and IP address. Legal Terms (menu OTHER): EMON HASAN sees and finds every acceptance and who has not
-   accepted yet, and prints any of them; every other login sees the terms and their own acceptance. */
+   time, device and IP address. The agreements of a person are in the employee's profile (Information) and on My Profile. */
 (function () {
   "use strict";
   const E = window.EO, V = (window.EO_VIEWS = window.EO_VIEWS || {});
@@ -309,76 +308,30 @@
     };
   }
 
-  // ---------- Legal Terms page ----------
-  // 3.99.640: REDESIGNED: the agreements as two cards (read · print), then the people as short rows (tap = their signed
-  // copy); who is still waiting and who rejected under it. No customer agreement any more (customers do not sign in).
-  const SHORT = { portal: "Portal Terms", employee: "Employee Agreement" };
   const FOR = { portal: "Every login", employee: "Employees and staff" };
-  const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
-  const chips = (list, cls = "") => `<span class="lgx-chips">${list.map((t) => `<i class="${cls}">${esc(SHORT[t] || t)}</i>`).join("")}</span>`;
-  V.legal = async () => {
-    E.shell("legal", "Legal Terms", `<div id="lgRes" class="lgx">${busy()}</div>`);
-    const here = E.stillHere();
+  // SQL 270: THE AGREEMENTS OF ONE PERSON: in the employee's profile (Information) and on My Profile; there is no page of
+  // everyone's agreements any more. em: { profile_id, role }
+  async function agreementsBox(el, em) {
+    if (!el) return;
+    const pid = em?.profile_id;
+    if (!pid) { el.innerHTML = `<div class="muted">No login yet, so no agreement was signed.</div>`; return; }
     await syncVersion();
-    const [acc, profs, rej] = await Promise.all([
-      E.allRows(() => sb.from("legal_acceptances").select("*").order("accepted_at", { ascending: false }), 1000, 2000),
-      isAdmin() ? sb.from("profiles").select("id, full_name, email, role, status").order("full_name") : Promise.resolve({ data: [] }),
-      isAdmin() ? sb.from("legal_rejections").select("*").order("rejected_at", { ascending: false }).limit(500).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] })]);
-    if (!here() || !$("#lgRes")) return;
-    if (acc.error) { $("#lgRes").innerHTML = `<div class="empty">Run the database update 073_legal_terms.sql first.</div>`; return; }
-    // only the current version, and only the logins' agreements (no customer agreement)
-    const staffRow = (r) => !r.customer_id && typeOf(r.terms_version) !== "customer";
-    const rows = (acc.data || []).filter((r) => isCurrent(r.terms_version) && staffRow(r));
-    const docCard = (t, mine) => `<article class="lgx-doc"><span class="lgx-doc-ic">${ic(t === "portal" ? "shield" : "handshake")}</span>
+    const [acc, rej] = await Promise.all([sb.from("legal_acceptances").select("*").eq("user_id", pid).order("accepted_at", { ascending: false }),
+      isAdmin() ? sb.from("legal_rejections").select("terms_version, rejected_at").eq("user_id", pid).order("rejected_at", { ascending: false }).limit(20).then((r) => r, () => ({ data: [] })) : { data: [] }]);
+    if (!el.isConnected) return;
+    if (acc.error) { el.innerHTML = `<div class="empty">The agreements could not be loaded.</div>`; return; }
+    const of = (list, t) => (list || []).find((r) => r.terms_version === VER(t));
+    const types = needsOf(em);
+    el.innerHTML = `<div class="lgx-docs">${types.map((t) => {
+      const mine = of(acc.data, t), no = mine ? null : of(rej.data, t);
+      return `<article class="lgx-doc"><span class="lgx-doc-ic">${ic(t === "portal" ? "shield" : "handshake")}</span>
         <div class="lgx-doc-m"><b>${esc(TYPES[t])}</b><small>${esc(FOR[t])} · Version ${esc(REL)}</small>
-          ${mine === undefined ? "" : mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(mine.ref_no || "")}</span>` : `<span class="lgx-no">${ic("clock")} Not agreed yet</span>`}</div>
+          ${mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(mine.ref_no || "")}</span>` : `<span class="lgx-no">${ic(no ? "x" : "clock")} ${no ? `Rejected ${esc(mdy(no.rejected_at))}` : "Not agreed yet"}</span>`}</div>
         <div class="lgx-doc-t"><button type="button" class="btn small" data-read="${t}" title="Read" aria-label="Read ${esc(TYPES[t])}">${ic("eye")}</button>
-          <button type="button" class="btn small" data-pr="${t}" title="Print" aria-label="Print ${esc(TYPES[t])}">${ic("print")}</button></div></article>`;
-    const bindDocs = (mineOf) => {
-      $$("#lgRes [data-read]").forEach((b) => (b.onclick = () => showTerms(b.dataset.read)));
-      $$("#lgRes [data-pr]").forEach((b) => (b.onclick = () => printTerms(mineOf(b.dataset.pr) || null, b.dataset.pr)));
-    };
-    if (!isAdmin()) { // an employee: their own agreements
-      const needs = needsOf(S.profile), mineOf = (t) => rows.find((r) => r.user_id === S.profile.id && r.terms_version === VER(t));
-      $("#lgRes").innerHTML = `<p class="lgx-lead">The agreements you accepted. Tap Print for your signed copy.</p><div class="lgx-docs">${needs.map((t) => docCard(t, mineOf(t) || null)).join("")}</div>`;
-      bindDocs(mineOf);
-      return;
-    }
-    const who = (r) => r.user_id || r.id;
-    const agreedAt = new Map(); rows.forEach((r) => { const k = who(r) + "|" + r.terms_version; if (!agreedAt.has(k)) agreedAt.set(k, r.accepted_at); });
-    const seenRej = new Set();
-    const rejected = (rej.data || []).filter((r) => isCurrent(r.terms_version) && staffRow(r) && !(agreedAt.get(who(r) + "|" + r.terms_version) > r.rejected_at) && !seenRej.has(who(r)) && seenRej.add(who(r)));
-    const has = new Set(rows.map((r) => `${r.user_id}|${r.terms_version}`));
-    const missingOf = (p) => needsOf(p).filter((t) => !has.has(`${p.id}|${VER(t)}`));
-    const active = (profs.data || []).filter((p) => p.status === "active" && p.role !== "customer");
-    const waiting = active.filter((p) => missingOf(p).length), agreed = active.length - waiting.length;
-    const byWho = new Map(); rows.forEach((r) => { const k = who(r); if (!byWho.has(k)) byWho.set(k, []); byWho.get(k).push(r); });
-    const order = (all) => all.slice().sort((a, b) => Object.keys(TYPES).indexOf(typeOf(a.terms_version)) - Object.keys(TYPES).indexOf(typeOf(b.terms_version)));
-    const people = [...byWho.values()].map((all) => ({ ...all[0], all: order(all) }));
-    const printAll = async (p) => { const prs = await Promise.all(p.all.map(proofOf)); E.openPreview(`${p.all.map((r) => TYPES[typeOf(r.terms_version)]).join(" + ")} ${p.full_name || ""}`, p.all.flatMap((r, i) => pages(r, undefined, prs[i])), { locked: true }); };
-    const kpi = (k, v, icon, cls = "") => `<div class="lgx-k ${cls}"><span>${ic(icon)}</span><b>${v}</b><small>${k}</small></div>`;
-    $("#lgRes").innerHTML = `<div class="lgx-kpis">${kpi("Agreed", agreed, "check", "ok")}${kpi("Waiting", waiting.length, "clock", waiting.length ? "warn" : "")}${kpi("Rejected", rejected.length, "x", rejected.length ? "bad" : "")}</div>
-      <div class="ol-sub">The Agreements</div><div class="lgx-docs">${Object.keys(TYPES).map((t) => docCard(t)).join("")}</div>
-      <div class="ol-sub">Agreed <span class="lgx-n">${people.length}</span></div>
-      <input type="search" id="lgQ" class="lgx-q" placeholder="Search name, email or LT no" aria-label="Search the agreements">
-      <div id="lgList" class="lgx-list"></div>
-      ${waiting.length ? `<div class="ol-sub">Waiting <span class="lgx-n">${waiting.length}</span></div><p class="lgx-lead">They must agree at their next sign in before the portal opens.</p>
-        <div class="lgx-list">${waiting.map((p) => `<div class="lgx-row off"><span class="lgx-av">${esc(initials(p.full_name))}</span><span class="lgx-m"><b>${esc(String(p.full_name || p.email || "").toUpperCase())}</b><small>${esc(E.roleName(p.role))}${p.email ? " · " + esc(p.email) : ""}</small>${chips(missingOf(p), "w")}</span></div>`).join("")}</div>` : ""}
-      ${rejected.length ? `<div class="ol-sub">Rejected <span class="lgx-n">${rejected.length}</span></div><p class="lgx-lead">Signed out at once. They cannot use the portal until they agree.</p>
-        <div class="lgx-list">${rejected.map((r) => `<div class="lgx-row off"><span class="lgx-av bad">${esc(initials(r.full_name))}</span><span class="lgx-m"><b>${esc(String(r.full_name || r.email || "").toUpperCase())}</b><small>${esc(E.dateTime(r.rejected_at))}${r.ip_address ? " · IP " + esc(r.ip_address) : ""}</small>${chips([typeOf(r.terms_version)], "b")}</span></div>`).join("")}</div>` : ""}`;
-    bindDocs(() => null);
-    const draw = () => {
-      const q = ($("#lgQ")?.value || "").trim().toLowerCase();
-      const list = people.filter((r) => !q || [...r.all.map((x) => x.ref_no), r.full_name, r.email, r.ip_address, r.device, r.role].some((x) => String(x || "").toLowerCase().includes(q)));
-      $("#lgList").innerHTML = list.length ? list.map((p) => `<button type="button" class="lgx-row" data-p="${people.indexOf(p)}"><span class="lgx-av">${esc(initials(p.full_name))}</span>
-          <span class="lgx-m"><b>${esc(String(p.full_name || p.email || "").toUpperCase())}</b><small>${esc(E.roleName(p.role))}${p.location?.status === "allowed" ? " · location ✔" : ""}</small>${chips(p.all.map((r) => typeOf(r.terms_version)))}</span>
-          <span class="lgx-r"><small class="mono">${esc(p.all[0].ref_no || "")}</small><small>${esc(mdy(p.accepted_at))}</small>${ic("print")}</span></button>`).join("") : `<div class="empty">${q ? "No agreement matches." : "No one has agreed yet."}</div>`;
-      $$("#lgList [data-p]").forEach((b) => (b.onclick = () => printAll(people[Number(b.dataset.p)])));
-    };
-    $("#lgQ").oninput = draw;
-    draw();
-    E.setRecords?.(`Agreed: ${people.length}`);
-  };
+          <button type="button" class="btn small" data-pr="${t}" title="Print" aria-label="Print ${esc(TYPES[t])}">${ic("print")}</button></div></article>`; }).join("")}</div>`;
+    $$("[data-read]", el).forEach((b) => (b.onclick = () => showTerms(b.dataset.read)));
+    $$("[data-pr]", el).forEach((b) => (b.onclick = () => printTerms(of(acc.data, b.dataset.pr) || null, b.dataset.pr)));
+  }
 
   // the terms in a window (the Create Account form, before signing in)
   const showTerms = (t = "portal") => {
@@ -429,5 +382,5 @@
       if (l.status === "allowed") { locOn = true; ov.remove(); toast("Location access allowed. Thank you."); } else toast("Location is still off.", true); };
     $("#locOut", ov).onclick = async () => { ov.remove(); await sb.auth.signOut({ scope: "local" }); location.reload(); };
   }
-  Object.assign(E, { locationGate, legalGate, legalWarm, printTerms, legalVerify });
+  Object.assign(E, { agreementsBox, locationGate, legalGate, legalWarm, printTerms, legalVerify });
 })();
