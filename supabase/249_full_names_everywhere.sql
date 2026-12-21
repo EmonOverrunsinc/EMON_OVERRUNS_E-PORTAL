@@ -6,8 +6,8 @@
 -- 2. Every database function that writes a person's name (the verification page, payment notices, delivery and order
 --    pages, the login name of an employee, order tracking, the documents' people, collection vouchers, insurance,
 --    legal records, card renewal applications, notifications …) now uses it. The functions are changed where they are
---    (the text "first_name || ' ' || last_name" in each is replaced), so nothing else in them changes. If a function is
---    not as expected the whole update stops and nothing is changed.
+--    (the text "first_name || ' ' || last_name" in each is replaced), so nothing else in them changes. A function that is
+--    not as expected on the server is left as it is (listed at the end).
 --    Not changed on purpose: the face of the ID card (FIRST + LAST, 233), the checks for the same person (duplicates,
 --    blocked names), the account number letters and the public identification letters.
 -- 3. The names already saved: the login names (profiles) of employees, and every saved copy of a customer's or an
@@ -21,10 +21,35 @@ language sql immutable set search_path = '' as $$
 $$;
 grant execute on function public.person_name(text, text, text) to anon, authenticated;
 
+-- 0. (3.99.702 fix) the middle name columns, for a server where 233 (employees) or 089 (customers) was not run:
+--    the first try of 249 stopped with "column e.middle_name does not exist". Safe to run again.
+alter table public.customers add column if not exists middle_name text;
+alter table public.employees add column if not exists middle_name text;
+do $$ begin
+  if to_regclass('public.job_applications') is not null then
+    alter table public.job_applications add column if not exists middle_name text;
+  end if;
+end $$;
+-- Edit Employee may save the middle name (233): added to its list where the list is (238 keeps the old one as
+-- private.director_edit_employee_core). Only the list of allowed details changes.
+do $run$
+declare fn text; d text;
+begin
+  foreach fn in array array['private.director_edit_employee_core(uuid,jsonb)', 'public.director_edit_employee(uuid,jsonb)'] loop
+    if to_regprocedure(fn) is null then continue; end if;
+    d := pg_get_functiondef(to_regprocedure(fn));
+    if position('''first_name'',''last_name''' in d) > 0 and position('''middle_name''' in d) = 0 then
+      execute replace(d, '''first_name'',''last_name''', '''first_name'',''middle_name'',''last_name''');
+      raise notice '249: % may now save the middle name', fn;
+    end if;
+  end loop;
+end
+$run$;
+
 -- 2. the functions
 do $run$
 declare
-  fn text; d text; before text; changed int := 0;
+  fn text; d text; before text; changed int := 0; skipped text[] := '{}';
   fns constant text[] := array[
     -- login names and accounts
     'public.employees_sync_profile()', 'public.handle_new_user()', 'public.card_set_password(text,text)',
@@ -68,13 +93,20 @@ begin
     d := regexp_replace(d, 'b?trim\(coalesce\(first_name, ''''\) \|\| '' '' \|\| coalesce\(last_name, ''''\)\)', 'public.person_name(first_name, middle_name, last_name)', 'g');
     d := regexp_replace(d, 'trim\(first_name \|\| '' '' \|\| last_name\)', 'public.person_name(first_name, middle_name, last_name)', 'g');
     if d = before then
-      if position('person_name(' in d) > 0 then continue; end if; -- already updated (249 run before)
-      raise exception '249: % does not write the name as expected; nothing was changed. Send this message to Claude.', fn;
+      if position('person_name(' in d) > 0 or position('''middle_name'', c.middle_name' in d) > 0 then continue; end if; -- already updated (249 run before)
+      skipped := skipped || fn; raise notice '249: % is not as expected on this server: left as it is', fn; continue;
     end if;
-    execute d;
-    changed := changed + 1;
+    begin
+      execute d;
+      changed := changed + 1;
+    exception when others then
+      -- (3.99.702 fix) one function that cannot be changed no longer stops all the others: it stays as it was
+      skipped := skipped || fn; raise notice '249: % left as it is (%)', fn, sqlerrm;
+    end;
   end loop;
   raise notice '249: % functions now write the full name', changed;
+  perform set_config('eo.r249_skipped', array_to_string(skipped, ', '), false);
+  perform set_config('eo.r249_changed', changed::text, false);
 end
 $run$;
 
@@ -122,3 +154,8 @@ begin
   raise notice '249: % saved names now carry the middle name', total;
 end
 $run$;
+
+notify pgrst, 'reload schema';
+
+select 'UPDATE 249 READY - ' || coalesce(nullif(current_setting('eo.r249_changed', true), ''), '0') || ' functions now write the full name'
+       || coalesce(nullif(' · left as they were: ' || coalesce(current_setting('eo.r249_skipped', true), ''), ' · left as they were: '), '') as result;
