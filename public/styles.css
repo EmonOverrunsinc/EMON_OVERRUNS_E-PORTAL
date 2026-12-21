@@ -8370,3 +8370,56 @@ html { touch-action: pan-x pan-y; }
 .pn-sign i { display: block; height: 9mm; border-bottom: .3mm solid #1e2329; margin-bottom: 1.2mm; }
 .pn-sign b { display: block; font-size: 9pt; } .pn-sign small { display: block; color: #6b7891; }
 .pn-sign span { display: block; margin-top: 1mm; font-size: 6.8pt; text-transform: uppercase; letter-spacing: .08em; color: #6b7891; }
+
+/* ---------- 3.99.705: THE STORE DOOR (OPEN NOW / CLOSED NOW), closed stores hidden, a cleaner store page ---------- */
+.os-door, .ol-doors { margin: 0 0 14px; }
+.ol-doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.door { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; border: 1px solid #dfe5ef; border-radius: 18px; background: #fff; box-shadow: var(--shadow-1); text-align: center; }
+.door-shop { display: flex; align-items: center; gap: 10px; align-self: stretch; text-align: left; }
+.door-shop .store-logo { width: 40px; height: 40px; flex: none; }
+.door-shop b { display: block; font-size: 15px; color: #1d4fb0; } .door-shop small { display: block; font-size: 12px; color: #6b7891; }
+/* the button: a real push button with a body under its face; it goes down when pressed */
+.door-btn { position: relative; width: min(100%, 340px); height: 84px; padding: 0 0 10px; border: 0; border-radius: 20px; cursor: pointer; font: inherit; background: #0b6b3a;
+  box-shadow: 0 14px 22px -10px rgba(11, 107, 58, .65), inset 0 -2px 0 rgba(0, 0, 0, .25); -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
+.door-btn .door-face { position: absolute; inset: 0 0 10px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; color: #fff;
+  background: linear-gradient(180deg, #2fd27a 0%, #16a34a 55%, #12873d 100%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -3px 6px rgba(0, 0, 0, .18);
+  transform: translateY(0); transition: transform .07s ease-out, box-shadow .07s ease-out, filter .15s; }
+.door-btn .door-face b { font-size: 24px; font-weight: 900; letter-spacing: .08em; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.door-btn .door-face .ic { width: 26px; height: 26px; }
+.door-btn:hover .door-face { filter: brightness(1.05); }
+.door-btn:active .door-face, .door-btn.is-busy .door-face { transform: translateY(8px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .3); }
+.door-btn:active, .door-btn.is-busy { box-shadow: 0 4px 8px -4px rgba(11, 107, 58, .6), inset 0 -2px 0 rgba(0, 0, 0, .25); }
+.door-btn:focus-visible { outline: 3px solid #f3c94b; outline-offset: 4px; }
+.door-btn.is-busy { cursor: progress; } .door-btn.is-busy .door-face { filter: saturate(.6); }
+.door-btn.go .door-face::after { content: ""; position: absolute; inset: -6px; border-radius: 24px; border: 2px solid rgba(22, 163, 74, .5); animation: doorPulse 1.8s ease-out infinite; pointer-events: none; }
+@keyframes doorPulse { 0% { opacity: .9; transform: scale(.98); } 100% { opacity: 0; transform: scale(1.08); } }
+.door-btn.shut { background: #8f1d1d; box-shadow: 0 14px 22px -10px rgba(143, 29, 29, .6), inset 0 -2px 0 rgba(0, 0, 0, .25); }
+.door-btn.shut .door-face { background: linear-gradient(180deg, #f87171 0%, #dc2626 55%, #b91c1c 100%); }
+.door-btn.shut:active, .door-btn.shut.is-busy { box-shadow: 0 4px 8px -4px rgba(143, 29, 29, .6), inset 0 -2px 0 rgba(0, 0, 0, .25); }
+.door-note { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #4b5873; } .door-note b { color: #0b6b3a; }
+.door-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 4px rgba(22, 163, 74, .18); flex: none; }
+.door-state { display: flex; align-items: center; gap: 12px; align-self: stretch; text-align: left; }
+.door-state b { display: block; font-size: 16px; letter-spacing: .04em; color: #1e2329; } .door-state small { display: block; font-size: 12.5px; color: #6b7891; }
+.door.is-wait .door-dot { background: #d9a400; box-shadow: 0 0 0 4px rgba(217, 164, 0, .18); }
+.door.is-locked { background: #f5f7fb; }
+.door-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #1e2329; color: #fff; flex: none; } .door-ic .ic { width: 20px; height: 20px; }
+.door-reset { align-self: flex-end; font-size: 12px; }
+.os-door .door { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.os-door .door:not(.is-view):not(.is-locked) { flex-direction: column; }
+@media (prefers-reduced-motion: reduce) { .door-btn .door-face, .door-btn.go .door-face::after { transition: none; animation: none; } }
+/* closed stores: folded under the list */
+.ol-gone { margin: 16px 0 0; border: 1px dashed #cdd5e3; border-radius: 14px; background: #f8fafd; }
+.ol-gone > summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; font-weight: 800; color: #4b5873; list-style: none; }
+.ol-gone > summary::-webkit-details-marker { display: none; }
+.ol-gone > summary .ic { width: 16px; height: 16px; }
+.ol-gone > summary em { font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: #e4e9f2; color: #1e2329; }
+.ol-gone > summary small { margin-left: auto; font-weight: 600; color: #8a94a8; }
+.ol-gone[open] > summary { border-bottom: 1px dashed #cdd5e3; }
+.ol-gone > .ol-cards { padding: 12px; }
+.ol-gone .ol-card.closed { opacity: .7; filter: grayscale(.6); }
+/* the store's buttons: the two daily ones first and larger, the rest quieter */
+.os-tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.os-tile { min-height: 72px; border-radius: 14px; color: #1e2f55; }
+.os-tile .ic { color: #1d4fb0; }
+.os-tile.main .ic { color: #fff; }
+@media (max-width: 520px) { .os-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .os-tile.main { grid-column: auto; flex-direction: column; min-height: 68px; font-size: 13px; } .door-btn { height: 78px; } .door-btn .door-face b { font-size: 21px; } }
