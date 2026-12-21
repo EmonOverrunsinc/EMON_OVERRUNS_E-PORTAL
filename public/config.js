@@ -47,8 +47,9 @@ window.EMON_CONFIG = {
   function banner() {
     var b = document.createElement("div");
     b.setAttribute("role", "status");
-    b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#b45309;color:#fff;font:600 13px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px calc(6px + env(safe-area-inset-bottom))";
-    b.textContent = "STANDBY SERVER: the main server is down. Data is from " + (C.standby.copy || "the last copy") + ". Everything you save here is kept.";
+    b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#b45309;color:#fff;font:600 10px/14px system-ui,sans-serif;letter-spacing:.04em;text-align:center;padding:1px 8px env(safe-area-inset-bottom);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92";
+    // 3.99.710: one slim line (the owner asked for a smaller bar); taps go through it to the screen below
+    b.textContent = "STANDBY SERVER" + (C.standby.copy ? " · DATA FROM " + C.standby.copy : "");
     document.body.appendChild(b);
   }
   if (document.body) banner(); else document.addEventListener("DOMContentLoaded", banner);
