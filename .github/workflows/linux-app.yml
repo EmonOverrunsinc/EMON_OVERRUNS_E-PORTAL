@@ -59,6 +59,9 @@ jobs:
         working-directory: apps/linux
         env:
           GH_TOKEN: ${{ github.token }}
+          # the address the installed apps check (updater.js REPO): the repository's first name, which GitHub
+          # sends on to this one; Windows 1.9 and older accept an update only from it
+          UPDATE_REPO: EmonOverrunsinc/EMON-OVERRUNS
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="linux-v$VERSION"
@@ -73,7 +76,7 @@ jobs:
             fs.writeFileSync("dist/linux-update.json", JSON.stringify({
               version: v, file: f, size: b.length,
               sha256: crypto.createHash("sha256").update(b).digest("hex"),
-              url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/linux-v${v}/${f}`,
+              url: `https://github.com/${process.env.UPDATE_REPO}/releases/download/linux-v${v}/${f}`,
             }, null, 2) + "\n");
           ' "$VERSION" "$FILE"
           cat dist/linux-update.json

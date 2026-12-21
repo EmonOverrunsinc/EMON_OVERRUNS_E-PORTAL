@@ -15,8 +15,10 @@ const { spawn } = require("child_process");
 const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 
-// the repository's current name (the old name EMON-OVERRUNS does not match the address in the update list)
-const REPO = "https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases";
+// The repository's first name: GitHub sends it on to EMON_OVERRUNS_E-PORTAL. The installed Windows apps (1.9 and
+// older) accept a Setup program only from this exact address, so the update list keeps writing it this way
+// (.github/workflows/windows-app.yml and linux-app.yml, UPDATE_REPO).
+const REPO = "https://github.com/EmonOverrunsinc/EMON-OVERRUNS/releases";
 const LINUX = process.platform === "linux";
 const MANIFEST = LINUX ? `${REPO}/download/linux-latest/linux-update.json` : `${REPO}/latest/download/windows-update.json`;
 const FILE = LINUX ? /^emon-overruns-e-portal_\d+\.\d+\.\d+_amd64\.deb$/ : /^EMON-OVERRUNS-E-Portal-Setup-\d+\.\d+\.\d+\.exe$/;

@@ -9,6 +9,7 @@ An Electron window with the E-Portal:
 - E-Portal pages and uploaded files that open in a new tab get their own app window.
 - The camera (scanning codes) and the clipboard are allowed for the E-Portal only.
 - Without internet it shows a page that tries again by itself.
+- **1.9.1**: updates reach the installed apps again (the update address uses the repository's first name, which GitHub sends on).
 - **1.9**: the logo and a loading circle show while the E-Portal opens; **Print** opens the Windows print window at
   once; **Download** saves the file in Downloads at once (same name again gets (1), (2)…), with a message in the page.
 - Only one copy of the app runs at a time, and it remembers its window size.
