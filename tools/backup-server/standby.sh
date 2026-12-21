@@ -267,7 +267,7 @@ load_local() {
   # the app's extra schemas (for example "private"): dropped here, the restore makes them again
   local sch
   while read -r sch; do
-    [ -n "$sch" ] && [ "$sch" != public ] && { lsql -c "set client_min_messages = warning; drop schema if exists \"$sch\" cascade;" || return 1; }
+    [ -n "$sch" ] && [ "$sch" != public ] && { lsql -c "set client_min_messages = warning; drop schema if exists \"$sch\" cascade;" < /dev/null || return 1; }
   done < <(cat "$out/app-schemas.txt" 2>/dev/null; lsql -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS, 'public')")
   lsql <<'SQL' || return 1
 set client_min_messages = warning;
