@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=EMON OVERRUNS E-Portal
+GenericName=E-Portal
+Comment=The EMON OVERRUNS E-Portal in its own window
+Exec=/opt/emon-overruns-e-portal/e-portal %U
+Icon=emon-overruns-e-portal
+Terminal=false
+Categories=Office;Network;
+StartupWMClass=emon-overruns-e-portal
+StartupNotify=true

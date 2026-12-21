@@ -604,7 +604,8 @@ function buildMenu() {
       { type: "separator" },
       { role: "togglefullscreen" },
     ] },
-    { label: "Scanner", submenu: [
+    // the Linux app (apps/linux, same code) has no scanning, so no Scanner menu
+    ...(process.platform !== "win32" ? [] : [{ label: "Scanner", submenu: [
       { label: `Choose Scanner…${scanSettings().deviceName ? `  (${scanSettings().deviceName})` : ""}`, click: () => chooseScanner() },
       { type: "separator" },
       ...QUALITY.map((q) => ({ label: q.label, type: "radio", checked: scanSettings().dpi === q.dpi && scanSettings().intent === q.intent,
@@ -615,7 +616,7 @@ function buildMenu() {
         click: (m) => saveScanSettings({ useWindow: m.checked }) },
       { type: "separator" },
       { label: "Open Scan Log", click: () => { logScan("log opened"); shell.openPath(scanLog()).catch(() => {}); } },
-    ] },
+    ] }]),
     { label: "Help", submenu: [
       { label: "Check for Updates…", click: () => updater.check() },
       { type: "separator" },
