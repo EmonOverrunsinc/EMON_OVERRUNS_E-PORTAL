@@ -1,20 +1,19 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-title: ''
-labels: ''
+about: Suggest a new feature or an improvement for the E-Portal
+title: "[Feature] "
+labels: enhancement
 assignees: ''
-
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**What problem would this solve?**
+Describe the work that is slow, difficult or impossible today.
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+**What would you like the portal to do?**
+Describe the change. Name the menu or document it belongs to, if you know it.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**Who uses it?**
+For example: Director, staff, customers, visitors to the website.
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Anything else**
+Examples, sketches or screenshots (without private customer details).
