@@ -8378,3 +8378,8 @@ html { touch-action: pan-x pan-y; }
 .os-tile .ic { color: #1d4fb0; }
 .os-tile.main .ic { color: #fff; }
 @media (max-width: 520px) { .os-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .os-tile.main { grid-column: auto; flex-direction: column; min-height: 68px; font-size: 13px; } .door-btn { height: 78px; } .door-btn .door-face b { font-size: 21px; } }
+
+/* 3.99.707: a long job title (OPERATIONS SUPERVISOR) fits the card on a phone: it goes onto a second line instead of
+   running past the edge */
+.tbadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+@media (max-width: 600px) { .ch-sub .tbadge { letter-spacing: .06em; } }
