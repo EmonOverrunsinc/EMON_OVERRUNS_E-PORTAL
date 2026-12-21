@@ -10,7 +10,7 @@
    paper carries a secret code in its barcode and QR code: whoever scans it — signed in or not — opens the order's Complete Delivery
    page (boxes, photos, COMPLETE DELIVERY; 3.45: without EO-Office sign-in it is SUBMITTED and the Director approves it). The printed order has no address and only the Director's approval signature;
    COMPLETE makes the invoice and bills it to the customer. A box whose serial no is in the box database (the Google Sheet, read on
-   the EVA AI page) takes its items, brand, CTN, code, pcs and batch from it. */
+   the Box Sheet page in Billing) takes its items, brand, CTN, code, pcs and batch from it. */
 (() => {
   "use strict";
   const E = window.EO;
@@ -275,7 +275,7 @@
       const [st, on] = await Promise.all([sb.from("box_stock").select("*").eq("serial_no", ser).maybeSingle(),
         sb.from("customer_order_boxes").select("order_id, customer_orders(order_no, status)").eq("serial_no", ser)]);
       if (st.error) return `✖ ${/box_stock|schema cache/i.test(st.error.message || "") ? "The box database needs the database update RUN_050_BOXES_AND_099.sql." : st.error.message}`;
-      if (!st.data) return `✖ Box ${ser} is not in the box database (the Google Sheet). ${isAdmin() ? "Press Read Sheet on the EVA Records page." : "EMON HASAN reads the sheet on the EVA AI page."}`;
+      if (!st.data) return `✖ Box ${ser} is not in the box database (the Google Sheet). ${isAdmin() ? "Open Billing › Box Sheet and press Read Sheet." : "EMON HASAN adds it in Billing › Box Sheet."}`;
       const other = (on.data || []).find((x) => x.customer_orders && x.customer_orders.status !== "cancelled" && x.order_id !== o?.id);
       if (other) return `✖ Box ${ser} is on order ${other.customer_orders.order_no} already.`;
       const b = st.data;

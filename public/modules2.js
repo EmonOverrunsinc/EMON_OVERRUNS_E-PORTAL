@@ -9,7 +9,7 @@
   const bindTools = (root) => E.bindRecordTools && E.bindRecordTools(root);
   // Menu access an employee can be given (Community, Verification and Download Forms are open to everyone).
   // 3.31: Purchase Order has its own menu access (5); no Employee (HR): 11 EO-Office gives Employees, Payroll and Job Applications
-  const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Lot Purchase"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Manila Office"], ["ai", "12 EVA AI"], ["money", "13 See Balances & History"], ["outlets", "14 Stores"]]; // SQL 270: one Billing (was 8 and 15)
+  const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Lot Purchase"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Manila Office"], ["money", "13 See Balances & History"], ["outlets", "14 Stores"]]; // SQL 270: one Billing (was 8 and 15)
   const accessText = (role, mods) => {
     if (role === "admin") return "Everything (EMON HASAN)";
     if (role === "coadmin") return "Every menu (Co-Admin) · no approvals, deletes or access changes";
@@ -291,76 +291,100 @@
     const st = salaryTotals(slips, pays.rows), acct = salaryAccount(slips, pays.rows);
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
     $(".band h1").textContent = `Employee › ${fullName(em)}`;
+    // 3.99.725: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
+    // Manage menu, then five tabs: Overview, Salary, Information (EMON HASAN only), Access, ID Card
+    const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
+    const fact = (icon, k, v) => (v ? `<div class="ep-fact">${ic(icon)}<span><small>${k}</small><b>${esc(String(v).replace(/\u00a0/g, " "))}</b></span></div>` : "");
+    const more = [
+      admin ? `<a class="ep-mi" href="#editemployee/${em.id}">${ic("edit")} Edit Employee</a>` : "",
+      admin ? `<label class="ep-mi" for="emPhoto">${ic("camera")} ${photo ? "Change Photo" : "Add Photo"}</label>` : "",
+      admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} EOID Application Form</button>` : "",
+      admin && !em.profile_id && !S.empId ? `<button type="button" class="ep-mi" id="emLinkMe">${ic("user")} Link to My Login</button>` : "",
+      admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
+      tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
+      admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
+    const accessTab = admin && !E.loginAccess; // the Login & Access page holds the access when it is there
+    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Information"]] : []), ...(accessTab ? [["access", "key", "Access"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
+    const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
+    const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
-      ${em.status === "terminated" ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login disabled</div>` : ""}
+      ${gone ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login disabled</div>` : ""}
       ${em.status === "suspended" ? `<div class="banner warn">SUSPENDED · Login blocked until the employee is reactivated</div>` : ""}
-      ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · Check the Details and Access &amp; Status. ${isAdmin() ? "Then press <b>Approve Employee</b> · the login opens and the ID card can be generated." : "EMON HASAN approves it."}</div>` : ""}
+      ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Check the details, then press <b>Approve Employee</b>. The login opens and the ID card can be generated." : "EMON HASAN approves it."}</div>` : ""}
       ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · the login is made when the employee first signs in with the ID card</div>` : ""}
-      <section class="cust-hero st-${esc(em.status)}">${photoBox(photo, (em.first_name[0] || "") + (em.last_name[0] || ""))}
-        <div class="ch-main"><div class="ch-name"><h2>${esc(fullName(em))}</h2>${verifiedBadge(verified)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
-          <div class="ch-sub">${E.titleHtml(em.role, em.position)} · ${esc(em.email)}${em.phone ? " · " + esc(em.phone) : ""}</div>
-          <div class="ch-place" id="emPlace"></div>
-          <div class="ch-ids">${E.idBox("Employee No", em.employee_no)}${E.uidBox(em.uid)}${E.idBox("Date Hired", mdy(em.date_hired))}${E.idBox("Monthly Salary", peso(em.monthly_salary))}${E.idBox("Access Level", E.roleName(em.role).toUpperCase())}</div></div></section>
-      ${salaryTiles(em, st)}
-      ${bal.missing && isAdmin() ? `<div class="banner warn">Run the database update <b>063_payroll_pay_salary.sql</b> to issue payslips and pay salary.</div>` : ""}
-      <div class="actionbar">
-        ${isAdmin() && em.approval_status === "pending" ? `<button type="button" class="btn ok" id="emApprove">${ic("check")} Approve Employee</button>` : ""}
-        ${canPay ? `<button type="button" class="btn primary" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}
-        ${canPay && st.unpaid > 0 ? `<button type="button" class="btn ok" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}
-        ${isAdmin() ? `<button type="button" class="btn" id="emPrint">${ic("print")} EOID Application Form</button>` : ""}
-        ${isAdmin() ? `<a class="btn" href="#editemployee/${em.id}">${ic("edit")} Edit Employee</a>` : ""}
-        ${isAdmin() && !em.profile_id && !S.empId ? `<button type="button" class="btn" id="emLinkMe">${ic("user")} Link to My Login</button>` : ""}
-        ${isAdmin() ? `<label class="btn" for="emPhoto">${ic("camera")} ${photo ? "Change Photo" : "Add Photo"}</label><input type="file" id="emPhoto" accept="image/*" hidden>` : ""}
-        ${isAdmin() && em.status !== "terminated" && em.profile_id !== S.profile.id ? `<button type="button" class="btn danger" id="emTerm">Terminate</button>` : ""}
-        ${isAdmin() && em.status === "terminated" ? `<button type="button" class="btn ok" id="emRehire">Re-hire</button>` : ""}
-        <span class="grow"></span>
-        ${tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") })}
-      </div>
-      <div class="tabs" id="emTabs">${(() => { const L = ["Salary", `Payslips (${slips.length})`, `Payments (${pays.rows.length})`, "Private", ...(isAdmin() ? ["Access", "ID Card"] : []), "Details"], d = L.length - 1; // 3.99.397: Details first, open by default
-          return [d, ...L.keys()].filter((v, k, x) => x.indexOf(v) === k && (v !== 3 || main)).map((i) => `<button type="button" class="${i === d ? "on" : ""}" data-t="${i}">${esc(L[i])}</button>`).join(""); })()}</div>
-      <div class="tabpanes" id="emPanes">
-        <div data-p="0" hidden><div class="btnrow"><div class="seg" id="emAcctF"><button type="button" class="on" data-f="unpaid">Unpaid Salary</button><button type="button" data-f="all">All</button></div>
-          <button type="button" class="btn" id="emStmt">${ic("print")} Print Salary Statement</button></div>
-          <div id="emAcctU">${unpaidGrid(slips)}</div><div id="emAcctA" hidden>${accountGrid(acct)}</div></div>
-        <div data-p="1" hidden><div id="emSlips">${slipGrid(slips, "No payslips issued yet. Press Issue Payslip.")}</div></div>
-        <div data-p="2" hidden><div id="emPays">${payGrid(pays.rows, slips, "No salary paid yet.")}</div></div>
-        <div data-p="3" hidden>${main ? `
-          <div class="emp-priv-h">${ic("lock")} <b>Private</b> · only EMON HASAN can see this</div>
-          <div class="btnrow emp-priv-btns"><button type="button" class="btn" id="emAgree">${ic("doc")} Agreement</button><a class="btn" href="#tracking/${esc(em.id)}">${ic("pin")} GPS</a>
-            <button type="button" class="btn" id="emLog">${ic("download")} Log</button></div>
-          ${isAdmin() ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
+      <section class="ep-hero st-${esc(em.status)}">
+        <div class="ep-cover"></div>
+        <div class="ep-top">
+          <div class="ep-photo">${photoBox(photo, (em.first_name?.[0] || "") + (em.last_name?.[0] || ""))}${admin ? `<label class="ep-cam" for="emPhoto" title="Change photo" aria-label="Change photo">${ic("camera")}</label><input type="file" id="emPhoto" accept="image/*" hidden>` : ""}</div>
+          <div class="ep-who"><h2>${esc(fullName(em))}${verifiedBadge(verified)}</h2>
+            <div class="ep-title">${E.titleHtml(em.role, em.position)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
+            <div class="ep-place" id="emPlace"></div></div>
+          <div class="ep-links">
+            ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("device")}<span>Call</span></a>` : ""}
+            ${em.email ? `<a class="ep-link" href="mailto:${esc(em.email)}">${ic("mail")}<span>Email</span></a>` : ""}
+            ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}</div>
+        </div>
+        <div class="ep-facts">${fact("idcard", "EOID", E.eoidNo(em.employee_no) || "With the ID card")}${fact("clock", "Duty Hours", em.duty_hours)}${fact("okc", "Date Hired", mdy(em.date_hired))}${fact("device", "Phone", em.phone)}${fact("mail", "Email", em.email)}</div>
+        <div class="ep-acts">
+          ${admin && em.approval_status === "pending" ? `<button type="button" class="btn ok" id="emApprove">${ic("check")} Approve Employee</button>` : ""}
+          ${canPay ? `<button type="button" class="btn primary" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}
+          ${canPay && st.unpaid > 0 ? `<button type="button" class="btn ok" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}
+          ${more ? `<details class="ep-more" id="emMore"><summary class="btn">${ic("gear")} Manage</summary><div class="ep-pop">${more}</div></details>` : ""}
+        </div></section>
+      <div class="tabs rec-tabs ep-tabs" id="emTabs">${TABS.map(([k, icon, t], i) => `<button type="button" class="${i ? "" : "on"}" data-t="${k}">${ic(icon)}<span>${t}</span></button>`).join("")}</div>
+      <div class="tabpanes ep-panes" id="emPanes">
+        <div data-p="over">
+          <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
+            <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
+          <div class="emx">${sec("t_id_card", "Job", [["Position", em.position], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
+            ${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
+          ${admin ? `<div class="ep-lang"><span>${ic("chat")} <b>Message language</b></span>${langSel}</div>` : ""}
+        </div>
+        <div data-p="pay" hidden>
+          ${salaryTiles(em, st)}
+          ${bal.missing && admin ? `<div class="banner warn">Run the database update <b>063_payroll_pay_salary.sql</b> to issue payslips and pay salary.</div>` : ""}
+          <div class="btnrow ep-payrow"><div class="seg" id="emAcctF">${[["unpaid", "Unpaid"], ["slips", `Payslips (${slips.length})`], ["pays", `Payments (${pays.rows.length})`], ["all", "All"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
+            <button type="button" class="btn" id="emStmt">${ic("print")} Salary Statement</button></div>
+          <div id="emAcctU" data-pf="unpaid">${unpaidGrid(slips)}</div>
+          <div id="emSlips" data-pf="slips" hidden>${slipGrid(slips, "No payslips issued yet. Press Issue Payslip.")}</div>
+          <div id="emPays" data-pf="pays" hidden>${payGrid(pays.rows, slips, "No salary paid yet.")}</div>
+          <div id="emAcctA" data-pf="all" hidden>${accountGrid(acct)}</div></div>
+        ${main ? `<div data-p="info" hidden>
+          <div class="emp-priv-h">${ic("lock")} <b>Information</b> · only EMON HASAN can see this</div>
+          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Tracking</b></a>
+            <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
+            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button></div>
+          <div id="emAgreeBox"></div>
+          ${admin ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
             approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}
           <h4 class="doc-h">IDs &amp; Documents</h4>
           ${E.filesHtml(att.map((f) => { const t = DOC_TYPES.find((x) => String(f.file_name || "").startsWith(x + " - ")); return t ? { ...f, kind: t.toUpperCase() } : f; }), "No ID or document uploaded yet.")}
-          ${isAdmin() ? `<div class="fields wide emp-doc-add"><label for="emDocType">Type of Document</label><select id="emDocType">${DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>
+          ${admin ? `<div class="fields wide emp-doc-add"><label for="emDocType">Type of Document</label><select id="emDocType">${DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>
             ${E.fileField("emDoc", "Add ID / Document", 'multiple accept="image/*,application/pdf" data-save-now')}</div>` : ""}
-          <h4 class="doc-h">Private Details</h4>${E.vaultBox("Private Details", E.kvTable([["Present Address", em.address], ["Permanent Address", em.permanent_address], ["SSS No", em.sss_no], ["BRC / NID / Passport No", em.id_number],
+          <h4 class="doc-h">Personal Information</h4>${E.vaultBox("Personal Information", E.kvTable([["Present Address", em.address], ["Permanent Address", em.permanent_address], ["SSS No", em.sss_no], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""], ["BRC / NID / Passport No", em.id_number],
           ["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", em.birth_place], ["Gender", (em.gender || "").toUpperCase()], ["Religion", em.religion], ["Blood Group", em.blood_group],
           ["Father's Name", em.father_name], ["Mother's Name", em.mother_name], ["Wife's / Husband's Name", em.spouse_name],
-          ["Emergency Contact", em.emergency_name], ["Relationship", em.emergency_relation], ["Emergency Contact No", em.emergency_phone], ["Emergency Address", em.emergency_address]]))}` : ""}
-        </div>
-        ${isAdmin() ? `<div data-p="4" hidden><fieldset class="opt"><legend>Access &amp; Status</legend><div class="fields wide">${accessFields(em.role, em.modules || [])}
+          ["Emergency Contact", em.emergency_name], ["Relationship", em.emergency_relation], ["Emergency Contact No", em.emergency_phone], ["Emergency Address", em.emergency_address]]))}
+        </div>` : ""}
+        ${accessTab ? `<div data-p="access" hidden><fieldset class="opt"><legend>Access &amp; Status</legend><div class="fields wide">${accessFields(em.role, em.modules || [])}
           ${["active", "inactive"].includes(em.status) ? `<label for="emStatus">Login</label><select id="emStatus"><option value="active" ${em.status === "active" ? "selected" : ""}>Active — can sign in</option><option value="inactive" ${em.status === "inactive" ? "selected" : ""}>Inactive — blocked</option></select>` : ""}</div>
           <div class="btnrow"><button type="button" class="btn primary" id="emSave">Save Access</button></div></fieldset>
-          <fieldset class="opt"><legend>Messages</legend><div class="fields wide"><label for="emLang">Message language</label><select id="emLang"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select></div>
-            </fieldset>
           <fieldset class="opt"><legend>Login Account</legend>${em.profile_id ? `<p>${ic("check")} Linked to a login account. The link cannot be removed, and this employee cannot be deleted.</p>`
-            : em.status === "terminated" ? `<p class="muted">A terminated employee cannot be linked.</p>`
+            : gone ? `<p class="muted">A terminated employee cannot be linked.</p>`
             : `<p class="muted" style="margin-top:0">No login · link once</p>
             <div class="fields wide"><label for="emLinkSel">Login Account</label><select id="emLinkSel"><option value="">Loading…</option></select></div>
             <div class="btnrow"><button type="button" class="btn" id="emLink">${ic("key")} Link Login Account</button></div>`}</fieldset></div>` : ""}
-        ${isAdmin() ? `<div data-p="5" hidden id="emCard"></div>` : ""}
-        <div data-p="${isAdmin() ? 6 : 4}">
-      <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${isAdmin() && em.status !== "terminated" ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
-        <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
-          <h4 class="doc-h">Employee Details</h4>${(() => { // 3.99.659: the details in 4 clear groups
-            const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
-            return `<div class="emx">${sec("t_id_card", "Job", [["EOID", E.eoidNo(em.employee_no) || "Given with the ID card"], ["Name", fullName(em)], ["Position", em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Assigned Location", E.officeText(em.work_location)], ["Status", em.status.toUpperCase()], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
-              ${sec("t_person", "Contact & Access", [["Email (login)", em.email], ["Phone", em.phone], ["Access", accessText(em.role, em.modules)]])}
-              ${sec("t_account_balance_wallet", "Pay", [["Monthly Salary", "PHP " + peso(em.monthly_salary)], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""]])}
-              ${sec("t_info", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>`; })()}
-</div>
+        ${admin ? `<div data-p="card" hidden id="emCard"></div>` : ""}
       </div>`;
+    if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
+    // the Manage menu closes when something in it is pressed, or a press lands outside it
+    const menu = $("#emMore");
+    if (menu) {
+      const shut = (e) => { if (!menu.isConnected) return document.removeEventListener("click", shut); if (!menu.contains(e.target) || e.target.closest(".ep-mi, .rtools")) menu.open = false; };
+      document.addEventListener("click", shut);
+    }
+    // every agreement the employee signed (when the agreements list is there); otherwise the button opens the latest one
+    if (main && E.agreementsBox) { $("#emAgree").remove(); E.agreementsBox($("#emAgreeBox"), em); }
     // 3.99.234: where the employee works (a badge); the Director moves the employee; the Director's own login link
     // 3.99.635: the employee's signed agreement (the latest), EMON HASAN only
     if ($("#emAgree")) $("#emAgree").onclick = async () => {
@@ -375,7 +399,7 @@
       ...slips.map((r) => ({ at: r.created_at || r.pay_date, what: `PAYSLIP${r.payslip_no ? " " + r.payslip_no : ""} · PHP ${peso(r.net_pay ?? r.amount ?? 0)}`, by: r.created_by_name })),
       ...(pays.rows || []).map((r) => ({ at: r.created_at || r.pay_date, what: `SALARY PAID · PHP ${peso(r.amount)}`, by: r.created_by_name })),
       ...(em.termination_date ? [{ at: em.termination_date, what: "TERMINATED", note: em.termination_reason }] : [])]); // 3.99.269
-    const profileHero = $("#emPlace").closest(".cust-hero");
+    const profileHero = $("#emPlace").closest(".ep-hero");
     sb.rpc("employee_place", { p_employee: em.id }).then(({ data: pl }) => {
       if (!profileHero.isConnected) return;
       const b = $("#emPlace"); if (b && pl) b.innerHTML = E.placeBadge(pl);
@@ -387,7 +411,7 @@
       const h = $("#emWorkHist"); if (!h || error || !data?.length) return;
       data = data.filter((t) => t.to_place); if (!data.length) return; // 3.99.449: a row without a place is not shown (no "undefined")
       const more = data.length - 3; // 3.99.460: the last 3 moves; the rest behind Show all
-      h.innerHTML = `<h4>Transfer History</h4><ol class="wp-tl">${data.map((t, i) => `<li class="${i ? "" : "now"}${i > 2 ? " wp-old" : ""}"${i > 2 ? " hidden" : ""}><b>${esc(String(t.to_place || "").split(" · ")[0].toUpperCase())}</b>${t.from_place ? `<small>from ${esc(String(t.from_place).split(" · ")[0].toUpperCase())}</small>` : ""}<small>${t.moved_at ? esc(mdy(String(t.moved_at).slice(0, 10))) : ""}${t.moved_by_name ? ` · by ${esc(String(t.moved_by_name).toUpperCase())}` : ""}</small>${t.accepted_at ? `<span class="pill ok">READ &amp; ACCEPTED ${esc(mdy(String(t.accepted_at).slice(0, 10)))}</span>` : !i && t.moved_by_name && t.moved_by_name !== "EMON OVERRUNS E-PORTAL" ? `<span class="pill pending">WAITING ACCEPT</span>` : ""}${i ? "" : `<span class="pill ok">NOW</span>`}</li>`).join("")}</ol>${more > 0 ? `<button type="button" class="linkbtn" id="wpAll">Show all (${data.length})</button>` : ""}`;
+      h.innerHTML = `<h4>Transfer History</h4><ol class="wp-tl">${data.map((t, i) => `<li class="${i ? "" : "now"}${i > 2 ? " wp-old" : ""}"${i > 2 ? " hidden" : ""}><b>${esc(String(t.to_place || "").split(" · ")[0].toUpperCase())}</b>${t.from_place ? `<small>from ${esc(String(t.from_place).split(" · ")[0].toUpperCase())}</small>` : ""}<small>${t.moved_at ? esc(mdy(String(t.moved_at).slice(0, 10))) : ""}${t.moved_by_name ? ` · by ${esc(String(t.moved_by_name).toUpperCase())}` : ""}</small>${i ? "" : `<span class="pill ok">NOW</span>`}</li>`).join("")}</ol>${more > 0 ? `<button type="button" class="linkbtn" id="wpAll">Show all (${data.length})</button>` : ""}`;
       if ($("#wpAll")) $("#wpAll").onclick = (ev) => { h.querySelectorAll(".wp-old").forEach((x) => (x.hidden = false)); ev.currentTarget.remove(); };
     }, () => {});
     if ($("#emTransfer")) $("#emTransfer").onclick = () => placeDialog(em, () => V.employee(id));
@@ -408,8 +432,8 @@
     if ($("#emIssue")) $("#emIssue").onclick = () => issueDialog(em, (p) => (location.hash = "payslip/" + p.id));
     if ($("#emPaySal")) $("#emPaySal").onclick = () => payDialog({ employee: em }, () => V.employee(id));
     $("#emStmt").onclick = () => salaryStatement(em, acct, st);
-    // 3.58: the salary account shows the unpaid salary first; All shows every payslip and payment
-    $$("#emAcctF button").forEach((b) => (b.onclick = () => { $$("#emAcctF button").forEach((x) => x.classList.toggle("on", x === b)); $("#emAcctU").hidden = b.dataset.f !== "unpaid"; $("#emAcctA").hidden = b.dataset.f === "unpaid"; }));
+    // 3.58: the salary shows what is unpaid first; Payslips, Payments, and All (both with the running balance)
+    $$("#emAcctF button").forEach((b) => (b.onclick = () => { $$("#emAcctF button").forEach((x) => x.classList.toggle("on", x === b)); $$("#emPanes [data-pf]").forEach((x) => (x.hidden = x.dataset.pf !== b.dataset.f)); }));
     E.bindGrid($("#emAcctU"), slips.filter((p) => num(p.balance) > 0), (r) => (location.hash = "payslip/" + r.id));
     // 3.25: the Director approves a new employee: the login opens (the ID card is generated after, 3.99.390)
     if ($("#emApprove")) $("#emApprove").onclick = async () => {
@@ -1416,7 +1440,7 @@
     const w = E.canWrite("billing");
     E.shell("billing", "Billing", `${E.eoTabs("billing")}
       <div class="tiles" id="blTiles">${["Companies", "Total Paid (PHP)", "Total Paid (BDT)", "This Month (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
-      <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newvoucher">${ic("plus")} New Payment</a><a class="btn" href="#newpaycompany">${ic("plus")} Add Company</a>` : ""}</div>
+      <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newvoucher">${ic("plus")} New Payment</a><a class="btn" href="#newpaycompany">${ic("plus")} Add Company</a>` : ""}${isAdmin() ? `<a class="btn" href="#boxsheet">${ic("box")} Box Sheet</a>` : ""}</div>
       <div id="blRes">${busy()}</div>`);
     const here = E.stillHere();
     // 3.99.127: the vouchers too: this month's (PAID / NOT PAID YET) and the last voucher of each company

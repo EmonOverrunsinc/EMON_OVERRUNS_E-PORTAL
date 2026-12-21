@@ -339,7 +339,7 @@
             { label: "Ship Date", get: (x) => mdy(x.ship_date || b.shipment_date) }, { label: "Company", get: (x) => x.extra?.COMPANY || b.company_name || "" },
             { label: "Code", get: (x) => sb2.serial_code || (/^[A-Z]+/i.exec(x.serial_no) || [""])[0].toUpperCase() },
             { label: "Status", html: (x) => (x._sold ? E.pill("paid", "SOLD") : E.pill("pending", "IN STOCK")) }], rows: boxRows, onRow: true,
-            foot: { q: qtyText(boxRows.reduce((t, x) => t + num(x.qty), 0)) }, empty: "No box of this serial range is on the server yet (EVA Records › Read Sheet)." })}</div></div>` : ""}
+            foot: { q: qtyText(boxRows.reduce((t, x) => t + num(x.qty), 0)) }, empty: "No box of this serial range is on the server yet (Billing › Box Sheet › Read Sheet)." })}</div></div>` : ""}
       </div>`;
     $$("#sbTabs button").forEach((t) => (t.onclick = () => { $$("#sbTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#sbPanes > div").forEach((p) => (p.hidden = p.dataset.p !== t.dataset.t)); }));
     E.keepTab("#sbTabs", "ebill:" + id);

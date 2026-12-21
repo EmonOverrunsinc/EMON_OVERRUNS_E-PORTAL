@@ -80,7 +80,7 @@
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
-@media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input,.eva-ask input
+@media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input
 @media screen and (max-width: 540px)§#app > .statusbar
 @media screen and (max-width: 540px)§#app > .statusbar span
 @media screen and (max-width: 540px)§#app > .statusbar span:nth-child(3)
@@ -373,7 +373,6 @@
 §.spin.sm
 §.statusbar
 §.statusbar span
-§.tb-eva
 §.tb-gold
 §.tb-gold .ic
 §.tb-gold .ic.ms
@@ -427,10 +426,9 @@
 §.topbar .scanbtn
 §.topbar .scanbtn .ic
 §.topbar .scanbtn .ic.ms
-§.topbar .tb-eva
 §.topbar .tb-search
-§.topbar,.layout,.statusbar,.login,.modal,.pop,.toast,.mini-content,.boot,.eva-panel
-§.topbar,.layout,.statusbar,.login,.modal,.pop,.toast,.mini-content,.boot,.eva-panel,.dev-ov,.legal-ov
+§.topbar,.layout,.statusbar,.login,.modal,.pop,.toast,.mini-content,.boot
+§.topbar,.layout,.statusbar,.login,.modal,.pop,.toast,.mini-content,.boot,.dev-ov,.legal-ov
 §.verify-link
 §.verify-link .ic
 §.welcome .tbadge
@@ -441,7 +439,7 @@
 §.wtitle
 §:focus-visible
 §:root
-§:where(*):not(.spin, .dl-bar i, .dl-ring, .eva-dots i, .scan-frame i, .scan-prog .ring > svg),*::before,*::after
+§:where(*):not(.spin, .dl-bar i, .dl-ring, .scan-frame i, .scan-prog .ring > svg),*::before,*::after
 §:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
 §:where(button, a, input, select, textarea, summary, [role="button"]):focus-visible
 §[hidden]

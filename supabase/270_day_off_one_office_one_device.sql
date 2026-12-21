@@ -5,15 +5,85 @@
 -- * The Dhaka office is gone: its companies, hours and employees belong to the Manila office. Old papers keep their text.
 -- * place_checks: who pressed OPEN (office) and OPEN / CLOSED NOW (shops), when and where, kept for Tracking.
 -- * One approved device for each login (EMON HASAN keeps his other devices, so he is never locked out).
--- Signed records are not touched. Needs 152, 156, 158, 211, 222, 238, 249 and 252. Safe to run again.
+-- Signed records are not touched. Needs 131, 211 and 249; it makes 252 itself when that is missing. Safe to run again.
 
 do $$
 begin
-  if to_regprocedure('public.outlet_door_press(uuid,text,double precision,double precision,double precision)') is null then raise exception 'Run 252_store_door_location.sql first, then run this again.'; end if;
-  if to_regprocedure('public.notification_requests()') is null then raise exception 'Run 238 first, then run this again.'; end if;
   if to_regprocedure('public.person_name(text,text,text)') is null then raise exception 'Run 249_full_names_everywhere.sql first, then run this again.'; end if;
-  if to_regclass('private.office_director_posts') is null then raise exception 'Run 158 first, then run this again.'; end if;
+  if to_regclass('public.place_pins') is null then raise exception 'Run 211_place_pins_attendance.sql first, then run this again.'; end if;
+  if to_regclass('public.outlet_day_hours') is null then raise exception 'Run 131_today_hours_prize_redeem.sql first, then run this again.'; end if;
 end $$;
+
+-- update 252 (OPEN NOW / CLOSED NOW only at the shop) is made here when it was never run
+do $run252$
+begin
+  if to_regprocedure('public.outlet_door_press(uuid,text,double precision,double precision,double precision)') is not null then return; end if;
+  execute $sql252$
+create or replace function public.outlet_door_pin(p_outlet uuid)
+returns table (lat double precision, lng double precision, radius_m int)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not (public.is_admin() or (public.is_active() and public.has_module('outlets') and public.outlet_mine(p_outlet))) then
+    raise exception 'Only EMON HASAN or an employee of this shop can see its location.';
+  end if;
+  return query select p.lat, p.lng, p.radius_m from public.place_pins p where p.key = 'outlet:' || p_outlet::text;
+end $$;
+revoke execute on function public.outlet_door_pin(uuid) from public, anon;
+grant execute on function public.outlet_door_pin(uuid) to authenticated;
+
+create or replace function public.outlet_door_press(p_outlet uuid, p_kind text, p_lat double precision, p_lng double precision, p_accuracy double precision)
+returns public.outlet_day_hours
+language plpgsql security definer set search_path = '' as $$
+declare
+  d date := (now() at time zone 'Asia/Manila')::date;
+  hm text := to_char(now() at time zone 'Asia/Manila', 'HH24:MI');
+  o public.outlets; pin public.place_pins; h public.outlet_day_hours; who text; dist double precision; slack double precision;
+begin
+  if not (public.is_admin() or (public.is_active() and public.has_module('outlets') and public.outlet_mine(p_outlet))) then
+    raise exception 'Only an employee of this shop can open or close it.';
+  end if;
+  if p_kind not in ('open', 'close') then raise exception 'Unknown button.'; end if;
+  select * into o from public.outlets where id = p_outlet;
+  if o.id is null then raise exception 'Shop not found.'; end if;
+  select * into pin from public.place_pins where key = 'outlet:' || p_outlet::text;
+  if pin.key is null then raise exception 'The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.'; end if;
+  if p_lat is null or p_lng is null then raise exception 'Turn on the location of this phone.'; end if;
+  -- the distance in metres (haversine); a weak GPS fix gets up to 100 m more
+  dist := 2 * 6371000 * asin(sqrt(power(sin(radians(p_lat - pin.lat) / 2), 2)
+          + cos(radians(pin.lat)) * cos(radians(p_lat)) * power(sin(radians(p_lng - pin.lng) / 2), 2)));
+  slack := least(greatest(coalesce(p_accuracy, 0), 0), 100);
+  if dist > pin.radius_m + slack then
+    raise exception 'You are % m from %. Go to the shop first.', round(dist), coalesce(o.code, 'the shop');
+  end if;
+  select * into h from public.outlet_day_hours where outlet_id = p_outlet and day = d;
+  who := coalesce((select p.full_name from public.profiles p where p.id = auth.uid()), 'An employee');
+  if p_kind = 'open' then
+    if h.outlet_id is not null and coalesce(h.note, '') like '%OPENED NOW%' then raise exception 'The opening time of today is already saved.'; end if;
+    insert into public.outlet_day_hours (outlet_id, day, opens, closes, note, set_by_name, updated_at)
+    values (p_outlet, d, hm, null, 'OPENED NOW', who, now())
+    on conflict (outlet_id, day) do update set opens = excluded.opens, closes = null, note = excluded.note, set_by_name = excluded.set_by_name, updated_at = now()
+    returning * into h;
+  else
+    if h.outlet_id is null or coalesce(h.note, '') not like '%OPENED NOW%' then raise exception 'Press OPEN NOW first.'; end if;
+    if h.note like '%CLOSED NOW%' then raise exception 'The closing time of today is already saved.'; end if;
+    update public.outlet_day_hours set closes = hm, note = 'OPENED NOW · CLOSED NOW', set_by_name = who, updated_at = now()
+     where outlet_id = p_outlet and day = d returning * into h;
+  end if;
+  if not public.is_admin() then
+    perform public.notify_admins(coalesce(o.code, 'Shop') || case when p_kind = 'open' then ' · Opened ' else ' · Closed ' end || to_char(hm::time, 'FMHH12:MI AM'),
+      'By ' || who || ' · ' || round(dist) || ' m from the shop', 'outlet/' || p_outlet);
+  end if;
+  return h;
+end $$;
+revoke execute on function public.outlet_door_press(uuid, text, double precision, double precision, double precision) from public, anon;
+grant execute on function public.outlet_door_press(uuid, text, double precision, double precision, double precision) to authenticated;
+
+delete from public.outlet_day_hours
+ where day in (date '2026-12-21', date '2026-12-22')
+   and coalesce(note, '') like '%OPENED NOW%'
+   and updated_at < timestamptz '2026-12-22 06:00:00+08';
+  $sql252$;
+end $run252$;
 
 create or replace function public.manila_today() returns date language sql stable set search_path = '' as $$ select (now() at time zone 'Asia/Manila')::date $$;
 
@@ -64,7 +134,8 @@ do $$
 declare f text; d text; n text;
 begin
   foreach f in array array['is_active()', 'is_staff()', 'has_module(text)', 'can_write(text)', 'can_write_store()'] loop
-    d := pg_get_functiondef(('public.' || f)::regprocedure); n := d;
+    if f = 'can_write_store()' and to_regprocedure('public.can_write_store()') is null then continue; end if; -- made by 205
+    d := replace(pg_get_functiondef(('public.' || f)::regprocedure), chr(13), ''); n := d;
     if n !~ 'workday_ok' then n := regexp_replace(n, 'p\.status = ''active''', 'p.status = ''active'' and public.workday_ok()'); end if;
     if n !~ 'workday_ok' then raise exception 'The check % could not be updated. Send this message to support.', f; end if;
     if f in ('has_module(text)', 'can_write(text)') and n !~ 'covers_today' then
@@ -282,18 +353,23 @@ language sql stable security definer set search_path = '' as $$
   select public.pay_office_ok(coalesce((select c.office from public.pay_companies c where c.id = p_company), 'manila'), p_write);
 $$;
 
-delete from public.office_hours where office = 'DHAKA';
+do $$ begin
+  if to_regclass('public.office_hours') is not null then delete from public.office_hours where office = 'DHAKA'; end if;
+end $$;
 delete from public.place_pins where key = 'office:REGIONAL OFFICE DHAKA';
 do $$
 declare d text; n text;
 begin
-  d := pg_get_functiondef('public.office_hours_set(text,text,text)'::regprocedure);
+  if to_regprocedure('public.office_hours_set(text,text,text)') is null then return; end if;
+  d := replace(pg_get_functiondef('public.office_hours_set(text,text,text)'::regprocedure), chr(13), '');
   n := replace(d, 'not in (''MANILA'', ''DHAKA'')', '<> ''MANILA''');
   if n <> d then execute n; end if;
 end $$;
 
 -- the AUTHORIZED RESPONSIBLE post ends (its history stays: the old papers show the post of that time)
-update private.office_director_posts set ends_at = clock_timestamp() where ends_at is null;
+do $$ begin
+  if to_regclass('private.office_director_posts') is not null then update private.office_director_posts set ends_at = clock_timestamp() where ends_at is null; end if;
+end $$;
 drop function if exists public.set_office_director_post(text, uuid);
 
 create or replace function public.staff_place(p_kind text, p_id uuid) returns text
@@ -467,7 +543,8 @@ end $$;
 do $$
 declare d text; n text;
 begin
-  d := pg_get_functiondef('public.notification_requests()'::regprocedure);
+  if to_regprocedure('public.notification_requests()') is null then return; end if;
+  d := replace(pg_get_functiondef('public.notification_requests()'::regprocedure), chr(13), '');
   n := regexp_replace(d, 'union all\s+select ''transfer'', t\.id.*?t\.moved_by is not null', '', 'n');
   if n ~ '''transfer''' then n := regexp_replace(d, 'union all\s+select ''transfer'', t\.id.*t\.moved_by is not null', ''); end if;
   if n <> d then execute n; end if;
@@ -543,7 +620,7 @@ end $$;
 do $$
 declare d text; n text;
 begin
-  d := pg_get_functiondef('public.outlet_door_press(uuid,text,double precision,double precision,double precision)'::regprocedure);
+  d := replace(pg_get_functiondef('public.outlet_door_press(uuid,text,double precision,double precision,double precision)'::regprocedure), chr(13), '');
   if d ~ 'place_check_add' then return; end if;
   n := replace(d, 'if not public.is_admin() then' || chr(10) || '    perform public.notify_admins(',
     'perform private.place_check_add(pin.key, coalesce(o.code, ''SHOP''), p_kind, p_lat, p_lng, p_accuracy, dist);' || chr(10) || '  if not public.is_admin() then' || chr(10) || '    perform public.notify_admins(');
@@ -583,7 +660,7 @@ revoke execute on function private.signed_in_since(timestamptz) from public;
 do $$
 declare d text; n text;
 begin
-  d := pg_get_functiondef('public.device_check(text,text)'::regprocedure);
+  d := replace(pg_get_functiondef('public.device_check(text,text)'::regprocedure), chr(13), '');
   if d ~ 'signed_in_since' then return; end if;
   n := replace(d, 'if d.status = ''removed'' then', 'if d.status = ''removed'' and not (coalesce(d.how, '''') like ''REPLACED%'' and not private.signed_in_since(d.decided_at)) then');
   if n = d then raise exception 'The device check could not be updated. Send this message to support.'; end if;

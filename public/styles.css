@@ -370,7 +370,6 @@ body.no-anim .drawer, body.no-anim .drawer a, body.no-anim .scrim { transition: 
   .scrim { display: block; position: fixed; inset: 0; z-index: 34; background: rgba(10,22,44,.48); opacity: 0; pointer-events: none; transition: opacity .32s ease; }
   body.drawer-open .scrim { opacity: 1; pointer-events: auto; }
   body.drawer-drag .drawer, body.drawer-drag .scrim, body.drawer-drag .drawer a { transition: none !important; }
-  
   .tb-search input::placeholder { font-size: 12px; }
 }
 @media (max-width: 620px) {
@@ -382,7 +381,6 @@ body.no-anim .drawer, body.no-anim .drawer a, body.no-anim .scrim { transition: 
   .avatar-btn { width: 34px; height: 34px; }
   .tb-search { padding-left: 8px; }
   .tb-sic { display: none; }
-  
 }
 body { padding-bottom: 28px; }
 
@@ -1203,7 +1201,7 @@ table.rp.sb-pl tr.grand td { font-size: 14px; padding-top: 5px; }
 /* ===================== 2.7: clean light theme (Apple-like) =====================
    Soft grey background, white rounded cards, frosted top bar, one blue accent, pill buttons, segmented tabs and calm
    motion. Only the screens change: printed pages (.preview / .page) keep their own look. */
-.topbar, .layout, .statusbar, .login, .modal, .pop, .toast, .mini-content, .boot, .eva-panel {
+.topbar, .layout, .statusbar, .login, .modal, .pop, .toast, .mini-content, .boot {
   --accent: #1d4fb0; --accent-2: #1d4fb0; --accent-soft: rgba(29,79,176,.1);
   --title-1: #1d4fb0; --title-2: #1d1d1f;
   --ink: #1d1d1f; --ink-soft: #6e6e73;
@@ -1667,8 +1665,6 @@ html.eo-overlay .preview .pv-tools { -webkit-app-region: no-drag; }
 html.eo-overlay .boot { -webkit-app-region: drag; }
 /* 3.31: Messages opens below the window buttons, so its ✕ is never under the window's own close button */
 html.eo-overlay .chat-panel { top: env(titlebar-area-height, 54px); }
-/* 3.45: the EVA AI panel too: its ✕ is never under the window's own buttons */
-html.eo-overlay .eva-panel { top: env(titlebar-area-height, 54px); padding-top: 0; }
 
 /* ===================== 2.9: split payment links, negative balances, the customer's Request menu ===================== */
 .neg { color: #c41e3a; }
@@ -2060,8 +2056,6 @@ input.wz-bad, select.wz-bad, textarea.wz-bad { outline: 2px solid #c41e3a; backg
 .pill.overdue { color: #fff; border-color: #c41e3a; background: #c41e3a; }
 /* 3.15: the Gate Pass analysis */
 
-.ga-bar { height: 8px; border-radius: 6px; background: #eef0f4; overflow: hidden; margin-bottom: 10px; }
-.ga-bar i { display: block; width: 0; height: 100%; background: #1d4fb0; transition: width .25s ease; }
 
 .ga-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
 .ga-tile { padding: 8px 10px; border: 1px solid #e3e5ea; border-radius: 12px; background: #fafbfc; }
@@ -2267,27 +2261,6 @@ input, select, textarea, input.otp, .vf-form input, .vf-form input::placeholder 
 .cs-f b { font-size: 11px; }
 .cs-f.cs-w2 { grid-column: span 2; }
 
-/* ---------- 3.38 EVA, the AI (the Gate Pass AI) ---------- */
-.ai-box { display: flex; align-items: flex-start; gap: 12px; margin: 10px 0; padding: 12px 14px; border-radius: 14px; background: #f5f3ff; box-shadow: inset 4px 0 0 #7c3aed; }
-.ai-box.clear { background: #effaf2; box-shadow: inset 4px 0 0 var(--ok); }
-.ai-box.hold { background: #fff2f2; box-shadow: inset 4px 0 0 var(--bad); }
-.ai-box b { font-size: 15px; letter-spacing: .02em; }
-.ai-box ul { margin: 6px 0; padding-left: 18px; }
-.ai-box small { display: block; color: var(--ink-soft); }
-.ai-sure { margin-left: 6px; padding: 1px 8px; border-radius: 980px; background: rgba(0,0,0,.07); font-size: 12px; font-weight: 600; }
-.ai-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #7c3aed; color: #fff; }
-.ai-ic .ic { width: 22px; height: 22px; }
-.ai-box.clear .ai-ic { background: var(--ok); }
-.ai-box.hold .ai-ic { background: var(--bad); }
-.ai-ic.big { width: 56px; height: 56px; border-radius: 16px; }
-.ai-ic.big .ic { width: 32px; height: 32px; }
-.ai-hero { display: flex; align-items: flex-start; gap: 16px; margin: 4px 0 14px; padding: 18px; border-radius: var(--card-r); background: #fff; box-shadow: var(--shadow-1); }
-.ai-hero h2 { margin: 0 0 4px; font-size: 20px; }
-.ai-hero p { margin: 0; color: var(--ink-soft); }
-.ai-tiles .ai-v { font-size: 17px; }
-.ai-prog { height: 8px; margin: 4px 0 12px; overflow: hidden; border-radius: 980px; background: #ece9fb; }
-.ai-prog i { display: block; width: 0; height: 100%; background: #7c3aed; transition: width .2s; }
-@media (max-width: 620px) { .ai-hero { padding: 14px; gap: 12px; } .ai-ic.big { width: 44px; height: 44px; } }
 
 /* ---------- 3.39 Customer Order: the page in the style of a profile, the 3 steps, the Complete Delivery page ---------- */
 .co-hero { grid-template-columns: 76px minmax(0, 1fr) auto; }
@@ -2300,80 +2273,11 @@ input, select, textarea, input.otp, .vf-form input, .vf-form input::placeholder 
 .pd-check { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--ink-soft); }
 .pd-check li.ok { color: var(--ok); font-weight: 600; }
 @media (max-width: 620px) {
-  
   .co-hero { grid-template-columns: 56px minmax(0, 1fr); }
   .co-hero .ch-photo.co-ic { width: 56px; height: 56px; border-radius: 14px; }
 }
 /* the printed order: its barcode and the QR code (Complete Delivery) side by side */
-/* 3.39 EVA AI: the chat (panel from the top bar, and on the EVA AI page) */
-.tb-eva { color: #7c3aed; }
-.eva-panel { position: fixed; z-index: 56; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); display: flex; flex-direction: column; background: #f7f6fd; box-shadow: -12px 0 34px rgba(0,0,0,.28); transform: translateX(105%); transition: transform .38s var(--spring, ease); padding-top: env(safe-area-inset-top, 0px); }
-.eva-panel.open { transform: none; }
-.ep-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: linear-gradient(135deg, #6d28d9, #4338ca); color: #fff; }
-.ep-title { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 15px; }
-.ep-title small { font-weight: normal; opacity: .8; }
-.ep-head a, .ep-head button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; background: rgba(255,255,255,.16); color: #fff; cursor: pointer; }
-.ep-head a:hover, .ep-head button:hover { background: rgba(255,255,255,.3); }
-.ep-ctx { display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: #ede9fe; color: #4c1d95; font-size: 12.5px; border-bottom: 1px solid #ddd6fe; }
-.ep-body { flex: 1; min-height: 0; display: flex; }
-.ep-body .eva-chat { flex: 1; border-radius: 0; box-shadow: none; height: auto; }
-.eva-chat { display: flex; flex-direction: column; min-height: 0; height: 460px; background: #f7f6fd; border-radius: 16px; box-shadow: var(--shadow-1, 0 2px 10px rgba(0,0,0,.06)); overflow: hidden; }
-.eva-log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px 8px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
-.eva-msg { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
-.eva-msg.new { animation: riseSoft .3s var(--ease-out, ease) both; }
-.eva-msg.me { justify-content: flex-end; }
-.eva-b { max-width: min(92%, 640px); padding: 9px 12px; border-radius: 16px; line-height: 1.45; font-size: 13.5px; overflow-wrap: anywhere; }
-.eva-msg.me .eva-b { background: #4f46e5; color: #fff; border-bottom-right-radius: 5px; }
-.eva-msg.ai .eva-b { background: #fff; color: var(--ink); border-bottom-left-radius: 5px; box-shadow: 0 1px 4px rgba(30,20,80,.08); }
-.eva-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #7c3aed, #4338ca); color: #fff; }
-.eva-av svg { width: 17px; height: 17px; }
-.eva-amt { color: #4338ca; font-size: 15px; white-space: nowrap; }
-.eva-b ul { margin: 6px 0 2px; padding-left: 18px; }
-.eva-t { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12.5px; }
-.eva-t th { text-align: left; font-weight: 600; color: var(--ink-soft); border-bottom: 1px solid #e4e1f5; padding: 3px 6px; }
-.eva-t td { border-bottom: 1px solid #f0eefa; padding: 4px 6px; vertical-align: top; }
-.eva-t .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.eva-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.eva-chip { border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 5px 11px; font-size: 12.5px; cursor: pointer; transition: background .2s, transform .15s; }
-.eva-chip:hover { background: #e0e7ff; }
-.eva-chip:active { transform: scale(.97); }
-.eva-idea { margin: 2px 0; padding: 8px 10px; border-radius: 12px; background: #f5f3ff; box-shadow: inset 4px 0 0 #7c3aed; }
-.eva-idea.clear { background: #effaf2; box-shadow: inset 4px 0 0 var(--ok); }
-.eva-idea.hold { background: #fff2f2; box-shadow: inset 4px 0 0 var(--bad); }
-.eva-idea small { display: block; color: var(--ink-soft); }
-.eva-ex { font-size: 12.5px; }
-.eva-ask { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #e4e1f5; background: #fff; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
-.eva-ask input { flex: 1; min-width: 0; border-radius: 20px; padding: 9px 14px; font-size: 14px; }
-.eva-ask .btn { flex: none; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 46px; background: #4f46e5; color: #fff; }
-.eva-ask .btn:hover { background: #4338ca; }
-.eva-ask .btn svg { width: 18px; height: 18px; }
-.eva-dots { display: inline-flex; gap: 4px; padding: 4px 2px; }
-.eva-dots i { width: 7px; height: 7px; border-radius: 50%; background: #a5b4fc; animation: evaDot 1s infinite ease-in-out; }
-.eva-dots i:nth-child(2) { animation-delay: .15s; } .eva-dots i:nth-child(3) { animation-delay: .3s; }
-@keyframes evaDot { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-4px); opacity: 1; } }
-.ai-chat-card { margin-bottom: 8px; }
-.eva-sheet { max-width: 760px; }
-/* 3.60: a time under each message, quick questions, New Chat, the summary and the to-do list */
-.eva-col { display: flex; flex-direction: column; min-width: 0; max-width: min(92%, 640px); }
-.eva-msg.me .eva-col { align-items: flex-end; }
-.eva-col .eva-b { max-width: 100%; }
-.eva-time { font-size: 10.5px; color: var(--ink-soft); margin: 3px 8px 0; }
-.eva-msg.ai:has(.eva-time) .eva-av { margin-bottom: 17px; }
-.eva-foot { background: #fff; border-top: 1px solid #e4e1f5; }
-.eva-foot .eva-ask { border-top: 0; padding-top: 8px; }
-.eva-quick { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; }
-.eva-quick::-webkit-scrollbar { display: none; }
-.eva-quick .eva-chip { flex: none; padding: 4px 10px; font-size: 12px; }
-.eva-new { flex: none; width: 38px; border: 1px solid #e4e1f5; border-radius: 50%; background: #fff; color: var(--ink-soft); display: grid; place-items: center; cursor: pointer; transition: color .2s, border-color .2s; }
-.eva-new:hover { color: var(--bad); border-color: #fecaca; }
-.eva-new svg { width: 16px; height: 16px; }
-.eva-todo { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
-.eva-sum td:first-child { white-space: nowrap; }
-.eva-hr { border: 0; border-top: 1px dashed #e4e1f5; margin: 8px 0; }
-@media (max-width: 620px) {
-  .eva-chat { height: 420px; }
-  .eva-ask .btn span { display: none; }
-}
+
 /* 3.40: Scan Boxes on the order form */
 .cf-scan { align-items: center; flex-wrap: wrap; }
 .cf-type { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 280px; min-width: 0; }
@@ -2615,10 +2519,7 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 .ins-steps { margin: 0 0 10px; padding-left: 20px; font-size: 14px; } .ins-steps li { margin: 3px 0; }
 .ins-terms h4 { margin: 8px 0 4px; font-size: 13px; color: #1d4fb0; letter-spacing: .04em; } .ins-terms ol { margin: 0; padding-left: 20px; } .ins-terms li { margin: 3px 0; font-size: 13px; }
 
- 
 .ins-seal.big { width: 46px; height: 46px; }
- 
- 
 .vf-ins { max-width: 460px; margin: 10px auto; } .vf-ins th { text-align: left; }
 @media (max-width: 760px) { .ins-paygrid, .ins-set { grid-template-columns: 1fr; } .ins-ord { grid-template-columns: 1fr 1fr; } }
 /* 3.72: ADD COVERAGE on the order form, big scannable QR */
@@ -2636,57 +2537,29 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 .ins-qr-full img { width: min(86vw, 70vh, 560px); aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; background: #fff; }
 .ins-qr-full b { font-size: 28px; color: #1d4fb0; }
 @media (max-width: 760px) { .ins-offer { flex-wrap: wrap; } .ins-offer-amt { width: 100%; text-align: right; } }
-/* 3.72: EVA reads the payment slip */
 
-.eva-read { display: flex; gap: 12px; align-items: center; border: 1px solid #c9d6ef; background: #f5f8ff; border-radius: 12px; padding: 10px; margin: 8px 0; }
-.eva-read img { width: 74px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd; flex: none; }
-.eva-read b { display: block; font-size: 14px; } .eva-read small { display: block; font-size: 12px; color: #555; margin-top: 3px; }
-.eva-read .ga-bar { height: 6px; background: #e3e8f4; border-radius: 4px; overflow: hidden; margin-top: 6px; } .eva-read .ga-bar i { display: block; height: 100%; width: 0; background: #1d4fb0; transition: width .3s; }
-.eva-read.ok { border-color: #9fd8ae; background: #eefaf1; color: #135c2a; } .eva-read.no { border-color: #f0d38a; background: #fff8e8; color: #7a5300; }
 .ins-paid { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 6px; }
 .ins-paid > b { font-size: 24px; color: #0f7a43; letter-spacing: .06em; } .ins-paid > span { color: #333; }
 .ins-paid-cov { border: 2px solid #1fa463; border-radius: 14px; padding: 10px 16px; margin: 6px 0; font-weight: 800; color: #0f5d2c; font-size: 16px; display: flex; flex-direction: column; gap: 2px; align-items: center; }
 .ins-paid-cov .ic { width: 22px; height: 22px; } .ins-paid-cov small { font-weight: 600; font-size: 12px; } .ins-paid-cov em { font-style: normal; font-size: 18px; color: #1d4fb0; }
 .ins-paidchip { margin-left: auto; background: #0f7a43; color: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 800; letter-spacing: .05em; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; } .ins-paidchip .ic { width: 16px; height: 16px; stroke: #fff; }
-#ipRef.eva-filled { background: #eefaf1; border-color: #1fa463; }
 .ins-inv .ins-note { display: block; font-size: 11.5px; opacity: .85; margin-top: 2px; }
 /* 3.73.4: the coverage certificate, redesigned */
 
-   
 
- 
- 
- 
 
- 
- 
 
- 
- 
 
- 
- 
 
- 
- 
- 
 /* 3.73.4: the agreements in UPPERCASE (popup, Read, print and PDF); the text itself (and its fingerprint) does not change */
 .legal-body, .lg-print { text-transform: uppercase; }
 /* 3.74: the customer's history and SOA on My Account */
 .cust-hist .tblwrap { overflow-x: auto; }
 /* 3.75: KYC verification with a live face check (optional) */
 
-  
-  
- 
- 
- 
 
- 
 
- 
 
- 
 .kyc-tbl th { text-align: left; width: 34%; } 
 
 /* 3.75.1: the ID card scan icon inside the Email or Username box */
@@ -2694,7 +2567,6 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 .lg-strict { color: #b42318; white-space: nowrap; } .lg-timer { font-variant-numeric: tabular-nums; }
 /* 3.76: the 2 dates of the coverage: benefits expire · payment due extension */
 
-  
 .ins-exp small + b + small { margin-top: 2px; }
 /* 3.77: insurance: PAY NOW or ADD TO ACCOUNT */
 .ins-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
@@ -2706,8 +2578,6 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 @page a4l { size: A4 landscape; margin: 0; }
 @media print { .page.a4l { min-height: 209mm; height: 209mm; overflow: hidden; } }
 .c2 { --nv: #1d4fb0; --nv2: #1d4fb0; --gd: #f2b705; --ln: #7f9ed8; --lt: #eef3fc; position: relative; display: flex; flex-direction: column; gap: 2.6mm; min-height: 195mm; font: 9pt/1.3 Arial, Helvetica, sans-serif; color: #1d4fb0; }
-     
-  
 /* 3.78.1: the certificate on A4 landscape: schedule left, premium / payment due right; the wording in 3 columns */
 .page.a4l.bare { padding: 7mm 9mm 5mm; } .page.a4l .c2 { min-height: 197mm; gap: 2mm; }
 /* ===== 3.78 insurance screens in the EMON OVERRUNS document design (navy, gold, field boxes) ===== */
@@ -2744,12 +2614,8 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
 .page.bare:not(.a4l):has(.c2) { padding: 8mm 9mm 6mm; } .page:not(.a4l) .c2 { min-height: 281mm; }
 /* 3.78.4: payment due as a clear sum: terms + insurance = days to pay */
 /* 3.79: KYC ID: scan in a card frame, auto-crop, crop screen; the ID shown whole (card shape) */
- 
 
- 
 
- 
- 
 
 /* ===================== 3.79: EVERY PRINTED DOCUMENT IN THE COMPANY DOCUMENT DESIGN =====================
    navy band letterhead (logo in a white ring, company, gold tag line, address; the title right with a gold line; the
@@ -2804,7 +2670,7 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
    3. Safari's moving toolbar: windows use the visible height (dvh) so their buttons are not hidden
    4. space between the boxes of My Profile */
 @media (pointer: coarse) {
-  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea, .tb-search input, .eva-ask input { font-size: 16px !important; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea, .tb-search input { font-size: 16px !important; }
   .tb-search input::placeholder { font-size: 14px; }
 }
 .formgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
@@ -2814,7 +2680,6 @@ button.ver-badge { border: 0; cursor: pointer; font-family: inherit; }
   .legal-win { max-height: calc(100dvh - 28px); }
   .viewer-body img { max-height: calc(100dvh - 150px); } .viewer-body iframe { height: calc(100dvh - 150px); }
   .boot { min-height: 100dvh; } .login { min-height: calc(100dvh - 70px); }
-  
 }
 
 .cols > fieldset.opt + fieldset.opt { margin-top: 14px; }
@@ -2941,8 +2806,6 @@ body:has(.modal) .band-back, body:has(.legal-ov) .band-back, body:has(.dev-ov) .
 
 /* 3.91: the gate pass card and the coverage box on the invoice: standard size (they were very big) */
 
- 
-  
 
 .ins-strip.ins-inv { padding: 8px 12px; gap: 10px; }
 .ins-strip.ins-inv b { font-size: 13.5px; } .ins-strip.ins-inv small { font-size: 9.5px; } .ins-strip.ins-inv .ins-note { font-size: 11px; display: block; }
@@ -2962,7 +2825,7 @@ a.btn, label.btn { display: inline-flex; align-items: center; justify-content: c
    Navy and royal blue with gold, like the company documents: a navy top bar and bottom bar with a gold line, the menu
    with a navy active item and a gold icon, royal blue buttons and links, gold marks on the titles, tabs and windows,
    navy tile icons in gold. The printed documents keep their own (ink saver) look. */
-.topbar, .layout, .statusbar, .login, .modal, .pop, .toast, .mini-content, .boot, .eva-panel, .dev-ov, .legal-ov {
+.topbar, .layout, .statusbar, .login, .modal, .pop, .toast, .mini-content, .boot, .dev-ov, .legal-ov {
   --accent: #1d4fb0; --accent-2: #1d4fb0; --accent-soft: rgba(29,79,176,.1);
   --navy: #1d4fb0; --gold: #f2b705; --gold-2: #d9a514; --gold-soft: #fff7e0;
   --title-1: #1d4fb0; --title-2: #1d4fb0; --grid-sel: #eef3fc;
@@ -2973,7 +2836,6 @@ a.btn, label.btn { display: inline-flex; align-items: center; justify-content: c
   -webkit-backdrop-filter: none; backdrop-filter: none; }
 .topbar .iconbtn, .topbar .mini-brand, .topbar .mini-user { color: #fff; }
 .topbar .iconbtn:hover { background: rgba(255,255,255,.14); }
-.topbar .tb-eva { color: #f2b705; }
 .topbar .iconbtn .badge { box-shadow: 0 0 0 2px #1d4fb0; }
 .topbar .tb-search { background: #fff; }
 .topbar .tb-search:focus-within { box-shadow: 0 0 0 3px rgba(242,183,5,.6); }
@@ -3473,8 +3335,6 @@ body:has(.login) { background: #1d4fb0; }
 .bxr-counts .cost { border-top-color: #c9a227; } .bxr-counts .cost b { color: #8a5a00; }
 .bxsum .pcell.bxs.cost .pv { color: #8a5a00; }
 .bxr-counts .cost { grid-column: span 2; } .bxr-counts b { white-space: nowrap; }
-/* 3.99.53: the link from EVA AI to EVA Records */
-.ai-more { display: block; margin-top: 14px; } .ai-more .ic { width: 16px; height: 16px; color: #c9a227; vertical-align: -3px; margin-right: 4px; }
 /* 3.99.56: the TRACKING of one box (screen and print): courier-style steps */
 .bx1-card { background: var(--card, #fff); border: 1px solid #dfe5ef; border-radius: 14px; padding: 10px 14px 12px; margin-bottom: 10px; }
 .bx1-card > small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #5b6577; margin-bottom: 6px; }
@@ -3510,8 +3370,6 @@ body:has(.login) { background: #1d4fb0; }
 .bxcards b { display: block; font-size: 10pt; color: #1b2433; overflow-wrap: anywhere; }
 .bxcards em { font-size: 7pt; }
 .bxp-sum em { font-size: 7pt; margin-top: 1px; }
-/* 3.99.61: while the EVA chat is open the floating Back button hides (it covered the Send button) */
-body.eva-open .band-back, body:has(.eva-panel.open) .band-back { display: none !important; }
 /* 3.99.63: the one-box print: the top boxes smaller and neater (the serial no, status, pcs and the price) */
 .page .bx1-band { gap: 5px; margin: 0 0 6px; }
 .page .bx1-band > div { padding: 4px 9px 5px; border-width: 1.2px; border-radius: 6px; }
@@ -3580,7 +3438,7 @@ html.eo-overlay :is(.modal, .legal-ov, .dev-ov) { top: calc(env(titlebar-area-he
 html.eo-overlay .modal { padding-top: 12px; }
 html.eo-overlay .modal .window { max-height: calc(100vh - env(titlebar-area-height, 54px) - 32px); }
 html.eo-overlay body:has(:is(.modal, .legal-ov, .dev-ov)) .topbar > * { pointer-events: none; }
-html.eo-overlay :is(.chat-panel, .eva-panel) { top: calc(env(titlebar-area-height, 54px) + 5px); }
+html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); }
 /* 3.99.89: the 1-box print: the band (Serial No · Status · Pcs) and the money row (Price · Amount Sold) on ONE 4-column
    grid with the same gap: Amount Sold starts exactly under Status and ends with Pcs, Price is as wide as Serial No */
 .bx1-band, .bxp-sum.money { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -4078,11 +3936,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .soa-t tfoot td { font-weight: 800; color: #1d4fb0; border-top: 1.5px solid #1d4fb0; border-bottom: 0; background: #f4f6fb; }
 .soa-none { padding: 4px 8px; color: #6b7487; font-style: italic; }
 
- 
 
- 
 .soa-pg { position: absolute; right: 0; bottom: -4mm; font-size: 8px; color: #6b7487; letter-spacing: .08em; }
-  
 /* 3.99.165: the shop identity: the rings very faint, the ID number still readable; a second microtext line at the bottom */
 .os-hero .os-hero-id { opacity: 1; }
 .os-hero-id text { fill: rgba(255, 255, 255, .10); }
@@ -4636,7 +4491,6 @@ a.qa-plus { text-decoration: none; }
 .info-sec h4 .ic { width: 16px; height: 16px; color: #a87a22; }
 .info-sec p { margin: 0 0 6px; color: #3c4a66; font-size: 13.5px; line-height: 1.5; } .info-sec .pay-free { margin: 0; }
 @media (max-width: 760px) {
-  
   #main .cust-hero .ch-tags { margin-top: 2px; gap: 3px; }
   #main .cust-hero .ch-tags .pill { font-size: 8.5px; padding: 2px 6px; white-space: nowrap; letter-spacing: .02em; }
   #main .cust-hero .ch-tags .stand { flex-direction: row !important; justify-content: center; gap: 3px !important; padding: 3px 6px !important; white-space: nowrap; }
@@ -4654,7 +4508,6 @@ a.qa-plus { text-decoration: none; }
   #main .cust-hero .ch-tags .ver-badge { margin: 0; padding: 2px 7px !important; font-size: 8.5px; letter-spacing: .02em; white-space: nowrap !important; line-height: 1.3; }
   #main .cust-hero .ch-tags .ver-badge .ic { width: 10px; height: 10px; padding: 1px; }
   #main .cust-hero .ch-tags .stand b { white-space: nowrap; }
-  
   #main .cust-hero .ch-sub .ch-mail { display: block; margin-top: 2px; }
 }
 /* 3.99.209: phone: the payment / return rows of an invoice and the invoice rows of a payment fit the screen
@@ -4719,7 +4572,6 @@ a.qa-plus { text-decoration: none; }
 .sign-off { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; align-items: end; margin: 9mm 0 2mm; break-inside: avoid; }
 .sign-off small { display: block; font-size: 7.5pt; font-weight: 800; letter-spacing: .14em; color: #5b6b8c; }
 
- 
 /* 3.99.220: the PDF417 of the report no above ISSUED BY */
 
 /* 3.99.220: the cash carried from yesterday */
@@ -4916,17 +4768,12 @@ body.os-info-open > .band-back { display: none !important; }
 .vp-sign small { display: block; font-size: 7pt; font-weight: 700; letter-spacing: .1em; color: #5b6b8c; margin-top: .8mm; }
 /* 3.99.230: the TRX ID PDF417 in the note box of the sales report (small, still easy to scan) */
 
- 
- 
 /* 3.99.231: the TRX ID box: the label, the PDF417 under it (like the other boxes) */
-  
 
 .sign-off .eo-stamp:not(.vst) { min-height: 11mm; align-content: start; }
-  
 /* 3.99.232: the sales report sign-off: more room to sign; the signature of the store's employee on their line;
    the Director's approval with its TRX ID and PDF417 under the stamp */
 
- 
 /* 3.99.233: order delivery by assigned employees */
 .trk-asg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin: 0 0 8px; border-radius: 10px; background: var(--soft, #eef3fd); font-size: 13px; }
 .trk-asg b { letter-spacing: .08em; font-size: 11.5px; color: var(--nv, #1d4fb0); }
@@ -4964,7 +4811,6 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.236: the sales report sign-off: the cash left stamp higher up; the TRX ID lower under the Director's stamp;
    a signature on the line at a normal size (all papers) */
 
- 
 
 .psig .esig { height: 11mm; max-width: 60%; } .ol-auth.has-sig .esig { height: 11mm; }
 .vp-sig img { max-height: 13mm; max-width: 60%; }
@@ -5013,7 +4859,6 @@ body.os-info-open > .band-back { display: none !important; }
 .idc-sigpic { height: 7mm; } .idc-sigpic img { max-height: 6.8mm; }
 .idc-sign { top: 44.8mm; } /* 3.99.249: higher, clear of the note */
 .idc-sign i { width: 30mm !important; } /* the line about as wide as the name */
- 
 /* 3.99.252: the Director's title: heavy gold animation (a fast shine and a soft glow); everyone else: silver, a slow light shine */
 
 .staff-silver { display: inline-block; font-weight: 900; letter-spacing: .08em; background: linear-gradient(100deg, #6b7280 0%, #9aa3b2 30%, #f3f5f9 45%, #a8b0bd 60%, #6b7280 100%);
@@ -5128,12 +4973,6 @@ body.os-info-open > .band-back { display: none !important; }
 .cp-sys .cp-who { overflow: visible; min-width: 0; } .cp-sys .cp-who .vbadge { margin-left: 3px; }
 .cv-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .cv-acts .btn { margin: 0; }
 
-/* 3.99.293: EVA AI in the Messenger */
-.cp-eva .eva-av, .cv-head .eva-av { display: grid; place-items: center; background: linear-gradient(135deg, #1d4fb0, #5b3fd1); color: #fff; border-radius: 50%; }
-.cp-eva .eva-av svg, .cv-head .eva-av svg { width: 60%; height: 60%; }
-.cp-conv .cv-eva { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.cp-conv .cv-eva .eva-chat { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.cp-conv .cv-eva .eva-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 /* 3.99.294: Currently Working At + Transfer History on the employee page */
 .wp-card { background: var(--card, #fff); border: 1px solid var(--line, #e3e8f2); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
 .wp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -5229,9 +5068,7 @@ body.os-info-open > .band-back { display: none !important; }
 .ph2 .store-logo.ph-store { width: 21mm; height: 21mm; flex: none; }
 /* 3.99.309: the store on the right of the shop papers' head */
 
- 
 
- 
  /* 3.99.310: same place and size as the company logo */
 /* 3.99.311: the store logo on the left of the shop papers' head */
 .ph2.ph-shop3 .store-logo.ph-store { width: 16mm; height: 16mm; flex: none; }
@@ -5277,7 +5114,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 #main .cust-hero > .ch-band-tag .md-mini .mm b { color: #fff; font-size: 11px !important; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
 #main .cust-hero .ch-sub:empty { display: none; }
 #main .cust-hero .ch-pic { align-self: start; align-content: start; }  #main .cust-hero .ch-tags { margin-top: 2px !important; } /* 3.99.318: NOT VERIFIED right under Add Photo */
- 
 /* 3.99.321: CLOSED ACCOUNT in the red band, on the right */
 #main .cust-hero > .ch-band-closed { position: absolute; right: 16px; top: 14px; z-index: 3; display: grid; justify-items: end; gap: 2px; text-align: right; color: #fff; max-width: 62%; }
 #main .cust-hero > .ch-band-closed b { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
@@ -5391,7 +5227,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
   .cp-head button, .cv-send, .cv-attach { min-width: 44px; min-height: 44px; }
   body:has(.chat-panel.open) { overflow: hidden; }
   body:has(.chat-panel.open) > .quick-add { display: none; }
-  
   :is(.cp-contact, .reg-card, .reg-nav a, .qa):focus-visible { outline: 3px solid #3768b5; outline-offset: -3px; }
 }
 @media screen and (max-width: 700px) {
@@ -5752,13 +5587,11 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .idcol-sign { margin-top: 8mm; }
 /* 3.99.394: the temporary PIN on the release paper; the PIN success window */
 
- 
 /* 3.99.395: the temporary PIN label on one line */
 
 /* 3.99.398: the company band on every document page: the app blue, gold edge lines and gold diagonal strokes
    at the ends (like the ID lanyard); a band at the top edge and a thinner one at the bottom edge, outside the content */
 
- 
 
 /* 3.99.399: the band thin: gold lines on both edges, only a little blue inside */
 
@@ -5809,7 +5642,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
   #tbScan { min-height: 40px; }
   #main .btn { min-height: 40px; }
   #main .btn.small { min-height: 36px; }
-  .eva-chip { min-height: 36px; }
   #main .stand.new, #main button.stand { min-height: 32px; }
   #main .cust-hero .ch-qrid .linkbtn { min-height: 40px !important; }
   #main small, #main .pill, .pf-copy, .pf-copy .nw { font-size: max(11px, 1em) ; }
@@ -5896,8 +5728,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .chat-panel .cp-contact.on { background: #eaf1fc; }
 .chat-panel .cp-contact.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: #f2b705; }
 .chat-panel .cp-contact .cp-av, .chat-panel .cv-head .cp-av { width: 42px; height: 42px; font-size: 15px; background: linear-gradient(135deg, #1d4fb0, #2f6fd6); box-shadow: 0 0 0 2px #fff, 0 0 0 3px #d6e0f1; }
-.chat-panel .cp-contact .cp-av.eva-av, .chat-panel .cv-head .cp-av.eva-av { background: linear-gradient(135deg, #7c3aed, #4338ca); }
-.chat-panel .cp-contact .cp-av.eva-av svg, .chat-panel .cv-head .cp-av.eva-av svg { width: 21px; height: 21px; }
 .chat-panel .cp-sys .cp-av { background: #fff; }
 .chat-panel .cp-who b { font-size: 14px; color: #1d4fb0; }
 .chat-panel .cp-sys .cp-who b { font-size: 12.5px; }
@@ -6213,7 +6043,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .ovp-void { margin-top: 4mm; padding: 2mm; text-align: center; border: .5mm solid #c8102e; color: #c8102e; font-weight: 900; letter-spacing: .2em; }
 .tiles.ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 600px) { .tiles.ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
- 
 /* 3.99.460: E-SIGNATURE pad */
 
 /* 3.99.461: the stamp's date in the stamp's red; money in the tiles on one line (PHP and the number together); the voucher list
@@ -6275,7 +6104,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .ri-steps li.done { background: #e9f6ef; color: #17794a; } .ri-steps li.done i { background: #17794a; color: #fff; }
 .ri-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .3); } .ri-steps li.now i { background: #f2b705; color: #3d2a00; }
 .ri-mine { margin-top: 10px; display: grid; gap: 8px; justify-items: start; } .ri-mine .ri-track { justify-self: stretch; }
- 
 
 /* 3.99.478: smooth loading. The loader always shows (also as a direct child of #main, where "#main > *" stopped its fade-in),
    and the content that replaces it fades in softly */
@@ -6305,7 +6133,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
    off (a plain soft edge in its place); the gold ring in the dashboard top is gone; nothing moves by itself any more
    (only the loading wheels and the scan / download progress still move, to show the portal is working) */
 #main .home-hero::after, #main .home-hero::before { content: none !important; display: none !important; }
-:where(*):not(.spin, .dl-bar i, .dl-ring, .eva-dots i, .scan-frame i, .scan-prog .ring > svg), *::before, *::after { animation: none !important; }
+:where(*):not(.spin, .dl-bar i, .dl-ring, .scan-frame i, .scan-prog .ring > svg), *::before, *::after { animation: none !important; }
 #main .loading.sk, .loading.sk { opacity: 1 !important; }
 /* 3.99.485: the same clean look on the Stores pages and every other kind of number card: no coloured top edge, no line
    under the number */
@@ -8416,6 +8244,69 @@ html { touch-action: pan-x pan-y; }
 .page .qx-foot .qx-sign.one { grid-template-columns: 1fr; }
 .page table.rp th.num + th:not(.num), .page table.rp td.num + td:not(.num) { padding-left: 14px; }
 
+
+/* 3.99.725: THE EMPLOYEE PROFILE: a white card with a calm blue cover; the facts in one row; few buttons; icon tabs */
+.ep-hero { position: relative; margin: 0 0 14px; border: 1px solid #e3e9f4; border-radius: 22px; background: #fff; box-shadow: 0 6px 22px rgba(16, 40, 90, .07); }
+.ep-cover { height: 84px; border-radius: 21px 21px 0 0; border-bottom: 3px solid #f2b705; background: linear-gradient(115deg, #1d4fb0 0%, #2f6fd6 100%); }
+.ep-hero.st-suspended .ep-cover, .ep-hero.st-inactive .ep-cover, .ep-hero.st-waiting .ep-cover { background: linear-gradient(115deg, #8a5a00, #c98a00); }
+.ep-hero.st-terminated .ep-cover { background: linear-gradient(115deg, #7d1a14, #b3261e); }
+.ep-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding: 0 24px; }
+.ep-photo { position: relative; margin-top: -44px; }
+.ep-photo .ch-photo { width: 124px; height: 124px; border: 5px solid #fff; border-radius: 28px; background: #e9f0ff; color: #1d4fb0; box-shadow: 0 6px 18px rgba(16, 40, 90, .18); }
+.ep-cam { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 38px; height: 38px; border: 3px solid #fff; border-radius: 50%; background: #1d4fb0; color: #fff; cursor: pointer; }
+.ep-cam .ic { width: 18px; height: 18px; }
+.ep-who { min-width: 0; padding-top: 12px; }
+.ep-who h2 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; color: #10203f; overflow-wrap: anywhere; }
+.ep-who h2 .vbadge { margin-left: 8px; vertical-align: 3px; }
+.ep-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.ep-place { margin-top: 8px; } .ep-place:empty { display: none; }
+.ep-links { display: flex; gap: 8px; padding-top: 14px; }
+.ep-link { display: grid; justify-items: center; gap: 4px; min-width: 64px; padding: 9px 8px 7px; border: 1px solid #e3e9f4; border-radius: 14px; background: #f7f9fd; color: #1d4fb0; font: 600 12px/1.2 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.ep-link .ic { width: 21px; height: 21px; }
+.ep-link:hover, .ep-link:focus-visible, .ep-tool:hover, .ep-tool:focus-visible { border-color: #1d4fb0; background: #eef4ff; }
+.ep-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px 18px; margin: 18px 24px 0; padding: 16px 0; border-top: 1px solid #edf1f8; }
+.ep-fact { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.ep-fact > .ic { flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 11px; background: #eef4ff; color: #1d4fb0; }
+.ep-fact span { min-width: 0; } .ep-fact small { display: block; font-size: 12px; color: #5b6577; } .ep-fact b { display: block; font-size: 14px; color: #10203f; overflow-wrap: break-word; }
+.ep-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 18px; border-top: 1px solid #edf1f8; }
+.ep-acts:not(:has(*)) { display: none; }
+.ep-more { position: relative; margin-left: auto; } .ep-more > summary { list-style: none; cursor: pointer; } .ep-more > summary::-webkit-details-marker { display: none; }
+.ep-pop { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); display: grid; min-width: 248px; padding: 6px; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; box-shadow: 0 14px 40px rgba(16, 40, 90, .2); }
+.ep-pop .ep-mi, .ep-pop .rtools .btn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; border: 0; border-radius: 11px; background: none; box-shadow: none; color: #10203f; font: 600 14px/1.25 inherit; font-family: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.ep-pop .rtools { display: contents; }
+.ep-pop .ic { flex: none; width: 19px; height: 19px; color: #1d4fb0; }
+.ep-pop .ep-mi:hover, .ep-pop .ep-mi:focus-visible, .ep-pop .rtools .btn:hover { background: #f1f5fd; }
+.ep-pop .bad, .ep-pop .bad .ic, .ep-pop .rtools .danger, .ep-pop .rtools .danger .ic { color: #b3261e; }
+#main .ep-tabs { display: flex; gap: 6px; margin: 0 0 14px; padding: 5px; overflow-x: auto; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; box-shadow: none; scrollbar-width: none; }
+#main .ep-tabs button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin: 0; padding: 8px 14px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: #41506b; font-size: 14px; font-weight: 700; top: 0; }
+#main .ep-tabs button .ic { width: 20px; height: 20px; color: #1d4fb0; }
+#main .ep-tabs button.on { background: #1d4fb0; color: #fff; } #main .ep-tabs button.on .ic { color: #f2b705; }
+#main .ep-panes { padding: 0; border: 0; background: none; box-shadow: none; }
+.ep-lang { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 12px 16px; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; }
+.ep-lang span { display: flex; align-items: center; gap: 9px; } .ep-lang .ic { width: 20px; height: 20px; color: #1d4fb0; } .ep-lang select { width: auto; min-width: 170px; }
+.ep-payrow { align-items: center; justify-content: space-between; }
+.ep-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.ep-tool { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 10px 14px; border: 1px solid #e3e9f4; border-radius: 14px; background: #fff; color: #10203f; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.ep-tool .ic { flex: none; width: 21px; height: 21px; color: #1d4fb0; } .ep-tool b { font-size: 14px; }
+@media (max-width: 760px) {
+  .ep-cover { height: 64px; }
+  .ep-top { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 0 16px; }
+  .ep-photo { margin-top: -32px; } .ep-photo .ch-photo { width: 92px; height: 92px; border-width: 4px; border-radius: 22px; }
+  .ep-who { padding-top: 8px; } .ep-who h2 { font-size: 20px; }
+  .ep-links { grid-column: 1 / -1; padding-top: 10px; } .ep-link { flex: 1; min-width: 0; }
+  .ep-facts { grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 16px 0; padding: 14px 0; } .ep-fact > .ic { width: 32px; height: 32px; padding: 7px; } .ep-fact b { font-size: 13.5px; }
+  .ep-fact:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ep-acts { padding: 12px 16px 16px; } .ep-acts > .btn, .ep-more { flex: 1 1 auto; margin: 0; } .ep-more > summary { display: flex; align-items: center; justify-content: center; width: 100%; }
+  #main .ep-tabs button { flex-direction: column; gap: 3px; min-height: 56px; padding: 7px 8px; font-size: 12px; }
+  .ep-tools { grid-template-columns: 1fr 1fr; }
+}
+/* 3.99.725: BOX SHEET (Billing) */
+.bxs-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 6px; }
+.bxs-n { margin: 6px 2px 8px; }
+.bxs-pages { align-items: center; justify-content: center; margin-top: 10px; }
+.bxs-src { margin-top: 18px; padding: 4px 16px; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; }
+.bxs-src > summary { display: flex; align-items: center; gap: 9px; min-height: 46px; font-weight: 700; color: #1d4fb0; cursor: pointer; } .bxs-src > summary .ic { width: 20px; height: 20px; }
+.bxs-src[open] { padding-bottom: 14px; }
 /* SQL 270: day off, the office door, Login & Access, Tracking by day */
 .do-h { margin: 14px 0 6px; font-size: 13px; }
 .do-list { display: grid; gap: 6px; margin: 8px 0; }
@@ -8505,3 +8396,4 @@ html { touch-action: pan-x pan-y; }
 }
 @media (pointer: coarse) and (min-width: 641px) { #main .btn, #main .btn.small, #main .seg button { min-height: 38px; } } /* an iPad: buttons big enough for a finger */
 #main .window .fields:not(:has(input, select, textarea)) { align-content: start; } /* two columns of details: the same line height in both */
+@media (max-width: 640px) { .ins-calc { width: 100%; } .ins-calc td { white-space: normal; padding: 7px 6px; } }

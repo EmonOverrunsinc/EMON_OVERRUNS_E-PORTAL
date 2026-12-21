@@ -84,7 +84,8 @@
     if (!E.isAdmin()) { E.shell("settings", "Download Log", `<div class="empty">Only the Director opens the Download Log.</div>`); return; }
     E.shell("settings", "Download Log", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by code, number, name or transaction ID" aria-label="Search">
       <select id="rgT" aria-label="Type"><option value="">All documents</option>${REG.map((x) => `<option>${x[1]}</option>`).join("")}<option>DAILY SALES REPORT</option></select>
-      <button type="button" class="btn" id="rgLog">${ic("download")} Download Log</button></div><div id="rgList">${busy("Loading documents")}</div>`);
+      <button type="button" class="btn" id="rgLog">${ic("download")} Download Log</button>
+      <a class="btn" href="#printreqs">${ic("print")} Print Requests</a></div><div id="rgList">${busy("Loading documents")}</div>`);
     const here = E.stillHere();
     const got = await Promise.all(REG.map(([t, kind, noK, dK, route, amtK]) => sb.from(t).select("*").order("created_at", { ascending: false }).limit(400)
       .then(({ data }) => (data || []).filter((r) => r[noK]).map((r) => ({ kind, no: r[noK], date: r[dK] || r.created_at, at: r.created_at, by: r.created_by_name || r.prepared_by_name || r.approved_by_name || "",

@@ -63,8 +63,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /modules10.js
   Cache-Control: public, max-age=31536000, immutable
-/modules11.js
-  Cache-Control: public, max-age=31536000, immutable
 /modules12.js
   Cache-Control: public, max-age=31536000, immutable
 /modules13.js
@@ -106,8 +104,6 @@
 /modules9.min.js
   Cache-Control: public, max-age=31536000, immutable
 /modules10.min.js
-  Cache-Control: public, max-age=31536000, immutable
-/modules11.min.js
   Cache-Control: public, max-age=31536000, immutable
 /modules12.min.js
   Cache-Control: public, max-age=31536000, immutable
