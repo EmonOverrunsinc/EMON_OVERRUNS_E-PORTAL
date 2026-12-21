@@ -27,9 +27,9 @@ const NEW_UNIT = /\d(?:dvh|svh|lvh|dvw|svw|lvw|cq[whib]|cqmin|cqmax)\b/;
 // 3.99.697: SMALLER STYLESHEET: the same box (exactly the same selector, alone in its rule, in the same @media) often gets
 // the same property again further down (a later version changed it). Only the last one ever shows, so the earlier ones
 // are left out of the small copy. Nothing else is merged or moved, so the order of the rules stays as written.
+const where = (n) => { const c = []; for (let p = n.parent; p && p.type !== "root"; p = p.parent) c.push(p.type === "atrule" ? `@${p.name} ${p.params}` : p.type); return c.join("|"); };
 function dropOverridden(root) {
   const seen = new Map(), gone = [];
-  const where = (n) => { const c = []; for (let p = n.parent; p && p.type !== "root"; p = p.parent) c.push(p.type === "atrule" ? `@${p.name} ${p.params}` : p.type); return c.join("|"); };
   const rules = [];
   root.walkRules((r) => { rules.push(r); });
   for (let i = rules.length - 1; i >= 0; i--) { // from the end: the last declaration of a property is the one kept
@@ -66,6 +66,32 @@ function smallCss(code) {
   return root.toString() + "\n";
 }
 
+// 3.99.699: THE PORTAL OPENS FASTER: styles.first.min.css holds only the rules the sign in screen and the dashboard use
+// (listed in tools/first-screen-css.txt, made by tools/first-screen-css.cjs), every rule in the same order and as
+// written. index.html loads it first; app.js adds the full styles.min.css right after the first screen is drawn and
+// then takes the small one away (every other page waits for the full one, so it always looks as before). A rule that is
+// not in the list is only missing for the first second; run tools/first-screen-css.cjs again after a bigger change
+// to the sign in screen, the menu or the dashboard. Rules for plain tags (html, body, input …), fonts and animations
+// are always kept.
+const FIRST_LIST = join(dirname(fileURLToPath(import.meta.url)), "first-screen-css.txt");
+const cssKey = (r) => where(r) + "§" + r.selector;
+function firstCss(small) {
+  if (!existsSync(FIRST_LIST)) return small;
+  const keep = new Set(readFileSync(FIRST_LIST, "utf8").split("\n").filter(Boolean));
+  const root = postcss.parse(small);
+  let kept = 0, all = 0;
+  root.walkRules((r) => {
+    if (/keyframes/.test(where(r))) return;
+    all++;
+    const plain = !/[.#]/.test(r.selector); // tags, *, :root, [attr] …
+    if (plain || keep.has(cssKey(r))) kept++; else r.remove();
+  });
+  const empty = (n) => n.type === "atrule" && n.nodes && !n.nodes.length;
+  for (let again = true; again;) { again = false; root.walkAtRules((a) => { if (empty(a)) { a.remove(); again = true; } }); }
+  console.log(`first screen stylesheet: ${kept} of ${all} rules`);
+  return root.toString().trim() + "\n";
+}
+
 // 1. the small copies
 const SMALL = /^(app|modules\d*)\.js$|^styles\.css$/;
 const smallName = (p) => p.replace(/\.(js|css)$/, ".min.$1");
@@ -81,6 +107,7 @@ for (const m of html.matchAll(/\s(?:src|href)="([\w./-]+\.(?:js|css))(?:\?v=[^"]
     small = r.code + "\n";
   } else {
     small = smallCss(code);
+    writeFileSync(join(pub, "styles.first.min.css"), firstCss(small));
   }
   writeFileSync(join(pub, smallName(big)), small);
   made++; before += code.length; after += small.length;
