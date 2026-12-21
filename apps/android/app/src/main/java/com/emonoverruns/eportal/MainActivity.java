@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private String pageScript = "";
+    private Updater updater; // 3.3: the app updates itself (not inside a chat bubble)
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -151,6 +152,7 @@ public class MainActivity extends Activity {
 
         // 3.1: phone alerts: the newest Firebase details and this phone's alert address; the page connects it
         refreshPush();
+        if (!(this instanceof BubbleActivity)) { updater = new Updater(this); updater.check(true); }
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
@@ -171,7 +173,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); if (updater != null) updater.check(false); }
 
     @Override
     protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
@@ -555,7 +557,23 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.2.1"; }
+        public String version() { return "3.3"; }
+
+        // 3.3: chat bubbles (the floating circles): "on", "off" (to be allowed in the settings) or "old" (before Android 11)
+        @JavascriptInterface
+        public String bubbles() { return SITE.equals(origin) ? Bubbles.state(MainActivity.this) : "old"; }
+
+        @JavascriptInterface
+        public void openBubbles() { if (SITE.equals(origin)) ui.post(() -> Bubbles.openSettings(MainActivity.this)); }
+
+        @JavascriptInterface
+        public boolean inBubble() { return MainActivity.this instanceof BubbleActivity; }
+
+        // the chat with this person was read in the portal
+        @JavascriptInterface
+        public void chatRead(String person) {
+            if (SITE.equals(origin) && person != null && person.matches("[0-9a-fA-F-]{36}")) Bubbles.read(MainActivity.this, person, !(MainActivity.this instanceof BubbleActivity));
+        }
 
         // 3.1: phone alerts
         @JavascriptInterface

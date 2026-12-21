@@ -51,6 +51,7 @@ final class Push {
                 nm.createNotificationChannel(ch);
             }
         }
+        Bubbles.channel(c); // 3.3: the chat channel (its alerts can bubble)
         start(c, prefs(c).getString("config", ""));
     }
 

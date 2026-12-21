@@ -679,6 +679,7 @@
       $(".cp-x", p).onclick = closeChat;
       $(".cp-back", p).onclick = () => { p.classList.remove("in-conv"); CH.other = null; };
       $(".cp-q", p).oninput = () => renderContacts();
+      bubbleOffer(p);
     }
     document.addEventListener("keydown", chatKey);
     requestAnimationFrame(() => {
@@ -688,11 +689,29 @@
     clearInterval(CH.timer);
     CH.timer = setInterval(pollChat, 4000);
   }
+  // 3.99.724: CHAT BUBBLES in the Android app (3.3, Android 11+): new messages can float as a circle over other apps,
+  // like Messenger. Android asks the person once ("All conversations can bubble"); this bar opens that setting.
+  // Inside the circle's small window the chat cannot be closed (Android closes the circle).
+  function bubbleOffer(p) {
+    const A = window.EOAndroid;
+    let st = "", inside = false;
+    try { st = String(A?.bubbles?.() || ""); inside = Boolean(A?.inBubble?.()); } catch (e) {}
+    p.classList.toggle("in-bubble", inside);
+    if (st !== "off" || inside || localStorage.getItem("eo-bubble-offer") === "no") return;
+    const bar = document.createElement("div");
+    bar.className = "cp-bubble";
+    bar.innerHTML = `<span class="cp-bubble-c">${ic("chat")}</span><span><b>Chat bubbles</b><small>New messages float on your screen as a circle, like Messenger.</small></span>
+      <button type="button" class="btn small primary cp-bubble-on">Turn on</button><button type="button" class="cp-bubble-x" aria-label="Not now">${ic("x")}</button>`;
+    $(".cp-list", p).prepend(bar);
+    $(".cp-bubble-on", bar).onclick = () => { toast("Choose \u201cAll conversations can bubble\u201d, then come back."); try { A.openBubbles(); } catch (e) {} bar.remove(); };
+    $(".cp-bubble-x", bar).onclick = () => { localStorage.setItem("eo-bubble-offer", "no"); bar.remove(); };
+  }
   V.chat = async (id) => { location.replace("#dashboard"); setTimeout(() => openChat(id), 0); }; // 3.99.290: #chat/<person> opens that chat
   function chatKey(e) { if (e.key === "Escape" && !$(".modal") && $(".chat-panel.open")) closeChat(); }
   function closeChat() {
     const p = $(".chat-panel"); if (!p) return;
     clearInterval(CH.timer); CH.timer = null; CH.other = null;
+    stopVoice(true); stopPlaying(); // 3.99.724
     CH.contacts = []; CH.msgs = []; CH.sysUnread = 0; contactsLoad++;
     p.classList.remove("open");
     document.removeEventListener("keydown", chatKey);
@@ -806,6 +825,7 @@
     const p = $(".chat-panel"); if (!p) return;
     const c = CH.contacts.find((x) => x.id === otherId);
     if (!c) return toast("That person is not available for messages.", true);
+    stopVoice(true); stopPlaying();
     CH.other = otherId; CH.msgs = [];
     p.classList.add("in-conv");
     renderContacts();
@@ -815,8 +835,12 @@
       <form class="cv-compose" id="cvForm"><label class="cv-attach" title="Send a photo or document" for="cvFile">${ic("clip")}</label>
         <input type="file" id="cvFile" hidden multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
         <input type="text" id="cvText" placeholder="Write a message…" autocomplete="off" aria-label="Message">
+        <div class="cv-rec" aria-live="polite"><button type="button" class="cv-rec-x" title="Cancel the voice message" aria-label="Cancel the voice message">${ic("trash")}</button><i class="cv-rec-dot"></i><b class="cv-rec-t">0:00</b><span class="cv-rec-l">Recording… tap Send</span></div>
+        <button type="button" class="cv-mic" title="Record a voice message" aria-label="Record a voice message">${ic("mic")}</button>
         <button type="submit" class="cv-send" aria-label="Send">${ic("send")}</button></form>`;
-    $("#cvForm").onsubmit = (e) => { e.preventDefault(); sendMessage(); };
+    $("#cvForm").onsubmit = (e) => { e.preventDefault(); if (REC.mr) stopVoice(false); else sendMessage(); };
+    $("#cvForm .cv-mic").onclick = startVoice; // 3.99.724: voice messages
+    $("#cvForm .cv-rec-x").onclick = () => stopVoice(true);
     $("#cvFile").onchange = async (e) => { const fs = Array.from(e.target.files || []).slice(0, 10); e.target.value = ""; for (const f of fs) { if (CH.other !== otherId || !e.target.isConnected) break; await sendMessage(f); } }; // 3.99.325: up to 10 at once
     await loadMessages(true);
     if (CH.other === otherId && matchMedia("(pointer: fine)").matches) $("#cvText")?.focus();
@@ -854,6 +878,7 @@
       if (readError) return;
       const readAt = new Date().toISOString();
       unread.forEach((m) => { m.read_at = readAt; });
+      try { window.EOAndroid?.chatRead?.(other); } catch (e) {} // 3.99.724: the app's chat alert for this person goes
       const contact = CH.contacts.find((c) => c.id === other);
       if (contact?.unread) { contact.unread = 0; renderContacts(); }
       await E.refreshBadge();
@@ -882,14 +907,16 @@
       lastDay = day;
       const u = m.file_path ? chatUrls.get(m.file_path)?.url || "" : "";
       const isImg = /^image\//.test(m.file_mime || "");
-      const file = m.file_path ? (isImg && u ? `<button type="button" class="cv-img" data-img="${esc(u)}"><img src="${esc(u)}" alt="${esc(m.file_name || "Photo")}" loading="lazy"></button>`
+      const file = m.file_path && /^audio\//.test(m.file_mime || "") ? voiceBubble(m, u) : m.file_path ? (isImg && u ? `<button type="button" class="cv-img" data-img="${esc(u)}"><img src="${esc(u)}" alt="${esc(m.file_name || "Photo")}" loading="lazy"></button>`
         : `<a class="cv-file" href="${esc(u || "#")}" target="_blank" rel="noopener" download="${esc(m.file_name || "file")}">${ic("doc")} ${esc(m.file_name || "Document")}</a>`) : "";
       return `${sep}<div class="cv-msg ${m.sender_id === me ? "me" : "them"}" data-mid="${esc(m.id)}">${file}${m.body ? `<div class="cv-text">${esc(m.body)}</div>` : ""}
         <small><span class="cv-status">${msgFoot(m, me)}</span>${m.sender_id === me ? `<button type="button" class="cv-del" data-del="${esc(m.id)}" title="Delete" aria-label="Delete this message">${ic("trash")}</button>` : ""}</small></div>`;
     }).join("") : `<div class="cp-empty small"><p>No messages yet. Say hello!</p></div>`;
     $$("[data-img]", box).forEach((b) => (b.onclick = () => lightbox(b.dataset.img)));
+    $$(".cv-voice", box).forEach((v) => (v.onclick = (e) => { e.stopPropagation(); if (e.target.closest(".cv-play")) playVoice(v); else if (e.target.closest(".cv-bar")) seekVoice(v, e); }));
+    voiceUi();
     // 3.99.428: the delete button shows when my message is tapped (or the mouse is over it)
-    $$(".cv-msg.me", box).forEach((m) => (m.onclick = (e) => { if (e.target.closest("[data-img], a, [data-del]")) return; const on = !m.classList.contains("sel"); $$(".cv-msg.sel", box).forEach((x) => x.classList.remove("sel")); m.classList.toggle("sel", on); }));
+    $$(".cv-msg.me", box).forEach((m) => (m.onclick = (e) => { if (e.target.closest("[data-img], a, [data-del], .cv-voice")) return; const on = !m.classList.contains("sel"); $$(".cv-msg.sel", box).forEach((x) => x.classList.remove("sel")); m.classList.toggle("sel", on); }));
     $$("[data-del]", box).forEach((b) => (b.onclick = async (e) => { // 3.99.325: delete my own message (SQL 151)
       e.stopPropagation();
       if (!(await E.confirmBox("Delete this message? It is removed for both of you.", { title: "Delete Message", ok: "Delete", danger: true }))) return;
@@ -911,7 +938,7 @@
       let rec = { recipient_id: other, body: body || null };
       if (file) {
         if (file.size > 25 * 1024 * 1024) { return toast("This file is too big. Files up to 25 MB can be sent.", true); }
-        const f = await shrinkImage(file);
+        const f = /^audio\//.test(file.type) ? file : await shrinkImage(file);
         const path = `chat/${E.uuid()}/${f.name.replace(/[^\w.\-]+/g, "_")}`;
         const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "application/octet-stream" });
         if (up.error) { return fail(up.error, "Could not send the file"); }
@@ -929,6 +956,104 @@
       CH.busy = false;
       if (btn) btn.disabled = false;
     }
+  }
+  // ======================================================================
+  // 3.99.724: VOICE MESSAGES. Tap the microphone, speak, then tap Send (the bin cancels). Up to 2 minutes; at 2:00 it
+  // is sent by itself. The recording is a file in the chat like a photo (records/chat/...), so nothing new is needed
+  // in the database; SQL 251 only makes the phone alert say "Voice message". It plays with the ▶ button in the chat,
+  // and keeps playing when a new message comes in.
+  // ======================================================================
+  const VOICE_MAX = 120;
+  const REC = { mr: null, chunks: [], t0: 0, timer: null, stream: null, cancel: false, other: null, starting: false };
+  const voiceType = () => ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm", "audio/aac"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+  const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  async function startVoice() {
+    if (REC.mr || REC.starting || CH.busy) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the E-Portal app.", true);
+    const other = CH.other;
+    REC.starting = true;
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for the E-Portal (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
+    finally { REC.starting = false; }
+    const form = $("#cvForm");
+    if (!form || CH.other !== other) { stream.getTracks().forEach((t) => t.stop()); return; }
+    let mr;
+    try { const type = voiceType(); mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined); }
+    catch (e) { stream.getTracks().forEach((t) => t.stop()); return toast("This browser cannot record voice.", true); }
+    stopPlaying();
+    Object.assign(REC, { mr, chunks: [], t0: Date.now(), stream, cancel: false, other });
+    mr.ondataavailable = (e) => { if (e.data?.size) REC.chunks.push(e.data); };
+    mr.onstop = finishVoice;
+    mr.start(1000);
+    form.classList.add("rec");
+    const t = $(".cv-rec-t", form);
+    REC.timer = setInterval(() => {
+      const sec = (Date.now() - REC.t0) / 1000;
+      if (t.isConnected) t.textContent = mmss(sec);
+      if (sec >= VOICE_MAX) stopVoice(false);
+    }, 250);
+  }
+  // cancel = true: the recording is thrown away
+  function stopVoice(cancel) {
+    if (!REC.mr) return;
+    REC.cancel = cancel;
+    clearInterval(REC.timer);
+    try { if (REC.mr.state !== "inactive") REC.mr.stop(); else finishVoice(); } catch (e) { finishVoice(); }
+  }
+  async function finishVoice() {
+    const { mr, chunks, t0, stream, cancel, other } = REC;
+    if (!mr) return;
+    Object.assign(REC, { mr: null, chunks: [], stream: null });
+    clearInterval(REC.timer);
+    stream?.getTracks().forEach((t) => t.stop());
+    $("#cvForm")?.classList.remove("rec");
+    const tEl = $("#cvForm .cv-rec-t"); if (tEl) tEl.textContent = "0:00";
+    if (cancel) return;
+    const sec = Math.min(VOICE_MAX, Math.round((Date.now() - t0) / 1000));
+    if (sec < 1 || !chunks.length) return toast("The voice message was too short. Tap the microphone and speak, then tap Send.", true);
+    if (CH.other !== other) return;
+    const type = (mr.mimeType || chunks[0].type || "audio/webm").split(";")[0];
+    const ext = /mp4|aac|m4a/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+    const file = new File([new Blob(chunks, { type })], `Voice message (${mmss(sec)}).${ext}`, { type });
+    await sendMessage(file);
+  }
+  // the bubble: ▶, a bar, the length (the length is in the file's name, as some phones do not tell it)
+  function voiceBubble(m, url) {
+    const k = /\((\d+):(\d\d)\)/.exec(m.file_name || ""), sec = k ? +k[1] * 60 + +k[2] : 0;
+    return `<div class="cv-voice" data-voice="${esc(m.id)}" data-src="${esc(url)}" data-sec="${sec}"><button type="button" class="cv-play" aria-label="Play the voice message">${ic("play")}</button>
+      <span class="cv-bar" aria-hidden="true"><i></i></span><span class="cv-dur">${sec ? mmss(sec) : ic("mic")}</span></div>`;
+  }
+  const VO = { a: null, mid: null };
+  function stopPlaying() { if (VO.a) { VO.a.pause(); VO.a.src = ""; } VO.a = null; VO.mid = null; voiceUi(); }
+  function voiceLen(v) { const d = VO.a && isFinite(VO.a.duration) && VO.a.duration > 0 ? VO.a.duration : 0; return d || +v.dataset.sec || 0; }
+  function voiceUi() {
+    $$("#cvMsgs .cv-voice").forEach((v) => {
+      const mine = VO.a && v.dataset.voice === VO.mid, on = mine && !VO.a.paused, len = voiceLen(v);
+      v.classList.toggle("on", Boolean(on));
+      const b = $(".cv-play", v); if (b.dataset.on !== String(Boolean(on))) { b.dataset.on = String(Boolean(on)); b.innerHTML = ic(on ? "pause" : "play"); b.setAttribute("aria-label", on ? "Pause" : "Play the voice message"); }
+      const at = mine ? VO.a.currentTime : 0;
+      $(".cv-bar i", v).style.width = `${len ? Math.min(100, (at / len) * 100) : 0}%`;
+      if (len) $(".cv-dur", v).textContent = mine && at > 0 ? mmss(at) : mmss(len);
+    });
+  }
+  function playVoice(v) {
+    if (REC.mr) return;
+    if (VO.a && VO.mid === v.dataset.voice) { if (VO.a.paused) VO.a.play().catch(() => {}); else VO.a.pause(); return voiceUi(); }
+    if (!v.dataset.src) return toast("The voice message is still loading. Try again in a moment.", true);
+    stopPlaying();
+    const a = new Audio(v.dataset.src);
+    VO.a = a; VO.mid = v.dataset.voice;
+    a.ontimeupdate = a.onplay = a.onpause = a.onloadedmetadata = voiceUi;
+    a.onended = () => { if (VO.a === a) { a.currentTime = 0; a.pause(); } voiceUi(); };
+    a.onerror = () => { if (VO.a !== a) return; stopPlaying(); toast("This voice message could not be played on this device.", true); };
+    a.play().catch(() => {});
+    voiceUi();
+  }
+  function seekVoice(v, e) {
+    if (!VO.a || VO.mid !== v.dataset.voice) return playVoice(v);
+    const r = $(".cv-bar", v).getBoundingClientRect(), len = voiceLen(v);
+    if (len && r.width) { VO.a.currentTime = Math.max(0, Math.min(len - 0.1, ((e.clientX - r.left) / r.width) * len)); voiceUi(); }
   }
   // 3.31: "Seen" shows by itself when the other person reads a message (not only after opening the chat again)
   async function refreshSeen() {
