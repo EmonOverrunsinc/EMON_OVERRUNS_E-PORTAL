@@ -8422,3 +8422,27 @@ html { touch-action: pan-x pan-y; }
 #vfAmtOut .ic { width: 16px; height: 16px; vertical-align: -3px; }
 #vfMore .btnrow { margin-top: 14px; }
 @media (max-width: 420px) { .vf-amt > div { flex-direction: column; } .vf-amt .btn { min-height: 44px; } }
+
+/* 3.99.720: Print opens the print window and Download saves the PDF with no paper on the screen in between; the paper's
+   buttons: Print, and round ones for Download and View */
+.preview.direct { opacity: 0; pointer-events: none; z-index: -1; }
+@media print { .preview.direct { opacity: 1; z-index: auto; } }
+.paper-btns { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+
+/* 3.99.720: the results under the search bar while typing */
+.tb-search { position: relative; }
+.tb-hits { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 60; max-height: min(70vh, 520px); overflow: auto; padding: 6px; border: 1px solid #d7e0f0; border-radius: 16px; background: #fff; box-shadow: 0 18px 44px rgba(20, 45, 100, .24); overscroll-behavior: contain; }
+.tb-hits[hidden] { display: none; }
+.tb-hits a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 11px; color: #1e2f55; text-decoration: none; }
+.tb-hits a:hover, .tb-hits a.on { background: #eef3fc; }
+.tb-hits .th-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #e8eefa; color: #1d4fb0; }
+.tb-hits .th-ic .ic { width: 18px; height: 18px; }
+.tb-hits .th-m { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.tb-hits .th-m b, .tb-hits .th-m small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-hits .th-m b { font-size: 14px; } .tb-hits .th-m small { font-size: 12px; color: #5b6577; }
+.tb-hits em { flex: none; font-style: normal; font-size: 11px; font-weight: 700; color: #8a5a00; }
+.tb-hits .th-wait, .tb-hits .th-all { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: transparent; font-size: 13px; color: #5b6577; text-align: left; }
+.tb-hits .th-all { border-radius: 11px; font-weight: 700; color: #1d4fb0; cursor: pointer; }
+.tb-hits .th-all:hover { background: #eef3fc; }
+.tb-hits .th-all .ic { width: 16px; height: 16px; }
+@media (max-width: 640px) { .tb-hits { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 64px); } }

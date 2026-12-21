@@ -245,7 +245,7 @@
       <div class="legal-foot">
         <label class="lg-agree"><input type="checkbox" id="lgAgree"> <span><b>I have read all and I agree</b> to all of this ${esc(TYPES[t])}.</span></label>
         <small class="muted">${ic("shield")} Kept as proof: date and time, IP address, device and location.</small>
-        <div class="btnrow"><button type="button" class="btn" id="lgPrint">${ic("print")} Print / Download</button><button type="button" class="btn danger" id="lgOut">${ic("x")} Reject</button>
+        <div class="btnrow">${E.paperBtns("lgPrint", "Print", "")}<button type="button" class="btn danger" id="lgOut">${ic("x")} Reject</button>
           <button type="button" class="btn primary" id="lgSubmit" disabled>${ic("check")} Submit</button></div>
         <small class="muted">Signed in as ${esc(who)}. ${opts.onSubmit ? "Your account opens only after you agree." : "The portal opens only after you agree."} <b>Reject</b> signs you out; the agreement shows again at your next sign in. <b class="lg-strict">Not agreed in <span class="lg-timer">3:00</span> = signed out.</b></small></div></div>`;
     document.body.appendChild(ov);

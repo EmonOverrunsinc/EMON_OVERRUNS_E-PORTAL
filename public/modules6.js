@@ -243,7 +243,7 @@
       if (m) {
         const rs = byMonth.get(m) || [];
         box.innerHTML = `<div class="btnrow"><button type="button" class="btn small" id="cvBack">${ic("back")} All months</button><b class="po-mh">${esc(monthText(m))}</b>
-          <button type="button" class="btn small" id="cvPrintM">${ic("print")} PDF</button></div>
+          ${E.paperBtns("cvPrintM", "Print", "small")}</div>
           ${E.grid({ cols: cvCols, rows: rs, onRow: true, empty: "No collection this month." })}
           <div class="lp-sum"><span>Vouchers</span><b>${rs.length}</b><span>Total collected</span><b>PHP ${peso(sum(rs))}</b></div>`;
         E.bindGrid(box, rs, (r) => (location.hash = "collection/" + r.id));
@@ -838,7 +838,7 @@
       <p class="muted">${esc(E.words(v.amount, "PESOS"))}</p>
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
-    </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}<button type="button" class="btn primary" id="cvPdf">${ic("print")} PDF</button>
+    </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}${E.paperBtns("cvPdf")}
       ${canW() && !locked && !waiting ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} ${canChange(v) ? "Edit" : "Request Change"}</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
       <a class="btn" href="#cvouchers">Close</a></div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });

@@ -678,7 +678,7 @@
       <div class="actionbar">
         <button type="button" class="btn primary" id="coAll">${ic("download")} Download All Details (PDF)</button>
         ${deliverNow ? deliverBtn() : ""}
-        <button type="button" class="btn" id="coPdf">${ic("print")} Print / Download Order</button><button type="button" class="btn" id="coSheet">${ic("print")} Delivery Sheet</button>
+        ${E.paperBtns("coPdf", "Print Order", "")}<button type="button" class="btn" id="coSheet">${ic("print")} Delivery Sheet</button>
         ${canEdit(o) ? `<a class="btn" href="#editcustorder/${o.id}">${ic("edit")} Edit</a>` : ""}
         <span class="grow"></span>
         ${(isAdmin() ? o.status === "approved" : o.status === "pending" && o.created_by === meId()) ? `<button type="button" class="btn danger" id="coCancelO">Cancel Order</button>` : ""}
