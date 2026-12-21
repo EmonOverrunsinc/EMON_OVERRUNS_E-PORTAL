@@ -23,6 +23,7 @@ Please keep the apps up to date.
   this repository.
 - **Transport:** the website sends strict security headers (HTTPS only, no framing by other sites, no content
   sniffing) and accepts TLS 1.2 or newer.
+- **Code scanning:** GitHub CodeQL checks the JavaScript and Java code for security problems.
 - **Health check:** run `supabase/243_security_health_check.sql` (read only) at any time to check the database.
 
 ## Reporting a vulnerability

@@ -66,7 +66,7 @@ with the computer's scanner. How the apps are built and signed: [apps/README.md]
 | Hosting | [Cloudflare Workers](https://workers.cloudflare.com) with static assets; `worker.js` adds the `/api/push` alert endpoint |
 | Android app | Java / Android WebView with Firebase Cloud Messaging (`apps/android`) |
 | Windows app | Electron with NSIS installer and automatic updates (`apps/windows`) |
-| Build and release | GitHub Actions (`.github/workflows`) |
+| Build and release | GitHub Actions (`.github/workflows`): app builds, releases and CodeQL code scanning |
 
 ## Repository structure
 
@@ -82,7 +82,7 @@ with the computer's scanner. How the apps are built and signed: [apps/README.md]
 ├── tools/             Release helper (stamp-files.mjs) and PC backup tool
 ├── docs/              Feature guide, setup guide, server and Play Store notes
 ├── legal-docs/        Customer agreement, employee agreement and terms of use (PDF)
-└── .github/           Build workflows and issue templates
+└── .github/           Workflows (app builds, code scanning) and issue / pull request templates
 ```
 
 ## Getting started

@@ -1,10 +1,11 @@
 # Putting the E-Portal on the Google Play Store
 
 Everything the Play Store asks for is ready in this repository. This page lists what to type and upload, in order.
+In the commands and file names below, `<version>` is the app version, currently **3.2**.
 
 | Ready | Where |
 |---|---|
-| Android app 2.0 (versionCode 8; Android 16, API 36; App Bundle `.aab`) | GitHub › Actions › **Android app** › newest run |
+| Android app 3.2 (versionCode 11; targets Android 16, API 36; App Bundle `.aab`) | GitHub › Actions › **Android app** › newest run |
 | Privacy Policy | https://www.emonoverruns.online/privacy |
 | Delete Account page | https://www.emonoverruns.online/delete-account |
 | App icon 512 × 512 | `apps/android/play/app-icon-512.png` |
@@ -19,7 +20,7 @@ Everything the Play Store asks for is ready in this repository. This page lists 
 2. **Database update 2.4**: in Supabase › SQL Editor, paste `supabase/017_play_store.sql` and press **Run**. It should
    say `UPDATE 2.4 READY`. This adds the **Delete** button on Login Accounts.
 3. **The app key in GitHub** (so GitHub signs the app for you; you never send the key or passwords to anybody):
-   GitHub › EMON-OVERRUNS › **Settings › Secrets and variables › Actions › New repository secret**, four times:
+   GitHub › EMON_OVERRUNS_E-PORTAL › **Settings › Secrets and variables › Actions › New repository secret**, four times:
 
    | Name | Value |
    |---|---|
@@ -33,11 +34,11 @@ Everything the Play Store asks for is ready in this repository. This page lists 
        [Convert]::ToBase64String([IO.File]::ReadAllBytes("eportal-release.jks")) | Set-Clipboard
 
    Then GitHub › **Actions › Android app › Run workflow**. When it is done, download **E-Portal-Android-signed**:
-   it holds `EMON-OVERRUNS-E-Portal-2.0.aab` (for the Play Store) and `EMON-OVERRUNS-E-Portal-2.0.apk`.
+   it holds `EMON-OVERRUNS-E-Portal-<version>.aab` (for the Play Store) and `EMON-OVERRUNS-E-Portal-<version>.apk`.
 
 4. **A login for Google's reviewers**: on the E-Portal tap **Create Account** with
-   `emonoverruns+playreview@gmail.com` (the code arrives in emonoverruns@gmail.com), name `Play Review`. Then tell
-   Claude, who gives it viewer access **without any customer records** (Google's reviewers must not see real
+   `emonoverruns+playreview@gmail.com` (the code arrives in emonoverruns@gmail.com), name `Play Review`. Then give
+   it viewer access **without any customer records** (Google's reviewers must not see real
    customers). Type its password only in Play Console.
 
 ## 2. Create the app in Play Console
@@ -76,7 +77,9 @@ Everything the Play Store asks for is ready in this repository. This page lists 
     - Location: **Precise location** (employee accounts only: when the E-Portal opens and every 5 minutes while it is
       open on the screen, never in the background), purpose **App functionality** and **Fraud prevention, security, and
       compliance**, not shared. The app shows a **Location Notice** before the phone asks for the location.
-  - Not collected: contacts, calendar, web browsing, device IDs, audio.
+    - Device or other IDs: the phone alert address (Firebase Cloud Messaging token, from app 3.1), purpose
+      **App functionality**, not shared
+  - Not collected: contacts, calendar, web browsing, audio.
 
 ### Store listing (Grow users › Store presence › Main store listing)
 - **App name**: `EMON OVERRUNS E-Portal`
@@ -106,14 +109,14 @@ Everything the Play Store asks for is ready in this repository. This page lists 
 1. **Test and release** › *Production* (Organization account) or *Closed testing* (Personal account) ›
    **Create new release**.
 2. **App signing**: keep **Google-generated key** (recommended) and continue.
-3. Upload `EMON-OVERRUNS-E-Portal-2.0.aab`. Release name `2.0`. Release notes: `First release on Google Play.`
+3. Upload `EMON-OVERRUNS-E-Portal-<version>.aab`. Release name: the version, for example `3.2`. Release notes: `First release on Google Play.`
 4. **Next › Save › Send for review.** Google's review usually takes a few days.
 
-## 4. After the first upload: full screen without the browser bar
+## 4. After the first upload: passkeys in the Play Store app
 
 Play Console › **Test and release › App integrity › App signing** › copy **SHA-256 certificate fingerprint** of the
-*App signing key certificate* (it looks like `AB:CD:12:…`, it is not a password) and send it to Claude. It goes into
-`public/.well-known/assetlinks.json` next to the current one, so the app from the Play Store opens full screen.
+*App signing key certificate* (it looks like `AB:CD:12:…`, it is not a password) and add it to
+`public/.well-known/assetlinks.json` next to the current one, so passkeys work in the app installed from the Play Store.
 
 Phones that have the old E-Portal APK: uninstall it once, then install the E-Portal from the Play Store.
 
