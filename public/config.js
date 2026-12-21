@@ -16,3 +16,40 @@ window.EMON_CONFIG = {
     website: "https://emonoverruns.online"
   }
 };
+
+// 3.99.703: STANDBY SERVER (tools/backup-server). EMON OVERRUNS keeps a full copy of the portal on its own Ubuntu PC.
+// When the live server stops answering for 15 minutes, that PC switches itself on and says so at
+// https://standby.emonoverruns.online/standby-status. The portal asks every minute; while the standby is on, the portal
+// (and the apps, which open this site) save to the PC instead, with a banner. The PC is the only judge, so staff are never
+// split between two servers. Only www.emonoverruns.online does this (not the PC's own copy, previews or localhost).
+(function () {
+  var C = window.EMON_CONFIG, HOST = "https://standby.emonoverruns.online", KEY = "eo-standby";
+  if (location.hostname !== "www.emonoverruns.online") return;
+  var was = null;
+  try { was = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { was = null; }
+  if (was && was.key) { C.supabaseUrl = HOST; C.supabaseKey = was.key; C.standby = was; }
+  function check() {
+    var ctl = window.AbortController ? new AbortController() : null;
+    if (ctl) setTimeout(function () { ctl.abort(); }, 8000);
+    fetch(HOST + "/standby-status", { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (s) {
+        if (!s) return; // the PC is off or has no internet: stay where we are
+        var on = !!(s.active && typeof s.key === "string" && /^[\w.-]{20,}$/.test(s.key));
+        try { if (on) localStorage.setItem(KEY, JSON.stringify({ key: s.key, since: s.since || "", copy: s.copy || "" })); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ }
+        if (on !== !!was || (on && was && was.key !== s.key)) location.reload();
+      })
+      .catch(function () { /* not reachable: stay where we are */ });
+  }
+  check();
+  setInterval(check, 60000);
+  if (!C.standby) return;
+  function banner() {
+    var b = document.createElement("div");
+    b.setAttribute("role", "status");
+    b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#b45309;color:#fff;font:600 13px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px calc(6px + env(safe-area-inset-bottom))";
+    b.textContent = "STANDBY SERVER: the main server is down. Data is from " + (C.standby.copy || "the last copy") + ". Everything you save here is kept.";
+    document.body.appendChild(b);
+  }
+  if (document.body) banner(); else document.addEventListener("DOMContentLoaded", banner);
+})();
