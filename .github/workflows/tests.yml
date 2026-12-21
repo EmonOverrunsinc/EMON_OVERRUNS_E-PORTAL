@@ -1,0 +1,40 @@
+# Runs the money tests (tests/): balances, the oldest-first order of payments, and statements of account.
+# The browser code is tested in Node; the server's balance views are built from supabase/ in an empty PostgreSQL.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Money tests
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      # no packages to install: the tests use only Node's own test runner and psql (already on the runner)
+      - name: Run the tests
+        run: npm test
