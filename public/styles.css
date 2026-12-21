@@ -8325,3 +8325,48 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.697: EOID APPLICATION FORM: the employee's own signature stands without a line under it (asked by EMON HASAN);
    a form without the employee's signature keeps the line to sign on paper */
 .page .eoa .psig.eoa-sigs > .sig-on:first-child:has(.esig) > .line { display: none; }
+
+/* ===================== 3.99.704: THE SALES REPORT and PNL of a shop: a minimal layout (two portrait A4 pages) ===================== */
+.page.bare:has(> .pn-doc) { padding: 0; width: 210mm; height: 297mm; min-height: 297mm; overflow: hidden; }
+.page:has(> .pn-doc) > :not(.pn-doc) { display: none !important; }
+@media print { .page.bare:has(> .pn-doc) { height: 297mm; min-height: 297mm; } }
+.pn-doc { position: relative; width: 210mm; height: 297mm; box-sizing: border-box; padding: 14mm 14mm 12mm; background: #fff; color: #1e2329; font-family: "DejaVu Sans", Arial, Helvetica, sans-serif; font-size: 9pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pn-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding-bottom: 4mm; border-bottom: .5mm solid #1e2329; }
+.pn-co { display: flex; align-items: center; gap: 3mm; }
+.pn-co .pn-logo { width: 12mm; height: 12mm; object-fit: contain; border-radius: 50%; }
+.pn-co b { display: block; font-size: 11pt; font-weight: 800; letter-spacing: .02em; }
+.pn-co small { display: block; margin-top: .8mm; font-size: 7.5pt; color: #6b7891; }
+.pn-ti { text-align: right; }
+.pn-ti b { display: block; font-size: 17pt; font-weight: 800; letter-spacing: .08em; color: #1d4fb0; }
+.pn-ti small { display: block; margin-top: .8mm; font-size: 7.5pt; color: #6b7891; letter-spacing: .04em; }
+.pn-figs { display: grid; grid-template-columns: repeat(5, 1fr); margin: 6mm 0 2mm; border-bottom: .25mm solid #e3e8f1; }
+.pn-figs > div { padding: 0 3mm 4mm; border-left: .25mm solid #e3e8f1; min-width: 0; }
+.pn-figs > div:first-child { padding-left: 0; border-left: 0; }
+.pn-figs small { display: block; font-size: 7pt; color: #6b7891; text-transform: uppercase; letter-spacing: .06em; }
+.pn-figs b { display: block; margin-top: 1.5mm; font-size: 11pt; font-weight: 800; white-space: nowrap; }
+.pn-figs span { display: block; margin-top: .8mm; min-height: 3mm; font-size: 7pt; color: #6b7891; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-doc .neg { color: #c43c3c !important; }
+.pn-doc section { margin-top: 6mm; }
+.pn-doc h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 2.5mm; font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: #1e2329; }
+.pn-doc h3 small { font-size: 7pt; font-weight: 400; text-transform: none; letter-spacing: 0; color: #6b7891; }
+.pn-chart { display: block; width: 100%; height: auto; }
+.pn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; align-items: start; }
+.pn-t { width: 100%; border-collapse: collapse; font-size: 8pt; font-variant-numeric: tabular-nums; }
+.pn-t th { background: none !important; padding: 0 1.5mm 1.5mm; text-align: left; font-size: 6.8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6b7891 !important; border-bottom: .3mm solid #1e2329; }
+.pn-t td { padding: 1.05mm 1.5mm; border-bottom: .2mm solid #eef1f6; }
+.pn-t .r { text-align: right; }
+.pn-t tfoot td { padding-top: 1.8mm; font-weight: 800; border-top: .3mm solid #1e2329; border-bottom: 0; }
+.pn-pl { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10mm; align-items: start; }
+.pn-st td { padding: 1.6mm 1.5mm; font-size: 8.5pt; }
+.pn-st tr.b td, .pn-st tr.sub td { font-weight: 800; }
+.pn-st tr.sub td { border-top: .3mm solid #1e2329; }
+.pn-st tr.in td:first-child { padding-left: 6mm; color: #4a5568; }
+.pn-st tr.net td { padding-top: 2.4mm; font-size: 10pt; font-weight: 800; border-top: .5mm double #1e2329; border-bottom: .5mm solid #1e2329; }
+.pn-be { display: grid; grid-template-columns: 1fr auto; gap: 0; margin: 0; font-size: 8.5pt; }
+.pn-be dt, .pn-be dd { margin: 0; padding: 1.6mm 0; border-bottom: .2mm solid #eef1f6; }
+.pn-be dd { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pn-note { margin: 5mm 0 0; font-size: 7pt; line-height: 1.55; color: #6b7891; }
+.pn-sign { position: absolute; right: 14mm; bottom: 14mm; width: 70mm; font-size: 8pt; }
+.pn-sign i { display: block; height: 9mm; border-bottom: .3mm solid #1e2329; margin-bottom: 1.2mm; }
+.pn-sign b { display: block; font-size: 9pt; } .pn-sign small { display: block; color: #6b7891; }
+.pn-sign span { display: block; margin-top: 1mm; font-size: 6.8pt; text-transform: uppercase; letter-spacing: .08em; color: #6b7891; }
