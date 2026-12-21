@@ -1,16 +1,18 @@
 # EMON OVERRUNS standby server: added on top of Supabase's own docker-compose.yml (see install.sh).
-# - portal: the E-Portal web pages on port 8080, talking to this PC's own Supabase on the same address
-# - the database pooler is not opened to the office network (the standby is only used through the portal)
+# - portal: the E-Portal web pages on http://localhost:8080 (this PC only), talking to this PC's own Supabase; port 81
+#   is what the Cloudflare tunnel (standby.<domain>) reaches: see emon-portal.conf
+# - nothing is opened to the office network: the database pooler is closed and 8080 only answers on this PC
 services:
   portal:
     container_name: emon-portal
     image: nginx:1.29-alpine
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     volumes:
       - ../portal/public:/usr/share/nginx/html:ro
       - ../portal-config.js:/etc/emon/config.js:ro
+      - ../status:/etc/emon/status:ro
       - ./emon-portal.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - api-gw
