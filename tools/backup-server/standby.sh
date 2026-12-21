@@ -51,7 +51,14 @@ lrestore() { docker exec -i supabase-db pg_restore -U supabase_admin -d postgres
 # the password goes in through a private file, so it never shows in the list of running programs.
 cloud() {
   local envf; envf=$(mktemp); chmod 600 "$envf"
-  printf 'CLOUD_DB_URL=%s\n' "$CLOUD_DB_URL" > "$envf"
+  # Supabase's pooler only accepts encrypted connections: add sslmode=require to a Supabase address without sslmode
+  local url=$CLOUD_DB_URL
+  case "$url" in
+    *sslmode=*) ;;
+    *@*.supabase.com*\?*|*@*.supabase.co*\?*) url="$url&sslmode=require" ;;
+    *@*.supabase.com*|*@*.supabase.co*) url="$url?sslmode=require" ;;
+  esac
+  printf 'CLOUD_DB_URL=%s\n' "$url" > "$envf"
   docker exec -i --env-file "$envf" supabase-db sh -c 'tool=$1; shift; exec "$tool" "$CLOUD_DB_URL" "$@"' -- "$@"
   local rc=$?; rm -f "$envf"; return $rc
 }
@@ -469,8 +476,8 @@ set_database() {
     echo "Supabase database password (Supabase > Project Settings > Database; if you don't know it, use"
     read -rsp "Reset database password there first). It stays hidden while you type: " pw < /dev/tty; echo
     enc=$(P="$pw" python3 -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["P"], safe=""))')
-    for h in aws-1 aws-0; do
-      u="postgresql://postgres.$ref:$enc@$h-$region.pooler.supabase.com:5432/postgres"
+    for h in aws-0 aws-1; do
+      u="postgresql://postgres.$ref:$enc@$h-$region.pooler.supabase.com:5432/postgres?sslmode=require"
       r=$(db_ok "$u")
       if [ "$r" = 1 ]; then save_setting CLOUD_DB_URL "$u"; CLOUD_DB_URL=$u; say "Live database: connected and saved"; return 0; fi
       case "$r" in *password*) break ;; esac # the right server, the wrong password: no need to try the other
