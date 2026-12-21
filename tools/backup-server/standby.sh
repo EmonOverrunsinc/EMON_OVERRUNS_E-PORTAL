@@ -2,16 +2,20 @@
 # EMON OVERRUNS standby server ("number 2 server") on an Ubuntu PC. Installed as /usr/local/bin/emon-standby by
 # install.sh. Commands (run with sudo):
 #   emon-standby status     is everything running, when was the last copy, is the standby in use
-#   emon-standby copy       copy the live database and files to this PC now (runs by itself every night)
-#   emon-standby go-live    the live server is down: open the standby to staff on an https:// internet address
-#   emon-standby go-back    the live server is back: close the standby again and save what was typed into it
+#   emon-standby copy       copy the live database and files to this PC now (runs by itself every 2 hours)
+#   emon-standby go-live    the live server is down: switch the portal and the apps over to this PC
+#                           (happens by itself when the live server is down for SWITCH_AFTER_MINUTES)
+#   emon-standby go-back    the live server is back: switch back and save what was typed on the standby
+#   emon-standby setup-address   one time: the fixed internet address (standby.<your domain>) through Cloudflare
 #   emon-standby start | stop | logs
 set -uo pipefail
 
 BASE=${EMON_STANDBY_DIR:-/opt/emon-standby}
 SB=$BASE/supabase
 SETTINGS=$BASE/settings.txt
-LIVE_FLAG=$BASE/LIVE
+STATUS_DIR=$BASE/status
+LIVE_FLAG=$STATUS_DIR/LIVE
+CF_DIR=$BASE/cloudflared
 NET=supabase_default
 NODE_IMAGE=node:22-alpine
 TUNNEL_IMAGE=cloudflare/cloudflared:2026.12.2
@@ -30,6 +34,11 @@ CLOUD_SERVICE_KEY=$(getv "$SETTINGS" CLOUD_SERVICE_KEY)
 KEEP_DAYS=$(getv "$SETTINGS" KEEP_DAYS); KEEP_DAYS=${KEEP_DAYS:-30}
 PORTAL_REPO=$(getv "$SETTINGS" PORTAL_REPO); PORTAL_REPO=${PORTAL_REPO:-https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL.git}
 GITHUB_TOKEN=$(getv "$SETTINGS" GITHUB_TOKEN)
+PORTAL_BRANCH=$(getv "$SETTINGS" PORTAL_BRANCH); PORTAL_BRANCH=${PORTAL_BRANCH:-main}
+STANDBY_HOST=$(getv "$SETTINGS" STANDBY_HOST); STANDBY_HOST=${STANDBY_HOST:-standby.emonoverruns.online}
+AUTO_SWITCH=$(getv "$SETTINGS" AUTO_SWITCH); AUTO_SWITCH=${AUTO_SWITCH:-yes}
+SWITCH_AFTER_MINUTES=$(getv "$SETTINGS" SWITCH_AFTER_MINUTES); SWITCH_AFTER_MINUTES=${SWITCH_AFTER_MINUTES:-15}
+INTERNET_CHECK_URL=$(getv "$SETTINGS" INTERNET_CHECK_URL); INTERNET_CHECK_URL=${INTERNET_CHECK_URL:-https://www.cloudflare.com/cdn-cgi/trace}
 ANON_KEY=$(getv "$SB/.env" ANON_KEY)
 SERVICE_ROLE_KEY=$(getv "$SB/.env" SERVICE_ROLE_KEY)
 
@@ -57,6 +66,64 @@ wait_db() {
 start() {
   dc up -d --remove-orphans >/dev/null 2>&1 || dc up -d --remove-orphans || die "the standby's programs did not start"
   wait_db || die "the standby's database did not start"
+  write_status
+  start_tunnel
+}
+
+# /standby-status (what the portal asks every minute): is the standby switched on, since when, the time of its data,
+# and its public key (the same kind of key as in the portal's config.js; it gives no access by itself)
+write_status() {
+  mkdir -p "$STATUS_DIR"; [ -f "$BASE/LIVE" ] && mv "$BASE/LIVE" "$LIVE_FLAG" # (older place of the flag)
+  local active=false since="" copy
+  [ -f "$LIVE_FLAG" ] && { active=true; since=$(cat "$LIVE_FLAG"); }
+  copy=$(sed -n 's/^OK //p' "$BASE/last-copy-ok.txt" 2>/dev/null)
+  printf '{"active":%s,"since":"%s","copy":"%s","key":"%s"}\n' "$active" "$since" "$copy" "$ANON_KEY" > "$STATUS_DIR/standby-status.json.new"
+  chmod 644 "$STATUS_DIR/standby-status.json.new"; mv "$STATUS_DIR/standby-status.json.new" "$STATUS_DIR/standby-status.json"
+}
+
+# The fixed address: a named Cloudflare tunnel from STANDBY_HOST to this PC (made once by setup-address). It runs all the
+# time so the portal can ask /standby-status, but the database only answers through it while the standby is switched on.
+start_tunnel() {
+  [ -f "$CF_DIR/config.yml" ] || return 0
+  [ -n "$(docker ps -q -f name=^emon-tunnel$)" ] && return 0
+  docker rm -f emon-tunnel >/dev/null 2>&1
+  docker run -d --name emon-tunnel --restart unless-stopped --network "$NET" -v "$CF_DIR:/home/nonroot/.cloudflared:ro" \
+    "$TUNNEL_IMAGE" tunnel --no-autoupdate --config /home/nonroot/.cloudflared/config.yml run >/dev/null \
+    || say "The fixed address could not be started (docker logs emon-tunnel)"
+}
+
+setup_address() {
+  mkdir -p "$CF_DIR"; chown 65532:65532 "$CF_DIR"; chmod 700 "$CF_DIR"
+  local cf=(docker run --rm -v "$CF_DIR:/home/nonroot/.cloudflared" "$TUNNEL_IMAGE")
+  if [ ! -f "$CF_DIR/cert.pem" ]; then
+    echo
+    echo "  A Cloudflare address will appear below. Copy it into the browser, sign in to Cloudflare,"
+    echo "  click your domain (${STANDBY_HOST#*.}) and then Authorize. Then come back here and wait."
+    echo
+    "${cf[@]}" tunnel login || die "Cloudflare sign-in did not finish"
+  fi
+  if ! ls "$CF_DIR"/*.json >/dev/null 2>&1; then
+    "${cf[@]}" tunnel create emon-standby || die "could not make the Cloudflare tunnel"
+  fi
+  local cred id; cred=$(ls "$CF_DIR"/*.json | head -n1); id=$(basename "$cred" .json)
+  "${cf[@]}" tunnel route dns --overwrite-dns emon-standby "$STANDBY_HOST" || die "could not point $STANDBY_HOST to this PC"
+  cat > "$CF_DIR/config.yml" <<EOF
+tunnel: $id
+credentials-file: /home/nonroot/.cloudflared/$id.json
+ingress:
+  - hostname: $STANDBY_HOST
+    service: http://emon-portal:81
+  - service: http_status:404
+EOF
+  chown -R 65532:65532 "$CF_DIR"
+  docker rm -f emon-tunnel >/dev/null 2>&1
+  start_tunnel
+  sleep 10
+  if curl -fsS -m 20 "https://$STANDBY_HOST/standby-status" >/dev/null; then
+    say "Fixed address ready: https://$STANDBY_HOST (closed until the standby is switched on)"
+  else
+    say "The address is made; it can take a few minutes before https://$STANDBY_HOST answers"
+  fi
 }
 
 # The portal pages: a copy of public/ from GitHub (main branch), with this PC's own connection in config.js.
@@ -66,11 +133,11 @@ update_portal() {
     auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)")
   fi
   if [ -d "$dir/.git" ]; then
-    git "${auth[@]}" -C "$dir" fetch -q --depth 1 origin main && git -C "$dir" reset -q --hard FETCH_HEAD \
+    git "${auth[@]}" -C "$dir" fetch -q --depth 1 origin "$PORTAL_BRANCH" && git -C "$dir" reset -q --hard FETCH_HEAD \
       || { say "Portal pages: could not get the newest pages from GitHub, keeping the copy from before"; }
   else
     rm -rf "$dir"
-    git "${auth[@]}" clone -q --depth 1 --filter=blob:none --sparse "$PORTAL_REPO" "$dir" \
+    git "${auth[@]}" clone -q --depth 1 --branch "$PORTAL_BRANCH" --filter=blob:none --sparse "$PORTAL_REPO" "$dir" \
       && git -C "$dir" sparse-checkout set public supabase/functions tools/backup-server \
       || die "could not download the portal pages from GitHub ($PORTAL_REPO)"
   fi
@@ -111,7 +178,7 @@ files() { # files download|upload
   local rc=$?; rm -f "$envf"; return $rc
 }
 
-# 1. Take tonight's copy of the live database (kept for KEEP_DAYS days in backups/<date>).
+# 1. Take a copy of the live database (kept for KEEP_DAYS days in backups/<date>).
 dump_cloud() {
   local out=$1
   say "Copying the live database..."
@@ -223,7 +290,7 @@ copy() {
   mkdir -p "$BASE/logs" "$BASE/backups" "$BASE/files"
   local day out ok=1; day=$(TZ=Asia/Manila date +%F); out=$BASE/backups/$day
   exec > >(tee -a "$BASE/logs/copy-$day.log") 2>&1
-  say "EMON OVERRUNS standby: nightly copy"
+  say "EMON OVERRUNS standby: copy of the live portal"
   [ -n "$CLOUD_DB_URL" ] || die "CLOUD_DB_URL is empty in $SETTINGS"
   start
   update_portal
@@ -236,7 +303,7 @@ copy() {
   if [ -f "$LIVE_FLAG" ]; then
     say "The standby is IN USE (go-live), so it was not replaced with the live copy. Run 'emon-standby go-back' when the live server is back."
   elif [ "$ok" = 1 ]; then
-    load_local "$out" || ok=0
+    if load_local "$out"; then echo "OK $(TZ=Asia/Manila date '+%Y-%m-%d %H:%M')" > "$BASE/last-copy-ok.txt"; write_status; else ok=0; fi
   fi
   if [ -n "$CLOUD_SERVICE_KEY" ]; then
     files download || ok=0
@@ -260,45 +327,71 @@ status() {
   up=$(dc ps --status running --format '{{.Name}}' 2>/dev/null | wc -l)
   echo "Programs running : $up of $total"
   echo "Last copy        : $(cat "$BASE/last-copy.txt" 2>/dev/null || echo 'none yet')"
-  echo "Newest copy      : $(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | tail -n1 | xargs -r basename) ($(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | wc -l) kept)"
+  echo "Standby data from: $(sed -n 's/^OK //p' "$BASE/last-copy-ok.txt" 2>/dev/null)"
+  local newest; newest=$(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | tail -n1)
+  echo "Newest copy      : $(basename "${newest:-none}") ($(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | wc -l) kept)"
+  if [ -n "$newest" ]; then
+    # Supabase Free includes 5 GB of downloads a month; each copy downloads about the size of the database copy
+    local kb; kb=$(du -sk "$newest" | cut -f1)
+    echo "Downloads/month  : about $(( kb * 8 * 30 / 1024 )) MB for the database copies (Supabase Free plan includes 5,000 MB)"
+  fi
   echo "Files copied     : $(find "$BASE/files" -type f ! -name buckets.json 2>/dev/null | wc -l) ($(du -sh "$BASE/files" 2>/dev/null | cut -f1))"
   if wait_db >/dev/null 2>&1; then
     echo "Standby has      : $(lsql -At -c "select count(*) from information_schema.tables where table_schema='public'") tables, $(lsql -At -c 'select count(*) from auth.users') logins"
   fi
   echo "Disk free        : $(df -h "$BASE" | awk 'NR==2{print $4}')"
+  if [ -f "$CF_DIR/config.yml" ]; then
+    echo "Fixed address    : https://$STANDBY_HOST ($( [ -n "$(docker ps -q -f name=^emon-tunnel$)" ] && echo running || echo NOT RUNNING))"
+  else
+    echo "Fixed address    : not set up yet (sudo emon-standby setup-address)"
+  fi
+  echo "Live server      : $(cat "$STATUS_DIR/watch.txt" 2>/dev/null || echo 'not checked yet')"
+  echo "Automatic switch : $AUTO_SWITCH, after $SWITCH_AFTER_MINUTES minutes down"
   if [ -f "$LIVE_FLAG" ]; then
-    echo "IN USE           : YES since $(cat "$LIVE_FLAG")  ->  $(cat "$BASE/tunnel-url.txt" 2>/dev/null)"
+    echo "IN USE           : YES since $(cat "$LIVE_FLAG"). Staff are working on this PC."
+    [ -s "$BASE/tunnel-url.txt" ] && echo "                   temporary address: $(cat "$BASE/tunnel-url.txt")"
   else
     echo "In use           : no (waiting, copy of the live server)"
   fi
   echo "Open on this PC  : http://localhost:8080   (database screens: http://localhost:8000)"
 }
 
-tunnel_url() { docker logs emon-tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -n1; }
+tunnel_url() { docker logs emon-tunnel-quick 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -n1; }
 
 go_live() {
+  local why=${1:-by hand}
+  exec 9>"$BASE/copy.lock"; flock -w 900 9 || die "a copy is running; try again in a few minutes"
   start
   [ -f "$LIVE_FLAG" ] || TZ=Asia/Manila date '+%Y-%m-%d %H:%M' > "$LIVE_FLAG"
-  say "The standby is now IN USE. Nightly copies will not replace it until 'emon-standby go-back'."
+  write_status
+  say "The standby is now IN USE ($why). Copies will not replace it until 'emon-standby go-back'."
   # the scheduled jobs of the live server (monthly statements and so on)
   local jobs; jobs=$(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | tail -n1)/scheduled-jobs.sql
   if [ -s "$jobs" ]; then
     lsql -c "create extension if not exists pg_cron" >/dev/null 2>&1
     lsql < "$jobs" >/dev/null 2>&1 && say "Scheduled jobs switched on ($(wc -l < "$jobs"))" || say "Scheduled jobs could not be switched on"
   fi
-  if ! [ -n "$(docker ps -q -f name=emon-tunnel)" ]; then
-    docker rm -f emon-tunnel >/dev/null 2>&1
-    docker run -d --name emon-tunnel --restart unless-stopped --network "$NET" "$TUNNEL_IMAGE" \
+  if [ -f "$CF_DIR/config.yml" ]; then
+    echo
+    echo "  The portal (www.emonoverruns.online) and the apps now use this PC, within about a minute."
+    echo "  Staff sign in again with their usual login and password. A banner shows they are on the standby."
+    echo
+    return 0
+  fi
+  # no fixed address set up: a temporary one
+  if [ -z "$(docker ps -q -f name=emon-tunnel-quick)" ]; then
+    docker rm -f emon-tunnel-quick >/dev/null 2>&1
+    docker run -d --name emon-tunnel-quick --restart unless-stopped --network "$NET" "$TUNNEL_IMAGE" \
       tunnel --no-autoupdate --url http://emon-portal:80 >/dev/null || die "the internet address could not be opened"
   fi
   local url=""
   for _ in $(seq 1 30); do url=$(tunnel_url); [ -n "$url" ] && break; sleep 2; done
-  [ -n "$url" ] || die "the internet address did not come up (docker logs emon-tunnel)"
+  [ -n "$url" ] || die "the internet address did not come up (docker logs emon-tunnel-quick)"
   echo "$url" > "$BASE/tunnel-url.txt"
   echo
-  echo "  The standby portal is open at:   $url"
-  echo "  Send this address to the staff. Everybody signs in with their usual email and password."
-  echo "  (The address changes if this PC restarts: run 'emon-standby status' to see the newest one.)"
+  echo "  No fixed address is set up, so the portal can't switch by itself. The standby portal is open at:"
+  echo "     $url"
+  echo "  Send this address to the staff. (It changes if this PC restarts: 'emon-standby status' shows the newest.)"
   echo
 }
 
@@ -310,24 +403,64 @@ go_back() {
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=public --format=custom --no-owner > "$out/database.dump" || die "could not save the standby's data"
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=auth --data-only --format=custom > "$out/logins.dump"
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=storage --data-only --format=custom > "$out/files-list.dump"
+  [ -f "$LIVE_FLAG" ] && cp "$LIVE_FLAG" "$out/in-use-since.txt"
   lsql -c "select cron.unschedule(jobid) from cron.job" >/dev/null 2>&1
-  docker rm -f emon-tunnel >/dev/null 2>&1
-  rm -f "$LIVE_FLAG" "$BASE/tunnel-url.txt"
+  docker rm -f emon-tunnel-quick >/dev/null 2>&1
+  rm -f "$LIVE_FLAG" "$BASE/tunnel-url.txt" "$STATUS_DIR/down-count"
+  # copies stay off until the standby's work is on the live server, so it is not replaced before then
+  touch "$STATUS_DIR/HOLD"
+  write_status
   echo
-  echo "  The standby is closed again. Its data is saved in $out"
+  echo "  Switched back: the portal and the apps use the live server again within about a minute."
+  echo "  The standby's data is saved in $out"
   echo "  IMPORTANT: sales, payments and other changes made on the standby are NOT on the live server yet."
-  echo "  Keep that folder and ask for help to bring those changes over before tonight's copy runs."
+  echo "  Ask for help to bring them over. Until then the copies are paused; afterwards run: sudo emon-standby resume"
   echo
+}
+
+# Every minute (emon-standby-watch.timer): is the live server answering? This PC is the only judge, so the portal never
+# has half the staff on one server and half on the other. It only counts a minute as "down" when this PC's own internet
+# works (Cloudflare answers) but the live server does not answer at all, or answers with a server error.
+watch() {
+  mkdir -p "$STATUS_DIR"
+  [ -f "$LIVE_FLAG" ] && { start_tunnel; echo "standby in use" > "$STATUS_DIR/watch.txt"; return 0; }
+  local now; now=$(TZ=Asia/Manila date '+%Y-%m-%d %H:%M')
+  if ! curl -fsS -o /dev/null -m 10 "$INTERNET_CHECK_URL"; then
+    echo "$now: this PC has no internet (not counted)" > "$STATUS_DIR/watch.txt"; return 0
+  fi
+  local key; key=$(sed -nE 's/.*supabaseKey:[[:space:]]*"([^"]*)".*/\1/p' "$BASE/portal/public/config.js" 2>/dev/null | head -n1)
+  local a r; a=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$CLOUD_URL/auth/v1/health" -H "apikey: $key")
+  r=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$CLOUD_URL/rest/v1/" -H "apikey: $key")
+  local n=0
+  if [ "$a" -ge 200 ] 2>/dev/null && [ "$a" -lt 500 ] && [ "$r" -ge 200 ] 2>/dev/null && [ "$r" -lt 500 ]; then
+    rm -f "$STATUS_DIR/down-count"
+    echo "$now: OK" > "$STATUS_DIR/watch.txt"
+    start_tunnel
+    return 0
+  fi
+  n=$(( $(cat "$STATUS_DIR/down-count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATUS_DIR/down-count"
+  echo "$now: NOT ANSWERING for $n minute(s) (login $a, data $r)" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"
+  if [ "$AUTO_SWITCH" = yes ] && [ "$n" -ge "$SWITCH_AFTER_MINUTES" ] && [ ! -f "$STATUS_DIR/HOLD" ]; then
+    go_live "the live server did not answer for $n minutes" >> "$BASE/logs/watch.log" 2>&1
+  fi
+}
+
+resume() {
+  rm -f "$STATUS_DIR/HOLD"
+  say "Copies switched on again. The next copy replaces the standby with the live server."
 }
 
 case "${1:-status}" in
   status) status ;;
-  copy) copy ;;
+  copy) if [ -f "$STATUS_DIR/HOLD" ]; then say "Copies are paused after a switch-over (run 'emon-standby resume' when the standby's work is on the live server)"; else copy; fi ;;
   go-live) go_live ;;
   go-back) go_back ;;
+  resume) resume ;;
+  watch) watch ;;
+  setup-address) start; setup_address ;;
   start) start; say "Standby started"; ;;
-  stop) docker rm -f emon-tunnel >/dev/null 2>&1; dc down; say "Standby stopped" ;;
+  stop) docker rm -f emon-tunnel emon-tunnel-quick >/dev/null 2>&1; dc down; say "Standby stopped" ;;
   update-portal) update_portal ;;
-  logs) ls -1t "$BASE"/logs/copy-*.log 2>/dev/null | head -n1 | xargs -r cat ;;
-  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  logs) ls -1t "$BASE"/logs/copy-*.log 2>/dev/null | head -n1 | xargs -r cat; tail -n 20 "$BASE/logs/watch.log" 2>/dev/null ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -16,3 +16,11 @@ KEEP_DAYS=30
 # Where the portal pages come from. If the repository is made private, put a GitHub token (read-only) here.
 PORTAL_REPO=https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL.git
 GITHUB_TOKEN=
+
+# AUTOMATIC SWITCH. This PC checks the live server every minute. When it does not answer for SWITCH_AFTER_MINUTES
+# minutes in a row (and this PC's own internet works), the portal and the apps switch to this PC by themselves.
+# AUTO_SWITCH=no: never by itself, only with "sudo emon-standby go-live".
+AUTO_SWITCH=yes
+SWITCH_AFTER_MINUTES=15
+# The fixed address of the standby (made by "sudo emon-standby setup-address"). The portal asks it every minute.
+STANDBY_HOST=standby.emonoverruns.online

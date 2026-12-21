@@ -1,22 +1,25 @@
 # Standby server ("number 2 server") on your own Ubuntu PC
 
 Your Ubuntu PC keeps a complete, working copy of the E-Portal: the database, every login and every uploaded file. It
-copies the live portal by itself every night at 10:30 PM (Manila time). If the live portal (Supabase) ever goes down,
-you type one command and the staff can carry on working on the PC's copy through a safe `https://` internet address.
+copies the live portal by itself every 2 hours (8:30 AM to 8:30 PM, and 10:30 PM, Manila time) and checks the live
+portal every minute. **If the live portal does not answer for 15 minutes, the portal and the apps switch to the PC by
+themselves**: staff keep using www.emonoverruns.online and the apps as usual, sign in again, and see an orange
+"STANDBY SERVER" bar at the bottom. Switching back is done by you, after the work done on the standby is brought over.
 
 ## What it can do and what it can't
 
 | It can | It can't |
 |---|---|
-| Copy the live database, logins and files every night, and keep 30 days of copies | Switch over by itself: you run `go-live` yourself |
-| Run the full portal on the PC (`http://localhost:8080`), signed in with the usual login and password | Keep the same address: the staff get a new `https://….trycloudflare.com` address during the switch-over |
-| Open it to the staff over the internet (`go-live`) | Send phone alerts (push), or sign in with Fingerprint: use the login + password, or the ID card |
-| Save what was typed on the standby when you switch back (`go-back`) | Put that typed data back on the live server by itself: ask for help with that step |
+| Copy the live database, logins and files every 2 hours, keep 30 days of copies | Have the very latest work: the standby's data can be up to about 2 hours old when it takes over |
+| Switch the portal and the apps over by itself when the live portal is down for 15 minutes | Switch back by itself: what was saved on the standby must first be brought over to the live portal (ask for help), then you run `go-back` |
+| Keep everybody on ONE server: only this PC decides, so staff are never split between the two | Work if this PC is off or has no internet at that moment |
+| Stay closed: nobody on the office WiFi or the internet can open it while it is waiting | Send phone alerts (push) while switched over |
 
-At most one day of work is lost if the live server disappears completely, because the copy is made each night. The
-PC must be switched on at 10:30 PM. If it was off, it copies as soon as it starts again.
+**Needs:** Ubuntu 22.04 or newer (64-bit), at least 4 GB memory (8 GB is better), 20 GB free disk, internet, and the
+Cloudflare account where emonoverruns.online is (for one sign-in click).
 
-**Needs:** Ubuntu 22.04 or newer (64-bit), at least 4 GB memory (8 GB is better), 20 GB free disk, internet.
+**Keep the PC safe:** anybody who can sign in to the Ubuntu PC itself can read the copy. Use a strong Ubuntu password
+and screen lock (Settings › Privacy › Screen Lock). The setup turns on the firewall and automatic security updates.
 
 ## Set it up (one time, about 20 minutes)
 
@@ -30,50 +33,62 @@ PC must be switched on at 10:30 PM. If it was off, it copies as soon as it start
      replace `[YOUR-PASSWORD]` in it with your database password before pressing Enter.
    - **Secret key**: **Project Settings › API Keys › Secret keys** › copy the key (`sb_secret_…`). The screen stays
      blank while you paste; that is normal. Press Enter.
-4. Wait until it says **Finished**. It shows the password for the database screens: write it down.
-5. Check it: open **http://localhost:8080** in Firefox on that PC and sign in as usual. You see the same data as the
-   live portal (as of the copy).
+4. After the first copy it asks **Set it up now?** for the fixed address: press Enter. A long `https://dash.cloudflare.com/argotunnel?...`
+   address appears: copy it into the browser, sign in to Cloudflare, click **emonoverruns.online**, then **Authorize**.
+   Go back to Terminal and wait.
+5. Wait until it says **Finished**. It shows the password for the database screens: write it down.
+6. Check it: open **http://localhost:8080** in Firefox on that PC and sign in as usual. You see the same data as the
+   live portal (as of the last copy).
+
+**Set up the first version already?** Run this to update it (your settings are kept):
+```
+cd ~/eportal && git pull && sudo bash tools/backup-server/install.sh
+```
 
 ## Every day
 
-Nothing to do. To check it, open Terminal and type:
+Nothing to do. Leave the PC switched on and connected. To check it, open Terminal and type:
 ```
 sudo emon-standby status
 ```
-`Last copy: OK` with yesterday's or today's date means all is well.
+`Last copy: OK` with today's date and `Live server: OK` mean all is well.
 
-## If the live portal is down
+## If the live portal goes down
 
-1. On the Ubuntu PC, open Terminal and type:
-   ```
-   sudo emon-standby go-live
-   ```
-2. It prints an address like `https://words-words-words.trycloudflare.com`. Send it to the staff. They open it on
-   their phone or computer and sign in with their usual login and password (or the ID card).
-3. Leave the PC on and connected to the internet while the staff use it.
+Nothing to do: after 15 minutes the portal and the apps switch to the PC by themselves, with the orange bar. Staff sign
+in again with their usual login and password (or the ID card). To switch at once without waiting:
+```
+sudo emon-standby go-live
+```
 
 ## When the live portal is back
 
-1. Tell the staff to stop using the standby address and go back to www.emonoverruns.online.
-2. On the Ubuntu PC:
+1. Message for help to bring the work done on the standby (sales, payments, returns …) over to the live portal.
+   Until then, everybody keeps working on the standby: that is safe, nothing is lost.
+2. When that is done, on the Ubuntu PC:
    ```
    sudo emon-standby go-back
    ```
-   This closes the internet address and saves everything typed on the standby into a folder named
-   `/opt/emon-standby/used-standby-<date>`.
-3. **Ask for help to move that work (sales, payments, returns …) onto the live portal before 10:30 PM.** That same night
-   the standby is refreshed from the live portal again.
+   Within a minute the portal and the apps use the live portal again. The standby's data is also saved in a folder
+   named `/opt/emon-standby/used-standby-<date>`. Copies stay paused so that nothing is overwritten.
+3. When the work is on the live portal, switch the copies on again:
+   ```
+   sudo emon-standby resume
+   ```
 
 ## Other commands
 
 | Command | What it does |
 |---|---|
-| `sudo emon-standby copy` | Copy the live portal now, without waiting for the night |
-| `sudo emon-standby logs` | Show the report of the last copy |
+| `sudo emon-standby copy` | Copy the live portal now, without waiting |
+| `sudo emon-standby setup-address` | Set up the fixed address, if it was skipped during the setup |
+| `sudo emon-standby logs` | Show the report of the last copy and of the live-server checks |
 | `sudo emon-standby stop` / `start` | Stop / start the standby programs |
 
 Database screens (tables, rows, logins): **http://localhost:8000**, user `supabase`, the password from step 4.
-Every night's copy is in `/opt/emon-standby/backups/<date>/` (kept 30 days) and all files in `/opt/emon-standby/files/`.
+Each day's last copy is in `/opt/emon-standby/backups/<date>/` (kept 30 days) and all files in `/opt/emon-standby/files/`.
+To change the 15 minutes, or to switch the automatic switch off (`AUTO_SWITCH=no`), edit `/opt/emon-standby/settings.txt`
+(`sudo nano /opt/emon-standby/settings.txt`).
 
 ## How it works (for whoever maintains it)
 
@@ -81,17 +96,30 @@ Every night's copy is in `/opt/emon-standby/backups/<date>/` (kept 30 days) and 
   the live portal, PostgreSQL 17) into `/opt/emon-standby/supabase`, the portal pages (`public/` of this repository's
   `main` branch) on port 8080 through nginx (`emon-portal.conf`, which also passes `/auth/v1`, `/rest/v1`,
   `/storage/v1`, `/realtime/v1` and `/functions/v1` on to Supabase so the portal and its database share one address),
-  and a systemd timer (`emon-standby-copy.timer`, 22:30 Asia/Manila).
+  systemd timers (`emon-standby-copy.timer`, every 2 hours 08:30-22:30 Asia/Manila; `emon-standby-watch.timer`, every
+  minute), ufw (deny incoming) and unattended-upgrades. Port 8080 is bound to 127.0.0.1 only.
 - `standby.sh copy` (installed as `emon-standby`): `pg_dump` of the live `public` schema (with grants), the `auth` rows,
   the `auth`/`storage` schema (for the portal's own triggers and row security there), the extensions list and the
   `pg_cron` jobs. Then, unless the standby is in use, it empties the standby's `public` schema and logins, loads the
   logins column by column (the live and standby login systems can be different versions), restores `public` owned by
   `postgres`, re-applies the portal's triggers and policies on `auth`/`storage`, and syncs the uploaded files
   (`mirror-files.mjs`, only new files). It also refreshes the portal pages and the `supabase/functions` (card login).
-- `go-live` marks the standby in use (`/opt/emon-standby/LIVE`, so nightly copies stop replacing it), switches on the
-  live server's scheduled jobs, and starts a Cloudflare quick tunnel (`cloudflared`, no account needed) to
-  `https://….trycloudflare.com`. `go-back` dumps the standby, switches the jobs off and closes the tunnel.
-- The standby's API port (8000) only listens on the PC itself; the database pooler is not opened. Settings with the
+- `watch` (every minute): counts a minute as down only when this PC's internet works (Cloudflare answers) and the live
+  `/auth/v1/health` or `/rest/v1/` gives no answer or a 5xx. After `SWITCH_AFTER_MINUTES` (15) it runs `go-live`.
+- `go-live` writes `status/LIVE` (copies then stop replacing the standby) and `status/standby-status.json`
+  (`{"active":true,...,"key":"<standby anon key>"}`), and switches on the live server's pg_cron jobs.
+- The fixed address is a named Cloudflare tunnel (`setup-address`: `cloudflared tunnel login/create/route dns`,
+  credentials in `/opt/emon-standby/cloudflared`) to nginx port 81, which only serves `/standby-status` and, ONLY while
+  `status/LIVE` exists, the Supabase API paths (503 otherwise). Portal pages are never served there.
+- `public/config.js` (www.emonoverruns.online only) asks `https://standby.emonoverruns.online/standby-status` at start
+  and every minute. While it says active, it keeps the key in localStorage (`eo-standby`), points `supabaseUrl` at the
+  standby, reloads once, and shows the orange bar; when it says not active (or the key changes) it reloads back. When
+  the PC can't be reached it changes nothing. The PC is the only judge, so all staff are on the same server.
+- `go-back` saves the standby (`used-standby-<date>`), removes `LIVE`, switches the jobs off and pauses copies
+  (`status/HOLD`) until `resume`. Bringing the standby's rows over to the live database is a manual step.
+- Without a fixed address, `go-live` falls back to a temporary `https://….trycloudflare.com` address that serves the
+  whole portal from the PC; staff must be sent that address.
+- The standby's API port (8000) and pages (8080) only listen on the PC itself; the database pooler is not opened. Settings with the
   live keys are in `/opt/emon-standby/settings.txt` (readable by root only).
 - If the repository is made private, put a read-only GitHub token in `GITHUB_TOKEN` in `settings.txt` so the portal
   pages can still be refreshed.
