@@ -689,7 +689,7 @@
     clearInterval(CH.timer);
     CH.timer = setInterval(pollChat, 4000);
   }
-  // 3.99.722: CHAT BUBBLES in the Android app (3.3, Android 11+): new messages can float as a circle over other apps,
+  // 3.99.724: CHAT BUBBLES in the Android app (3.3, Android 11+): new messages can float as a circle over other apps,
   // like Messenger. Android asks the person once ("All conversations can bubble"); this bar opens that setting.
   // Inside the circle's small window the chat cannot be closed (Android closes the circle).
   function bubbleOffer(p) {
@@ -711,7 +711,7 @@
   function closeChat() {
     const p = $(".chat-panel"); if (!p) return;
     clearInterval(CH.timer); CH.timer = null; CH.other = null;
-    stopVoice(true); stopPlaying(); // 3.99.722
+    stopVoice(true); stopPlaying(); // 3.99.724
     CH.contacts = []; CH.msgs = []; CH.sysUnread = 0; contactsLoad++;
     p.classList.remove("open");
     document.removeEventListener("keydown", chatKey);
@@ -857,7 +857,7 @@
         <button type="button" class="cv-mic" title="Record a voice message" aria-label="Record a voice message">${ic("mic")}</button>
         <button type="submit" class="cv-send" aria-label="Send">${ic("send")}</button></form>`;
     $("#cvForm").onsubmit = (e) => { e.preventDefault(); if (REC.mr) stopVoice(false); else sendMessage(); };
-    $("#cvForm .cv-mic").onclick = startVoice; // 3.99.722: voice messages
+    $("#cvForm .cv-mic").onclick = startVoice; // 3.99.724: voice messages
     $("#cvForm .cv-rec-x").onclick = () => stopVoice(true);
     $("#cvFile").onchange = async (e) => { const fs = Array.from(e.target.files || []).slice(0, 10); e.target.value = ""; for (const f of fs) { if (CH.other !== otherId || !e.target.isConnected) break; await sendMessage(f); } }; // 3.99.325: up to 10 at once
     await loadMessages(true);
@@ -896,7 +896,7 @@
       if (readError) return;
       const readAt = new Date().toISOString();
       unread.forEach((m) => { m.read_at = readAt; });
-      try { window.EOAndroid?.chatRead?.(other); } catch (e) {} // 3.99.722: the app's chat alert for this person goes
+      try { window.EOAndroid?.chatRead?.(other); } catch (e) {} // 3.99.724: the app's chat alert for this person goes
       const contact = CH.contacts.find((c) => c.id === other);
       if (contact?.unread) { contact.unread = 0; renderContacts(); }
       await E.refreshBadge();
@@ -976,7 +976,7 @@
     }
   }
   // ======================================================================
-  // 3.99.722: VOICE MESSAGES. Tap the microphone, speak, then tap Send (the bin cancels). Up to 2 minutes; at 2:00 it
+  // 3.99.724: VOICE MESSAGES. Tap the microphone, speak, then tap Send (the bin cancels). Up to 2 minutes; at 2:00 it
   // is sent by itself. The recording is a file in the chat like a photo (records/chat/...), so nothing new is needed
   // in the database; SQL 251 only makes the phone alert say "Voice message". It plays with the ▶ button in the chat,
   // and keeps playing when a new message comes in.

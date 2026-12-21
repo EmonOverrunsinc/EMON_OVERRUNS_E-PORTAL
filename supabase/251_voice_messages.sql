@@ -1,4 +1,4 @@
--- 3.99.722: VOICE MESSAGES IN THE MESSENGER. A voice message is a sound file in the chat (like a photo: records/chat/...),
+-- 3.99.724: VOICE MESSAGES IN THE MESSENGER. A voice message is a sound file in the chat (like a photo: records/chat/...),
 -- so the messages table and the storage need nothing new. This only makes the alert for it say
 -- "🎤 Voice message (0:12)" instead of "📎 Voice message (0:12).webm". Voice messages work without it.
 -- Changes one function only (no table, no saved record is touched). Safe to run again.
