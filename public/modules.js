@@ -92,7 +92,7 @@
     for (let i = 0; i < list.length; i++) names.push(await autoName(ownerType, ownerId, kind, i).catch(() => `File ${Date.now()}_${i}`));
     const one = async (raw, i) => {
       try {
-        const f = await E.slimFile(raw, kind === "requirement" ? "color" : "doc"); // 2.2.2: a smaller picture, still clear in print (3.99.15: black and white; an employee's ID stays in colour)
+        const f = await E.slimFile(raw); // 2.2.2: a smaller picture, still clear in print; every document in black and white
         const path = `${ownerType}/${ownerId}/${slug(names[i])}_${Date.now()}_${i}.${extOf(f)}`;
         const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "application/octet-stream" });
         if (up.error) { failed++; console.error(up.error); return; }
@@ -892,7 +892,7 @@
       ${appr.length ? appr.slice(0, 5).map(line).join("") : `<div class="empty small">No approved lot purchases this month. <a href="#newpurchase">New Lot Purchase</a></div>`}`;
   }
   // Admin to-do: everything waiting for a decision. 3.36: only what has something shows (1 Customer application,
-  // 2 Corrections …); with nothing waiting the box stays hidden. 3.60: EVA reads the same list ([count, label, link]).
+  // 2 Corrections …); with nothing waiting the box stays hidden. Each line is [count, label, link].
   // 3.99.694: the 13 counts are asked at most every 20 seconds (each page opened asked them again: a slower page on a phone)
   let todoKept = null;
   function todoItems(force) {
@@ -1264,7 +1264,7 @@
     E.shell("customer", "Customer", busy());
     const here = E.stillHere();
     // 3.0: the customer and everything on the page are asked for at the same time (all need only the id)
-    const [c, att, bal, invs, pays, memos, ev, ords, aiLog, shops] = await Promise.all([
+    const [c, att, bal, invs, pays, memos, ev, ords, shops] = await Promise.all([
       getCustomer(id),
       attachmentsOf("customer", id),
       sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
@@ -1273,7 +1273,6 @@
       sb.from("credit_memos").select("*").eq("customer_id", id).order("memo_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("customer_events").select("*").eq("customer_id", id).order("created_at"),
       sb.from("order_letters").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
-      E.canAI?.() ? sb.from("ai_gate_log").select("id, suggestion, p_clear, reasons, decision, decided_by_name, created_at").eq("customer_id", id).then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
       E.shopAccounts()
     ]);
     if (!here()) return; // another page was opened while this one loaded
@@ -1351,7 +1350,7 @@
         <div data-p="5" hidden>${boss ? "" : docsHtml}</div>
         <div data-p="7" hidden>${overdue.length ? `<div class="btnrow"><button type="button" class="btn small" data-hprint="od">${ic("print")} Print</button></div>` : ""}${E.grid({ cols: OD_HIST, rows: overdue, onRow: true, empty: "No overdue invoice." })}</div>
         <div data-p="8" hidden>${rets.length ? `<div class="btnrow"><button type="button" class="btn small" data-hprint="rt">${ic("print")} Print</button></div>` : ""}${E.grid({ cols: RET_HIST, rows: rets, onRow: true, empty: "No returns." })}</div>
-        <div data-p="9" hidden>${E.gateHistoryHtml ? E.gateHistoryHtml(orders, ev.data || [], aiLog.data || []) : ""}</div>
+        <div data-p="9" hidden>${E.gateHistoryHtml ? E.gateHistoryHtml(orders, ev.data || []) : ""}</div>
         ${showOrders ? `<div data-p="10" hidden id="pfOrders">${busy()}</div>` : ""}
         ${achAt >= 0 ? `<div data-p="${achAt}" hidden id="pfAchTab" data-cid="${esc(c.id)}">${busy()}</div>` : ""}
         ${boss ? `<div data-p="${infoAt}" hidden class="pf-info">
@@ -2816,7 +2815,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const parts = [];
     for (let i = 0; i < boxes.length; i += 150) parts.push(boxes.slice(i, i + 150).map((b) => b.serial_no));
     const BX = E.boxStatus;
-    // 3.99.52: the cost of one box (EVA AI page; PHP 3,200 when not set)
+    // 3.99.52: the cost of one box (Billing › Box Sheet; PHP 3,200 when not set)
     const [arr, costRow] = await Promise.all([BX ? BX.hasArrival() : false, sb.from("ai_settings").select("value").eq("key", "box_cost").maybeSingle().then((r) => r.data, () => null)]);
     const boxCost = num(costRow?.value?.amount) || 3200;
     const got = await Promise.all(parts.map((ch) => Promise.all([
@@ -3370,11 +3369,11 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   V.settings = () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    // 3.99.492: SETTINGS holds every sensitive Director tool (they left the menu): logins, devices, EVA records, print
-    // requests and the document log, the logo, the data backup and the file clean-up
+    // 3.99.492: SETTINGS holds the sensitive Director tools: logins, devices, the logo, the data backup, the file clean-up.
+    // The box sheet is in Billing, the print requests are in the Download Log, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("register", "download", "Download Log")}
+        ${tool("logins", "key", "Login & Access")}${tool("register", "download", "Download Log")}
         <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Password</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>

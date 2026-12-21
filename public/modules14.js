@@ -34,52 +34,6 @@
       <tr><td>Order value PHP ${peso(value)} × ${num(rate)}%</td><td class="num">PHP ${peso(c.b)}</td></tr>
       <tr class="tot"><td><b>COVERAGE PREMIUM</b></td><td class="num"><b>PHP ${peso(c.total)}</b></td></tr></tbody></table>`;
   };
-  // ---------- 3.72: EVA reads the payment slip (text reading runs on this device; nothing is sent away) ----------
-  let ocrLib = null;
-  const loadOcr = () => (ocrLib ||= new Promise((ok, bad) => {
-    if (window.Tesseract) return ok(window.Tesseract);
-    const sc = document.createElement("script"); sc.src = "vendor/ocr/tesseract.min.js"; sc.async = true;
-    sc.onload = () => (window.Tesseract ? ok(window.Tesseract) : bad(new Error("EVA could not start the reader")));
-    sc.onerror = () => { ocrLib = null; bad(new Error("EVA could not load the reader. Check the internet.")); };
-    document.head.appendChild(sc);
-  }));
-  const moneyIn = (text) => {
-    const out = new Set();
-    for (const m of String(text || "").replace(/[Oo](?=[\d,.]*\d)/g, "0").matchAll(/(?:₱|PHP|Php|P)?\s?((?:\d{1,3}(?:[,\s]\d{3})+|\d+)[.,]\d{2})(?!\d)/g)) {
-      const v = Number(m[1].replace(/[,\s](?=\d{3}\b)/g, "").replace(",", ".")); if (v > 0 && v < 1e8) out.add(Math.round(v * 100) / 100);
-    }
-    return [...out];
-  };
-  // the reference no of a payment slip (GCash, Maya, InstaPay, banks): after "Ref No / Reference / Trace / Transaction /
-  // Confirmation", on the same line or the next; spaces inside the number are taken out. Without a label: the longest
-  // number of 10 to 20 digits on the slip (not the amount, not a phone number).
-  function findRef(text, amounts = []) {
-    const t = String(text || "");
-    const fix = (v) => v.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").replace(/[\s-]/g, "");
-    const label = /(?:ref(?:erence)?\.?\s*(?:no|number|#|code|id)?|trace\.?\s*(?:no|number)?|transaction\.?\s*(?:no|number|id|ref)?|txn\.?\s*(?:no|id)?|confirmation\.?\s*(?:no|number|code)?|invoice\.?\s*no|control\.?\s*no)\.?\s*[:#.]?/ig;
-    let m;
-    while ((m = label.exec(t))) {
-      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 60).replace(/^[\s:#.]+/, "");
-      const v = (after.match(/^([A-Z0-9](?:[A-Z0-9]|[ -](?=[A-Z0-9])){5,40})/i) || [])[1];
-      if (v) { const r = fix(v); if (/\d{4,}/.test(r) && r.length >= 6) return r.slice(0, 40); }
-    }
-    const nums = [...t.matchAll(/(?<![\d.,])(\d[\d ]{8,24}\d)(?![\d.,])/g)].map((x) => x[1].replace(/\s/g, ""))
-      .filter((d) => d.length >= 10 && d.length <= 20 && !/^(?:0?9\d{9}|639\d{9})$/.test(d) && !amounts.some((a) => d === String(Math.round(a * 100))));
-    return nums.sort((a, b) => b.length - a.length)[0] || "";
-  }
-  async function evaRead(file, onStep) {
-    const T = await loadOcr();
-    const base = new URL("vendor/ocr/", location.href).href;
-    const w = await T.createWorker("eng", 1, { workerPath: base + "worker.min.js", corePath: base, langPath: base.replace(/\/$/, ""), gzip: true,
-      logger: (m) => onStep?.(m.status, m.progress) });
-    try {
-      const { data } = await w.recognize(file);
-      const text = String(data?.text || "").replace(/[ \t]+/g, " ").trim();
-      const ref = findRef(text, moneyIn(text));
-      return { text, amounts: moneyIn(text), ref };
-    } finally { w.terminate().catch?.(() => {}); }
-  }
-
   // the coverage state of an insurance
   function stateOf(i) {
     if (i.status !== "active") return { k: ST[i.status]?.[0] || "pending", label: ST[i.status]?.[1] || String(i.status).toUpperCase(), rank: i.status === "review" ? 1 : i.status === "unpaid" ? 2 : 4 };
@@ -89,7 +43,6 @@
   const badge = (i) => { const s = stateOf(i); return `<span class="ins-badge ${s.k}">${ic(s.k === "valid" ? "shield" : s.k === "expired" ? "clock" : s.k === "rejected" ? "x" : "clock")} ${esc(s.label)}</span>`; };
   // 3.72.1: only a PREPARED order (approved by EMON HASAN), before delivery
   const eligible = (o) => o.status === "approved" && !o.delivered_at && !o.delivery_request_at;
-  const FEES = [0, 10, 15]; // the bank's transfer fee on a slip is not counted
 
   // ======================================================================
   // The Coverage page (EO-Office): new by order no, the list (valid on top), EMON HASAN's settings
@@ -218,13 +171,11 @@
           <div class="btnrow center"><button type="button" class="btn small" id="ipQrZoom">${ic("eye")} Big QR</button><a class="btn small" href="${esc(q)}" download="EMON-OVERRUNS-InstaPay-QR.png">${ic("download")} Save QR</a></div>
           <div class="ins-amt"><small>SCAN WITH ANY BANK OR E-WALLET APP (INSTAPAY) · AMOUNT TO PAY</small><b>PHP ${peso(i.amount)}</b>${s.pay_qr_note ? `<span>${esc(s.pay_qr_note)}</span>` : ""}<span class="mono">Ref: ${esc(i.ins_no)}</span></div></div>
           <div><ol class="ins-steps"><li>Scan · Pay <b>PHP ${peso(i.amount)}</b></li><li>Screenshot</li><li>Proof of Payment · Submit</li></ol>
-            <div id="ipEva"></div>
             <div class="fields wide"><label for="ipFile">Proof of Payment *</label><input type="file" id="ipFile" accept="image/*,application/pdf" data-scan="1">
               <label for="ipMethod">Paid By</label><select id="ipMethod">${Object.entries(METHODS).map(([k, l]) => `<option value="${k}" ${k === (i.pay_method || "gcash") ? "selected" : ""}>${l}</option>`).join("")}</select>
               <label for="ipRef">Reference No</label><input type="text" id="ipRef" maxlength="60" value="${esc(i.pay_ref || "")}" placeholder="e.g. GCash ref no"></div>
             <div class="btnrow"><button type="button" class="btn primary" id="ipSend">${ic("send")} Submit for Review</button></div></div></div></fieldset>` : "";
     const proofBox = i.proof_path ? `<fieldset class="opt"><legend>Proof of Payment</legend><div class="pgrid2 qc-head">${E.cell("Paid By", METHODS[i.pay_method] || i.pay_method || "")}${E.cell("Reference No", i.pay_ref || "")}${E.cell("Submitted", i.proof_at ? `${E.dateTime(i.proof_at)} · ${i.proof_by_name || ""}` : "")}${E.cell("Amount", peso(i.amount), "hl")}</div>
-        ${i.eva_amount != null || i.issued_by_eva ? `<div class="banner ${i.issued_by_eva ? "ok" : "warn"}">${ic("ai")} <b>EVA AI</b> read <b>PHP ${peso(i.eva_amount)}</b> on the payment slip${i.issued_by_eva ? `${num(i.eva_amount) > num(i.amount) ? ` (PHP ${peso(i.amount)} + PHP ${peso(num(i.eva_amount) - num(i.amount))} transfer fee, not counted)` : ""} — <b>STATUS: PAID</b>. The coverage was issued by itself.` : ` — STATUS: NOT PAID (premium PHP ${peso(i.amount)}): EMON HASAN checks it.`}</div>` : i.status === "review" && i.proof_path ? `<div class="banner warn">${ic("ai")} EVA AI could not read the amount on this proof: EMON HASAN checks it.</div>` : ""}
         ${proof ? (isPdf ? `<button type="button" class="btn" id="ipOpen">${ic("eye")} Open the Proof (PDF)</button>` : `<button type="button" class="cv-receipt" id="ipOpen" aria-label="Open the proof"><img src="${esc(proof)}" alt="Proof of payment"></button>`) : ""}
         ${i.status === "review" && isAdmin() ? `<div class="fields wide" style="margin-top:10px"><label for="ipNote">EMON HASAN's note</label><input type="text" id="ipNote" maxlength="300" placeholder="needed to reject"></div>
           <div class="btnrow"><button type="button" class="btn danger" id="ipNo">${ic("x")} Reject</button><button type="button" class="btn ok" id="ipOk">${ic("check")} Payment Received · Issue Coverage</button></div>` : i.status === "review" ? `<div class="banner info">Waiting for EMON HASAN to check the payment.</div>` : ""}</fieldset>` : "";
@@ -264,52 +215,17 @@
       if (error) { btn.disabled = false; return fail(error, /ins_bill_account|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 091_coverage_voucher.sql first" : "Could not add it to the account"); }
       toast(`Coverage ${r.ins_no} issued · unpaid voucher ${r.pay_ref}${r.pay_by ? ` (pay before ${mdy(r.pay_by)})` : ""}.`); insPage(i.id);
     };
-    // the slip: scanned with the camera or uploaded; EVA reads it at once
-    let eva = null, evaFile = null;
-    const readSlip = async (raw) => {
-      evaFile = raw; eva = null;
-      const box = $("#ipEva"); if (!box || !raw) return;
-      if (/pdf/i.test(raw.type)) { box.innerHTML = `<div class="banner warn">${ic("ai")} EVA reads photos only: this PDF goes to EMON HASAN to check.</div>`; return; }
-      const url = URL.createObjectURL(raw);
-      box.innerHTML = `<div class="eva-read"><img src="${esc(url)}" alt="Payment slip"><div><b>${ic("ai")} EVA is reading the payment slip…</b><div class="ga-bar"><i id="ipEvaBar"></i></div><small id="ipEvaStep">Starting</small></div></div>`;
-      try {
-        const r = await evaRead(raw, (st, pr) => { const b = $("#ipEvaBar"), t = $("#ipEvaStep"); if (b) b.style.width = `${Math.round((pr || 0) * 100)}%`; if (t) t.textContent = st || ""; });
-        if (evaFile !== raw || !$("#ipEva")) return;
-        const fee = (a) => FEES.find((f) => Math.abs(a - num(i.amount) - f) < 0.009);
-        const hit = [...r.amounts].sort((a, b) => fee(a) - fee(b)).find((a) => fee(a) != null);
-        eva = { ...r, matched: hit != null, amount: hit ?? (r.amounts.length ? Math.max(...r.amounts) : null), fee: hit != null ? fee(hit) : 0 };
-        if (r.ref) { $("#ipRef").value = r.ref.slice(0, 60); $("#ipRef").classList.add("eva-filled"); }
-        $("#ipEva").innerHTML = `<div class="eva-read ${eva.matched ? "ok" : "no"}"><img src="${esc(url)}" alt="Payment slip"><div>
-          <b>${ic(eva.matched ? "check" : "x")} ${eva.matched ? `EVA READ PHP ${peso(hit)}${eva.fee ? ` (PHP ${peso(i.amount)} + PHP ${peso(eva.fee)} transfer fee)` : ""} — STATUS: PAID` : r.amounts.length ? `EVA READ PHP ${r.amounts.map(peso).join(", PHP ")} — STATUS: NOT PAID (premium PHP ${peso(i.amount)})` : "EVA COULD NOT READ AN AMOUNT — STATUS: TO CHECK"}</b>
-          <small>${eva.matched ? "Press Submit: the coverage is issued at once." : "You can still submit: EMON HASAN checks the payment."}${r.ref ? ` · Reference no <b>${esc(r.ref)}</b> filled in by EVA` : " · Reference no not found: type it"}</small></div></div>`;
-      } catch (err) { if ($("#ipEva")) $("#ipEva").innerHTML = `<div class="banner warn">${ic("ai")} EVA could not read it (${esc(err.message)}). Submit it: EMON HASAN checks the payment.</div>`; }
-    };
-    if ($("#ipFile")) $("#ipFile").onchange = (e) => readSlip(e.target.files[0]);
     if ($("#ipSend")) $("#ipSend").onclick = async (e) => {
-      const raw = $("#ipFile").files[0] || evaFile;
+      const raw = $("#ipFile").files[0];
       if (!raw) { $("#ipFile").focus(); return toast("Please upload the payment slip.", true); }
       const btn = e.currentTarget; btn.disabled = true; toast("Uploading the proof…");
-      const f = /pdf/i.test(raw.type) ? raw : await E.slimFile(raw, "photo");
+      const f = /pdf/i.test(raw.type) ? raw : await E.slimFile(raw, "receipt");
       const path = `insurance/${i.id}/proof_${Date.now()}.${E.extOf(f)}`;
       const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "image/jpeg" });
       if (up.error) { btn.disabled = false; return fail(up.error, "Upload failed"); }
       const { error: e2 } = await sb.rpc("submit_insurance_payment", { p_id: i.id, p_path: path, p_method: $("#ipMethod").value, p_ref: $("#ipRef").value.trim() });
       if (e2) { btn.disabled = false; sb.storage.from("records").remove([path]).then(() => {}, () => {}); return fail(e2, "Could not submit"); }
-      if (eva && eva.text) {
-        const { data: r2 } = await sb.rpc("eva_issue_insurance", { p_id: i.id, p_amount: eva.amount, p_text: eva.text.slice(0, 2000) });
-        if (r2?.status === "active") return paidCard(r2);
-      }
       toast("Proof of payment submitted. EMON HASAN will check it."); insPage(i.id);
-    };
-    // PAYMENT RECEIVED: the coverage is issued (EVA matched the amount)
-    const paidCard = (r) => {
-      const st2 = stateOf(r);
-      const m = E.modal("Payment Received", `<div class="ins-paid"><div class="ins-seal big">${ic("check")}</div><b>PAYMENT RECEIVED</b>
-        <span>PHP ${peso(r.amount)}${num(r.eva_amount) > num(r.amount) ? ` (slip PHP ${peso(r.eva_amount)} with PHP ${peso(num(r.eva_amount) - num(r.amount))} transfer fee)` : ""} · read and verified by EVA AI</span><div class="ins-paid-cov">${ic("shield")} YOUR COVERAGE IS ISSUED<small>${esc(r.ins_no)} · ORDER ${esc(r.order_no || "")}</small><em>${r.valid_until ? `EXPIRES ${esc(mdy(r.valid_until))}` : "VALID UNTIL 15 DAYS AFTER DELIVERY"}</em></div>
-        <small class="muted">A collection voucher was made by itself. EMON HASAN can see what EVA read.</small></div>`,
-        `<button type="button" class="btn primary" data-x>${ic("download")} Open the Coverage</button>`);
-      $("[data-x]", m.el).onclick = () => { m.close(); insPage(r.id); };
-      toast(`Payment received. Coverage ${r.ins_no} issued — ${st2.label}.`);
     };
     const decide = async (action) => {
       const note = $("#ipNote").value.trim();
@@ -353,12 +269,12 @@
       <li>The premium is not refundable once the coverage is issued. This coverage is a service of ${esc(C.company.name)} under the Customer Agreement accepted in the E-Portal.</li></ol></div>`;
 
   // ---------- the certificate (PDF) ----------
-  // 3.73.4: VERIFIED BY EVA AI (or the person who checked the slip by hand) and ISSUED BY the person who approved it
-  // (EMON HASAN when EVA AI issued it by itself), with the signature.
+  // 3.73.4: VERIFIED BY and ISSUED BY the person who checked the slip and approved it, with the signature (an old coverage
+  // that was issued by itself says AUTOMATIC CHECK).
   const DIRECTOR = "EMON HASAN";
   function certSigners(i) {
     const approver = (!i.issued_by_eva && String(i.approved_by_name || "").split(" · ").pop().trim()) || DIRECTOR;
-    return { approver, verified: { name: i.issued_by_eva ? "EVA AI" : approver, note: "" }, issued: { name: approver, note: `Coverage issued · ${E.dateTime(i.approved_at)}` } };
+    return { approver, verified: { name: i.issued_by_eva ? "AUTOMATIC CHECK" : approver, note: "" }, issued: { name: approver, note: `Coverage issued · ${E.dateTime(i.approved_at)}` } };
   }
   // 3.76: the invoice due date of an insured order: before and after the extension
   const plusDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

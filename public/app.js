@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.724"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.725"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.724"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.725"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -402,15 +402,18 @@
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
     const text = [`${C.company.name} E-PORTAL · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${rows.length} line(s)`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
-    downloadZip(name, new Blob([text], { type: "text/plain" })).catch((error) => toast(`Could not download the log: ${error.message || error}`, true));
+    saveFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself (no ZIP), opens in Notepad
   }
   async function downloadZip(name, original) {
     const Zip = await need("zip"), archive = new Zip();
     archive.file(name, original);
     const blob = await archive.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+    saveFile(name.replace(/\.[^.]+$/, "") + ".zip", blob);
+  }
+  function saveFile(name, blob) {
     const url = URL.createObjectURL(blob), save = document.createElement("a");
     save.href = url;
-    save.download = name.replace(/\.[^.]+$/, "") + ".zip";
+    save.download = name;
     save.dataset.zipReady = "1";
     document.body.appendChild(save);
     save.click();
@@ -419,7 +422,7 @@
   }
   document.addEventListener("click", async (event) => {
     const link = event.target.closest?.("a[download]");
-    if (!link || link.dataset.zipReady === "1" || !/\.(pdf|txt|csv|docx?|xlsx?)$/i.test(link.getAttribute("download") || "")) return;
+    if (!link || link.dataset.zipReady === "1" || !/\.(pdf|csv|docx?|xlsx?)$/i.test(link.getAttribute("download") || "")) return;
     event.preventDefault();
     const originalName = link.getAttribute("download") || "Document";
     const url = link.href;
@@ -567,7 +570,6 @@
     okc: '<path d="m421-389-98-98q-9-9-22-9t-23 10q-9 9-9 22t9 22l122 123q9 9 21 9t21-9l239-239q10-10 10-23t-10-23q-10-9-23.5-8.5T635-603L421-389Zm59 309q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/>',
     alert: '<path d="M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/>',
     info: '<path d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/>',
-    ai: '<path d="M153-73q-33-33-33-81t33.25-81q33.25-33 80.75-33 14 0 24.5 2.5T280-258l85-106q-19-23-29-52.5t-5-61.5l-121-41q-15 25-39.5 39T114-466q-47.5 0-80.75-33.25T0-580q0-47.5 33.25-80.75T114-694q47.5 0 80.75 33.25T228-580v4l122 42q18-32 43.5-49t56.5-24v-129q-39-11-61.5-43T366-846q0-47.5 33-80.75T480-960q48 0 81 33.25T594-846q0 35-23 67t-61 43v129q31 7 57 24t44 49l121-42v-4q0-47.5 33.25-80.75T846-694q47.5 0 80.75 33T960-580q0 48-33.25 81T846-466q-32 0-57-14t-39-39l-121 41q5 32-4.5 61.5T595-364l85 106q11-5 21.5-7.5t24.06-2.5Q774-268 807-235t33 81q0 48-33 81t-81 33q-48 0-81-33.25T612-154q0-20 5.5-36t15.5-31l-85-106q-32.13 17-68.56 17Q443-310 411-327l-84 107q10 15 15.5 30.5T348-154q0 47.5-33 80.75T234-40q-48 0-81-33Zm-38.96-453q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5Q91-634 75.5-618.46 60-602.93 60-579.96 60-557 75.54-541.5q15.53 15.5 38.5 15.5ZM272.5-115.54q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54Zm246-692q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM480.5-370q37.5 0 63.5-26.5t26-64q0-37.5-26.1-63.5T480-550q-37 0-63.5 26.1T390-460q0 37 26.5 63.5t64 26.5Zm284 254.46q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54Zm120-426q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM480-846ZM114-580Zm366 120Zm366-120ZM234-154Zm492 0Z"/>',
   };
   const ic = (name, cls = "") => `<svg class="ic ms ${cls}" viewBox="0 -960 960 960" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
@@ -889,34 +891,38 @@
 
   // ---------- smaller uploads (2.2.2) ----------
   // Every uploaded or scanned picture is made smaller before it is saved: storage is used less and files open faster,
-  // while a printed page stays clear. A document keeps about 4.2 million pixels (an A4 page at about 200 dpi, sharp on
-  // paper); a person's photo about 1.2 million, a profile picture about 0.5 million. The picture is saved as JPEG on
+  // while a printed page stays clear. A photo keeps about 1.2 million pixels, a profile picture about 0.5. It is saved as JPEG on
   // white, or, for a clean PNG scan that JPEG would not make smaller, as a smaller PNG. PDFs and other files are kept as
   // they are, and so is a picture that is already small or would not get smaller.
-  // 3.99.15: a document (a receipt, a bank slip, a signed form) keeps about 3 million pixels: in black and white that is
-  // still sharp on an A4 page and the file is much smaller. "color": a document kept in colour (an employee's ID).
-  const SLIM = { doc: 3e6, receipt: 3e6, color: 3e6, photo: 1.2e6, avatar: 0.5e6 };
-  // 3.99.690: a receipt or document picture keeps its own look (colour, as taken). The old black-and-white "scan"
-  // broke phone screenshots (a bank app receipt) into dark smudges, so it is gone.
+  // 3.99.725: a document (a receipt, a bank slip, an ID, a signed form) is saved in BLACK AND WHITE (shades of grey) with about
+  // 2.4 million pixels: sharp on an A4 page, and far smaller. Real shades of grey, never the old pure black-or-white
+  // "scan" that broke phone screenshots into dark smudges (3.99.690). Photos of people and goods stay in colour.
+  const SLIM = { doc: 2.4e6, photo: 1.2e6, avatar: 0.5e6 };
   async function slimFile(file, kind = "doc") {
     if (!file || !/^image\/(jpeg|png|webp|bmp)$/i.test(file.type || "")) return file;
-    if (kind === "receipt" || kind === "color") kind = "doc";
-    if (file.size < 300 * 1024) return file;
+    if (!SLIM[kind]) kind = "doc"; // receipt, color: the older names of a document
+    const grey = kind === "doc";
+    if (file.size < (grey ? 80 : 300) * 1024) return file;
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) return file;
-      const k = Math.min(1, Math.sqrt((SLIM[kind] || SLIM.doc) / (w * h)));
-      if (k === 1 && /jpeg/i.test(file.type) && file.size <= 1.5 * 1048576) return file; // small enough already
+      const k = Math.min(1, Math.sqrt(SLIM[kind] / (w * h)));
+      if (!grey && k === 1 && /jpeg/i.test(file.type) && file.size <= 1.5 * 1048576) return file; // small enough already
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
       const g = c.getContext("2d");
       g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
       g.imageSmoothingQuality = "high";
       g.drawImage(img, 0, 0, c.width, c.height);
+      if (grey) { // the shade of each point as the eye sees it (made here: Safari has no canvas filter)
+        const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
+        for (let p = 0; p < d.length; p += 4) d[p] = d[p + 1] = d[p + 2] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+        g.putImageData(px, 0, 0);
+      }
       const encode = (type, q) => new Promise((res) => c.toBlob(res, type, q));
-      let best = await encode("image/jpeg", kind === "doc" ? 0.88 : 0.82);
+      let best = await encode("image/jpeg", grey ? 0.72 : 0.82);
       // a PNG picture (a clean scan) stays a PNG when that file is smaller (3.35: also when it keeps its size)
       if (/png/i.test(file.type)) { const png = await encode("image/png"); if (png && (!best || png.size < best.size)) best = png; }
       if (!best || best.size >= file.size) return file;
@@ -1091,8 +1097,7 @@
     closePreview();
     window.EO.closeChat?.();
     $$(".modal").forEach((x) => modalClose.get(x)?.());
-    $$(".chat-panel, .eva-panel, .modal").forEach((x) => x.remove());
-    window.EO.eva?.reset();
+    $$(".chat-panel, .modal").forEach((x) => x.remove());
     app.innerHTML = `
       <div class="login">
         <div class="login-card window">
@@ -1615,6 +1620,33 @@
   // use the pages opened in this visit. With no page before, it goes home.
   const visited = [location.hash];
   let goingBack = false;
+  // 3.99.725: was this change of page a real Back (the button, the phone or the browser)? null: this browser does not say
+  let wentBack = null, backs = 0, beepAudio = null;
+  try {
+    history.scrollRestoration = "manual"; // the portal puts the page back by itself (restorePage)
+    window.navigation?.addEventListener("navigate", (e) => {
+      wentBack = e.navigationType === "traverse" ? e.destination.index < window.navigation.currentEntry.index : false;
+    });
+  } catch (_) {}
+  // three Backs one after another: a beep and a short word, so nobody leaves the work without seeing it
+  function countBack(back) {
+    if (!back) { backs = 0; return; }
+    if (++backs < 3) return;
+    backs = 0;
+    toast("You pressed Back 3 times.");
+    try {
+      navigator.vibrate?.(60);
+      const A = window.AudioContext || window.webkitAudioContext;
+      beepAudio = beepAudio || new A();
+      if (beepAudio.state === "suspended") beepAudio.resume();
+      for (const t of [0, 0.18]) {
+        const o = beepAudio.createOscillator(), g = beepAudio.createGain(), at = beepAudio.currentTime + t + 0.01;
+        o.frequency.value = 880; o.connect(g); g.connect(beepAudio.destination);
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.12);
+        o.start(at); o.stop(at + 0.13);
+      }
+    } catch (_) { /* no sound on this device: the words are enough */ }
+  }
   window.addEventListener("hashchange", () => {
     if (goingBack) { goingBack = false; return; }
     visited.push(location.hash);
@@ -1719,18 +1751,15 @@
   const canOpen = (key) => { if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
   // Staff may add records in the sections they can open; viewers only look.
   const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
-  // 3.43: EVA AI for the Director and the staff the Director ticked "12 EVA AI" for (never given by the old all-access)
-  const canAI = () => isAdmin() || (isStaff() && (S.profile?.modules || []).includes("ai"));
   const OTHER = [
     ["verify", "Verification", () => true, "shield"],
     ["changes", "Corrections", () => isAdmin(), "edit"],
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
-    // 3.99.57: EVA AI opens only as the chat panel (the EVA button at the top), not from the menu
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "settings", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
@@ -1868,7 +1897,6 @@
           <button type="button" class="scanbtn" id="tbScan" aria-label="Scan a QR code or barcode" title="Scan a QR code or barcode">${ic("scan")}<span>Scan</span></button>
         </form>
         <div class="tb-right">
-          ${canAI() ? `<button type="button" class="iconbtn tb-eva" id="tbEva" aria-label="Ask EVA AI" title="Ask EVA AI">${ic("ai")}<span class="badge" id="tbEvaBadge" hidden>0</span></button>` : ""}
           <button type="button" class="iconbtn" id="tbChat" aria-label="Messages" title="Messages">${ic("chat")}<span class="badge" id="tbChatBadge" hidden>0</span></button>
           <button type="button" class="iconbtn" id="tbBell" aria-label="Notifications" title="Notifications" aria-haspopup="true">${ic("bell")}<span class="badge" id="tbBadge" hidden>0</span></button>
           <button type="button" class="avatar-btn" id="tbUser" aria-haspopup="true" aria-label="Your account">
@@ -1930,7 +1958,6 @@
     };
     $("#tbScan").onclick = () => scanDialog((text) => openScanned(text));
     $("#tbChat").onclick = () => { if (window.EO.openChat) window.EO.openChat(); else toast("Messages are not available at the moment.", true); };
-    if ($("#tbEva")) $("#tbEva").onclick = () => { window.EO.eva?.open(); window.EO.eva?.seen?.(); paintBadges(); };
     const toggle = (id) => { const el = $(id); const show = el.hidden; $$(".pop").forEach((p) => (p.hidden = true)); el.hidden = !show; if (show && id === "#mailPop") loadMail(); };
     $("#tbBell").onclick = (e) => { e.stopPropagation(); toggle("#mailPop"); };
     $("#tbUser").onclick = (e) => { e.stopPropagation(); toggle("#userPop"); };
@@ -1944,9 +1971,7 @@
     const set = (id, n) => { const b = $(id); if (!b) return; b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n || 0); };
     set("#tbBadge", badgeState.notes);
     set("#tbChatBadge", badgeState.msgs);
-    set("#tbEvaBadge", window.EO.eva?.unread?.() || 0); // 3.99.330: EVA's new messages
   }
-  document.addEventListener("eva-push", () => paintBadges());
   async function refreshBadges(force) {
     paintBadges();
     if (!force && Date.now() - badgeState.at < 15000) return;
@@ -2480,6 +2505,8 @@
     const b = e.target.closest?.(".g-all");
     if (!b) return;
     const w = b.closest(".grid-wrap");
+    const box = b.closest("[id]"), main = b.closest("#main"); // remembered for Back
+    if (box && main && box !== main) main.dataset.all = [...new Set([...(main.dataset.all || "").split(" ").filter(Boolean), box.id])].join(" ");
     w?.querySelectorAll("tr.g-more").forEach((tr) => { tr.hidden = false; tr.classList.remove("g-more"); });
     b.parentElement.remove();
   });
@@ -4205,8 +4232,8 @@
       if (["file", "password", "hidden", "button", "submit"].includes(el.type) || NO_RESTORE.has(el.id) || el.disabled) return;
       fields[el.id] = el.type === "checkbox" || el.type === "radio" ? el.checked : el.value;
     });
-    $$(".tabs[id]", main).forEach((t) => { const i = $$("button", t).findIndex((b) => b.classList.contains("on")); if (i > 0) tabs[t.id] = i; });
-    pageMemo.set(shownHash, { y: window.scrollY, fields, tabs });
+    $$(".tabs[id], .seg[id]", main).forEach((t) => { const i = $$("button", t).findIndex((b) => b.classList.contains("on")); if (i >= 0) tabs[t.id] = i; });
+    pageMemo.set(shownHash, { y: window.scrollY, fields, tabs, all: main.dataset.all ? main.dataset.all.split(" ") : [], open: $$("details[id][open]:not(.ep-more)", main).map((d) => d.id) });
     if (pageMemo.size > 40) pageMemo.delete(pageMemo.keys().next().value);
   }
   function restorePage(h) {
@@ -4220,13 +4247,19 @@
         el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
       }
     }
-    for (const [id, i] of Object.entries(m.tabs)) { const b = $$(`#${CSS.escape(id)} button`)[i]; if (b) b.click(); }
-    // the list may still be loading: wait until the page is long enough, then go back to where it was
-    let tries = 0;
+    for (const [id, i] of Object.entries(m.tabs)) { const b = $$(`#${CSS.escape(id)} button`)[i]; if (b && !b.classList.contains("on") && !b.hidden && !b.disabled) b.click(); }
+    for (const id of m.open) { const d = document.getElementById(id); if (d) d.open = true; }
+    // the list may still be loading: wait until the page is long enough (up to 10 seconds; the person's own scroll or
+    // press ends it), open the lists that were on Show All, then go back to where it was
+    let tries = 0, stop = false;
+    const all = new Set(m.all), n = navs, mine = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const halt = () => { stop = true; mine.forEach((k) => removeEventListener(k, halt)); };
+    mine.forEach((k) => addEventListener(k, halt, { passive: true }));
     const go = () => {
-      if (location.hash !== h) return;
-      if (document.documentElement.scrollHeight - innerHeight >= m.y - 4 || tries++ > 20) window.scrollTo(0, m.y);
-      else setTimeout(go, 100);
+      if (stop || location.hash !== h || navs !== n) return halt();
+      all.forEach((id) => { const b = $(`#${CSS.escape(id)} .g-all`); if (b) { all.delete(id); b.click(); } });
+      const ready = document.documentElement.scrollHeight - innerHeight >= m.y - 4;
+      if (ready || tries++ > 100) { window.scrollTo(0, m.y); halt(); } else setTimeout(go, 100);
     };
     requestAnimationFrame(go);
   }
@@ -4252,14 +4285,14 @@
     // 3.99.493: one small line, like the mark on the papers: DIGITAL SIGNATURE VERIFIED · number · who · date
     const word = ok ? "DIGITAL SIGNATURE VERIFIED" : data.state === "CHANGED" ? "DIGITAL SIGNATURE · CHANGED AFTER SIGNING" : "DIGITAL SIGNATURE · INVALID";
     const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${data.count} signature(s)`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
-    const hero = $("#main .cust-hero, #main .os-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
+    const hero = $("#main .cust-hero, #main .os-hero, #main .ep-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
   async function route() {
     await modulesReady;
     const navigation = ++navs;
     const h = location.hash || "#dashboard";
     const back = trail.length > 1 && trail[trail.length - 2] === h;
-    if (h !== shownHash) memoPage();
+    if (h !== shownHash) { memoPage(); if (shownHash) countBack(wentBack ?? back); }
     if (back) trail.pop(); else if (trail[trail.length - 1] !== h) { trail.push(h); if (trail.length > 60) trail.shift(); }
     navDir = back ? "back" : "fwd";
     await routePage();
@@ -4272,7 +4305,7 @@
   }
   // 3.99.494: THE VAULT: Settings and the sensitive tools open only with the Director's 6-digit PIN (checked on the server,
   // SQL 204). The first time the PIN is created; then it is asked again after 10 minutes. Before 204 is run: open as before.
-  const VAULT_KEYS = new Set(["settings", "logins", "evadata", "printreqs", "tracking", "privatefiles", "register"]);
+  const VAULT_KEYS = new Set(["settings", "logins", "printreqs", "tracking", "privatefiles", "register"]);
   let vaultUntil = 0;
   // 3.99.578: ONE PASSWORD: Settings, private details and the Authorization open with the LOGIN PASSWORD (no PIN; SQL 221).
   // Before 221 is run the old 6-digit PIN window is used.
@@ -4385,7 +4418,7 @@
     if (!S.session) {
       stopTimers();
       window.EO.closeChat?.();
-      $$(".chat-panel, .eva-panel").forEach((x) => x.remove());
+      $$(".chat-panel").forEach((x) => x.remove());
       if (key === "verify" && V.verify) return V.verify(arg);
       if (key === "delivery" && V.delivery) return V.delivery(arg, extra); // 3.39: Complete Delivery by the order paper, no login
       if (key === "contact" && V.contact) return V.contact();
@@ -4406,11 +4439,11 @@
     if (S.profile.status === "disabled") return renderDisabled();
     eoidsReady(); // 3.99.553
     // 3.80: a new device waits for approval first (nothing of the portal opens on it)
-    if (window.EO.deviceGate && !(await window.EO.deviceGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
+    if (window.EO.deviceGate && !(await window.EO.deviceGate())) { closePreview(); stopTimers(); $$(".chat-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     // SQL 270: a day off, or no work place: nothing of the portal opens on that day (the server gives no data either)
-    if (window.EO.workdayGate && !(await window.EO.workdayGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
+    if (window.EO.workdayGate && !(await window.EO.workdayGate())) { closePreview(); stopTimers(); $$(".chat-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     // 3.70: nothing of the portal opens until this login has agreed (Reject signs them out)
-    if (window.EO.legalGate && !(await window.EO.legalGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
+    if (window.EO.legalGate && !(await window.EO.legalGate())) { closePreview(); stopTimers(); $$(".chat-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     kickOthers(); // 3.99.630: one device at a time
     window.EO.locationGate?.(); // 3.99.469: employees: location ON (SQL 194)
     if (S.profile.status !== "active") {
@@ -4592,7 +4625,7 @@
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
-    isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
+    isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
