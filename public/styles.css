@@ -8402,3 +8402,12 @@ html { touch-action: pan-x pan-y; }
 .os-doorline b { color: #1e2329; }
 .os-doorline .linkbtn { font-size: 12.5px; }
 #osDoorHint:not(:empty) { display: block; margin-top: 2px; }
+
+/* 3.99.717: the eye beside the title of Customers, Invoices and Payments: shows or hides the amounts (a line through the
+   eye while they are hidden) */
+.band .amt-eye { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.band .amt-eye .ic { width: 18px; height: 18px; }
+.band .amt-eye.shut .ic { -webkit-mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); }
+.band .amt-eye ~ .trx-line, .band .trx-line:has(~ .amt-eye) { order: 1; } /* the TRX ID stays on its own line under both */
+@media (max-width: 640px) { .band .amt-eye { width: 44px; height: 44px; padding: 0; justify-content: center; } .band .amt-eye span { display: none; } .band .amt-eye .ic { width: 22px; height: 22px; margin: 0; } } /* a phone: only the eye, so the title keeps its room */
+@media print { .band .amt-eye { display: none; } }
