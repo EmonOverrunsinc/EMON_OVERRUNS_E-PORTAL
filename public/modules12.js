@@ -1,9 +1,9 @@
-/* EMON OVERRUNS E-PORTAL — BOX SHEET (3.99.718), in Billing. For the Director only.
+/* EMON OVERRUNS E-PORTAL — BOX SHEET (3.99.721), in Billing. For the Director only.
    Every box of the business in one list: SERIAL NO, product, brand, CTN, style, qty, batch, price, arrival, WORK PLACE (the
    shop, office or warehouse where the box is) and its status. Boxes come in three ways: ADD BOX (typed here), READ SHEET
    (the Google Sheet, shared as "Anyone with the link can view") and a CSV file. A box scanned on a purchase order takes its
    details from this list (on the server). Add Box and the work place need the database update 280.
-   (Until 3.99.718 this was a part of EVA AI. The AI and its chat are removed.) */
+   (Until 3.99.721 this was a part of EVA AI. The AI and its chat are removed.) */
 (() => {
   "use strict";
   const E = window.EO, V = window.EO_VIEWS;

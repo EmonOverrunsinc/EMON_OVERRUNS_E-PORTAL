@@ -9,11 +9,11 @@
   const bindTools = (root) => E.bindRecordTools && E.bindRecordTools(root);
   // Menu access an employee can be given (Community, Verification and Download Forms are open to everyone).
   // 3.31: Purchase Order has its own menu access (5); no Employee (HR): 11 EO-Office gives Employees, Payroll and Job Applications
-  const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Lot Purchase"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Manila Office"], ["money", "13 See Balances & History"], ["outlets", "14 Stores"], ["mbilling", "15 Manila Billing"]];
+  const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Lot Purchase"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Manila Office"], ["money", "13 See Balances & History"], ["outlets", "14 Stores"]]; // SQL 270: one Billing (was 8 and 15)
   const accessText = (role, mods) => {
     if (role === "admin") return "Everything (EMON HASAN)";
     if (role === "coadmin") return "Every menu (Co-Admin) · no approvals, deletes or access changes";
-    const list = (mods || []).map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
+    const list = [...new Set((mods || []).map((m) => (m === "mbilling" ? "billing" : m)))].map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
     return role === "viewer" ? `View only — ${list}` : list;
   };
   async function uploadPhoto(folder, id, raw) {
@@ -34,7 +34,7 @@
   // ======================================================================
 
   // 3.99.529: the Employees list is the new Employees dashboard (modules18.js); its helpers are shared from here
-  E.accessText = accessText; E.verifiedBadge = verifiedBadge;
+  Object.assign(E, { accessText, verifiedBadge, accessFields: (role, mods) => accessFields(role, mods), readAccess: () => readAccess() });
 
   const EXP_COLS = ["Company", "Position", "From", "To"];
   const expRow = (r = {}) => `<tr><td><input type="text" class="x1" value="${esc(r.company || "")}"></td><td><input type="text" class="x2" value="${esc(r.position || "")}"></td><td><input type="text" class="x3" value="${esc(r.from || "")}" placeholder="2022"></td><td><input type="text" class="x4" value="${esc(r.to || "")}" placeholder="2024"></td><td><button type="button" class="btn danger" aria-label="Remove row">✕</button></td></tr>`;
@@ -46,7 +46,7 @@
       <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin — every menu; no approvals, deletes or access changes</option>
       <option value="admin" ${role === "admin" ? "selected" : ""}>Admin — everything, approves</option></select>
     <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" onclick="document.querySelectorAll('input[name=emMod]').forEach((x) => (x.checked = true))">All</button><button type="button" class="btn small" onclick="document.querySelectorAll('input[name=emMod]').forEach((x) => (x.checked = false))">None</button></div>
-      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
+      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) || (k === "billing" && mods.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
   const readAccess = () => ({ role: $("#emRole").value, modules: $$("input[name=emMod]:checked").map((x) => x.value) });
 
@@ -210,24 +210,61 @@
     employeeForm(em);
   };
 
-  // 3.99.234: the Director sets where an employee works: a shop or the EO OFFICE
+  // 3.99.234: the Director sets where an employee works: an office, a shop, or NO WORK PLACE (the portal is closed for them).
+  // SQL 270: it is posted at once: a notification and a letter in Messages; nothing to accept. A day off is one tap away.
   async function placeDialog(em, done) {
     // 3.99.619: a company does not hire employees: only the offices and the shops
     const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Transfer · ${fullName(em)}`, `<div class="asg-list">${opt("office", "", "EO OFFICE", "Operational office")}${opt("manila", "", "MANILA OFFICE", "Regional office · Manila")}${opt("dhaka", "", "DHAKA OFFICE", "Regional office · Dhaka")}${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name || "Retail store")).join("")}</div>`,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
+    const m = E.modal(`Work Place · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
+      `<button type="button" class="btn" data-off>${ic("clock")} Day Off</button><span class="grow"></span><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = m.close;
+    $("[data-off]", m.el).onclick = () => { m.close(); dayOffDialog(em, done); };
     $("[data-ok]", m.el).onclick = async (e) => {
       const v = $("input[name=wpTo]:checked", m.el)?.value; if (!v) return toast("Please select the workplace.", true);
       const [k, to] = v.split(":");
       E.setBusy(e.currentTarget, true);
       const { data, error } = await sb.rpc("employee_place_set", { p_employee: em.id, p_kind: k, p_to: to || null });
-      if (error) { E.setBusy(e.currentTarget, false); return fail(error, /employee_place_set|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 141_employee_place_link.sql first" : "Could not save"); }
+      if (error) { E.setBusy($("[data-ok]", m.el), false); return fail(error, /Unknown place|employee_place_set|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 270 first" : "Could not save"); }
       E.refreshNotifications();
-      m.close(); toast(`${fullName(em)} transferred to ${String(data || "").split(" · ")[0]}. The employee was told.`); done();
+      m.close(); toast(k === "none" ? `${fullName(em)} has no work place now. The portal is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
     };
   }
+  // SQL 270: DAY OFF: the employee does not work on that day (the portal is closed for them that day); another employee can
+  // take the shop for the day. Every coming day off is listed, with Remove.
+  async function dayOffDialog(em, done) {
+    const name = fullName(em);
+    const [days, base, emps] = await Promise.all([sb.rpc("staff_days_list", { p_employee: em.id }), sb.from("outlet_staff").select("outlet_id, outlets(code)").eq("employee_id", em.id).limit(1),
+      sb.from("employees").select("id, first_name, middle_name, last_name, employee_no, position, status").order("first_name")]);
+    if (days.error) return fail(days.error, "Run the database update 270 first");
+    const shop = base.data?.[0]?.outlets?.code || "";
+    const others = (emps.data || []).filter((x) => x.id !== em.id && !["closed", "suspended", "rejected", "terminated", "inactive"].includes(x.status));
+    const today = E.isoToday(), next = new Date(Date.parse(today + "T00:00:00Z") + 864e5).toISOString().slice(0, 10), rows = days.data || [];
+    const m = E.modal(`Day Off · ${name}`, `<div class="fields wide">
+        <label for="doDay">Day</label><input type="date" id="doDay" min="${today}" value="${next}">
+        ${shop ? `<label for="doWho">Who works at ${esc(shop)}</label><select id="doWho"><option value="">No replacement</option>${others.map((x) => `<option value="${esc(x.id)}">${esc(fullName(x))}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>` : ""}
+        <label for="doNote">Note</label><input type="text" id="doNote" maxlength="200" placeholder="Optional"></div>
+      <p class="muted">On that day the portal is closed for ${esc(name)}.${shop ? ` The replacement gets a letter and opens ${esc(shop)} for that day only.` : ""}</p>
+      ${rows.length ? `<h4 class="do-h">Coming days</h4><div class="do-list">${rows.map((r) => `<div class="do-row"><span><b>${esc(mdy(r.day))}</b><small>${r.employee_id === em.id ? `Day off${r.cover_name ? ` · ${esc(r.cover_name)} works at ${esc(r.outlet_code || "")}` : r.outlet_code ? " · no replacement" : ""}` : `Works at ${esc(r.outlet_code || "")} for ${esc(r.employee_name)}`}</small></span><button type="button" class="btn small ico danger-ico" data-rm="${esc(r.id)}" title="Remove" aria-label="Remove">${ic("x")}</button></div>`).join("")}</div>` : ""}`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("check")} Save Day Off</button>`);
+    $("[data-x]", m.el).onclick = m.close;
+    $$("[data-rm]", m.el).forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      const { error } = await sb.rpc("staff_off_clear", { p_id: b.dataset.rm });
+      if (error) { b.disabled = false; return fail(error, "Could not remove the day off"); }
+      m.close(); toast("Day off removed. The employees are notified."); done?.();
+    }));
+    $("[data-ok]", m.el).onclick = async (e) => {
+      const day = $("#doDay", m.el).value, who = $("#doWho", m.el)?.value || null, btn = e.currentTarget;
+      if (!day) return toast("Please choose the day.", true);
+      E.setBusy(btn, true);
+      const { error } = await sb.rpc("staff_off_set", { p_employee: em.id, p_day: day, p_cover: who, p_note: $("#doNote", m.el).value.trim() || null });
+      if (error) { E.setBusy(btn, false); return fail(error, "Could not save the day off"); }
+      E.refreshNotifications();
+      m.close(); toast(`${name} is off on ${mdy(day)}.${who ? " The replacement has the letter in Messages." : ""}`); done?.();
+    };
+  }
+  Object.assign(E, { placeDialog, dayOffDialog });
   V.employee = async (id) => {
     E.shell("employee", "Employee", busy());
     const main = !!S.mainDirector; // 3.99.635: the Private tab (agreement, GPS, log, documents, private details): EMON HASAN only
@@ -251,7 +288,7 @@
     const st = salaryTotals(slips, pays.rows), acct = salaryAccount(slips, pays.rows);
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
     $(".band h1").textContent = `Employee › ${fullName(em)}`;
-    // 3.99.718: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
+    // 3.99.721: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
     // Manage menu, then five tabs: Overview, Salary, Information (EMON HASAN only), Access, ID Card
     const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
     const fact = (icon, k, v) => (v ? `<div class="ep-fact">${ic(icon)}<span><small>${k}</small><b>${esc(String(v).replace(/\u00a0/g, " "))}</b></span></div>` : "");
@@ -313,8 +350,7 @@
           <div class="emp-priv-h">${ic("lock")} <b>Information</b> · only EMON HASAN can see this</div>
           <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Tracking</b></a>
             <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
-            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button>
-            <a class="ep-tool" href="#legal">${ic("doc")}<b>All Agreements</b></a></div>
+            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button></div>
           <div id="emAgreeBox"></div>
           ${admin ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
             approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}
@@ -1382,31 +1418,33 @@
   ];
   const ym = (iso) => String(iso).slice(0, 7);
 
-  // 3.99.163: BILLING FOR TWO OFFICES: Dhaka Office › Billing (office dhaka: all the companies before) and
-  // Manila Office › Billing (office manila, access "15 Manila Billing"). Each sees only its own companies (the server
-  // checks it: 120_manila_billing.sql); EMON HASAN sees both.
-  const OFF = { dhaka: { mod: "billing", list: "billing", name: "Dhaka Office" }, manila: { mod: "mbilling", list: "mbilling", name: "Manila Office" } };
-  const offOf = (c) => (c?.office === "manila" ? "manila" : "dhaka");
-  const markOffice = (off) => { if (off === "manila") $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#eooffice")); };
-  const noOffice = (e) => /office/i.test(`${e?.message || ""}`) && /column|exist|schema/i.test(`${e?.message || ""} ${e?.code || ""}`);
-  // the ids of the companies of an office (null: the server has no offices yet: every company is Dhaka's)
-  const officeIds = async (off) => { const r = await sb.from("pay_companies").select("id").eq("office", off); return r.error ? (noOffice(r.error) ? null : []) : new Set((r.data || []).map((x) => x.id)); };
-  V.mbilling = () => V.billing("manila");
-  V.billing = async (office) => {
-    const off = office === "manila" ? "manila" : "dhaka", O = OFF[off];
-    const w = E.canWrite(O.mod);
-    E.shell(O.list, off === "manila" ? "Billing › Manila" : "Billing", `${off === "manila" ? (E.eoTabs ? E.eoTabs("mbilling") : "") : E.regTabs ? E.regTabs("billing") : ""}
+  // SQL 270: ONE BILLING, in the Manila Office: every company (MODINA FASHION too; its own menu item opens its page)
+  const isModina = (c) => c?.e_bills ?? /MODINA/i.test(c?.name || "");
+  const markMenu = (k) => $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + k));
+  V.modina = async () => {
+    E.shell("modina", "Modina Fashion", busy());
+    if (!E.canOpen("billing")) { location.replace("#inventory"); return; } // e-bills only
+    const here = E.stillHere();
+    const { data, error } = await sb.from("pay_companies").select("*").order("name");
+    if (!here()) return;
+    if (error) return fail(error, "Could not load the company");
+    const list = (data || []).filter(isModina);
+    if (list.length === 1) { location.replace("#paycompany/" + list[0].id); return; }
+    $("#main").innerHTML = list.length ? `<div class="reg-cards">${list.map((c) => `<a class="reg-card" href="#paycompany/${esc(c.id)}"><span class="reg-ic">${ic("building")}</span><div><b>${esc(c.name)}</b><small>${esc(c.address || "Payments, vouchers and e-bills")}</small></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`
+      : `<div class="empty">MODINA FASHION is not in Billing yet. <a href="#billing">Open Billing</a></div>`;
+  };
+  V.billing = async () => {
+    const w = E.canWrite("billing");
+    E.shell("billing", "Billing", `${E.eoTabs("billing")}
       <div class="tiles" id="blTiles">${["Companies", "Total Paid (PHP)", "Total Paid (BDT)", "This Month (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
-      <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newvoucher/${off}">${ic("plus")} New Payment</a><a class="btn" href="#newpaycompany/${off}">${ic("plus")} Add Company</a>` : ""}${isAdmin() ? `<a class="btn" href="#boxsheet">${ic("box")} Box Sheet</a>` : ""}</div>
+      <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newvoucher">${ic("plus")} New Payment</a><a class="btn" href="#newpaycompany">${ic("plus")} Add Company</a>` : ""}${isAdmin() ? `<a class="btn" href="#boxsheet">${ic("box")} Box Sheet</a>` : ""}</div>
       <div id="blRes">${busy()}</div>`);
     const here = E.stillHere();
     // 3.99.127: the vouchers too: this month's (PAID / NOT PAID YET) and the last voucher of each company
     const ym = E.isoToday().slice(0, 7);
-    const [{ data: all, error }, vq, ids] = await Promise.all([sb.from("pay_company_totals").select("*").order("name"),
-      E.allRows(() => sb.from("pay_vouchers").select("company_id, voucher_no, pay_date, created_at").order("pay_date", { ascending: false }).order("created_at", { ascending: false }).order("voucher_no")), officeIds(off)]);
+    const [{ data, error }, vq] = await Promise.all([sb.from("pay_company_totals").select("*").order("name"),
+      E.allRows(() => sb.from("pay_vouchers").select("company_id, voucher_no, pay_date, created_at").order("pay_date", { ascending: false }).order("created_at", { ascending: false }).order("voucher_no"))]);
     if (!here()) return; // 3.35: another page was opened while the list loaded
-    if (ids === null && off === "manila") { $("#blRes").innerHTML = `<div class="empty">Manila Billing needs the database update <b>120</b>. Run it on the updates page, then open this page again.</div>`; return; }
-    const data = ids === null ? all : (all || []).filter((r) => ids.has(r.id)); // only this office's companies
     const lastV = new Map(), monthN = new Map();
     for (const v of vq.data || []) {
       if (!lastV.has(v.company_id)) lastV.set(v.company_id, v);
@@ -1433,9 +1471,8 @@
   const curChoice = (name, on = "BOTH") => `<div class="subj-grid">${["PHP", "BDT"].map((k) => `<label class="subj"><input type="checkbox" name="${name}" value="${k}" ${on === k || on === "BOTH" ? "checked" : ""}><span>${k}</span></label>`).join("")}</div>
     `;
   const curPicked = (name) => { const on = [...document.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value); return on.length === 2 ? "BOTH" : on[0] || ""; };
-  V.newpaycompany = (office) => {
-    const off = office === "manila" ? "manila" : "dhaka", O = OFF[off];
-    if (!E.canWrite(O.mod)) { location.hash = O.list; return; }
+  V.newpaycompany = () => {
+    if (!E.canWrite("billing")) { location.hash = "billing"; return; }
     E.shell("newpaycompany", "New Company", `
       <form class="window" id="pcForm" novalidate><div class="wtitle">Company</div><div class="wbody">
         <div class="formgrid"><div class="fields wide">
@@ -1449,8 +1486,7 @@
         <fieldset class="opt"><legend>First Account</legend><div class="formgrid">
           <div class="fields wide"><label for="paName">Account Name</label><input type="text" id="paName"><label for="paNo">Account Number</label><input type="text" id="paNo"></div>
           <div class="fields wide"><label for="paBank">Bank Name</label><input type="text" id="paBank"><label for="paBranch">Branch</label><input type="text" id="paBranch"></div></div></fieldset>
-      </div><div class="wfoot"><a class="btn" href="#${O.list}">Cancel</a><button type="submit" class="btn primary">Save Company</button></div></form>`);
-    $(".band h1") && ($(".band h1").textContent = `Add Company › ${off === "manila" ? "Manila" : "Dhaka"}`); markOffice(off);
+      </div><div class="wfoot"><a class="btn" href="#billing">Cancel</a><button type="submit" class="btn primary">Save Company</button></div></form>`);
     $("#pcPhoto").onchange = (e) => {
       const f = e.target.files[0];
       $("#pcPrev").innerHTML = f ? `<img src="${URL.createObjectURL(f)}" alt="Photo preview">` : "No photo chosen";
@@ -1465,7 +1501,7 @@
       const id = E.uuid();
       const photo_path = await uploadPhoto("pay_company", id, $("#pcPhoto").files[0]);
       const { data: co, error } = await sb.from("pay_companies").insert({ id, name: v("pcName"), contact_person: v("pcPerson") || null, contact: v("pcContact") || null,
-        address: v("pcAddr") || null, notes: v("pcNotes") || null, currency, photo_path, ...(off === "manila" ? { office: "manila" } : {}) }).select().single();
+        address: v("pcAddr") || null, notes: v("pcNotes") || null, currency, photo_path, office: "manila" }).select().single();
       if (error) { E.setBusy(e.target, false); return fail(error, "Could not save the company"); }
       if (v("paName")) {
         const { error: e2 } = await sb.from("pay_accounts").insert({ company_id: co.id, account_name: v("paName"), account_number: v("paNo") || null, bank_name: v("paBank") || null, branch_name: v("paBranch") || null });
@@ -1486,17 +1522,16 @@
       E.canOpen("inventory") || E.canOpen("ebill") ? sb.from("stock_bill_totals").select("id, bill_no, batch_no, total_boxes, total_cost, release_bdt, shipping_cost, bill_total, net_sales, total_expenses, profit, status, shipment_date").eq("company_id", id).order("created_at", { ascending: false }).then((r) => r, () => ({ data: [] })) : { data: [] },
       // 3.99.142: the employees assigned to this company (114)
       { error: true }, // 3.99.619: a company has no employees
-      sb.from("pay_companies").select("office").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null })) // 3.99.163
+      sb.from("pay_companies").select("*").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null })) // MODINA FASHION: its own menu item
     ]);
     const c = co.data;
     const photo = c?.photo_path ? await E.signedUrl(c.photo_path) : "";
     if (!here()) return; // another page was opened while this one loaded
-    if (!c) { $("#main").innerHTML = `<div class="empty">Company not found. <a href="#${offOf(oq?.data) === "manila" ? "mbilling" : "billing"}">Back</a></div>`; return; }
+    if (!c) { $("#main").innerHTML = `<div class="empty">Company not found. <a href="#billing">Back</a></div>`; return; }
     const ebills = ebs?.data || [], staffOn = !stf?.error && !!E.staffHtml, staff = stf?.data || [];
     const accounts = accs.data || [], vouchers = vs.data || [];
-    const off = offOf(oq?.data), O = OFF[off];
-    const w = E.canWrite(O.mod);
-    markOffice(off); // the menu: Manila Office
+    const w = E.canWrite("billing");
+    if (isModina(oq?.data || c)) markMenu("modina");
     const suspended = c.status === "suspended";
     const cur = curOf(c);
     const months = [...new Set(vouchers.map((v) => ym(v.pay_date)))].sort().reverse().map((m) => {
@@ -1518,7 +1553,7 @@
           ${w ? `<div class="btnrow"><label class="btn small" for="pcPhoto">${ic("camera")} ${photo ? "Change Photo" : "Add Photo"}</label><input type="file" id="pcPhoto" accept="image/*" hidden></div>` : ""}</div></section>
       <div class="tiles">${tiles.map(([k, l, v]) => `<div class="tile ${k}"><div class="k">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
       <div class="actionbar">${w && !suspended ? `<a class="btn primary" href="#newvoucher/${c.id}">${ic("plus")} New Payment</a>` : ""}<button type="button" class="btn" id="pcRecord">${ic("download")} Download Payment Record</button><button type="button" class="btn" id="pcLog">${ic("download")} Download Log</button>
-        <span class="grow"></span>${tools("pay_companies", c, c.name, { reload: () => V.paycompany(id), afterDelete: () => (location.hash = O.list) })}</div>
+        <span class="grow"></span>${tools("pay_companies", c, c.name, { reload: () => V.paycompany(id), afterDelete: () => (location.hash = "billing") })}</div>
       <div class="tabs" id="pcTabs"><button type="button" class="on" data-t="0">Payment Vouchers (${vouchers.length})</button><button type="button" data-t="1">Monthly Records (${months.length})</button><button type="button" data-t="2">Accounts (${accounts.length})</button>${ebills.length ? `<button type="button" data-t="3">E-Bills (${ebills.length})</button>` : ""}${staffOn ? `<button type="button" data-t="4">Employees (${staff.length})</button>` : ""}</div>
       <div class="tabpanes" id="pcPanes">
         <div data-p="0"><div id="pcVouchers">${E.grid({ cols: voucherCols(cur), rows: vouchers, onRow: true, foot: { amount_php: peso(c.total_php), amount_bdt: `<b class="bdt">${peso(c.total_bdt)}</b>` }, empty: "No payments yet." })}</div></div>
@@ -1594,21 +1629,14 @@
   V.newvoucher = async (companyId) => {
     E.shell("newvoucher", "New Payment Voucher", busy());
     const here = E.stillHere();
-    // 3.99.163: #newvoucher/manila, #newvoucher/dhaka or #newvoucher/<company>: the companies of that office only
-    let off = companyId === "manila" || companyId === "dhaka" ? companyId : "dhaka";
-    if (companyId && off === "dhaka" && companyId !== "dhaka") { const r = await sb.from("pay_companies").select("office").eq("id", companyId).maybeSingle(); off = offOf(r.data); }
-    if (companyId === "manila" || companyId === "dhaka") companyId = "";
-    const O = OFF[off];
-    if (!E.canWrite(O.mod)) { location.hash = O.list; return; }
-    markOffice(off);
-    let { data: cos, error } = await sb.from("pay_companies").select("*").eq("office", off).order("name");
-    if (error && noOffice(error) && off === "dhaka") ({ data: cos, error } = await sb.from("pay_companies").select("*").order("name"));
+    if (!E.canWrite("billing")) { location.hash = "billing"; return; }
+    const { data: cos, error } = await sb.from("pay_companies").select("*").order("name");
     if (!here()) return; // 3.35: not drawn over the page the person went to
     if (error) return fail(error, "Could not load companies");
-    if (!(cos || []).length) { $("#main").innerHTML = `<div class="empty">Add a company first. <a class="btn primary" href="#newpaycompany/${off}">Add Company</a></div>`; return; }
+    if (!(cos || []).length) { $("#main").innerHTML = `<div class="empty">Add a company first. <a class="btn primary" href="#newpaycompany">Add Company</a></div>`; return; }
     $("#main").innerHTML = `
       <form class="window" id="nvForm" novalidate><div class="wtitle">Payment Voucher</div><div class="wbody">
-        <div class="summary-box"><div class="fields wide"><span>Voucher No</span><b>Assigned on save (${off === "manila" ? "MN" : "BD"} + date + number, e.g. ${off === "manila" ? "MN" : "BD"}${isoToday().replace(/-/g, "")}001)</b><span>Issued By</span><b>${esc(S.profile.full_name || "")}</b></div></div>
+        <div class="summary-box"><div class="fields wide"><span>Voucher No</span><b>Assigned on save (MN + date + number, e.g. MN${isoToday().replace(/-/g, "")}001)</b><span>Issued By</span><b>${esc(S.profile.full_name || "")}</b></div></div>
         <fieldset class="opt"><legend>Paid To</legend><div class="fields wide">
           <label for="nvCo">Company *</label><select id="nvCo"><option value="">— Choose company —</option>${cos.map((c) => c.status === "suspended" ? `<option value="${c.id}" disabled>${esc(c.name)} (SUSPENDED)</option>` : `<option value="${c.id}" ${c.id === companyId ? "selected" : ""}>${esc(c.name)} — ${esc(CUR[curOf(c)])}</option>`).join("")}</select>
           <label for="nvAcc">Account *</label><select id="nvAcc"><option value="">— Choose the company first —</option></select></div></fieldset>
@@ -1626,7 +1654,7 @@
           <label for="nvNotes">Notes</label><input type="text" id="nvNotes">
           <label for="nvRcpt">Receipt</label><input type="file" id="nvRcpt" accept="image/*,application/pdf">
           <span></span><div id="nvPrev" class="rcpt-prev">No receipt chosen</div></div></fieldset>
-      </div><div class="wfoot"><a class="btn" href="#${O.list}">Cancel</a><button type="submit" class="btn primary">Save &amp; Create Voucher</button></div></form>`;
+      </div><div class="wfoot"><a class="btn" href="#billing">Cancel</a><button type="submit" class="btn primary">Save &amp; Create Voucher</button></div></form>`;
     const curNow = () => curOf(cos.find((c) => c.id === $("#nvCo").value));
     const freshAcc = E.loadGuard();
     const loadAcc = async () => {

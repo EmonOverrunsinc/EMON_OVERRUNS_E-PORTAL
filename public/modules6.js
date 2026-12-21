@@ -44,14 +44,16 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["mbilling", "Billing", "mbilling"]]
-    .filter((x) => E.hasModule(x[2]) && (x[2] !== "eooffice" || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["purchase", "Lot Purchases", "purchase"], ["billing", "Billing", "billing"], ["inventory", "E-Bills", "inventory"]]
+    .filter((x) => E.hasModule(x[2]) && (!["eooffice", "purchase"].includes(x[2]) || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
   const MNL = [["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["qctests", "QC Tests", "shield", "Quality checks of the goods", "eooffice"], ["cvouchers", "Collection Vouchers", "wallet", "Money to collect and collected", "eooffice"],
-    ["mbilling", "Billing", "building", "Manila companies, payments and vouchers", "mbilling"]];
+    // SQL 270: these three came from the Dhaka office
+    ["purchase", "Lot Purchases", "order", "Purchase requests, negotiations and approvals", "purchase"], ["billing", "Billing", "building", "Company payments and vouchers", "billing"],
+    ["inventory", "E-Bills", "box", "Shipment bills, release status and payments", "inventory"]];
   const mnlCount = {
     qctests: () => sb.from("qc_tests").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} QC test${r.count === 1 ? "" : "s"}`)),
     cvouchers: () => sb.from("collection_vouchers").select("id", { count: "exact", head: true }).eq("status", "unpaid").gte("pay_by", E.isoToday())
@@ -59,7 +61,9 @@
     custorders: () => sb.from("customer_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "approved"]).then((r) => (r.error ? "" : r.count ? `${r.count} open order${r.count === 1 ? "" : "s"}` : "No open orders")),
     creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
     projects: () => sb.from("projects").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} project${r.count === 1 ? "" : "s"}`)),
-    mbilling: () => sb.from("pay_companies").select("id", { count: "exact", head: true }).eq("office", "manila").then((r) => (r.error ? "" : `${r.count || 0} compan${r.count === 1 ? "y" : "ies"}`)),
+    purchase: () => sb.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "negotiation"]).then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
+    billing: () => sb.from("pay_companies").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} compan${r.count === 1 ? "y" : "ies"}`)),
+    inventory: () => sb.from("stock_bills").select("id", { count: "exact", head: true }).neq("status", "paid").then((r) => (r.error ? "" : r.count ? `${r.count} not paid yet` : "All paid")),
     insurance: () => sb.from("order_insurance").select("id", { count: "exact", head: true }).in("status", ["unpaid", "review"]).then((r) => (r.error ? "" : r.count ? `${r.count} to check` : "Nothing to check"))
   };
   // 3.99.279: DOCUMENT REGISTER (the Director): every paper the portal made, newest first; search, type, open, download
@@ -115,44 +119,24 @@
     $("#rgQ").oninput = show; $("#rgT").onchange = show; show();
     $("#rgLog").onclick = () => E.downloadLog("DOWNLOAD LOG", all.map((r) => ({ at: r.at || r.date, what: `${r.kind} ${r.no}${r.amt != null ? ` · PHP ${peso(r.amt)}` : ""}`, by: r.by, note: `${String(r.who || "").toUpperCase()}${r.who ? " · " : ""}TRX ${String(r.id).toUpperCase()}` })));
   };
-  E.officeReport = (title) => {
-    const cards = document.querySelector(".reg-cards");
-    if (!cards) return;
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "btn small"; btn.textContent = "Print office dashboard";
-    cards.before(btn);
-    btn.onclick = () => {
-      const rows = [...cards.querySelectorAll(".reg-card")].map(card =>
-        `<tr><td>${esc(card.querySelector("b")?.textContent || "")}</td><td>${esc(card.querySelector("em")?.textContent || card.querySelector("small")?.textContent || "")}</td></tr>`).join("");
-      // 3.99.626: the team card (one row per post, its people in the list right under it)
-      const posts = [...document.querySelectorAll("#offStaff .ot-row")].map((row) => {
-        const list = row.nextElementSibling?.classList.contains("ot-list") ? [...row.nextElementSibling.querySelectorAll(".ot-emp b")].map((b) => b.textContent) : [];
-        return `<p><b>${esc(row.querySelector("small")?.textContent || "")}</b> · ${esc(list.join(", ") || "No assignment shown")}</p>`; }).join("");
-      const metrics = [...document.querySelectorAll("#eoBody .tile, #officeOutlets .ol-kpi")].map(tile => {
-        const label = tile.querySelector(".k, small")?.textContent || "";
-        const value = tile.querySelector(".v, b")?.textContent || "";
-        return `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`;
-      }).join("");
-      E.openPreview(title + " dashboard", [E.printHead(title.toUpperCase()) + posts + `<table class="soa-t"><thead><tr><th>Office area</th><th>Summary</th></tr></thead><tbody>${rows}${metrics}</tbody></table>`]);
-    };
-  };
   // 3.99.634: QC Tests and Collection Vouchers have their own pages (they were 2 tabs on this page)
   V.eooffice = async (tab, month) => {
     if (tab === "qc" || tab === "cv") { location.replace(tab === "qc" ? "#qctests" : `#cvouchers${month ? "/" + month : ""}`); return; }
-    const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (x[4] !== "eooffice" || E.isStaff())));
-    E.shell("eooffice", "Manila Office", `<section class="off-hours" id="offHours" hidden></section><section class="off-staff" id="offStaff" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
+    const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (!["eooffice", "purchase"].includes(x[4]) || E.isStaff())));
+    E.shell("eooffice", "Manila Office", `<section class="off-hours" id="offHours" hidden></section><section class="off-door" id="offDoor" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
       ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>
 `);
-    E.officeReport("Manila Office"); E.outletsBox?.($("#officeOutlets"), { account: true }); E.officeStaff?.($("#offStaff"), "manila"); E.officeHoursBox?.($("#offHours"), "MANILA"); // 3.99.583 // 3.99.326: the office's assigned employees on top
+    E.outletsBox?.($("#officeOutlets"), { account: true }); E.officeHoursBox?.($("#offHours")); // 3.99.583
+    E.officeDoor?.($("#offDoor")); // SQL 270: OPEN, only near the office
     // 3.99.250: the prize pool, on the office page. 3.99.684: only EMON HASAN and the employees assigned to the office
-    // (the authorized responsible and the assigned employees) see it
+    // see it
     const inOffice = async () => {
       if (E.isAdmin()) return true;
       const { data: me } = await sb.from("employees").select("id").eq("profile_id", E.meId()).maybeSingle();
       if (!me?.id) return false;
-      const [st, post] = await Promise.all([sb.rpc("office_staff", { p_office: "manila" }), sb.rpc("office_director_post", { p_office: "manila" })]);
-      return [...(st.data || []), ...(post.data || [])].some((x) => x.id === me.id);
+      const { data: st } = await sb.rpc("office_staff", { p_office: "manila" });
+      return (st || []).some((x) => x.id === me.id);
     };
     if ($("#dPrize")) inOffice().then((ok) => (ok ? sb.rpc("prize_pool") : { data: null })).then(({ data: p }) => {
       const el = $("#dPrize"); if (!el || !p) return;
