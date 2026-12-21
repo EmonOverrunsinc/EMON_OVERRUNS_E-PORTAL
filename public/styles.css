@@ -8478,3 +8478,30 @@ html { touch-action: pan-x pan-y; }
 .cp-bubble-c { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
 .cp-bubble-x { flex: none; border: 0; background: none; color: #45597a; cursor: pointer; padding: 4px; display: grid; place-items: center; }
 .chat-panel.in-bubble .cp-x { display: none; }
+
+/* 3.99.726: POLISH. A record's window is as wide as the boxes around it; the notices are calm (one soft colour and a line at the
+   left, no stripes) and their words run on as one sentence; the paper buttons among the big tiles have their names */
+#main > .window, #main .window { max-width: none; }
+.banner { border-left: 4px solid currentColor; font-weight: 600; line-height: 1.45; }
+.banner.warn { background: #fff8e6; color: #7a4b00; border-left-color: #f2b705; }
+.banner.ok { border-left-color: #1e7b34; }
+.banner.info { display: block; border-left: 4px solid #1d4fb0; }
+.banner.info > .ic { margin-right: 6px; vertical-align: -4px; }
+.banner.info .btn { margin: 6px 0 0 6px; }
+.ins-mini small { color: #e6eeff !important; }
+#main :is(.actionbar, .btnrow.act-tiles) .paper-btns { display: contents; }
+#main :is(.actionbar, .btnrow.act-tiles) .paper-btns .btn.ico::after { content: "View"; }
+#main :is(.actionbar, .btnrow.act-tiles) .paper-btns .btn.ico[data-paper="pdf"]::after { content: "Download PDF"; }
+#main .window { border-radius: 18px; }
+#main .window > .wtitle { border-radius: 18px 18px 0 0; }
+@media (min-width: 641px) { #main .window > .wbody { padding: 14px 18px; } }
+.insx .ins-head .ins-paidchip { color: #1b2a4a; }
+@media (min-width: 1000px) { .subnav.reg-nav a { padding-left: 9px; padding-right: 9px; } }
+/* a phone: the details of a record as one line each (name left, value right), so a page is half as long; the forms stay as they are */
+@media (max-width: 640px) {
+  #main .window .fields:not(:has(input, select, textarea)) { grid-template-columns: minmax(92px, 36%) minmax(0, 1fr); gap: 0 12px; align-items: baseline; }
+  .insx .ins-head { flex-wrap: wrap; } .insx .ins-head > div:not(.ins-seal) { flex: 1 1 calc(100% - 60px); min-width: 0; } .insx .ins-head .ins-paidchip { margin: 4px 0 0 58px; }
+  table.grid.cards td::before { margin-right: auto; }
+}
+@media (pointer: coarse) and (min-width: 641px) { #main .btn, #main .btn.small, #main .seg button { min-height: 38px; } } /* an iPad: buttons big enough for a finger */
+#main .window .fields:not(:has(input, select, textarea)) { align-content: start; } /* two columns of details: the same line height in both */

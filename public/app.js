@@ -289,7 +289,8 @@
   const eyeOpen = () => !!eyeFor && eyeFor === S.session?.user?.id;
   const eyeCovers = () => isAdmin() && !eyeOpen() && EYE_PAGES.has(location.hash.slice(1).split("/")[0]);
   const AMOUNT = /(^|[^\d.,])-?\d[\d,]*\.\d{2}(?!\d|\.\d)/g; // an amount as peso() writes it: 1,234.00
-  const coverText = (v) => v.replace(AMOUNT, "$1•••••");
+  const IN_WORDS = /\b(PESOS|TAKA) [A-Z][A-Z ,&-]*(\d\d\/100 )?ONLY\b/g; // the same amount in words
+  const coverText = (v) => v.replace(AMOUNT, "$1•••••").replace(IN_WORDS, "$1 •••••");
   const covered = new WeakMap(); // the cover (or the box with a covered tip) -> the real words
   function coverAmounts(root) {
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = root.nodeType === 3 ? [root] : [];

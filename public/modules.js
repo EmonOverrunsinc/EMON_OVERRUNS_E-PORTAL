@@ -435,14 +435,17 @@
   // approved ({ name, at }): the Director approved the document. Its print carries the Director's signature, so there is
   // no signed copy to upload; a copy uploaded before the approval can still be opened.
   const DC = new Map();
+  // Print, and round buttons for Download and View
+  const paperAct = (key, printLabel = "Print") => `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`;
   function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "" }) {
     const tg = tag ? `<span class="dc-tag">${esc(tag)}</span>` : "";
     DC.set(key, { att, print, kind, copyName });
     const signed = latestSigned(att, kind);
-    // 3.98: an approved, system-generated document is one button: press to view or print it
-    if (approved) return `<div class="doc-btns"><button type="button" class="btn doc-btn" data-dc-print="${esc(key)}" data-paper="view" title="Approved${approved.name ? ` by ${esc(approved.name)}` : ""}${approved.at ? ` on ${mdy(approved.at)}` : ""}">${ic("doc")}<span><b>${esc(title)}</b><small>View</small></span>${ic("eye")}</button>
-        <button type="button" class="btn" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} Print</button><button type="button" class="btn" data-dc-print="${esc(key)}" data-paper="pdf">${ic("download")} Download</button>
-        ${signed ? `<button type="button" class="btn" data-dc-view="${esc(key)}">${ic("eye")} ${esc(copyName)}</button>` : ""}</div>`;
+    // 3.98: an approved document needs no upload; 3.99.726: the same card as every other paper, with who approved it
+    if (approved) return `<div class="doccard signed">
+      <div class="dc-ic">${ic("doc")}<span class="dc-ok">${ic("check")}</span></div>
+      <div class="dc-main">${tg}<b>${esc(title)}</b><small>Approved${approved.name ? ` by ${esc(approved.name)}` : ""}${approved.at ? ` · ${mdy(approved.at)}` : ""}</small></div>
+      <div class="dc-act">${paperAct(key)}${signed ? `<button type="button" class="btn" data-dc-view="${esc(key)}">${ic("eye")} ${esc(copyName)}</button>` : ""}</div></div>`;
     const upId = `dcUp_${key.replace(/\W/g, "_")}`;
     const mayUpload = signed ? isAdmin() : canUpload;
     return `<div class="doccard${signed ? " signed" : ""}">
@@ -450,7 +453,7 @@
       <div class="dc-main">${tg}<b>${esc(title)}</b><small>${signed ? `${esc(copyName)} · uploaded ${mdy(signed.created_at)}` : esc(sub || "Print · Sign · Upload")}</small></div>
       <div class="dc-act">
         ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${rmBtn(signed)}`
-          : `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`}
+          : paperAct(key, printLabel)}
         ${mayUpload ? `<label class="btn" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
           <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}
       </div></div>`;
