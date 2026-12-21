@@ -166,7 +166,7 @@
     } catch (_) {}
   };
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
-  // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
+  // circle on the map, Settings > Tracking > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
   // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
   const doorTile = (o) => {
     const s = doorOf(o);
@@ -216,7 +216,7 @@
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
       if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252." : esc(error.message));
       pin = Array.isArray(data) ? data[0] : data;
-      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
+      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > Tracking > Mark Places.");
       check(); timer = setInterval(check, 60000);
     }, () => say("Could not check the shop's location."));
     btn.onpointerdown = doorClick;
@@ -237,6 +237,41 @@
       toast(open ? `${o.code} · opening time ${saved} saved` : `${o.code} · closing time ${saved} saved`);
       setTimeout(after, 450);
     };
+  };
+
+  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on Tracking > Mark Places),
+  // once a day for each person. The time, the date and the place are kept and shown on Tracking.
+  E.officeDoor = async (el) => {
+    if (!el) return;
+    const { data: d, error } = await Promise.resolve(sb.rpc("office_door")).then((r) => r, (e) => ({ error: e }));
+    if (error || !d?.mine || !el.isConnected) return;
+    const time = (at) => new Date(at).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
+    const draw = (cls, icon, html, btn = "") => { el.className = `off-door ${cls}`; el.innerHTML = `<span class="oh-ic">${ic(icon)}</span><div class="oh-m"><small>OFFICE</small><b>${html}</b></div>${btn}`; el.hidden = false; };
+    if (d.opened_at) return draw("on", "check", `Opened today at ${esc(time(d.opened_at))}`);
+    if (!d.pin) { if (isAdmin()) draw("", "pin", `The office is not on the map yet. <a href="#tracking/map">Mark it</a>`); return; }
+    let timer = 0;
+    const check = async () => {
+      if (!el.isConnected) return clearInterval(timer);
+      try {
+        const me = await where(), far = distM(me, d.pin);
+        if (!el.isConnected) return;
+        if (far > d.pin.radius_m + Math.min(Math.max(me.acc || 0, 0), 100)) { el.hidden = true; return; }
+      } catch (_) { el.hidden = true; return; }
+      if ($("#offOpen", el)) { el.hidden = false; return; }
+      draw("near", "pin", "You are at the office", `<button type="button" class="btn ok off-open" id="offOpen">${ic("check")} Open</button>`);
+      $("#offOpen", el).onpointerdown = doorClick;
+      $("#offOpen", el).onclick = async (e) => {
+        const b = e.currentTarget;
+        if (!(await E.confirmBox(`Open the office now?<br><br>The time <b>${esc(hourText(hmNow()))}</b> and your location are saved.`, { title: "Open the Office", ok: "Yes, Open" }))) return;
+        E.setBusy(b, true);
+        let me; try { me = await where(); } catch (er) { E.setBusy(b, false); return toast(er.message, true); }
+        const { data: at, error: er } = await sb.rpc("office_open_press", { p_lat: me.lat, p_lng: me.lng, p_accuracy: me.acc });
+        if (er) { E.setBusy(b, false); return fail(er, "Could not open the office"); }
+        clearInterval(timer); doorBell("open"); toast("Office opened. The time and place are saved.");
+        draw("on", "check", `Opened today at ${esc(time(at || new Date()))}`);
+      };
+    };
+    check(); timer = setInterval(check, 60000);
   };
 
   // ---------- 3.99.705: closed stores are hidden from the list (their records stay) ----------
@@ -957,36 +992,37 @@
   const STAFF_SEL = "employee_id, employees(id, first_name, middle_name, last_name, employee_no, position, profile_id)"; // 3.99.702: + middle name
   const need114 = (er, word) => (new RegExp(word).test((er && er.message) || "") ? "Run the database update 114 first" : null);
   function staffHtml(st, outlet) {
-    return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, x.employees?.position].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Transfer" aria-label="Transfer">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
+    return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, x.employees?.position].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}${outlet ? `<button type="button" class="btn small" data-stoff="${esc(x.employee_id)}">${ic("clock")} Day Off</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Change work place" aria-label="Change work place">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
+      ${outlet ? `<div class="do-list" data-offs="${esc(outlet.id)}" hidden></div>` : ""}
       ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn small" data-stadd>${ic("plus")} Assign Employee</button></div>` : ""}`;
   }
   function bindStaff(root, kind, place, st) {
     const k = STAFF[kind];
     $$("[data-stadd]", root).forEach((b) => (b.onclick = () => assignForm(kind, place, st.map((x) => x.employee_id))));
+    $$("[data-stoff]", root).forEach((b) => (b.onclick = () => E.dayOffDialog(st.find((x) => x.employee_id === b.dataset.stoff)?.employees, () => E.route())));
+    // SQL 270: the shop's coming days off, and who works there on that day
+    $$("[data-offs]", root).forEach((el) => Promise.resolve(sb.rpc("staff_days_list", { p_outlet: el.dataset.offs })).then(({ data }) => {
+      if (!data?.length || !el.isConnected) return;
+      el.innerHTML = data.map((r) => `<div class="do-row"><span><b>${esc(mdy(r.day))} · ${esc(r.employee_name)}</b><small>Day off · ${r.cover_name ? `${esc(r.cover_name)} works here` : "no replacement"}</small></span></div>`).join("");
+      el.hidden = false;
+    }, () => {}));
     $$("[data-stdel]", root).forEach((b) => (b.onclick = async () => {
-      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}? The employee gets a notification.`, { title: "Assigned Employee", ok: "Remove" }))) return;
+      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>The employee then has <b>no work place</b>: the portal is closed for them until you assign one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
       const r = await sb.from(k.tbl).delete().eq(k.col, place.id).eq("employee_id", b.dataset.stdel);
       if (r.error) return fail(r.error, "Could not remove");
       toast("Removed successfully. The employee has been notified."); E.route();
     }));
-    $$("[data-stmove]", root).forEach((b) => (b.onclick = () => transferForm(kind, place, st.find((x) => x.employee_id === b.dataset.stmove))));
+    $$("[data-stmove]", root).forEach((b) => (b.onclick = () => E.placeDialog(st.find((x) => x.employee_id === b.dataset.stmove)?.employees, () => E.route())));
     $$("[data-strole]", root).forEach((b) => (b.onclick = async () => { // 3.99.326: a company's AUTHORIZER or EMPLOYEE (SQL 152)
       const { error } = await sb.rpc("company_staff_role", { p_company: place.id, p_employee: b.dataset.strole, p_role: b.dataset.to });
       if (error) return fail(error, /company_staff_role|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 152 first" : "Could not change");
       toast(b.dataset.to === "authorizer" ? "Now an AUTHORIZER of the company." : "Now an EMPLOYEE of the company."); E.route();
     }));
   }
-  async function activeOfficePosts() {
-    const results = await Promise.all(["manila", "dhaka"].map(office => sb.rpc("office_director_post", { p_office: office })));
-    for (const result of results) if (result.error) throw result.error;
-    return new Set(results.flatMap(result => (result.data || []).map(employee => employee.id)));
-  }
   async function assignForm(kind, place, have) {
     const { data, error } = await sb.from("employees").select("id, first_name, last_name, employee_no, position, status").order("first_name");
     if (error) return fail(error, "Could not load the employees");
-    let posted;
-    try { posted = await activeOfficePosts(); } catch (error) { return fail(error, "Could not check office posts"); }
-    const list = (data || []).filter((x) => !posted.has(x.id) && !have.includes(x.id) && !["closed", "suspended", "rejected", "terminated"].includes(x.status));
+    const list = (data || []).filter((x) => !have.includes(x.id) && !["closed", "suspended", "rejected", "terminated"].includes(x.status));
     if (!list.length) return toast("No eligible employees are available.");
     const m = E.modal(`${place.label} · Assign Employee`, `<label for="oaEmp">Employee</label><select id="oaEmp">${list.map((x) => `<option value="${esc(x.id)}">${esc(empName(x))}${x.employee_no ? ` · ${esc(x.employee_no)}` : ""}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>
       <small class="muted">This becomes the employee’s workplace and replaces their previous assignment.</small>`,
@@ -996,75 +1032,10 @@
       e.target.disabled = true;
       const r = await sb.rpc("employee_place_set", { p_kind: kind, p_to: place.id, p_employee: $("#oaEmp", m.el).value });
       if (r.error) { e.target.disabled = false; return fail(r.error, need114(r.error, "pay_company_staff") || "Could not assign"); }
-      m.close(); toast("Employee assigned successfully. The employee has been notified."); E.route();
-    };
-  }
-  async function transferForm(kind, place, x) {
-    if (!x) return;
-    const os = await sb.from("outlets").select("id, code, name, status").order("code").then((r) => r.data || [], () => []); // 3.99.619: no companies
-    const opt = (k, r, label) => (k === kind && r.id === place.id ? "" : `<option value="${k}:${esc(r.id)}">${esc(label)}</option>`);
-    const shops = os.filter((r) => r.status !== "closed").map((r) => opt("outlet", r, r.name && r.name.toUpperCase() !== r.code.toUpperCase() ? `${r.code} · ${r.name}` : r.code)).join("");
-    const m = E.modal(`Transfer ${empName(x.employees)}`, `<div class="ol-from">From <b>${esc(place.label)}</b></div>
-      <label for="otTo">Transfer To</label><select id="otTo"><option value="office:">EO OFFICE</option>${shops ? `<optgroup label="Shops">${shops}</optgroup>` : ""}</select>
-      `,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="otSave">${ic("check")} Transfer</button>`);
-    $("[data-x]", m.el).onclick = () => m.close();
-    $("#otSave", m.el).onclick = async (e) => {
-      e.target.disabled = true;
-      const [tk, tid] = $("#otTo", m.el).value.split(":");
-      const r = await sb.rpc("employee_transfer", { p_employee: x.employee_id, p_from_kind: kind, p_from: place.id, p_to_kind: tk, p_to: tid || null });
-      if (r.error) { e.target.disabled = false; return fail(r.error, need114(r.error, "employee_transfer") || "Could not transfer"); }
-      m.close(); toast(`Transferred to ${String(r.data || "").split(" · ")[0]}. The employee is notified.`); E.route();
+      m.close(); toast("Employee assigned. The letter is in Messages."); E.route();
     };
   }
   E.assignStaff = assignForm; E.staffHtml = staffHtml; E.bindStaff = bindStaff; E.STAFF_SEL = STAFF_SEL;
-  // 3.99.326: the ASSIGNED EMPLOYEES of a regional office (Manila / Dhaka), on top of its page; the Director assigns
-  const OFFICE_NAME = { manila: "MANILA OFFICE", dhaka: "DHAKA OFFICE" };
-  async function officeStaff(el, office) {
-    if (!el) return;
-    const [{ data, error }, post] = await Promise.all([
-      sb.rpc("office_staff", { p_office: office }), sb.rpc("office_director_post", { p_office: office })
-    ]);
-    if (error) { el.hidden = true; return; }
-    const holder = post.data?.[0];
-    const list = (data || []).filter(x => x.id !== holder?.id);
-    // 3.99.622: one clean team card: the AUTHORIZED RESPONSIBLE row, then the assigned employees
-    const who = (x, name, sub) => `<a class="ot-emp" href="#employee/${esc(x.id)}"><span class="ot-av">${ic("user")}</span><span><b>${esc(String(name || "").toUpperCase())}</b><small>${esc(sub.filter(Boolean).join(" · ").toUpperCase())}</small></span>${ic("next")}</a>`;
-    el.innerHTML = `<div class="ot-row ot-resp"><span class="ot-ic">${ic("shield")}</span><div class="ot-t"><small>AUTHORIZED RESPONSIBLE</small>${post.error ? `<em>Office post unavailable. Apply database update 157.</em>` : holder ? "" : `<em>Not appointed yet</em>`}</div>
-        ${isAdmin() && !post.error ? `${holder ? `<button type="button" class="btn small ico" id="offPost" title="Replace" aria-label="Replace the authorized responsible">${ic("edit")}</button>` : `<button type="button" class="btn small" id="offPost">${ic("plus")} Appoint</button>`}` : ""}</div>
-      ${holder ? `<div class="ot-list">${who(holder, holder.full_name, [holder.card_no, holder.job_position])}</div>` : ""}
-      <div class="ot-row"><span class="ot-ic">${ic("users")}</span><div class="ot-t"><small>ASSIGNED EMPLOYEES</small><em>${list.length ? `${list.length} employee${list.length === 1 ? "" : "s"}` : "None yet"}</em></div>
-        ${isAdmin() ? `<button type="button" class="btn small primary" id="offAdd">${ic("plus")} Assign</button>` : ""}</div>
-      ${list.length ? `<div class="ot-list">${list.map((x) => who(x, x.full_name, [x.employee_no, x.job_position])).join("")}</div>` : ""}`;
-    el.classList.add("off-team");
-    el.hidden = false;
-    const choose = async (postRole) => {
-      const { data: emps, error: empError } = await sb.from("employees").select("id, first_name, last_name, employee_no, position, status").neq("status", "terminated").order("first_name");
-      if (empError) return fail(empError, "Could not load employees");
-      let posted;
-      try { posted = await activeOfficePosts(); } catch (error) { return fail(error, "Could not check office posts"); }
-      const have = new Set(list.map((x) => x.id));
-      const rows = (emps || []).filter((x) => !posted.has(x.id) && x.status === "active" && (postRole || !have.has(x.id)));
-      const m = E.modal(`${postRole ? "AUTHORIZED RESPONSIBLE" : "Assign Employee"} · ${OFFICE_NAME[office]}`, `<p class="muted">${postRole ? "This becomes the employee’s only workplace. They hold this post until replaced." : "The employee moves to this office and receives an assignment notification."}</p>
-        <div class="asg-list">${rows.map((x) => `<label class="asg-row"><input type="radio" name="offEmp" value="${esc(x.id)}"><span><b>${esc(E.fullName(x).toUpperCase())}</b><small>${esc([x.employee_no, x.position].filter(Boolean).join(" · "))}</small></span></label>`).join("") || `<div class="muted">No other employee.</div>`}</div>`,
-        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
-      $("[data-x]", m.el).onclick = m.close;
-      $("[data-ok]", m.el).onclick = async (e) => {
-        const id = $("input[name=offEmp]:checked", m.el)?.value; if (!id) return toast("Please select the employee.", true);
-        const button = e.currentTarget;
-        E.setBusy(button, true);
-        const { error: er } = postRole ? await sb.rpc("set_office_director_post", { p_employee: id, p_office: office }) : await sb.rpc("employee_place_set", { p_employee: id, p_kind: office, p_to: null });
-        if (er) { E.setBusy(button, false); return fail(er, /Unknown place|employee_place_set/.test(er.message || "") ? "Run the database update 152 first" : "Could not assign"); }
-        E.refreshNotifications();
-        m.close(); toast(postRole ? "AUTHORIZED RESPONSIBLE updated." : "Employee assigned."); officeStaff(el, office);
-      };
-    };
-    if ($("#offAdd", el)) $("#offAdd", el).onclick = () => choose(false);
-    if ($("#offPost", el)) $("#offPost", el).onclick = () => choose(true);
-  }
-  E.officeStaff = officeStaff;
-
-
   // ---------- 3.99.432: THE MONTHLY SALES REPORT and PNL of a shop (the locked layout; 3.99.704: Profit & Loss renamed PNL) ----------
   // From the shop's daily sales and expenses of the month. Gross profit = 50% of sales. Operating expenses: the rent (the
   // monthly rent, or what was paid if more), salaries, bills, daily operation and other costs recorded in the month (not
@@ -1497,29 +1468,4 @@
     storeHead(o);
     $$(".preview .page").forEach((pg) => pg.classList.add("dsr-page")); // 3.99.374: the same clean close as the daily report; no barcode in the letterhead
   }
-
-  // ======================================================================
-  // 3.99.156: REGIONAL OFFICE: one menu item with Purchase Order, Billing and E-Bill inside
-  // ======================================================================
-  E.regTabs = (on) => { const it = E.regionalItems(); return it.length > 1 ? `<nav class="subnav reg-nav" aria-label="Dhaka office sections"><a href="#regional" class="${on === "regional" ? "on" : ""}">${ic("globe")} Dhaka Office</a>${it.map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${esc(l)}</a>`).join("")}</nav>` : ""; };
-  const REG_SAY = { purchase: "Purchase requests, negotiations and approvals", billing: "Company payments and vouchers", inventory: "Shipment bills, release status and payments" };
-  V.regional = async () => {
-    const it = E.regionalItems();
-
-    // 3.99.527: the office in Dhaka, MODINA FASHION, on top of the page
-    E.shell("regional", "Dhaka Office", `<section class="dk-hero" aria-label="The office in Dhaka"><span class="dk-ic">${ic("building")}</span>
-        <div class="dk-m"><small>THE OFFICE IN DHAKA</small><b>MODINA FASHION</b><em>${ic("pin")} DHAKA, BANGLADESH</em></div><i class="dk-flag" title="Bangladesh" aria-hidden="true"></i></section>
-      <section class="off-hours" id="offHours" hidden></section><section class="off-staff" id="offStaff" hidden></section><div class="reg-cards">${it.map(([k, l, icon]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(REG_SAY[k] || "")}</small><em id="regN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>`);
-    const here = E.stillHere();
-    officeStaff($("#offStaff"), "dhaka"); E.officeReport?.("Dhaka Office"); // 3.99.326
-    E.officeHoursBox?.($("#offHours"), "DHAKA"); // 3.99.583: Dhaka hours, shown in my time
-    const cnt = (q) => q.then((r) => (r.error ? null : r.count), () => null);
-    const ask = {
-      purchase: () => cnt(sb.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "negotiation"])).then((n) => (n == null ? "" : n ? `${n} waiting for approval` : "Nothing waiting")),
-      billing: () => cnt(sb.from("pay_companies").select("id", { count: "exact", head: true }).eq("office","dhaka")).then((n) => (n == null ? "" : `${n} compan${n === 1 ? "y" : "ies"}`)),
-      inventory: () => cnt(sb.from("stock_bills").select("id", { count: "exact", head: true }).neq("status", "paid")).then((n) => (n == null ? "" : n ? `${n} not paid yet` : "All paid"))
-    };
-    await Promise.all(it.map(([k]) => (ask[k] ? ask[k]().then((t) => { if (here() && $(`#regN-${k}`)) $(`#regN-${k}`).textContent = t; }) : null)));
-    E.setRecords(`Dhaka Office: ${it.length}`);
-  };
 })();

@@ -923,7 +923,7 @@
     ]);
     return [[apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [prints, "Print request", "#printreqs"],
-      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "New device approval", "#devices"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
+      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "New device approval", "#logins"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
   E.todoItems = todoItems;
 
@@ -2618,7 +2618,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           <fieldset class="opt"><legend>Warehouse Check</legend><div class="fields wide">
             <label for="cmAssign">Assigned By</label><input type="text" id="cmAssign" value="${esc(myName())}">
             <label for="cmNotes">Inspection Notes</label><textarea id="cmNotes" rows="3" placeholder="e.g. PROOF OF VIDEO 60% GREEN SUBMITTED"></textarea>
-            <label for="cmFactory">Factory Status</label><textarea id="cmFactory" rows="2" placeholder="e.g. PENDING REVIEW FACTORY — MODINA APPARELS PVT, DHAKA"></textarea>
+            <label for="cmFactory">Factory Status</label><textarea id="cmFactory" rows="2" placeholder="e.g. PENDING REVIEW FACTORY — MODINA FASHION"></textarea>
             ${fileField("cmProof", "Proof (photos / video)", 'multiple accept="image/*,video/*,application/pdf"')}</div></fieldset>
         </div>
         <div class="wfoot"><button type="button" class="btn" id="cmCancel">Cancel</button><button type="submit" class="btn primary">Submit for Approval</button></div>
@@ -3267,7 +3267,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
       </div>
-      <div class="me-grid me-two"><fieldset class="opt dev-card" id="mpDev" hidden></fieldset><div id="mpPk" hidden></div></div>
+      <div class="me-grid me-two"><div id="mpPk" hidden></div></div>
+      ${isAdmin() ? "" : `<h3 class="me-h">${ic("handshake")} My Agreements</h3><div id="mpAgr"></div>`}
       <h3 class="me-h">${ic("edit")} Signature &amp; Stamp</h3>
       <div class="me-grid me-two me-sig">
       <fieldset class="opt stampset"><legend>My Stamp</legend><div class="stamp-show">${stampHtml({ name: S.profile.full_name || "", pos: E.personTitle?.(S.profile.role, emp?.position) || "", eoid: emp?.employee_no || "", boss: isAdmin() })}</div></fieldset>
@@ -3293,7 +3294,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
-    E.myDevices?.($("#mpDev")); // 3.80: the devices this login signs in on
+    E.agreementsBox?.($("#mpAgr"), { profile_id: S.profile.id, role: S.profile.role });
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
     if ($("#mpDel")) $("#mpDel").onclick = async () => {
       $("#mpDel").disabled = true;
@@ -3404,7 +3405,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // requests and the document log, the logo, the data backup and the file clean-up
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Logins & Access")}${tool("devices", "device", "Devices")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("legal", "doc", "Terms & Conditions")}${tool("register", "download", "Download Log")}
+        ${tool("logins", "key", "Login & Access")}${tool("evadata", "crown", "EVA Records")}${tool("printreqs", "print", "Print Requests · Document Log")}${tool("register", "download", "Download Log")}
         <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Password</b>${ic("next")}</button></div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
