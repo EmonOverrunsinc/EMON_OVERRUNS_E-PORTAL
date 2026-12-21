@@ -8397,3 +8397,36 @@ html { touch-action: pan-x pan-y; }
 @media (pointer: coarse) and (min-width: 641px) { #main .btn, #main .btn.small, #main .seg button { min-height: 38px; } } /* an iPad: buttons big enough for a finger */
 #main .window .fields:not(:has(input, select, textarea)) { align-content: start; } /* two columns of details: the same line height in both */
 @media (max-width: 640px) { .ins-calc { width: 100%; } .ins-calc td { white-space: normal; padding: 7px 6px; } }
+
+/* ===================== 3.99.727: THE SALES REPORT and PNL of a shop: a clean, clear design on the company letterhead ===================== */
+.pn-doc { font-size: 10px; }
+.pn-info { display: grid; grid-template-columns: 1.4fr 1.4fr 1fr .8fr; gap: 0; margin: 3mm 0 0; border: 1px solid #d6e0f2; border-radius: 4px; }
+.pn-info > span { padding: 1.8mm 3mm; border-left: 1px solid #d6e0f2; min-width: 0; }
+.pn-info > span:first-child { border-left: 0; }
+.pn-info small, .pn-figs small { display: block; font-size: 7.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6b7487; }
+.pn-info b { display: block; margin-top: .6mm; font-size: 10px; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-figs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 3mm 0 1mm; border-top: 2px solid #1d4fb0; border-bottom: 1px solid #d6e0f2; }
+.pn-figs > div { padding: 2.4mm 3mm 2.6mm; border-left: 1px solid #e6ecf7; min-width: 0; }
+.pn-figs > div:first-child { border-left: 0; padding-left: 0; }
+.pn-figs b { display: block; margin-top: 1mm; font-size: 13px; font-weight: 800; color: #1d4fb0; white-space: nowrap; }
+.pn-figs span { display: block; margin-top: .5mm; min-height: 9px; font-size: 8px; color: #6b7487; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-doc .neg { color: #c43c3c !important; } .pn-doc .pos { color: #1e8e4e; }
+.pn-doc .pn-sec { margin: 4mm 0 0; }
+.pn-doc .pn-sec h4 small { float: right; font-weight: 600; text-transform: none; letter-spacing: 0; color: #6b7487; opacity: 1; }
+.pn-chart { display: block; width: 100%; height: auto; margin-top: 1.5mm; }
+.pn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; margin-top: 1mm; }
+.pn-t { width: 100%; border-collapse: collapse; font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.pn-t th { background: none !important; padding: 1mm 1.5mm 1.2mm; text-align: left; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6b7487 !important; border-bottom: 1.5px solid #1d4fb0; }
+.pn-t td { padding: .9mm 1.5mm; border-bottom: 1px solid #eef1f6; }
+.pn-t .r { text-align: right; }
+.pn-t tfoot td { padding-top: 1.4mm; font-weight: 800; color: #1d4fb0; border-top: 1.5px solid #1d4fb0; border-bottom: 0; }
+.pn-pl { display: grid; grid-template-columns: 1.2fr 1fr; gap: 6mm; align-items: start; }
+.pn-st td { padding: 1.3mm 1.5mm; font-size: 10px; }
+.pn-st tr.b td, .pn-st tr.sub td { font-weight: 800; }
+.pn-st tr.sub td { border-top: 1px solid #1d4fb0; background: #f5f8fe; }
+.pn-st tr.in td:first-child { padding-left: 5mm; color: #4a5568; }
+.pn-st tr.net td { padding: 2mm 1.5mm; font-size: 11.5px; font-weight: 800; border-top: 2px solid #1d4fb0; border-bottom: 2px solid #1d4fb0; }
+.pn-be { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: 10px; }
+.pn-be dt, .pn-be dd { margin: 0; padding: 1.4mm 0; border-bottom: 1px solid #eef1f6; }
+.pn-be dd { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pn-note { margin: 3mm 0 0; font-size: 8px; line-height: 1.55; color: #6b7487; }
