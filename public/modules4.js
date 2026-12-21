@@ -53,7 +53,7 @@
   ];
   V.inventory = async () => {
     const w = E.canWrite("inventory");
-    E.shell("inventory", "E-Bills", `${E.regTabs ? E.regTabs("inventory") : ""}
+    E.shell("inventory", "E-Bills", `${E.eoTabs("inventory")}
       <div class="tiles" id="ivTiles">${["E-Bills", "At SHIP (Not Released)", "Total Cost (BDT)", "Balance (BDT)", "Net Balance (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
       <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newstockbill">${ic("plus")} New E-Bill</a>` : ""}</div>
       <div class="tabs" id="ivF"><button type="button" class="on" data-f="">All</button>${STATUS.map((s) => `<button type="button" data-f="${s}">${STATUS_NAME[s].toUpperCase()}</button>`).join("")}</div>
@@ -101,8 +101,8 @@
     if (!E.canWrite("inventory")) { location.hash = "inventory"; return; }
     E.shell("newstockbill", "New E-Bill", busy());
     const here = E.stillHere();
-    let { data: cos, error } = await sb.from("pay_companies").select("id, name, status").neq("office", "manila").order("name"); // 3.99.163: E-Bill is Dhaka's
-    if (error && /office/i.test(error.message || "")) ({ data: cos, error } = await sb.from("pay_companies").select("id, name, status").order("name"));
+    const { data: cos, error } = await sb.from("pay_companies").select("*").order("name");
+    cos?.sort((a, b) => !!b.e_bills - !!a.e_bills); // SQL 270: the company with shipments (MODINA FASHION) first
     if (!here()) return; // 3.35: not drawn over the page the person went to
     if (error) return fail(error, "Could not load the companies");
     if (!(cos || []).length) {
