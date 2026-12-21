@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/blob/main/SECURITY.md
+    about: Please do not open a public issue for security problems. Follow the security policy instead.
+  - name: Contact EMON OVERRUNS
+    url: https://www.emonoverruns.online
+    about: Questions about an account, an order or a document go to the company through the website.
