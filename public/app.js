@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.715"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.722"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.715"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.722"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -327,13 +327,12 @@
     const k = role === "admin" ? "gold" : ({ "staff-silver": "silver", "staff-bronze": "bronze" })[titleTier(position)] || "plain";
     return `<span class="tbadge tb-${k}${assigned ? " assigned-profile-badge" : ""}">${k === "gold" ? ic("crown") : ""}<b>${t}</b></span>`; };
   // 3.99.234: where someone works: the shop (its logo, code and name), a company, or the EO OFFICE; and since when
-  const officeText = (t) => String(t || "").replace(/REGIONAL OFFICE (MANILA|DHAKA)/gi, (m, c) => `${c.toUpperCase()} OFFICE`); // 3.99.436
+  const officeText = (t) => String(t || "").replace(/REGIONAL OFFICE (MANILA|DHAKA)/gi, "MANILA OFFICE"); // 3.99.436; SQL 270: one office
   const placeBadge = (pl, cls = "") => {
     if (!pl || !pl.kind) return "";
     const logo = pl.kind === "outlet" && pl.outlet && window.EO.storeLogo ? window.EO.storeLogo(pl.outlet, "wp-logo") : `<span class="wp-ic">${ic(pl.kind === "office" ? "warehouse" : "building")}</span>`;
     const since = pl.since ? `<small>SINCE ${esc(mdy(String(pl.since).slice(0, 10)))}</small>` : "";
-    const off = (t) => String(t || "").replace(/^REGIONAL OFFICE (MANILA|DHAKA)$/i, "$1 OFFICE"); // 3.99.436: the short office names
-    pl = { ...pl, code: off(pl.code), name: off(pl.name) };
+    pl = { ...pl, code: officeText(pl.code), name: officeText(pl.name) };
     return `<span class="wp-badge wp-${esc(pl.kind)} ${cls}">${logo}<span><b>${esc(String(pl.code || "").toUpperCase())}</b>${pl.name && pl.name !== pl.code ? `<em>${esc(String(pl.name).toUpperCase())}</em>` : ""}${since}</span></span>`;
   };
   // 3.99.269: DOWNLOAD LOG of a customer, an employee or a company: "2026-11-23T04:21:30Z  WHAT · BY · NOTE"
@@ -492,7 +491,7 @@
     order: '<path d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h205q5-35 32-57.5t63-22.5q36 0 63 22.5t32 57.5h205q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm0-60h600v-600H180v600Zm130-100h213q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H310q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-170h340q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H310q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-170h340q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H310q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm194.5-187.5Q515-818 515-832t-10.5-24.5Q494-867 480-867t-24.5 10.5Q445-846 445-832t10.5 24.5Q466-797 480-797t24.5-10.5ZM180-180v-600 600Z"/>',
     tag: '<path d="M863-404 557-97q-9 8.5-20.25 12.75T514.25-80Q503-80 492-84.5T472-97L98-472q-8-8-13-18.96-5-10.95-5-23.04v-306q0-24.75 17.63-42.38Q115.25-880 140-880h307q12.07 0 23.39 4.87Q481.7-870.25 490-862l373 373q9.39 9 13.7 20.25 4.3 11.25 4.3 22.5t-4.5 22.75Q872-412 863-404ZM516-138l306-307-375-375H140v304l376 378ZM245-664q21 0 36.5-15.5T297-716q0-21-15.5-36.5T245-768q-21 0-36.5 15.5T193-716q0 21 15.5 36.5T245-664Zm236 185Z"/>',
     clock: '<path d="M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Zm0-400Zm0 340q140 0 240-100t100-240q0-140-100-240T480-820q-140 0-240 100T140-480q0 140 100 240t240 100Z"/>',
-    play: '<path d="M320-200v-560l440 280-440 280Z"/>', // 3.99.715: voice messages
+    play: '<path d="M320-200v-560l440 280-440 280Z"/>', // 3.99.722: voice messages
     pause: '<path d="M560-200v-560h160v560H560Zm-320 0v-560h160v560H240Z"/>',
     mic: '<path d="M408-453.92q-29-30.91-29-75.08v-251q0-41.67 29.44-70.83Q437.88-880 479.94-880t71.56 29.17Q581-821.67 581-780v251q0 44.17-29 75.08Q523-423 480-423t-72-30.92ZM480-651Zm-30 501v-106q-96-11-166.5-77.5T202-498q-2-12.85 6.59-21.93 8.6-9.07 21.5-9.07 12.91 0 21.41 9t10.5 22q12 81 74.71 132.5Q399.42-314 479.65-314q81.35 0 143.85-51.5T698-498q2-13 10.68-22 8.67-9 21.5-9 12.82 0 21.32 9.07 8.5 9.08 6.5 21.93-11 97-81 164t-167 78v106q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm59.5-346.5Q521-510 521-529v-251q0-17-11.79-28.5T480-820q-17.42 0-29.21 11.5T439-780v251q0 19 11.5 32.5T480-483q18 0 29.5-13.5Z"/>',
     folder: '<path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h256q12.44 0 23.72 5t19.37 13.09L481-740h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"/>',
@@ -1630,11 +1629,11 @@
     { k: "payments", icon: "wallet", label: "Payments" },
     { k: "employees", icon: "users", label: "Employees" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office" }, // 3.99.158: was EO-Office
-    { k: "regional", icon: "globe", label: "Dhaka Office" }, // 3.99.156: Lot Purchase, Billing and E-Bill are inside
+    { k: "modina", icon: "globe", label: "Modina Fashion" }, // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
     { k: "outlets", icon: "building", label: "Stores" } // 3.99.116: the shops
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
-  const EO_MODULES = ["eooffice", "creditmemos", "projects", "mbilling", "outlets"]; // 3.99.163: + Manila Billing
+  const EO_MODULES = ["eooffice", "creditmemos", "projects", "billing", "purchase", "inventory", "outlets"]; // SQL 270: with Lot Purchases, Billing and E-Bills
   // Which menu item (module) each page belongs to; pages a user has no access to are blocked.
   const MODULE_OF = {
     customers: "customers", newcustomer: "customers", customer: "customers", statements: "customers", order: "customers",
@@ -1644,19 +1643,21 @@
     creditmemos: "creditmemos", newcreditmemo: "creditmemos", creditmemo: "creditmemos",
     employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees", cardapps: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
     projects: "projects", newproject: "projects", project: "projects",
-    billing: "billing", newpaycompany: ["billing", "mbilling"], paycompany: ["billing", "mbilling"], newvoucher: ["billing", "mbilling"], voucher: ["billing", "mbilling"], ebill: ["billing", "inventory"],
-    mbilling: "mbilling", // 3.99.163: Manila Office › Billing (its own companies; "15 Manila Billing")
+    billing: "billing", newpaycompany: "billing", paycompany: "billing", newvoucher: "billing", voucher: "billing", ebill: ["billing", "inventory"],
+    modina: ["billing", "inventory"],
     inventory: "inventory", newstockbill: "inventory", stockbill: "inventory",
     outlets: "outlets", outlet: "outlets", // 3.99.116: its own access "14 Stores"
     register: "eooffice", // 3.99.279: the Document Register (the page itself lets only the Director in)
     eooffice: EO_MODULES, newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice",
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
-    regional: ["purchase", "billing", "inventory"], // 3.99.156: REGIONAL OFFICE opens for anyone who may open one of them
     custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
   };
   // Admins see everything; NULL modules = all (older accounts).
   // 3.31: Employees, Payroll and Job Applications come with EO-Office (there is no Employee (HR) access any more)
-  const hasModule = (m) => !m || isAdmin() || isCoAdmin() || !S.profile?.modules || S.profile.modules.includes(m === "employees" ? "eooffice" : m);
+  // SQL 270: one Billing for the one office: the old "Manila Billing" access opens it too; an employee who replaces another
+  // today has the stores for that day
+  const hasModule = (m) => { const mine = S.profile?.modules;
+    return !m || isAdmin() || isCoAdmin() || !mine || mine.includes(m === "employees" ? "eooffice" : m) || (m === "billing" && mine.includes("mbilling")) || (m === "outlets" && !!S.workday?.cover); };
   // 3.96: the statements of account only for those who see the money history (EMON HASAN, or "13 See Balances & History")
   const canOpen = (key) => { if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
   // Staff may add records in the sections they can open; viewers only look.
@@ -1669,16 +1670,12 @@
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
     // 3.99.57: EVA AI opens only as the chat panel (the EVA button at the top), not from the menu
-    ["legal", "Legal Terms", () => !isAdmin(), "doc"], // 3.69: the terms every login accepts; EMON HASAN: in Settings (3.99.494)
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
-  // 3.99.156: the pages inside REGIONAL OFFICE (Purchase Order only for EMON OVERRUNS staff, as before)
-  const REGIONAL = [["purchase", "Lot Purchases", "order"], ["billing", "Billing", "building"], ["inventory", "E-Bills", "box"]];
-  const regionalItems = () => REGIONAL.filter(([k]) => (k === "purchase" ? isStaff() && hasModule("purchase") : hasModule(k)));
-  const REG_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"];
-  const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", devices: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", regional: "regional", mbilling: "eooffice", boxlist: "eooffice", ...Object.fromEntries(REG_PAGES.map((k) => [k, "regional"])) };
+  const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
+  const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", evadata: "settings", printreqs: "settings", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
-  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard" };
+  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   const isPhone = () => window.innerWidth < 900;
@@ -1768,7 +1765,7 @@
   }
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
-    const items = MENU.filter((m) => m.k === "dashboard" || (m.k === "regional" ? regionalItems().length > 0 : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || x !== "eooffice").some(hasModule) : hasModule(m.k)));
+    const items = MENU.filter((m) => m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
     const main = items.map((m, i) => `<a href="#${m.k}" style="--i:${i}" class="${m.k === cur ? "active" : ""}"><span class="num">${ic(m.icon)}</span><span class="lbl">${esc(m.label)}</span></a>`).join("");
     const other = OTHER.filter((o) => o[2]()).map(([k, label, , icon], j) => `<a href="#${k}" style="--i:${items.length + j + 1}" class="sub ${k === cur ? "active" : ""}"><span class="num">${ic(icon)}</span><span class="lbl">${esc(label)}</span></a>`).join("");
     const av = avatarUrl();
@@ -2071,10 +2068,9 @@
   function notificationActions(n) {
     if (!n.request) return n.done_at ? '<span class="done-mark">✓ DONE</span>' : "";
     const { kind } = n.request;
-    const approve = kind === "transfer" ? "Read & Accept" : "Approve";
     const reject = declineLabels[kind] || "Reject";
-    return `<button type="button" class="btn small ok" data-note-action="approve" data-note-id="${esc(n.id)}">${ic("check")} ${approve}</button>`
-      + (kind === "transfer" ? "" : `<button type="button" class="btn small" data-note-action="reject" data-note-id="${esc(n.id)}">${ic("x")} ${reject}</button>`);
+    return `<button type="button" class="btn small ok" data-note-action="approve" data-note-id="${esc(n.id)}">${ic("check")} Approve</button>`
+      + `<button type="button" class="btn small" data-note-action="reject" data-note-id="${esc(n.id)}">${ic("x")} ${reject}</button>`;
   }
 
   function bindNotificationActions(box, rows) {
@@ -2106,7 +2102,7 @@
         });
         if (error) fail(error, "Could not decide the request");
         else if (data === "resolved") toast("This request is no longer pending.");
-        else toast(kind === "transfer" ? "Read & accepted. The Director is told." : action === "approve" ? "Approved." : "Done.");
+        else toast(action === "approve" ? "Approved." : "Done.");
         await refreshNotifications();
       } finally {
         controls.forEach((control) => (control.disabled = false));
@@ -4108,72 +4104,6 @@
     load();
   }
 
-  // ---------- Login accounts (admin) ----------
-  async function viewUsers() {
-    if (!isAdmin()) { location.hash = "dashboard"; return; }
-    shell("logins", "Logins", `
-      <div class="options"><fieldset class="opt"><legend>Filter</legend><div class="fields">
-        <label for="uStatus">Status</label><select id="uStatus"><option value="">All</option><option value="pending">Pending (applicants)</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
-      </div></fieldset></div>
-      <div id="uList">${busy()}</div>`);
-    const fresh = loadGuard();
-    const load = async () => {
-      const ok = fresh();
-      let q = sb.from("profiles").select("*").order("created_at", { ascending: false });
-      if ($("#uStatus").value) q = q.eq("status", $("#uStatus").value);
-      const [{ data, error }, { data: emps }] = await Promise.all([q, sb.from("employees").select("profile_id, position, employee_no, phone").not("profile_id", "is", null)]);
-      if (!ok()) return;
-      const posOf = new Map((emps || []).map((e) => [e.profile_id, e.position]));
-      const empOf = new Map((emps || []).map((e) => [e.profile_id, e]));
-      if (error) return fail(error, "Could not load users");
-      const rows = data || [];
-      const me = S.profile.id;
-      const gone = (r) => r.full_name === "Deleted User" && !r.email; // an account deleted in 2.4 that kept records still name
-      const sel = (id, field, val, opts, label = (o) => o) => `<select data-u="${id}" data-f="${field}" ${id === me ? "disabled" : ""} style="width:auto">${opts.map((o) => `<option value="${o}" ${o === val ? "selected" : ""}>${esc(label(o))}</option>`).join("")}</select>`;
-      const cols = [
-        { label: "Name", get: (r) => r.full_name || "" }, { label: "Username", get: (r) => r.username ? "@" + r.username : "" }, { label: "Email", get: (r) => r.email || "" },
-        { label: "Position", get: (r) => personTitle(r.role, posOf.get(r.id)) },
-        { label: "Access Level", html: (r) => sel(r.id, "role", r.role, ["admin", "coadmin", "staff", "viewer"], (x) => (x === "viewer" ? "User (view only)" : roleName(x))) },
-        { label: "Status", html: (r) => sel(r.id, "status", r.status, ["pending", "active", "disabled"], (o) => o[0].toUpperCase() + o.slice(1)) + " " + pill(r.status) },
-        { label: "Last Seen", html: (r) => r.status === "active" && online(r.last_seen_at) ? `<span class="dot-on"></span> Active now` : esc(r.last_seen_at ? timeAgo(r.last_seen_at) : "—") },
-        { label: "Joined", get: (r) => mdy(r.created_at) },
-        { label: "Signature", html: (r) => `${r.signature_path ? `<button type="button" class="btn small ico" data-sig="${r.id}" title="Signature" aria-label="Signature">${ic("edit")}</button>` : `<button type="button" class="btn small" data-sig="${r.id}">${ic("plus")} Add</button>`} ${r.signature_path ? window.EO.sigPill(r.signature_status) : ""}` },
-        { label: "", html: (r) => r.id === me ? "<small>You</small>" : gone(r) ? "<small>Deleted</small>"
-          : `<button type="button" class="btn primary" data-save="${r.id}">Save</button> <button type="button" class="btn danger" data-del="${r.id}" title="Delete this account">${ic("trash")} Delete</button>` }
-      ];
-      const waiting = rows.filter((r) => r.signature_status === "pending");
-      $("#uList").innerHTML = `${waiting.length ? `<div class="banner warn">${waiting.length} signature(s) waiting for your approval: ${waiting.map((r) => esc(r.full_name || r.email)).join(", ")}. Press <b>Signature</b> to approve.</div>` : ""}${grid({ cols, rows })}`;
-      $$("[data-sig]").forEach((b) => (b.onclick = () => signatureDialog(rows.find((r) => r.id === b.dataset.sig), empOf.get(b.dataset.sig), load)));
-      $$("[data-save]").forEach((b) => (b.onclick = async () => {
-        const id = b.dataset.save;
-        const patch = {}; $$(`select[data-u="${id}"]`).forEach((s) => (patch[s.dataset.f] = s.value));
-        const { error: e2 } = await sb.from("profiles").update(patch).eq("id", id);
-        if (e2) return fail(e2, "Could not save the user");
-        toast("User saved successfully."); load();
-      }));
-      // 2.4: delete an account (when the person asks for it: Request Account Deletion arrives in Contact Messages)
-      $$("[data-del]").forEach((b) => (b.onclick = async () => {
-        const u = rows.find((r) => r.id === b.dataset.del);
-        if (!(await confirmBox(`Delete the account of <b>${esc(u.full_name || u.email)}</b>?<br><br>Their login, name, photo, signature, chat messages, community posts and a job application that was not approved are deleted. Records the business keeps (invoices, receipts, payslips, order letters) stay and show <b>Deleted User</b>. This cannot be undone.`, { title: "Delete Account", ok: "Delete Account", danger: true }))) return;
-        b.disabled = true;
-        const { data, error: e3 } = await sb.rpc("delete_user_account", { p_id: u.id });
-        if (e3) {
-          b.disabled = false;
-          // the database update 2.4 (017_play_store.sql) is not on the server yet
-          if (e3.code === "PGRST202") return toast("Deleting accounts needs database update 2.4 first (017_play_store.sql in the Supabase SQL Editor).", true);
-          return fail(e3, "Could not delete the account");
-        }
-        // the stored files of the account
-        if (data?.avatars?.length) await sb.storage.from("avatars").remove(data.avatars);
-        if (data?.records?.length) await sb.storage.from("records").remove(data.records);
-        toast(data?.result === "deleted" ? "Account deleted." : "Account deleted. The records the business keeps now show Deleted User.");
-        load();
-      }));
-      setRecords(`Users: ${rows.length} · Pending: ${rows.filter((r) => r.status === "pending").length}`);
-    };
-    $("#uStatus").onchange = load;
-    load();
-  }
   // A person's signature (Director): see it, approve or reject it, take it off, upload it for them (approved at once),
   async function signatureDialog(u, emp, reload) {
     const X = window.EO, pic = await X.signaturePic(u.signature_path, u.full_name);
@@ -4202,7 +4132,7 @@
   }
 
   // ---------- router ----------
-  const BUILTIN = { forms: viewForms, logins: viewUsers };
+  const BUILTIN = { forms: viewForms };
   // 2.9: each page is remembered as it was left (scroll, what was typed or chosen, the open tab). Back slides the page
   // in from the left (iOS) and puts it back as it was; a new page slides in from the right.
   let navDir = "fwd", shownHash = null;
@@ -4285,7 +4215,7 @@
   }
   // 3.99.494: THE VAULT: Settings and the sensitive tools open only with the Director's 6-digit PIN (checked on the server,
   // SQL 204). The first time the PIN is created; then it is asked again after 10 minutes. Before 204 is run: open as before.
-  const VAULT_KEYS = new Set(["settings", "logins", "devices", "evadata", "printreqs", "legal", "tracking", "privatefiles", "register"]);
+  const VAULT_KEYS = new Set(["settings", "logins", "evadata", "printreqs", "tracking", "privatefiles", "register"]);
   let vaultUntil = 0;
   // 3.99.578: ONE PASSWORD: Settings, private details and the Authorization open with the LOGIN PASSWORD (no PIN; SQL 221).
   // Before 221 is run the old 6-digit PIN window is used.
@@ -4418,6 +4348,8 @@
     eoidsReady(); // 3.99.553
     // 3.80: a new device waits for approval first (nothing of the portal opens on it)
     if (window.EO.deviceGate && !(await window.EO.deviceGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
+    // SQL 270: a day off, or no work place: nothing of the portal opens on that day (the server gives no data either)
+    if (window.EO.workdayGate && !(await window.EO.workdayGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     // 3.70: nothing of the portal opens until this login has agreed (Reject signs them out)
     if (window.EO.legalGate && !(await window.EO.legalGate())) { closePreview(); stopTimers(); $$(".chat-panel, .eva-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     kickOthers(); // 3.99.630: one device at a time
@@ -4596,12 +4528,12 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
+  Object.assign(window.EO, { signatureDialog, xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, canAI, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    shell, miniShell, grid, bindGrid, hasModule, regionalItems, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
