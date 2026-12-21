@@ -29,6 +29,7 @@ chmod 4755 "$ROOT/opt/$PKG/chrome-sandbox"
 ln -s "/opt/$PKG/e-portal" "$ROOT/usr/bin/$PKG"
 install -m 644 "$PKG.desktop" "$ROOT/usr/share/applications/$PKG.desktop"
 install -m 644 "$WIN/icon.png" "$ROOT/usr/share/icons/hicolor/256x256/apps/$PKG.png"
+install -D -m 644 "$PKG.metainfo.xml" "$ROOT/usr/share/metainfo/$PKG.metainfo.xml"
 install -m 644 apparmor-profile "$ROOT/etc/apparmor.d/$PKG"
 install -m 755 postinst postrm "$ROOT/DEBIAN/"
 SIZE=$(du -sk --exclude=DEBIAN "$ROOT" | cut -f1)
@@ -42,7 +43,7 @@ Installed-Size: $SIZE
 Maintainer: EMON OVERRUNS <emonoverruns@gmail.com>
 Homepage: https://www.emonoverruns.online
 Depends: libgtk-3-0t64 | libgtk-3-0, libnss3, libnotify4, libxss1, libxtst6, xdg-utils, libatspi2.0-0t64 | libatspi2.0-0, libuuid1, libsecret-1-0, libasound2t64 | libasound2, libgbm1, libdrm2, libxkbcommon0
-Description: EMON OVERRUNS E-Portal
+Description: EMON OVERRUNS E-Portal, the business portal in its own window
  The live EMON OVERRUNS E-Portal (www.emonoverruns.online) in its own window,
  with printing, downloads to the Downloads folder and update notices.
 CONTROL

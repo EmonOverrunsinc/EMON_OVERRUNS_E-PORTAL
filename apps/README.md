@@ -42,7 +42,8 @@ The Windows app's code (`windows/main.js`, `preload.js`, `updater.js` and its pa
 newer (64-bit PC) as a `.deb`. It does everything the Windows app does (own window, logo and loading circle, Print,
 Download to Downloads, links outside the app, one copy at a time, window size remembered) **except scanning**: there
 is no Scan button in the Linux app. `linux/` holds only its version (`package.json`), the menu entry, the AppArmor
-profile that Ubuntu 23.10+ needs for the Chromium sandbox, and `build.sh`.
+profile that Ubuntu 23.10+ needs for the Chromium sandbox, the App Center details
+(`emon-overruns-e-portal.metainfo.xml`: add a `<release>` line for each new version) and `build.sh`.
 
 Install: download `emon-overruns-e-portal_<version>_amd64.deb`, open it and press **Install** (App Center), or
 
