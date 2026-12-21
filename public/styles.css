@@ -8387,3 +8387,18 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.713: the status bar at the bottom always stays on top of the page (the store cards have z-index 1 inside, which
    painted them over the bar on iPad and phone); under the top bar (30), the menu, windows and messages */
 #app > .statusbar { z-index: 25; }
+
+/* 3.99.714: OPEN NOW / CLOSED NOW as a small button like SOA and Others; today's times on one line under the buttons */
+.os-tile.door-tile.go { background: #16a34a; border-color: #12873d; color: #fff; }
+.os-tile.door-tile.go:hover { background: #12873d; }
+.os-tile.door-tile.shut { background: #dc2626; border-color: #b91c1c; color: #fff; }
+.os-tile.door-tile.shut:hover { background: #b91c1c; }
+.os-tile.door-tile .ic { color: #fff; }
+.os-tile.door-tile { box-shadow: 0 4px 0 rgba(0, 0, 0, .18), var(--shadow-1); }
+.os-tile.door-tile:active, .os-tile.door-tile.is-busy { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .18); }
+.os-tile.door-tile.is-busy { opacity: .75; cursor: progress; }
+.os-doorline { display: flex; align-items: flex-start; gap: 6px; margin: -6px 0 14px; font-size: 12.5px; color: #4b5873; }
+.os-doorline .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; color: #1d4fb0; }
+.os-doorline b { color: #1e2329; }
+.os-doorline .linkbtn { font-size: 12.5px; }
+#osDoorHint:not(:empty) { display: block; margin-top: 2px; }
