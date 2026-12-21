@@ -555,7 +555,23 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.2.1"; }
+        public String version() { return "3.3"; }
+
+        // 3.3: chat bubbles (the floating circles): "on", "off" (to be allowed in the settings) or "old" (before Android 11)
+        @JavascriptInterface
+        public String bubbles() { return SITE.equals(origin) ? Bubbles.state(MainActivity.this) : "old"; }
+
+        @JavascriptInterface
+        public void openBubbles() { if (SITE.equals(origin)) ui.post(() -> Bubbles.openSettings(MainActivity.this)); }
+
+        @JavascriptInterface
+        public boolean inBubble() { return MainActivity.this instanceof BubbleActivity; }
+
+        // the chat with this person was read in the portal
+        @JavascriptInterface
+        public void chatRead(String person) {
+            if (SITE.equals(origin) && person != null && person.matches("[0-9a-fA-F-]{36}")) Bubbles.read(MainActivity.this, person, !(MainActivity.this instanceof BubbleActivity));
+        }
 
         // 3.1: phone alerts
         @JavascriptInterface

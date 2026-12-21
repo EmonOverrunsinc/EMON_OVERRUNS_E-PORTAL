@@ -12,7 +12,8 @@ import android.os.Build;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
-/** 3.1: shows an E-Portal alert with its title and text; a tap opens the E-Portal page of the notification. */
+/** 3.1: shows an E-Portal alert with its title and text; a tap opens the E-Portal page of the notification.
+ *  3.3: a chat message from a person shows as a conversation with a chat bubble (Bubbles). */
 public class PushService extends FirebaseMessagingService {
     @Override
     public void onNewToken(String token) {
@@ -30,6 +31,8 @@ public class PushService extends FirebaseMessagingService {
         Intent open = new Intent(this, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(this, (int) System.currentTimeMillis(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // 3.3: a message from a person (link chat/<person>) is a chat alert with their circle (a chat bubble on Android 11+)
+        if (link != null && link.startsWith("chat/") && Bubbles.show(this, link.substring(5), title, text, url, tap)) return;
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, Push.CHANNEL) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_notify)
                 .setColor(Color.parseColor("#113E93"))
