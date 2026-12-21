@@ -366,10 +366,23 @@ status() {
 
 tunnel_url() { docker logs emon-tunnel-quick 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -n1; }
 
+# The standby may only take over when it holds a good copy: a finished load, with tables and logins in it.
+standby_ready() {
+  [ -s "$BASE/last-copy-ok.txt" ] || return 1
+  wait_db >/dev/null 2>&1 || return 1
+  local n u
+  n=$(lsql -At -c "select count(*) from information_schema.tables where table_schema = 'public'" 2>/dev/null)
+  u=$(lsql -At -c "select count(*) from auth.users" 2>/dev/null)
+  [ "${n:-0}" -gt 0 ] 2>/dev/null && [ "${u:-0}" -gt 0 ] 2>/dev/null
+}
+
 go_live() {
-  local why=${1:-by hand}
+  local why=${1:-by hand} force=${2:-}
   exec 9>"$BASE/copy.lock"; flock -w 900 9 || die "a copy is running; try again in a few minutes"
   start
+  if [ ! -f "$LIVE_FLAG" ] && ! standby_ready && [ "$force" != force ]; then
+    die "NOT switched: the standby has no good copy of the live server yet (no tables or logins). Run 'sudo emon-standby copy' first. ('sudo emon-standby go-live force' switches anyway.)"
+  fi
   [ -f "$LIVE_FLAG" ] || TZ=Asia/Manila date '+%Y-%m-%d %H:%M' > "$LIVE_FLAG"
   write_status
   say "The standby is now IN USE ($why). Copies will not replace it until 'emon-standby go-back'."
@@ -436,11 +449,17 @@ watch() {
   if ! curl -fsS -o /dev/null -m 10 "$INTERNET_CHECK_URL"; then
     echo "$now: this PC has no internet (not counted)" > "$STATUS_DIR/watch.txt"; return 0
   fi
+  case "$CLOUD_URL" in
+    https://*.supabase.co|https://*.supabase.co/) ;;
+    *) echo "$now: CLOUD_URL in $SETTINGS is not a Supabase address (not counted)" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"
+       rm -f "$STATUS_DIR/down-count"; return 0 ;;
+  esac
   local key; key=$(sed -nE 's/.*supabaseKey:[[:space:]]*"([^"]*)".*/\1/p' "$BASE/portal/public/config.js" 2>/dev/null | head -n1)
   local a r; a=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$CLOUD_URL/auth/v1/health" -H "apikey: $key")
   r=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$CLOUD_URL/rest/v1/" -H "apikey: $key")
   local n=0
-  if [ "$a" -ge 200 ] 2>/dev/null && [ "$a" -lt 500 ] && [ "$r" -ge 200 ] 2>/dev/null && [ "$r" -lt 500 ]; then
+  # down only when BOTH the login service and the data service give no answer or a server error
+  if { [ "$a" -ge 200 ] 2>/dev/null && [ "$a" -lt 500 ]; } || { [ "$r" -ge 200 ] 2>/dev/null && [ "$r" -lt 500 ]; }; then
     rm -f "$STATUS_DIR/down-count"
     echo "$now: OK" > "$STATUS_DIR/watch.txt"
     start_tunnel
@@ -449,6 +468,9 @@ watch() {
   n=$(( $(cat "$STATUS_DIR/down-count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATUS_DIR/down-count"
   echo "$now: NOT ANSWERING for $n minute(s) (login $a, data $r)" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"
   if [ "$AUTO_SWITCH" = yes ] && [ "$n" -ge "$SWITCH_AFTER_MINUTES" ] && [ ! -f "$STATUS_DIR/HOLD" ]; then
+    if ! standby_ready; then
+      echo "$now: NOT switched: the standby has no good copy yet" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"; return 0
+    fi
     go_live "the live server did not answer for $n minutes" >> "$BASE/logs/watch.log" 2>&1
   fi
 }
@@ -514,7 +536,7 @@ resume() {
 case "${1:-status}" in
   status) status ;;
   copy) if [ -f "$STATUS_DIR/HOLD" ]; then say "Copies are paused after a switch-over (run 'emon-standby resume' when the standby's work is on the live server)"; else copy; fi ;;
-  go-live) go_live ;;
+  go-live) go_live "by hand" "${2:-}" ;;
   go-back) go_back ;;
   resume) resume ;;
   watch) watch ;;
