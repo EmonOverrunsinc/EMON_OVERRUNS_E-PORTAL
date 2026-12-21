@@ -78,7 +78,7 @@ and whether it is safe to run again. Some numbers were never used (070, 162, 163
   JWT verification off).
 - `eoid_original_pdfs.sql`: the private storage place for the original ID card PDFs.
 - The old bundles (`RUN_…`, `ALL_IN_ONE_3_99`) that some older files name are not needed any more and were removed in
-  3.99.727: each was a copy of the numbered files in its name. They are still in the git history.
+  3.99.730: each was a copy of the numbered files in its name. They are still in the git history.
 
 `009_update_1_6.sql` makes the database use Manila time. The later files keep Manila time themselves.
 

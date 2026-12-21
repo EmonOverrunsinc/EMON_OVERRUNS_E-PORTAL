@@ -284,7 +284,7 @@
   const SIG = { list: null, at: 0, wait: null, pics: new Map() };
   // A stored signature as a picture (a data URL, kept), so a print can show it at once.
   // 3.99.575: EMON HASAN's signature is the one uploaded in My Profile, printed in red ink (it can be changed any time).
-  // 3.99.727: there is no fixed picture on the website any more: anyone could download it.
+  // 3.99.730: there is no fixed picture on the website any more: anyone could download it.
   const REDS = new Map();
   async function signaturePic(path, who = "") {
     const boss = isBoss(who) || (path && BOSS_PATHS.has(path));

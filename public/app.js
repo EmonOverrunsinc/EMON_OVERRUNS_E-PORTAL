@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.727"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.730"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.727"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.730"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -733,7 +733,7 @@
   }
   const whenIdle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-  // 3.99.727: a few seconds after the start, so it never competes with the first page (a print before that loads it at once)
+  // 3.99.730: a few seconds after the start, so it never competes with the first page (a print before that loads it at once)
   addEventListener("load", () => setTimeout(() => whenIdle(() => need("bwip").catch(() => {})), 6000), { once: true });
 
   // ---------- Enter goes to the next box (2.6.2) ----------
@@ -1062,7 +1062,7 @@
   async function loadProfile() {
     S.employee = null; S.empId = "";
     if (!S.session) { S.profile = null; S.hideMoney = false; staffMark(null); return; }
-    // 3.99.727: the employee record and the middle names are asked together with the profile, not after it
+    // 3.99.730: the employee record and the middle names are asked together with the profile, not after it
     const uid = S.session.user.id;
     const later = Promise.all([
       sb.from("employees").select("id, position, employee_no, status").eq("profile_id", uid).limit(1).maybeSingle().then((r) => r.data, () => null), // 3.99.234: the Director too
@@ -1768,7 +1768,7 @@
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
-  // 3.99.727: the width is read once and again only when the window changes (reading it in the middle of drawing made
+  // 3.99.730: the width is read once and again only when the window changes (reading it in the middle of drawing made
   // the browser lay out the whole page each time)
   let winW = window.innerWidth;
   window.addEventListener("resize", () => { winW = window.innerWidth; }, { passive: true, capture: true });
@@ -1789,7 +1789,7 @@
   }
   function watchFrame() {
     if (!("ResizeObserver" in window)) return frameVars();
-    // the observer measures by itself before the first picture is drawn (3.99.727: not once more in the middle of drawing)
+    // the observer measures by itself before the first picture is drawn (3.99.730: not once more in the middle of drawing)
     frameRo?.disconnect();
     frameRo = new ResizeObserver(() => frameVars());
     [$("#topbar"), $("#app > .statusbar")].forEach((el) => el && frameRo.observe(el));
