@@ -14,6 +14,8 @@ set -uo pipefail
 BASE=${EMON_STANDBY_DIR:-/opt/emon-standby}
 SB=$BASE/supabase
 SETTINGS=$BASE/settings.txt
+# Supabase's own schemas: never part of the app copy (they come with this PC's Supabase)
+SYSTEM_SCHEMAS="'information_schema','auth','storage','extensions','graphql','graphql_public','realtime','supabase_functions','supabase_migrations','vault','pgsodium','pgsodium_masks','net','cron','pgbouncer','pgmq','emon_import','topology','tiger','tiger_data'"
 STATUS_DIR=$BASE/status
 LIVE_FLAG=$STATUS_DIR/LIVE
 CF_DIR=$BASE/cloudflared
@@ -190,7 +192,13 @@ files() { # files download|upload
 dump_cloud() {
   local out=$1
   say "Copying the live database..."
-  cloud pg_dump --schema=public --format=custom --no-owner > "$out/database.dump" || return 1
+  # the app's own schemas: public plus any it made itself (for example "private"), not Supabase's own ones
+  cloud psql -X -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS) order by nspname <> 'public', nspname" \
+    > "$out/app-schemas.txt" || return 1
+  grep -qx public "$out/app-schemas.txt" || return 1
+  local args=() sch
+  while read -r sch; do [ -n "$sch" ] && args+=("--schema=$sch"); done < "$out/app-schemas.txt"
+  cloud pg_dump "${args[@]}" --format=custom --no-owner > "$out/database.dump" || return 1
   # logins (data only: this PC's Supabase makes the tables itself); the audit log is left out, it only grows
   cloud pg_dump --schema=auth --data-only --format=custom --exclude-table=auth.schema_migrations \
     --exclude-table-data=auth.audit_log_entries > "$out/logins.dump" || return 1
@@ -256,6 +264,11 @@ load_local() {
   for f in database.dump logins.dump login-and-file-rules.dump; do docker cp -q "$out/$f" "supabase-db:$c/$f" || return 1; done
   say "Loading the copy into the standby..."
   # empty the standby: the app's schema and the logins (Supabase's own tables stay)
+  # the app's extra schemas (for example "private"): dropped here, the restore makes them again
+  local sch
+  while read -r sch; do
+    [ -n "$sch" ] && [ "$sch" != public ] && { lsql -c "set client_min_messages = warning; drop schema if exists \"$sch\" cascade;" || return 1; }
+  done < <(cat "$out/app-schemas.txt" 2>/dev/null; lsql -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS, 'public')")
   lsql <<'SQL' || return 1
 set client_min_messages = warning;
 drop schema if exists public cascade;
@@ -421,7 +434,9 @@ go_back() {
   local stamp; stamp=$(TZ=Asia/Manila date +%Y-%m-%d_%H%M); local out=$BASE/used-standby-$stamp
   mkdir -p "$out"
   say "Saving everything that was typed into the standby to $out ..."
-  docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=public --format=custom --no-owner > "$out/database.dump" || die "could not save the standby's data"
+  local args=(--schema=public) sch
+  while read -r sch; do [ -n "$sch" ] && args+=("--schema=$sch"); done < <(lsql -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS, 'public')")
+  docker exec supabase-db pg_dump -U supabase_admin -d postgres "${args[@]}" --format=custom --no-owner > "$out/database.dump" || die "could not save the standby's data"
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=auth --data-only --format=custom > "$out/logins.dump"
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=storage --data-only --format=custom > "$out/files-list.dump"
   [ -f "$LIVE_FLAG" ] && cp "$LIVE_FLAG" "$out/in-use-since.txt"
