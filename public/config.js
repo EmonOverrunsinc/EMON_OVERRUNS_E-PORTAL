@@ -17,7 +17,7 @@ window.EMON_CONFIG = {
   }
 };
 
-// 3.99.703: STANDBY SERVER (tools/backup-server). EMON OVERRUNS keeps a full copy of the portal on its own Ubuntu PC.
+// 3.99.706: STANDBY SERVER (tools/backup-server). EMON OVERRUNS keeps a full copy of the portal on its own Ubuntu PC.
 // When the live server stops answering for 15 minutes, that PC switches itself on and says so at
 // https://standby.emonoverruns.online/standby-status. The portal asks every minute; while the standby is on, the portal
 // (and the apps, which open this site) save to the PC instead, with a banner. The PC is the only judge, so staff are never
