@@ -167,7 +167,7 @@
   };
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
   // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
-  // again and saves the time (SQL 251, outlet_door_press). A line under the buttons shows today's times.
+  // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
   const doorTile = (o) => {
     const s = doorOf(o);
     if (s === "closed") return "";
@@ -214,7 +214,7 @@
       if ($("#osDoorAgain")) $("#osDoorAgain").onclick = () => { say("Checking your location…"); check(); };
     };
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
-      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 251." : esc(error.message));
+      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252." : esc(error.message));
       pin = Array.isArray(data) ? data[0] : data;
       if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
       check(); timer = setInterval(check, 60000);

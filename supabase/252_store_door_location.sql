@@ -1,4 +1,4 @@
--- 251 · 3.99.714: OPEN NOW / CLOSED NOW only at the shop
+-- 252 · 3.99.714: OPEN NOW / CLOSED NOW only at the shop
 -- * outlet_door_pin(shop): the shop's map point and circle (Settings > GPS > Mark Places) for the Director or an
 --   employee assigned to the shop, so the portal shows OPEN NOW only near the shop.
 -- * outlet_door_press(shop, 'open' | 'close', lat, lng, accuracy): saves today's opening or closing time (Manila time) when
