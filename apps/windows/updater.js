@@ -1,10 +1,13 @@
 // Automatic update of the Windows app (1.6.0).
-// Each new version is published by GitHub Actions as a release of the EMON-OVERRUNS repository, with the Setup program
+// Each new version is published by GitHub Actions as a release of this repository, with the Setup program
 // and windows-update.json ({ version, file, url, size, sha256 }). The app reads that file at start and every 4 hours;
 // when a newer version is there, it downloads the Setup program in the background, checks its size and SHA-256, and
 // then asks "Restart now" or "Later". Later installs it when the app is closed. The Setup runs silently (/S) and
 // opens the app again (/RELAUNCH).
-const { app, dialog, net } = require("electron");
+// Linux (1.0 of the Linux app): the .deb is published as linux-v<version>, and linux-update.json is also kept in the
+// release linux-latest (the "latest" release belongs to Windows). The app does not install it by itself: it offers
+// Download, which opens the .deb in the browser, and Ubuntu installs it over the old version.
+const { app, dialog, net, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
@@ -12,8 +15,12 @@ const { spawn } = require("child_process");
 const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 
-const REPO = "https://github.com/EmonOverrunsinc/EMON-OVERRUNS/releases";
-const MANIFEST = `${REPO}/latest/download/windows-update.json`;
+// the repository's current name (the old name EMON-OVERRUNS does not match the address in the update list)
+const REPO = "https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases";
+const LINUX = process.platform === "linux";
+const MANIFEST = LINUX ? `${REPO}/download/linux-latest/linux-update.json` : `${REPO}/latest/download/windows-update.json`;
+const FILE = LINUX ? /^emon-overruns-e-portal_\d+\.\d+\.\d+_amd64\.deb$/ : /^EMON-OVERRUNS-E-Portal-Setup-\d+\.\d+\.\d+\.exe$/;
+const TAG = LINUX ? "linux-v" : "windows-v";
 const EVERY = 4 * 60 * 60 * 1000;
 
 let ready = null;     // { version, file } of a checked Setup program waiting to be installed
@@ -36,13 +43,13 @@ async function sha256(file) {
 
 async function readManifest() {
   const res = await net.fetch(`${MANIFEST}?t=${Date.now()}`, { cache: "no-store" });
-  if (res.status === 404) return null; // no Windows release yet
+  if (res.status === 404) return null; // no release for this system yet
   if (!res.ok) throw new Error(`update list: HTTP ${res.status}`);
   const m = await res.json();
   if (!/^\d+\.\d+\.\d+$/.test(m.version || "")) throw new Error("update list: no version");
-  if (!/^EMON-OVERRUNS-E-Portal-Setup-\d+\.\d+\.\d+\.exe$/.test(m.file || "")) throw new Error("update list: bad file name");
-  // the Setup program comes only from this repository's releases
-  if (m.url !== `${REPO}/download/windows-v${m.version}/${m.file}`) throw new Error("update list: bad address");
+  if (!FILE.test(m.file || "")) throw new Error("update list: bad file name");
+  // the Setup program (or the .deb) comes only from this repository's releases
+  if (m.url !== `${REPO}/download/${TAG}${m.version}/${m.file}`) throw new Error("update list: bad address");
   if (!/^[0-9a-f]{64}$/.test(m.sha256 || "") || !(m.size > 1e6)) throw new Error("update list: no check sum");
   return m;
 }
@@ -79,6 +86,20 @@ function install(relaunch) {
   }
 }
 
+// Linux: the new .deb opens in the browser; Ubuntu (App Center or Software Install) installs it over this version.
+async function offerLinux(m) {
+  if (asked === m.version) return;
+  asked = m.version;
+  const w = opts.window();
+  const box = {
+    type: "info", title: "Update", icon: opts.icon, buttons: ["Download", "Later"], defaultId: 0, cancelId: 1,
+    message: `A new version of the E-Portal is ready: ${m.version}`,
+    detail: `You have version ${app.getVersion()}.\n\nDownload opens ${m.file} in your browser. Open the downloaded file and press Install, then start the E-Portal again.`,
+  };
+  const r = w ? await dialog.showMessageBox(w, box) : await dialog.showMessageBox(box);
+  if (r.response === 0) shell.openExternal(m.url).catch(() => {});
+}
+
 async function offer() {
   if (!ready || asked === ready.version) return;
   asked = ready.version;
@@ -100,6 +121,10 @@ async function check(byHand) {
     if (!m || !newer(m.version, app.getVersion())) {
       if (byHand) note(`The E-Portal is up to date (version ${app.getVersion()}).`);
       return;
+    }
+    if (LINUX) {
+      if (byHand) asked = "";
+      return await offerLinux(m);
     }
     if (!ready || ready.version !== m.version) {
       opts.log(`update: downloading ${m.version}`);
@@ -124,9 +149,10 @@ function note(message, detail) {
 
 function start(o) {
   opts = { ...opts, ...o };
-  if (!app.isPackaged || process.platform !== "win32") return;
+  if (!app.isPackaged || (process.platform !== "win32" && !LINUX)) return;
   setTimeout(() => check(false), 15000);
   setInterval(() => check(false), EVERY);
+  if (LINUX) return;
   // "Later": the update is installed when the E-Portal is closed (it opens again only when asked)
   app.on("will-quit", () => { if (ready) install(false); });
 }

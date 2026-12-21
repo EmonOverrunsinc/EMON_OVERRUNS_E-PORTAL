@@ -1,0 +1,90 @@
+# Builds the Ubuntu / Debian package (apps/linux, with the Windows app's code from apps/windows) and keeps the .deb as a
+# download on the run: Actions › Linux app › the newest run › Artifacts (sign in to GitHub to download it).
+# A new version (apps/linux/package.json) on main is also published as the release linux-v<version>, and its
+# linux-update.json is copied to the release linux-latest: the installed apps read it and offer the new .deb.
+name: Linux app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/linux/**"
+      - "apps/windows/main.js"
+      - "apps/windows/preload.js"
+      - "apps/windows/updater.js"
+      - "apps/windows/loading.html"
+      - "apps/windows/offline.html"
+      - "apps/windows/icon.png"
+      - "apps/windows/package*.json"
+      - ".github/workflows/linux-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Ubuntu package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Build the .deb
+        run: |
+          (cd apps/windows && npm ci --no-audit --no-fund)
+          bash apps/linux/build.sh
+
+      # a quick check of the package: it installs, and the app is where the menu entry points
+      - name: Check the package
+        working-directory: apps/linux
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ./dist/emon-overruns-e-portal_*_amd64.deb
+          test -x /opt/emon-overruns-e-portal/e-portal
+          test -u /opt/emon-overruns-e-portal/chrome-sandbox
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: apps/linux/dist/emon-overruns-e-portal_*_amd64.deb
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish the new version
+        if: github.ref == 'refs/heads/main'
+        working-directory: apps/linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="linux-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already published: change the version in apps/linux/package.json to publish an update."
+            exit 0
+          fi
+          FILE="emon-overruns-e-portal_${VERSION}_amd64.deb"
+          node -e '
+            const fs = require("fs"), crypto = require("crypto");
+            const [v, f] = process.argv.slice(1), b = fs.readFileSync("dist/" + f);
+            fs.writeFileSync("dist/linux-update.json", JSON.stringify({
+              version: v, file: f, size: b.length,
+              sha256: crypto.createHash("sha256").update(b).digest("hex"),
+              url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/linux-v${v}/${f}`,
+            }, null, 2) + "\n");
+          ' "$VERSION" "$FILE"
+          cat dist/linux-update.json
+          # not "latest": the latest release is the Windows one, which the Windows app reads
+          gh release create "$TAG" "dist/$FILE" dist/linux-update.json \
+            --target "$GITHUB_SHA" --latest=false \
+            --title "E-Portal for Linux $VERSION" \
+            --notes "EMON OVERRUNS E-Portal for Ubuntu (22.04 and newer, 64-bit). Download $FILE, open it and press Install (or: sudo apt install ./$FILE)."
+          if ! gh release view linux-latest >/dev/null 2>&1; then
+            gh release create linux-latest --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "E-Portal for Linux: update notice" \
+              --notes "Holds linux-update.json for the installed Linux apps. Download the app from the newest linux-v release."
+          fi
+          gh release upload linux-latest dist/linux-update.json --clobber
