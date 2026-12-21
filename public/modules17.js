@@ -87,12 +87,15 @@
   const rentPill = (rs) => rs.k === "paid" ? `<span class="pill ol-rent paid"><small>PAID</small><b>${dDay(rs.last)}</b></span>`
     : rs.k === "overdue" ? `<span class="pill ol-rent overdue"><small>OVERDUE · ${dDay(rs.due)}</small><b>PHP ${peso(rs.left)}</b></span>`
     : rs.k === "unpaid" ? `<span class="pill ol-rent ${rs.paidAmt > 0 ? "pending" : "due"}"><small>${rs.paidAmt > 0 ? "UNPAID" : `DUE · ${dDay(rs.due)}`}</small><b>PHP ${peso(rs.left)}</b></span>` : "";
-  const rentLine = (rs) => rs.k === "paid" ? `PAID ${dDay(rs.last)}` : rs.k === "overdue" ? `OVERDUE PHP ${peso(rs.left)} · ${dDay(rs.due)}`
+  const rentLine = (rs) => rs.k === "paid" ? `PAID ${dDay(rs.last)}${rs.next ? ` · NEXT RENT ${dDay(rs.next)}` : ""}` : rs.k === "overdue" ? `OVERDUE PHP ${peso(rs.left)} · ${dDay(rs.due)}`
     : rs.k === "unpaid" ? (rs.paidAmt > 0 ? `UNPAID PHP ${peso(rs.left)}` : `DUE PHP ${peso(rs.left)} · ${dDay(rs.due)}`) : "";
   const rentState = (o, exps, m) => {
     const rents = exps.filter((x) => x.kind === "rent"), paidAmt = rents.reduce((s, x) => s + num(x.amount), 0), rent = num(o.monthly_rent);
     const last = rents.map((x) => x.exp_date).sort().pop();
-    if (rents.length && (!rent || paidAmt >= rent - 0.005)) return { k: "paid", label: `PAID ${mdy(last)}`, short: "RENT PAID", left: 0, last, paidAmt, rent };
+    // 3.99.728: once paid, the next rent date (next month's due day)
+    const nextDue = () => { const [y, mo] = m.split("-").map(Number), nm = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+      return `${nm}-${String(Math.min(Number(o.rent_day) || 1, Number(monthEnd(nm).slice(8)))).padStart(2, "0")}`; };
+    if (rents.length && (!rent || paidAmt >= rent - 0.005)) return { k: "paid", label: `PAID ${mdy(last)}`, short: "RENT PAID", left: 0, last, paidAmt, rent, next: rent ? nextDue() : "" };
     if (!rent) return { k: "none", label: "NO RENTAL", short: "", left: 0 };
     const day = Math.min(Number(o.rent_day) || 1, Number(monthEnd(m).slice(8)));
     const due = `${m}-${String(day).padStart(2, "0")}`, left = rent - paidAmt, part = rents.length > 0;
@@ -643,6 +646,7 @@
       !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Store Account") : "", // 3.99.642: the shop's own customer account
       // 3.99.709: Pay Rent is back for the Director only, while this month's rent is not fully paid
       boss && (rs.k === "unpaid" || rs.k === "overdue") ? act("olPayRent", "receipt", `Pay Rent <small>PHP ${peso(rs.left)}</small>`) : "",
+      boss && rs.k === "paid" && rs.next ? act("olNextRent", "receipt", `Next Rent <small>${dDay(rs.next)}</small>`, " is-info") : "", // 3.99.728
       boss || edit ? act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Others"),
       boss ? act("olEdit", "edit", "Edit Shop") : ""].join("");
@@ -743,6 +747,7 @@
     $$("[data-day]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); printDay(o, b.dataset.day, sales, exps, mine, prevOf(b.dataset.day), st); }));
     $$("[data-dayrow]").forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest("button, a, label, details")) printDay(o, tr.dataset.dayrow, sales, exps, mine, prevOf(tr.dataset.dayrow), st); })); // 3.99.221: press a day: its report
     if ($("#olNwd")) $("#olNwd").onclick = () => nwdForm(o, clos, m);
+    if ($("#olNextRent")) $("#olNextRent").onclick = () => toast(`Rent for ${E.monthText(m)} is paid (${dDay(rs.last)}). Next rent: ${dDay(rs.next)} · PHP ${peso(rs.rent)}`);
     if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
     if ($("#olMrep")) $("#olMrep").onclick = () => monthReports(o, m, sales, exps); // 3.99.432
     E.setRecords(`Store: ${o.code}`);
