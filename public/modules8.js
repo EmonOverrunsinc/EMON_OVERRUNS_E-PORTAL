@@ -168,7 +168,6 @@
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
   }
   async function issueGate(c, a, approved = null) {
-    E.gateAI?.logDecision(c, "CLEAR"); // 3.38: the decision is written with the AI's idea
     await E.loadSignatures().catch(() => {});
     const no = stampNo(c);
     issueDoc(c, "Gate Pass", no, gatePage(c, no, a, approved), approved ? `Cleared by EMON HASAN (${approved.order_no})` : `${a.byTrust ? "Cleared as a trusted customer" : "Cleared for delivery"} · balance PHP ${peso(a.bal)}`);
@@ -180,7 +179,6 @@
     const here = E.stillHere();
     const { data: r, error } = await sb.rpc("review_order_letter", { p_id: o.id, p_action: action, p_note: note || null });
     if (error) return error;
-    E.gateAI?.logDecision(c, action === "approve" ? "CLEAR" : "HOLD");
     toast(action === "approve" ? "Clearance approved." : "HOLD FOR DELIVERY recorded.");
     if (!here()) return null; // 3.35: the person went to another page meanwhile: the decision is saved, nothing pops up there
     await V.customer(c.id);
@@ -196,7 +194,6 @@
       <div class="fields wide" style="margin-top:10px"><label for="gdNote">EMON HASAN's note${action === "reject" ? " *" : ""}</label><textarea id="gdNote" rows="2" maxlength="600" placeholder="${action === "approve" ? "e.g. approved for today's delivery only" : "e.g. hold until the overdue invoices are paid"}"></textarea></div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ${action === "approve" ? "primary" : "danger"}" data-ok>${action === "approve" ? `${ic("check")} Approve &amp; Print Gate Pass` : `${ic("x")} Hold for Delivery`}</button>`, { wide: true });
     $("[data-x]", m.el).onclick = m.close;
-    aiIdea(c, ctx, m.el);
     $("[data-ok]", m.el).onclick = async (e) => {
       const note = $("#gdNote", m.el).value.trim();
       if (action === "reject" && !note) { $("#gdNote", m.el).focus(); return toast("Please state why the delivery is on hold.", true); }
@@ -206,23 +203,15 @@
       if (error) fail(error, "Could not record the decision");
     };
   }
-  // 3.38: EVA's idea (the AI) (CLEAR or HOLD, how sure, why), under the portal's own check
-  const aiIdea = (c, ctx, root) => {
-    if (!E.gateAI) return;
-    E.gateAI.box(c, ctx).then((html) => { const v = $(".gp-verdict", root); if (html && v && root.isConnected) v.insertAdjacentHTML("afterend", html); }, () => {});
-  };
   // The Gate Pass history of the customer: every Request for Clearance (waiting / approved / on hold) and every gate pass issued
-  // 3.69: ONE line for each request: what the system said (and EVA AI), what EMON HASAN did, and the status
-  // (CLEARED, or FREEZE ACCOUNT while it is on hold). EVA AI's own HOLD ideas and the gate passes issued are lines too.
+  // 3.69: ONE line for each request: what the system said, what EMON HASAN did, and the status
+  // (CLEARED, or FREEZE ACCOUNT while it is on hold). The gate passes issued are lines too.
   const U = (x) => String(x || "").toUpperCase();
-  const pctHold = (l) => Math.round((1 - Number(l.p_clear)) * 100);
-  function gateHistoryRows(orders, events, ai = []) {
+  function gateHistoryRows(orders, events) {
     const why = (o) => String(o.subject || "").replace(/^Gate Pass Clearance:?\s*/, "");
-    const aiNear = (o) => (ai || []).find((l) => l.suggestion === "HOLD" && Math.abs(new Date(l.created_at) - new Date(o.approved_at || o.created_at)) < 6 * 3600 * 1000);
     const rows = [];
     for (const o of (orders || []).filter(isGate)) {
-      const hold = aiNear(o);
-      const r = { at: o.created_at, when: o.status === "pending" ? o.created_at : o.approved_at || o.created_at, no: o.order_no, sys: hold ? "SYSTEM + AI REJECT · NOT CLEAR" : "SYSTEM REJECT · NOT CLEAR", sysNote: [why(o), hold ? `EVA AI: HOLD ${pctHold(hold)}% sure` : ""].filter(Boolean).join(" · "), asked: o.created_by_name || "", o };
+      const r = { at: o.created_at, when: o.status === "pending" ? o.created_at : o.approved_at || o.created_at, no: o.order_no, sys: "SYSTEM REJECT · NOT CLEAR", sysNote: why(o), asked: o.created_by_name || "", o };
       if (o.status === "rejected") Object.assign(r, { act: `HOLD BY ${U(o.approved_by_name)}`, actTone: "rejected", actNote: [E.dateTime(o.approved_at), o.review_note].filter(Boolean).join(" · "), st: "FREEZE ACCOUNT", tone: "rejected" });
       else if (o.status === "pending") Object.assign(r, { act: "WAITING FOR EMON HASAN", actTone: "pending", actNote: o.details?.split("\n")[0] || "", st: "WAITING", tone: "pending" });
       else Object.assign(r, { act: `APPROVED BY ${U(o.approved_by_name)}`, actTone: "approved", actNote: [E.dateTime(o.approved_at), o.review_note].filter(Boolean).join(" · "), st: `CLEARED BY ${U(o.approved_by_name)}`, tone: "approved" });
@@ -230,14 +219,6 @@
     }
     for (const e of (events || []).filter((e) => /^GATE PASS GP-/.test(e.note || ""))) rows.push({ at: e.created_at, no: (e.note.match(/GP-\S+/) || [""])[0], sys: "SYSTEM CLEAR", sysTone: "approved", sysNote: e.note.replace(/^GATE PASS \S+\s*·?\s*/, ""),
       act: `GATE PASS ISSUED BY ${U(e.actor_name)}`, actTone: "approved", actNote: "", st: "CLEARED", tone: "approved" });
-    // EVA AI said HOLD on a gate pass that was decided without a request (a trusted customer, or EMON HASAN at once)
-    const used = new Set((orders || []).filter(isGate).map(aiNear).filter(Boolean).map((l) => l.id));
-    for (const l of (ai || []).filter((l) => l.suggestion === "HOLD" && !used.has(l.id) && l.decision)) {
-      const ok = l.decision === "CLEAR";
-      rows.push({ at: l.created_at, no: "EVA AI", sys: "AI REJECT · HOLD", sysNote: `${pctHold(l)}% sure${l.reasons ? " · " + l.reasons : ""}`,
-        act: `${ok ? "CLEARED" : "HOLD"} BY ${U(l.decided_by_name)}`, actTone: ok ? "approved" : "rejected", actNote: ok ? "the AI's HOLD was not agreed" : "agreed with the AI",
-        st: ok ? `CLEARED BY ${U(l.decided_by_name)}` : "FREEZE ACCOUNT", tone: ok ? "approved" : "rejected" });
-    }
     return rows.sort((x, y) => String(y.when || y.at).localeCompare(String(x.when || x.at)));
   }
   // the gate pass now: the newest line decides (FREEZE ACCOUNT while on hold, CLEARED BY name when cleared)
@@ -250,8 +231,8 @@
   }
   // the History tab line of an approved Request for Clearance (the server writes it as "other by <request no>")
   const gateEventLabel = (ev) => (/^other by /i.test(ev.action) && String(ev.note || "").startsWith(GATE) ? `GATE PASS CLEARANCE APPROVED (${ev.action.replace(/^other by /i, "")})` : null);
-  function gateHistoryHtml(orders, events, ai = []) {
-    const rows = gateHistoryRows(orders, events, ai);
+  function gateHistoryHtml(orders, events) {
+    const rows = gateHistoryRows(orders, events);
     if (!rows.length) return `<div class="empty">No gate pass or request for clearance yet.</div>`;
     return `${gateNow(rows)}<div class="grid-wrap"><table class="grid gp-hist"><thead><tr><th>Date / Time</th><th>No</th><th>System Result</th><th>Action of EMON HASAN</th><th>Status</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(E.dateTime(r.at))}${r.asked ? `<small>asked by ${esc(r.asked)}</small>` : ""}</td><td>${esc(r.no)}</td>
