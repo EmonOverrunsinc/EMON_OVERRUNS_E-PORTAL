@@ -47,8 +47,8 @@ window.EMON_CONFIG = {
   function banner() {
     var b = document.createElement("div");
     b.setAttribute("role", "status");
-    b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#b45309;color:#fff;font:600 10px/14px system-ui,sans-serif;letter-spacing:.04em;text-align:center;padding:1px 8px env(safe-area-inset-bottom);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92";
-    // 3.99.710: one slim line (the owner asked for a smaller bar); taps go through it to the screen below
+    b.style.cssText = "position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);z-index:2147483000;background:#b45309;color:#fff;font:600 10px/13px system-ui,sans-serif;letter-spacing:.04em;text-align:center;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92";
+    // 3.99.711: one slim line, just the text's height (no orange below it on iPhone/iPad); taps go through it
     b.textContent = "STANDBY SERVER" + (C.standby.copy ? " · DATA FROM " + C.standby.copy : "");
     document.body.appendChild(b);
   }
