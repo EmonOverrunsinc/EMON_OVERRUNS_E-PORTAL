@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.721"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.725"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.721"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.725"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -278,6 +278,63 @@
   };
   new MutationObserver((ms) => { if (!S.hideMoney) return; for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType === 1) hideMasked(n); else if (n.nodeType === 3) { const box = n.parentElement?.closest(MONEY_BOX); if (box) hideMasked(box); } } })
     .observe(document.documentElement, { childList: true, subtree: true });
+  // 3.99.723: THE EYE: on the Director's Customers, Invoices and Payments pages (the lists, one record, the search) every
+  // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
+  // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
+  // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find"]);
+  const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
+  let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
+  const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
+  const eyeOpen = () => !!eyeFor && eyeFor === S.session?.user?.id;
+  const eyeCovers = () => isAdmin() && !eyeOpen() && EYE_PAGES.has(location.hash.slice(1).split("/")[0]);
+  const AMOUNT = /(^|[^\d.,])-?\d[\d,]*\.\d{2}(?!\d|\.\d)/g; // an amount as peso() writes it: 1,234.00
+  const coverText = (v) => v.replace(AMOUNT, "$1•••••");
+  const covered = new WeakMap(); // the cover (or the box with a covered tip) -> the real words
+  function coverAmounts(root) {
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = root.nodeType === 3 ? [root] : [];
+    while (tw.nextNode()) list.push(tw.currentNode);
+    for (const t of list) {
+      const real = t.nodeValue, shown = coverText(real);
+      if (shown === real || t.parentElement?.closest("textarea, script, style")) continue;
+      const c = document.createElement("eo-amount"); // its own tag: no style of the page is meant for it
+      c.textContent = shown; covered.set(c, real); t.replaceWith(c);
+    }
+    if (root.nodeType !== 1) return;
+    for (const el of [root, ...root.querySelectorAll("[title], [aria-label]")]) for (const a of ["title", "aria-label"]) {
+      const real = el.getAttribute(a), shown = real && coverText(real);
+      if (!real || shown === real) continue;
+      covered.set(el, { ...covered.get(el), [a]: real }); el.setAttribute(a, shown); el.dataset.amountTip = "1";
+    }
+  }
+  function uncoverAmounts() {
+    $$("eo-amount").forEach((c) => c.replaceWith(covered.get(c) ?? c.textContent));
+    $$("[data-amount-tip]").forEach((el) => { for (const [a, v] of Object.entries(covered.get(el) || {})) el.setAttribute(a, v); el.removeAttribute("data-amount-tip"); });
+  }
+  // runs before the page is painted, so an amount is never seen for a moment
+  new MutationObserver((ms) => {
+    if (!eyeCovers()) return;
+    for (const m of ms) for (const n of m.addedNodes) {
+      if (!n.isConnected || (n.nodeType !== 1 && n.nodeType !== 3)) continue;
+      if ((n.nodeType === 1 ? n : n.parentElement)?.closest("#main, .modal")) coverAmounts(n);
+      else if (n.nodeType === 1) n.querySelectorAll("#main, .modal").forEach(coverAmounts);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  const eyeInner = () => `${ic("eye")}<span>${eyeOpen() ? "Hide Amounts" : "Show Amounts"}</span>`;
+  const eyeBtn = (key) => (isAdmin() && EYE_PAGES.has(key) ? `<button type="button" class="btn small amt-eye${eyeOpen() ? "" : " shut"}" id="amtEye" aria-label="${eyeOpen() ? "Hide" : "Show"} amounts">${eyeInner()}</button>` : "");
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest?.("#amtEye"); if (!b || b.disabled) return;
+    const id = S.session?.user?.id;
+    if (eyeOpen()) { eyeSet(""); $$("#main, .modal").forEach(coverAmounts); }
+    else {
+      b.disabled = true;
+      const ok = await vaultGate({ always: true, title: "Show Amounts", say: "Use your passkey or enter your <b>login password</b> to show the amounts." });
+      b.disabled = false;
+      if (!ok || !id || S.session?.user?.id !== id) return;
+      eyeSet(id); uncoverAmounts();
+    }
+    const now = $("#amtEye"); if (now) { now.classList.toggle("shut", !eyeOpen()); now.setAttribute("aria-label", `${eyeOpen() ? "Hide" : "Show"} amounts`); now.innerHTML = eyeInner(); }
+  });
   // 3.36: a month as OCTOBER 2026 (from 2026-10 or any date in it), in every section
   const monthOf = (d) => String(d || "").slice(0, 7);
   const monthText = (d) => { const [y, m] = monthOf(d).split("-"); return MON[Number(m) - 1] ? `${MON[Number(m) - 1]} ${y}` : ""; };
@@ -345,7 +402,7 @@
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
     const text = [`${C.company.name} E-PORTAL · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${rows.length} line(s)`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
-    saveFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.721: the .txt itself (no ZIP), opens in Notepad
+    saveFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself (no ZIP), opens in Notepad
   }
   async function downloadZip(name, original) {
     const Zip = await need("zip"), archive = new Zip();
@@ -835,7 +892,7 @@
   // while a printed page stays clear. A photo keeps about 1.2 million pixels, a profile picture about 0.5. It is saved as JPEG on
   // white, or, for a clean PNG scan that JPEG would not make smaller, as a smaller PNG. PDFs and other files are kept as
   // they are, and so is a picture that is already small or would not get smaller.
-  // 3.99.721: a document (a receipt, a bank slip, an ID, a signed form) is saved in BLACK AND WHITE (shades of grey) with about
+  // 3.99.725: a document (a receipt, a bank slip, an ID, a signed form) is saved in BLACK AND WHITE (shades of grey) with about
   // 2.4 million pixels: sharp on an A4 page, and far smaller. Real shades of grey, never the old pure black-or-white
   // "scan" that broke phone screenshots into dark smudges (3.99.690). Photos of people and goods stay in colour.
   const SLIM = { doc: 2.4e6, photo: 1.2e6, avatar: 0.5e6 };
@@ -1561,7 +1618,7 @@
   // use the pages opened in this visit. With no page before, it goes home.
   const visited = [location.hash];
   let goingBack = false;
-  // 3.99.721: was this change of page a real Back (the button, the phone or the browser)? null: this browser does not say
+  // 3.99.725: was this change of page a real Back (the button, the phone or the browser)? null: this browser does not say
   let wentBack = null, backs = 0, beepAudio = null;
   try {
     history.scrollRestoration = "manual"; // the portal puts the page back by itself (restorePage)
@@ -1800,7 +1857,7 @@
     const currency = ["inventory", "newstockbill", "stockbill", "ebill"].includes(key) ? "BDT" : "PHP";
     // 3.36: no "?" on any page; the dashboard has no title (its greeting stands in its place)
     const over = (MENU.find((m) => m.k === cur) || {}).label || `${C.company.name} E-Portal`; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
-    const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${TRX_KEYS.has(key) ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
+    const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${eyeBtn(key)}${TRX_KEYS.has(key) ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
     const mainHtml = `<main id="main">${body}</main>${pageFoot()}`; // 3.99.213: no Hint boxes
     // 2.7.2: moving between pages keeps the top bar and the side menu in place (no flash); only the page itself is
     // swapped, with a soft fade. The whole frame is drawn again only when the menu or the person changes.
@@ -4250,14 +4307,16 @@
   let vaultUntil = 0;
   // 3.99.578: ONE PASSWORD: Settings, private details and the Authorization open with the LOGIN PASSWORD (no PIN; SQL 221).
   // Before 221 is run the old 6-digit PIN window is used.
-  async function vaultGate() {
-    if (Date.now() < vaultUntil) return true;
+  // 3.99.723: always: ask even when it was opened in the last 10 minutes, and stay shut when the server does not answer
+  async function vaultGate({ always = false, title = "Enter Your Password", say = "Enter your <b>login password</b> to open it." } = {}) {
+    if (!always && Date.now() < vaultUntil) return true;
     const { data: st, error } = await Promise.resolve(sb.rpc("vault_state")).then((r) => r, () => ({ error: true }));
+    if (error && always) { toast("Could not check your password. Check the connection and try again.", true); return false; }
     if (error) return true;
     if (st?.password) return new Promise((resolve) => {
       let ok = false;
-      const m = modal("Enter Your Password", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
-          <p>Enter your <b>login password</b> to open it.</p>
+      const m = modal(title, `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
+          <p>${say}</p>
           <input type="password" autocomplete="current-password" id="vpA" class="vp-in vp-pw" placeholder="Login password" aria-label="Login password">
           ${fpButton("vpFp")}
           <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
@@ -4495,6 +4554,7 @@
       if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && sid !== had && (!S.session || changedUser)) { kickNote = ""; kickSet(session.user.id); }
     }
     S.session = session;
+    if (!session) eyeSet(""); // 3.99.723: signed out: the amounts are hidden again
     if (S.resetting) return; // the reset-code form finishes and routes itself
     if (event === "PASSWORD_RECOVERY") { booted = true; S.profile = null; setTimeout(() => renderSetPassword(true), 0); return; }
     // 3.0: the first page does not wait more than a moment for the company logo (it is set as soon as it comes)

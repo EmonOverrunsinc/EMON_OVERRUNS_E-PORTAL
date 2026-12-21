@@ -288,7 +288,7 @@
     const st = salaryTotals(slips, pays.rows), acct = salaryAccount(slips, pays.rows);
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
     $(".band h1").textContent = `Employee › ${fullName(em)}`;
-    // 3.99.721: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
+    // 3.99.725: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
     // Manage menu, then five tabs: Overview, Salary, Information (EMON HASAN only), Access, ID Card
     const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
     const fact = (icon, k, v) => (v ? `<div class="ep-fact">${ic(icon)}<span><small>${k}</small><b>${esc(String(v).replace(/\u00a0/g, " "))}</b></span></div>` : "");

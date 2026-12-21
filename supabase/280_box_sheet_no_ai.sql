@@ -1,5 +1,5 @@
 -- =====================================================================
--- EMON OVERRUNS E-PORTAL - Update 3.99.721: the BOX SHEET (Billing) with SERIAL NO and WORK PLACE, and no more AI
+-- EMON OVERRUNS E-PORTAL - Update 3.99.725: the BOX SHEET (Billing) with SERIAL NO and WORK PLACE, and no more AI
 -- 1. box_stock.work_place: where the box is (a shop, an office, the warehouse).
 --    box_stock.added_at / added_by_name: a box typed in the portal (Billing > Box Sheet > Add Box).
 -- 2. box_save(box): the Director adds a box or changes it. box_remove(serial no): takes out a box typed in the portal.

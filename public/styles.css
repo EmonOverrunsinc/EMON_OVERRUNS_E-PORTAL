@@ -8195,7 +8195,7 @@ html { touch-action: pan-x pan-y; }
 .os-doorline .linkbtn { font-size: 12.5px; }
 #osDoorHint:not(:empty) { display: block; margin-top: 2px; }
 
-/* 3.99.721: THE EMPLOYEE PROFILE: a white card with a calm blue cover; the facts in one row; few buttons; icon tabs */
+/* 3.99.725: THE EMPLOYEE PROFILE: a white card with a calm blue cover; the facts in one row; few buttons; icon tabs */
 .ep-hero { position: relative; margin: 0 0 14px; border: 1px solid #e3e9f4; border-radius: 22px; background: #fff; box-shadow: 0 6px 22px rgba(16, 40, 90, .07); }
 .ep-cover { height: 84px; border-radius: 21px 21px 0 0; border-bottom: 3px solid #f2b705; background: linear-gradient(115deg, #1d4fb0 0%, #2f6fd6 100%); }
 .ep-hero.st-suspended .ep-cover, .ep-hero.st-inactive .ep-cover, .ep-hero.st-waiting .ep-cover { background: linear-gradient(115deg, #8a5a00, #c98a00); }
@@ -8250,7 +8250,7 @@ html { touch-action: pan-x pan-y; }
   #main .ep-tabs button { flex-direction: column; gap: 3px; min-height: 56px; padding: 7px 8px; font-size: 12px; }
   .ep-tools { grid-template-columns: 1fr 1fr; }
 }
-/* 3.99.721: BOX SHEET (Billing) */
+/* 3.99.725: BOX SHEET (Billing) */
 .bxs-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 6px; }
 .bxs-n { margin: 6px 2px 8px; }
 .bxs-pages { align-items: center; justify-content: center; margin-top: 10px; }
@@ -8281,3 +8281,12 @@ html { touch-action: pan-x pan-y; }
 .tkd-n { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #e3f6ec; color: #137a43; font-weight: 800; } .tkd-row.close .tkd-n { background: #fdecee; color: #c0262d; }
 .tkd-m, .tkd-t { display: grid; gap: 1px; min-width: 0; } .tkd-m b { font-size: 14px; color: #10203f; } .tkd-m small { font-size: 12px; color: #56627a; } .tkd-m em { font-style: normal; font-size: 11.5px; color: #6b7a99; overflow-wrap: anywhere; }
 .tkd-t { justify-items: end; } .tkd-t b { font-size: 15px; color: #10203f; font-variant-numeric: tabular-nums; } .tkd-t small { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: #137a43; } .tkd-row.close .tkd-t small { color: #c0262d; }
+
+/* 3.99.723: the eye beside the title of Customers, Invoices and Payments: shows or hides the amounts (a line through the
+   eye while they are hidden) */
+.band .amt-eye { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.band .amt-eye .ic { width: 18px; height: 18px; }
+.band .amt-eye.shut .ic { -webkit-mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); }
+.band .amt-eye ~ .trx-line, .band .trx-line:has(~ .amt-eye) { order: 1; } /* the TRX ID stays on its own line under both */
+@media (max-width: 640px) { .band .amt-eye { width: 44px; height: 44px; padding: 0; justify-content: center; } .band .amt-eye span { display: none; } .band .amt-eye .ic { width: 22px; height: 22px; margin: 0; } } /* a phone: only the eye, so the title keeps its room */
+@media print { .band .amt-eye { display: none; } }
