@@ -199,9 +199,13 @@
     for (let k = 0; k < K; k++) z[k] /= t;
     return { h, p: z };
   }
-  function trainNet() {
+  // 3.99.698: the examples as the network reads them (quick); the network learns from exactly these
+  function trainData() {
     const data = [];
     for (const [intent, list] of Object.entries(EXAMPLES)) for (const ex of list) { const q = readQuestion(ex, null, true); data.push({ x: featuresOf(q.words, q.flags), y: INTENTS.indexOf(intent) }); }
+    return data;
+  }
+  function trainNet(data = trainData()) {
     const K = INTENTS.length, rnd = seeded(339);
     const m = { K, W1: new Float32Array(D * H).map(() => (rnd() * 2 - 1) * 0.1), b1: new Float32Array(H), W2: new Float32Array(H * K).map(() => (rnd() * 2 - 1) * Math.sqrt(1 / H)), b2: new Float32Array(K) };
     const P = ["W1", "b1", "W2", "b2"], M1 = {}, M2 = {}, G = {};
@@ -233,16 +237,22 @@
   }
   // 3.60: what the network learned is kept on this device; it learns again when the portal or EVA's examples change
   const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
-  const NET_KEY = "eoEvaNet:" + fnv(JSON.stringify([E.VERSION, EXAMPLES, CONCEPTS, D, H]));
+  // 3.99.698: FASTER EVA AFTER AN UPDATE: the kept network is named after what it learns from (the examples as read, the
+  // answers and the learning steps), not after the portal version. Before, every new version (often several a day) made
+  // EVA learn again on the phone (about half a second on a computer, 2 seconds or more on a phone) although nothing she
+  // learns from had changed. A change to the examples, to how a question is read or to the learning still makes her learn again.
+  let NET_KEY = "";
+  const netKey = (data) => NET_KEY || (NET_KEY = "eoEvaNet:" + fnv(JSON.stringify([data, INTENTS, D, H, String(trainNet), String(forwardNet)])));
   const b64 = (f) => { const u = new Uint8Array(f.buffer); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
   const unb64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
   function getNet() {
     if (NET) return NET;
+    const data = trainData(), key = netKey(data);
     try {
-      const m = JSON.parse(localStorage.getItem(NET_KEY) || "null");
+      const m = JSON.parse(localStorage.getItem(key) || "null");
       if (m && m.K === INTENTS.length) { NET = { K: m.K, W1: unb64(m.W1), b1: unb64(m.b1), W2: unb64(m.W2), b2: unb64(m.b2) }; return NET; }
     } catch (_) {}
-    NET = trainNet();
+    NET = trainNet(data);
     try {
       Object.keys(localStorage).filter((k) => k.startsWith("eoEvaNet:") && k !== NET_KEY).forEach((k) => localStorage.removeItem(k));
       localStorage.setItem(NET_KEY, JSON.stringify({ K: NET.K, W1: b64(NET.W1), b1: b64(NET.b1), W2: b64(NET.W2), b2: b64(NET.b2) }));

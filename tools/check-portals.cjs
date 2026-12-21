@@ -1,0 +1,47 @@
+// 3.99.698: CHECK EVERY PORTAL SCREEN — node tools/check-portals.cjs [login type] [rows per list]
+// Opens public/ in a headless Chrome with a pretend server (tools/lib/pretend-portal.cjs: no real database, nothing is
+// sent anywhere), signs in as the login type given (admin, coadmin, staff, customer, viewer, authorizer; default admin)
+// and opens every screen of the portal one after another. It reports:
+//   - any script error a screen shows (a broken screen), with the screen's name
+//   - the screens that keep the phone busy longest (long tasks, in milliseconds on this computer)
+// Each list the pretend server answers has the number of rows given (default 0: empty lists; 800 tests big lists).
+// The rows are made up, so a screen may look odd, but it must never break.
+// Needs Playwright once: npm install --no-save playwright && npx playwright install chromium
+// Run it before a release, together with tools/stamp-files.mjs.
+const { openPortal } = require("./lib/pretend-portal.cjs");
+
+const ROLE = process.argv[2] || "admin";
+const ROWS = Number(process.argv[3] || 0);
+
+(async () => {
+  const errors = [];
+  let screen = "start";
+  const { page, close, url } = await openPortal({ role: ROLE, rows: ROWS, before: (p) => {
+    p.on("pageerror", (e) => errors.push([screen, String(e.stack || e).split("\n").slice(0, 3).join(" | ")]));
+    p.on("console", (m) => { if (m.type() === "error" && !/status of 40[146]/.test(m.text())) errors.push([screen, m.text().slice(0, 300)]); });
+  } });
+  await page.goto(url + "#dashboard");
+  await page.waitForTimeout(4000);
+  const screens = await page.evaluate(() => Object.keys(window.EO_VIEWS || {}));
+  const busy = [], bare = [];
+  for (const key of screens) {
+    screen = key;
+    let last = Date.now();
+    const seen = () => { last = Date.now(); };
+    page.on("request", seen);
+    const start = Date.now();
+    await page.evaluate((k) => { window.__busy = 0; location.hash = k; }, key);
+    await page.waitForTimeout(200);
+    while (Date.now() - last < 500 && Date.now() - start < 30000) await page.waitForTimeout(100);
+    page.off("request", seen);
+    busy.push([key, Math.round(await page.evaluate(() => window.__busy))]);
+    // 3.99.699: a screen must be drawn with the full stylesheet (styles.first.min.css alone is only for the first screen)
+    if (await page.evaluate(() => !!document.getElementById("cssFirst"))) bare.push(key);
+  }
+  console.log(`${ROLE}, ${ROWS} rows per list: ${screens.length} screens opened, ${errors.length} script errors`);
+  for (const [s, e] of errors) console.log(`  ERROR on #${s}: ${e}`);
+  if (bare.length) console.log(`  ERROR: shown without the full stylesheet: ${bare.map((k) => "#" + k).join(" ")}`);
+  console.log("Busiest screens (ms):", busy.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, ms]) => `#${k} ${ms}`).join(", "));
+  await close();
+  process.exit(errors.length || bare.length ? 1 : 0);
+})();
