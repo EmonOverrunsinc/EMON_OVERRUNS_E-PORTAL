@@ -45,10 +45,11 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
-      BACKUP_FOLDER: ${{ runner.temp }}/backup
     steps:
       - name: Check the secrets are set
         run: |
+          # The runner context can't be used in job-level env, so the folder is set here for the later steps.
+          echo "BACKUP_FOLDER=$RUNNER_TEMP/backup" >> "$GITHUB_ENV"
           missing=""
           for k in DATABASE_URL SUPABASE_URL SERVICE_ROLE_KEY BACKUP_PASSWORD; do
             [ -n "${!k}" ] || missing="$missing $k"
