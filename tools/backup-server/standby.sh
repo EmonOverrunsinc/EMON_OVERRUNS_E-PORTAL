@@ -7,12 +7,15 @@
 #                           (happens by itself when the live server is down for SWITCH_AFTER_MINUTES)
 #   emon-standby go-back    the live server is back: switch back and save what was typed on the standby
 #   emon-standby setup-address   one time: the fixed internet address (standby.<your domain>) through Cloudflare
+#   emon-standby set-database | set-key   type the live database password / secret key again (checked before saving)
 #   emon-standby start | stop | logs
 set -uo pipefail
 
 BASE=${EMON_STANDBY_DIR:-/opt/emon-standby}
 SB=$BASE/supabase
 SETTINGS=$BASE/settings.txt
+# Supabase's own schemas: never part of the app copy (they come with this PC's Supabase)
+SYSTEM_SCHEMAS="'information_schema','auth','storage','extensions','graphql','graphql_public','realtime','supabase_functions','supabase_migrations','vault','pgsodium','pgsodium_masks','net','cron','pgbouncer','pgmq','emon_import','topology','tiger','tiger_data'"
 STATUS_DIR=$BASE/status
 LIVE_FLAG=$STATUS_DIR/LIVE
 CF_DIR=$BASE/cloudflared
@@ -50,7 +53,14 @@ lrestore() { docker exec -i supabase-db pg_restore -U supabase_admin -d postgres
 # the password goes in through a private file, so it never shows in the list of running programs.
 cloud() {
   local envf; envf=$(mktemp); chmod 600 "$envf"
-  printf 'CLOUD_DB_URL=%s\n' "$CLOUD_DB_URL" > "$envf"
+  # Supabase's pooler only accepts encrypted connections: add sslmode=require to a Supabase address without sslmode
+  local url=$CLOUD_DB_URL
+  case "$url" in
+    *sslmode=*) ;;
+    *@*.supabase.com*\?*|*@*.supabase.co*\?*) url="$url&sslmode=require" ;;
+    *@*.supabase.com*|*@*.supabase.co*) url="$url?sslmode=require" ;;
+  esac
+  printf 'CLOUD_DB_URL=%s\n' "$url" > "$envf"
   docker exec -i --env-file "$envf" supabase-db sh -c 'tool=$1; shift; exec "$tool" "$CLOUD_DB_URL" "$@"' -- "$@"
   local rc=$?; rm -f "$envf"; return $rc
 }
@@ -182,7 +192,13 @@ files() { # files download|upload
 dump_cloud() {
   local out=$1
   say "Copying the live database..."
-  cloud pg_dump --schema=public --format=custom --no-owner > "$out/database.dump" || return 1
+  # the app's own schemas: public plus any it made itself (for example "private"), not Supabase's own ones
+  cloud psql -X -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS) order by nspname <> 'public', nspname" \
+    > "$out/app-schemas.txt" || return 1
+  grep -qx public "$out/app-schemas.txt" || return 1
+  local args=() sch
+  while read -r sch; do [ -n "$sch" ] && args+=("--schema=$sch"); done < "$out/app-schemas.txt"
+  cloud pg_dump "${args[@]}" --format=custom --no-owner > "$out/database.dump" || return 1
   # logins (data only: this PC's Supabase makes the tables itself); the audit log is left out, it only grows
   cloud pg_dump --schema=auth --data-only --format=custom --exclude-table=auth.schema_migrations \
     --exclude-table-data=auth.audit_log_entries > "$out/logins.dump" || return 1
@@ -248,6 +264,11 @@ load_local() {
   for f in database.dump logins.dump login-and-file-rules.dump; do docker cp -q "$out/$f" "supabase-db:$c/$f" || return 1; done
   say "Loading the copy into the standby..."
   # empty the standby: the app's schema and the logins (Supabase's own tables stay)
+  # the app's extra schemas (for example "private"): dropped here, the restore makes them again
+  local sch
+  while read -r sch; do
+    [ -n "$sch" ] && [ "$sch" != public ] && { lsql -c "set client_min_messages = warning; drop schema if exists \"$sch\" cascade;" || return 1; }
+  done < <(cat "$out/app-schemas.txt" 2>/dev/null; lsql -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS, 'public')")
   lsql <<'SQL' || return 1
 set client_min_messages = warning;
 drop schema if exists public cascade;
@@ -358,10 +379,23 @@ status() {
 
 tunnel_url() { docker logs emon-tunnel-quick 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -n1; }
 
+# The standby may only take over when it holds a good copy: a finished load, with tables and logins in it.
+standby_ready() {
+  [ -s "$BASE/last-copy-ok.txt" ] || return 1
+  wait_db >/dev/null 2>&1 || return 1
+  local n u
+  n=$(lsql -At -c "select count(*) from information_schema.tables where table_schema = 'public'" 2>/dev/null)
+  u=$(lsql -At -c "select count(*) from auth.users" 2>/dev/null)
+  [ "${n:-0}" -gt 0 ] 2>/dev/null && [ "${u:-0}" -gt 0 ] 2>/dev/null
+}
+
 go_live() {
-  local why=${1:-by hand}
+  local why=${1:-by hand} force=${2:-}
   exec 9>"$BASE/copy.lock"; flock -w 900 9 || die "a copy is running; try again in a few minutes"
   start
+  if [ ! -f "$LIVE_FLAG" ] && ! standby_ready && [ "$force" != force ]; then
+    die "NOT switched: the standby has no good copy of the live server yet (no tables or logins). Run 'sudo emon-standby copy' first. ('sudo emon-standby go-live force' switches anyway.)"
+  fi
   [ -f "$LIVE_FLAG" ] || TZ=Asia/Manila date '+%Y-%m-%d %H:%M' > "$LIVE_FLAG"
   write_status
   say "The standby is now IN USE ($why). Copies will not replace it until 'emon-standby go-back'."
@@ -400,7 +434,9 @@ go_back() {
   local stamp; stamp=$(TZ=Asia/Manila date +%Y-%m-%d_%H%M); local out=$BASE/used-standby-$stamp
   mkdir -p "$out"
   say "Saving everything that was typed into the standby to $out ..."
-  docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=public --format=custom --no-owner > "$out/database.dump" || die "could not save the standby's data"
+  local args=(--schema=public) sch
+  while read -r sch; do [ -n "$sch" ] && args+=("--schema=$sch"); done < <(lsql -At -c "select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ($SYSTEM_SCHEMAS, 'public')")
+  docker exec supabase-db pg_dump -U supabase_admin -d postgres "${args[@]}" --format=custom --no-owner > "$out/database.dump" || die "could not save the standby's data"
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=auth --data-only --format=custom > "$out/logins.dump"
   docker exec supabase-db pg_dump -U supabase_admin -d postgres --schema=storage --data-only --format=custom > "$out/files-list.dump"
   [ -f "$LIVE_FLAG" ] && cp "$LIVE_FLAG" "$out/in-use-since.txt"
@@ -428,11 +464,17 @@ watch() {
   if ! curl -fsS -o /dev/null -m 10 "$INTERNET_CHECK_URL"; then
     echo "$now: this PC has no internet (not counted)" > "$STATUS_DIR/watch.txt"; return 0
   fi
+  case "$CLOUD_URL" in
+    https://*.supabase.co|https://*.supabase.co/) ;;
+    *) echo "$now: CLOUD_URL in $SETTINGS is not a Supabase address (not counted)" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"
+       rm -f "$STATUS_DIR/down-count"; return 0 ;;
+  esac
   local key; key=$(sed -nE 's/.*supabaseKey:[[:space:]]*"([^"]*)".*/\1/p' "$BASE/portal/public/config.js" 2>/dev/null | head -n1)
   local a r; a=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$CLOUD_URL/auth/v1/health" -H "apikey: $key")
   r=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$CLOUD_URL/rest/v1/" -H "apikey: $key")
   local n=0
-  if [ "$a" -ge 200 ] 2>/dev/null && [ "$a" -lt 500 ] && [ "$r" -ge 200 ] 2>/dev/null && [ "$r" -lt 500 ]; then
+  # down only when BOTH the login service and the data service give no answer or a server error
+  if { [ "$a" -ge 200 ] 2>/dev/null && [ "$a" -lt 500 ]; } || { [ "$r" -ge 200 ] 2>/dev/null && [ "$r" -lt 500 ]; }; then
     rm -f "$STATUS_DIR/down-count"
     echo "$now: OK" > "$STATUS_DIR/watch.txt"
     start_tunnel
@@ -441,8 +483,64 @@ watch() {
   n=$(( $(cat "$STATUS_DIR/down-count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATUS_DIR/down-count"
   echo "$now: NOT ANSWERING for $n minute(s) (login $a, data $r)" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"
   if [ "$AUTO_SWITCH" = yes ] && [ "$n" -ge "$SWITCH_AFTER_MINUTES" ] && [ ! -f "$STATUS_DIR/HOLD" ]; then
+    if ! standby_ready; then
+      echo "$now: NOT switched: the standby has no good copy yet" | tee "$STATUS_DIR/watch.txt" >> "$BASE/logs/watch.log"; return 0
+    fi
     go_live "the live server did not answer for $n minutes" >> "$BASE/logs/watch.log" 2>&1
   fi
+}
+
+# Settings are written with python (a password or key may hold any character); this script already runs as root.
+save_setting() {
+  V="$2" python3 -c 'import os,re,sys
+f,k=sys.argv[1],sys.argv[2]; v=os.environ["V"]; s=open(f).read()
+s=re.sub(r"(?m)^"+k+r"=.*$", lambda m: k+"="+v, s) if re.search(r"(?m)^"+k+"=", s) else s.rstrip("\n")+"\n"+k+"="+v+"\n"
+open(f,"w").write(s)' "$SETTINGS" "$1"
+}
+
+db_ok() { CLOUD_DB_URL=$1 cloud psql -X -Atc "select 1" 2>&1 | tail -n1; }
+key_ok() { curl -s -o /dev/null -m 20 -w '%{http_code}' "$CLOUD_URL/storage/v1/bucket" -H "apikey: $1" -H "Authorization: Bearer $1"; }
+
+# Asks only for the database PASSWORD and builds the Session pooler address itself (user postgres.<project>, the
+# Singapore pooler), then checks it really connects before saving.
+set_database() {
+  wait_db || start
+  local ref region; ref=$(printf '%s' "$CLOUD_URL" | sed -nE 's#^https://([a-z0-9]+)\.supabase\.co.*#\1#p')
+  region=$(getv "$SETTINGS" DB_REGION); region=${region:-ap-southeast-1}
+  [ -n "$ref" ] || die "CLOUD_URL in $SETTINGS is not a Supabase address (https://<project>.supabase.co)"
+  local pw enc u h r
+  for _ in 1 2 3; do
+    echo "Supabase database password (Supabase > Project Settings > Database; if you don't know it, use"
+    read -rsp "Reset database password there first). It stays hidden while you type: " pw < /dev/tty; echo
+    enc=$(P="$pw" python3 -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["P"], safe=""))')
+    for h in aws-0 aws-1; do
+      u="postgresql://postgres.$ref:$enc@$h-$region.pooler.supabase.com:5432/postgres?sslmode=require"
+      r=$(db_ok "$u")
+      if [ "$r" = 1 ]; then save_setting CLOUD_DB_URL "$u"; CLOUD_DB_URL=$u; say "Live database: connected and saved"; return 0; fi
+      case "$r" in *password*) break ;; esac # the right server, the wrong password: no need to try the other
+    done
+    say "Could not connect: ${r##*FATAL: }"
+  done
+  die "the live database password was not accepted 3 times"
+}
+
+set_key() {
+  local k c
+  for _ in 1 2 3; do
+    echo "Supabase > Project Settings > API Keys > Secret keys > copy the key (sb_secret_...)."
+    read -rsp "Paste the key here (it stays hidden): " k < /dev/tty; echo
+    k=$(printf '%s' "$k" | tr -d '[:space:]')
+    c=$(key_ok "$k")
+    if [ "$c" = 200 ]; then save_setting CLOUD_SERVICE_KEY "$k"; CLOUD_SERVICE_KEY=$k; say "Secret key: works and saved"; return 0; fi
+    say "That key did not work (answer $c). Copy the whole secret key and try again."
+  done
+  die "the secret key was not accepted 3 times"
+}
+
+# install.sh: ask again only for what does not work
+check_settings() {
+  if [ "$(db_ok "$CLOUD_DB_URL")" = 1 ]; then say "Live database: connected"; else set_database; fi
+  if [ "$(key_ok "$CLOUD_SERVICE_KEY")" = 200 ]; then say "Secret key: works"; else set_key; fi
 }
 
 resume() {
@@ -453,10 +551,13 @@ resume() {
 case "${1:-status}" in
   status) status ;;
   copy) if [ -f "$STATUS_DIR/HOLD" ]; then say "Copies are paused after a switch-over (run 'emon-standby resume' when the standby's work is on the live server)"; else copy; fi ;;
-  go-live) go_live ;;
+  go-live) go_live "by hand" "${2:-}" ;;
   go-back) go_back ;;
   resume) resume ;;
   watch) watch ;;
+  set-database) set_database ;;
+  set-key) set_key ;;
+  check-settings) check_settings ;;
   setup-address) start; setup_address ;;
   start) start; say "Standby started"; ;;
   stop) docker rm -f emon-tunnel emon-tunnel-quick >/dev/null 2>&1; dc down; say "Standby stopped" ;;

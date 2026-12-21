@@ -29,7 +29,7 @@ echo "Memory: ${mem} GB, free disk: ${free} GB"
 say "2/7  Installing Docker and tools (a few minutes)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq git openssl curl ca-certificates >/dev/null
+apt-get install -y -qq git openssl curl ca-certificates python3 >/dev/null
 if ! docker compose version >/dev/null 2>&1; then
   apt-get install -y -qq docker.io docker-compose-v2 >/dev/null || die "could not install Docker"
 fi
@@ -72,20 +72,11 @@ install -m 644 "$HERE/mirror-files.mjs" "$BASE/bin/mirror-files.mjs"
 ln -sf "$BASE/bin/standby.sh" /usr/local/bin/emon-standby
 
 say "4/7  The live server's details"
-if [ ! -s "$BASE/settings.txt" ] || ! grep -q '^CLOUD_DB_URL=postgres' "$BASE/settings.txt"; then
-  cp "$HERE/settings.example.txt" "$BASE/settings.txt"; chmod 600 "$BASE/settings.txt"
-  echo "Supabase > your project > Connect (top of the page) > Session pooler > copy the URI."
-  echo "Put your database password in it where it says [YOUR-PASSWORD]."
-  read -rp "Paste the URI here: " url < /dev/tty
-  case "$url" in postgres://*|postgresql://*) ;; *) die "that does not look like a database URI (it starts with postgresql://)";; esac
-  echo
-  echo "Supabase > Project Settings > API Keys > Secret keys > copy the key (sb_secret_...)."
-  read -rsp "Paste the key here (it stays hidden): " key < /dev/tty; echo
-  esc() { printf '%s' "$1" | sed 's/[&|\\]/\\&/g'; }
-  sed -i "s|^CLOUD_DB_URL=.*|CLOUD_DB_URL=$(esc "$url")|; s|^CLOUD_SERVICE_KEY=.*|CLOUD_SERVICE_KEY=$(esc "$key")|" "$BASE/settings.txt"
-else
-  echo "Already set in $BASE/settings.txt"
+if [ ! -s "$BASE/settings.txt" ]; then
+  cp "$HERE/settings.example.txt" "$BASE/settings.txt"
 fi
+chmod 600 "$BASE/settings.txt"
+echo "You will be asked for the live database password and the secret key once the standby has started (step 5)."
 
 say "5/7  Downloading the portal pages and starting the standby (the first time takes 5-15 minutes)"
 emon-standby update-portal
@@ -93,6 +84,7 @@ emon-standby update-portal
 docker pull -q node:22-alpine >/dev/null
 docker pull -q "$(sed -n 's/^TUNNEL_IMAGE=//p' "$BASE/bin/standby.sh")" >/dev/null || true
 emon-standby start
+emon-standby check-settings
 
 say "6/7  Copies every 2 hours, the live-server check every minute, and locking the PC down"
 cat > /etc/systemd/system/emon-standby-copy.service <<'EOF'
