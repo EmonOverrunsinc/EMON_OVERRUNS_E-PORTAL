@@ -1,0 +1,116 @@
+# Backs up the E-Portal every night (9:00 PM Manila time) and keeps each backup for 30 days as a download on the run
+# (Actions › Daily backup › a run › Artifacts › EMON-backup-<date>).
+#
+# What is inside, for each night:
+#   database.dump        the whole app database (tables, functions, security rules, data), made by pg_dump; can be
+#                        loaded into a new Supabase project with pg_restore (see tools/backup/README.md)
+#   auth-and-storage.sql the logins (auth schema) and the list of uploaded files (storage schema), data only
+#   tables/*.json        one easy-to-read file per table, made by tools/backup/backup.mjs
+#   files/               every uploaded file (photos, scans, signatures)
+#   backup-log.txt
+#
+# THIS REPOSITORY IS PUBLIC. Anybody signed in to GitHub can download run artifacts, so the backup is always locked
+# with a password (7-Zip, AES-256, file names hidden too) before it is kept. Without the password nobody can open it.
+# Open it on the office PC with 7-Zip (free) and the password.
+#
+# Needs these repository secrets (Settings › Secrets and variables › Actions › New repository secret):
+#   SUPABASE_DB_URL        Supabase › Connect › Session pooler URI, with the database password in it
+#                          (postgresql://postgres.<ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres)
+#   SUPABASE_URL           https://<ref>.supabase.co
+#   SUPABASE_SERVICE_ROLE_KEY  Supabase › Project Settings › API › service_role (secret)
+#   BACKUP_PASSWORD        a long password only EMON OVERRUNS knows. Write it down and keep it safe: a backup cannot
+#                          be opened without it.
+# If a night's backup fails, GitHub emails the repository owner.
+name: Daily backup
+
+on:
+  schedule:
+    - cron: "0 13 * * *" # 13:00 UTC = 9:00 PM in Manila
+  workflow_dispatch: # Actions › Daily backup › Run workflow, to make one now
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up database and files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+      BACKUP_FOLDER: ${{ runner.temp }}/backup
+    steps:
+      - name: Check the secrets are set
+        run: |
+          missing=""
+          for k in DATABASE_URL SUPABASE_URL SERVICE_ROLE_KEY BACKUP_PASSWORD; do
+            [ -n "${!k}" ] || missing="$missing $k"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets for:$missing (see the top of .github/workflows/daily-backup.yml)"
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSWORD}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSWORD must be at least 16 characters"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/backup
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Install pg_dump 17 and 7-Zip
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 p7zip-full >/dev/null
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Tables (JSON) and uploaded files
+        working-directory: tools/backup
+        run: |
+          npm install --no-audit --no-fund --silent
+          node backup.mjs
+
+      - name: Full database dump (pg_dump)
+        run: |
+          set -euo pipefail
+          day=$(TZ=Asia/Manila date +%F)
+          out="$BACKUP_FOLDER/$day"
+          PGDUMP=/usr/lib/postgresql/17/bin/pg_dump
+          # The app's own schema: tables, views, functions, triggers, RLS policies and all rows.
+          $PGDUMP "$DATABASE_URL" --schema=public --format=custom --no-owner --no-privileges --file="$out/database.dump"
+          # Logins and the uploaded-files list. Data only: Supabase makes these tables itself in a new project.
+          $PGDUMP "$DATABASE_URL" --schema=auth --schema=storage --data-only --file="$out/auth-and-storage.sql"
+          echo "day=$day" >> "$GITHUB_ENV"
+          du -sh "$out"
+
+      - name: Lock the backup with the password
+        run: |
+          set -euo pipefail
+          cd "$BACKUP_FOLDER"
+          7z a -t7z -mx=7 -mhe=on -p"$BACKUP_PASSWORD" "$RUNNER_TEMP/EMON-backup-$day.7z" "$day" >/dev/null
+          rm -rf "$BACKUP_FOLDER"
+          7z t -p"$BACKUP_PASSWORD" "$RUNNER_TEMP/EMON-backup-$day.7z" >/dev/null && echo "Locked archive checks out"
+          ls -lh "$RUNNER_TEMP/EMON-backup-$day.7z"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EMON-backup-${{ env.day }}
+          path: ${{ runner.temp }}/EMON-backup-${{ env.day }}.7z
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
