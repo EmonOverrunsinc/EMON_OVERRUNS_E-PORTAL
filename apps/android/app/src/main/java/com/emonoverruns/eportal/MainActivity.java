@@ -465,13 +465,16 @@ public class MainActivity extends Activity {
 
     private static String safeName(String name) {
         String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]+", "-").trim();
+        n = n.replaceAll("\\.{2,}", ".").replaceAll("^\\.+", "").trim(); // 3.2.1: no ".." and no leading dots
         if (n.length() > 120) n = n.substring(n.length() - 120);
         return n.isEmpty() ? "Download" : n;
     }
 
     /** Saves a file in Downloads/EMON OVERRUNS. Gives back the name it was saved with, or null. */
     private String saveDownload(byte[] bytes, String name, String mime) {
-        name = safeName(name);
+        // 3.2.1: only the last part of the name, and never "..", so a file can't land outside Downloads/EMON OVERRUNS
+        name = new File(safeName(name)).getName();
+        if (name.isEmpty() || name.contains("..")) return null;
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues cv = new ContentValues();
@@ -552,7 +555,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.2"; }
+        public String version() { return "3.2.1"; }
 
         // 3.1: phone alerts
         @JavascriptInterface
