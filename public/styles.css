@@ -8383,3 +8383,7 @@ html { touch-action: pan-x pan-y; }
    running past the edge */
 .tbadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 @media (max-width: 600px) { .ch-sub .tbadge { letter-spacing: .06em; } }
+
+/* 3.99.713: the status bar at the bottom always stays on top of the page (the store cards have z-index 1 inside, which
+   painted them over the bar on iPad and phone); under the top bar (30), the menu, windows and messages */
+#app > .statusbar { z-index: 25; }
