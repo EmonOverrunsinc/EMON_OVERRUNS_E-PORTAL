@@ -581,6 +581,8 @@
       mine || week ? "" : act("olSoa", "print", `SOA${soaMonths?.length ? ` <small>${soaMonths.length} month${soaMonths.length === 1 ? "" : "s"}</small>` : ""}`),
       mine || week || !hasActivity ? "" : act("olMrep", "print", "Sales Report &amp; PNL"), // 3.99.432; 3.99.704: PNL
       !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Store Account") : "", // 3.99.642: the shop's own customer account
+      // 3.99.709: Pay Rent is back for the Director only, while this month's rent is not fully paid
+      boss && (rs.k === "unpaid" || rs.k === "overdue") ? act("olPayRent", "receipt", `Pay Rent <small>PHP ${peso(rs.left)}</small>`) : "",
       boss || edit ? act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Others"),
       boss ? act("olEdit", "edit", "Edit Shop") : ""].join("");
@@ -684,6 +686,7 @@
     $$("[data-day]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); printDay(o, b.dataset.day, sales, exps, mine, prevOf(b.dataset.day), st); }));
     $$("[data-dayrow]").forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest("button, a, label, details")) printDay(o, tr.dataset.dayrow, sales, exps, mine, prevOf(tr.dataset.dayrow), st); })); // 3.99.221: press a day: its report
     if ($("#olNwd")) $("#olNwd").onclick = () => nwdForm(o, clos, m);
+    if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
     if ($("#olMrep")) $("#olMrep").onclick = () => monthReports(o, m, sales, exps); // 3.99.432
     E.setRecords(`Store: ${o.code}`);
     document.body.classList.remove("os-info-open");
