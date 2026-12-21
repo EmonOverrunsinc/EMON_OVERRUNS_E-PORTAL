@@ -2,8 +2,10 @@
 # EMON OVERRUNS standby server ("number 2 server"): one-time setup on an Ubuntu PC (22.04 or newer, 64-bit).
 #   sudo bash install.sh
 # It installs Docker, a complete Supabase (the same database system the live portal uses) and the portal pages into
-# /opt/emon-standby, asks for the live server's database address and key, copies everything once, and sets a copy
-# to run every night at 10:30 PM (Manila time). Running it again is safe: it keeps what is already set up.
+# /opt/emon-standby, asks for the live server's database address and key, copies everything once, sets copies to run
+# every 2 hours (8:30 AM to 8:30 PM, and 10:30 PM, Manila time), checks the live server every minute and switches the
+# portal over to this PC when it is down (the fixed address standby.<domain>, through Cloudflare), and locks the PC down
+# (firewall on, automatic security updates). Running it again is safe: it keeps what is already set up.
 set -euo pipefail
 
 BASE=/opt/emon-standby
@@ -39,7 +41,7 @@ fi
 docker --version
 
 say "3/7  Setting up Supabase in $SB"
-mkdir -p "$BASE"/{bin,backups,files,logs}
+mkdir -p "$BASE"/{bin,backups,files,logs,status}
 chmod 700 "$BASE"
 if [ ! -f "$SB/docker-compose.yml" ]; then
   tmp=$(mktemp -d)
@@ -92,7 +94,7 @@ docker pull -q node:22-alpine >/dev/null
 docker pull -q "$(sed -n 's/^TUNNEL_IMAGE=//p' "$BASE/bin/standby.sh")" >/dev/null || true
 emon-standby start
 
-say "6/7  Nightly copy at 10:30 PM (Manila time)"
+say "6/7  Copies every 2 hours, the live-server check every minute, and locking the PC down"
 cat > /etc/systemd/system/emon-standby-copy.service <<'EOF'
 [Unit]
 Description=EMON OVERRUNS standby: copy the live portal to this PC
@@ -106,21 +108,63 @@ TimeoutStartSec=3h
 EOF
 cat > /etc/systemd/system/emon-standby-copy.timer <<'EOF'
 [Unit]
-Description=EMON OVERRUNS standby: nightly copy
+Description=EMON OVERRUNS standby: copy every 2 hours
 
 [Timer]
-OnCalendar=*-*-* 22:30:00 Asia/Manila
+OnCalendar=*-*-* 08,10,12,14,16,18,20,22:30:00 Asia/Manila
 Persistent=true
 RandomizedDelaySec=5m
 
 [Install]
 WantedBy=timers.target
 EOF
+cat > /etc/systemd/system/emon-standby-watch.service <<'EOF'
+[Unit]
+Description=EMON OVERRUNS standby: is the live portal answering? (switches over when it is down)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/emon-standby watch
+TimeoutStartSec=20min
+EOF
+cat > /etc/systemd/system/emon-standby-watch.timer <<'EOF'
+[Unit]
+Description=EMON OVERRUNS standby: check the live portal every minute
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
-systemctl enable --now emon-standby-copy.timer >/dev/null
+systemctl enable --now emon-standby-copy.timer emon-standby-watch.timer >/dev/null
+# Lock down: nothing on this PC can be reached from the office network or the internet (the standby's own pages only
+# answer on the PC itself; the fixed address goes out through Cloudflare, so no port is opened), and security updates
+# install by themselves.
+apt-get install -y -qq ufw unattended-upgrades >/dev/null
+ufw default deny incoming >/dev/null; ufw default allow outgoing >/dev/null; ufw --force enable >/dev/null
+dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null 2>&1 || true
+echo "Firewall: $(ufw status | head -n1)"
+chmod 700 "$BASE" "$BASE/backups" "$BASE/files" "$BASE/logs"
+chmod 755 "$BASE/status"   # only the on/off flag and the public key are in here (the portal page reads them)
 
 say "7/7  First copy of the live portal (can take a while if there are many photos)"
 if emon-standby copy; then ok=1; else ok=0; fi
+
+say "The fixed address for switching over (one time)"
+if [ -f "$BASE/cloudflared/config.yml" ]; then
+  echo "Already set up."
+else
+  host=$(sed -n 's/^STANDBY_HOST=//p' "$BASE/settings.txt"); host=${host:-standby.emonoverruns.online}
+  echo "The portal switches to this PC by itself through https://$host. For that, this PC needs your"
+  echo "permission once in Cloudflare (where emonoverruns.online is)."
+  read -rp "Set it up now? [Y/n] " yn < /dev/tty
+  case "$yn" in [Nn]*) echo "Skipped. Later: sudo emon-standby setup-address";; *) emon-standby setup-address || true;; esac
+fi
 
 dash=$(sed -n 's/^DASHBOARD_PASSWORD=//p' "$SB/.env")
 say "Finished."
@@ -131,7 +175,8 @@ cat <<EOF
   Database screens          : http://localhost:8000   user: supabase   password: $dash
   Write that password down. Your settings are in $BASE/settings.txt (keep private).
 
-  Every night at 10:30 PM this PC copies the live portal by itself. Leave it switched on (or it copies at the next start).
-  Check it any time with:      emon-standby status
+  Every 2 hours (8:30 AM to 10:30 PM) this PC copies the live portal by itself, and every minute it checks the live
+  portal. If the live portal is down for 15 minutes, the portal and the apps switch to this PC by themselves.
+  Leave it switched on and connected. Check it any time with:      sudo emon-standby status
 EOF
 [ "$ok" = 1 ] || printf '\n\033[1;31mThe first copy had a problem: see above, fix it, then run: sudo emon-standby copy\033[0m\n'

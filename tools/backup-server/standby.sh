@@ -2,7 +2,7 @@
 # EMON OVERRUNS standby server ("number 2 server") on an Ubuntu PC. Installed as /usr/local/bin/emon-standby by
 # install.sh. Commands (run with sudo):
 #   emon-standby status     is everything running, when was the last copy, is the standby in use
-#   emon-standby copy       copy the live database and files to this PC now (runs by itself every night)
+#   emon-standby copy       copy the live database and files to this PC now (runs by itself every 2 hours)
 #   emon-standby go-live    the live server is down: switch the portal and the apps over to this PC
 #                           (happens by itself when the live server is down for SWITCH_AFTER_MINUTES)
 #   emon-standby go-back    the live server is back: switch back and save what was typed on the standby
@@ -38,6 +38,7 @@ PORTAL_BRANCH=$(getv "$SETTINGS" PORTAL_BRANCH); PORTAL_BRANCH=${PORTAL_BRANCH:-
 STANDBY_HOST=$(getv "$SETTINGS" STANDBY_HOST); STANDBY_HOST=${STANDBY_HOST:-standby.emonoverruns.online}
 AUTO_SWITCH=$(getv "$SETTINGS" AUTO_SWITCH); AUTO_SWITCH=${AUTO_SWITCH:-yes}
 SWITCH_AFTER_MINUTES=$(getv "$SETTINGS" SWITCH_AFTER_MINUTES); SWITCH_AFTER_MINUTES=${SWITCH_AFTER_MINUTES:-15}
+INTERNET_CHECK_URL=$(getv "$SETTINGS" INTERNET_CHECK_URL); INTERNET_CHECK_URL=${INTERNET_CHECK_URL:-https://www.cloudflare.com/cdn-cgi/trace}
 ANON_KEY=$(getv "$SB/.env" ANON_KEY)
 SERVICE_ROLE_KEY=$(getv "$SB/.env" SERVICE_ROLE_KEY)
 
@@ -177,7 +178,7 @@ files() { # files download|upload
   local rc=$?; rm -f "$envf"; return $rc
 }
 
-# 1. Take tonight's copy of the live database (kept for KEEP_DAYS days in backups/<date>).
+# 1. Take a copy of the live database (kept for KEEP_DAYS days in backups/<date>).
 dump_cloud() {
   local out=$1
   say "Copying the live database..."
@@ -424,7 +425,7 @@ watch() {
   mkdir -p "$STATUS_DIR"
   [ -f "$LIVE_FLAG" ] && { start_tunnel; echo "standby in use" > "$STATUS_DIR/watch.txt"; return 0; }
   local now; now=$(TZ=Asia/Manila date '+%Y-%m-%d %H:%M')
-  if ! curl -fsS -o /dev/null -m 10 https://www.cloudflare.com/cdn-cgi/trace; then
+  if ! curl -fsS -o /dev/null -m 10 "$INTERNET_CHECK_URL"; then
     echo "$now: this PC has no internet (not counted)" > "$STATUS_DIR/watch.txt"; return 0
   fi
   local key; key=$(sed -nE 's/.*supabaseKey:[[:space:]]*"([^"]*)".*/\1/p' "$BASE/portal/public/config.js" 2>/dev/null | head -n1)
