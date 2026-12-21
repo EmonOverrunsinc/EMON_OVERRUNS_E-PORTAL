@@ -1,0 +1,3 @@
+• Voice messages in Messages
+• Chat bubbles: new messages can float as a circle (Android 11+)
+• The app now updates itself
