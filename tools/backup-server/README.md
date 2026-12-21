@@ -28,11 +28,13 @@ and screen lock (Settings › Privacy › Screen Lock). The setup turns on the f
    ```
    sudo apt-get update && sudo apt-get install -y git && git clone --depth 1 https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL.git ~/eportal && sudo bash ~/eportal/tools/backup-server/install.sh
    ```
-3. It asks for two things. Get them from [supabase.com/dashboard](https://supabase.com/dashboard) › your project:
-   - **Database URI**: click **Connect** (top of the page) › **Session pooler** › copy the URI. Paste it, then
-     replace `[YOUR-PASSWORD]` in it with your database password before pressing Enter.
-   - **Secret key**: **Project Settings › API Keys › Secret keys** › copy the key (`sb_secret_…`). The screen stays
-     blank while you paste; that is normal. Press Enter.
+3. When the standby has started, it asks for two things. Get them from
+   [supabase.com/dashboard](https://supabase.com/dashboard) › your project. Both stay hidden while you type or paste.
+   - **Database password**: the one in **Project Settings › Database**. If you don't know it, click
+     **Reset database password** there first. The setup makes the database address itself and checks it connects.
+   - **Secret key**: **Project Settings › API Keys › Secret keys** › copy the key (`sb_secret_…`). It is checked too.
+   If one is wrong, it says so and asks again. To change them later: `sudo emon-standby set-database` or
+   `sudo emon-standby set-key`.
 4. After the first copy it asks **Set it up now?** for the fixed address: press Enter. A long `https://dash.cloudflare.com/argotunnel?...`
    address appears: copy it into the browser, sign in to Cloudflare, click **emonoverruns.online**, then **Authorize**.
    Go back to Terminal and wait.

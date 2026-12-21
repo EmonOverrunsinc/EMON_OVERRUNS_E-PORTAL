@@ -7,6 +7,7 @@
 #                           (happens by itself when the live server is down for SWITCH_AFTER_MINUTES)
 #   emon-standby go-back    the live server is back: switch back and save what was typed on the standby
 #   emon-standby setup-address   one time: the fixed internet address (standby.<your domain>) through Cloudflare
+#   emon-standby set-database | set-key   type the live database password / secret key again (checked before saving)
 #   emon-standby start | stop | logs
 set -uo pipefail
 
@@ -445,6 +446,59 @@ watch() {
   fi
 }
 
+# Settings are written with python (a password or key may hold any character); this script already runs as root.
+save_setting() {
+  V="$2" python3 -c 'import os,re,sys
+f,k=sys.argv[1],sys.argv[2]; v=os.environ["V"]; s=open(f).read()
+s=re.sub(r"(?m)^"+k+r"=.*$", lambda m: k+"="+v, s) if re.search(r"(?m)^"+k+"=", s) else s.rstrip("\n")+"\n"+k+"="+v+"\n"
+open(f,"w").write(s)' "$SETTINGS" "$1"
+}
+
+db_ok() { CLOUD_DB_URL=$1 cloud psql -X -Atc "select 1" 2>&1 | tail -n1; }
+key_ok() { curl -s -o /dev/null -m 20 -w '%{http_code}' "$CLOUD_URL/storage/v1/bucket" -H "apikey: $1" -H "Authorization: Bearer $1"; }
+
+# Asks only for the database PASSWORD and builds the Session pooler address itself (user postgres.<project>, the
+# Singapore pooler), then checks it really connects before saving.
+set_database() {
+  wait_db || start
+  local ref region; ref=$(printf '%s' "$CLOUD_URL" | sed -nE 's#^https://([a-z0-9]+)\.supabase\.co.*#\1#p')
+  region=$(getv "$SETTINGS" DB_REGION); region=${region:-ap-southeast-1}
+  [ -n "$ref" ] || die "CLOUD_URL in $SETTINGS is not a Supabase address (https://<project>.supabase.co)"
+  local pw enc u h r
+  for _ in 1 2 3; do
+    echo "Supabase database password (Supabase > Project Settings > Database; if you don't know it, use"
+    read -rsp "Reset database password there first). It stays hidden while you type: " pw < /dev/tty; echo
+    enc=$(P="$pw" python3 -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["P"], safe=""))')
+    for h in aws-1 aws-0; do
+      u="postgresql://postgres.$ref:$enc@$h-$region.pooler.supabase.com:5432/postgres"
+      r=$(db_ok "$u")
+      if [ "$r" = 1 ]; then save_setting CLOUD_DB_URL "$u"; CLOUD_DB_URL=$u; say "Live database: connected and saved"; return 0; fi
+      case "$r" in *password*) break ;; esac # the right server, the wrong password: no need to try the other
+    done
+    say "Could not connect: ${r##*FATAL: }"
+  done
+  die "the live database password was not accepted 3 times"
+}
+
+set_key() {
+  local k c
+  for _ in 1 2 3; do
+    echo "Supabase > Project Settings > API Keys > Secret keys > copy the key (sb_secret_...)."
+    read -rsp "Paste the key here (it stays hidden): " k < /dev/tty; echo
+    k=$(printf '%s' "$k" | tr -d '[:space:]')
+    c=$(key_ok "$k")
+    if [ "$c" = 200 ]; then save_setting CLOUD_SERVICE_KEY "$k"; CLOUD_SERVICE_KEY=$k; say "Secret key: works and saved"; return 0; fi
+    say "That key did not work (answer $c). Copy the whole secret key and try again."
+  done
+  die "the secret key was not accepted 3 times"
+}
+
+# install.sh: ask again only for what does not work
+check_settings() {
+  if [ "$(db_ok "$CLOUD_DB_URL")" = 1 ]; then say "Live database: connected"; else set_database; fi
+  if [ "$(key_ok "$CLOUD_SERVICE_KEY")" = 200 ]; then say "Secret key: works"; else set_key; fi
+}
+
 resume() {
   rm -f "$STATUS_DIR/HOLD"
   say "Copies switched on again. The next copy replaces the standby with the live server."
@@ -457,6 +511,9 @@ case "${1:-status}" in
   go-back) go_back ;;
   resume) resume ;;
   watch) watch ;;
+  set-database) set_database ;;
+  set-key) set_key ;;
+  check-settings) check_settings ;;
   setup-address) start; setup_address ;;
   start) start; say "Standby started"; ;;
   stop) docker rm -f emon-tunnel emon-tunnel-quick >/dev/null 2>&1; dc down; say "Standby stopped" ;;
