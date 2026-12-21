@@ -44,12 +44,22 @@ window.EMON_CONFIG = {
   check();
   setInterval(check, 60000);
   if (!C.standby) return;
+  // 3.99.712: the portal's own bottom line (User · Records · Currency) turns orange and says STANDBY SERVER, so nothing
+  // covers it and no space is added. Screens without that line (sign in) get the same slim line on their own.
+  var text = "STANDBY SERVER" + (C.standby.copy ? " \u00b7 DATA FROM " + C.standby.copy : "");
   function banner() {
+    document.documentElement.classList.add("eo-standby");
+    var st = document.createElement("style");
+    st.textContent = "html.eo-standby .statusbar{background:#b45309!important;border-top:0!important;-webkit-backdrop-filter:none;backdrop-filter:none}" +
+      "html.eo-standby .statusbar>span{display:none!important}" +
+      "html.eo-standby .statusbar::after{content:" + JSON.stringify(text) + ";grid-column:1/-1;color:#fff;font:600 11px/18px system-ui,sans-serif;letter-spacing:.04em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      "#eoStandby{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#b45309;color:#fff;font:600 10px/14px system-ui,sans-serif;letter-spacing:.04em;text-align:center;padding:0 8px env(safe-area-inset-bottom,0px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
+      "html.eo-standby:has(.statusbar) #eoStandby{display:none}";
+    document.head.appendChild(st);
     var b = document.createElement("div");
+    b.id = "eoStandby";
     b.setAttribute("role", "status");
-    b.style.cssText = "position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);z-index:2147483000;background:#b45309;color:#fff;font:600 10px/13px system-ui,sans-serif;letter-spacing:.04em;text-align:center;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92";
-    // 3.99.711: one slim line, just the text's height (no orange below it on iPhone/iPad); taps go through it
-    b.textContent = "STANDBY SERVER" + (C.standby.copy ? " · DATA FROM " + C.standby.copy : "");
+    b.textContent = text;
     document.body.appendChild(b);
   }
   if (document.body) banner(); else document.addEventListener("DOMContentLoaded", banner);

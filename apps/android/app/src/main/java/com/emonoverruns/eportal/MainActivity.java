@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private String pageScript = "";
+    private Updater updater; // 3.3: the app updates itself (not inside a chat bubble)
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -151,6 +152,7 @@ public class MainActivity extends Activity {
 
         // 3.1: phone alerts: the newest Firebase details and this phone's alert address; the page connects it
         refreshPush();
+        if (!(this instanceof BubbleActivity)) { updater = new Updater(this); updater.check(true); }
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
@@ -171,7 +173,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); if (updater != null) updater.check(false); }
 
     @Override
     protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }

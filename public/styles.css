@@ -8384,7 +8384,26 @@ html { touch-action: pan-x pan-y; }
 .tbadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 @media (max-width: 600px) { .ch-sub .tbadge { letter-spacing: .06em; } }
 
-/* 3.99.712: VOICE MESSAGES: the microphone in the chat, the red recording bar, and the ▶ player in a message */
+/* 3.99.713: the status bar at the bottom always stays on top of the page (the store cards have z-index 1 inside, which
+   painted them over the bar on iPad and phone); under the top bar (30), the menu, windows and messages */
+#app > .statusbar { z-index: 25; }
+
+/* 3.99.714: OPEN NOW / CLOSED NOW as a small button like SOA and Others; today's times on one line under the buttons */
+.os-tile.door-tile.go { background: #16a34a; border-color: #12873d; color: #fff; }
+.os-tile.door-tile.go:hover { background: #12873d; }
+.os-tile.door-tile.shut { background: #dc2626; border-color: #b91c1c; color: #fff; }
+.os-tile.door-tile.shut:hover { background: #b91c1c; }
+.os-tile.door-tile .ic { color: #fff; }
+.os-tile.door-tile { box-shadow: 0 4px 0 rgba(0, 0, 0, .18), var(--shadow-1); }
+.os-tile.door-tile:active, .os-tile.door-tile.is-busy { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .18); }
+.os-tile.door-tile.is-busy { opacity: .75; cursor: progress; }
+.os-doorline { display: flex; align-items: flex-start; gap: 6px; margin: -6px 0 14px; font-size: 12.5px; color: #4b5873; }
+.os-doorline .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; color: #1d4fb0; }
+.os-doorline b { color: #1e2329; }
+.os-doorline .linkbtn { font-size: 12.5px; }
+#osDoorHint:not(:empty) { display: block; margin-top: 2px; }
+
+/* 3.99.715: VOICE MESSAGES: the microphone in the chat, the red recording bar, and the ▶ player in a message */
 .chat-panel .cv-mic { display: grid; place-items: center; border: 1px solid #d6e0f1; background: #eef3fc; color: #1d4fb0; cursor: pointer; transition: transform .15s; }
 .chat-panel .cv-mic:active { transform: scale(.9); }
 .cv-rec { display: none; flex: 1; min-width: 0; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 0; border-radius: 22px; background: #fdecec; color: #b3261e; }
@@ -8405,7 +8424,7 @@ html { touch-action: pan-x pan-y; }
 .cv-voice .cv-dur { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
 .cv-voice .cv-dur svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: reduce) { .cv-rec-dot { animation: none; } }
-/* 3.99.712: CHAT BUBBLES (Android app 3.3): the bar that offers them, and no ✕ inside the bubble's own window */
+/* 3.99.715: CHAT BUBBLES (Android app 3.3): the bar that offers them, and no ✕ inside the bubble's own window */
 .cp-bubble { display: flex; align-items: center; gap: 10px; margin: 8px 10px 4px; padding: 10px 10px 10px 12px; border-radius: 14px; background: #eef3fc; border: 1px solid #d6e0f1; color: #1d4fb0; }
 .cp-bubble > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cp-bubble small { color: #45597a; font-size: 12px; line-height: 1.35; }
