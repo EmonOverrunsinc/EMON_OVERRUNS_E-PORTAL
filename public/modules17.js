@@ -165,41 +165,78 @@
       });
     } catch (_) {}
   };
-  // the door of one shop; can = the signed-in employee is assigned to it (the Director only sees the state)
-  const doorHtml = (o, can, head = "") => {
-    const s = doorOf(o), t = o._today || {}, by = t.set_by_name ? ` · ${esc(String(t.set_by_name).toUpperCase())}` : "";
-    const reset = isAdmin() && s !== "new" ? `<button type="button" class="linkbtn door-reset" data-door-reset="${esc(o.id)}">Reset today</button>` : "";
-    if (s === "closed") return `<div class="door is-locked">${head}<div class="door-state"><span class="door-ic">${ic("clock")}</span><div><b>TODAY ${esc(hourText(t.opens))} – ${esc(hourText(t.closes))}</b><small>Opening ${esc(hourText(t.opens))} · Closing ${esc(hourText(t.closes))}${by}</small></div></div>${reset}</div>`;
-    if (!can) return `<div class="door is-view ${s === "open" ? "is-open" : "is-wait"}">${head}<div class="door-state"><i class="door-dot"></i><div><b>${s === "open" ? `TODAY'S OPENING ${esc(hourText(t.opens))}` : "NO OPENING TIME YET TODAY"}</b><small>${s === "open" ? by.replace(/^ · /, "") || "Saved with OPEN NOW" : "The shop's employee presses OPEN NOW"}</small></div></div>${reset}</div>`;
+  // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
+  // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
+  // again and saves the time (SQL 251, outlet_door_press). A line under the buttons shows today's times.
+  const doorTile = (o) => {
+    const s = doorOf(o);
+    if (s === "closed") return "";
     return s === "open"
-      ? `<div class="door">${head}<button type="button" class="door-btn shut" data-door="close" data-oid="${esc(o.id)}"><span class="door-face">${ic("x")}<b>CLOSED NOW</b></span></button><small class="door-note">Today's opening <b>${esc(hourText(t.opens))}</b></small></div>`
-      : `<div class="door">${head}<button type="button" class="door-btn go" data-door="open" data-oid="${esc(o.id)}"><span class="door-face">${ic("check")}<b>OPEN NOW</b></span></button><small class="door-note">Press when the shop opens · the time is saved by itself</small></div>`;
+      ? `<button type="button" class="os-tile door-tile shut" id="osDoorBtn" data-door="close" hidden>${ic("x")}<span>Closed Now</span></button>`
+      : `<button type="button" class="os-tile door-tile go" id="osDoorBtn" data-door="open" hidden>${ic("check")}<span>Open Now</span></button>`;
   };
-  // the buttons of every door in root; shops: the shops shown (with their _today)
-  const bindDoor = (root, shops, after) => {
-    root?.querySelectorAll("[data-door]").forEach((b) => {
-      b.onpointerdown = doorClick;
-      b.onclick = async () => {
-        const o = shops.find((x) => x.id === b.dataset.oid); if (!o || b.disabled) return;
-        const open = b.dataset.door === "open", t = hmNow();
-        if (!open && !(await E.confirmBox(`Are you sure you want to close <b>${esc(o.code)}</b> now?<br><br>Today's closing time <b>${esc(hourText(t))}</b> is saved and both buttons are locked until tomorrow.`, { title: "Close the Store", ok: "Yes, Close Now", danger: true }))) return;
-        b.disabled = true; b.classList.add("is-busy");
-        const args = { p_outlet: o.id, p_opens: open ? t : to24(o._today?.opens) || t, p_closes: open ? null : t, p_note: open ? OPEN_MARK : `${OPEN_MARK} · ${CLOSE_MARK}` };
-        let { error } = await sb.rpc("outlet_set_day", { ...args, p_day: today() });
-        if (error && /outlet_set_day|schema cache|PGRST202|function/i.test(`${error.code} ${error.message}`)) ({ error } = await sb.rpc("outlet_set_today", args));
-        if (error) { b.disabled = false; b.classList.remove("is-busy"); return fail(error, "Could not save the time"); }
-        doorBell(open ? "open" : "close");
-        toast(open ? `${o.code} · opening time ${hourText(t)} saved` : `${o.code} · closing time ${hourText(t)} saved`);
-        setTimeout(after, 450);
-      };
-    });
-    root?.querySelectorAll("[data-door-reset]").forEach((b) => (b.onclick = async () => {
-      const o = shops.find((x) => x.id === b.dataset.doorReset); if (!o) return;
-      if (!(await E.confirmBox(`Reset today's opening and closing time of <b>${esc(o.code)}</b>? The normal hours are used again and the employee can press OPEN NOW again.`, { title: "Reset Today", ok: "Reset" }))) return;
+  const doorLine = (o, can) => {
+    const s = doorOf(o), t = o._today || {}, by = t.set_by_name ? ` · ${esc(String(t.set_by_name).toUpperCase())}` : "";
+    const reset = isAdmin() && s !== "new" ? ` <button type="button" class="linkbtn" id="osDoorReset">Reset today</button>` : "";
+    // not pressed: the shop's regular hours count for the day (opened but not closed: the regular closing time)
+    const reg = (v) => esc(hourText(v) || "—");
+    const times = s === "closed" ? `Today: opened <b>${esc(hourText(t.opens))}</b> · closed <b>${esc(hourText(t.closes))}</b>${by}`
+      : s === "open" ? `Today: opened <b>${esc(hourText(t.opens))}</b>${by} · regular closing <b>${reg(o.closes)}</b>`
+      : hoursOf(o) ? `Today: regular hours <b>${reg(o.opens)} – ${reg(o.closes)}</b>` : "";
+    return `<p class="os-doorline">${ic("clock")}<span>${times}<span id="osDoorHint">${can && s !== "closed" ? "Checking your location…" : ""}</span>${reset}</span></p>`;
+  };
+  const distM = (a, b) => { const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2; return 2 * 6371000 * Math.asin(Math.sqrt(x)); };
+  const kmText = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+  const where = () => new Promise((ok, no) => {
+    if (!navigator.geolocation) return no(new Error("This phone cannot share its location."));
+    navigator.geolocation.getCurrentPosition((g) => ok({ lat: g.coords.latitude, lng: g.coords.longitude, acc: g.coords.accuracy }),
+      () => no(new Error("Turn on the location of this phone for the E-Portal.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+  });
+  // the employee's door on the store page: find the shop's point, then show the button only inside its circle
+  const bindDoor = (o, can, after) => {
+    const btn = $("#osDoorBtn"), hint = () => $("#osDoorHint");
+    const say = (h) => { const el = hint(); if (el) el.innerHTML = h; };
+    if (isAdmin() && $("#osDoorReset")) $("#osDoorReset").onclick = async () => {
+      if (!(await E.confirmBox(`Reset today's opening and closing time of <b>${esc(o.code)}</b>? The employee can press OPEN NOW again.`, { title: "Reset Today", ok: "Reset" }))) return;
       const { error } = await sb.rpc("outlet_clear_today", { p_outlet: o.id });
       if (error) return fail(error, "Could not reset");
       toast("Today reset."); after();
-    }));
+    };
+    if (!can || !btn) return;
+    let pin = null, timer = 0;
+    const check = async () => {
+      if (!btn.isConnected) { clearInterval(timer); return; }
+      try {
+        const me = await where(), d = distM(me, pin), near = d <= pin.radius_m + Math.min(Math.max(me.acc || 0, 0), 100);
+        btn.hidden = !near;
+        say(near ? "" : `${ic("pin")} You are ${kmText(d)} from the shop. <b>${btn.dataset.door === "open" ? "Open Now" : "Closed Now"}</b> shows at the shop. <button type="button" class="linkbtn" id="osDoorAgain">Check again</button>`);
+      } catch (er) { btn.hidden = true; say(`${esc(er.message)} <button type="button" class="linkbtn" id="osDoorAgain">Check again</button>`); }
+      if ($("#osDoorAgain")) $("#osDoorAgain").onclick = () => { say("Checking your location…"); check(); };
+    };
+    Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
+      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 251." : esc(error.message));
+      pin = Array.isArray(data) ? data[0] : data;
+      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
+      check(); timer = setInterval(check, 60000);
+    }, () => say("Could not check the shop's location."));
+    btn.onpointerdown = doorClick;
+    btn.onclick = async () => {
+      if (btn.disabled) return;
+      const open = btn.dataset.door === "open", t = hourText(hmNow());
+      const ok = await E.confirmBox(open
+        ? `Are you sure you want to open <b>${esc(o.code)}</b> now?<br><br>Today's opening time <b>${esc(t)}</b> is saved.`
+        : `Are you sure you want to close <b>${esc(o.code)}</b> now?<br><br>Today's closing time <b>${esc(t)}</b> is saved and both buttons are locked until tomorrow.`,
+        { title: open ? "Open the Store" : "Close the Store", ok: open ? "Yes, Open Now" : "Yes, Close Now", danger: !open });
+      if (!ok) return;
+      btn.disabled = true; btn.classList.add("is-busy");
+      let me; try { me = await where(); } catch (er) { btn.disabled = false; btn.classList.remove("is-busy"); return toast(er.message, true); }
+      const { data, error } = await sb.rpc("outlet_door_press", { p_outlet: o.id, p_kind: open ? "open" : "close", p_lat: me.lat, p_lng: me.lng, p_accuracy: me.acc });
+      if (error) { btn.disabled = false; btn.classList.remove("is-busy"); return fail(error, "Could not save the time"); }
+      doorBell(open ? "open" : "close");
+      const saved = hourText(open ? data?.opens : data?.closes) || t;
+      toast(open ? `${o.code} · opening time ${saved} saved` : `${o.code} · closing time ${saved} saved`);
+      setTimeout(after, 450);
+    };
   };
 
   // ---------- 3.99.705: closed stores are hidden from the list (their records stay) ----------
@@ -401,24 +438,10 @@
     };
     $("#olBody").innerHTML = `
       <!-- 3.99.650: no money boxes at the top of the Stores page -->
-      ${isAdmin() ? "" : `<section class="ol-doors" id="olDoors" hidden></section>`}
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${storeBars(act, m)}`}
       ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button></nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your shop is closed." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
       ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden · records kept</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
-    // 3.99.705: an employee: the OPEN NOW / CLOSED NOW button of each of his or her shops on top
-    if (!isAdmin() && act.length) {
-      const shops = act.map((r) => r.o), mineIds = new Set(), meId = E.meId();
-      Promise.all([
-        sb.from("outlet_staff").select(STAFF_SEL).in("outlet_id", shops.map((o) => o.id)).then((r) => (r.data || []).forEach((x) => { if (x.employees?.profile_id === meId) mineIds.add(x.outlet_id); }), () => {}),
-        sb.from("outlet_day_hours").select("*").eq("day", today()).in("outlet_id", shops.map((o) => o.id)).then((r) => r.error ? null : (r.data || []).forEach((h) => { const o = shops.find((x) => x.id === h.outlet_id); if (o) o._today = h; }), () => null),
-        sb.from("outlet_closures").select("outlet_id").eq("day", today()).eq("status", "approved").then((r) => (r.data || []).forEach((c) => { const o = shops.find((x) => x.id === c.outlet_id); if (o) o._closed = true; }), () => {})]).then(([, hrs]) => {
-        const el = $("#olDoors"), list = shops.filter((o) => mineIds.has(o.id) && !o._closed);
-        if (!el || !here() || hrs === null || !list.length) return;
-        el.innerHTML = list.map((o) => doorHtml(o, true, `<div class="door-shop">${storeLogo(o)}<div><b>${esc(o.code)}</b><small>${esc(o.name !== o.code ? o.name : o.address || "")}</small></div></div>`)).join("");
-        el.hidden = false; bindDoor(el, list, () => E.route());
-      });
-    }
     rankCards($("#olBody"), m);
     if (isAdmin()) storeFlow($("#olFlow"), act.map((r) => r.o)).catch(() => {}); // 3.99.500 · 3.99.536: the Director only
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
@@ -460,14 +483,13 @@
         <div><label for="olDay">Rent due day (1–31)</label><input id="olDay" type="number" min="1" max="31" value="${v("rent_day")}"></div>
         <div class="span2"><label for="olNote">Notes</label><textarea id="olNote" rows="2" maxlength="1000">${v("notes")}</textarea></div>
         ${o ? "" : `<div class="span2"><label for="olLease">Contract of Lease (photos of its pages or a PDF; the pages are saved as one document)</label><input id="olLease" type="file" accept="image/*,application/pdf" multiple></div>`}
-        ${o ? `<div><label for="olSt">Status</label><select id="olSt"><option value="active"${o.status === "active" ? " selected" : ""}>Open</option><option value="closed"${o.status === "closed" ? " selected" : ""}>Closed</option></select></div>` : ""}
       </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="olSave">${ic("check")} Save</button>`, { wide: true });
     $("[data-x]", m.el).onclick = () => m.close();
     if ($("#olMapTry", m.el)) $("#olMapTry", m.el).onclick = () => { const u = $("#olMap", m.el).value.trim(), ad = $("#olAddr", m.el).value.trim(); window.open(u || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ad || "")}`, "_blank", "noopener"); };
     $("#olSave", m.el).onclick = async (e) => {
       const row = { code: $("#olCode", m.el).value.trim().toUpperCase(), name: $("#olName", m.el).value.trim().toUpperCase(), address: $("#olAddr", m.el).value.trim().toUpperCase() || null,
         opens: hourText($("#olOpen", m.el).value) || null, closes: hourText($("#olClose", m.el).value) || null, monthly_rent: num($("#olRent", m.el).value),
-        rent_day: Number($("#olDay", m.el).value) || null, notes: $("#olNote", m.el).value.trim() || null, ...(o ? { status: $("#olSt", m.el).value } : {}) };
+        rent_day: Number($("#olDay", m.el).value) || null, notes: $("#olNote", m.el).value.trim() || null }; // 3.99.714: no Open / Closed option (a store without sales is hidden by itself)
       const mapUrl = $("#olMap", m.el)?.value.trim() || null;
       if (mapUrl && !/^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)\//i.test(mapUrl)) return toast("Please paste a Google Maps link (https://maps.google.com/… or https://maps.app.goo.gl/…).", true);
       if (mapUrl || o?.map_url) row.map_url = mapUrl;
@@ -575,7 +597,10 @@
     const act = (bid, icon, label, cls = "") => `<button type="button" class="os-tile${cls}" id="${bid}">${ic(icon)}<span>${label}</span></button>`;
     // 3.99.705: a clean set of buttons: no Add Expense (the day's operation cost is on the daily sales), Bank Deposit, Pay
     // Rent or Today's Hours (the employee's OPEN NOW / CLOSED NOW). Records is now Others; the SOA has its own button.
+    const canDoor = !isAdmin() && E.hasModule("outlets") && st.some((x) => x.employees?.profile_id === E.meId());
+    const doorOk = o.status !== "closed" && !o._closed && o._dayHoursOk;
     const boss = isAdmin(), tiles = [
+      doorOk && canDoor ? doorTile(o) : "", // 3.99.714: OPEN NOW / CLOSED NOW, only at the shop
       edit ? act("olSale", "plus", "Add Daily Sales", " main") : "",
       edit ? act("olCash", "wallet", "Cash Out") : "",
       mine || week ? "" : act("olSoa", "print", `SOA${soaMonths?.length ? ` <small>${soaMonths.length} month${soaMonths.length === 1 ? "" : "s"}</small>` : ""}`),
@@ -586,9 +611,7 @@
       boss || edit ? act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Others"),
       boss ? act("olEdit", "edit", "Edit Shop") : ""].join("");
-    // 3.99.705: the door (OPEN NOW / CLOSED NOW) of an open shop, under its head
-    const canDoor = !boss && E.hasModule("outlets") && st.some((x) => x.employees?.profile_id === E.meId());
-    const door = o.status !== "closed" && !o._closed && o._dayHoursOk && (boss || canDoor) ? `<section class="os-door" id="osDoor">${doorHtml(o, canDoor)}</section>` : "";
+    const door = doorOk && (boss || canDoor) ? doorLine(o, canDoor) : "";
     $("#olBody").innerHTML = `
       <section class="os-hero">
         <div class="os-hero-top"><div class="os-logo-col">${storeLogo(o, "big")}<span class="os-rk" id="osRank" data-oid="${esc(o.id)}" data-m="${esc(m)}" hidden></span></div>
@@ -598,10 +621,9 @@
         <div class="os-side"><div class="os-month">${week ? `<span aria-hidden="true"></span><b>${esc(period)}</b><span aria-hidden="true"></span>` : `${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}`}</div>
           ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-hours" id="osLive">${nowHtml(o)}</div>` : ""}</div>
       </section>
-      ${door}
       ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store is closed and opens again tomorrow.</span></div>` : ""}
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
-      <nav class="os-tiles" aria-label="Shop actions">${tiles}</nav>
+      <nav class="os-tiles" aria-label="Shop actions">${tiles}</nav>${door}
       <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, week ? "Last 7 days" : "This month")}
         <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Cash out not used yet · used ${inP} PHP ${peso(usedM)} (rent · bank · bills · account payments)</span></div></div>
       ${mine || week || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
@@ -650,7 +672,7 @@
       }));
     };
     if ($("#olSoa2")) $("#olSoa2").onclick = printNow;
-    if ($("#osDoor")) bindDoor($("#osDoor"), [o], () => V.outlet(o.id, month));
+    if (door) bindDoor(o, canDoor, () => V.outlet(o.id, month));
     if ($("#olCash")) $("#olCash").onclick = () => expenseForm(o, null, "cashout", m === monthNow() ? { amount: cashNow > 0 ? cashNow.toFixed(2) : "", cashNow } : { date: first });
     $$("[data-eexp]").forEach((b) => (b.onclick = () => {
       const expense = exps.find((r) => r.id === b.dataset.eexp);
