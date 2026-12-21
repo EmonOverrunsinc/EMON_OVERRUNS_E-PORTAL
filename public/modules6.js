@@ -84,7 +84,7 @@
     const here = E.stillHere();
     const got = await Promise.all(REG.map(([t, kind, noK, dK, route, amtK]) => sb.from(t).select("*").order("created_at", { ascending: false }).limit(400)
       .then(({ data }) => (data || []).filter((r) => r[noK]).map((r) => ({ kind, no: r[noK], date: r[dK] || r.created_at, at: r.created_at, by: r.created_by_name || r.prepared_by_name || r.approved_by_name || "",
-        who: r.customer_name || [r.first_name, r.last_name].filter(Boolean).join(" ") || r.received_from || r.lot_name || "", amt: r[amtK], id: r.id, route })), () => [])));
+        who: r.customer_name || E.fullName(r) || r.received_from || r.lot_name || "", amt: r[amtK], id: r.id, route })), () => [])));
     // the shops' Daily Sales Reports (DSR-SHOP1-20261119)
     const dsr = await Promise.all([sb.from("outlet_sales").select("id, outlet_id, sale_date, total, created_at, created_by_name").order("created_at", { ascending: false }).limit(400),
       sb.from("outlets").select("id, code, name")]).then(([a, b]) => { const oc = new Map((b.data || []).map((o) => [o.id, o]));

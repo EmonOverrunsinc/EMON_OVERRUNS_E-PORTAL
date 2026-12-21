@@ -1016,7 +1016,7 @@
       rows.forEach((r, i) => (r._no = i + 1));
       $("#cuRes").innerHTML = E.grid({ cols: [
         { label: ws.length ? "No." : "Rank", num: true, get: (r) => r._no, html: (r) => { const x = !ws.length && rk.get(r.id); return x ? E.rankNo(x.rank, x.rank <= 10 ? "customer-rank-live" : "", x.tier || null) : String(r._no); } },
-        { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.shortName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.shortName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the shop ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
+        { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.fullName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.fullName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the shop ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
         { label: "Status", html: (r) => pill(r.status) },
         { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
@@ -1810,7 +1810,7 @@
     // 3.90.2: an invoice of a coverage shows the coverage logo (the shield), not the word
     { label: "Invoice No", get: (r) => r.invoice_no, html: (r) => `${esc(r.invoice_no)}${insOfInvoice(r) ? ` <span class="cov-ic" title="Coverage ${esc(insOfInvoice(r))}" aria-label="Coverage">${ic("shield")}</span>` : ""}` }, { label: "Date", get: (r) => mdy(r.invoice_date) },
     { label: "Terms", get: (r) => r.payment_terms || "" }, { label: "Due Date", get: (r) => mdy(r.due_date) },
-    { label: "Account No", get: (r) => r.account_no }, { label: "Customer", get: (r) => E.shortName(r) },
+    { label: "Account No", get: (r) => r.account_no }, { label: "Customer", get: (r) => E.fullName(r) },
     { label: "Boxes", num: true, get: (r) => qtyText(r.total_boxes) }, { label: "Pcs", num: true, get: (r) => qtyText(r.total_pcs) },
     { label: "Amount", key: "total_amount", num: true, get: (r) => peso(r.total_amount) },
     { label: "Returned", key: "amount_returned", num: true, get: (r) => (num(r.amount_returned) ? peso(r.amount_returned) : "") },
@@ -1927,10 +1927,12 @@
     el.hidden = false;
     $("#fuAll").onclick = () => { const m = E.modal("Notices Sent", `<div class="ntc-list">${data.map(E.noticeRecordHtml).join("")}</div>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); };
   }
+  // 3.99.702: the customer's FULL name (FIRST MIDDLE LAST) on the PAYMENT NOTICE and its message (it left the middle name out)
+  const noticeName = (g) => fullName(g.c?.first_name ? g.c : { ...g.head, customer_id: g.head?.customer_id || g.c?.id }).toUpperCase();
   // 3.99.462: the message to send the customer (copied with one tap), the same as the PAYMENT NOTICE paper
   function noticeText(g, preview = false) {
     if (!g?.head) return "";
-    const r0 = g.head, nm = fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase();
+    const r0 = g.head, nm = noticeName(g);
     const line = (r) => `• ${r.invoice_no} · due ${mdy(r.due_date)}${isOverdue(r) ? ` · ${daysOver(r)} day${daysOver(r) === 1 ? "" : "s"} late` : ""} · PHP ${peso(r.balance)}`;
     return [`Good day ${nm},`, "",
       ...(g.inv.length ? [`This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "", ...g.inv.map(line), ""] : [`This is ${C.company.name}. A friendly reminder of the open invoice${g.notYet.length === 1 ? "" : "s"} on your account:`, "", ...g.notYet.map(line), ""]),
@@ -1945,7 +1947,7 @@
     await Promise.all([E.loadSignatures().catch(() => {}), loadSigners([S.profile.id]).catch(() => {})]);
     const r0 = g.head, no = noticeNo(g);
     const page = `${printHead("PAYMENT NOTICE", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>NOTICE REF NO</small><b class="mono">${esc(no)}</b></div>`)}
-      <div class="rem-to"><small>TO</small><b>${esc(fullName({ first_name: r0.first_name, last_name: r0.last_name }).toUpperCase())}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
+      <div class="rem-to"><small>TO</small><b>${esc(noticeName(g))}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
       <p class="rem-p">Dear Customer,</p>
       <p class="rem-p">Our records show that ${!g.inv.length ? "the invoices below are open on your account" : g.soon > 0.004 ? `PHP ${peso(g.late)} of your account is past its due date` : "the invoices below are past their due date"}. The total amount due is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.</p>
       <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
@@ -2330,7 +2332,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   const PAY_COLS = [
     { label: "Receipt No", get: (r) => r.receipt_no }, { label: "Date Paid", get: (r) => mdy(r.paid_date) },
     // 3.99.5: every column shows on an iPad (a long name goes on 2 lines); a phone shows the main columns only
-    { label: "Account No", phone: false, get: (r) => r.customers?.account_no || "" }, { label: "Customer", get: (r) => E.shortName(r.customers || {}) },
+    { label: "Account No", phone: false, get: (r) => r.customers?.account_no || "" }, { label: "Customer", get: (r) => E.fullName(r.customers || {}) },
     { label: "Method", phone: false, get: (r) => METHOD[r.method] || r.method }, { label: "Reference", phone: false, get: (r) => r.reference_no || "" },
     { label: "Amount", key: "amount", num: true, get: (r) => peso(r.amount) }, { label: "Verified By", phone: false, wrap: true, get: (r) => r.created_by_name || "" }
   ];
@@ -2524,7 +2526,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   const MEMO_COLS = [
     { label: "Report No", get: (r) => r.memo_no }, { label: "Date", get: (r) => mdy(r.memo_date) },
-    { label: "Customer", get: (r) => E.shortName(r.customers || {}) }, { label: "Article", get: (r) => r.article || "" },
+    { label: "Customer", get: (r) => E.fullName(r.customers || {}) }, { label: "Article", get: (r) => r.article || "" },
     { label: "Defect", get: (r) => (r.is_return ? "Return" : DEFECT[r.defect_category] || "") }, { label: "Request", get: (r) => (r.is_return ? `Return · ${r.po_number || ""}` : ACTION[r.requested_action] || "") },
     { label: "Amount", key: "request_amount", num: true, get: (r) => peso(r.request_amount) }, { label: "Status", html: (r) => pill(r.status) }
   ];

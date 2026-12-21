@@ -28,7 +28,7 @@ const UID = "11111111-1111-4111-8111-111111111111";
 const SHORT = /outlet|pay_companies|company_settings|positions|regions/; // lists that stay short in real life
 function row(table, i) {
   const day = new Date(Date.UTC(2026, 11, 1) - i * 864e5);
-  return { id: `a${String(i).padStart(7, "0")}-1111-4111-8111-111111111111`, created_at: day.toISOString(), updated_at: day.toISOString(), name: `${table} ${i}`, full_name: `Person ${i}`, first_name: "Ana", last_name: "Cruz", status: "active", amount: 1000 * i, total: 1500 * i, balance: 500 * i, qty: i, quantity: i, date: day.toISOString().slice(0, 10), invoice_date: day.toISOString().slice(0, 10), invoice_no: `INV-${i}`, notes: "note", position: "Staff", employee_no: `E${i}`, role: "staff", modules: [], items: [], lines: [] };
+  return { id: `a${String(i).padStart(7, "0")}-1111-4111-8111-111111111111`, created_at: day.toISOString(), updated_at: day.toISOString(), name: `${table} ${i}`, full_name: `Person ${i}`, first_name: "Ana", middle_name: "Mea", last_name: "Cruz", status: "active", amount: 1000 * i, total: 1500 * i, balance: 500 * i, qty: i, quantity: i, date: day.toISOString().slice(0, 10), invoice_date: day.toISOString().slice(0, 10), invoice_no: `INV-${i}`, notes: "note", position: "Staff", employee_no: `E${i}`, role: "staff", modules: [], items: [], lines: [] };
 }
 
 // role: admin, coadmin, staff, customer, viewer, authorizer, or "" for nobody signed in (the sign in screen)
