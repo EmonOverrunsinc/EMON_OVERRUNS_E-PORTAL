@@ -1,11 +1,11 @@
 # Putting the E-Portal on the Google Play Store
 
 Everything the Play Store asks for is ready in this repository. This page lists what to type and upload, in order.
-In the commands and file names below, `<version>` is the app version, currently **3.2**.
+In the commands and file names below, `<version>` is the app version, currently **3.2.1**.
 
 | Ready | Where |
 |---|---|
-| Android app 3.2 (versionCode 11; targets Android 16, API 36; App Bundle `.aab`) | GitHub › Actions › **Android app** › newest run |
+| Android app 3.2.1 (versionCode 12; targets Android 16, API 36; App Bundle `.aab`) | GitHub › Actions › **Android app** › newest run |
 | Privacy Policy | https://www.emonoverruns.online/privacy |
 | Delete Account page | https://www.emonoverruns.online/delete-account |
 | App icon 512 × 512 | `apps/android/play/app-icon-512.png` |
