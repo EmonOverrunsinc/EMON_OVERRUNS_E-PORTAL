@@ -355,7 +355,7 @@
       <div class="qx-h">RESULT <small>To PASS the QC test the score must be ${PASS_MARK} or more. Each FAIL takes 10 points off.</small></div>
       <div class="qx-res">${sum("Total Pass")}${sum("Total Fail")}${sum("Issue Found")}<div class="qx-sum qx-verdict"><small>QC Result</small><span>${boxTick(false)} PASS</span><span>${boxTick(false)} FAIL</span></div></div>
       <div class="qx-foot"><div class="qx-foot-l"><div class="qx-notes"><b>NOTES</b></div>
-        <div class="qx-sign"><div><b>&nbsp;</b><span>Checked By · Signature</span></div><div><b>&nbsp;</b><span>Checked Date</span></div></div></div>
+        <div class="qx-sign one"><div><b>&nbsp;</b><span>Checked By · Signature</span></div></div></div>
         <div class="qx-stk"><div class="qx-stk-in"></div></div></div></div>`;
   }
   const printBlankQc = () => E.openPreview("QC Test Form", [qcPaper()], { onePage: true });

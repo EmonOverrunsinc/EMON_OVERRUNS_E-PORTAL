@@ -867,10 +867,10 @@
       const ym = $("#prMonth").value, m = ym + "-01";
       const nm = (() => { const [y, n] = ym.split("-").map(Number); return n === 12 ? `${y + 1}-01-01` : `${y}-${String(n + 1).padStart(2, "0")}-01`; })();
       const [{ data, error }, act, bal, pays, allSlips] = await Promise.all([
-        sb.from("payslips").select("*, employees(first_name,last_name,employee_no,position)").eq("period_month", m).order("pay_date"),
+        sb.from("payslips").select("*, employees(first_name,middle_name,last_name,employee_no,position)").eq("period_month", m).order("pay_date"),
         sb.from("employees").select("*").neq("status", "terminated").order("employee_no"),
         readPay(sb.from("payslip_balances").select("*")),
-        readPay(sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name,last_name,employee_no)").gte("pay_date", m).lt("pay_date", nm).order("pay_date").order("created_at")),
+        readPay(sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name,middle_name,last_name,employee_no)").gte("pay_date", m).lt("pay_date", nm).order("pay_date").order("created_at")),
         sb.from("payslips").select("id, employee_id, pay_type, period_month, pay_date, net_pay, advance_deduction, other_deductions, issued_at").gte("pay_date", m).lt("pay_date", nm)]);
       if (!ok()) return;
       if (error) return fail(error, "Could not load payroll");
@@ -921,7 +921,7 @@
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", num: true, get: (r) => peso(r.paid) },
           { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
         rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] },
-        criteria: `Month: ${$("#prMonth").value}`
+        criteria: `Month: ${monthText(m)}`
       }));
     };
     load();

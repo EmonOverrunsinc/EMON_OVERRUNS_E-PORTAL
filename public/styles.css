@@ -8446,3 +8446,8 @@ html { touch-action: pan-x pan-y; }
 .tb-hits .th-all:hover { background: #eef3fc; }
 .tb-hits .th-all .ic { width: 16px; height: 16px; }
 @media (max-width: 640px) { .tb-hits { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 64px); } }
+
+/* 3.99.720: papers: no date line beside the QC signature (the date has its box at the top); space between an amount and the
+   next words in the printed lists */
+.page .qx-foot .qx-sign.one { grid-template-columns: 1fr; }
+.page table.rp th.num + th:not(.num), .page table.rp td.num + td:not(.num) { padding-left: 14px; }
