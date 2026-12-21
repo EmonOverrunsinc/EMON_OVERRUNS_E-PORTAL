@@ -5,6 +5,9 @@ folder for each day, for example `D:\EMON-BACKUP\2026-10-17\`. This is your copy
 every night on GitHub (see **Nightly backup on GitHub** below). The Supabase Free plan keeps no backups of its own, and
 even Supabase Pro's backups are deleted together with the project, so these copies are the ones that matter.
 
+For a second server that can also *run* the portal when the live one is down, see
+[tools/backup-server](../backup-server/README.md) (Ubuntu PC, copies itself every night).
+
 ## One time
 1. Copy this folder (`tools\backup`) to the PC, for example to `C:\EMON-BACKUP-TOOL`. Node.js is already installed.
 2. Copy `settings.example.txt` to `settings.txt` and fill it in (open it with Notepad):

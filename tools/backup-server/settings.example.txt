@@ -1,0 +1,18 @@
+# EMON OVERRUNS standby server settings. install.sh writes this file for you as /opt/emon-standby/settings.txt.
+# Keep it private: it holds the keys to the live database.
+
+# Supabase > Connect > Session pooler URI, with the database password in it
+CLOUD_DB_URL=postgresql://postgres.cvmqjerbbejvmzypbawi:PASSWORD@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+
+# The live Supabase address
+CLOUD_URL=https://cvmqjerbbejvmzypbawi.supabase.co
+
+# Supabase > Project Settings > API Keys > secret key (sb_secret_...) or the legacy service_role key. Used to copy files.
+CLOUD_SERVICE_KEY=
+
+# How many days of nightly copies to keep in /opt/emon-standby/backups
+KEEP_DAYS=30
+
+# Where the portal pages come from. If the repository is made private, put a GitHub token (read-only) here.
+PORTAL_REPO=https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL.git
+GITHUB_TOKEN=
