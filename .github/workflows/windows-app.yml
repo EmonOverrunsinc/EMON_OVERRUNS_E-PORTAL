@@ -46,6 +46,9 @@ jobs:
         working-directory: apps/windows
         env:
           GH_TOKEN: ${{ github.token }}
+          # the address the installed apps check (updater.js REPO): the repository's first name, which GitHub
+          # sends on to this one; Windows 1.9 and older accept an update only from it
+          UPDATE_REPO: EmonOverrunsinc/EMON-OVERRUNS
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="windows-v$VERSION"
@@ -60,7 +63,7 @@ jobs:
             fs.writeFileSync("dist/windows-update.json", JSON.stringify({
               version: v, file: f, size: b.length,
               sha256: crypto.createHash("sha256").update(b).digest("hex"),
-              url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/windows-v${v}/${f}`,
+              url: `https://github.com/${process.env.UPDATE_REPO}/releases/download/windows-v${v}/${f}`,
             }, null, 2) + "\n");
           ' "$VERSION" "$FILE"
           cat dist/windows-update.json

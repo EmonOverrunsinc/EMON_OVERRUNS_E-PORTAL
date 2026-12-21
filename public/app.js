@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.696"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.700"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.696"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.700"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -71,6 +71,28 @@
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { global: { fetch: sendOnce }, auth: { storage: authStore, persistSession: true, experimental: { passkey: true } } }); // 3.99.75: passkeys
   const app = document.getElementById("app");
   const S = { session: null, profile: null, lastResult: [] };
+  // 3.99.699: THE PORTAL OPENS FASTER: the phone first reads only the small stylesheet of the sign in screen and the
+  // dashboard (styles.first.min.css, index.html), so the first screen shows about a second sooner on a phone. The full
+  // stylesheet (already downloading: rel=preload) is added right after the first screen is drawn, after the small one,
+  // and then the small one is taken away: every page then looks exactly as before. Any other page, a window or a message
+  // waits for (or starts) the full stylesheet first, so nothing is ever shown half styled.
+  const cssFirst = document.getElementById("cssFirst");
+  let cssStarted = !cssFirst, cssReady = null;
+  const fullCss = new Promise((resolve) => { cssReady = resolve; if (cssStarted) resolve(); });
+  function loadFullCss() {
+    if (cssStarted) return fullCss;
+    cssStarted = true;
+    const pre = document.getElementById("cssFull"), l = document.createElement("link");
+    let over = false;
+    const done = (ok) => { if (over) return; over = true; if (ok) cssFirst.remove(); cssReady(); };
+    l.rel = "stylesheet";
+    l.href = pre ? pre.href : "styles.min.css";
+    l.onload = () => done(true);
+    l.onerror = () => done(false); // the small one stays: the page still opens
+    cssFirst.after(l); // after the small one: the full stylesheet decides, as before
+    setTimeout(() => done(false), 10000); // a very slow connection: the page opens anyway
+    return fullCss;
+  }
 
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -492,6 +514,7 @@
   // A new error takes the place of every message before it.
   let lastError = 0; // when the last error message showed
   function toast(msg, err) {
+    loadFullCss(); // 3.99.699
     if (err) lastError = Date.now();
     $$(".toast").forEach((t) => { if (err || !t.classList.contains("err")) t.remove(); });
     const t = document.createElement("div");
@@ -571,6 +594,7 @@
   // A dialog window over the page. Returns { el, close }.
   const modalClose = new WeakMap(); // 3.35: a dialog taken away with its page (sign-in) is closed properly (camera off, listener gone)
   function modal(title, body, foot = "", { wide = false, onClose, cls = "" } = {}) {
+    loadFullCss(); // 3.99.699
     const d = document.createElement("div");
     d.className = "modal " + cls;
     d.innerHTML = `<div class="window${wide ? " wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -4246,6 +4270,7 @@
     if (back) trail.pop(); else if (trail[trail.length - 1] !== h) { trail.push(h); if (trail.length > 60) trail.shift(); }
     navDir = back ? "back" : "fwd";
     await routePage();
+    if (!cssStarted) requestAnimationFrame(() => setTimeout(loadFullCss, 0)); // 3.99.699: right after the first screen is drawn
     if (navigation !== navs || (location.hash || "#dashboard") !== h) return;
     esignAfterPage(h);
     const again = shownHash === h;
@@ -4360,6 +4385,8 @@
     let arg = id;
     try { if (id) arg = decodeURIComponent(id); } catch { /* A pasted link may contain a literal percent sign. */ }
     const V = window.EO_VIEWS || {};
+    // 3.99.699: only the sign in screen and the dashboard are drawn with the small first stylesheet
+    if (!cssStarted && (S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key))) await loadFullCss();
     if (!S.session) {
       stopTimers();
       window.EO.closeChat?.();
@@ -4374,6 +4401,7 @@
     if (recovering) { recovering = false; return renderSetPassword(true); }
     if (linkError) { toast(linkError + " You are already signed in."); linkError = ""; }
     if (!S.profile) await loadProfile();
+    if (!cssStarted && S.profile?.status !== "active") await loadFullCss(); // 3.99.699: the applicant / waiting pages
     if (!S.profile) {
       authFrame("Sign In", `<div class="wbody login-form">${brandBlock()}<p>Your profile could not be loaded. Check your internet connection and try again.</p>
         <div class="login-links"><button class="btn" id="npRetry">Try Again</button><button class="btn" id="npOut">Sign Out</button></div></div>`);

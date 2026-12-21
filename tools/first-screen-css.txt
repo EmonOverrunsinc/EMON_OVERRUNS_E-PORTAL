@@ -1,0 +1,478 @@
+@media (hover: hover) and (pointer: fine)§a,button,.btn,label.btn,.grid tbody tr.click,.ol-card,.reg-card,.tabs button,.subnav a,#drawer a,.pill[data-f],select,summary,[role="button"],.qc-doc-open,.doccard
+@media (hover: hover) and (pointer: fine)§body
+@media (hover: hover) and (pointer: fine)§html
+@media (hover: hover) and (pointer: fine)§input,textarea
+@media (max-width: 1024px)§table.grid th,table.grid td
+@media (max-width: 1100px)§.tiles .tile .v
+@media (max-width: 1180px)§#dTiles
+@media (max-width: 520px)§.statusbar
+@media (max-width: 520px)§.statusbar span:nth-child(3)
+@media (max-width: 560px)§.box.cx
+@media (max-width: 560px)§.cx-logo
+@media (max-width: 560px)§.cx-tf button
+@media (max-width: 600px)§.grid-scroll:has(> table.grid.cards)
+@media (max-width: 600px)§.grid-wrap:has(> .grid-scroll > table.grid.cards)
+@media (max-width: 600px)§.ol-kpi b
+@media (max-width: 600px)§.ol-row
+@media (max-width: 600px)§.ol-row em.ol-dd
+@media (max-width: 600px)§table.grid.cards
+@media (max-width: 600px)§table.grid.cards tbody td:first-child
+@media (max-width: 600px)§table.grid.cards tbody td:first-child::before
+@media (max-width: 600px)§table.grid.cards tbody,table.grid.cards tfoot
+@media (max-width: 600px)§table.grid.cards td
+@media (max-width: 600px)§table.grid.cards td::before
+@media (max-width: 600px)§table.grid.cards td:not([data-label])::before,table.grid.cards td:empty
+@media (max-width: 600px)§table.grid.cards thead
+@media (max-width: 600px)§table.grid.cards tr
+@media (max-width: 620px)§#dTiles .tile
+@media (max-width: 620px)§#dTiles .tile .k
+@media (max-width: 620px)§#dTiles .tile .v
+@media (max-width: 620px)§#dTiles .tile-ic
+@media (max-width: 620px)§#main
+@media (max-width: 620px)§.avatar-btn
+@media (max-width: 620px)§.home-hero
+@media (max-width: 620px)§.home-hero .hero-logo
+@media (max-width: 620px)§.iconbtn
+@media (max-width: 620px)§.qa
+@media (max-width: 620px)§.qa-ic
+@media (max-width: 620px)§.quick
+@media (max-width: 620px)§.scanbtn
+@media (max-width: 620px)§.scanbtn span
+@media (max-width: 620px)§.tb-right
+@media (max-width: 620px)§.tb-search
+@media (max-width: 620px)§.tb-sic
+@media (max-width: 620px)§.tile
+@media (max-width: 620px)§.tile .v
+@media (max-width: 620px)§.tiles
+@media (max-width: 620px)§.todo
+@media (max-width: 620px)§.topbar
+@media (max-width: 640px)§#main .home-hero h2
+@media (max-width: 640px)§#main .ol-kpis,#main .ol-kpis:not(.four)
+@media (max-width: 700px)§#main .home-hero
+@media (max-width: 700px)§#main .ol-dash-box .ol-kpis.k4
+@media (max-width: 700px)§#main .ol-kpis:not(.four)
+@media (max-width: 700px)§#main .quick
+@media (max-width: 700px)§#main .todo .todo-chip
+@media (max-width: 700px)§#main .todo .todo-chip .ic
+@media (max-width: 700px)§#main .todo .todo-chip b
+@media (max-width: 700px)§#main .todo .todo-list
+@media (max-width: 700px)§#main:has(> .home-hero) .dash-grid
+@media (max-width: 700px)§#main:has(> .home-hero) > *
+@media (max-width: 700px)§table.grid td .pill
+@media (max-width: 700px)§table.grid th,table.grid td
+@media (max-width: 760px)§#main .pill
+@media (max-width: 760px)§#main small
+@media (max-width: 760px)§#main small,#main .pill
+@media (max-width: 760px)§#main small,#main .pill,.pf-copy,.pf-copy .nw
+@media (max-width: 760px)§#tbScan
+@media (max-width: 760px)§.ol-kpis.k4
+@media (max-width: 760px)§.pf-copy,.pf-copy .nw
+@media (max-width: 760px)§footer .pf-copy,footer .pf-copy .nw,.pf-copy,.pf-copy .nw
+@media (max-width: 860px)§.dash-grid
+@media (max-width: 899px)§.drawer
+@media (max-width: 899px)§.scrim
+@media (max-width: 899px)§.tb-search input::placeholder
+@media (max-width: 899px)§body.drawer-open .drawer
+@media (max-width: 899px)§body.drawer-open .scrim
+@media (min-width: 701px)§#main .todo .todo-list
+@media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
+@media (pointer: coarse)§.linkbtn
+@media (pointer: coarse)§.tb-search input::placeholder
+@media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input,.eva-ask input
+@media screen and (max-width: 540px)§#app > .statusbar
+@media screen and (max-width: 540px)§#app > .statusbar span
+@media screen and (max-width: 540px)§#app > .statusbar span:nth-child(3)
+@media screen and (max-width: 540px)§#main .home-hero
+@media screen and (max-width: 540px)§#main .home-hero .hero-logo
+@media screen and (max-width: 540px)§#main .quick
+@media screen and (max-width: 540px)§#main .quick .qa
+@media screen and (max-width: 540px)§#main .quick .qa-ic
+@media screen and (max-width: 540px)§#tbScan
+@media screen and (max-width: 540px)§#tbSearch
+@media screen and (max-width: 540px)§#topbar
+@media screen and (max-width: 540px)§#topbar .avatar-btn
+@media screen and (max-width: 540px)§#topbar .iconbtn,#topbar .avatar-btn
+@media screen and (max-width: 540px)§#topbar .tb-right
+@media screen and (max-width: 540px)§.content > .page-foot
+@media screen and (min-width: 900px)§.drawer
+@media screen and (min-width: 900px)§.layout
+@media screen and (prefers-reduced-motion: no-preference)§:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
+@media screen and (prefers-reduced-motion: no-preference)§:where(.grid tbody tr, .kv-table tr, .rank-row, .ach-row, .off-slot, .ol-emp)
+@media screen§#dTiles .tile
+@media screen§#dTiles .tile .v
+@media screen§#main .home-hero
+@media screen§.home-hero .welcome
+@media screen§.home-hero > div
+@media screen§.reg-cards .reg-card,#dTiles .tile
+@supports (height: 100dvh)§.boot
+@supports (height: 100dvh)§.layout
+@supports (height: 100dvh)§.legal-win
+@supports (height: 100dvh)§.login
+§#dTiles
+§#dTiles .tile
+§#dTiles .tile .k
+§#dTiles .tile .s
+§#dTiles .tile .v
+§#dTiles .tile-ic
+§#dTiles .tile-top
+§#lgScanId
+§#main
+§#main .home-h
+§#main .home-hero
+§#main .home-hero .hero-date
+§#main .home-hero .hero-logo
+§#main .home-hero .welcome
+§#main .home-hero h2
+§#main .home-hero::after
+§#main .home-hero::after,#main .home-hero::before
+§#main .loading.sk,.loading.sk
+§#main .ol-dash-box .ol-kpis.k4
+§#main .ol-kpis .ol-kpi
+§#main .ol-kpis .ol-kpi b
+§#main .ol-kpis .ol-kpi small
+§#main .ol-kpis,#main .ol-kpis:not(.four)
+§#main .ol-kpis:not(.four)
+§#main .quick
+§#main .quick .qa
+§#main .tiles .tile
+§#main .tiles .tile .v
+§#main .todo
+§#main .todo .todo-chip
+§#main .todo .todo-chip .ic
+§#main .todo .todo-chip .todo-l
+§#main .todo .todo-chip b
+§#main .todo .todo-h
+§#main .todo .todo-list
+§#main > *
+§#main > *,.content.page-in > .band,.band h1
+§#main > *:nth-child(2)
+§#main > *:nth-child(3)
+§#main > *:nth-child(4)
+§#main > *:nth-child(5)
+§#main > *:nth-child(n+6)
+§#main:has(> .home-hero) .dash-grid
+§#main:has(> .home-hero) .tiles
+§#main:has(> .home-hero) > *
+§#main:has(> .home-hero) > .home-h
+§#staffWm
+§#topbar .avatar-btn
+§#topbar .avatar-btn > img,#topbar .avatar-btn > span
+§*
+§.avatar-btn
+§.avatar-btn > img,.avatar-btn > span
+§.big
+§.boot
+§.boot img
+§.box
+§.box .grid-wrap
+§.box > .in
+§.box > h3
+§.box table.grid th:first-child,.box table.grid td:first-child
+§.box-link
+§.box-link .ic
+§.box.cx
+§.box.cx > h3
+§.btn
+§.btn .ic
+§.btn,a.btn
+§.btn.big
+§.btn.primary
+§.btn.primary,a.btn.primary
+§.btn.primary,a.btn.primary,.login-form .btn.primary
+§.btnrow
+§.burger
+§.burger span
+§.ch-place
+§.ch-place:empty
+§.content
+§.content:has(> .page-foot) > #main
+§.cx-empty
+§.cx-logo
+§.cx-pair
+§.cx-pair h3
+§.cx-pair small
+§.cx-tf
+§.cx-tf button
+§.cx-tf button.on
+§.cx-top
+§.dash-grid
+§.dash-grid > .box:not([hidden]):nth-last-child(1 of .box:not([hidden])):nth-child(odd of .box:not([hidden]))
+§.drawer
+§.drawer .drawer-sep
+§.drawer .num
+§.drawer .num .ic
+§.drawer a
+§.drawer a.active
+§.drawer a.active .num
+§.drawer a.sub
+§.drawer a.sub .num
+§.drawer-head
+§.drawer-head > div
+§.drawer-head b
+§.drawer-head small
+§.drawer-logo
+§.drawer-sep
+§.drawer-x
+§.drawer-x .ic
+§.empty
+§.empty.small
+§.es-view
+§.es-view b
+§.es-view svg
+§.fl
+§.grid tbody tr
+§.grid tbody tr:nth-child(2)
+§.grid tbody tr:nth-child(3)
+§.grid tbody tr:nth-child(4)
+§.grid tbody tr:nth-child(5)
+§.grid td .pill,.os-t td .pill
+§.grid td.num,.os-t td,.mv-t td
+§.grid th,table th
+§.grid-scroll
+§.grid-wrap
+§.hero
+§.hero .welcome
+§.hero h2
+§.hero p
+§.hero-logo
+§.home-h
+§.home-hero
+§.home-hero .hero-date
+§.home-hero .hero-logo
+§.home-hero .welcome
+§.home-hero .welcome b
+§.home-hero h2
+§.ic
+§.iconbtn
+§.iconbtn .badge
+§.iconbtn .ic
+§.layout
+§.layout .tb-search input,.topbar input
+§.layout a,.modal a,.mini-content a
+§.legal-links a
+§.legal-ov
+§.legal-ov,.dev-ov
+§.legal-win
+§.lg-or
+§.lg-or::before,.lg-or::after
+§.linkbtn
+§.loading
+§.loading .dots::after
+§.loading.sk
+§.loading.sk .sk-b
+§.loading.sk .sk-b.s
+§.loading.sk .sk-t
+§.loc-win
+§.loc-win .loc-ic
+§.loc-win .loc-ic svg
+§.loc-win .loc-pp
+§.loc-win p
+§.loc-win p b
+§.login
+§.login .brand
+§.login .brand b
+§.login .brand small
+§.login .window
+§.login-below
+§.login-below .contact-link
+§.login-below .verify-link .ic
+§.login-below small
+§.login-below small,.login-below small a
+§.login-card
+§.login-card > .wtitle,.login-card .wtitle
+§.login-form
+§.login-form .btn.primary
+§.login-form input:focus
+§.login-form input[type=text],.login-form input[type=email],.login-form input[type=password]
+§.login-links
+§.login-logo
+§.mini-legal a,.linkbtn
+§.modal .wtitle,.window > .wtitle
+§.nw
+§.nwd-notice
+§.nwd-notice .nwd-ic
+§.nwd-notice .nwd-ic .ic
+§.nwd-notice a
+§.nwd-notice b
+§.nwd-notice p
+§.nwd-notice small
+§.nwd-notice[hidden]
+§.ol-dash
+§.ol-dd i
+§.ol-dd i b
+§.ol-dd i.no b
+§.ol-kpi
+§.ol-kpi b
+§.ol-kpi small
+§.ol-kpi.bal
+§.ol-kpi.bal b
+§.ol-kpis
+§.ol-kpis.k4
+§.ol-row
+§.ol-row .ol-rk,.ol-row .ol-rk span
+§.ol-row .ol-rk:empty
+§.ol-row b
+§.ol-row em
+§.ol-row em.ol-dd
+§.ol-row small
+§.ol-row span
+§.os-kpi b,.ol-kpi b,.ol-card-n b,td.num,.num,.soa-t td,.lp-row b
+§.os-kpi,.ol-kpi,.tile,.blx-tile,.mv-tile,.os-pane,.os-hero,.reg-card,.ol-card,.qcl-card,.mv
+§.os-kpi.bal,.ol-kpi.bal
+§.page-foot
+§.page-foot .pf-copy
+§.pill
+§.pill,.mv-chip,.os-kind
+§.pill,.mv-st,.ins-badge,.os-chips .r-paid,.os-chips .r-unpaid,.os-chips .r-overdue,.qcl-chips .lock,.mv-chip,.os-kind
+§.pill::after,.mv-st::after,.ins-badge::after,.os-chips .r-paid::after,.os-chips .r-unpaid::after,.os-chips .r-overdue::after,.qcl-chips .lock::after,.mv-chip::after,.os-kind::after
+§.pk-btn
+§.pk-btn .ic
+§.pk-say
+§.po-dh
+§.pop
+§.pop,.drawer,.modal,.statusbar,.toast,.preview .pv-title,.legal-ov,.dev-ov,.os-info-head,.dl-pop,.topbar
+§.preview .pv-desk,.modal .wbody,#drawer,.pop,.grid-scroll
+§.preview,.drawer,.pop,.os-info
+§.preview,.preview *,.page,.page *,.idc-pair,.idc-pair *,input,select,textarea,input.otp,.vf-form input,.vf-form input::placeholder
+§.pw
+§.pw input
+§.pw-eye
+§.qa
+§.qa .qa-ic
+§.qa,.tile,.doccard,.todo-chip,.box,.due-card
+§.qa,.tiles .tile,.doccard,.due-card
+§.qa-blue
+§.qa-gray
+§.qa-green
+§.qa-ic
+§.qa-ic .ic
+§.qa-indigo
+§.qa-orange
+§.qa-pink
+§.qa-purple
+§.qa-teal
+§.qa:nth-child(even) .qa-ic
+§.quick
+§.quick .qa:nth-child(2)
+§.quick .qa:nth-child(3)
+§.quick .qa:nth-child(4)
+§.quick .qa:nth-child(5)
+§.quick .qa:nth-child(6)
+§.quick .qa:nth-child(7)
+§.quick .qa:nth-child(8)
+§.reg-card,.ol-card,.os-kpi,.ol-kpi,.mv-tile,.qcl-card,a.ol-li,.ol-emp,.os-tabs button,.subnav a,.grid tbody tr
+§.reg-card,.ol-card,.os-kpi,.ol-kpi,.tiles .tile,.mv-tile
+§.reg-cards,.mnl-cards,.ol-cards,.os-kpis,.ol-kpis,.tiles,.rec-tiles,.mv-tiles
+§.scanbtn
+§.scanbtn::after
+§.scrim
+§.spin
+§.spin.sm
+§.statusbar
+§.statusbar span
+§.tb-eva
+§.tb-gold
+§.tb-gold .ic
+§.tb-gold .ic.ms
+§.tb-gold::after
+§.tb-plain
+§.tb-right
+§.tb-search
+§.tb-search .spin
+§.tb-search input
+§.tb-search input::placeholder
+§.tb-sic
+§.tbadge
+§.tbadge b
+§.tbadge::after
+§.tbadge:not(.assigned-profile-badge),.tbadge:not(.assigned-profile-badge)::after,.tbadge:not(.assigned-profile-badge) .ic
+§.tile
+§.tile .k
+§.tile .s,.tile small
+§.tile .v
+§.tile,.os-kpi,.ol-kpi,.mv-tile,.reg-card,#main .cust-hero .idbox,.qcl-card,.soa-tile
+§.tile,.os-kpi,.ol-kpi,.mv-tile,.reg-card,#main .cust-hero .idbox,.qcl-card,.soa-tile,.os-kpi.bal,.soa-tile.bal
+§.tile-ic
+§.tile-ic .ic
+§.tile.ok .tile-ic
+§.tile.ok .v
+§.tile.ok .v,.tile.warn .v
+§.tile.warn .tile-ic
+§.tile.warn .v
+§.tile:not(.ok):not(.warn):not(.bad):not(.muted) .v
+§.tiles
+§.tiles .tile
+§.tiles .tile:nth-child(2)
+§.tiles .tile:nth-child(3)
+§.tiles .tile:nth-child(4)
+§.todo
+§.todo-chip
+§.todo-chip .ic
+§.todo-chip .ic,.todo-h .ic
+§.todo-chip b
+§.todo-chip,.doccard,.cust-hero,fieldset.opt
+§.todo-h
+§.todo-h .ic
+§.todo-h b
+§.todo-list
+§.topbar
+§.topbar .avatar-btn
+§.topbar .iconbtn .badge
+§.topbar .iconbtn,.topbar .mini-brand,.topbar .mini-user
+§.topbar .scanbtn
+§.topbar .scanbtn .ic
+§.topbar .scanbtn .ic.ms
+§.topbar .tb-eva
+§.topbar .tb-search
+§.topbar,.layout,.statusbar,.login,.modal,.pop,.toast,.mini-content,.boot,.eva-panel
+§.topbar,.layout,.statusbar,.login,.modal,.pop,.toast,.mini-content,.boot,.eva-panel,.dev-ov,.legal-ov
+§.verify-link
+§.verify-link .ic
+§.welcome .tbadge
+§.welcome .tbadge .ic
+§.window
+§.window .wbody
+§.window .wtitle
+§.wtitle
+§:focus-visible
+§:root
+§:where(*):not(.spin, .dl-bar i, .dl-ring, .eva-dots i, .scan-frame i, .scan-prog .ring > svg),*::before,*::after
+§:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
+§:where(button, a, input, select, textarea, summary, [role="button"]):focus-visible
+§[hidden]
+§a
+§a,button,.btn,input,select,textarea,label,.grid tbody tr.click,[data-i],.tabs button,.subnav a,#drawer a,.ol-card,.reg-card
+§a.todo-chip
+§body
+§body.drawer-open .burger span:nth-child(1)
+§body.drawer-open .burger span:nth-child(2)
+§body.drawer-open .burger span:nth-child(3)
+§body.drawer-open .drawer
+§body.drawer-open .drawer a,body.drawer-drag .drawer a
+§body.no-anim .drawer,body.no-anim .drawer a,body.no-anim .scrim
+§body:has(.login)
+§body:not(.drawer-open) .drawer a
+§button,.btn,a.btn,.tabs button,.subnav a,#drawer a,.tile,.ol-card,.reg-card,.os-kpi,.ol-kpi,.blx-tile,.mv-tile,.pill,.qa,.todo-chip,.doccard,.iconbtn,.scanbtn,.seg button,.os-tabs button,.pg-more-btn,.pg-more-list button,.statusbar,.band h1,.ch-name h2,label.btn,.store-logo,img,svg
+§button,a,input,select,label.btn
+§button,input,select,textarea
+§fieldset.opt legend,.box > h3,h3.sec
+§html
+§html,body
+§img.co-logo,img.hero-logo,img.ph-logo,img.login-logo,img.drawer-logo
+§input,select,textarea
+§input,textarea,select,[contenteditable="true"],.grid td,.os-t td,.page,.preview .page *
+§input:focus-visible,select:focus-visible,textarea:focus-visible
+§input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],input[type=search],select,textarea
+§main
+§main h3
+§main h3.sec,main h3
+§svg.ic.ms
+§svg.ic.ms path
+§table.grid
+§table.grid tbody tr
+§table.grid tbody tr.click
+§table.grid tbody tr:nth-child(even)
+§table.grid td.num,table.grid th.num
+§table.grid th
+§table.grid th,table.grid td
+§th

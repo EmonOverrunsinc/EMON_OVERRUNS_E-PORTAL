@@ -1,0 +1,62 @@
+# Code scanning (CodeQL) for the whole repository. It replaces GitHub's "default setup", which reads the
+# Android app's Java without building it and so cannot tell which library (Android, AndroidX, Firebase)
+# most calls go to; GitHub warned that only 84 % of calls had a known target (it wants 85 %).
+# Here the Android app is built with Gradle while CodeQL watches, so it sees every library.
+# Before this file can upload results, default setup must be switched off:
+# Settings › Code security › Code scanning › CodeQL analysis › ⋯ › Disable CodeQL.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "27 3 * * 1" # every Monday 11:27 Manila time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v7
+
+      - if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Build the Android app so CodeQL sees its libraries
+        if: matrix.language == 'java-kotlin'
+        working-directory: apps/android
+        run: ./gradlew --no-daemon --no-build-cache clean assembleDebug
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

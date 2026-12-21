@@ -1,4 +1,4 @@
-# E-Portal apps for Windows and Android
+# E-Portal apps for Windows, Linux (Ubuntu) and Android
 
 Both apps open the live E-Portal (https://www.emonoverruns.online). Records, prints and uploads come from the
 site, so a change to the E-Portal reaches the apps at once and the apps rarely need a new version.
@@ -9,6 +9,7 @@ An Electron window with the E-Portal:
 - E-Portal pages and uploaded files that open in a new tab get their own app window.
 - The camera (scanning codes) and the clipboard are allowed for the E-Portal only.
 - Without internet it shows a page that tries again by itself.
+- **1.9.1**: updates reach the installed apps again (the update address uses the repository's first name, which GitHub sends on).
 - **1.9**: the logo and a loading circle show while the E-Portal opens; **Print** opens the Windows print window at
   once; **Download** saves the file in Downloads at once (same name again gets (1), (2)…), with a message in the page.
 - Only one copy of the app runs at a time, and it remembers its window size.
@@ -35,6 +36,32 @@ Build it yourself (Linux, macOS or Windows; needs Node.js and NSIS's `makensis`)
     npm run build      # → dist/EMON-OVERRUNS-E-Portal-Setup-<version>.exe
 
 The program is not code-signed, so Windows SmartScreen asks once: **More info › Run anyway**.
+
+## Linux (Ubuntu): `linux/`
+The Windows app's code (`windows/main.js`, `preload.js`, `updater.js` and its pages) packaged for Ubuntu 22.04 and
+newer (64-bit PC) as a `.deb`. It does everything the Windows app does (own window, logo and loading circle, Print,
+Download to Downloads, links outside the app, one copy at a time, window size remembered) **except scanning**: there
+is no Scan button in the Linux app. `linux/` holds only its version (`package.json`), the menu entry, the AppArmor
+profile that Ubuntu 23.10+ needs for the Chromium sandbox, the App Center details
+(`emon-overruns-e-portal.metainfo.xml`: add a `<release>` line for each new version) and `build.sh`.
+
+Install: download `emon-overruns-e-portal_<version>_amd64.deb`, open it and press **Install** (App Center), or
+
+    sudo apt install ./emon-overruns-e-portal_<version>_amd64.deb
+
+Then open **EMON OVERRUNS E-Portal** from the app list (or run `emon-overruns-e-portal`). Remove it with
+`sudo apt remove emon-overruns-e-portal`.
+
+GitHub builds it when `apps/linux` or the shared Windows files change (`.github/workflows/linux-app.yml`): the `.deb`
+is under **Actions › Linux app › newest run › Artifacts**. A new version in `apps/linux/package.json` on main is
+published as the release `linux-v<version>`, and its `linux-update.json` is copied to the release `linux-latest`.
+The installed app checks that file at start and every 4 hours and offers **Download** for a newer version (it opens
+the `.deb` in the browser; installing it replaces the old version).
+
+Build it yourself on Linux (needs Node.js and `dpkg-deb`):
+
+    cd apps/windows && npm install && cd ../linux
+    bash build.sh      # → dist/emon-overruns-e-portal_<version>_amd64.deb
 
 ## Android: `android/`
 From 3.0 the app has its own browser (Android WebView, package `com.emonoverruns.eportal`), not Chrome: no address

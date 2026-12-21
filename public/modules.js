@@ -703,17 +703,18 @@
 
   // Two signature lines. sign (approvedBy): the Director approved the document, so the Director's blue stamp stands
   // on the right line, with the name and the date under it.
-  const SIG_DATE = /\s*\/\s*date\s*$/i; // 3.99.669: "… / Date": the Date has its own small line beside the signature
-  const sigDate = (html) => `<div class="sig-dt">${html}<div class="sdt"><div class="line"></div>Date</div></div>`;
+  // 3.99.669: "… / Date" had its own small Date line beside the signature. 3.99.700: NO DATE LINE beside any signature
+  // on any printed document (asked by EMON HASAN): the "/ Date" words are left out and only the signature line stays.
+  const SIG_DATE = /\s*(?:&nbsp;\s*)*\/\s*(?:&nbsp;\s*)*date\s*$/i;
   const sigCol = (label, sign) => {
     const mark = sigMark(sign);
-    const dt = SIG_DATE.test(label); label = String(label).replace(SIG_DATE, "");
+    label = String(label).replace(SIG_DATE, "");
     // sign.esig: the person's own signature picture over the line (e.g. the applicant's), no stamp
-    if (!mark && sign?.esig) return (dt ? sigDate : (x) => x)(`<div class="sig-on"><img class="esig" src="${esc(sign.esig)}" alt="Signature"><div class="line"></div>${label}</div>`);
+    if (!mark && sign?.esig) return `<div class="sig-on"><img class="esig" src="${esc(sign.esig)}" alt="Signature"><div class="line"></div>${label}</div>`;
     // 3.99.262: the date goes inside the stamp; no "Approved by" words under it
     if (mark) return `<div class="sig-on">${sign.pic && !sign.dir ? `<img class="esig" src="${esc(sign.pic)}" alt="Signature">` : ""}<div class="line"></div>${sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: sign.at ? mdy(sign.at) : "" } })}</div>`;
     return sign ? `<div class="sig-on"><div class="line"></div>${label}${sign.name ? `: <b class="nw">${esc(sign.name)}</b>` : ""}${sign.at ? ` &nbsp;·&nbsp; <span class="nw">${esc(mdy(sign.at))}</span>` : ""}</div>`
-      : dt ? sigDate(`<div><div class="line"></div>${label}</div>`) : `<div><div class="line"></div>${label}</div>`;
+      : `<div><div class="line"></div>${label}</div>`;
   };
   const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${sigCol(left, leftSign)}${sigCol(right, sign)}</div>`;
   // 3.17 certificate style: a top row (left · centre number · right), a thin section title and "Label : value" lines
@@ -3103,7 +3104,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${box("Personal Details", `<div class="pgrid2">${details.map(([k, x, c]) => cell(k, x || "", c || "")).join("")}</div>`)}
       ${box(p ? "Signature" : "Specimen Signatures", boxes)}
       ${box("Declaration", `<p class="pdecl">I confirm that ${p ? "this signature is" : "the signatures above are"} my own. I allow ${esc(C.company.name)} to keep ${p ? "it" : "them"} on record and to print my approved signature on the documents I prepare or approve in the ${esc(E.APP)}.</p>
-        ${p ? `<div class="sv-by">Uploaded by <b>${esc(p.full_name || "")}</b>${p.signature_at ? ` on ${esc(mdy(p.signature_at))}` : ""} in the ${esc(E.APP)}.</div>` : sigs("Signature over Printed Name", "Date")}`)}
+        ${p ? `<div class="sv-by">Uploaded by <b>${esc(p.full_name || "")}</b>${p.signature_at ? ` on ${esc(mdy(p.signature_at))}` : ""} in the ${esc(E.APP)}.</div>` : `<div class="psig">${sigCol("Signature over Printed Name")}<div></div></div>`}`)}
       ${box("For Office Use — Verification", `${p ? `<div class="sv-status ${esc(p.signature_status || "none")}">Status: <b>${esc(SIG_STATUS[p.signature_status] || "NO SIGNATURE YET")}</b>${p.signature_status === "rejected" && p.signature_note ? ` — ${esc(p.signature_note)}` : ""}</div>` : ""}
         ${p ? one(sign ? "Approved by EMON HASAN" : "Verified and Approved by EMON HASAN / Date", sign)
           : `${sigs("Received and Checked by / Date", "Verified and Approved by EMON HASAN / Date")}<div class="sv-remarks">Remarks:</div>`}`)}

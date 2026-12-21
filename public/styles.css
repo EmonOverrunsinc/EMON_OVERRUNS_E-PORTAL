@@ -8317,3 +8317,7 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.689: Copy Message: the whole message before Confirm */
 .fu-prev { margin: 0; max-height: 52vh; overflow: auto; padding: 12px; background: #f6f8fc; border: 1px solid #e3e9f4; border-radius: 10px; font: 13px/1.5 inherit; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; color: #1d2b4f; }
 .fu-ask { margin: 0 0 8px; }
+
+/* 3.99.697: EOID APPLICATION FORM: the employee's own signature stands without a line under it (asked by EMON HASAN);
+   a form without the employee's signature keeps the line to sign on paper */
+.page .eoa .psig.eoa-sigs > .sig-on:first-child:has(.esig) > .line { display: none; }

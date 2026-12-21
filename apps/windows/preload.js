@@ -1,9 +1,13 @@
 // EMON OVERRUNS E-Portal for Windows: what the E-Portal page may ask of the app. Only scanning; the app itself checks
 // that the request comes from the E-Portal.
+// The same file is used by the Linux app (apps/linux), which has no scanning: without EOApp.scan the E-Portal shows
+// no Scan buttons.
 const { contextBridge, ipcRenderer } = require("electron");
+const WIN = process.platform === "win32";
 
-contextBridge.exposeInMainWorld("EOApp", {
-  windows: true,
+const api = {
+  windows: WIN,
+  linux: process.platform === "linux",
   // 1.8: the window has no Windows title bar; its buttons sit in the E-Portal top bar (the page leaves room for them)
   overlay: true,
   menu: () => ipcRenderer.invoke("eo-menu"),
@@ -13,12 +17,14 @@ contextBridge.exposeInMainWorld("EOApp", {
   // the scanner window, where the scanner, colour and size can be chosen. onProgress (1.5) gets { stage, text, pct }
   // while it runs (pct is null while the scanner window is open). Gives back { ok, name, type, data (base64) },
   // { cancelled: true } or { error }.
-  scan: (opts, onProgress) => {
+  scan: !WIN ? undefined : (opts, onProgress) => {
     const listen = (_e, p) => { if (typeof onProgress === "function") { try { onProgress(p); } catch {} } };
     ipcRenderer.on("eo-scan-progress", listen);
     return ipcRenderer.invoke("eo-scan", { dialog: !!(opts && opts.dialog) })
       .finally(() => ipcRenderer.removeListener("eo-scan-progress", listen));
   },
   // Stops the scan that is running (1.5).
-  cancelScan: () => ipcRenderer.invoke("eo-scan-cancel"),
-});
+  cancelScan: !WIN ? undefined : () => ipcRenderer.invoke("eo-scan-cancel"),
+};
+for (const k of Object.keys(api)) if (api[k] === undefined) delete api[k];
+contextBridge.exposeInMainWorld("EOApp", api);

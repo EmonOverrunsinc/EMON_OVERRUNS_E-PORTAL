@@ -1,0 +1,10 @@
+# Ubuntu 23.10 and newer only let programs with an AppArmor profile make the user namespaces that the Chromium
+# sandbox of the E-Portal uses. This profile allows that and nothing else (the app stays unconfined, like Chrome's).
+abi <abi/4.0>,
+include <tunables/global>
+
+profile emon-overruns-e-portal /opt/emon-overruns-e-portal/e-portal flags=(unconfined) {
+  userns,
+
+  include if exists <local/emon-overruns-e-portal>
+}
