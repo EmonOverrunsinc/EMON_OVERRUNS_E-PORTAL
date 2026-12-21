@@ -8325,3 +8325,8 @@ html { touch-action: pan-x pan-y; }
 /* 3.99.697: EOID APPLICATION FORM: the employee's own signature stands without a line under it (asked by EMON HASAN);
    a form without the employee's signature keeps the line to sign on paper */
 .page .eoa .psig.eoa-sigs > .sig-on:first-child:has(.esig) > .line { display: none; }
+
+/* 3.99.703: a long job title (OPERATIONS SUPERVISOR) fits the card on a phone: it goes onto a second line instead of
+   running past the edge */
+.tbadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+@media (max-width: 600px) { .ch-sub .tbadge { letter-spacing: .06em; } }
