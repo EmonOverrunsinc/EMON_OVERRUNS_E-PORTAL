@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.726"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.729"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.726"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.729"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2053,6 +2053,44 @@
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
     try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS E-PORTAL", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
+  // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
+  // when GitHub has a newer signed app (release android-v<version> with its .apk), a window offers it every time the
+  // app opens. Update Now opens the .apk link; the old app sends links outside the portal to the phone's browser,
+  // which downloads it and offers Install (Android always asks the person to tap Install). From 3.3 on the app asks by
+  // itself, so this window never shows there. GitHub is asked at most every 6 hours (kept on the phone).
+  const appNum = (v) => String(v || "").split(".").map((x) => parseInt(x, 10) || 0);
+  const appNewer = (a, b) => { const x = appNum(a), y = appNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  async function androidAppOffer() {
+    const A = window.EOAndroid;
+    if (!A) return;
+    let mine = "";
+    try { mine = String(A.version?.() || "3.0"); } catch (e) { mine = "3.0"; }
+    if (!appNewer("3.3", mine)) return; // 3.3 and newer update themselves
+    let rel = null;
+    try { rel = JSON.parse(localStorage.getItem("eo-android-rel") || "null"); } catch (e) {}
+    if (!rel || Date.now() - (rel.at || 0) > 6 * 3600e3) {
+      try {
+        const r = await fetch("https://api.github.com/repos/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases?per_page=40", { headers: { Accept: "application/vnd.github+json" } });
+        if (!r.ok) return;
+        let best = null;
+        for (const x of await r.json()) {
+          const m = /^android-v(\d+(?:\.\d+)*)$/.exec(x.tag_name || ""), apk = (x.assets || []).find((f) => /\.apk$/i.test(f.name) && !/unsigned/i.test(f.name));
+          if (m && apk && !x.draft && !x.prerelease && (!best || appNewer(m[1], best.version))) best = { version: m[1], url: apk.browser_download_url, mb: Math.round((apk.size || 0) / 1048576) };
+        }
+        rel = { at: Date.now(), ...(best || {}) };
+        localStorage.setItem("eo-android-rel", JSON.stringify(rel));
+      } catch (e) { return; }
+    }
+    if (!rel?.version || !rel.url || !appNewer(rel.version, mine) || !/^https:\/\/github\.com\/EmonOverrunsinc\//.test(rel.url)) return;
+    if ($(".modal.app-update")) return;
+    const m = modal("New E-Portal App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the E-Portal app is ready</b> (this phone has ${esc(mine)}).</p>
+        <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install (if Android asks, allow installing from this source). Your sign-in stays.</p>
+        <p class="muted small">From this version on, the app updates itself.</p></div>`,
+      `<button type="button" class="btn" data-later>Later</button><button type="button" class="btn primary" data-now>${ic("download")} Update Now</button>`, { cls: "app-update" });
+    $("[data-later]", m.el).onclick = m.close;
+    $("[data-now]", m.el).onclick = () => { m.close(); toast("Downloading the new app… When it finishes, tap it and press Install."); location.href = rel.url; };
+  }
+  if (window.EOAndroid) setTimeout(() => androidAppOffer().catch(() => {}), 3500);
   let pushUser = null;
   let registrationTask = null;
   let registrationUser = null;
