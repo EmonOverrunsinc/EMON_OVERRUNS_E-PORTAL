@@ -216,7 +216,7 @@
       if (w) ask = ask.or(["serial_no", "product", "brand", "batch"].map((k) => `${k}.ilike."%${w}%"`).join(","));
       const { data, error, count } = await ask.order("serial_no").range(page * PAGE, page * PAGE + PAGE - 1);
       if (!ok()) return;
-      if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet needs the database update <b>RUN_050_BOXES_AND_099.sql</b>." : esc(error.message)}</div>`; $("#bxPages").innerHTML = ""; return; }
+      if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet needs the database updates <b>050 and 099</b>." : esc(error.message)}</div>`; $("#bxPages").innerHTML = ""; return; }
       const rows = data || [], total = count || 0, ser = rows.map((r) => r.serial_no);
       // the status of each box of this page: on an order, sold, shipped or in stock
       const [on, sd, ha] = await Promise.all([
@@ -248,7 +248,7 @@
   async function sheetSection(el, changed) {
     const [set, read, cnt] = await Promise.all([sb.from("ai_settings").select("*").in("key", ["box_sheet", "box_sheet_read", "box_cost"]),
       sb.from("ai_settings").select("value").eq("key", "box_sheet_read").maybeSingle(), sb.from("box_stock").select("serial_no", { count: "exact", head: true })]);
-    if (set.error || cnt.error) { const e = set.error || cnt.error; el.innerHTML = `<div class="empty">${/ai_settings|box_stock|schema cache|PGRST20/.test(e.message || "") ? "The box database needs the database update <b>RUN_050_BOXES_AND_099.sql</b>. Run it in the Supabase SQL Editor." : esc(e.message)}</div>`; return; }
+    if (set.error || cnt.error) { const e = set.error || cnt.error; el.innerHTML = `<div class="empty">${/ai_settings|box_stock|schema cache|PGRST20/.test(e.message || "") ? "The box database needs the database updates <b>050 and 099</b>. Run it in the Supabase SQL Editor." : esc(e.message)}</div>`; return; }
     const cfg = (set.data || []).find((x) => x.key === "box_sheet")?.value || {}, last = read.data?.value || null;
     const cost = num((set.data || []).find((x) => x.key === "box_cost")?.value?.amount) || 3200; // 3.99.52
     el.innerHTML = `

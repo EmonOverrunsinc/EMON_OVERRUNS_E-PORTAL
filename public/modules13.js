@@ -4,8 +4,8 @@
    time, device and IP address. The agreements of a person are in the employee's profile (Information) and on My Profile. */
 (function () {
   "use strict";
-  const E = window.EO, V = (window.EO_VIEWS = window.EO_VIEWS || {});
-  const { sb, S, C, esc, mdy, $, $$, isAdmin, toast, fail, ic, busy } = E;
+  const E = window.EO;
+  const { sb, S, C, esc, mdy, $, $$, isAdmin, toast, fail, ic } = E;
 
   // 3 agreements: PORTAL TERMS OF USE (every login), EMPLOYEE AGREEMENT (employees and staff, besides the portal terms) and
   // (3.99.640: the CUSTOMER AGREEMENT is closed: customers do not sign in.) Each has its own version and record.

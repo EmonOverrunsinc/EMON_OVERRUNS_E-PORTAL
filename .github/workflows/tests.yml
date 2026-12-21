@@ -38,3 +38,7 @@ jobs:
       # no packages to install: the tests use only Node's own test runner and psql (already on the runner)
       - name: Run the tests
         run: npm test
+
+      # a name that does not exist stops a page; found here before it goes live (rules: tools/eslint.config.mjs)
+      - name: Check the scripts for names that do not exist
+        run: npx --yes eslint@9 -c tools/eslint.config.mjs "public/*.js"
