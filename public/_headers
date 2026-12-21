@@ -1,9 +1,13 @@
 # Cloudflare: the headers of the website
+# 3.99.716: Content-Security-Policy: only the portal's own scripts run, and data goes only to the portal's own server
+# (plus the street map, the address search and the Google Sheets the Director reads). A new outside service must be
+# added here.
 /*
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
-  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://docs.google.com/spreadsheets/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cvmqjerbbejvmzypbawi.supabase.co https://standby.emonoverruns.online https://*.tile.openstreetmap.org; media-src 'self' data: blob: https://cvmqjerbbejvmzypbawi.supabase.co https://standby.emonoverruns.online; font-src 'self' data:; connect-src 'self' data: blob: https://cvmqjerbbejvmzypbawi.supabase.co wss://cvmqjerbbejvmzypbawi.supabase.co https://standby.emonoverruns.online wss://standby.emonoverruns.online https://nominatim.openstreetmap.org https://docs.google.com https://*.googleusercontent.com https://cloudflareinsights.com; worker-src 'self' blob:; frame-src 'self' blob: https://cvmqjerbbejvmzypbawi.supabase.co https://standby.emonoverruns.online; form-action 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()
 

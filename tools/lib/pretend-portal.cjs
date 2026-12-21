@@ -10,15 +10,18 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "..", "..", "public");
 const CONFIG = fs.readFileSync(path.join(ROOT, "config.js"), "utf8");
 const REF = (CONFIG.match(/https:\/\/([a-z0-9]+)\.supabase\.co/) || [])[1] || "x";
-const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".woff2": "font/woff2" };
+const TYPES = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".woff2": "font/woff2" };
 
-function serve(port) {
+// the same rule for scripts and addresses as the real website (public/_headers), so what it would block is blocked here too
+const CSP = (fs.readFileSync(path.join(ROOT, "_headers"), "utf8").match(/^ {2}Content-Security-Policy: (.+)$/m) || [])[1] || "";
+
+function serve(port, csp) {
   const server = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split("?")[0]);
     if (p === "/") p = "/index.html";
     const f = path.join(ROOT, path.normalize(p));
     if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
-    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(d); });
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-security-policy": csp, "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(d); });
   });
   return new Promise((ok) => server.listen(port, () => ok(server)));
 }
@@ -31,9 +34,13 @@ function row(table, i) {
   return { id: `a${String(i).padStart(7, "0")}-1111-4111-8111-111111111111`, created_at: day.toISOString(), updated_at: day.toISOString(), name: `${table} ${i}`, full_name: `Person ${i}`, first_name: "Ana", middle_name: "Mea", last_name: "Cruz", status: "active", amount: 1000 * i, total: 1500 * i, balance: 500 * i, qty: i, quantity: i, date: day.toISOString().slice(0, 10), invoice_date: day.toISOString().slice(0, 10), invoice_no: `INV-${i}`, notes: "note", position: "Staff", employee_no: `E${i}`, role: "staff", modules: [], items: [], lines: [] };
 }
 
+// attack: every text of every record is a piece of HTML that starts a script (window.__hacked) if a screen forgets to clean it
+const EVIL = `"'><img src=x onerror="window.__hacked=(window.__hacked||0)+1">`;
+const evil = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" && !/^(id|status|role|modules)$|_at$|date/.test(k) ? EVIL + v : v]));
+
 // role: admin, coadmin, staff, customer, viewer, authorizer, or "" for nobody signed in (the sign in screen)
-async function openPortal({ role = "admin", rows = 0, width = 1280, height = 900, port = 8123, before } = {}) {
-  const server = await serve(port);
+async function openPortal({ role = "admin", rows = 0, width = 1280, height = 900, port = 8123, attack = false, before } = {}) {
+  const server = await serve(port, attack ? "" : CSP);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
   const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp: 4102444800, role: "authenticated", aud: "authenticated", email: "check@example.test" })}.x`;
@@ -51,7 +58,7 @@ async function openPortal({ role = "admin", rows = 0, width = 1280, height = 900
     if (u.includes("/rest/v1/rpc/")) return json(200, null);
     if (accept.includes("vnd.pgrst.object")) return json(406, { code: "PGRST116", message: "no rows" });
     const table = u.replace(/\?.*/, "").split("/").pop();
-    return json(200, Array.from({ length: SHORT.test(table) ? Math.min(rows, 12) : rows }, (_, i) => row(table, i + 1)));
+    return json(200, Array.from({ length: SHORT.test(table) ? Math.min(rows, 12) : rows }, (_, i) => (attack ? evil(row(table, i + 1)) : row(table, i + 1))));
   });
   await ctx.route((url) => !url.href.startsWith(`http://localhost:${port}`) && !url.hostname.endsWith("supabase.co"), (r) => r.fulfill({ status: 204, body: "" }));
   await ctx.addInitScript(([k, s]) => {

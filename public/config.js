@@ -1,3 +1,6 @@
+// 3.99.716: no script is written inside the pages any more (public/_headers lets only the portal's own files run, so a
+// script that somebody manages to put into a record cannot start). The address without www opens the one with www.
+if (location.hostname === "emonoverruns.online" && !/^\/(delete-account|privacy)/.test(location.pathname)) location.replace("https://www.emonoverruns.online" + location.pathname + location.search + location.hash);
 // Supabase connection. The publishable key is safe to ship in a browser;
 // row-level security in the database decides what each user can see.
 window.EMON_CONFIG = {

@@ -1020,7 +1020,7 @@
     return `<div class="${cls} vf-cv"><div class="vf-seal">${s === "PAID" ? ic("check") : s === "EXPIRED" ? "!" : ic("clock")}</div><div class="vf-title">${esc(s)}</div>
       <div class="vf-sub"><b>COLLECTION VOUCHER ${esc(data.cv_no)} · ${esc(s === "PAID" ? `PAID ON ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `NOT PAID YET · PAY BEFORE ${mdy(data.pay_by)}`)}</b></div>
       <table class="vf-fields"><tbody><tr><th>Voucher No</th><td>${esc(data.cv_no)}</td></tr><tr><th>Purpose</th><td>${esc(data.purpose)}</td></tr>
-        <tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr><tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
+        ${data.amount == null ? "" : `<tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr>`}<tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>
         <tr><th>Status</th><td>${esc(s === "PAID" ? `PAID · ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `UNPAID · PAY BEFORE ${mdy(data.pay_by)}`)}</td></tr></tbody></table>
       <small class="vf-checked">Checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
   }

@@ -45,9 +45,12 @@
       <option value="viewer" ${role === "viewer" ? "selected" : ""}>User (view only) — chosen menus, can only look</option>
       <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin — every menu; no approvals, deletes or access changes</option>
       <option value="admin" ${role === "admin" ? "selected" : ""}>Admin — everything, approves</option></select>
-    <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" onclick="document.querySelectorAll('input[name=emMod]').forEach((x) => (x.checked = true))">All</button><button type="button" class="btn small" onclick="document.querySelectorAll('input[name=emMod]').forEach((x) => (x.checked = false))">None</button></div>
+    <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" data-allmenus="1">All</button><button type="button" class="btn small" data-allmenus="0">None</button></div>
       <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
+  document.addEventListener("click", (e) => { // Menu Access: All / None
+    const b = e.target.closest?.("[data-allmenus]"); if (b) $$("input[name=emMod]").forEach((x) => (x.checked = b.dataset.allmenus === "1"));
+  });
   const readAccess = () => ({ role: $("#emRole").value, modules: $$("input[name=emMod]:checked").map((x) => x.value) });
 
   // 3.27: one form for New Employee and Edit Employee (the Director edits every detail of an employee)
