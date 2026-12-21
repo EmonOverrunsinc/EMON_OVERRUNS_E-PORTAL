@@ -8274,6 +8274,10 @@ html { touch-action: pan-x pan-y; }
 .page .fm2 .fm-sl .line { border-top: .3mm solid #1d4fb0; margin-bottom: 1mm; }
 .page .fm-signs .fm-sl { width: 92mm; margin: 0; }
 .page .fm2 .fm-rt tfoot tr + tr td { border-top: .25mm solid #b9cbea !important; }
+/* 3.99.701: the RETURN RECORD has 20 lines (was 14) and still fits one A4 page */
+.page .fm-ret .fm-rt tbody td { height: 6.4mm; padding-top: 0; padding-bottom: 0; vertical-align: middle; }
+.page .fm-ret .fm-rt tfoot td { height: 7mm; }
+.page .fm-ret .fm-rem { height: 15mm; }
 /* 3.99.672: the menu's E-PORTAL version stays on one line (a wider number like 672 broke it onto 2 lines and moved the menu) */
 .drawer-head > div { min-width: 0; }
 .drawer-head small { display: block; white-space: nowrap; letter-spacing: .04em; }

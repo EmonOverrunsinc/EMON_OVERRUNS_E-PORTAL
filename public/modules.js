@@ -3138,12 +3138,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${box("For Office Use", `<div class="fm-office"><div class="fm-pick">Signature chosen:<i></i>1<i></i>2<i></i>3</div>${fmBoss()}</div>`)}</div>`;
   }
   // RETURN RECORD: the boxes / items a customer returns, written by hand; checked by the office, approved by EMON HASAN
+  // 3.99.701: 20 lines (was 14) on one A4 page; the last column is ACTUAL PCS (was Condition), the pieces counted on arrival
   function returnForm2() {
-    const rows = Array.from({ length: 14 }, (_, i) => `<tr><td>${i + 1}</td><td></td><td></td><td></td><td></td></tr>`).join("");
+    const rows = Array.from({ length: 20 }, (_, i) => `<tr><td>${i + 1}</td><td></td><td></td><td></td><td></td></tr>`).join("");
     return `<div class="fm2 fm-ret">${printHead("RETURN RECORD")}
       ${box("Customer", fmBlank([["Customer Name"], ["Account No"], ["Invoice No"], ["Return Date"]]))}
-      ${box("Returned Items", `<table class="rp fm-rt"><colgroup><col style="width:9mm"><col style="width:36mm"><col><col style="width:20mm"><col style="width:30mm"></colgroup>
-        <thead><tr><th>No</th><th>Box / Serial No</th><th>Style / Description</th><th class="num">Pcs</th><th>Condition</th></tr></thead><tbody>${rows}</tbody>
+      ${box("Returned Items", `<table class="rp fm-rt"><colgroup><col style="width:9mm"><col style="width:36mm"><col><col style="width:24mm"><col style="width:26mm"></colgroup>
+        <thead><tr><th>No</th><th>Box / Serial No</th><th>Style / Description</th><th class="num">Pcs</th><th class="num">Actual Pcs</th></tr></thead><tbody>${rows}</tbody>
         <tfoot><tr><td colspan="3">TOTAL BOXES</td><td class="v"></td><td class="v"></td></tr><tr><td colspan="3">TOTAL PCS</td><td class="v"></td><td class="v"></td></tr></tfoot></table>`)}
       ${box("Remarks", `<div class="fm-rem"></div>`)}
       <div class="fm-signs"><div class="fm-sl"><div class="line"></div>Received and checked by</div>${fmBoss("APPROVED")}</div></div>`;
