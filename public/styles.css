@@ -8052,3 +8052,8 @@ html { touch-action: pan-x pan-y; }
 .pn-be dt, .pn-be dd { margin: 0; padding: 1.4mm 0; border-bottom: 1px solid #eef1f6; }
 .pn-be dd { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 .pn-note { margin: 3mm 0 0; font-size: 8px; line-height: 1.55; color: #6b7487; }
+
+/* 3.99.735: THE CHAT BUBBLE (Android app 3.4) shows only Messages, over the whole small window, without sliding in */
+.eo-bubble .chat-panel { width: 100vw; box-shadow: none; transition: none; }
+.eo-bubble .chat-panel .cp-x { display: none; }
+.eo-bubble #drawer, .eo-bubble .statusbar { display: none; }

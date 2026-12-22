@@ -748,6 +748,7 @@
   function chatKey(e) { if (e.key === "Escape" && !$(".modal") && $(".chat-panel.open")) closeChat(); }
   function closeChat() {
     const p = $(".chat-panel"); if (!p) return;
+    if (E.bubble && E.S.session) return; // 3.99.735: in the chat bubble Messages stays open (Android closes the bubble)
     clearInterval(CH.timer); CH.timer = null; CH.other = null;
     stopVoice(true); stopPlaying(); // 3.99.724
     CH.contacts = []; CH.msgs = []; CH.sysUnread = 0; contactsLoad++;
@@ -849,6 +850,7 @@
     }).join("") : '<div class="cp-empty small"><p>No notifications yet.</p></div>';
     $$("[data-go]", box).forEach((b) => (b.onclick = () => {
       if (b.dataset.nid) E.markNotificationsRead(b.dataset.nid);
+      if (E.bubble) { try { window.EOAndroid.openMain(b.dataset.go); } catch (e) {} return; } // 3.99.735: opens in the main window
       closeChat();
       location.hash = b.dataset.go;
     }));

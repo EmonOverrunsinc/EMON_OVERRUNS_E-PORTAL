@@ -1,3 +1,2 @@
-• Voice messages in Messages
-• Chat bubbles: new messages can float as a circle (Android 11+)
-• The app now updates itself
+• Chat bubble opens Messages straight away (no second sign-in while the app is open)
+• Reply to a message right from the alert
