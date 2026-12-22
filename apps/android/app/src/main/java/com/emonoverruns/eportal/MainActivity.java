@@ -258,6 +258,9 @@ public class MainActivity extends Activity {
         catch (Exception e) { return ""; }
     }
 
+    /** the portal itself (or its first page, before the window has said which page it shows) */
+    private boolean siteOrStart() { return SITE.equals(origin) || origin.isEmpty(); }
+
     private boolean inApp(String u) {
         String o = originOf(u);
         return SITE.equals(o) || (!filesOrigin.isEmpty() && filesOrigin.equals(o));
@@ -557,7 +560,33 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.3"; }
+        public String version() { return "3.4"; }
+
+        // 3.4: one sign-in for the whole app (main window, chat bubble, Reply in the alert): see Session
+        @JavascriptInterface
+        public String authGet(String key) { return siteOrStart() ? Session.get(MainActivity.this, key) : null; }
+
+        @JavascriptInterface
+        public void authSet(String key, String value) { if (siteOrStart()) Session.set(MainActivity.this, key, value); }
+
+        @JavascriptInterface
+        public void authRemove(String key) { if (siteOrStart()) Session.remove(MainActivity.this, key); }
+
+        @JavascriptInterface
+        public void api(String url, String key, String device) {
+            if (SITE.equals(origin) && url != null && url.startsWith("https://")) Session.api(MainActivity.this, url, key, device);
+        }
+
+        // 3.4: inside the chat bubble only Messages shows: anything else opens in the main window
+        @JavascriptInterface
+        public void openMain(String hash) {
+            if (!SITE.equals(origin)) return;
+            String h = hash == null ? "dashboard" : hash.replaceFirst("^#", "");
+            ui.post(() -> {
+                try { startActivity(new Intent(MainActivity.this, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(SITE + "/#" + h)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Exception ignored) {}
+            });
+        }
 
         // 3.3: chat bubbles (the floating circles): "on", "off" (to be allowed in the settings) or "old" (before Android 11)
         @JavascriptInterface

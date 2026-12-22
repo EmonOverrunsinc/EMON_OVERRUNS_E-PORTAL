@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.733"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.735"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.733"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.735"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -67,8 +67,19 @@
   // 3.89: the sign in lasts only while the app (or the browser tab) is open: closing it signs out, so every new start asks
   // to sign in. The sign in that was kept before (in the browser for good) is taken away.
   try { localStorage.removeItem(`sb-${new URL(C.supabaseUrl).hostname.split(".")[0]}-auth-token`); } catch { /* no site data */ }
-  const authStore = (() => { try { sessionStorage.setItem("eo-t", "1"); sessionStorage.removeItem("eo-t"); return sessionStorage; } catch { return undefined; } })();
+  // 3.99.735: in the Android app (3.4) the sign-in is kept by the app (in its memory only, so closing the app still signs
+  // out): the main window, the chat bubble and Reply in a message alert share one sign-in (no second sign-in in the bubble)
+  const AND = window.EOAndroid;
+  const appAuth = (() => { try { return typeof AND?.authGet === "function" && typeof AND?.authSet === "function"; } catch { return false; } })();
+  const authStore = appAuth
+    ? { getItem: (k) => AND.authGet(k) ?? null, setItem: (k, v) => AND.authSet(k, String(v)), removeItem: (k) => AND.authRemove(k) }
+    : (() => { try { sessionStorage.setItem("eo-t", "1"); sessionStorage.removeItem("eo-t"); return sessionStorage; } catch { return undefined; } })();
+  // 3.99.735: inside the chat bubble (Android 3.4) only Messages opens: every conversation, nothing else of the portal
+  const BUBBLE = (() => { try { return Boolean(AND?.inBubble?.()); } catch { return false; } })();
+  window.EO.bubble = BUBBLE;
+  if (BUBBLE) document.documentElement.classList.add("eo-bubble");
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { global: { fetch: sendOnce }, auth: { storage: authStore, persistSession: true, experimental: { passkey: true } } }); // 3.99.75: passkeys
+  try { if (appAuth) AND.api?.(C.supabaseUrl, C.supabaseKey, DEVICE); } catch (_) { /* older app */ } // 3.99.735: for Reply in the alert
   const app = document.getElementById("app");
   const S = { session: null, profile: null, lastResult: [] };
   // 3.99.699: THE PORTAL OPENS FASTER: the phone first reads only the small stylesheet of the sign in screen and the
@@ -4574,9 +4585,17 @@
     }
     startTimers();
     if (window.EO.tempPinCheck) setTimeout(() => window.EO.tempPinCheck(), 1500); // 3.99.397: a temporary PIN must be changed
+    // 3.99.735: the chat bubble shows only Messages (the person's conversations); any other page opens in the main window
+    if (BUBBLE) {
+      if (key !== "chat" && key !== "dashboard") { try { AND.openMain?.(location.hash); } catch (_) { /* older app */ } }
+      closePreview(); $("#drawer")?.remove();
+      app.innerHTML = `<div class="legal-bg"></div>`;
+      window.EO.openChat?.(key === "chat" ? arg : undefined);
+      return;
+    }
     if (key === "chat") {
       const dashboard = V.dashboard ? V.dashboard() : shell("dashboard", "Dashboard", "");
-      Promise.resolve(dashboard).then(() => window.EO.openChat?.());
+      Promise.resolve(dashboard).then(() => window.EO.openChat?.(arg)); // 3.99.735: #chat/<person> opens that chat
       return dashboard;
     }
     if (key === "careers") { location.replace("#" + (isAdmin() ? "positions" : "dashboard")); return; }

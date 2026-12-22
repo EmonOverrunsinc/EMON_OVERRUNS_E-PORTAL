@@ -66,6 +66,9 @@
             android:windowSoftInputMode="adjustResize"
             android:label="@string/launcherName" />
 
+        <!-- 3.4: Reply from a message alert -->
+        <receiver android:name=".ReplyReceiver" android:exported="false" />
+
         <!-- 3.1: phone alerts (Firebase Cloud Messaging) -->
         <service android:name=".PushService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>

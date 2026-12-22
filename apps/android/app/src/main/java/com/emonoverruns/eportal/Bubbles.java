@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Person;
+import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -77,73 +78,106 @@ final class Bubbles {
      */
     static boolean show(Context c, String sender, String title, String text, String url, PendingIntent tap) {
         if (!supported() || sender == null || sender.isEmpty()) return false;
+        String name = title.replaceFirst("(?i)^.*?\\bfrom\\s+", "").trim();
+        if (name.isEmpty() || name.equals(title)) name = "E-Portal";
         try {
-            channel(c);
-            String name = title.replaceFirst("(?i)^.*?\\bfrom\\s+", "").trim();
-            if (name.isEmpty() || name.equals(title)) name = "E-Portal";
-            String id = "chat-" + sender;
-            Icon face = Icon.createWithAdaptiveBitmap(avatar(name));
-            Person who = new Person.Builder().setName(name).setKey(sender).setIcon(face).setImportant(true).build();
-
-            // the conversation's long-lived shortcut (Android shows a chat only with one)
-            Intent open = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url));
-            ShortcutInfo sc = new ShortcutInfo.Builder(c, id).setShortLabel(name).setLongLabel(name).setIcon(face)
-                    .setPerson(who).setLongLived(true).setIntent(open).build();
-            ShortcutManager sm = c.getSystemService(ShortcutManager.class);
-            if (sm != null) sm.pushDynamicShortcut(sc);
-
-            // the small window of the circle: the chat with that person
-            Intent bubble = new Intent(c, BubbleActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url));
-            PendingIntent pb = PendingIntent.getActivity(c, id.hashCode(), bubble, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-            Notification.BubbleMetadata meta = new Notification.BubbleMetadata.Builder(pb, face)
-                    .setDesiredHeight(640).build();
-
-            Person me = new Person.Builder().setName("You").build();
-            Notification.MessagingStyle style = new Notification.MessagingStyle(me);
-            JSONArray last = remember(c, sender, text);
-            for (int i = 0; i < last.length(); i++) {
-                JSONObject m = last.getJSONObject(i);
-                style.addMessage(m.optString("t"), m.optLong("at"), who);
-            }
-
-            Notification n = new Notification.Builder(c, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_notify)
-                    .setColor(Color.parseColor("#113E93"))
-                    .setContentTitle(name)
-                    .setContentText(text)
-                    .setStyle(style)
-                    .setShortcutId(id)
-                    .addPerson(who)
-                    .setBubbleMetadata(meta)
-                    .setCategory(Notification.CATEGORY_MESSAGE)
-                    .setShowWhen(true)
-                    .setAutoCancel(true)
-                    .setContentIntent(tap)
-                    .build();
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            if (nm == null) return false;
-            nm.notify(id, 1, n); // one alert (and one circle) per person; a new message updates it
-            return true;
+            remember(c, sender, text, false);
+            return post(c, sender, name, url, tap, false, null);
         } catch (Exception e) {
             return false; // then the normal alert shows
         }
     }
 
-    /** keeps the last few messages of each person (for the alert), for a day */
-    private static JSONArray remember(Context c, String sender, String text) {
+    /** 3.4: after Reply in the alert: the sent message shows in the alert (or why it was not sent) */
+    static void replied(Context c, String sender, String name, String url, String text, String err) {
+        try {
+            if (err == null) remember(c, sender, text, true);
+            Intent open = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent tap = PendingIntent.getActivity(c, ("open-" + sender).hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            post(c, sender, name == null ? "E-Portal" : name, url, tap, true,
+                    err == null ? null : "sign in".equals(err) ? "Not sent: open the E-Portal app and sign in, then reply." : "Not sent: check the internet and try again.");
+        } catch (Exception ignored) {}
+    }
+
+    private static boolean post(Context c, String sender, String name, String url, PendingIntent tap, boolean quiet, String note) throws Exception {
+        channel(c);
+        String id = "chat-" + sender;
+        Icon face = Icon.createWithAdaptiveBitmap(avatar(name));
+        Person who = new Person.Builder().setName(name).setKey(sender).setIcon(face).setImportant(true).build();
+
+        // the conversation's long-lived shortcut (Android shows a chat only with one)
+        Intent open = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url));
+        ShortcutInfo sc = new ShortcutInfo.Builder(c, id).setShortLabel(name).setLongLabel(name).setIcon(face)
+                .setPerson(who).setLongLived(true).setIntent(open).build();
+        ShortcutManager sm = c.getSystemService(ShortcutManager.class);
+        if (sm != null) sm.pushDynamicShortcut(sc);
+
+        // the small window of the circle: Messages (only), at the chat with that person
+        Intent bubble = new Intent(c, BubbleActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url));
+        PendingIntent pb = PendingIntent.getActivity(c, id.hashCode(), bubble, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+        Notification.BubbleMetadata meta = new Notification.BubbleMetadata.Builder(pb, face)
+                .setDesiredHeight(640).build();
+
+        // 3.4: Reply straight from the alert
+        RemoteInput in = new RemoteInput.Builder(ReplyReceiver.KEY).setLabel("Reply to " + name).build();
+        Intent ri = new Intent(c, ReplyReceiver.class).putExtra("sender", sender).putExtra("name", name).putExtra("url", url);
+        PendingIntent pr = PendingIntent.getBroadcast(c, ("reply-" + sender).hashCode(), ri, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+        Notification.Action reply = new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_notify), "Reply", pr)
+                .addRemoteInput(in).setAllowGeneratedReplies(true).setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build();
+
+        Person me = new Person.Builder().setName("You").build();
+        Notification.MessagingStyle style = new Notification.MessagingStyle(me);
+        JSONArray last = history(c, sender);
+        String lastText = "";
+        for (int i = 0; i < last.length(); i++) {
+            JSONObject m = last.getJSONObject(i);
+            style.addMessage(m.optString("t"), m.optLong("at"), m.optBoolean("me") ? null : who);
+            lastText = m.optString("t");
+        }
+        if (note != null) { style.addMessage(note, System.currentTimeMillis(), (Person) null); lastText = note; }
+
+        Notification n = new Notification.Builder(c, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setColor(Color.parseColor("#113E93"))
+                .setContentTitle(name)
+                .setContentText(lastText)
+                .setStyle(style)
+                .setShortcutId(id)
+                .addPerson(who)
+                .setBubbleMetadata(meta)
+                .addAction(reply)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setShowWhen(true)
+                .setOnlyAlertOnce(quiet)
+                .setAutoCancel(true)
+                .setContentIntent(tap)
+                .build();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return false;
+        nm.notify(id, 1, n); // one alert (and one circle) per person; a new message updates it
+        return true;
+    }
+
+    /** keeps the last few messages of each person (for the alert), for a day; me = sent from this phone */
+    private static JSONArray remember(Context c, String sender, String text, boolean me) {
         SharedPreferences p = c.getSharedPreferences("chat", Context.MODE_PRIVATE);
-        JSONArray old, out = new JSONArray();
-        try { old = new JSONArray(p.getString(sender, "[]")); } catch (Exception e) { old = new JSONArray(); }
+        JSONArray old = history(c, sender), out = new JSONArray();
         long now = System.currentTimeMillis();
         try {
             for (int i = Math.max(0, old.length() - (KEEP - 1)); i < old.length(); i++) {
                 JSONObject m = old.getJSONObject(i);
-                if (now - m.optLong("at") < 86400000L && !m.optString("t").equals(text)) out.put(m);
+                if (now - m.optLong("at") < 86400000L && !(m.optString("t").equals(text) && m.optBoolean("me") == me)) out.put(m);
             }
-            out.put(new JSONObject().put("t", text).put("at", now));
+            out.put(new JSONObject().put("t", text).put("at", now).put("me", me));
         } catch (Exception ignored) {}
         p.edit().putString(sender, out.toString()).apply();
         return out;
+    }
+
+    private static JSONArray history(Context c, String sender) {
+        try { return new JSONArray(c.getSharedPreferences("chat", Context.MODE_PRIVATE).getString(sender, "[]")); }
+        catch (Exception e) { return new JSONArray(); }
     }
 
     /** the person's circle: their initials in white on the portal's blue */
