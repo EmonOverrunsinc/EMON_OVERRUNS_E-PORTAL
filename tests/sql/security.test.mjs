@@ -13,7 +13,7 @@ const NAME = "eo_security_test";
 const at = (name) => { const u = new URL(DB); u.pathname = "/" + name; return u.href; };
 const run = (url, sql) => execFileSync("psql", [url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: 1e8,
   env: { ...process.env, PGOPTIONS: "-c client_min_messages=error -c search_path=public,extensions" } });
-const ONLY_LIVE = /^(197|224)_/; // these two give back one real ID card: they need the live records
+const ONLY_LIVE = /^(197|224|253)_/; // each gives back one real ID card: it needs the live records
 
 const U = { boss: "10000000-0000-4000-8000-000000000001", money: "10000000-0000-4000-8000-000000000002", shop: "10000000-0000-4000-8000-000000000003", waiting: "10000000-0000-4000-8000-000000000004" };
 const CUST = "20000000-0000-4000-8000-000000000001", ORD = "30000000-0000-4000-8000-000000000001", EMP = "40000000-0000-4000-8000-000000000001";
