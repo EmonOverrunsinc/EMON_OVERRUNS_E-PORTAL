@@ -9,7 +9,7 @@
 (() => {
   const E = window.EO;
   const V = (window.EO_VIEWS = window.EO_VIEWS || {});
-  const { sb, S, C, esc, $, $$, isAdmin, toast, fail, ic, busy, peso, num, mdy } = E;
+  const { sb, S, esc, $, $$, isAdmin, toast, fail, ic, busy, peso, num, mdy } = E;
 
   const PAY = [["cash", "Cash"], ["gcash", "GCash"]];
   const nonCash = (r) => Math.max(0, num(r?.total) - num(r?.cash)); // 3.99.257: GCash etc.: already out of the shop (cash out) // 3.99.117: only Cash and GCash (the server keeps the other columns at 0)
