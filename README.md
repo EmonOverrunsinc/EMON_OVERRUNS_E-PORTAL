@@ -10,7 +10,7 @@ Customers, invoicing, payments, statements of account, e-bills, staff and approv
 on the web and as apps for Android, Windows and Linux (Ubuntu).
 
 [![Website](https://img.shields.io/badge/website-emonoverruns.online-1f7a3a)](https://www.emonoverruns.online)
-[![Portal](https://img.shields.io/badge/portal-3.99.726-1f7a3a)](public/version.json)
+[![Portal](https://img.shields.io/badge/portal-3.99.730-1f7a3a)](public/version.json)
 [![Android](https://img.shields.io/badge/Android-3.3-3ddc84?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.3)
 [![Windows](https://img.shields.io/badge/Windows-1.9.1-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.1)
 [![Linux](https://img.shields.io/badge/Ubuntu-1.0.0-e95420?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.0)
@@ -51,7 +51,7 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Get it |
 |---|---|---|
-| Web | 3.99.726 | [www.emonoverruns.online](https://www.emonoverruns.online) |
+| Web | 3.99.730 | [www.emonoverruns.online](https://www.emonoverruns.online) |
 | Android | 3.3 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.3) |
 | Windows 11 | 1.9.1 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.1) (updates itself) |
 | Linux (Ubuntu) | 1.0.0 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.0) |
@@ -83,7 +83,7 @@ with the computer's scanner. How the apps are built and signed: [apps/README.md]
 │   ├── android/       Android app
 │   ├── linux/         Linux (Ubuntu) app
 │   └── windows/       Windows app
-├── tools/             Release helper (stamp-files.mjs) and PC backup tool
+├── tools/             Release helper (stamp-files.mjs), screen checks, unused style check, backup and standby server
 ├── docs/              Feature guide, setup guide, server and Play Store notes
 ├── legal-docs/        Customer agreement, employee agreement and terms of use (PDF)
 └── .github/           Workflows (app builds, code scanning) and issue / pull request templates

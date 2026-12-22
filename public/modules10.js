@@ -18,7 +18,7 @@
   const V = window.EO_VIEWS;
   const canW = () => E.canWrite("eooffice");
   const notSet = (e) => ["PGRST205", "PGRST202", "42P01"].includes(e?.code) || /customer_order|schema cache/i.test(e?.message || "");
-  const needUpdate = `<div class="empty">Purchase Order needs the database update <b>RUN_041_TO_046.sql</b>. Run it in the Supabase SQL Editor.</div>`;
+  const needUpdate = `<div class="empty">Purchase Order needs the database updates <b>041 to 046</b>. Run it in the Supabase SQL Editor.</div>`;
   const rand = () => Math.random().toString(36).slice(2, 8);
   const MAX_LINES = 200, MAX_COLS = 4, MAX_PHOTOS = 5; // 3.99.32: one line per box: up to 200
   // the status of an order in 3 steps (3.39): 1 CREATE ORDER (made, waiting for the Director) → 2 PREPARED (approved: ready to
@@ -61,7 +61,7 @@
     const [sold, stock] = await Promise.all([E.allRows(() => sb.from("box_sales").select("*").order("sold_at", { ascending: false }).order("serial_no")),
       E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, style, batch").order("serial_no"))]);
     if (!here() || !$("#sbBody")) return;
-    if (sold.error) { $("#sbBody").innerHTML = `<div class="empty">${/box_sales|schema cache|PGRST20/.test(sold.error.message || "") ? "Sold Boxes needs the database update <b>099</b> (RUN_050_BOXES_AND_099.sql)." : esc(sold.error.message)}</div>`; return; }
+    if (sold.error) { $("#sbBody").innerHTML = `<div class="empty">${/box_sales|schema cache|PGRST20/.test(sold.error.message || "") ? "Sold Boxes needs the database update <b>099</b> (with 050)." : esc(sold.error.message)}</div>`; return; }
     const info = new Map((stock.data || []).map((b) => [b.serial_no, b]));
     const all = (sold.data || []).map((r) => { const b = info.get(r.serial_no) || {}; return { ...r, product: [b.product, b.brand && b.brand !== "-" ? b.brand : ""].filter(Boolean).join(" · "), code: b.style || "", batch: b.batch || "" }; });
     const cols = [{ label: "Date", get: (r) => mdy(r.sold_at) }, { label: "Serial No", html: (r) => `<b class="mono">${esc(r.serial_no)}</b>` }, { label: "Product", wrap: true, get: (r) => r.product },
@@ -100,7 +100,6 @@
   // QQ13 = QQ-13); Download (Excel / CSV) and Print of what is shown.
   // ======================================================================
   const keyOf = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); // QQ-13, QQ 13 and qq13 are the same
-  E.boxKeyOf = keyOf;
   V.boxlist = () => { location.replace("#eooffice"); }; // 3.99.280: no Box List (boxes are found with the search bar)
 
   V.custorders = async () => {
@@ -274,7 +273,7 @@
       if (picked.some((b) => b.serial_no === ser)) return `✖ Box ${ser} is scanned already.`;
       const [st, on] = await Promise.all([sb.from("box_stock").select("*").eq("serial_no", ser).maybeSingle(),
         sb.from("customer_order_boxes").select("order_id, customer_orders(order_no, status)").eq("serial_no", ser)]);
-      if (st.error) return `✖ ${/box_stock|schema cache/i.test(st.error.message || "") ? "The box database needs the database update RUN_050_BOXES_AND_099.sql." : st.error.message}`;
+      if (st.error) return `✖ ${/box_stock|schema cache/i.test(st.error.message || "") ? "The box database needs the database updates 050 and 099." : st.error.message}`;
       if (!st.data) return `✖ Box ${ser} is not in the box database (the Google Sheet). ${isAdmin() ? "Open Billing › Box Sheet and press Read Sheet." : "EMON HASAN adds it in Billing › Box Sheet."}`;
       const other = (on.data || []).find((x) => x.customer_orders && x.customer_orders.status !== "cancelled" && x.order_id !== o?.id);
       if (other) return `✖ Box ${ser} is on order ${other.customer_orders.order_no} already.`;
@@ -319,7 +318,7 @@
         reference: $("#coRef").value, payment_terms: terms(), address: o?.address || "", note: $("#coNote").value, extra_columns: cols, lines };
       const { data: row, error } = picked.length ? await sb.rpc("save_order_with_boxes", { p_id: o?.id || null, p_data, p_boxes: picked.map((b) => b.serial_no) })
         : await sb.rpc("save_customer_order", { p_id: o?.id || null, p_data });
-      if (error) { E.setBusy(e.target, false); return fail(error, /save_order_with_boxes/.test(error.message || "") && notSet(error) ? "Run the database update 052_order_scan.sql first" : notSet(error) ? "Run the database update RUN_041_TO_046.sql first" : o?.status === "completed" && /cannot be changed/.test(error.message || "") ? "Run the database update 062_edit_completed_order.sql first" : "Could not save the order"); }
+      if (error) { E.setBusy(e.target, false); return fail(error, /save_order_with_boxes/.test(error.message || "") && notSet(error) ? "Run the database update 052_order_scan.sql first" : notSet(error) ? "Run the database updates 041 to 046 first" : o?.status === "completed" && /cannot be changed/.test(error.message || "") ? "Run the database update 062_edit_completed_order.sql first" : "Could not save the order"); }
       const withB = picked.length ? ` with ${boxesText(picked.length)}` : "";
       toast(o ? `Saved${withB}.${o.status === "completed" ? " The invoice was changed too." : ""}` : row.status === "approved" ? `Order ${row.order_no} saved and approved${withB}.` : `Order ${row.order_no} saved and sent to EMON HASAN${withB}.`);
       if (insOn && !o) {
@@ -711,7 +710,7 @@
         ({ error } = await sb.rpc("lock_order_boxes", { p_order: o.id, p_lock: lock }));
         if (!error && lock && bill === "order") toast("Please run database update 214 for Bill as Order. The order was billed as the boxes.", true);
       }
-      if (error) { e.target.disabled = false; return fail(error, /lock_order_boxes/.test(error.message || "") ? "Run the database update RUN_062_TO_067.sql first" : "Could not save"); }
+      if (error) { e.target.disabled = false; return fail(error, /lock_order_boxes/.test(error.message || "") ? "Run the database updates 062 to 067 first" : "Could not save"); }
       toast(lock ? `Boxes of ${o.order_no} verified and locked · ${bill === "order" ? "bill as order" : "bill as boxes"}.` : `Boxes of ${o.order_no} unlocked.`); reload();
     }; });
     if ($("#coApprove")) $("#coApprove").onclick = async (e) => {
@@ -887,7 +886,7 @@
       if (!(await E.confirmBox(`Add <b>${esc(g.items || "these items")}</b> (${esc(qtyText(g.pcs))} pcs × PHP ${esc(peso(price))} = <b>PHP ${esc(peso(num(g.pcs) * price))}</b>) to order <b>${esc(o.order_no)}</b>?${o.status === "completed" ? "<br><br>The invoice is charged too." : ""}`, { ok: "Add Price" }))) return;
       b.disabled = true;
       const { error } = await sb.rpc("price_not_ordered", { p_order: o.id, p_code: g.code || "", p_lot: g.lot || "", p_items: g.items || "", p_price: price });
-      if (error) { b.disabled = false; return fail(error, /price_not_ordered/.test(error.message || "") ? "Run the database update RUN_062_TO_067.sql first" : "Could not add the price"); }
+      if (error) { b.disabled = false; return fail(error, /price_not_ordered/.test(error.message || "") ? "Run the database updates 062 to 067 first" : "Could not add the price"); }
       toast(`Added to ${o.order_no}: PHP ${peso(num(g.pcs) * price)}.${o.status === "completed" ? " The invoice was charged." : ""}`);
       reload();
     }));
@@ -976,7 +975,7 @@
   const serialOf = (raw) => String(raw || "").trim().toUpperCase().replace(/\s+/g, " ").slice(0, 60);
   async function findBox(ser, rpc) {
     const r = rpc ? await rpc("delivery_find_box", { p_serial: ser }) : await sb.from("box_stock").select("*").eq("serial_no", ser).maybeSingle();
-    if (r.error) throw new Error(/delivery_find_box/.test(r.error.message || "") && notSet(r.error) ? "Finding boxes needs the database update 053_box_find.sql." : /box_stock/.test(r.error.message || "") ? "The box database needs the database update RUN_050_BOXES_AND_099.sql." : r.error.message);
+    if (r.error) throw new Error(/delivery_find_box/.test(r.error.message || "") && notSet(r.error) ? "Finding boxes needs the database update 053_box_find.sql." : /box_stock/.test(r.error.message || "") ? "The box database needs the database updates 050 and 099." : r.error.message);
     return r.data || null;
   }
   const foundSays = (b) => [b.product, b.brand && b.brand !== "-" ? b.brand : "", b.ctn ? `CTN ${b.ctn}` : "", b.style ? `Code ${b.style}` : "", b.qty ? `${qtyText(b.qty)} pcs` : "", b.batch].filter(Boolean).join(" · ");

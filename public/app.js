@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.727"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.732"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.727"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.732"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -733,7 +733,8 @@
   }
   const whenIdle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-  addEventListener("load", () => whenIdle(() => need("bwip").catch(() => {})), { once: true });
+  // 3.99.730: a few seconds after the start, so it never competes with the first page (a print before that loads it at once)
+  addEventListener("load", () => setTimeout(() => whenIdle(() => need("bwip").catch(() => {})), 6000), { once: true });
 
   // ---------- Enter goes to the next box (2.6.2) ----------
   // On a computer, Enter in a box of a form moves to the next box, like a spreadsheet, instead of saving the form;
@@ -1061,7 +1062,13 @@
   async function loadProfile() {
     S.employee = null; S.empId = "";
     if (!S.session) { S.profile = null; S.hideMoney = false; staffMark(null); return; }
-    const { data, error } = await sb.from("profiles").select("*").eq("id", S.session.user.id).maybeSingle();
+    // 3.99.730: the employee record and the middle names are asked together with the profile, not after it
+    const uid = S.session.user.id;
+    const later = Promise.all([
+      sb.from("employees").select("id, position, employee_no, status").eq("profile_id", uid).limit(1).maybeSingle().then((r) => r.data, () => null), // 3.99.234: the Director too
+      loadMiddleNames() // 3.99.71: the middle names (FIRST MIDDLE LAST everywhere); 3.99.701: for every login
+    ]);
+    const { data, error } = await sb.from("profiles").select("*").eq("id", uid).maybeSingle();
     if (error) fail(error, "Could not load your profile");
     S.profile = data;
     // 3.99.522: an active login: the device check and the agreements are asked now, together with the next questions
@@ -1069,12 +1076,12 @@
     if (data?.status === "active") { window.EO.deviceGate?.()?.catch(() => {}); window.EO.legalWarm?.(); }
     // 2.2: the main Director (one account only) edits a customer's details; the job position shown with the user's
     // name (the Director is shown as Director). 3.0: both asked at the same time.
-    const [md, pos] = await Promise.all([
+    const [md, [emp]] = await Promise.all([
       data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
-      data ? sb.from("employees").select("id, position, employee_no, status").eq("profile_id", data.id).limit(1).maybeSingle().then((r) => { S.employee = r.data; S.empId = r.data?.id || ""; return r.data?.position || ""; }, () => "") : "", // 3.99.234: the Director too
-      data ? loadMiddleNames() : null // 3.99.71: the middle names (FIRST MIDDLE LAST everywhere); 3.99.701: for every login
+      later
     ]);
-    S.mainDirector = md === true; S.position = pos;
+    if (data && emp) { S.employee = emp; S.empId = emp.id || ""; }
+    S.mainDirector = md === true; S.position = (data && emp?.position) || "";
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
     // 3.63: a staff login sees amounts only with "13 See Balances & History"; the screen carries the login's name (against screenshots)
     S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && Array.isArray(data.modules) && !data.modules.includes("money");
@@ -1761,7 +1768,12 @@
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
-  const isPhone = () => window.innerWidth < 900;
+  // 3.99.730: the width is read once and again only when the window changes (reading it in the middle of drawing made
+  // the browser lay out the whole page each time)
+  let winW = window.innerWidth;
+  window.addEventListener("resize", () => { winW = window.innerWidth; }, { passive: true, capture: true });
+  const winWidth = () => (winW ||= window.innerWidth);
+  const isPhone = () => winWidth() < 900;
 
   // 3.99.489: the X at the top of the menu closes it (one listener for the whole page, so it works after the menu is drawn again)
   document.addEventListener("click", (e) => { if (e.target.closest?.("#drawerX")) drawerOpen(false); });
@@ -1776,8 +1788,8 @@
     put("--sb-h", s && getComputedStyle(s).position === "fixed" ? Math.round(s.offsetHeight) + "px" : "0px");
   }
   function watchFrame() {
-    frameVars();
-    if (!("ResizeObserver" in window)) return;
+    if (!("ResizeObserver" in window)) return frameVars();
+    // the observer measures by itself before the first picture is drawn (3.99.730: not once more in the middle of drawing)
     frameRo?.disconnect();
     frameRo = new ResizeObserver(() => frameVars());
     [$("#topbar"), $("#app > .statusbar")].forEach((el) => el && frameRo.observe(el));
@@ -2053,6 +2065,44 @@
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
     try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS E-PORTAL", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
+  // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
+  // when GitHub has a newer signed app (release android-v<version> with its .apk), a window offers it every time the
+  // app opens. Update Now opens the .apk link; the old app sends links outside the portal to the phone's browser,
+  // which downloads it and offers Install (Android always asks the person to tap Install). From 3.3 on the app asks by
+  // itself, so this window never shows there. GitHub is asked at most every 6 hours (kept on the phone).
+  const appNum = (v) => String(v || "").split(".").map((x) => parseInt(x, 10) || 0);
+  const appNewer = (a, b) => { const x = appNum(a), y = appNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  async function androidAppOffer() {
+    const A = window.EOAndroid;
+    if (!A) return;
+    let mine = "";
+    try { mine = String(A.version?.() || "3.0"); } catch (e) { mine = "3.0"; }
+    if (!appNewer("3.3", mine)) return; // 3.3 and newer update themselves
+    let rel = null;
+    try { rel = JSON.parse(localStorage.getItem("eo-android-rel") || "null"); } catch (e) {}
+    if (!rel || Date.now() - (rel.at || 0) > 6 * 3600e3) {
+      try {
+        const r = await fetch("https://api.github.com/repos/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases?per_page=40", { headers: { Accept: "application/vnd.github+json" } });
+        if (!r.ok) return;
+        let best = null;
+        for (const x of await r.json()) {
+          const m = /^android-v(\d+(?:\.\d+)*)$/.exec(x.tag_name || ""), apk = (x.assets || []).find((f) => /\.apk$/i.test(f.name) && !/unsigned/i.test(f.name));
+          if (m && apk && !x.draft && !x.prerelease && (!best || appNewer(m[1], best.version))) best = { version: m[1], url: apk.browser_download_url, mb: Math.round((apk.size || 0) / 1048576) };
+        }
+        rel = { at: Date.now(), ...(best || {}) };
+        localStorage.setItem("eo-android-rel", JSON.stringify(rel));
+      } catch (e) { return; }
+    }
+    if (!rel?.version || !rel.url || !appNewer(rel.version, mine) || !/^https:\/\/github\.com\/EmonOverrunsinc\//.test(rel.url)) return;
+    if ($(".modal.app-update")) return;
+    const m = modal("New E-Portal App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the E-Portal app is ready</b> (this phone has ${esc(mine)}).</p>
+        <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install (if Android asks, allow installing from this source). Your sign-in stays.</p>
+        <p class="muted small">From this version on, the app updates itself.</p></div>`,
+      `<button type="button" class="btn" data-later>Later</button><button type="button" class="btn primary" data-now>${ic("download")} Update Now</button>`, { cls: "app-update" });
+    $("[data-later]", m.el).onclick = m.close;
+    $("[data-now]", m.el).onclick = () => { m.close(); toast("Downloading the new app… When it finishes, tap it and press Install."); location.href = rel.url; };
+  }
+  if (window.EOAndroid) setTimeout(() => androidAppOffer().catch(() => {}), 3500);
   let pushUser = null;
   let registrationTask = null;
   let registrationUser = null;
@@ -2680,7 +2730,7 @@
     noBreakCodes();
     fitBoxes();
     fitNames();
-    const floor = window.innerWidth <= 1194 ? 0.72 : 0.8;
+    const floor = winWidth() <= 1194 ? 0.72 : 0.8;
     $$(FIT).forEach((s) => fitTable(s, s.querySelector("table"), floor));
     // 3.85.2: also the tables made by hand in a list box (purchase order items, order lines, return items, gate passes …)
     $$(".grid-wrap > table, .modal .wbody table, .cust-hist table").forEach((t) => { if (!t.closest(FIT)) fitTable(t.parentElement, t, floor); });

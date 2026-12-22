@@ -72,14 +72,13 @@ is pasted into the Supabase **SQL Editor** and run by hand, in number order. Eac
 and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240). The other files are:
 - `NEW_SERVER_SETUP.sql`: every file from `portal_init.sql` to `161_restore_customer_rank_weekly_winner.sql` in one
   paste-safe file, for a new, empty project (made by `python3 supabase/build_new_server_setup.py`).
-- `RUN_*.sql` and `ALL_IN_ONE_3_99.sql`: bundles of several updates made for the live server at the time. A new
-  server does not need them.
 - `243_security_health_check.sql` and `SECURITY_CHECK.sql`: read-only checks (they change nothing); every line should
   say OK or INFO.
 - `functions/card-login/`: the Supabase Edge Function for signing in with the employee ID card and PIN (deployed with
   JWT verification off).
-- Other files in capitals (for example `REMOVE_TEST_ORDERS.sql`, `TEST_phone_alert.sql`) are one-off scripts for the
-  live server; do not run them on a new one.
+- `eoid_original_pdfs.sql`: the private storage place for the original ID card PDFs.
+- The old bundles (`RUN_…`, `ALL_IN_ONE_3_99`) that some older files name are not needed any more and were removed in
+  3.99.730: each was a copy of the numbered files in its name. They are still in the git history.
 
 `009_update_1_6.sql` makes the database use Manila time. The later files keep Manila time themselves.
 
