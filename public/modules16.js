@@ -145,7 +145,7 @@
     const people = [...(pr.data || []).filter((p) => p.full_name !== "Deleted User" || p.email).map((p) => ({ p, emp: empOf.get(p.id), dev: (dv.data || []).filter((d) => d.user_id === p.id) })),
       ...(em.data || []).filter((e) => !e.profile_id && e.status !== "terminated").map((emp) => ({ emp, dev: [] }))];
     const free = people.filter((x) => x.p && !x.emp && x.p.status !== "disabled").map((x) => x.p);
-    const waits = (x) => x.dev.some((d) => d.status === "pending") || x.p?.status === "pending" || x.p?.signature_status === "pending";
+    const waits = (x) => x.dev.some((d) => d.status === "pending") || x.p?.status === "pending";
     people.sort((a, b) => waits(b) - waits(a) || nameOf(a).localeCompare(nameOf(b)));
     if (set.data?.device_approval === false) { // it shows only while the approval is off
       $("#laSet").innerHTML = `<div class="dev-set off">${ic("x")}<div><b>NEW DEVICE APPROVAL: OFF</b><small>Any device can sign in with the password only</small></div><span class="grow"></span><button type="button" class="btn ok" id="laOn">${ic("check")} Turn On</button></div>`;
@@ -184,7 +184,7 @@
     E.refreshNotifications();
     toast(action === "approve" ? "Device approved. It opens by itself." : action === "block" ? "Device blocked." : "Device removed."); after();
   }
-  // one person: the login, the access, the device, the signature
+  // one person: the login, the access, the device (photo, signature and message language: the employee profile)
   function person({ p, emp, dev }, free, after) {
     const self = p?.id === S.profile.id, role = emp?.role || p?.role || "staff", canStatus = emp ? ["active", "inactive"].includes(emp.status) : !!p;
     const live = emp ? emp.status === "active" : p?.status === "active";
@@ -192,28 +192,24 @@
       ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · it is made at the first sign in with the ID card</div>`}
       ${self ? `<p class="muted">This is your own login. Its access cannot be changed here.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
         ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
-        ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}
-        ${emp ? `<label for="laLang">Notices in</label><select id="laLang"><option value="en">ENGLISH</option><option value="bn" ${emp.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>` : ""}</div></fieldset>`}
+        ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}</div></fieldset>`}
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${pill(d.status)} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
           ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet. The first one is registered at the first sign in.</p>`}
         ${role === "admin" ? "" : `<small class="muted">One device for each login: a new device replaces this one when you approve it.</small>`}</fieldset>` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
         <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
-      `${p ? `<button type="button" class="btn" id="laSig">${ic("edit")} Signature</button>` : ""}${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
+      `${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
        <button type="button" class="btn" data-x>Close</button>${self ? "" : `<button type="button" class="btn primary" id="laSave">${ic("check")} Save</button>`}`, { wide: true });
     const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
     on("[data-x]", () => m.close());
     $$("[data-d]", m.el).forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.d, done)));
-    on("#laSig", () => { m.close(); E.signatureDialog(p, emp, after); });
     on("#laSave", async (e) => {
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
       let r;
       if (emp) {
         const acc = E.readAccess();
         r = await sb.rpc("set_employee_access", { p_id: emp.id, p_role: acc.role, p_modules: acc.modules, p_status: canStatus ? (active ? "active" : "inactive") : null });
-        const lang = $("#laLang", m.el).value;
-        if (!r.error && lang !== (emp.msg_lang || "en")) r = await sb.rpc("set_employee_msg_lang", { p_employee: emp.id, p_lang: lang });
       } else r = await sb.from("profiles").update({ role: $("#laRole", m.el).value, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
       if (r.error) { E.setBusy(btn, false); return fail(r.error, "Could not save"); }
       toast("Saved successfully."); done();

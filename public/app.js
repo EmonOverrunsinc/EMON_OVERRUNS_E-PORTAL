@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS E-PORTAL";
-  const VERSION = "3.99.732"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.733"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.732"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.733"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1740,7 +1740,6 @@
     modina: ["billing", "inventory"],
     inventory: "inventory", newstockbill: "inventory", stockbill: "inventory",
     outlets: "outlets", outlet: "outlets", // 3.99.116: its own access "14 Stores"
-    register: "eooffice", // 3.99.279: the Document Register (the page itself lets only the Director in)
     eooffice: EO_MODULES, newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice",
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
     custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
@@ -1763,9 +1762,9 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { register: "settings", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "settings", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
-  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile" };
+  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile", register: "settings" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   // 3.99.730: the width is read once and again only when the window changes (reading it in the middle of drawing made
@@ -4335,33 +4334,6 @@
     load();
   }
 
-  // A person's signature (Director): see it, approve or reject it, take it off, upload it for them (approved at once),
-  async function signatureDialog(u, emp, reload) {
-    const X = window.EO, pic = await X.signaturePic(u.signature_path, u.full_name);
-    const st = u.signature_status;
-    const m = modal(`Signature — ${u.full_name || u.email}`, `
-      ${pic ? `<div class="sig-check"><img src="${esc(pic)}" alt="Signature"></div><p>${X.sigPill(st)} ${u.signature_at ? `<small>uploaded on ${mdy(u.signature_at)}</small>` : ""}</p>` : `<p><b>No signature yet.</b> ${esc(u.full_name || "")} can upload it in My Profile, or you can upload it here (approved at once).</p>`}
-      ${st === "rejected" && u.signature_note ? `<div class="hint err">Not approved: ${esc(u.signature_note)}</div>` : ""}
-      ${st === "pending" ? `<label class="fl" for="sgNote">Note (needed to reject)</label><input type="text" id="sgNote" placeholder="e.g. Too light, sign again with dark ink">` : ""}`,
-      `${st === "pending" ? `<button type="button" class="btn ok" data-a="approve">${ic("check")} Approve</button><button type="button" class="btn danger" data-a="reject">Reject</button>` : ""}
-       <label class="btn" for="sgFile">${ic("upload")} ${pic ? "Upload New" : "Upload Signature"}</label><input type="file" id="sgFile" accept="image/*" hidden data-save-now="preview">
-       ${u.signature_path ? `<button type="button" class="btn danger" data-a="remove">Remove</button>` : ""}
-       <button type="button" class="btn" data-x>Close</button>`);
-    $("[data-x]", m.el).onclick = m.close;
-    const act = async (a, path = null) => {
-      const note = $("#sgNote", m.el)?.value.trim() || null;
-      if (a === "remove" && !(await confirmBox(`Remove the signature of <b>${esc(u.full_name || "")}</b>?`, { ok: "Remove", danger: true }))) return false;
-      const { error } = await sb.rpc("signature_action", { p_user: u.id, p_action: a, p_note: note, p_path: path });
-      if (error) { fail(error, "Could not update the signature"); return false; }
-      await X.loadSignatures(true);
-      toast({ approve: "Signature approved. Their Signature Verification Form now carries your signature.", reject: "Signature not approved. They are told why.", remove: "Signature removed.", upload: "Signature saved and approved." }[a]);
-      m.close(); reload(); return true;
-    };
-    $$("[data-a]", m.el).forEach((b) => (b.onclick = () => act(b.dataset.a)));
-    if ($("[data-form]", m.el)) $("[data-form]", m.el).onclick = () => { m.close(); X.openSignatureForm(u, emp); };
-    X.pickSignature($("#sgFile", m.el), u.id, `Signature — ${u.full_name || u.email}`, (path) => act("upload", path));
-  }
-
   // ---------- router ----------
   const BUILTIN = { forms: viewForms };
   // 2.9: each page is remembered as it was left (scroll, what was typed or chosen, the open tab). Back slides the page
@@ -4452,7 +4424,7 @@
   }
   // 3.99.494: THE VAULT: Settings and the sensitive tools open only with the Director's 6-digit PIN (checked on the server,
   // SQL 204). The first time the PIN is created; then it is asked again after 10 minutes. Before 204 is run: open as before.
-  const VAULT_KEYS = new Set(["settings", "logins", "printreqs", "tracking", "privatefiles", "register"]);
+  const VAULT_KEYS = new Set(["settings", "logins", "printreqs", "tracking", "privatefiles"]);
   let vaultUntil = 0;
   // 3.99.578: ONE PASSWORD: Settings, private details and the Authorization open with the LOGIN PASSWORD (no PIN; SQL 221).
   // Before 221 is run the old 6-digit PIN window is used.
@@ -4768,7 +4740,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { signatureDialog, xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
+  Object.assign(window.EO, { xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,

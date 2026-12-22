@@ -954,7 +954,7 @@
   // EMON HASAN's Print Requests page
   V.printreqs = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("printreqs", "Print Requests", `<div id="prqRes">${busy()}</div>`);
+    E.shell("printreqs", "Print Requests", `${E.empTabs("printreqs")}<div id="prqRes">${busy()}</div>`);
     const here = E.stillHere();
     const { data, error } = await sb.from("print_requests").select("*").order("created_at", { ascending: false }).limit(300);
     if (!here()) return;
@@ -3116,47 +3116,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   };
 
   // ======================================================================
-  // Signature Verification Form: blank (Download Forms), with boxes to collect a person's signatures; or one person's
-  // form with the signature on record. Once the Director approves the signature, the Director's signature is printed
-  // in the approval box by itself.
+  // Signatures: a person's status, and the blank SIGNATURE form (Download Forms)
   // ======================================================================
   const SIG_STATUS = { approved: "APPROVED", pending: "WAITING FOR THE DIRECTOR'S APPROVAL", rejected: "NOT APPROVED" };
   const sigPill = (st) => pill(st === "approved" ? "approved" : st === "rejected" ? "rejected" : "pending", st === "pending" ? "WAITING FOR APPROVAL" : SIG_STATUS[st] || "");
-  // p: null for the blank form, or { id, full_name, position, employee_no, username, phone, email, signature_pic,
-  // signature_status, signature_at, signature_note, approval } (approval: approvedBy, when the signature is approved).
-  function signatureFormPage(p = null) {
-    const ref = p ? "SVF-" + String(p.id || "").replace(/-/g, "").slice(0, 8).toUpperCase() : "";
-    const one = (label, sign) => `<div class="psig one"><div></div>${sigCol(label, sign)}</div>`;
-    const sign = p && p.signature_status === "approved" ? p.approval : null;
-    const details = p
-      ? [["Full Name", p.full_name, "hl"], ["Position / Designation", p.position], ["EOID", p.employee_no], ["Phone Number", p.phone], ["Email Address", p.email]]
-      : [["Full Name", ""], ["Position / Designation", ""], ["EOID", ""], ["Department", ""], ["Phone Number", ""], ["Email Address", ""]];
-    const boxes = p
-      ? `<div class="sv-one">${p.signature_pic ? `<img src="${esc(p.signature_pic)}" alt="Signature">` : `<span>No signature uploaded yet</span>`}</div>
-        <div class="sv-cap">Signature on record${p.signature_at ? ` · uploaded on ${esc(mdy(p.signature_at))}` : ""}</div>`
-      : `<div class="sv-boxes">${[1, 2, 3].map((n) => `<div class="sv-box"><span>Signature ${n}</span></div>`).join("")}</div>
-        <div class="sv-row"><div class="sv-box sv-ini"><span>Initials</span></div><p>Sign inside each box with black or blue ink, the same way you sign every document. Keep each signature inside its box and do not touch the lines.</p></div>`;
-    return `${printHead("SIGNATURE VERIFICATION FORM", `<div class="sb-no"><small>Form No</small><b>EO-SVF</b><small>${p ? `Ref: ${esc(ref)}` : "Version 2.0"}</small></div>`)}
-      <div class="sv-form${p ? "" : " blank"}"><p class="sv-intro">${p ? `The signature of <b>${esc(p.full_name || "")}</b> kept on record by ${esc(C.company.name)}.`
-        : `Write your details, then sign three times in the boxes below. EMON HASAN checks the signatures; once approved, your signature is kept on record by ${esc(C.company.name)}.`}</p>
-      ${box("Personal Details", `<div class="pgrid2">${details.map(([k, x, c]) => cell(k, x || "", c || "")).join("")}</div>`)}
-      ${box(p ? "Signature" : "Specimen Signatures", boxes)}
-      ${box("Declaration", `<p class="pdecl">I confirm that ${p ? "this signature is" : "the signatures above are"} my own. I allow ${esc(C.company.name)} to keep ${p ? "it" : "them"} on record and to print my approved signature on the documents I prepare or approve in the ${esc(E.APP)}.</p>
-        ${p ? `<div class="sv-by">Uploaded by <b>${esc(p.full_name || "")}</b>${p.signature_at ? ` on ${esc(mdy(p.signature_at))}` : ""} in the ${esc(E.APP)}.</div>` : `<div class="psig">${sigCol("Signature over Printed Name")}<div></div></div>`}`)}
-      ${box("For Office Use — Verification", `${p ? `<div class="sv-status ${esc(p.signature_status || "none")}">Status: <b>${esc(SIG_STATUS[p.signature_status] || "NO SIGNATURE YET")}</b>${p.signature_status === "rejected" && p.signature_note ? ` — ${esc(p.signature_note)}` : ""}</div>` : ""}
-        ${p ? one(sign ? "Approved by EMON HASAN" : "Verified and Approved by EMON HASAN / Date", sign)
-          : `${sigs("Received and Checked by / Date", "Verified and Approved by EMON HASAN / Date")}<div class="sv-remarks">Remarks:</div>`}`)}
-      </div><div class="rp-foot"><span>${esc(E.APP)} — Signature Verification Form EO-SVF</span><span>${p ? esc(ref) : "Keep this form in the person's file"}</span></div>`;
-  }
-  // One person's form (from My Profile or User): the signature on record and, once approved, the Director's signature.
-  async function openSignatureForm(prof, emp = null) {
-    const [, pic] = await Promise.all([loadSignatures(), signaturePic(prof.signature_path, prof.full_name)]);
-    E.openPreview(`Signature Verification Form ${prof.full_name || ""}`.trim(), [signatureFormPage({
-      id: prof.id, full_name: prof.full_name, email: prof.email, username: prof.username, position: E.personTitle(prof.role, emp?.position),
-      employee_no: emp?.employee_no || "", phone: emp?.phone || "", signature_pic: pic, signature_status: prof.signature_status,
-      signature_at: prof.signature_at, signature_note: prof.signature_note,
-      approval: prof.signature_status === "approved" ? approvedBy(prof.signature_approved_by, prof.signature_approved_by_name, prof.signature_approved_at) : null })]);
-  }
   // 3.99.671: the blank forms in the portal's paper design (Download Forms), filled in by hand
   // SIGNATURE: the employee signs 3 times; the office chooses one for the E-Portal and the EOID card
   const fmBlank = (rows) => `<div class="pgrid2 fm-blank">${rows.map(([k, c]) => cell(k, "", c || "")).join("")}</div>`;
@@ -3189,8 +3152,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   const printSignatureForm2 = () => E.openPreview("Signature Form", [signatureForm2()], { undated: true });
   const printReturnForm2 = () => E.openPreview("Return Record Form", [returnForm2()], { undated: true });
-  // The blank form, to print or save as PDF (Download Forms).
-  const openBlankSignatureForm = () => E.openPreview("Signature Verification Form", [signatureFormPage(null)], { undated: true });
   // Choose a signature photo: it is cleaned (white paper removed) and shown before it is saved. save(path) stores it.
   function pickSignature(input, userId, title, save) {
     input.onchange = async (e) => {
@@ -3239,7 +3200,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const av = E.publicUrl("avatars", S.profile.avatar_path);
     E.shell("profile", "My Profile", busy());
     const here = E.stillHere();
-    // the signature's status may have changed since sign-in (the Director approves it)
+    // the signature's status may have changed since sign-in (the Director adds it)
     // 3.35: asked two at a time (what needs nothing from the other together), and drawn only while the page is open
     const [{ data: fresh }, { data: emp }] = await Promise.all([
       sb.from("profiles").select("signature_path, signature_status, signature_at, signature_approved_by, signature_approved_by_name, signature_approved_at, signature_note").eq("id", S.profile.id).maybeSingle(),
@@ -3261,8 +3222,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // (Account & Security · My ID Card · Signature & Stamp · Salary), every box the same card style
     $("#main").innerHTML = `
       <section class="cust-hero me-hero st-active">
-        <div class="ch-pic"><div class="ch-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>
-          <label class="btn small ico" for="mpFile" title="Change photo" aria-label="Change photo">${ic("camera")}</label><input type="file" id="mpFile" accept="image/*" hidden></div>
+        <div class="ch-pic"><div class="ch-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>${isAdmin() ? `
+          <label class="btn small ico" for="mpFile" title="Change photo" aria-label="Change photo">${ic("camera")}</label><input type="file" id="mpFile" accept="image/*" hidden>` : ""}</div>
         <div class="ch-main"><div class="ch-name"><h2>${esc(myName())}</h2></div>
           <div class="ch-sub">${E.titleHtml(S.profile.role, emp?.position)}<span class="ch-mail">${esc(S.session.user.email)}</span></div>
           ${emp ? `<div class="ch-ids">${idBox("Employee No", emp.employee_no)}${idBox("Position", emp.position)}${idBox("Date Hired", mdy(emp.date_hired))}${idBox("Monthly Salary", peso(emp.monthly_salary))}</div>` : ""}
@@ -3279,10 +3240,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <fieldset class="opt stampset"><legend>My Stamp</legend><div class="stamp-show">${stampHtml({ name: S.profile.full_name || "", pos: E.personTitle?.(S.profile.role, emp?.position) || "", eoid: emp?.employee_no || "", boss: isAdmin() })}</div></fieldset>
       <fieldset class="opt sigset" id="mpSigBox"><legend>My Signature</legend>
         ${myPic ? `<div class="sig-show"><small class="sn-auth">AUTHORIZED SIGNATURE</small><img src="${esc(myPic)}" alt="My signature"></div><div class="sig-st">${sigPill(sp.signature_status)}${sp.signature_status === "approved" && sp.signature_approved_by_name ? ` <small>by ${esc(sp.signature_approved_by_name)} on ${mdy(sp.signature_approved_at)}</small>` : ""}</div>` : `<p><b>No signature yet.</b></p>`}
-        ${sp.signature_status === "rejected" && sp.signature_note ? `<div class="hint err">Not approved: ${esc(sp.signature_note)}. Upload a clearer signature.</div>` : ""}
-        
-        <div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
-          ${sp.signature_path ? `<button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>` : ""}</div>
+        ${isAdmin() ? `<div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
+          ${sp.signature_path ? `<button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>` : ""}</div>` : `<small class="muted">Only EMON HASAN changes your photo and signature.</small>`}
       </fieldset></div>
       ${emp ? `<h3>My Salary</h3>${E.salaryTiles(emp, E.salaryTotals(slips, myPays.rows))}
         <h3>My Payslips</h3><div id="mpSlips">${E.slipGrid(slips, "No payslips yet.")}</div>
@@ -3310,21 +3269,20 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const saveSig = async (path) => {
       const r = await sb.rpc("set_my_signature", { p_path: path });
       if (r.error) { fail(r.error, "Could not save the signature"); return false; }
-      if (isAdmin()) { await loadSignatures(true); E.resignCards?.(); } // 3.99.612: the new signature goes on all active ID cards
-      toast(isAdmin() ? "Signature saved. It is printed on the documents you approve and on all ID cards." : "Signature saved. It waits for EMON HASAN's approval.");
+      await loadSignatures(true); E.resignCards?.(); // 3.99.612: the new signature goes on all active ID cards
+      toast("Signature saved. It is printed on the documents you approve and on all ID cards.");
       V.profile(); return true;
     };
-    pickSignature($("#mpSig"), sp.id, "My Signature", saveSig);
-    if ($("#mpSigForm")) $("#mpSigForm").onclick = () => openSignatureForm(S.profile, emp);
-    if ($("#mpSigBlank")) $("#mpSigBlank").onclick = openBlankSignatureForm;
+    // 3.99.733: only the Director changes a photo or signature: his own here, an employee's on the employee profile (SQL 281)
+    if ($("#mpSig")) pickSignature($("#mpSig"), sp.id, "My Signature", saveSig);
     if ($("#mpSigRm")) $("#mpSigRm").onclick = async () => {
       if (!(await E.confirmBox("Remove your signature? It is no longer printed on documents.", { ok: "Remove", danger: true }))) return;
       const r = await sb.rpc("set_my_signature", { p_path: null });
       if (r.error) return fail(r.error, "Could not remove the signature");
-      if (isAdmin()) await loadSignatures(true);
+      await loadSignatures(true);
       toast("Signature removed successfully."); V.profile();
     };
-    $("#mpFile").onchange = async (e) => {
+    if ($("#mpFile")) $("#mpFile").onchange = async (e) => {
       if (!e.target.files[0]) return;
       const f = await E.slimFile(e.target.files[0], "avatar"); // 2.2.2: a large phone photo is made small first
       if (f.size > 5 * 1024 * 1024) return toast("Please select a photo under 5 MB.", true);
@@ -3334,13 +3292,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const r = await sb.rpc("set_my_avatar", { p_path: path });
       if (r.error) return fail(r.error, "Could not save the photo");
       S.profile.avatar_path = path; toast("Photo saved successfully."); V.profile();
-    };
-    if ($("#mpUserSave")) $("#mpUserSave").onclick = async () => {
-      const u = $("#mpUser").value.trim().toLowerCase();
-      if (!/^[a-z0-9._]{3,20}$/.test(u)) return toast("Please use 3–20 letters, numbers, dot or underscore.", true);
-      const r = await sb.rpc("set_my_username", { p_username: u });
-      if (r.error) return fail(r.error, "Could not save the username");
-      S.profile.username = u; toast(`Username @${u} saved.`); V.profile();
     };
     E.setRecords(emp ? `Employee: ${emp.employee_no}` : "My Profile");
     passkeyBox(); // 3.99.75
@@ -3407,11 +3358,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   V.settings = () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
     // 3.99.492: SETTINGS holds the sensitive Director tools: logins, devices, the logo, the data backup, the file clean-up.
-    // The box sheet is in Billing, the print requests are in the Download Log, the terms and agreements in the employee profile.
+    // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${tool("register", "download", "Download Log")}
-        <button type="button" class="set-tool" id="vpChange"><span class="set-ic">${ic("lock")}</span><b>Change Password</b>${ic("next")}</button></div></div>
+        ${tool("logins", "key", "Login & Access")}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -3470,8 +3420,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       });
       faShow();
     }
-    // 3.99.578: ONE PASSWORD (no PIN): the login password opens Settings, so Change Password is here too
-    $("#vpChange").onclick = () => E.changePassword();
     // 3.99.488: the replaced signatures and photos no record uses (SQL 202): listed, then deleted after the Director confirms
     $("#cuGo").onclick = async (e) => {
       const btn = e.currentTarget, msg = $("#cuMsg");
@@ -3511,7 +3459,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   Object.assign(E, {
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxSec, cxKv, uuid, idBox,
-    loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, openSignatureForm, editCustomer
+    loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
 })();

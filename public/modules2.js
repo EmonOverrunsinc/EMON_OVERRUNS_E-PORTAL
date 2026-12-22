@@ -292,19 +292,16 @@
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
     $(".band h1").textContent = `Employee › ${fullName(em)}`;
     // 3.99.725: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
-    // Manage menu, then five tabs: Overview, Salary, Information (EMON HASAN only), Access, ID Card
+    // Manage menu, then the tabs: Overview, Salary, Information (EMON HASAN only), ID Card
     const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
     const fact = (icon, k, v) => (v ? `<div class="ep-fact">${ic(icon)}<span><small>${k}</small><b>${esc(String(v).replace(/\u00a0/g, " "))}</b></span></div>` : "");
     const more = [
       admin ? `<a class="ep-mi" href="#editemployee/${em.id}">${ic("edit")} Edit Employee</a>` : "",
-      admin ? `<label class="ep-mi" for="emPhoto">${ic("camera")} ${photo ? "Change Photo" : "Add Photo"}</label>` : "",
       admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} EOID Application Form</button>` : "",
-      admin && !em.profile_id && !S.empId ? `<button type="button" class="ep-mi" id="emLinkMe">${ic("user")} Link to My Login</button>` : "",
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
-    const accessTab = admin && !E.loginAccess; // the Login & Access page holds the access when it is there
-    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Information"]] : []), ...(accessTab ? [["access", "key", "Access"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
+    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Information"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
     const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
@@ -338,6 +335,8 @@
             <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
           <div class="emx">${sec("t_id_card", "Job", [["Position", em.position], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
             ${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
+          ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><label class="btn small primary" for="emSig" id="emSigL">${ic("upload")} Upload Signature</label><input type="file" id="emSig" accept="image/*" hidden data-save-now="preview">`}</div></div>
+            <div class="sig-show" id="emSigPic"><span class="spin sm"></span></div></section>` : ""}
           ${admin ? `<div class="ep-lang"><span>${ic("chat")} <b>Message language</b></span>${langSel}</div>` : ""}
         </div>
         <div data-p="pay" hidden>
@@ -366,14 +365,6 @@
           ["Father's Name", em.father_name], ["Mother's Name", em.mother_name], ["Wife's / Husband's Name", em.spouse_name],
           ["Emergency Contact", em.emergency_name], ["Relationship", em.emergency_relation], ["Emergency Contact No", em.emergency_phone], ["Emergency Address", em.emergency_address]]))}
         </div>` : ""}
-        ${accessTab ? `<div data-p="access" hidden><fieldset class="opt"><legend>Access &amp; Status</legend><div class="fields wide">${accessFields(em.role, em.modules || [])}
-          ${["active", "inactive"].includes(em.status) ? `<label for="emStatus">Login</label><select id="emStatus"><option value="active" ${em.status === "active" ? "selected" : ""}>Active — can sign in</option><option value="inactive" ${em.status === "inactive" ? "selected" : ""}>Inactive — blocked</option></select>` : ""}</div>
-          <div class="btnrow"><button type="button" class="btn primary" id="emSave">Save Access</button></div></fieldset>
-          <fieldset class="opt"><legend>Login Account</legend>${em.profile_id ? `<p>${ic("check")} Linked to a login account. The link cannot be removed, and this employee cannot be deleted.</p>`
-            : gone ? `<p class="muted">A terminated employee cannot be linked.</p>`
-            : `<p class="muted" style="margin-top:0">No login · link once</p>
-            <div class="fields wide"><label for="emLinkSel">Login Account</label><select id="emLinkSel"><option value="">Loading…</option></select></div>
-            <div class="btnrow"><button type="button" class="btn" id="emLink">${ic("key")} Link Login Account</button></div>`}</fieldset></div>` : ""}
         ${admin ? `<div data-p="card" hidden id="emCard"></div>` : ""}
       </div>`;
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
@@ -415,12 +406,6 @@
       if ($("#wpAll")) $("#wpAll").onclick = (ev) => { h.querySelectorAll(".wp-old").forEach((x) => (x.hidden = false)); ev.currentTarget.remove(); };
     }, () => {});
     if ($("#emTransfer")) $("#emTransfer").onclick = () => placeDialog(em, () => V.employee(id));
-    if ($("#emLinkMe")) $("#emLinkMe").onclick = async () => {
-      if (!(await E.confirmBox(`Link YOUR login (${esc(S.profile.full_name)}) to the employee profile of ${esc(fullName(em))}? This is locked: it cannot be changed later.`, { title: "Link Login", ok: "Link" }))) return;
-      const { error } = await sb.rpc("link_my_employee", { p_employee: em.id });
-      if (error) return fail(error, /link_my_employee|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 141_employee_place_link.sql first" : "Could not link");
-      toast("Your login is linked to this employee profile."); await E.loadProfile?.(); V.employee(id);
-    };
     $$("#emTabs button").forEach((t) => (t.onclick = () => { $$("#emTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#emPanes > div").forEach((p) => (p.hidden = p.dataset.p !== t.dataset.t)); }));
     E.keepTab("#emTabs", "employee:" + id);
     if (isAdmin() && E.idCardTab) E.idCardTab(em, $("#emCard"), () => V.employee(id)); // 3.21: the ID card (Director only)
@@ -449,36 +434,44 @@
       const path = await uploadPhoto("employee", id, f); if (!path) return;
       const { error } = await sb.rpc("set_employee_photo", { p_id: id, p_path: path });
       if (error) return fail(error, /set_employee_photo/.test(error.message || "") ? "Run the database update 033_employee_photo.sql first" : "Could not save the photo");
+      // the same photo in the login (Messages and the top bar), SQL 281
+      if (em.profile_id) await (async () => {
+        const small = await E.slimFile(f, "avatar"), to = `${em.profile_id}/Photo_${Date.now()}.${E.extOf(small)}`;
+        const put = await sb.storage.from("avatars").upload(to, small, { contentType: small.type });
+        if (!put.error) await sb.rpc("set_employee_avatar", { p_employee: id, p_path: to });
+      })().catch(() => {});
       toast("Photo saved successfully."); V.employee(id);
     };
+    // 3.99.733: THE SIGNATURE OF AN EMPLOYEE: only here and only by the Director (SQL 207, 281)
+    if ($("#emSigPic")) (async () => {
+      const sp = em.profile_id ? (await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle()).data : null;
+      const waits = sp?.signature_status === "pending" && !!sp.signature_path && !self;
+      const pic = waits || sp?.signature_status === "approved" ? await E.signaturePic(sp.signature_path, fullName(em)) : await E.empSignature(em);
+      const el = $("#emSigPic"); if (!el || !here()) return;
+      el.innerHTML = pic ? `<img src="${esc(pic)}" alt="Signature">${waits ? pill("pending", "WAITING FOR APPROVAL") : ""}` : `<span class="muted">No signature yet</span>`;
+      if (pic && $("#emSigL")) $("#emSigL").innerHTML = `${ic("upload")} Change Signature`;
+      if (waits) {
+        const ok = $("#emSigOk"); ok.hidden = false;
+        ok.onclick = async () => {
+          ok.disabled = true;
+          const { error } = await sb.rpc("signature_action", { p_user: em.profile_id, p_action: "approve" });
+          if (error) { ok.disabled = false; return fail(error, "Could not approve the signature"); }
+          toast("Signature approved."); V.employee(id);
+        };
+      }
+    })().catch(() => { if ($("#emSigPic")) $("#emSigPic").textContent = "The signature could not be loaded."; });
+    if ($("#emSig")) E.pickSignature($("#emSig"), id, `Signature · ${fullName(em)}`, async (path) => {
+      const { error } = await sb.rpc("set_employee_signature", { p_employee: id, p_path: path });
+      if (error) { fail(error, "Could not save the signature"); return false; }
+      toast("Signature saved successfully."); V.employee(id); return true;
+    });
     // 3.0: an employee linked to a login account cannot be deleted (no Delete button)
     if (em.profile_id) $$("[data-rt-del]").forEach((b) => b.remove());
-    if ($("#emLinkSel")) (async () => {
-      const [{ data: pr }, { data: ems }] = await Promise.all([sb.from("profiles").select("id, full_name, email, role, status").order("full_name"),
-        sb.from("employees").select("profile_id").not("profile_id", "is", null)]);
-      const used = new Set((ems || []).map((x) => x.profile_id)), list = (pr || []).filter((x) => !used.has(x.id) && x.status !== "disabled");
-      const sel = $("#emLinkSel"); if (!sel) return;
-      sel.innerHTML = list.length ? `<option value="">— Choose the login account —</option>` + list.map((x) => `<option value="${x.id}">${esc(x.full_name || "")} · ${esc(x.email || "")}${x.role === "admin" ? " · DIRECTOR" : ""}</option>`).join("") : `<option value="">No free login account</option>`;
-      $("#emLink").onclick = async () => {
-        const pid = sel.value; if (!pid) return toast("Please select the login account.", true);
-        const x = list.find((y) => y.id === pid);
-        if (!(await E.confirmBox(`Link <b>${esc(fullName(em))}</b> to the login account <b>${esc(x.full_name || "")}</b> (${esc(x.email || "")})?<br><br>This is done once: the link cannot be removed, and the employee can no longer be deleted.`, { ok: "Link Account" }))) return;
-        const { error } = await sb.rpc("link_employee_account", { p_employee: em.id, p_profile: pid });
-        if (error) return fail(error, /link_employee_account/.test(error.message || "") ? "Run the database update 023_purchase_orders.sql first" : "Could not link the account");
-        toast("Login account linked successfully."); V.employee(id);
-      };
-    })();
     // 3.99.458: the language of this employee's notices (SQL 190)
     if ($("#emLang")) $("#emLang").onchange = async (e) => {
       const { error } = await sb.rpc("set_employee_msg_lang", { p_employee: em.id, p_lang: e.target.value });
       if (error) return fail(error, /set_employee_msg_lang|function|PGRST202/.test(error.message || "") ? "Run the database update 190 first" : "Could not save the language");
       toast(e.target.value === "bn" ? "Notices will come in BANGLA." : "Notices will come in ENGLISH.");
-    };
-    if ($("#emSave")) $("#emSave").onclick = async () => {
-      const acc = readAccess();
-      const { error } = await sb.rpc("set_employee_access", { p_id: id, p_role: acc.role, p_modules: acc.modules, p_status: $("#emStatus") ? $("#emStatus").value : null });
-      if (error) return fail(error, "Could not save");
-      toast("Access saved successfully."); V.employee(id);
     };
     // 3.96: an ID or another document: its type goes in front of the file name (e.g. "SSS ID - photo.jpg")
     if ($("#emDoc")) $("#emDoc").onchange = async (e) => {

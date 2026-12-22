@@ -487,9 +487,9 @@
     const hasSig = prof.data?.signature_status === "approved" || !!em.signature_path;
     const need = [[!!em.photo_path, "Photo"], [hasSig, "Signature"], [!!(em.first_name && em.last_name), "Name"], [!!em.position, "Position"]];
     const ready = need.every(([ok]) => ok);
-    // 3.99.506: Upload Photo and Upload Signature right here (no login needed)
-    const upBtn = { Photo: (ok) => `<label class="btn small${ok ? "" : " primary"}" for="idcPhoto">${ic("camera")} ${ok ? "Change" : "Upload Photo"}</label><input type="file" id="idcPhoto" accept="image/*" hidden>`,
-      Signature: (ok) => `<label class="btn small${ok ? "" : " primary"}" for="idcSig">${ic("upload")} ${ok ? "Change" : "Upload Signature"}</label><input type="file" id="idcSig" accept="image/*" hidden>` };
+    // 3.99.733: a photo or signature still missing: the buttons of the profile page itself (one place to change them)
+    const upBtn = { Photo: (ok) => (ok ? "" : `<label class="btn small primary" for="emPhoto">${ic("camera")} Upload Photo</label>`),
+      Signature: (ok) => (ok ? "" : `<label class="btn small primary" for="emSig">${ic("upload")} Upload Signature</label>`) };
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
     // RELEASE prints the release paper; after it, Scan or Upload the signed paper (1 to 3 pages). 3.99.577: the ID card is free (no fee)
@@ -656,22 +656,6 @@
       const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops working at once.<br><br>Then press <b>Generate New ID</b>: the new card keeps the same Valid Until (<b>${esc(mdy(card.valid_until))}</b>).`, "Cancel Card");
       if (n === null || !(await E.directorAuth?.(`Cancel card ${card.card_no}`))) return;
       run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled. Now generate the new ID card.`);
-    };
-    // 3.99.505: the employee's signature, added by the Director before any login (approved at once, SQL 207)
-    if ($("#idcSig", el)) E.pickSignature($("#idcSig", el), em.id, `Signature — ${fullName(em)}`, async (path) => {
-      const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
-      if (error) { fail(error, /set_employee_signature|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 207 first" : "Could not save the signature"); return false; }
-      em.signature_path = path; toast("Signature saved successfully."); reload ? reload() : again(); return true;
-    });
-    if ($("#idcPhoto", el)) $("#idcPhoto", el).onchange = async (e) => {
-      const raw = e.target.files[0]; e.target.value = ""; if (!raw) return;
-      toast("Uploading the photo…");
-      const f = await E.slimFile(raw, "photo"), path = `employee/${em.id}/Photo_${Date.now()}.${E.extOf(f)}`;
-      const up = await sb.storage.from("records").upload(path, f, { contentType: f.type });
-      if (up.error) return fail(up.error, "The photo could not be uploaded");
-      const { error } = await sb.rpc("set_employee_photo", { p_id: em.id, p_path: path });
-      if (error) return fail(error, "Could not save the photo");
-      em.photo_path = path; toast("Photo saved successfully."); reload ? reload() : again();
     };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
