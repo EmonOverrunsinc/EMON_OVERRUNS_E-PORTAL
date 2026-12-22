@@ -8016,3 +8016,6 @@ html { touch-action: pan-x pan-y; }
 @media (pointer: coarse) and (min-width: 641px) { #main .btn, #main .btn.small, #main .seg button { min-height: 38px; } } /* an iPad: buttons big enough for a finger */
 #main .window .fields:not(:has(input, select, textarea)) { align-content: start; } /* two columns of details: the same line height in both */
 @media (max-width: 640px) { .ins-calc { width: 100%; } .ins-calc td { white-space: normal; padding: 7px 6px; } }
+/* 3.99.731: Next Rent tile (after the month's rent is paid) */
+.os-tile.is-info { background: #e9f7ee; border-color: #bfe5cb; color: #15803d; }
+.os-tile.is-info .ic { color: #15803d; }
