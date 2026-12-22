@@ -1072,27 +1072,6 @@ table.rp.sb-pl tr.grand td { font-size: 14px; padding-top: 5px; }
 .ol-auth.has-sig .esig { display: block; height: 15mm; max-width: 90%; margin: 0 auto 2.5mm; object-fit: contain; object-position: center bottom; }
 
 /* Signature Verification Form */
-.sv-intro { font-size: 11px; margin: 4px 0 10px; }
-.sv-form .pbox > .pdecl { margin: 8px; }
-.sv-form.blank .pcell .pv { min-height: 24px; }
-.sv-form.blank .sv-box { height: 34mm; }
-.sv-form.blank .sv-box.sv-ini { height: 24mm; }
-.sv-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px; }
-.sv-box { position: relative; height: 30mm; border: 1.5px solid #000; border-radius: 3px; background: #fff; }
-.sv-box > span { position: absolute; left: 6px; top: 4px; font-size: 8.5px; text-transform: uppercase; color: #444; letter-spacing: .04em; }
-.sv-row { display: flex; align-items: center; gap: 12px; padding: 0 10px 10px; }
-.sv-row p { margin: 0; font-size: 10px; color: #333; }
-.sv-box.sv-ini { flex: 0 0 38mm; height: 20mm; }
-.sv-one { display: grid; place-items: center; height: 34mm; margin: 10px; border: 1.5px solid #000; border-radius: 3px; background: #fff; }
-.sv-one img { max-height: 28mm; max-width: 90%; object-fit: contain; }
-.sv-one span { color: #777; font-style: italic; }
-.sv-cap { padding: 0 10px 8px; font-size: 9.5px; color: #333; text-align: center; }
-.sv-by { padding: 0 6px 8px; font-size: 10.5px; }
-.sv-status { padding: 6px; font-size: 11px; }
-.sv-status.approved b { color: #1b5e20; }
-.sv-status.rejected b { color: #b00020; }
-.sv-status.pending b { color: #8a5a00; }
-.sv-remarks { margin: 14px 6px 8px; padding-bottom: 14px; border-bottom: 1px solid #000; font-size: 10px; }
 .pbox .psig { margin: 46px 10px 10px; }
 .pbox .psig:has(.esig) { margin-top: 72px; }
 
@@ -4738,9 +4717,6 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.278: phone: the customer History breaks lines only between words */
 .hist-fit td { overflow-wrap: break-word; word-break: normal; }
 @media (max-width: 600px) { .hist-fit table { font-size: 11px; } .hist-fit th:nth-child(1), .hist-fit td:nth-child(1) { width: 30%; white-space: normal !important; } .hist-fit th:nth-child(3), .hist-fit td:nth-child(3) { width: 20%; } }
-/* 3.99.279: the Document Register */
-.reg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; } .reg-bar input { flex: 1 1 220px; } .reg-bar select { flex: 0 1 200px; }
-.reg-n { margin: 0 0 6px; } .reg-trx { font-size: 10px; color: var(--muted, #6b7487); word-break: break-all; }
 /* 3.99.283: the paper's PDF417 a little higher; room kept for it at the bottom of every paper */
 .page:has(> .pg-code) { padding-bottom: 15mm; }
 .page > .pg-code { bottom: 4.5mm; }
@@ -7412,6 +7388,8 @@ html { touch-action: pan-x pan-y; }
 #main .emp-nav.emp-nav2 a:hover { border-color: #b9cbec; transform: translateY(-1px); }
 #main .emp-nav.emp-nav2 a.on { background: linear-gradient(180deg, #1d4fb0, #173f8f); border-color: #173f8f; color: #fff; box-shadow: 0 6px 16px rgba(29,79,176,.25), inset 0 -3px 0 #f2b705; }
 #main .emp-nav.emp-nav2 a.on .ic { fill: #fff; }
+@media (max-width: 600px) { #main .emp-nav.emp-nav2:has(a:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 6px; } #main .emp-nav.emp-nav2:has(a:nth-child(5)) a { padding-inline: 1px; font-size: 10px; letter-spacing: -.01em; } }
+#emSigBox { margin-top: 12px; }
 /* the employee page tabs: 4 in a row on a phone (7 tabs: 4 + 3) */
 @media (max-width: 600px) { #main #emTabs.tt-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } #main #emTabs.tt-tabs > * { font-size: 11px; padding-inline: 2px; } }
 /* ID Cards: a card per employee */

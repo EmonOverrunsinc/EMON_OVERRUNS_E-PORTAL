@@ -116,7 +116,8 @@
   // 3.99.529: EMPLOYEES HAS ITS OWN MENU (no longer inside Manila Office): Employees (the dashboard and every employee),
   // Payroll, Job Applications, Positions and ID Cards (every EOID card and the card applications waiting for the Director)
   const EMP_TABS = [["employees", "t_group", "Employees"], ["payroll", "t_account_balance_wallet", "Payroll"], ["cardapps", "t_description", "Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
-    ["idcards", "t_id_card", "ID Cards", () => isAdmin()]];
+    ["idcards", "t_id_card", "ID Cards", () => isAdmin()],
+    ["printreqs", "print", "Print Requests", () => isAdmin()]]; // 3.99.733: from the Download Log, which is gone
   // 3.99.659: the sections as icon tiles in one row
   const empTabs = (on) => `<nav class="subnav reg-nav emp-nav emp-nav2" aria-label="Employee sections">${EMP_TABS.filter((x) => !x[3] || x[3]())
     .map(([k, icon, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${ic(icon)}<span>${l}</span></a>`).join("")}</nav>`;

@@ -66,59 +66,8 @@
     inventory: () => sb.from("stock_bills").select("id", { count: "exact", head: true }).neq("status", "paid").then((r) => (r.error ? "" : r.count ? `${r.count} not paid yet` : "All paid")),
     insurance: () => sb.from("order_insurance").select("id", { count: "exact", head: true }).in("status", ["unpaid", "review"]).then((r) => (r.error ? "" : r.count ? `${r.count} to check` : "Nothing to check"))
   };
-  // 3.99.279: DOCUMENT REGISTER (the Director): every paper the portal made, newest first; search, type, open, download
-  const REG = [
-    ["customer_invoices", "INVOICE", "invoice_no", "invoice_date", "invoice", "total_amount"],
-    ["payments_received", "PAYMENT RECEIPT", "receipt_no", "paid_date", "payment", "amount"],
-    ["customer_orders", "PURCHASE ORDER", "order_no", "order_date", "custorder", "total_amount"],
-    ["credit_memos", "CREDIT MEMO", "memo_no", "memo_date", "creditmemo", "request_amount"],
-    ["order_insurance", "COVERAGE", "ins_no", "created_at", "insurance", "amount"],
-    ["collection_vouchers", "COLLECTION VOUCHER", "cv_no", "cv_date", "collection", "amount"],
-    ["pay_vouchers", "PAYMENT VOUCHER", "voucher_no", "pay_date", "voucher", "amount"],
-    ["purchase_orders", "LOT PURCHASE", "po_no", "po_date", "po", "total_amount"],
-    ["payslips", "PAYSLIP", "payslip_no", "pay_date", "", "net_pay"],
-    ["cash_vouchers", "CASH VOUCHER", "csh_no", "csh_date", "", "amount"]]; // 3.99.419
   // 3.99.638: no Office Vouchers page (Collection Vouchers does it; EOID applications are in Employees)
   V.officevouchers = () => location.replace("#cvouchers");
-  V.register = async () => {
-    if (!E.isAdmin()) { E.shell("settings", "Download Log", `<div class="empty">Only the Director opens the Download Log.</div>`); return; }
-    E.shell("settings", "Download Log", `<div class="reg-bar"><input type="search" id="rgQ" placeholder="Search by code, number, name or transaction ID" aria-label="Search">
-      <select id="rgT" aria-label="Type"><option value="">All documents</option>${REG.map((x) => `<option>${x[1]}</option>`).join("")}<option>DAILY SALES REPORT</option></select>
-      <button type="button" class="btn" id="rgLog">${ic("download")} Download Log</button>
-      <a class="btn" href="#printreqs">${ic("print")} Print Requests</a></div><div id="rgList">${busy("Loading documents")}</div>`);
-    const here = E.stillHere();
-    const got = await Promise.all(REG.map(([t, kind, noK, dK, route, amtK]) => sb.from(t).select("*").order("created_at", { ascending: false }).limit(400)
-      .then(({ data }) => (data || []).filter((r) => r[noK]).map((r) => ({ kind, no: r[noK], date: r[dK] || r.created_at, at: r.created_at, by: r.created_by_name || r.prepared_by_name || r.approved_by_name || "",
-        who: r.customer_name || E.fullName(r) || r.received_from || r.lot_name || "", amt: r[amtK], id: r.id, route })), () => [])));
-    // the shops' Daily Sales Reports (DSR-SHOP1-20261119)
-    const dsr = await Promise.all([sb.from("outlet_sales").select("id, outlet_id, sale_date, total, created_at, created_by_name").order("created_at", { ascending: false }).limit(400),
-      sb.from("outlets").select("id, code, name")]).then(([a, b]) => { const oc = new Map((b.data || []).map((o) => [o.id, o]));
-      return (a.data || []).map((r) => { const o = oc.get(r.outlet_id) || {}; return { kind: "DAILY SALES REPORT", no: `${String(o.code || "").toUpperCase()}-${String(r.sale_date).replace(/-/g, "")}`,
-        date: r.sale_date, at: r.created_at, by: r.created_by_name || "", who: o.code ? `${o.code}${o.name && o.name !== o.code ? " · " + o.name : ""}` : "", amt: r.total, id: r.id, route: "outlet", rid: r.outlet_id }; }); }, () => []);
-    if (!here()) return;
-    const all = [...got.flat(), ...dsr].sort((a, b) => String(b.at || b.date).localeCompare(String(a.at || a.date)));
-    // 3.99.419: the document code of each paper (CLN-4827-26001) from the register (SQL 174-178); the search finds it written any way
-    const nos = [...new Set(all.map((r) => r.no).filter(Boolean))];
-    for (let i = 0; i < nos.length; i += 300) {
-      const { data } = await Promise.resolve(sb.rpc("doc_codes_for", { p_numbers: nos.slice(i, i + 300) })).then((x) => x, () => ({ data: [] }));
-      const m = new Map((data || []).map((x) => [x.old_no, x.code]));
-      all.forEach((r) => { if (m.has(r.no)) r.code = m.get(r.no); });
-    }
-    all.forEach((r) => { if (!r.code && /^[A-Z]{3}-\d{4}-\d{5,}$/.test(r.no || "")) r.code = r.no; }); // a cash voucher's no is its code
-    if (!here()) return;
-    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const show = () => {
-      const q = $("#rgQ").value.trim().toLowerCase(), t = $("#rgT").value;
-      const rows = all.filter((r) => (!t || r.kind === t) && (!q || [r.no, r.code, r.who, r.by, r.id, r.kind].join(" ").toLowerCase().includes(q) || (norm(q).length > 3 && norm(r.code).includes(norm(q)))));
-      $("#rgList").innerHTML = `<p class="muted reg-n">${rows.length} document${rows.length === 1 ? "" : "s"}</p>` + E.grid({ cols: [
-        { label: "Date", get: (r) => mdy(String(r.date).slice(0, 10)) }, { label: "Paper", get: (r) => r.kind }, { label: "Code", html: (r) => `<b class="mono">${esc(r.code || r.no)}</b>` },
-        { label: "Name", get: (r) => String(r.who || "").toUpperCase() }, { label: "Amount", get: (r) => (r.amt != null ? peso(r.amt) : "") }, { label: "By", get: (r) => String(r.by || "").toUpperCase() },
-        { label: "TRX ID", html: (r) => `<small class="mono reg-trx">${esc(String(r.id).toUpperCase())}</small>` }],
-        rows, limit: 50, onRow: (r) => { if (r.route) location.hash = `${r.route}/${r.rid || r.id}`; } });
-    };
-    $("#rgQ").oninput = show; $("#rgT").onchange = show; show();
-    $("#rgLog").onclick = () => E.downloadLog("DOWNLOAD LOG", all.map((r) => ({ at: r.at || r.date, what: `${r.kind} ${r.no}${r.amt != null ? ` · PHP ${peso(r.amt)}` : ""}`, by: r.by, note: `${String(r.who || "").toUpperCase()}${r.who ? " · " : ""}TRX ${String(r.id).toUpperCase()}` })));
-  };
   // 3.99.634: QC Tests and Collection Vouchers have their own pages (they were 2 tabs on this page)
   V.eooffice = async (tab, month) => {
     if (tab === "qc" || tab === "cv") { location.replace(tab === "qc" ? "#qctests" : `#cvouchers${month ? "/" + month : ""}`); return; }

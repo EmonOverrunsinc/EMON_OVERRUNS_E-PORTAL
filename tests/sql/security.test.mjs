@@ -130,3 +130,20 @@ test("customer letters are for the menus with customers", { skip }, () => {
   const q = "select count(*) from public.order_letters";
   assert.equal(as("money", q), "1"); assert.equal(as("shop", q), "0"); assert.equal(as("boss", q), "1");
 });
+
+test("only the Director changes a photo or a signature", { skip }, () => {
+  const no = /Only EMON HASAN changes a photo or a signature/, sig = `signature/${U.money}/Signature_1.png`;
+  run(at(NAME), `set session_replication_role = replica; insert into auth.users (id) values ('${U.boss}'), ('${U.money}') on conflict do nothing;
+    insert into storage.objects (bucket_id, name) values ('records', '${sig}');
+    update public.employees set profile_id = '${U.money}' where id = '${EMP}';`);
+  assert.throws(() => as("money", `select public.set_my_avatar('${U.money}/Photo_1.jpg')`), no);
+  assert.throws(() => as("money", `select public.set_my_signature('${sig}')`), no);
+  assert.throws(() => as("money", `select public.set_employee_photo('${EMP}', 'employee/${EMP}/Photo_1.jpg')`), /Only EMON HASAN/);
+  assert.throws(() => as("money", `select public.set_employee_avatar('${EMP}', '${U.money}/Photo_1.jpg')`), no);
+  for (const [b, n] of [["avatars", `${U.money}/Photo_1.jpg`], ["avatars", `${U.boss}/Photo_1.jpg`]]) {
+    assert.throws(() => as("money", `insert into storage.objects (bucket_id, name) values ('${b}', '${n}')`), /row-level security/);
+    as("boss", `insert into storage.objects (bucket_id, name) values ('${b}', '${n}')`);
+  }
+  assert.equal(as("boss", `select public.set_employee_photo('${EMP}', 'employee/${EMP}/Photo_1.jpg'); select public.set_employee_avatar('${EMP}', '${U.money}/Photo_1.jpg');
+    select public.set_my_avatar('${U.boss}/Photo_1.jpg'); select e.photo_path || ' ' || p.avatar_path from public.employees e join public.profiles p on p.id = e.profile_id`), `employee/${EMP}/Photo_1.jpg ${U.money}/Photo_1.jpg`);
+});
