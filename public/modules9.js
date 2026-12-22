@@ -876,5 +876,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, idCollection: collectionRecord, cardBlackInk: blackInk, savedCardSides: savedSides, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();

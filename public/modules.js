@@ -281,19 +281,17 @@
   // ---------- signatures ----------
   // Everyone can upload their signature (My Profile): the Director's counts at once, anyone else's after the Director
   // approves it (User). A document the Director approves prints the Director's approved signature by itself.
-  const SIG = { list: null, at: 0, pics: new Map() };
+  const SIG = { list: null, at: 0, wait: null, pics: new Map() };
   // A stored signature as a picture (a data URL, kept), so a print can show it at once.
-  // 3.99.575: EMON HASAN's signature is the one uploaded in My Profile, printed in red ink (it can be changed any time);
-  // the old fixed red picture (brand/director-sign.png) only stands until a signature is uploaded.
+  // 3.99.575: EMON HASAN's signature is the one uploaded in My Profile, printed in red ink (it can be changed any time).
+  // 3.99.730: there is no fixed picture on the website any more: anyone could download it.
   const REDS = new Map();
   async function signaturePic(path, who = "") {
     const boss = isBoss(who) || (path && BOSS_PATHS.has(path));
-    if (boss) await bossSignReady;
     const pic = await plainPic(path);
-    if (!boss) return pic;
-    if (!pic) return bossFile;
+    if (!boss || !pic) return pic;
     if (!REDS.has(path)) REDS.set(path, await redInk(pic));
-    return REDS.get(path) || bossFile;
+    return REDS.get(path) || pic;
   }
   // a signature picture in the Director's red ink: the dark lines become red, the paper stays clear
   async function redInk(src) {
@@ -345,24 +343,29 @@
     const x = (SIG.list || []).find((d) => (id ? d.id === id : d.full_name === name));
     return x?.signature_path ? uploadedSignature(x.signature_path) : "";
   }
-  // 3.99.482: EMON HASAN's own signature in red (brand/director-sign.png) stands wherever the Director's signature goes
+  // 3.99.482: EMON HASAN's own signature in red (from My Profile) stands wherever the Director's signature goes
   const BOSS_NAME = "EMON HASAN", BOSS_PATHS = new Set();
-  let bossSign = "", bossFile = ""; // bossSign: the red signature printed now (3.99.575: the uploaded one in red, else the old fixed one)
-  const bossSignReady = fetch("brand/director-sign.png?v=2").then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(""); fr.readAsDataURL(b); })).then((u) => { bossFile = /^data:image\//.test(u || "") ? u : ""; if (!bossSign) bossSign = bossFile; }, () => {});
+  let bossSign = ""; // the red signature printed now
   const isBoss = (name) => String(name || "").trim().toUpperCase() === BOSS_NAME;
   const bossPicOf = (id) => { const st = id && STAMPS.get(id); return bossSign && st && st.boss && isBoss(st.name) ? bossSign : ""; };
   // The Directors' approved signatures, loaded before a print (again after 5 minutes, or at once with force).
+  // Two papers at the same time wait for the same answer, so none is made before the signature is there.
   async function loadSignatures(force = false) {
-    await bossSignReady;
     if (!S.session || S.profile?.status !== "active") return [];
+    if (SIG.wait && !force) return SIG.wait;
     if (!force && SIG.list && Date.now() - SIG.at < 5 * 60e3) return SIG.list;
+    const run = readSignatures().finally(() => { if (SIG.wait === run) SIG.wait = null; });
+    return (SIG.wait = run);
+  }
+  async function readSignatures() {
     const { data, error } = await sb.rpc("director_signatures");
     if (error) return SIG.list || []; // 3.35: not kept for 5 minutes, so the next print asks again
     SIG.list = data || []; SIG.at = Date.now();
     SIG.list.forEach((d) => { if (isBoss(d.full_name) && d.signature_path) BOSS_PATHS.add(d.signature_path); });
     await Promise.all([...SIG.list.map((x) => signaturePic(x.signature_path)), loadSigners(SIG.list.map((x) => x.id))]);
     const boss = SIG.list.find((d) => isBoss(d.full_name));
-    bossSign = (boss?.signature_path && (await signaturePic(boss.signature_path, BOSS_NAME))) || bossFile;
+    bossSign = (boss?.signature_path && (await signaturePic(boss.signature_path, BOSS_NAME))) || "";
+    if (boss?.signature_path && !bossSign) SIG.at = 0; // the picture did not come (weak internet): the next print asks again
     return SIG.list;
   }
   // 3.99.229: every employee has a STAMP, made by the system: name · position · EOID, in blue ink. The papers carry the
@@ -575,7 +578,7 @@
   async function personMatches(args) {
     const r = await sb.rpc("customer_person_check", args);
     if (r.error?.code !== "PGRST202") return r;
-    const { p_phone: _phone, ...older } = args;
+    const older = { ...args }; delete older.p_phone;
     return sb.rpc("customer_person_check", older);
   }
   // Why a match stops the application (the database says the same when the form is sent).
@@ -1419,7 +1422,7 @@
     E.keepTab("#pfTabs", "customer:" + c.id);
     if (showOrders) E.customerOrdersOf(c.id).then((rows) => {
       const el = $("#pfOrders"); if (!el || !here()) return;
-      if (!rows) { el.innerHTML = `<div class="empty">Purchase orders need the database update <b>RUN_041_TO_046.sql</b>.</div>`; return; }
+      if (!rows) { el.innerHTML = `<div class="empty">Purchase orders need the database updates <b>041 to 046</b>.</div>`; return; }
       el.innerHTML = E.customerOrdersHtml(rows, c.id);
       E.bindGrid(el, rows, (o) => (location.hash = "custorder/" + o.id));
       const t = $('#pfTabs button[data-t="10"]'); if (t) t.textContent = `Purchase Orders (${rows.length})`;

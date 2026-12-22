@@ -1035,7 +1035,7 @@
       m.close(); toast("Employee assigned. The letter is in Messages."); E.route();
     };
   }
-  E.assignStaff = assignForm; E.staffHtml = staffHtml; E.bindStaff = bindStaff; E.STAFF_SEL = STAFF_SEL;
+  E.staffHtml = staffHtml; E.bindStaff = bindStaff; E.STAFF_SEL = STAFF_SEL;
   // ---------- 3.99.432: THE MONTHLY SALES REPORT and PNL of a shop (the locked layout; 3.99.704: Profit & Loss renamed PNL) ----------
   // From the shop's daily sales and expenses of the month. Gross profit = 50% of sales. Operating expenses: the rent (the
   // monthly rent, or what was paid if more), salaries, bills, daily operation and other costs recorded in the month (not
@@ -1138,47 +1138,6 @@
   // ---------- the monthly statement (SOA): a ledger of the month ----------
   // 3.99.175: the DAILY SALES REPORT of one shop for ONE day: the sales (cash, GCash), the day's expenses and cash out, the cash
   // left, who recorded it, and the signatures. Report No DSR-<shop>-<date>.
-  // 3.99.204: TODAY'S HOURS (SQL 131): opened late, closed early or closed now; only for today (tomorrow: the normal hours)
-  function hoursForm(o, m) {
-    if (!o._dayHoursOk) { toast("Please run database update 131 first (Today's Hours).", true); return; }
-    const nowHM = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hour12: false });
-    const op = to24(o._today?.opens || o.opens), cl = to24(o._today?.closes || o.closes);
-    const tmr = (() => { const d = new Date(`${today()}T00:00:00`); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
-    const md = E.modal(`${o.code} · Today's Hours`, `
-      <p class="muted" style="margin:0 0 10px">Normal: <b>${esc(hoursOf(o) || "not set")}</b> · that day only</p>
-      <div class="formgrid ol-form"><div class="span2"><label for="hrDay">Day</label><select id="hrDay"><option value="${today()}">Today · ${esc(mdy(today()))}</option><option value="${tmr}">Tomorrow · ${esc(mdy(tmr))}</option></select></div></div>
-      <div class="btnrow hr-quick" id="hrQuick"><button type="button" class="btn" id="hrOpenNow">${ic("check")} Open Now</button><button type="button" class="btn danger" id="hrCloseNow">${ic("x")} Close Now</button></div>
-      <div class="formgrid ol-form"><div><label for="hrOpen">Opens at</label><input type="time" id="hrOpen" value="${esc(op || "")}"></div>
-        <div><label for="hrClose">Closes at</label><input type="time" id="hrClose" value="${esc(cl || "")}"></div>
-        <div class="span2"><label for="hrNote">Reason</label><input id="hrNote" maxlength="200" placeholder="Opened late, closed early, power out …" value="${esc(o._today?.note || "")}"></div></div>`,
-      `<button type="button" class="btn" id="hrReset"${o._today ? "" : " hidden"}>Normal Hours</button><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="hrSave">${ic("check")} Save</button>`);
-    const el = md.el, reload = () => { md.close(); V.outlet(o.id, m); };
-    el.querySelector("[data-x]").onclick = md.close;
-    const day = () => el.querySelector("#hrDay").value, old = (e) => /outlet_set_day|outlet_clear_day|schema cache|PGRST202|function/i.test(`${e?.code} ${e?.message}`);
-    // tomorrow: its own hours (if any were set), no Open Now / Close Now
-    el.querySelector("#hrDay").onchange = async () => {
-      const t = day() === today(); el.querySelector("#hrQuick").hidden = !t;
-      const { data } = t ? { data: o._today } : await sb.from("outlet_day_hours").select("*").eq("outlet_id", o.id).eq("day", day()).maybeSingle().then((r) => r, () => ({ data: null }));
-      el.querySelector("#hrOpen").value = to24(data?.opens || o.opens) || ""; el.querySelector("#hrClose").value = to24(data?.closes || o.closes) || "";
-      el.querySelector("#hrNote").value = data?.note || ""; el.querySelector("#hrReset").hidden = !data;
-    };
-    const save = async (opens, closes) => {
-      const args = { p_outlet: o.id, p_opens: opens || null, p_closes: closes || null, p_note: el.querySelector("#hrNote").value };
-      let { error } = await sb.rpc("outlet_set_day", { ...args, p_day: day() });
-      if (error && old(error) && day() === today()) ({ error } = await sb.rpc("outlet_set_today", args));
-      if (error) return fail(error, old(error) ? "Hours for tomorrow need the database update 136" : "Could not save the hours");
-      toast(day() === today() ? "Today's hours saved." : `Hours saved for ${mdy(day())}.`); reload();
-    };
-    el.querySelector("#hrOpenNow").onclick = () => save(nowHM(), el.querySelector("#hrClose").value);
-    el.querySelector("#hrCloseNow").onclick = () => save(el.querySelector("#hrOpen").value, nowHM());
-    el.querySelector("#hrSave").onclick = () => save(el.querySelector("#hrOpen").value, el.querySelector("#hrClose").value);
-    if (el.querySelector("#hrReset")) el.querySelector("#hrReset").onclick = async () => {
-      let { error } = await sb.rpc("outlet_clear_day", { p_outlet: o.id, p_day: day() });
-      if (error && old(error) && day() === today()) ({ error } = await sb.rpc("outlet_clear_today", { p_outlet: o.id }));
-      if (error) return fail(error, "Could not reset");
-      toast("Normal working hours restored."); reload();
-    };
-  }
   // 3.99.196: NON-WORKING DAYS (SQL 128): the days ahead (approved, waiting, not approved) and a calendar to ask for new ones
   function nwdForm(o, clos, m) {
     if (clos === null) { toast("Please run database update 128 first (Non-Working Days).", true); return; }
