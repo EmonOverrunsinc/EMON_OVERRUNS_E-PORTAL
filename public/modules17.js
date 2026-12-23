@@ -454,11 +454,12 @@
     if (error) { $("#olBody").innerHTML = missing(error) ? needSql : `<div class="empty">${esc(error.message)}</div>`; return; }
     const m = monthNow();
     let mm = { sales: [], exps: [], pays: [] }, mmOk = true;
-    try { mm = await monthMoney(outlets, m); } catch (e) { mmOk = false; console.warn(e); }
-    if (!here()) return;
     // 3.99.705: the last sales day of each shop: a shop with no sales after the end of a month is hidden as CLOSED
-    const lastSale = new Map(await Promise.all(outlets.map((o) => Promise.resolve(sb.from("outlet_sales").select("sale_date").eq("outlet_id", o.id).order("sale_date", { ascending: false }).limit(1))
-      .then((r) => [o.id, String(r.data?.[0]?.sale_date || "").slice(0, 10)], () => [o.id, ""]))));
+    // 3.99.751: asked together with the month's money, not after it (one wait less)
+    const lastDays = Promise.all(outlets.map((o) => Promise.resolve(sb.from("outlet_sales").select("sale_date").eq("outlet_id", o.id).order("sale_date", { ascending: false }).limit(1))
+      .then((r) => [o.id, String(r.data?.[0]?.sale_date || "").slice(0, 10)], () => [o.id, ""])));
+    try { mm = await monthMoney(outlets, m); } catch (e) { mmOk = false; console.warn(e); }
+    const lastSale = new Map(await lastDays);
     if (!here()) return;
     const all = outlets.map((o) => { const x = { o, ...shopMoney(o, mm) }; x.gone = goneSince(o, lastSale.get(o.id), !mmOk || mm.sales.some((s) => s.outlet_id === o.id)); return x; });
     const rows = all.filter((r) => !r.gone), gone = all.filter((r) => r.gone);

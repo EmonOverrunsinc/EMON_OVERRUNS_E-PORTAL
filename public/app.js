@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.749"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.751"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.749"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.751"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -304,7 +304,7 @@
   const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock", "salescheck"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
-  const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
+  const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
   const eyeOpen = () => !!eyeFor && eyeFor === S.session?.user?.id;
   const eyeCovers = () => isAdmin() && !eyeOpen() && EYE_PAGES.has(location.hash.slice(1).split("/")[0]);
   const AMOUNT = /(^|[^\d.,])-?\d[\d,]*\.\d{2}(?!\d|\.\d)/g; // an amount as peso() writes it: 1,234.00
@@ -1918,6 +1918,54 @@
     const mo = new MutationObserver(free), t = setTimeout(free, 15000);
     setTimeout(() => mo.observe(main, { childList: true, subtree: true }), 0); // after the page's own "Loading" boxes
   }
+  // 3.99.751: A PAGE OPENED BEFORE SHOWS AT ONCE. Every tap used to show the grey loading boxes until the internet answered.
+  // Now a list, a store, an invoice or the dashboard that was open in the last 15 minutes comes back at once as it was left,
+  // while the new page is drawn unseen with fresh data; then the new one takes its place in one step. The old picture is
+  // only to look at: its links and its rows open, nothing else can be pressed. It is kept in the memory of this window only
+  // (never saved), for this login only, and never for personal details (customer, employee), forms or the Vault pages.
+  const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock"]);
+  const kept = new Map(); // "#page" -> { el, at, used }
+  const forgetPages = () => kept.clear();
+  const waiting = (main) => [...main.querySelectorAll(".loading, .spin")].some((x) => !x.closest("[hidden]"));
+  // a filter typed or a tab chosen: that picture comes back only with Back (the page opened new starts without it)
+  const usedPage = (e) => { const m = e.target.closest?.("#main"); if (m && (e.type !== "click" || e.target.closest(".tabs button, .seg button, .g-all"))) m.dataset.used = "1"; };
+  ["input", "change", "click"].forEach((t) => document.addEventListener(t, usedPage, { capture: true, passive: true }));
+  function keepPage(content) {
+    const h = app.dataset.page || "";
+    if (content.querySelector(":scope > .was") || !KEEP.has(h.slice(1).split("/")[0] || "dashboard")) return; // still an old picture: the one in kept stays
+    const main = content.querySelector(":scope > #main");
+    kept.delete(h);
+    if (!main?.firstElementChild || waiting(main) || main.querySelector(".hint.err")) return;
+    kept.set(h, { el: main, at: Date.now(), used: !!main.dataset.used });
+    if (kept.size > 8) kept.delete(kept.keys().next().value);
+  }
+  // puts the old picture under the new page (the new #main stays first, so the page's own code finds its own parts)
+  function showKept(content, samePage) {
+    const k = kept.get(location.hash), main = content.querySelector(":scope > #main");
+    if (!k || !main || Date.now() - k.at > 15 * 60000 || (k.used && !samePage && navDir !== "back") || !waiting(main)) return false;
+    if (!k.el.classList.contains("was")) {
+      k.el.classList.add("was");
+      k.el.setAttribute("aria-hidden", "true");
+      k.el.querySelectorAll("[id]").forEach((x) => { x.classList.add("was-" + x.id); x.removeAttribute("id"); });
+      const stop = (e) => { if (!e.target.closest?.('a[href^="#"], tr.click') || e.target.closest("button, input, select, textarea, label")) { e.preventDefault(); e.stopPropagation(); } };
+      ["click", "mousedown", "submit", "change", "input", "keydown"].forEach((t) => k.el.addEventListener(t, stop, true));
+    }
+    k.el.style.minHeight = "";
+    main.after(k.el);
+    content.classList.add("has-was");
+    let end = 0, slow = 0;
+    const mo = new MutationObserver(() => { if (!main.isConnected || !waiting(main)) done(); });
+    const done = () => {
+      mo.disconnect(); clearTimeout(end); clearTimeout(slow);
+      if (!main.isConnected) return; // another page is open by now
+      k.el.remove();
+      content.classList.remove("has-was", "was-slow");
+    };
+    mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    end = setTimeout(done, 8000);
+    slow = setTimeout(() => { if (main.isConnected) content.classList.add("was-slow"); }, 700); // slow internet: a small wheel
+    return true;
+  }
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? !!S.mainDirector : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -1935,10 +1983,12 @@
     const frame = [S.session.user.id, who, av, newBuild, items.map((m) => m.k).join(","), OTHER.filter((o) => o[2]()).map((o) => o[0]).join(",")].join("|");
     const content = $(".layout > .content", app);
     const samePage = app.dataset.page === location.hash;
+    const sameFrame = content && app.dataset.frame === frame;
+    if (sameFrame) keepPage(content); else forgetPages();
     app.dataset.page = location.hash;
     // 3.99.569: the page marks only (the page movement has no frames since 2.9): no forced layout of the new page any more
     const slideIn = (el) => { if (!el || samePage) return; el.classList.add("page-in"); el.classList.toggle("nav-back", navDir === "back"); };
-    if (content && app.dataset.frame === frame) {
+    if (sameFrame) {
       $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
       $$(".pop").forEach((p) => (p.hidden = true));
       if ($("#tbSpin")) $("#tbSpin").hidden = true;
@@ -1948,9 +1998,11 @@
       if (sb2[2]) sb2[2].textContent = "Currency: " + currency;
       const oldH = samePage ? $("#main", content)?.offsetHeight || 0 : 0;
       content.innerHTML = bandHtml + mainHtml;
-      if (oldH) holdHeight($("#main", content), oldH);
+      content.classList.remove("has-was", "was-slow");
+      const old = showKept(content, samePage);
+      if (oldH && !old) holdHeight($("#main", content), oldH);
       slideIn(content);
-      if (!samePage) window.scrollTo({ top: 0 });
+      if (!samePage) window.scrollTo({ top: (old && navDir === "back" && pageMemo.get(location.hash)?.y) || 0 });
       bindBack("#dashboard");
       refreshBadges();
       return;
@@ -4438,6 +4490,7 @@
     mine.forEach((k) => addEventListener(k, halt, { passive: true }));
     const go = () => {
       if (stop || location.hash !== h || navs !== n) return halt();
+      if ($(".content.has-was")) return setTimeout(go, 50); // 3.99.751: the page itself is not in yet
       all.forEach((id) => { const b = $(`#${CSS.escape(id)} .g-all`); if (b) { all.delete(id); b.click(); } });
       const ready = document.documentElement.scrollHeight - innerHeight >= m.y - 4;
       if (ready || tries++ > 100) { window.scrollTo(0, m.y); halt(); } else setTimeout(go, 100);
@@ -4598,6 +4651,7 @@
     if (!cssStarted && (S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key))) await loadFullCss();
     if (!S.session) {
       stopTimers();
+      forgetPages();
       window.EO.closeChat?.();
       $$(".chat-panel").forEach((x) => x.remove());
       if (key === "verify" && V.verify) return V.verify(arg);
