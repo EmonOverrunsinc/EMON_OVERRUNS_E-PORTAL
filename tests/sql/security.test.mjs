@@ -177,6 +177,21 @@ test("Analysis: only the Director, and the money is counted once", { skip }, () 
   assert.equal(of("rent").at(-1).amount, 9000);
 });
 
+test("Analysis: EMON HASAN only, not another Admin or a Co-Admin; the morning follow-up goes to EMON HASAN only", { skip }, () => {
+  const OTHER = "10000000-0000-4000-8000-000000000009";
+  // the login of the shop gets the level for this check only
+  for (const level of ["admin", "coadmin"]) {
+    const other = `reset role; set local session_replication_role = replica; update public.profiles set role = '${level}' where id = '${U.shop}'; set local session_replication_role = origin; set local role authenticated;`;
+    assert.equal(as("shop", `${other} select public.is_admin()`), level === "admin" ? "t" : "f");
+    for (const fn of ["follow_ups", "business_numbers"]) assert.throws(() => as("shop", `${other} select public.${fn}()`), /Not allowed/, `${fn} ${level}`);
+  }
+  const got = as("boss", `reset role; insert into auth.users (id, email) values ('${OTHER}', 'second@example.test') on conflict do nothing; set local session_replication_role = replica;
+    insert into public.profiles (id, email, full_name, role, status) values ('${OTHER}', 'second@example.test', 'SECOND ADMIN', 'admin', 'active') on conflict (id) do update set role = 'admin', status = 'active', full_name = 'SECOND ADMIN';
+    set local session_replication_role = origin; delete from public.notifications; select private.follow_up_notice() \\g /dev/null
+    select string_agg(p.full_name, ', ') from public.notifications n join public.profiles p on p.id = n.user_id where n.link = 'analysis'`);
+  assert.equal(got, "THE BOSS");
+});
+
 test("Manufacturing: each step holds at most the step before it, and the cost of a piece is right", { skip }, () => {
   const LOT = "60000000-0000-4000-8000-000000000001", BILL = "70000000-0000-4000-8000-000000000001";
   // a login without the access, a login not approved yet and a visitor get nothing

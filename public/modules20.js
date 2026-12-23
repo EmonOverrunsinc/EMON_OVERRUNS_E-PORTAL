@@ -8,7 +8,7 @@
 (() => {
   "use strict";
   const E = window.EO, V = window.EO_VIEWS;
-  const { sb, esc, peso, mdy, $, $$, isAdmin, ic, busy, num, monthText, qtyText } = E;
+  const { sb, esc, peso, mdy, $, $$, ic, busy, num, monthText, qtyText } = E;
 
   const IN = [["stores", "Store sales"], ["customers", "Customer payments"], ["collections", "Collection vouchers"]];
   const OUT = [["store_costs", "Store expenses"], ["salaries", "Salaries"], ["office", "Cash vouchers"], ["suppliers", "Billing payments"]];
@@ -64,7 +64,7 @@
   const box = (title, sub, html, cls = "") => `<section class="box an-box ${cls}"><h3>${title}</h3><div class="in">${sub ? `<p class="an-sub">${sub}</p>` : ""}${html}</div></section>`;
 
   V.analysis = async () => {
-    if (!isAdmin()) { location.hash = "dashboard"; return; }
+    if (!E.S.mainDirector) /* 3.99.739: EMON HASAN only */ { location.hash = "dashboard"; return; }
     E.shell("analysis", "Analysis", `<div id="anBody">${busy()}</div>`);
     const here = E.stillHere();
     const [fu, bn] = await Promise.all([sb.rpc("follow_ups"), sb.rpc("business_numbers")]);
