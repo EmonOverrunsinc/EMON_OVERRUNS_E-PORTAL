@@ -91,6 +91,24 @@ async function push(request) {
   return json({ sent: out });
 }
 
+// 3.99.744: ONE EMAIL TO THE DIRECTOR (supabase/314_sales_check.sql). The call carries only a secret key; who gets the email
+// and its words come from the database, once for each key, so nobody can send an email through this address.
+const MAIL_FROM = { email: "erp@emonoverruns.online", name: "EMON OVERRUNS ERP SYSTEM" };
+const rpc = (name, args) => fetch(`${SB}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: JSON.stringify(args) });
+async function mail(request, env) {
+  if (Number(request.headers.get("content-length") || 0) > 1024) return json({ error: "too big" }, 413);
+  let key = ""; try { const raw = await request.text(); if (raw.length <= 1024) key = String(JSON.parse(raw).key || ""); } catch (_) { /* no key */ }
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key)) return json({ error: "bad key" }, 400);
+  let m = null; try { const r = await rpc("take_mail", { p_key: key }); m = r.ok ? await r.json() : null; } catch (_) { /* below */ }
+  if (!m || !m.to) return json({ error: "nothing to send" }, 404);
+  let result = "sent";
+  try { if (!env.EMAIL) throw new Error("not set up"); await env.EMAIL.send({ from: MAIL_FROM, to: m.to, subject: m.subject, text: m.text }); }
+  catch (e) { result = String(e.code || "not sent").slice(0, 80); }
+  try { await rpc("mail_result", { p_key: key, p_result: result }); } catch (_) { /* the email itself is what counts */ }
+  console.log("mail", result);
+  return json({ result }, result === "sent" ? 200 : 502);
+}
+
 // 3.99.680: the public Firebase details of the Android app (saved by the Director in Settings › Phone Alerts)
 const SB = "https://cvmqjerbbejvmzypbawi.supabase.co", SB_KEY = "sb_publishable_z7RMQOs1KiLuiAfOJvqFxA_k793EDQO"; // public (as public/config.js)
 async function appPush() {
@@ -109,6 +127,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/push") return request.method === "POST" ? push(request) : json({ ok: true });
+    if (url.pathname === "/api/mail") return request.method === "POST" ? mail(request, env) : json({ ok: true });
     if (url.pathname === "/app-push.json") return appPush(); // 3.99.680: the Android app's Firebase details
     if (url.pathname === "/api/where") return where(request.cf);
     return env.ASSETS.fetch(request);
