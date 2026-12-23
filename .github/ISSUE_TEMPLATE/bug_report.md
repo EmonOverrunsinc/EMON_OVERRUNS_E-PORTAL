@@ -2,8 +2,9 @@
 name: Bug report
 about: Something in the E-Portal or the apps does not work as it should
 title: "[Bug] "
-labels: bug
+labels: bug, enhancement
 assignees: ''
+
 ---
 
 **What happened**
