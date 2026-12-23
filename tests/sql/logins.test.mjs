@@ -229,6 +229,10 @@ test("322: today's devices keep working: the one used last is trusted, the other
   assert.equal(devRow("cat-old", "trusted || ' ' || (expires_at::date - current_date between 27 and 32)"), "false true");
   assert.equal(devRow("cat-x", "trusted"), "f");
   assert.match(FILE322(), /^322 OK/); // again: nothing moves
+  const file323 = () => db(readFileSync(new URL("323_device_list_reader.sql", SUPA), "utf8")).split("\n").pop();
+  file323(); // the list reads with the rights of the reader (every later check of the list uses this one)
+  assert.match(file323(), /^323/);
+  assert.match(db("select reloptions::text from pg_class where oid = 'public.user_devices_list'::regclass"), /security_invoker=true/);
   assert.equal(signIn("cat", { d: "cat" }), "approved");
   assert.equal(signIn("cat", { d: "cat-old" }), "approved");
 });
@@ -344,6 +348,9 @@ test("322: EMON HASAN's trusted device is lost: the confirm step opens a new one
   assert.equal(ask("cat", "select count(device_id) || ' ' || count(*) from public.user_devices_list", { d: "cat-new" }).split(" ")[0], "0");
   assert.equal(ask("cat", `select count(*) from public.user_devices_list where user_id <> '${CAT}'`, { d: "cat-new" }), "0");
   assert.ok(+ask("boss", "select count(device_id) from public.user_devices_list", { d: "boss-lost" }) > 5);
+  assert.ok(+ask("cat", "select count(*) from public.user_devices_list", { d: "cat-new" }) > 0); // own devices are there
+  assert.throws(() => ask("cat", "select private.device_number(id) from public.user_devices", { d: "cat-new" }), /permission denied/);
+  assert.throws(() => db("set role anon; select * from public.user_devices_list"), /permission denied/);
 });
 
 test("322: a trusted device stopped in a new country stays the trusted one after the confirm step", { skip }, () => {
