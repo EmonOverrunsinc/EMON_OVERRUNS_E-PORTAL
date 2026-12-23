@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a new feature or an improvement for the E-Portal
+about: Suggest a new feature or an improvement for the ERP
 title: "[Feature] "
 labels: enhancement
 assignees: ''

@@ -1,6 +1,6 @@
 // 3.99.335: the website (static files of public/) + /api/push: sends a WEB PUSH alert to the phones / computers of a
 // person when a notification is saved (the database calls this; see supabase/154_web_push.sql). The push has no
-// content (no encryption needed): the phone shows "EMON OVERRUNS E-PORTAL · You have a new notification".
+// content (no encryption needed): the phone shows "EMON OVERRUNS ERP · You have a new notification".
 // Only the push services of the browsers are called; the VAPID key comes with the call from the database.
 // 3.99.679: the Android app (3.1) gets its alerts through Firebase Cloud Messaging: the database sends the app's alert
 // addresses (tokens) and the Firebase service account; the alert shows the notification's title and text.

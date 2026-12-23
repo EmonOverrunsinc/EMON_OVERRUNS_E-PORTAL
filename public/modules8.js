@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL — Gate Pass Clearance for Delivery (3.5) and the customer's Request menu (3.10).
+/* EMON OVERRUNS ERP — Gate Pass Clearance for Delivery (3.5) and the customer's Request menu (3.10).
    One simple rule on the customer profile: an ACTIVE (open) account that keeps within its credit limit and pays before it is
    overdue is cleared for delivery, and the portal issues a GATE PASS CLEARANCE FOR DELIVERY. Any other account is not cleared
    and the portal says why (suspended or closed, an overdue invoice, over the credit limit). Every gate pass issued is written

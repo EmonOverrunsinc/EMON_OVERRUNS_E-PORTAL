@@ -83,11 +83,11 @@ jobs:
           # not "latest": the latest release is the Windows one, which the Windows app reads
           gh release create "$TAG" "dist/$FILE" dist/linux-update.json \
             --target "$GITHUB_SHA" --latest=false \
-            --title "E-Portal for Linux $VERSION" \
-            --notes "EMON OVERRUNS E-Portal for Ubuntu (22.04 and newer, 64-bit). Download $FILE, open it and press Install (or: sudo apt install ./$FILE)."
+            --title "ERP for Linux $VERSION" \
+            --notes "EMON OVERRUNS ERP for Ubuntu (22.04 and newer, 64-bit). Download $FILE, open it and press Install (or: sudo apt install ./$FILE)."
           if ! gh release view linux-latest >/dev/null 2>&1; then
             gh release create linux-latest --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "E-Portal for Linux: update notice" \
+              --title "ERP for Linux: update notice" \
               --notes "Holds linux-update.json for the installed Linux apps. Download the app from the newest linux-v release."
           fi
           gh release upload linux-latest dist/linux-update.json --clobber

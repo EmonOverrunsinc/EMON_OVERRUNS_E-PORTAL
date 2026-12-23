@@ -1,4 +1,4 @@
-// EMON OVERRUNS E-PORTAL — sign in with the employee ID card (3.21).
+// EMON OVERRUNS ERP — sign in with the employee ID card (3.21).
 // POST { code, pin }: the code read from the QR on the back of the ID card and the employee's 4-digit PIN.
 // The database (public.card_login, service role only) checks the card and the PIN. When both are right this function
 // makes a one-time sign-in token for that employee's account and gives back its hash; the portal exchanges it for a

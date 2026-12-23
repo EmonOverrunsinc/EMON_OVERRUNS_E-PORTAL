@@ -1,4 +1,4 @@
-; EMON OVERRUNS E-Portal for Windows: the Setup program.
+; EMON OVERRUNS ERP for Windows: the Setup program.
 ; It installs for the signed-in Windows user (no administrator rights needed), adds Start menu and
 ; desktop shortcuts, and an uninstaller in Settings > Apps.
 ; Windows 11 is 64-bit only, and so is the app
@@ -6,7 +6,10 @@ Target amd64-unicode
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
-!define APPNAME "EMON OVERRUNS E-Portal"
+!define APPNAME "EMON OVERRUNS ERP"
+; 1.9.2: the new name is ERP (it was E-Portal). The folder, the .exe and the Setup file keep the old name: the installed
+; apps update themselves by it, and a taskbar pin keeps working
+!define OLDNAME "EMON OVERRUNS E-Portal"
 !define EXE "E-Portal.exe"
 !define COMPANY "EMON OVERRUNS"
 !ifndef VERSION
@@ -16,7 +19,7 @@ Target amd64-unicode
 
 Name "${APPNAME}"
 OutFile "dist/EMON-OVERRUNS-E-Portal-Setup-${VERSION}.exe"
-InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
+InstallDir "$LOCALAPPDATA\Programs\${OLDNAME}"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 BrandingText "${COMPANY} · Pasay City, Metro Manila"
@@ -33,11 +36,11 @@ VIAddVersionKey "LegalCopyright" "© ${COMPANY}"
 !define MUI_UNICON "icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install the ${APPNAME}"
-!define MUI_WELCOMEPAGE_TEXT "This installs the ${APPNAME} on this computer.$\r$\n$\r$\nThe app opens the live E-Portal in its own window, so it always has the newest version. It needs an internet connection.$\r$\n$\r$\nClick Next to install."
-!define MUI_FINISHPAGE_TITLE "The E-Portal is installed"
+!define MUI_WELCOMEPAGE_TEXT "This installs the ${APPNAME} on this computer.$\r$\n$\r$\nThe app opens the live ERP in its own window, so it always has the newest version. It needs an internet connection.$\r$\n$\r$\nClick Next to install."
+!define MUI_FINISHPAGE_TITLE "The ERP is installed"
 !define MUI_FINISHPAGE_TEXT "Open it from the desktop or the Start menu: ${APPNAME}."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Open the E-Portal now"
+!define MUI_FINISHPAGE_RUN_TEXT "Open the ERP now"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -47,7 +50,7 @@ VIAddVersionKey "LegalCopyright" "© ${COMPANY}"
 !insertmacro MUI_LANGUAGE "English"
 
 Section "Install"
-  ; An open E-Portal keeps its files locked: ask to close it first.
+  ; An open ERP keeps its files locked: ask to close it first.
   ; The automatic update (/S) waits up to 60 seconds for the app to close by itself.
   StrCpy $R9 0
   close_check:
@@ -61,9 +64,9 @@ Section "Install"
     Sleep 1000
     Goto close_check
   ask_close:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "The E-Portal is open. Please close it, then click Retry." /SD IDCANCEL IDRETRY close_check
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "The ERP is open. Please close it, then click Retry." /SD IDCANCEL IDRETRY close_check
   stop_install:
-    Abort "Setup was stopped because the E-Portal is still open."
+    Abort "Setup was stopped because the ERP is still open."
   install_files:
   ; the old version goes first, so no old file stays behind
   RMDir /r "$INSTDIR"
@@ -71,6 +74,8 @@ Section "Install"
   File /r "dist/E-Portal-win32-x64/*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
+  Delete "$SMPROGRAMS\${OLDNAME}.lnk"
+  Delete "$DESKTOP\${OLDNAME}.lnk"
   CreateShortCut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
   CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 
@@ -87,7 +92,7 @@ Section "Install"
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINSTKEY}" "EstimatedSize" "$0"
 
-  ; the automatic update opens the E-Portal again when the user chose "Restart now"
+  ; the automatic update opens the ERP again when the user chose "Restart now"
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/RELAUNCH" $R1
@@ -101,8 +106,8 @@ Section "Uninstall"
     IfFileExists "$INSTDIR\${EXE}" 0 remove_files
     Delete "$INSTDIR\${EXE}"
     IfErrors 0 remove_files
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "The E-Portal is open. Please close it, then click Retry." /SD IDCANCEL IDRETRY close_check
-    Abort "The E-Portal is still open."
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "The ERP is open. Please close it, then click Retry." /SD IDCANCEL IDRETRY close_check
+    Abort "The ERP is still open."
   remove_files:
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
   Delete "$DESKTOP\${APPNAME}.lnk"

@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
+/* EMON OVERRUNS ERP - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
    The device a login uses is registered automatically (the first device, and every device already in use for the first
    days after the update). A sign in on a NEW device waits on "NEW DEVICE - WAITING FOR APPROVAL" until EMON HASAN approves
    it on Settings > Login & Access (EMON HASAN's own new device: from his other device). The server gives a login's data only
@@ -18,7 +18,7 @@
     const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const os = ipad ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android Phone" : "Android Tablet")
       : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux PC" : "Device";
-    const br = window.EOApp || window.EOAndroid ? "E-Portal App" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome"
+    const br = window.EOApp || window.EOAndroid ? "ERP App" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome"
       : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
     let app = false;
     try { app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { /* old browser */ }
@@ -63,10 +63,10 @@
         <div class="dev-ic ${blocked || d.error ? "bad" : ""}">${ic(blocked ? "x" : d.error ? "globe" : "device")}</div>
         <div class="dev-name"><small>THIS DEVICE</small><b>${esc(d.name || deviceName())}</b></div>
         ${d.error ? `<p>${esc(d.error)}</p><p>Check the internet connection and press <b>Check Again</b>.</p>`
-          : blocked ? `<p>EMON HASAN blocked this device. It cannot open the E-Portal. Use your approved device, or ask EMON HASAN.</p>`
+          : blocked ? `<p>EMON HASAN blocked this device. It cannot open the ERP. Use your approved device, or ask EMON HASAN.</p>`
           : old ? `<p>Each login has <b>one device</b>. Your other device was approved, so this one is signed out.</p><p>To use this device again, sign out and sign in here. EMON HASAN approves it.</p>`
-          : `<p>You signed in on a <b>new device</b>. For your safety, a new device must be approved before the E-Portal opens.</p>
-             <p>${admin ? "Approve it from your <b>other device</b>: <b>Settings &gt; Login &amp; Access</b>. It opens here by itself." : "<b>EMON HASAN</b> is told now. When he approves it, the E-Portal opens here by itself."}</p>`}
+          : `<p>You signed in on a <b>new device</b>. For your safety, a new device must be approved before the ERP opens.</p>
+             <p>${admin ? "Approve it from your <b>other device</b>: <b>Settings &gt; Login &amp; Access</b>. It opens here by itself." : "<b>EMON HASAN</b> is told now. When he approves it, the ERP opens here by itself."}</p>`}
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small>
       </div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dvOut">${ic("out")} Sign Out</button>
@@ -115,7 +115,7 @@
     ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dayT">
       <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dayT">${off ? "DAY OFF TODAY" : "NO WORK PLACE"}</b><small>${esc(E.APP)}</small></div></div>
       <div class="dev-body"><div class="dev-ic">${ic(off ? "clock" : "building")}</div>
-        <p>${off ? "You do not work today. The E-Portal opens again on your next work day." : "You have no work place now. The E-Portal opens when EMON HASAN assigns you to one."}</p>
+        <p>${off ? "You do not work today. The ERP opens again on your next work day." : "You have no work place now. The ERP opens when EMON HASAN assigns you to one."}</p>
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small></div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dayOut">${ic("out")} Sign Out</button><button type="button" class="btn primary" id="dayAgain">${ic("check")} Check Again</button></div></div></div>`;
     document.body.appendChild(ov);
@@ -176,7 +176,7 @@
     if (one) person(one, free, again);
   };
   async function decide(btn, id, action, after) {
-    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the E-Portal until you approve it." : "Remove this device? It is signed out and needs your approval again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
+    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the ERP until you approve it." : "Remove this device? It is signed out and needs your approval again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
     btn.disabled = true;
     const { error } = await sb.rpc("device_decide", { p_id: id, p_action: action });
     btn.disabled = false;

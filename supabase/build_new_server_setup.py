@@ -20,11 +20,11 @@ head = """-- ===================================================================
 -- EMON OVERRUNS E-PORTAL - COMPLETE NEW SERVER SETUP in ONE file. RUN ONLY THIS FILE, ONCE,
 -- on the NEW, EMPTY project.
 -- Supabase > your new project > SQL Editor > New query > paste ALL of this file > Run (if asked: "Run this query").
--- At the end it shows: E-PORTAL SERVER READY. If anything fails, nothing is changed and it can be run again.
+-- At the end it shows: ERP SERVER READY. If anything fails, nothing is changed and it can be run again.
 -- Run it only ONCE: on a project that is already set up it stops with "already exists" and changes nothing.
 -- The file has only plain letters (special characters are written [[U+....]] and put back before it runs), and
 -- Windows line breaks are taken out, so copy and paste works.
--- Then: the first account that signs up on the E-Portal becomes the Director (Admin).
+-- Then: the first account that signs up on the ERP becomes the Director (Admin).
 -- =====================================================================
 do $run$
 declare
@@ -46,8 +46,8 @@ select case when to_regclass('public.customers') is not null
              and exists (select 1 from pg_trigger where tgname = 'statements_follow')
              and to_regclass('public.customer_orders') is not null and to_regclass('public.ai_gate_log') is not null and to_regclass('public.box_stock') is not null and to_regprocedure('public.save_order_with_boxes(uuid,jsonb,text[])') is not null
              and to_regprocedure('public.customer_ranks()') is not null
-        then 'E-PORTAL SERVER READY - ' || (select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
-             || ' tables, ' || (select count(*) from pg_proc where pronamespace = 'public'::regnamespace) || ' functions. Next: sign up on the E-Portal.'
+        then 'ERP SERVER READY - ' || (select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
+             || ' tables, ' || (select count(*) from pg_proc where pronamespace = 'public'::regnamespace) || ' functions. Next: sign up on the ERP.'
         else 'NOT COMPLETE: contact portal support' end as result;
 """
 out = head + body + tail

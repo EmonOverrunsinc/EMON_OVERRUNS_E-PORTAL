@@ -1,6 +1,6 @@
-// EMON OVERRUNS E-Portal for Windows: what the E-Portal page may ask of the app. Only scanning; the app itself checks
-// that the request comes from the E-Portal.
-// The same file is used by the Linux app (apps/linux), which has no scanning: without EOApp.scan the E-Portal shows
+// EMON OVERRUNS ERP for Windows: what the ERP page may ask of the app. Only scanning; the app itself checks
+// that the request comes from the ERP.
+// The same file is used by the Linux app (apps/linux), which has no scanning: without EOApp.scan the ERP shows
 // no Scan buttons.
 const { contextBridge, ipcRenderer } = require("electron");
 const WIN = process.platform === "win32";
@@ -8,7 +8,7 @@ const WIN = process.platform === "win32";
 const api = {
   windows: WIN,
   linux: process.platform === "linux",
-  // 1.8: the window has no Windows title bar; its buttons sit in the E-Portal top bar (the page leaves room for them)
+  // 1.8: the window has no Windows title bar; its buttons sit in the ERP top bar (the page leaves room for them)
   overlay: true,
   menu: () => ipcRenderer.invoke("eo-menu"),
   // 1.9: print at once in the Windows print window (printer, copies, pages can be chosen there)

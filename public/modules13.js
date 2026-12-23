@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL — 3.69: LEGAL TERMS, DATA PRIVACY, CONFIDENTIALITY AND ELECTRONIC SIGNATURE CONSENT.
+/* EMON OVERRUNS ERP — 3.69: LEGAL TERMS, DATA PRIVACY, CONFIDENTIALITY AND ELECTRONIC SIGNATURE CONSENT.
    After signing in, every login reads the terms, ticks "I have read all and I agree" and presses Submit. The server keeps
    each acceptance for good (073_legal_terms.sql): who, the version and SHA-256 fingerprint of the exact text, date and
    time, device and IP address. The agreements of a person are in the employee's profile (Information) and on My Profile. */
@@ -36,7 +36,7 @@
       <li><b>MISTAKE?</b> Tell the office within <b>7 days</b>. <b>Not paying</b> allows legal action.</li>
       <li><b>LOCATION:</b> employees' location is recorded while the portal is open.</li></ul></div>`],
     ["1. ABOUT THE PORTAL AND THESE TERMS", `<ul>
-      <li>The EMON OVERRUNS E-PORTAL (website and apps) belongs to <b>${esc(co())}</b>, ${esc(addr())}.</li>
+      <li>The EMON OVERRUNS ERP (website and apps) belongs to <b>${esc(co())}</b>, ${esc(addr())}.</li>
       <li>Managed by <b>EMON HASAN</b>, Managing Director and Data Protection Officer (${esc(C.company.email)}).</li>
       <li>Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> means you accept all of these terms.</li></ul>`],
     ["2. TERMS OF USE", `<ul>
@@ -95,9 +95,12 @@
       <li><b>CONFIDENTIAL:</b> leaking data is a crime, plus dismissal and damages.</li>
       <li><b>YOUR DIGITAL SIGNATURE</b> and every action with your login are your signature.</li>
       <li><b>LOCATION:</b> recorded while the portal is open; only the Director sees it.</li></ul></div>` };
-  const about = (t) => `<ul><li>The EMON OVERRUNS E-PORTAL belongs to <b>${esc(co())}</b>, ${esc(addr())}, managed by <b>EMON HASAN</b> (${esc(C.company.email)}).</li>
+  const about = (t) => `<ul><li>The EMON OVERRUNS ERP belongs to <b>${esc(co())}</b>, ${esc(addr())}, managed by <b>EMON HASAN</b> (${esc(C.company.email)}).</li>
       <li>This <b>${esc(TYPES[t])}</b> binds ${esc(WHO[t])}. Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> accepts all of it.</li></ul>`;
-  function sectionsFor(t) {
+  // 3.99.736: THE NEW NAME IS ERP (it was E-Portal). An agreement signed before the change keeps the text it was signed with:
+  // old = that text, with the old name, so its fingerprint and its paper stay exactly as agreed
+  const OLD_NAME = "EMON OVERRUNS E-PORTAL", asSigned = (html, old) => (old ? html.replaceAll("EMON OVERRUNS ERP", OLD_NAME) : html);
+  function sectionsFor(t, old = false) {
     const x = Object.fromEntries(SECTIONS().map(([h, b]) => [h.replace(/^\d+\.\s*/, ""), b]));
     const k = (name) => [name, x[name]];
     const list = {
@@ -106,10 +109,10 @@
       employee: [["ABOUT THE PORTAL AND THIS AGREEMENT", about(t)], ["RESPONSIBILITY FOR WHAT YOU RECORD", x["FOR EMPLOYEES AND STAFF: RESPONSIBILITY FOR WHAT YOU RECORD"]],
         k("CONFIDENTIALITY AND NON-DISCLOSURE"), k("ELECTRONIC SIGNATURE CONSENT"), k("THE INFORMATION YOU GIVE IS TRUE"), k("LOCATION"),
         k("RECORD OF YOUR ACCEPTANCE"), k("CHANGES AND GOVERNING LAW")] }[t];
-    return [["SUMMARY", SUMMARY[t]()], ...list.map(([h, b], i) => [`${i + 1}. ${h}`, b])];
+    return [["SUMMARY", SUMMARY[t]()], ...list.map(([h, b], i) => [`${i + 1}. ${h}`, asSigned(b, old)])];
   }
-  const termsHtml = (t = "portal") => sectionsFor(t).map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("");
-  const plain = (t = "portal") => { const d = document.createElement("div"); d.innerHTML = `${VER(t)}\n${termsHtml(t)}`; return d.textContent.replace(/\s+/g, " ").trim(); };
+  const termsHtml = (t = "portal", old = false) => sectionsFor(t, old).map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("");
+  const plain = (t = "portal", old = false) => { const d = document.createElement("div"); d.innerHTML = `${VER(t)}\n${termsHtml(t, old)}`; return d.textContent.replace(/\s+/g, " ").trim(); };
   async function sha256(text) {
     if (window.crypto?.subtle) {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -153,7 +156,7 @@
   function pages(acc, t = "portal", pr = null) {
     if (acc) t = typeOf(acc.terms_version);
     const head = E.printHead(TYPES[t], acc ? `<div class="mono">${esc(acc.ref_no || "")}</div>` : `<div class="mono">${esc("VERSION " + VER(t))}</div><b class="lg-spec">SPECIMEN · NOT SIGNED</b>`);
-    const secs = sectionsFor(t);
+    const secs = sectionsFor(t, !!pr?.old);
     const d = acc?.details || {};
     const accBox = acc ? `<div class="lg-print"><section class="lg-sec lg-acc"><h4>AGREEMENT RECORD</h4><table class="ol-grid"><tbody>
         ${[["Acceptance No", acc.ref_no], ["Agreement", TYPES[t]], ["Version", acc.terms_version], ["Name", acc.full_name], ["Role", acc.role === "admin" ? "Managing Director (full access)" : acc.role === "staff" ? "Employee (staff)" : acc.role],
@@ -168,7 +171,7 @@
             if (String(v).length <= 34 && last && last.n === 1) { last.h += cell; last.n = 2; } else rows.push({ h: cell, n: String(v).length > 34 ? 2 : 1 });
             return rows; }, []).map((r) => `<tr>${r.h}${r.n === 1 ? "<th></th><td></td>" : ""}</tr>`).join("")}
       </tbody></table>
-      <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS E-PORTAL SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
+      <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS ERP SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
       <div class="lg-proof"><div class="lgp-sig">${pr?.pic ? `<img src="${esc(pr.pic)}" alt="Signature">` : ""}<i></i><b>${esc(String(acc.full_name || "").toUpperCase())}</b><small>SIGNED ELECTRONICALLY · ${esc(E.dateTime(acc.accepted_at))}</small></div>
         <div class="lgp-stamp">${E.stampHtml ? E.stampHtml({ name: acc.full_name || "", eoid: d.employee_no || d.account_no || "", date: mdy(acc.accepted_at).toUpperCase() }) : ""}</div>
         <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(acc.ref_no || "")}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
@@ -181,9 +184,11 @@
   async function proofOf(acc) {
     if (!acc) return null;
     const t = typeOf(acc.terms_version);
-    const [h, pic] = await Promise.all([isCurrent(acc.terms_version) ? sha256(plain(t)).catch(() => "") : "",
+    const now = isCurrent(acc.terms_version), print = (old) => (now ? sha256(plain(t, old)).catch(() => "") : "");
+    const [h, h0, pic] = await Promise.all([print(false), print(true),
       acc.user_id && E.loadSigners ? E.loadSigners([acc.user_id]).then(() => E.sigPicOf?.(acc.user_id) || "", () => "") : ""]);
-    return { match: !!h && h === acc.terms_hash, pic };
+    const old = !!h0 && h0 === acc.terms_hash;
+    return { match: old || (!!h && h === acc.terms_hash), old, pic };
   }
   const printTerms = async (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t, await proofOf(acc)), { locked: !!acc });
   // 3.99.523: the Verification page: an LT- acceptance no (or the QR of a signed agreement): found or not, few details (SQL 210)
@@ -239,7 +244,7 @@
     const ov = document.createElement("div");
     ov.className = "legal-ov";
     ov.innerHTML = `<div class="legal-win" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
-      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="lgTitle">${esc(TYPES[t])}${opts.step ? ` <span class="lg-step">${esc(opts.step)}</span>` : ""}</b><small>${esc(co())} E-PORTAL · Version ${esc(VER(t))}</small></div></div>
+      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="lgTitle">${esc(TYPES[t])}${opts.step ? ` <span class="lg-step">${esc(opts.step)}</span>` : ""}</b><small>${esc(co())} ERP · Version ${esc(VER(t))}</small></div></div>
       <div class="legal-body" id="lgBody" tabindex="0">${termsHtml(t)}<p class="lg-end">— END OF THE ${esc(TYPES[t])} —</p></div>
       <div class="legal-foot">
         <label class="lg-agree"><input type="checkbox" id="lgAgree"> <span><b>I have read all and I agree</b> to all of this ${esc(TYPES[t])}.</span></label>
@@ -350,8 +355,8 @@
   const locNotice = () => new Promise((resolve) => {
     const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
     ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locNT"><div class="loc-ic">${ic("pin")}</div><b id="locNT">Location Notice</b>
-      <p>EMON OVERRUNS E-Portal collects your <b>location</b> when you open the E-Portal and <b>every 5 minutes while it is open on the screen</b>, to confirm where staff work and to keep your account safe.</p>
-      <p>It is <b>not</b> collected when the E-Portal is closed. Only the Director can see it. Employee accounts need location ON to use the E-Portal.</p>
+      <p>EMON OVERRUNS ERP collects your <b>location</b> when you open the ERP and <b>every 5 minutes while it is open on the screen</b>, to confirm where staff work and to keep your account safe.</p>
+      <p>It is <b>not</b> collected when the ERP is closed. Only the Director can see it. Employee accounts need location ON to use the ERP.</p>
       <a class="loc-pp" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
       <div class="btnrow"><button type="button" class="btn primary" id="locGo">${ic("check")} Continue</button><button type="button" class="btn" id="locNo">${ic("x")} Sign Out</button></div></div>`;
     document.body.appendChild(ov);
@@ -374,7 +379,7 @@
     if ($(".loc-ov")) return; locOn = false;
     const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
     ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locT"><div class="loc-ic">${ic("pin")}</div><b id="locT">Allow Location</b>
-      <p>Location must be ON to use the portal. It is collected while the E-Portal is open, to confirm where staff work (Terms · Location).</p>
+      <p>Location must be ON to use the portal. It is collected while the ERP is open, to confirm where staff work (Terms · Location).</p>
       <ol><li>Phone or iPad: <b>Settings › Privacy › Location</b> › your browser › <b>Allow</b></li><li>Browser: tap the <b>lock icon</b> beside the address › <b>Location › Allow</b></li></ol>
       <div class="btnrow"><button type="button" class="btn primary" id="locTry">${ic("check")} Try Again</button><button type="button" class="btn" id="locOut">${ic("x")} Sign Out</button></div></div>`;
     document.body.appendChild(ov);

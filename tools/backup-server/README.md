@@ -1,6 +1,6 @@
 # Standby server ("number 2 server") on your own Ubuntu PC
 
-Your Ubuntu PC keeps a complete, working copy of the E-Portal: the database, every login and every uploaded file. It
+Your Ubuntu PC keeps a complete, working copy of the ERP: the database, every login and every uploaded file. It
 copies the live portal by itself every 2 hours (8:30 AM to 8:30 PM, and 10:30 PM, Manila time) and checks the live
 portal every minute. **If the live portal does not answer for 15 minutes, the portal and the apps switch to the PC by
 themselves**: staff keep using www.emonoverruns.online and the apps as usual, sign in again, and see an orange

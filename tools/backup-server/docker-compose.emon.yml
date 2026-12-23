@@ -1,5 +1,5 @@
 # EMON OVERRUNS standby server: added on top of Supabase's own docker-compose.yml (see install.sh).
-# - portal: the E-Portal web pages on http://localhost:8080 (this PC only), talking to this PC's own Supabase; port 81
+# - portal: the ERP web pages on http://localhost:8080 (this PC only), talking to this PC's own Supabase; port 81
 #   is what the Cloudflare tunnel (standby.<domain>) reaches: see emon-portal.conf
 # - nothing is opened to the office network: the database pooler is closed and 8080 only answers on this PC
 services:

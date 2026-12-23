@@ -1,9 +1,9 @@
-// EMON OVERRUNS E-Portal for Android 3.0: added to every E-Portal page by the app (its own browser).
+// EMON OVERRUNS ERP for Android 3.0: added to every ERP page by the app (its own browser).
 // PRINT opens the Android print window at once; DOWNLOAD saves the file in Downloads at once.
 (function () {
   if (window.__eoAndroid || !window.EOAndroid) return;
   window.__eoAndroid = 1;
-  window.print = function () { try { EOAndroid.print(document.title || "E-Portal"); } catch (e) {} };
+  window.print = function () { try { EOAndroid.print(document.title || "ERP"); } catch (e) {} };
   var say = function (msg, bad) { try { if (window.EO && window.EO.toast) window.EO.toast(msg, bad); } catch (e) {} };
   window.__eoSave = function (url, name) {
     return fetch(url).then(function (r) { return r.blob(); }).then(function (b) {
@@ -17,7 +17,7 @@
       if (saved) say("Downloaded: " + saved); else say("Could not save the file.", true);
     }).catch(function (e) { say("Could not save the file: " + ((e && e.message) || e), true); });
   };
-  // a[download] with a file made on the page (blob: or data:), after the E-Portal's own click handlers
+  // a[download] with a file made on the page (blob: or data:), after the ERP's own click handlers
   window.addEventListener("click", function (ev) {
     if (ev.defaultPrevented) return;
     var a = ev.target && ev.target.closest ? ev.target.closest("a[download]") : null;
