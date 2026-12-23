@@ -4002,7 +4002,8 @@
       const slots = pg.querySelectorAll("[data-corr-slot], .ph2 .ph-mid, .cvr-sub");
       if (slots.length) slots.forEach((s) => {
         // 3.99.673: in a title head the mark sits right under the title, lined up with the title's right end (not alone at the side)
-        const t = s.querySelector(":scope > .ph-title");
+        const t = s.querySelector(":scope > .ph-title"), tw = s.querySelector(":scope > .ph-tw");
+        if (tw) return tw.insertAdjacentHTML("beforeend", mark); // the VERIFIED stamp already stands under the title
         if (t) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = getComputedStyle(t).alignSelf; t.replaceWith(w); w.append(t); w.insertAdjacentHTML("beforeend", mark); return; }
         s.insertAdjacentHTML(s.matches(".cvr-sub") ? "afterend" : "beforeend", s.matches(".cvr-sub") ? `<div class="cvr-corr">${mark}</div>` : mark);
       });
@@ -4160,9 +4161,9 @@
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
             if (!(data?.signed && data.state === "VALID")) return;
             const mark = `<span class="pg-es">✔ DIGITALLY SIGNED · VERIFIED · ${esc(String(data.serial || ""))}${data.by ? ` · ${esc(String(data.by).toUpperCase())}` : ""}</span>`;
-            // 3.99.590: on the Daily Sales Report the mark stands right under the stamp and signature, after its SALES RECORD NO box
-            $$(".page", pv).forEach((page) => { const dc = page.matches(".dsr-page") && page.querySelector(".dsr-close");
-              if (dc) { dc.insertAdjacentHTML("beforeend", `<div class="dc-es">${mark}</div>`); return; }
+            $$(".page", pv).forEach((page) => {
+              // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
+              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
