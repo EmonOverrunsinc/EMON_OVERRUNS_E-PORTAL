@@ -1369,12 +1369,14 @@
           ${r.changed && r.office != null ? line("In the office books now", P(r.office), "old") : ""}</div>
         <p class="sc-by">${r.by_name ? `Recorded by ${esc(r.by_name)}` : ""}${r.note ? `<br>${esc(r.note)}` : ""}</p>
         <footer><button type="button" class="btn sc-ok" data-ok="${esc(r.id)}">${ic("check")} VERIFIED</button><button type="button" class="btn sc-no" data-no="${esc(r.id)}">${ic("x")} REJECTED</button></footer></article>`;
-    const mail = data.mail, mailText = !mail ? "No email sent yet." : mail.result === "sent" ? `Last email sent ${E.dateTime(mail.at)}.` : `The last email was not sent (${E.dateTime(mail.at)}). The email setup is not finished.`;
+    // the last email is named only when it was not sent (3.99.750)
+    const mail = data.mail, mailText = mail && mail.result && mail.result !== "sent" ? ` The last email was not sent (${E.dateTime(mail.at)}).` : "";
+    const late = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour12: false }) >= "23:30";
     $("#scBody").innerHTML = `${data.missing ? `<div class="banner warn">${ic("info")} <span>No sales report for ${esc(mdy(data.last_day))}: <b>${esc(data.missing)}</b></span></div>` : ""}
       ${wait.length ? `<button type="button" class="btn primary sc-eye" id="scEye">${ic("eye")} Show Amounts to verify</button><div class="sc-top"><div><small>${wait.length} report${wait.length === 1 ? "" : "s"} waiting</small><b>${P(sum(wait, "total"))}</b></div>${wait.length > 1 ? `<button type="button" class="btn sc-ok" id="scAll">${ic("check")} VERIFY ALL</button>` : ""}</div><div class="sc-cards">${wait.map(card).join("")}</div>`
-        : `<div class="empty">Nothing to verify. The next request comes at 11:30 PM.</div>`}
+        : `<div class="empty">Nothing to verify. The next request comes ${late ? "tomorrow" : "today"} at 11:30 PM.</div>`}
       <section class="box"><h3>Last 31 Days</h3><div class="in" id="scDone"></div></section>
-      <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message here and an email. ${esc(mailText)}</span> <button type="button" class="btn small" id="scTest">Send Test Email</button></p>`;
+      <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message here and an email.${esc(mailText)}</span></p>`;
     $("#scDone").innerHTML = E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b><br><small>${esc(mdy(r.day))}</small>` }, { label: "Sales (PHP)", num: true, get: (r) => peso(r.total) },
       { label: "Status", html: (r) => `${checkPill(r)}${r.reason ? `<br><small>${esc(r.reason)}</small>` : ""}` }], rows: done, onRow: true, empty: "No answers yet." });
     E.bindGrid($("#scDone"), done, (r) => (location.hash = `outlet/${r.outlet_id}/${r.day.slice(0, 7)}`));
@@ -1400,7 +1402,6 @@
     if ($("#scEye")) $("#scEye").onclick = () => $("#amtEye")?.click(); // the amounts are hidden: seen first, then verified
     if ($("#scAll")) $("#scAll").onclick = async (e) => { const b = e.currentTarget;
       if (await E.confirmBox(`Verify all <b>${wait.length}</b> reports, <b>${P(sum(wait, "total"))}</b>?`, { title: "Verify All", ok: "VERIFIED" })) send(wait, true, null, b); };
-    $("#scTest").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; const r = await sb.rpc("sales_check_test_mail"); b.disabled = false; if (r.error) return fail(r.error, "Not sent"); toast("Test email requested. Look in your mailbox in a minute."); };
     E.setRecords(`Waiting: ${wait.length}`);
   };
 
