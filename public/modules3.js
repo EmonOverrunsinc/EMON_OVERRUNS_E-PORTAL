@@ -184,11 +184,9 @@
       ? `<br><br>This memo paid <b>BDT ${peso(row.amount_bdt)}</b> on E-Bill ${esc(row.stock_info?.bill_no || "")}, so deleting it also <b>removes that payment</b>: the e-bill's balance goes back up.`
       : table === "order_letters" && row.status === "applied"
       ? `<br><br>This also <b>undoes the order</b>: the status goes back, and its charge or adjustment is removed.` : "";
-    if (!(await E.confirmBox(`Delete <b>${esc(label)}</b> permanently? Its files and history are deleted too. This cannot be undone.${undo}`, { title: "Delete Record", ok: "Delete", danger: true }))) return;
-    const { data: paths, error } = await sb.rpc("delete_record", { p_table: table, p_id: row.id });
+    if (!(await E.confirmBox(`Delete <b>${esc(label)}</b>? It leaves every list. A copy stays in the ledger for good.${undo}`, { title: "Delete Record", ok: "Delete", danger: true }))) return;
+    const { error } = await sb.rpc("delete_record", { p_table: table, p_id: row.id });
     if (error) return fail(error, "Could not delete");
-    const files = [...new Set((paths || []).filter(Boolean))];
-    if (files.length) await sb.storage.from("records").remove(files).then(() => {}, () => {});
     toast(`${label} deleted.`);
     if (afterDelete) afterDelete();
   }
@@ -218,17 +216,90 @@
   }
 
   // ======================================================================
+  // 3.99.769: SAVE MANY RECORDS: only EMON HASAN. Select in any list, then Excel or PDF. Every download asks the password or
+  // passkey and is written down on the server (SQL 319)
+  // ======================================================================
+  const no319 = (e) => (/ledger_|PGRST202|schema cache/i.test(e?.message || e?.code || "") ? "This needs the database update <b>319</b>." : "");
+  async function ledgerSave(what, kind, n, ids, make) {
+    if (!S.mainDirector) { toast("Only EMON HASAN can download records.", true); return false; }
+    if (!(await E.vaultGate({ always: true, title: "Authorization", say: "Use your passkey or enter your <b>login password</b> to download." }))) return false;
+    const { data, error } = await sb.rpc("ledger_download", { p_what: what, p_kind: kind, p_rows: n, p_records: ids });
+    if (error) { if (no319(error)) toast("This needs the database update 319.", true); else fail(error, "Could not download"); return false; }
+    if (!data?.ok) { toast("Not confirmed. Try again.", true); return false; }
+    await make();
+    return true;
+  }
+  const plain = (c, r) => { let t = c.get ? c.get(r) : ""; if (!c.get && c.html) { const d = document.createElement("template"); d.innerHTML = String(c.html(r)).replace(/<br\s*\/?>|<\/small>|<\/b>/gi, " "); t = d.content.textContent; } return String(t ?? "").replace(/\s+/g, " ").trim(); };
+  const picked = (w) => $$("input.g-ck:checked", w).map((x) => Number(x.closest("tr").dataset.i));
+  const pickBar = (w) => {
+    const n = picked(w).length, all = $$("input.g-ck", w).length;
+    $(".g-pick", w).innerHTML = `<b>${n} selected</b><button type="button" class="btn small" data-pick-all>${n === all ? "Clear" : `All ${all}`}</button><button type="button" class="btn small" data-pick-off>Cancel</button>
+      <button type="button" class="btn small primary" data-pick-save="excel"${n ? "" : " disabled"}>${ic("download")} Excel</button><button type="button" class="btn small primary" data-pick-save="pdf"${n ? "" : " disabled"}>${ic("print")} PDF</button>`;
+    $$("tr[data-i]", w).forEach((tr) => tr.classList.toggle("g-on", !!$("input.g-ck", tr)?.checked));
+  };
+  // the list as a paper: as many pages as it needs, the columns of the list
+  function listPaper(title, cols, rows) {
+    const per = 24, pages = [];
+    for (let i = 0; i < rows.length; i += per) pages.push(`${E.printHead(esc(title.toUpperCase()), `<div class="mono">${rows.length} RECORD${rows.length === 1 ? "" : "S"}</div>`)}
+      <table class="soa-t lst-t"><thead><tr>${cols.map((c) => `<th${c.num ? ` class="num"` : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.slice(i, i + per).map((r) => `<tr>${cols.map((c) => `<td${c.num ? ` class="num"` : ""}>${esc(plain(c, r))}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+    E.openPreview(`${title} ${E.isoToday()}`, pages, { landscape: true });
+  }
+  document.addEventListener("click", async (e) => {
+    const w = e.target.closest?.(".grid-wrap[data-g]"); if (!w || !S.mainDirector) return;
+    const on = w.classList.contains("g-sel"), b = e.target.closest("button");
+    if (b?.matches("[data-pick]")) {
+      w.classList.add("g-sel");
+      $$("tbody tr[data-i]", w).forEach((tr) => tr.cells[0]?.insertAdjacentHTML("afterbegin", `<input type="checkbox" class="g-ck" aria-label="Select this record">`));
+      return pickBar(w);
+    }
+    if (!on) return;
+    if (b?.matches("[data-pick-off]")) { w.classList.remove("g-sel"); $$("input.g-ck", w).forEach((x) => x.remove()); $$("tr.g-on", w).forEach((x) => x.classList.remove("g-on")); $(".g-pick", w).innerHTML = `<button type="button" class="btn small" data-pick>${ic("check")} Select</button>`; return; }
+    if (b?.matches("[data-pick-all]")) { const all = $$("input.g-ck", w), v = all.some((x) => !x.checked); all.forEach((x) => (x.checked = v)); return pickBar(w); }
+    if (b?.matches("[data-pick-save]")) {
+      const g = E.gridKept.get(Number(w.dataset.g)); if (!g) return toast("Open this page again, then select.", true);
+      const rows = picked(w).map((i) => g.rows[i]).filter(Boolean), cols = g.cols.filter((c) => c.label), title = ($(".band h1")?.textContent || "Records").replace(/\s*›.*/, "").trim(), kind = b.dataset.pickSave;
+      return ledgerSave(title, kind, rows.length, rows.map((r) => String(r.id || r.serial_no || plain(cols[0], r))), async () => {
+        if (kind === "pdf") return listPaper(title, cols, rows);
+        const cell = (c, r) => { const t = plain(c, r); return c.num && /^-?[\d,]+(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, "")) : t; };
+        const blob = await E.xlsxBlob([{ name: title.slice(0, 31), rows: [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => cell(c, r)))] }]);
+        await E.downloadFile(`${title.replace(/[^A-Za-z0-9]+/g, "-")}-${E.isoToday()}.xlsx`, blob);
+        toast(`${rows.length} record${rows.length === 1 ? "" : "s"} saved.`);
+      });
+    }
+    // while selecting, a tap on a row ticks it and does not open it
+    const tr = e.target.closest("tbody tr[data-i]"), ck = tr && $("input.g-ck", tr);
+    if (!ck) return;
+    if (e.target !== ck) { e.preventDefault(); ck.checked = !ck.checked; }
+    e.stopPropagation();
+    pickBar(w);
+  }, true);
+
+  // ======================================================================
   // Corrections (requests and the log) — the Director only
   // ======================================================================
   V.changes = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
     E.shell("changes", "Corrections", `
-      <div class="tabs" id="crF"><button type="button" class="on" data-f="pending">Waiting for Approval</button><button type="button" data-f="log">Change Log</button></div>
+      <div class="tabs" id="crF"><button type="button" class="on" data-f="pending">Waiting for Approval</button><button type="button" data-f="log">Change Log</button>${S.mainDirector ? `<button type="button" data-f="kept">Deleted and Downloads</button>` : ""}</div>
       <div id="crRes">${busy()}</div>`);
     const fresh = E.loadGuard();
     const run = async (f) => {
       const ok = fresh(); // 3.35: the tab chosen last wins
       $("#crRes").innerHTML = busy();
+      if (f === "kept") {
+        const say = "Use your passkey or enter your <b>login password</b> to open it.";
+        let r = await sb.rpc("ledger_book");
+        if (r.data?.locked && (await E.vaultGate({ always: true, title: "Deleted and Downloads", say }))) r = await sb.rpc("ledger_book");
+        if (!ok()) return;
+        if (r.error) { $("#crRes").innerHTML = `<div class="empty">${no319(r.error) || esc(r.error.message)}</div>`; return; }
+        if (r.data?.locked) { $("#crRes").innerHTML = `<div class="empty">Not opened.</div>`; return; }
+        const gone = r.data.deleted, down = r.data.downloads, nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.sale_date || d.exp_date || d.name || d.title || "";
+        $("#crRes").innerHTML = `<h3 class="sec">Deleted records</h3><div id="lkGone">${E.grid({ cols: [{ label: "Deleted", get: (x) => E.dateTime(x.at) }, { label: "Record", get: (x) => [TABLE_NAME[x.tbl] || x.tbl.replace(/_/g, " ").toUpperCase(), nameOf(x.data)].filter(Boolean).join(" · ") },
+            { label: "By", get: (x) => x.by_name || "SYSTEM" }], rows: gone, onRow: true, empty: "Nothing was deleted." })}</div>
+          <h3 class="sec">Downloads</h3>${E.grid({ cols: [{ label: "Date / Time", get: (x) => E.dateTime(x.at) }, { label: "What", get: (x) => x.what }, { label: "File", get: (x) => x.kind.toUpperCase() }, { label: "Records", num: true, get: (x) => String(x.rows) }], rows: down, empty: "No download yet." })}`;
+        E.bindGrid($("#lkGone"), gone, (x) => E.modal("Deleted Record", `<table class="grid"><tbody>${Object.entries(x.data).filter(([k, v]) => v !== null && v !== "" && !/(^|_)id$|_by$|path/.test(k)).map(([k, v]) => `<tr><td>${esc(fieldLabel(x.tbl, k))}</td><td>${esc(showVal(v))}</td></tr>`).join("")}</tbody></table>`, "", { wide: true }));
+        return E.setRecords(`Deleted: ${gone.length}`);
+      }
       if (f === "log") {
         const { data, error } = await sb.from("record_changes").select("*").order("created_at", { ascending: false }).limit(500);
         if (!ok()) return; // another tab or page was opened meanwhile
@@ -1127,5 +1198,5 @@
     if (CH.tick % 4 === 0) loadContacts();
   }
 
-  Object.assign(E, { showVal, recordTools, bindRecordTools, correctRecord, fieldLabel, openChat, closeChat, signedMap, lightbox });
+  Object.assign(E, { ledgerSave, showVal, recordTools, bindRecordTools, correctRecord, fieldLabel, openChat, closeChat, signedMap, lightbox });
 })();

@@ -346,7 +346,7 @@
         <label for="bsTab">Sheet (tab) Name</label><input type="text" id="bsTab" maxlength="60" data-case="keep" value="${esc(cfg.tab || "DATABASE")}">
         <label for="bsCost">Cost per Box</label><input type="number" id="bsCost" min="0" step="0.01" inputmode="decimal" value="${esc(String(cost))}"></div>
       <div class="btnrow"><button type="button" class="btn primary" id="bsRead">${ic("download")} Read Sheet</button>
-        <label class="btn" for="bsCsv">${ic("upload")} Read a CSV File</label><button type="button" class="btn" id="bsOut">${ic("download")} Download with Status</button><input type="file" id="bsCsv" accept=".csv,text/csv" hidden><span class="muted" id="bsStep"></span></div>
+        <label class="btn" for="bsCsv">${ic("upload")} Read a CSV File</label>${S.mainDirector ? `<button type="button" class="btn" id="bsOut">${ic("download")} Download with Status</button>` : ""}<input type="file" id="bsCsv" accept=".csv,text/csv" hidden><span class="muted" id="bsStep"></span></div>
       <p class="muted">${qtyText(cnt.count || 0)} boxes · ${last ? `last read ${esc(E.dateTime(last.read_at))}` : "not read yet"}</p>
       <small class="muted">Share the sheet: Anyone with the link · Viewer</small>`;
     const step = (t) => { if ($("#bsStep")) $("#bsStep").textContent = t; };
@@ -372,7 +372,7 @@
       } catch (err) { e.target.disabled = false; step(""); fail(err, "Could not read the sheet"); }
     };
     // 3.99.38: the box database with the STATUS of each box, to copy back into the Google Sheet (or open in Excel)
-    $("#bsOut").onclick = async (e) => {
+    if ($("#bsOut")) $("#bsOut").onclick = async (e) => {
       e.target.disabled = true; step("Making the file…");
       try {
         const [st, on, sd, arr] = await Promise.all([E.allRows(() => sb.from("box_stock").select("*").order("serial_no")),
@@ -389,7 +389,7 @@
           return [b.serial_no, b.product, b.brand, b.ctn, b.style, b.qty, b.batch, num(b.price) ? num(b.price).toFixed(2) : "", b.arrival_date || "", b.work_place || "", ...ex.map((k) => b.extra?.[k] || ""),
             open.get(b.serial_no)?.is_open ? `OPEN BOX ${open.get(b.serial_no).pcs_left} PCS LEFT` : BOX_STATE[open.get(b.serial_no)?.state || boxKey(b, o, s0, arr)], o?.order_no || "", s0?.invoice_no || ""]; })];
         const blob = new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Box-Database-Status-${isoToday()}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        await E.ledgerSave("Box Database", "csv", (st.data || []).length, [], () => E.downloadFile(`Box-Database-Status-${isoToday()}.csv`, blob));
         step("");
       } catch (err) { step(""); fail(err, "Could not make the file"); }
       e.target.disabled = false;

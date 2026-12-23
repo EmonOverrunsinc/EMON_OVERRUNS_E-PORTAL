@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.767"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.769"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.767"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.769"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -422,7 +422,7 @@
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
     const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
-    downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself, opens in Notepad
+    window.EO.ledgerSave(`Log · ${title}`, "txt", rows.length, [], () => downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }))); // 3.99.725: the .txt itself, opens in Notepad
   }
   // 3.99.720: a download is the file itself (a PDF opens with one tap), no longer inside a ZIP
   async function downloadFile(name, original) {
@@ -2682,7 +2682,9 @@
   };
 
   // ---------- grid ----------
-  function grid({ cols, rows, onRow, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
+  // 3.99.769: EMON HASAN selects records in any list and saves them (modules3.js): the rows of the newest lists are kept for it
+  const gridKept = new Map(); let gridNo = 0;
+  function grid({ cols, rows, onRow, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
     if (!rows.length) return `<div class="grid-wrap"><div class="empty">${esc(empty)}</div></div>`;
     // 3.83: a column can be left out on a phone (phone: false) or let its words go on 2 lines there (wrap: true)
     const cls = (c) => [c.num ? "num" : "", c.phone === false ? "no-phone" : "", c.wrap ? "wrap" : ""].filter(Boolean).join(" ");
@@ -2705,7 +2707,9 @@
     } else bodyHtml = rows.map(rowHtml).join("");
     // 3.99.633: record lists (a row opens a record) show no grand total; item tables keep their TOTAL line
     const footHtml = foot && !onRow ? `<tfoot><tr>${cols.map((c) => `<td class="${cls(c)}"${lab(c)}>${foot[c.key] ?? ""}</td>`).join("")}</tr></tfoot>` : "";
-    return `<div class="grid-wrap">
+    const canPick = S.mainDirector && (onRow || pick) && !location.hash.startsWith("#dashboard");
+    if (canPick) { gridKept.set(++gridNo, { cols, rows }); if (gridKept.size > 40) gridKept.delete(gridKept.keys().next().value); }
+    return `<div class="grid-wrap"${canPick ? ` data-g="${gridNo}"` : ""}>${canPick ? `<div class="g-pick"><button type="button" class="btn small" data-pick>${ic("check")} Select</button></div>` : ""}
       <div class="grid-scroll"><table class="grid cards"><thead><tr>${head}</tr></thead><tbody>${bodyHtml}</tbody>${footHtml}</table></div>
       ${cap ? `<div class="grid-foot g-cap"><button type="button" class="btn small g-all">Show All ${rows.length}</button></div>` : ""}</div>`;
   }
@@ -2855,6 +2859,8 @@
     if (!id) return;
     const code = trxKept.get(id.toLowerCase()) || "";
     h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "XXXXX-XXXXX")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    drawRecMarks();
+    Promise.resolve(sb.rpc("doc_version", { p_id: id })).then(({ data }) => setRecMark(id, "fix", !!data?.corrected_at), () => {});
     if (!code) docTrx([id]).then((m) => { const l = document.querySelector(".band .trx-line"), c = m[id.toLowerCase()]; if (c && l?.dataset.id === id) { l.querySelector("b").textContent = c; l.classList.remove("trx-wait"); } }, () => {});
   };
   document.addEventListener("click", (e) => {
@@ -4066,35 +4072,43 @@
   // 3.99.555: A FULLY LOCKED PAPER (opts.locked): no one can change it, not even the Director (an issued ID card, an
   // approved lot purchase, a cash voucher ...). A small round padlock logo (no word) sits on the paper's top line: on the header's
   // top border, on a marked place ([data-lock-slot]) or, with no header, in the top corner. An editable paper has none.
-  const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9M12 14.6v2.2"/></svg>`;
-  const lockMark = (at) => `<span class="pg-lock ${at}" role="img" aria-label="Locked document" title="Locked: no one can change this document"><i>${LOCK_SVG}</i></span>`; // the logo only, no word
-  // 3.99.664: CORRECTED: a major detail of the record was changed after it was made (an edit or an approved correction;
-  // a change of only a date, a reference or a note does not count). Under the paper's title, small; in the top corner
-  // of a paper with no title head.
-  function markCorrected(desk) {
-    const mark = `<span class="pg-corr" title="A main detail of this record was changed after it was made">CORRECTED</span>`;
+  // 3.99.664: CORRECTED: a main detail of the record was changed after it was made (not only a date, a reference or a note).
+  // 3.99.769: both marks stand in ONE place on every paper: on the lower line of the letterhead, before the TRX ID. A paper
+  // without a letterhead has them in its top corner; a voucher and a QC card in their own title.
+  const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9"/></svg>`;
+  const LOCK_SAYS = "Locked: no one can change this record", FIX_SAYS = "A main detail of this record was changed after it was made";
+  const PAPER_MARK = {
+    lock: `<span class="pg-lock" role="img" aria-label="Locked document" title="${LOCK_SAYS}">${LOCK_SVG}</span>`, // the logo only, no word
+    fix: `<span class="pg-corr" title="${FIX_SAYS}">CORRECTED</span>` };
+  // the line under the letterhead: the marks, then the TRX ID
+  const headLine = (h) => h.querySelector(":scope > .ph-trx") || h.appendChild(Object.assign(document.createElement("div"), { className: "ph-trx", innerHTML: `<span class="ph-mk"></span><span class="ph-tx"></span>` }));
+  function markPapers(desk, kind) {
+    const cls = kind === "lock" ? ".pg-lock" : ".pg-corr";
+    const put = (box) => box.insertAdjacentHTML(kind === "lock" ? "afterbegin" : "beforeend", PAPER_MARK[kind]);
     $$(".page", desk).forEach((pg) => {
-      if (pg.querySelector(".pg-corr")) return;
-      const slots = pg.querySelectorAll("[data-corr-slot], .ph2 .ph-mid, .cvr-sub");
-      if (slots.length) slots.forEach((s) => {
-        // 3.99.673: in a title head the mark sits right under the title, lined up with the title's right end (not alone at the side)
-        const t = s.querySelector(":scope > .ph-title"), tw = s.querySelector(":scope > .ph-tw");
-        if (tw) return tw.insertAdjacentHTML("beforeend", mark); // the VERIFIED stamp already stands under the title
-        if (t) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = getComputedStyle(t).alignSelf; t.replaceWith(w); w.append(t); w.insertAdjacentHTML("beforeend", mark); return; }
-        s.insertAdjacentHTML(s.matches(".cvr-sub") ? "afterend" : "beforeend", s.matches(".cvr-sub") ? `<div class="cvr-corr">${mark}</div>` : mark);
+      if (pg.querySelector(cls) || (kind === "lock" && pg.querySelector(".idc-pair, .idc-saved"))) return; // 3.99.608: no lock logo on the ID card (54 x 86 mm)
+      const heads = $$(".ph2", pg), own = pg.querySelectorAll(".cvr-sub, [data-lock-slot]");
+      if (heads.length) return heads.forEach((h) => put(headLine(h).firstElementChild));
+      if (own.length) return own.forEach((s) => {
+        if (!s.matches(".cvr-sub")) return put(s);
+        if (!s.nextElementSibling?.matches(".cvr-mk")) s.insertAdjacentHTML("afterend", `<div class="cvr-mk"></div>`);
+        put(s.nextElementSibling);
       });
-      else pg.insertAdjacentHTML("beforeend", `<div class="pg-corr-solo">${mark}</div>`);
+      if (!pg.querySelector(":scope > .pg-mk-solo")) pg.insertAdjacentHTML("beforeend", `<div class="pg-mk-solo"></div>`);
+      put(pg.querySelector(":scope > .pg-mk-solo"));
     });
   }
-  function lockPapers(desk) {
-    $$(".page", desk).forEach((pg) => {
-      if (pg.querySelector(".pg-lock, .idc-pair, .idc-saved")) return; // 3.99.608: no lock logo on the ID card (54 x 86 mm)
-      const slots = pg.querySelectorAll("[data-lock-slot]"), head = pg.querySelector(".ph.ph2");
-      if (slots.length) slots.forEach((s) => s.insertAdjacentHTML("beforeend", lockMark("in-slot")));
-      else if (head) head.insertAdjacentHTML("beforeend", lockMark("on-head"));
-      else pg.insertAdjacentHTML("beforeend", lockMark("on-corner"));
-    });
+  // the same two marks on the screens, with their word
+  const recMark = (kind, why = "") => `<span class="rec-mk ${kind}" title="${esc(why || (kind === "lock" ? LOCK_SAYS : FIX_SAYS))}">${ic(kind === "lock" ? "lock" : "edit")}${kind === "lock" ? "LOCKED" : "CORRECTED"}</span>`;
+  // on a record's page they stand after its TRX ID. The page says when its record is locked; CORRECTED is asked by itself
+  const recMarks = new Map();
+  function drawRecMarks() {
+    const l = document.querySelector(".band .trx-line[data-id]"), m = l && recMarks.get(l.dataset.id);
+    l?.querySelectorAll(".rec-mk").forEach((x) => x.remove());
+    if (m) l.insertAdjacentHTML("beforeend", (m.lock ? recMark("lock", m.lock) : "") + (m.fix ? recMark("fix") : ""));
   }
+  const setRecMark = (id, kind, v) => { if (recMarks.size > 200) recMarks.clear(); recMarks.set(id, { ...recMarks.get(id), [kind]: v }); drawRecMarks(); };
+  const recordLock = (id, why) => setRecMark(id, "lock", why || "");
   // 3.99.576: THE DIRECTOR'S SIGNING PLACE on every paper. With the signature picture printed: AUTHORIZED SIGNATURE over it
   // and the picture in one fixed size. 3.99.579: a plain line (signed by hand) has no words over it.
   const SIGN_BLOCK = ".sig-on, .rem-sign, .vp-sign, .inv-dir, .dc-sign, .lgp-sig, .ol-auth";
@@ -4198,7 +4212,7 @@
     const popGone = () => { pop?.remove(); pop = null; };
     if (opts.auto !== "print") Promise.all([need("h2c"), need("jspdf")]).catch(() => {}); // ready before Download is pressed
     pv.innerHTML = `
-      <div class="pv-title">Preview — ${esc(title).replace(/-/g, "\u2011")}${opts.locked ? `<span class="pv-lock">${ic("lock")} LOCKED</span>` : ""}</div>
+      <div class="pv-title">Preview — ${esc(title).replace(/-/g, "\u2011")}${opts.locked ? recMark("lock") : ""}</div>
       <div class="pv-tools">
         <button type="button" class="btn primary" id="pvPrint">${ic("print")} Print</button>
         <button type="button" class="btn" id="pvPdf">${ic("download")} Download PDF</button>
@@ -4216,7 +4230,7 @@
     let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "", verText = "";
     const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
       const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
-      heads.forEach((h) => { (h.querySelector(":scope > .ph-trx") || h.appendChild(Object.assign(document.createElement("div"), { className: "ph-trx" }))).innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
+      heads.forEach((h) => { headLine(h).lastElementChild.innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
       if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
@@ -4229,7 +4243,7 @@
     const recId = isUuid(opts.recId) ? opts.recId : isUuid(opts.trx) ? opts.trx : ""; // 3.99.431: recId: the record of a paper whose TRX ID is its own
     const verP = recId ? Promise.resolve(sb.rpc("doc_version", { p_id: recId })).then(({ data, error }) => (error ? null : data), () => null) : Promise.resolve(null);
     const ready = Promise.all([
-      verP.then((d) => { if (d?.corrected_at && pv.isConnected) markCorrected($("#pvDesk", pv)); }),
+      verP.then((d) => { if (d?.corrected_at && pv.isConnected) markPapers($("#pvDesk", pv), "fix"); }),
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
@@ -4266,7 +4280,7 @@
       requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
       if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length
-      if (opts.locked && pv.isConnected) lockPapers($("#pvDesk", pv)); // 3.99.555: after the pages are made (every page)
+      if (opts.locked && pv.isConnected) markPapers($("#pvDesk", pv), "lock"); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
       // 3.99.527: opened from "Download Form" / "Print Form": the download or the print starts by itself when the paper is ready
       if (!direct) return;
@@ -4899,7 +4913,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
+  Object.assign(window.EO, { gridKept, downloadFile, recMark, recordLock, xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,

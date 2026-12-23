@@ -613,3 +613,23 @@ test("Blacklist check: a match is stopped by the server, saved and linked; it op
   for (const fn of ["blacklist_list()", `blacklist_decide('${OLD}', true)`]) for (const who of ["money", "shop", null]) assert.throws(() => as(who, `select public.${fn}`), /Only the Director|permission denied/);
   assert.throws(() => as("boss", "select * from private.blacklist_tries"), /permission denied/);
 });
+
+test("The ledger: a deleted record is kept for good, and only EMON HASAN downloads, after the check", { skip }, () => {
+  const S = "c1000000-0000-4000-8000-000000000001", other = "c1000000-0000-4000-8000-000000000002";
+  const key = `reset role; insert into private.work_keys values ('${S}', '${U.boss}', now() + interval '10 minutes'); set local role authenticated; `;
+  const last = (who, sql, session = S) => as(who, `${sql}`, { session }).split("\n").pop();
+  const boss = (sql, session) => last("boss", sql, session), book = "select public.ledger_book()", save = "select public.ledger_download('Invoices', 'excel', 2, '{a,b}')";
+  // deleted: out of the list, a full copy in the book, with who did it
+  const gone = "delete from public.collection_vouchers where cv_no = 'CV-202601-001'; ";
+  const r = JSON.parse(boss(`reset role; ${gone}${key}${book}`));
+  assert.equal(r.deleted[0].data.cv_no, "CV-202601-001"); assert.equal(Number(r.deleted[0].data.amount), 7500); assert.equal(r.deleted[0].by_name, "THE BOSS");
+  // nobody touches the book, the owner of the database included
+  for (const x of ["delete from private.ledger_kept", "update private.ledger_kept set by_name = 'x'", "truncate private.ledger_kept"]) assert.throws(() => boss(`reset role; ${gone}${x}`), /kept permanently/, x);
+  assert.throws(() => boss(`${key}select * from private.ledger_kept`), /permission denied/);
+  // a download: closed before the check, for another login of the same person, and for everybody else; then written down
+  assert.deepEqual(JSON.parse(boss(save)), { ok: false, locked: true }); assert.equal(JSON.parse(boss(book)).locked, true);
+  assert.equal(JSON.parse(boss(key + save, other)).ok, false);
+  const d = JSON.parse(boss(`${key}${save} \\g /dev/null\n${book}`)).downloads[0];
+  assert.deepEqual([d.what, d.kind, d.rows], ["Invoices", "excel", 2]);
+  for (const who of ["money", "shop", null]) for (const x of [save, book]) assert.throws(() => last(who, x), /Only EMON HASAN|permission denied/);
+});
