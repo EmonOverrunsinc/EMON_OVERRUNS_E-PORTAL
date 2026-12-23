@@ -8087,6 +8087,14 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .mf-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
 .mf-cost p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 0; border-top: 1px solid #e9edf5; font-size: 13.5px; } .mf-cost p:first-child { border-top: 0; } .mf-cost span { text-align: right; font-variant-numeric: tabular-nums; } .mf-cost .tot { font-weight: 700; } .mf-cost .tot b { font-size: 18px; color: #1d4fb0; }
 @media (max-width: 760px) { .mf-flow, .mf-steps { grid-template-columns: 1fr 1fr; } .mf-flow button:first-child, .mf-steps li:first-child { grid-column: 1 / -1; } }
+/* 3.99.742: the confirm step of a stopped login, and the login record */
+.dev-confirm { display: grid; gap: 10px; width: min(320px, 100%); } .dev-confirm .btn { justify-content: center; } .dev-confirm form { display: grid; gap: 8px; } .dev-confirm form[hidden] { display: none; }
+.dev-body .dev-say { font-size: 13.5px; color: #33415c; } .dev-body .dev-say.bad { color: #b3261e; }
+.lr-list { display: grid; gap: 6px; margin: 10px 0; }
+.lr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid #e3e9f4; border-left: 4px solid #17794a; background: #fff; font-size: 13px; color: #33415c; overflow-wrap: anywhere; }
+.lr-row.bad { border-left-color: #c8102e; background: #fff8f8; } .lr-row time { color: #5a6b8c; font-size: 12px; } .lr-row > span, .lr-row > small { grid-column: 1 / -1; } .lr-row > small { color: #5a6b8c; } .lr-who { font-weight: 700; color: #1d4fb0; }
+.la-wait.lr-block { margin: 8px 0; background: #fff4f4; border-color: #f0b4b4; } .la-wait.lr-block > svg { color: #c62828; } .la-wait.lr-block small { color: #6b3a3a; }
+#laWatch { margin-bottom: 10px; } a.lr-row { text-decoration: none; } .tkd-row.on { outline: 2px solid #1d4fb0; } .tkd-n svg { width: 16px; height: 16px; }
 .sk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; } .sk-kpis .sa-k:first-child { grid-column: auto; }
 /* 3.99.741: the box ledger: PREPARED in the new green, the locked record no of a box, the batches */
 .pill.bx-prep { color: #04351f; border-color: #17c671; background: #a8f5cd; }
@@ -8153,6 +8161,12 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 @keyframes rq-pop { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rq-ring { animation-duration: 3s; } .rq-run.ok .rq-ring { animation: none; } }
 @media (max-width: 700px) { .rq-row { grid-template-columns: minmax(0, 1fr); } .rq-s { justify-items: start; text-align: left; } .rq-row .btn { width: 100%; } }
+/* 3.99.742 (SQL 321): the secret work history on Login History */
+.wh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; } .wh-list { display: grid; gap: 8px; width: 100%; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.wh-card { display: grid; gap: 2px; padding: 11px 14px; text-align: left; border-radius: 14px; border: 1px solid #e3e9f4; border-left: 4px solid #f2b705; background: #fff; cursor: pointer; font: inherit; } .wh-card b { color: #10203f; font-size: 14px; } .wh-card span { color: #1d4fb0; font-weight: 800; } .wh-card small { color: #56627a; font-size: 12px; }
+.wh-line { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #1d4fb0; } .wh-line svg { width: 14px; height: 14px; }
+.wh-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .wh-top span { display: grid; gap: 2px; padding: 9px 12px; border-radius: 12px; background: #eef3fc; } .wh-top small { color: #56627a; font-size: 11px; } .wh-top b { color: #1d4fb0; }
+.wh-pages { display: flex; flex-wrap: wrap; gap: 6px; } .wh-pages span { padding: 5px 10px; border-radius: 999px; background: #eef3fc; font-size: 12px; color: #33415c; }
 /* 3.99.747: a store's sales edit (scan the own ID card), the answer in the Requests list, and who approves what */
 .ev { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 6px 0; }
 .ev-ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #eef4fd; color: var(--accent); }

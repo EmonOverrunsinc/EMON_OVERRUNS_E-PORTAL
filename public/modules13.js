@@ -363,7 +363,16 @@
     $("#locGo", ov).onclick = () => { try { localStorage.setItem(locKey(), "1"); } catch (_) {} ov.remove(); resolve(true); };
     $("#locNo", ov).onclick = () => { ov.remove(); resolve(false); };
   });
+  // 3.99.742: EMON HASAN's own place is recorded too (Login History), when the portal opens and every 5 minutes while it is on
+  // the screen; it never closes the portal when the location is off
+  let ownTimer = null;
+  function ownLocation() {
+    if (ownTimer) return;
+    const go = async () => { if (document.visibilityState === "visible" && S.session) { const l = await getLocation(); if (l.status === "allowed") sendLoc(l); } };
+    ownTimer = setInterval(go, 5 * 60 * 1000); go();
+  }
   async function locationGate() {
+    if (S.session && S.mainDirector) return ownLocation();
     if (!S.session || !S.profile?.role || S.profile.role === "admin" || locOn || $(".loc-ov")) return; // 3.99.494: every employee login (staff, co-admin, view only)
     let seen = false; try { seen = localStorage.getItem(locKey()) === "1"; } catch (_) {}
     if (!seen) {

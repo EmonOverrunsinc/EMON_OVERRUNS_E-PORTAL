@@ -38,6 +38,7 @@
     const before = S.deviceOk === S.profile.id;
     if (checking) return before || checking;
     checking = (async () => {
+      await E.placeReady;
       const { data, error } = await sb.rpc("device_check", { p_device: E.deviceId, p_name: deviceName() });
       if (error) {
         if (missing(error)) { S.deviceOk = S.profile.id; S.deviceAt = Date.now() + 864e5; return true; } // the server has not 085 yet
@@ -47,39 +48,100 @@
       }
       if (data?.status === "approved") { S.deviceOk = S.profile.id; S.deviceAt = Date.now(); S.deviceInfo = data; return true; }
       S.deviceOk = null;
-      show(data || {});
+      const h = await sb.rpc("device_hold"); // SQL 320: why it is stopped, and if the person can open it here
+      show({ ...data, hold: h.data || {} });
       return false;
     })().finally(() => { checking = null; });
     return before || checking;
   }
+  // SQL 320: the words of the reasons the server writes
+  const reason = (w) => { const c = /^NEW COUNTRY ([A-Z0-9]{2})$/.exec(w || ""); return c ? `a new country (${countryName(c[1])})` : /TOR/.test(w || "") ? "a hidden network" : String(w || "").toLowerCase(); };
+  const countryName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c) || c; } catch { return c; } };
+  // the confirm step: Face ID or fingerprint, or a code sent to the email; after 3 failed tries only Face ID
+  function confirmStep(ov, hold, opened) {
+    const box = $("#dvConfirm", ov), email = S.session?.user?.email || "";
+    if (!box) return;
+    let sent = 0, face = !!hold.face;
+    const canFace = E.pkOk();
+    const say = (t, bad) => { const el = $("#dvSay", ov); el.textContent = t || ""; el.classList.toggle("bad", !!bad); };
+    const confirm = async () => {
+      const { data, error } = await sb.rpc("device_confirm");
+      if (data?.status === "approved") { opened(); return true; }
+      if (data?.face && !face) { face = true; draw(); return false; }
+      say(error?.message || data?.error || "Not confirmed.", true);
+      return false;
+    };
+    const draw = () => {
+      box.innerHTML = `${canFace ? `<button type="button" class="btn primary" id="dvFace">${ic("key")} Face ID or Fingerprint</button>` : ""}
+        ${face ? "" : `<button type="button" class="btn ${canFace && hold.passkey ? "" : "primary"}" id="dvMail">${ic("mail")} Email Me a Code</button>
+        <form id="dvForm" hidden><label class="fl" for="dvCode">Code from the email</label><input type="text" id="dvCode" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••">
+          <button type="submit" class="btn primary">Confirm</button></form>`}
+        <p class="dev-say" id="dvSay" role="status"></p>`;
+      if (face) say(canFace && hold.passkey ? "3 tries failed. Now only your Face ID or fingerprint opens it, or EMON HASAN." : "3 tries failed. Ask EMON HASAN to open it, or wait 1 hour.", true);
+      const f = $("#dvFace", ov), mail = $("#dvMail", ov), form = $("#dvForm", ov);
+      if (f) f.onclick = async () => {
+        f.disabled = true; say("Use your face, fingerprint or PIN in the window.");
+        const r = await E.fingerprintCheck();
+        if (!ov.isConnected) return;
+        if (r.ok) await confirm(); else say(r.why, true);
+        f.disabled = false;
+      };
+      if (mail) mail.onclick = async () => {
+        mail.disabled = true;
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+        if (error) { mail.disabled = false; return say(/rate|seconds|too many/i.test(error.message) ? "Wait 1 minute, then press it again." : error.message, true); }
+        sent++; form.hidden = false; $("#dvCode", ov).focus(); say(`We sent a code to ${email}. Look in Spam too.`);
+        if (sent < 3) setTimeout(() => { if (mail.isConnected) { mail.disabled = false; mail.innerHTML = `${ic("mail")} Send Again`; } }, 60000);
+      };
+      if (form) form.onsubmit = async (e) => {
+        e.preventDefault();
+        const token = $("#dvCode", ov).value.replace(/\D/g, ""), b = $("button", form);
+        if (token.length < 6) return say("Type the code from the email.", true);
+        b.disabled = true;
+        S.resetting = true; // the page stays while the code signs in again
+        const { error } = await sb.auth.verifyOtp({ email, token, type: "recovery" });
+        S.resetting = false;
+        if (!ov.isConnected) return;
+        await confirm(); // a wrong code too: the server counts the tries
+        if (error && !face && ov.isConnected) say("That code is wrong or too old. Send a new one.", true);
+        if (b.isConnected) b.disabled = false;
+      };
+    };
+    draw();
+  }
   function show(d) {
     clearInterval(poll);
+    const hold = d.hold || {}, self = !!hold.self && d.status === "pending", stopped = /^STOPPED: /.test(hold.how || "") && !hold.why ? hold.how.slice(9) : "";
     const blocked = d.status === "blocked", admin = !!d.admin, old = d.status === "removed"; // old: another device took its place
     const ov = document.createElement("div");
     ov.className = "dev-ov";
     ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dvTitle">
-      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dvTitle">${d.error ? "THIS DEVICE COULD NOT BE CHECKED" : blocked ? "THIS DEVICE IS BLOCKED" : old ? "YOU USE ANOTHER DEVICE NOW" : "NEW DEVICE — WAITING FOR APPROVAL"}</b><small>${esc(E.APP)} · Device Login</small></div></div>
+      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dvTitle">${d.error ? "THIS DEVICE COULD NOT BE CHECKED" : blocked ? "THIS DEVICE IS BLOCKED" : hold.why ? "LOGIN STOPPED — CONFIRM IT IS YOU" : old ? "YOU USE ANOTHER DEVICE NOW" : "NEW DEVICE — WAITING FOR APPROVAL"}</b><small>${esc(E.APP)} · Device Login</small></div></div>
       <div class="dev-body">
         <div class="dev-ic ${blocked || d.error ? "bad" : ""}">${ic(blocked ? "x" : d.error ? "globe" : "device")}</div>
         <div class="dev-name"><small>THIS DEVICE</small><b>${esc(d.name || deviceName())}</b></div>
         ${d.error ? `<p>${esc(d.error)}</p><p>Check the internet connection and press <b>Check Again</b>.</p>`
-          : blocked ? `<p>EMON HASAN blocked this device. It cannot open the ERP System. Use your approved device, or ask EMON HASAN.</p>`
+          : blocked ? `<p>${stopped ? `This device was stopped: <b>${esc(reason(stopped))}</b>.` : "EMON HASAN blocked this device."} It cannot open the ERP System. Use your approved device, or ask EMON HASAN.</p>`
           : old ? `<p>Each login has <b>one device</b>. Your other device was approved, so this one is signed out.</p><p>To use this device again, sign out and sign in here. EMON HASAN approves it.</p>`
+          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. The ERP System is closed here until you confirm it is you.</p><p>Not you? Sign out, then change your password.</p>`
           : `<p>You signed in on a <b>new device</b>. For your safety, a new device must be approved before the ERP System opens.</p>
-             <p>${admin ? "Approve it from your <b>other device</b>: <b>Settings &gt; Login &amp; Access</b>. It opens here by itself." : "<b>EMON HASAN</b> is told now. When he approves it, the ERP System opens here by itself."}</p>`}
+             <p>${admin ? "Approve it from your <b>other device</b> in <b>Settings &gt; Login &amp; Access</b>" + (self ? ", or confirm here that it is you." : ". It opens here by itself.") : "<b>EMON HASAN</b> is told now. When he approves it, the ERP System opens here by itself."}</p>`}
+        ${self ? `<div class="dev-confirm" id="dvConfirm"></div>` : ""}
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small>
       </div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dvOut">${ic("out")} Sign Out</button>
-        ${blocked || old ? "" : `<button type="button" class="btn primary" id="dvAgain">${ic("check")} Check Again</button>`}</div></div></div>`;
+        ${blocked || old ? "" : `<button type="button" class="btn ${self ? "" : "primary"}" id="dvAgain">${ic("check")} Check Again</button>`}</div></div></div>`;
     document.body.appendChild(ov);
     const close = () => { clearInterval(poll); ov.remove(); };
+    const open = (data) => { close(); S.deviceOk = S.profile?.id; S.deviceAt = Date.now(); S.deviceInfo = data; toast("This device is approved."); S.profile = null; E.route(); }; // read again: the server gives the names only now
+    if (self) confirmStep(ov, hold, () => open({ status: "approved" }));
     const again = async (quiet) => {
       const btn = $("#dvAgain", ov);
       if (btn) btn.disabled = true;
       const { data, error } = await sb.rpc("device_check", { p_device: E.deviceId, p_name: deviceName() });
       if (btn) btn.disabled = false;
       if (!ov.isConnected) return;
-      if (!error && data?.status === "approved") { close(); S.deviceOk = S.profile?.id; S.deviceAt = Date.now(); S.deviceInfo = data; toast("This device is approved."); E.route(); return; }
+      if (!error && data?.status === "approved") return open(data);
       if (!error && data?.status === "blocked" && !blocked) { close(); show(data); return; }
       if (!quiet) toast(error ? error.message : "Not approved yet. Please wait.", !!error);
     };
@@ -132,19 +194,68 @@
   const fmt = (t) => (t ? E.dateTime(t) : "");
   const ago = (t) => { if (!t) return "never"; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : E.mdy(String(t).slice(0, 10)); };
   const nameOf = (x) => String((x.emp && E.fullName(x.emp)) || x.p?.full_name || x.p?.email || "").toUpperCase();
+  // SQL 320: THE LOGIN RECORD: every sign in, wrong password and block, with the IP address, the place and the device. It is
+  // only read here: the server lets nobody change or delete it, and there is no download.
+  const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED" };
+  E.loginEvents = EV;
+  const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
+  const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
+    ${who ? `<span class="lr-who">${esc(x.person || "UNKNOWN LOGIN")}</span>` : ""}${x.note ? `<span>${esc(x.note)}</span>` : ""}
+    <small>${[x.device_name, [x.place, x.country].filter(Boolean).join(", "), x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small></a>`;
+  E.loginRecord = (userId, name) => {
+    const m = E.modal(`Login Record${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div>
+      <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change, delete or download this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
+    let rows = [], bad = false, run = 0;
+    const load = async (more) => {
+      const mine = ++run, last = more && rows[rows.length - 1];
+      let q = sb.from("login_log").select("*").order("id", { ascending: false }).limit(50);
+      if (userId) q = q.eq("user_id", userId);
+      if (bad) q = q.eq("suspicious", true);
+      if (last) q = q.lt("id", last.id);
+      const { data, error } = await q;
+      if (mine !== run || !m.el.isConnected) return;
+      if (error) { $("#lrList", m.el).innerHTML = `<div class="empty">The login record is not on the server yet (SQL 320).</div>`; return; }
+      rows = more ? rows.concat(data) : data;
+      $("#lrList", m.el).innerHTML = rows.length ? rows.map((x) => logRow(x, !userId)).join("") : `<div class="empty">Nothing here yet.</div>`;
+      $$("#lrList a", m.el).forEach((a) => (a.onclick = () => m.close()));
+      $("#lrMore", m.el).hidden = data.length < 50;
+    };
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#lrMore", m.el).onclick = () => load(true);
+    $$("[data-f]", m.el).forEach((b) => (b.onclick = () => { $$("[data-f]", m.el).forEach((x) => x.classList.toggle("on", x === b)); bad = !!b.dataset.f; load(); }));
+    load();
+  };
+  // the blocks of now and the sign ins made outside the portal (EMON HASAN only)
+  async function drawWatch(here, again) {
+    const { data, error } = await sb.rpc("login_watch");
+    if (error || !data || !here()) return;
+    $("#laWatch").innerHTML = `<div class="btnrow"><button type="button" class="btn" id="laLog">${ic("lock")} Login Record</button></div>
+      ${(data.blocks || []).map((b) => `<div class="la-wait lr-block">${ic("x")}<span><b>BLOCKED</b> ${esc(b.why)}<small>${[b.person || "UNKNOWN LOGIN", b.device, b.place, b.ip && `IP ${b.ip}`, `until ${fmt(b.until)}`].filter(Boolean).map(esc).join(" · ")}</small></span>
+        <button type="button" class="btn small" data-open="${esc(b.id)}">Open</button></div>`).join("")}
+      ${(data.outside || []).map((o) => `<div class="la-wait lr-block">${ic("x")}<span><b>SIGNED IN OUTSIDE THE PORTAL</b> ${esc(o.person || "")}<small>${esc(fmt(o.at))}${o.ip ? ` · IP ${esc(o.ip)}` : ""} · it saw no records. Change this person's password.</small></span></div>`).join("")}`;
+    $("#laLog").onclick = () => E.loginRecord();
+    $$("#laWatch [data-open]").forEach((b) => (b.onclick = async () => {
+      if (!(await E.confirmBox("Open this block? Do it only if you know who it was.", { ok: "Open" }))) return;
+      const r = await sb.rpc("login_unblock", { p_id: +b.dataset.open });
+      if (r.error) return fail(r.error, "Could not open it");
+      toast("Block opened."); again();
+    }));
+  }
   V.logins = async (openId) => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("logins", "Login & Access", `<div id="laSet"></div><input type="search" id="laQ" class="lgx-q" placeholder="Search name, email or EOID" aria-label="Search"><div id="laRes">${busy()}</div>`);
+    E.shell("logins", "Login & Access", `<div id="laSet"></div><div id="laWatch"></div><input type="search" id="laQ" class="lgx-q" placeholder="Search name, email or EOID" aria-label="Search"><div id="laRes">${busy()}</div>`);
     const here = E.stillHere();
-    const [pr, em, dv, set] = await Promise.all([sb.from("profiles").select("*").order("full_name"), sb.from("employees").select("*").order("first_name"),
+    const [pr, em, dv, set, hd] = await Promise.all([sb.from("profiles").select("*").order("full_name"), sb.from("employees").select("*").order("first_name"),
       E.allRows(() => sb.from("user_devices_list").select("*").neq("status", "removed").order("last_seen", { ascending: false }).order("id"), 1000, 2000),
-      sb.from("company_settings").select("device_approval").eq("id", 1).maybeSingle()]);
+      sb.from("company_settings").select("device_approval").eq("id", 1).maybeSingle(),
+      sb.from("user_devices").select("id,held").not("held", "is", null)]); // SQL 320: the devices stopped by the system
     if (!here()) return;
     if (pr.error || em.error) return fail(pr.error || em.error, "Could not load the logins");
     const empOf = new Map((em.data || []).filter((e) => e.profile_id).map((e) => [e.profile_id, e]));
     const people = [...(pr.data || []).filter((p) => p.full_name !== "Deleted User" || p.email).map((p) => ({ p, emp: empOf.get(p.id), dev: (dv.data || []).filter((d) => d.user_id === p.id) })),
       ...(em.data || []).filter((e) => !e.profile_id && e.status !== "terminated").map((emp) => ({ emp, dev: [] }))];
     const free = people.filter((x) => x.p && !x.emp && x.p.status !== "disabled").map((x) => x.p);
+    const held = new Map((hd.data || []).map((d) => [d.id, d.held]));
     const waits = (x) => x.dev.some((d) => d.status === "pending") || x.p?.status === "pending";
     people.sort((a, b) => waits(b) - waits(a) || nameOf(a).localeCompare(nameOf(b)));
     if (set.data?.device_approval === false) { // it shows only while the approval is off
@@ -152,6 +263,7 @@
       $("#laOn").onclick = async () => { const { error } = await sb.rpc("device_settings", { p_on: true, p_end_grace: true }); if (error) return fail(error, "Could not turn it on"); toast("New devices need your approval now."); V.logins(); };
     }
     const again = () => V.logins();
+    drawWatch(here, again);
     const row = (x, i) => {
       const role = x.p?.role || x.emp?.role, live = x.dev.find((d) => d.status === "approved"), wait = x.dev.filter((d) => d.status === "pending"), off = x.p?.status === "disabled" || x.emp?.status === "inactive";
       const st = !x.p ? E.pill("closed", "NO LOGIN YET") : x.p.status === "pending" ? E.pill("pending", "WAITING") : off ? E.pill("rejected", "BLOCKED") : E.pill("approved", "ACTIVE");
@@ -160,7 +272,7 @@
         <div class="dv-m"><b>${esc(nameOf(x))}</b><span>${esc(E.personTitle(role, x.emp?.position))} · ${esc(E.roleName(role).toUpperCase())}</span>
           <small>${x.p ? `${ic("device")} ${live ? `${esc(live.name || "DEVICE")} · ${esc(ago(live.last_seen))}` : "No device yet"}` : "The login is made at the first sign in"}</small></div>
         <div class="dv-act">${st}</div></div>
-        ${wait.map((d) => `<div class="la-wait">${ic("device")}<span><b>NEW DEVICE</b> ${esc(d.name || "UNKNOWN DEVICE")}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""}${live && role !== "admin" ? `<small>Approving it signs out ${esc(live.name || "the other device")}</small>` : ""}</span>
+        ${wait.map((d) => `<div class="la-wait">${ic("device")}<span><b>${held.get(d.id) ? `STOPPED: ${esc(reason(held.get(d.id)).toUpperCase())}` : "NEW DEVICE"}</b> ${esc(d.name || "UNKNOWN DEVICE")}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""}${live && role !== "admin" ? `<small>Approving it signs out ${esc(live.name || "the other device")}</small>` : ""}</span>
           <button type="button" class="btn small ok" data-dq="approve" data-id="${esc(d.id)}">${ic("check")} Approve</button><button type="button" class="btn small danger" data-dq="block" data-id="${esc(d.id)}">${ic("x")} Block</button></div>`).join("")}`;
     };
     const draw = () => {
@@ -197,6 +309,7 @@
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${pill(d.status)} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
           ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet. The first one is registered at the first sign in.</p>`}
+        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login Record</button></div>
         ${role === "admin" ? "" : `<small class="muted">One device for each login: a new device replaces this one when you approve it.</small>`}</fieldset>` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
         <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
@@ -204,6 +317,7 @@
        <button type="button" class="btn" data-x>Close</button>${self && !S.mainDirector ? "" : `<button type="button" class="btn primary" id="laSave"${self ? " hidden" : ""}>${ic("check")} Save</button>`}`, { wide: true });
     const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
     on("[data-x]", () => m.close());
+    on("#laLr", () => E.loginRecord(p.id, nameOf({ p, emp })));
     $$("[data-d]", m.el).forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.d, done)));
     // 3.99.747: the requests this person approves (SQL 316): an employee has one area at a time; EMON HASAN chooses his own
     let reqOn = false;
@@ -256,5 +370,21 @@
     });
   }
 
-  Object.assign(E, { deviceGate, workdayGate, loginAccess: true });
+  // ---------- SQL 321: the time in use: a short sign to the server every 5 minutes, only while the person works on it ----------
+  // (on the screen and touched); the server measures the time. The pages opened go with it. Nothing typed is sent.
+  let useAt = 0, touched = true, useOff = false;
+  const pagesSeen = [], pageKey = () => (location.hash.slice(1) || "dashboard").split("/")[0].toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30);
+  const usePing = async () => {
+    if (useOff || !S.session || !S.profile || S.deviceOk !== S.profile.id) return;
+    const pages = pagesSeen.splice(0, 40); useAt = Date.now(); touched = false;
+    const { error } = await sb.rpc("use_ping", { p_pages: pages });
+    if (error && /use_ping|PGRST202|42883|schema cache/.test(`${error.message || ""} ${error.code || ""}`)) useOff = true; // before SQL 321
+  };
+  ["pointerdown", "keydown", "wheel", "touchmove"].forEach((ev) => addEventListener(ev, () => { touched = true; }, { passive: true, capture: true }));
+  addEventListener("hashchange", () => { if (pagesSeen.length < 40) pagesSeen.push(pageKey()); });
+  pagesSeen.push(pageKey());
+  setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
+
+  Object.assign(E, { deviceGate, workdayGate, deviceName, loginAccess: true });
 })();
