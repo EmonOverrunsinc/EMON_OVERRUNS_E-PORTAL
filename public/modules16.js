@@ -165,13 +165,13 @@
   const REASONS = ["First trusted device", "Trusted device is lost", "Trusted device is broken", "I changed my device"];
   // the request for a trusted device: filled in on that device, printed, and given to EMON HASAN
   function requestForm(after) {
-    const m = E.modal("Trusted Device Request", `<p class="muted">Fill this in on the device you want to trust. Print it, sign it and give it to EMON HASAN.</p>
+    const m = E.modal("Trusted Device Request", `<p class="muted">Fill in, print, sign, and give it to EMON HASAN.</p>
       <form class="fields wide" id="trF"><label>This Device</label><b class="tr-dev">${esc(deviceName())}</b>
         <label for="trModel">Brand and Model</label><input type="text" id="trModel" maxlength="80" placeholder="SAMSUNG GALAXY A15" required>
         <label for="trSerial">Serial Number</label><input type="text" id="trSerial" maxlength="60" placeholder="Settings > About, or on the box" required>
         <label for="trPhone">Your Phone Number</label><input type="tel" id="trPhone" maxlength="40" placeholder="09XX XXX XXXX" required>
         <label for="trWhy">Reason</label><select id="trWhy">${REASONS.map((r) => `<option>${esc(r)}</option>`).join("")}</select></form>
-      <p class="muted small">When it is approved, your old trusted device is signed out.</p>`,
+      <p class="muted small">After approval, your old trusted device is signed out.</p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="trGo">${ic("print")} Send and Print</button>`);
     $("[data-x]", m.el).onclick = () => m.close();
     const go = async () => {
@@ -197,7 +197,7 @@
   function codeWin(c, title) {
     const m = E.modal(title, `<div class="dc-win" id="dcW"></div>`, `<button type="button" class="btn" id="dcNew">New Code</button><span class="grow"></span><button type="button" class="btn primary" data-x>Done</button>`, { cls: "dc-modal" });
     const draw = (x) => {
-      $("#dcW", m.el).innerHTML = `<p>On the new device, type this code or scan the QR code.</p><b class="dc-code">${esc(x.code.slice(0, 3))} ${esc(x.code.slice(3))}</b><canvas class="dc-qr" aria-label="QR code for the new device"></canvas><span class="dc-time"></span><small class="muted">It works one time. Never tell it to anybody.</small>`;
+      $("#dcW", m.el).innerHTML = `<p>Type or scan this on the new device.</p><b class="dc-code">${esc(x.code.slice(0, 3))} ${esc(x.code.slice(3))}</b><canvas class="dc-qr" aria-label="QR code for the new device"></canvas><span class="dc-time"></span><small class="muted">Works one time. Never share it.</small>`;
       E.drawQr($(".dc-qr", m.el), x.qr);
       const t = $(".dc-time", m.el);
       countdown(t, x.seconds, (s) => `Works for ${s}`, () => { $("#dcW", m.el).classList.add("off"); t.textContent = "This code has ended. Press New Code."; });
@@ -211,6 +211,13 @@
     };
     draw(c);
   }
+  // the trusted device opens another device: My Devices > Add a Device, and New Device QR on the dashboard
+  async function addDevice(b) {
+    b.disabled = true; const r = await sb.rpc("device_code"); b.disabled = false;
+    if (r.error) return fail(r.error, "Could not make a code");
+    codeWin(r.data, "Add a Device");
+  }
+  E.addDevice = addDevice;
   const asked = new Set(); // a question closed without an answer is not shown again on this page
   let lookAt = 0;
   async function lookForAsks() {
@@ -227,7 +234,7 @@
       <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="aqT">ARE YOU SIGNING IN ON A NEW DEVICE?</b><small>${esc(E.APP)} · Trusted Device</small></div></div>
       <div class="dev-body"><div class="dev-ic">${ic("device")}</div><div class="dev-name"><small>NEW DEVICE</small><b>${esc(q.name || "UNKNOWN DEVICE")}</b></div>
         <p>${[[q.place, q.country].filter(Boolean).join(", "), q.ip && `IP ${q.ip}`, fmt(q.at)].filter(Boolean).map(esc).join(" · ")}</p>
-        <small class="muted">Press NO if this is not you. The device is blocked and EMON HASAN is told at once.</small></div>
+        <small class="muted">Not you? Press NO: the device is blocked.</small></div>
       <div class="legal-foot"><div class="btnrow ask-btns"><button type="button" class="btn danger" id="aqNo">${ic("x")} No, Block It</button><button type="button" class="btn primary" id="aqYes">${ic("check")} Yes, It Is Me</button></div></div></div>`;
     document.body.appendChild(ov);
     const answer = async (yes) => {
@@ -235,7 +242,7 @@
       const { data, error } = await sb.rpc("device_answer", { p_id: q.id, p_yes: yes });
       if (error) { $$("button", ov).forEach((b) => (b.disabled = false)); return fail(error, "Could not answer"); }
       asked.add(q.id); ov.remove(); E.refreshNotifications?.();
-      if (data?.old) return toast("This question is too old. Ask again on the new device.");
+      if (data?.old) return toast("Too late. Ask again on the new device.");
       if (yes) return codeWin(data, "New Device Code");
       toast("Blocked. EMON HASAN is told now.");
       if (await E.confirmBox("Somebody knows your password. Change it now?", { title: "Change Password", ok: "Change Password" })) E.changePassword();
@@ -263,11 +270,8 @@
         ${d.here ? "" : `<button type="button" class="btn small ico" data-md="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name || "device")}">${ic("trash")}</button>`}</div>`).join("")}</div>
       ${q ? `<div class="la-wait">${ic("clock")}<span><b>TRUSTED DEVICE REQUEST</b> ${esc(q.device_name)}<small>WAITING FOR REVIEW · ${esc(fmt(q.asked_at))}</small></span><button type="button" class="btn small" id="mdPrint">${ic("print")} Print</button></div>` : ""}
       <div class="btnrow">${data.trusted_here ? `<button type="button" class="btn primary" id="mdAdd">${ic("plus")} Add a Device</button>` : data.list ? `<button type="button" class="btn" id="mdTrust">${ic("shield")} Make This My Trusted Device</button>` : ""}</div>
-      <small class="muted">You have one trusted device. It opens your other devices, each for 1 month.</small>`;
-    if ($("#mdAdd")) $("#mdAdd").onclick = async (e) => {
-      const b = e.currentTarget; b.disabled = true; const r = await sb.rpc("device_code"); b.disabled = false;
-      if (r.error) return fail(r.error, "Could not make a code"); codeWin(r.data, "Add a Device");
-    };
+      <small class="muted">Your trusted device opens your other devices, for 1 month each.</small>`;
+    if ($("#mdAdd")) $("#mdAdd").onclick = (e) => addDevice(e.currentTarget);
     if ($("#mdTrust")) $("#mdTrust").onclick = () => requestForm(devicesBox);
     if ($("#mdPrint")) $("#mdPrint").onclick = () => requestPaper(q);
     $$("[data-md]", box).forEach((b) => (b.onclick = async () => {
@@ -294,11 +298,11 @@
         ${d.error ? `<p>${esc(d.error)}</p><p>Check the internet connection and press <b>Check Again</b>.</p>`
           : blocked ? `<p>${stopped ? `This device was stopped: <b>${esc(reason(stopped))}</b>.` : "EMON HASAN blocked this device."} It cannot open the ERP System. Use your approved device, or ask EMON HASAN.</p>`
           : old ? `<p>Your new trusted device was approved, so this one is signed out.</p><p>To use this device again, sign out and sign in here. Your trusted device opens it.</p>`
-          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. The ERP System is closed here until you confirm it is you.</p><p>Not you? Sign out, then change your password.</p>`
+          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. Confirm it is you to open the ERP System.</p><p>Not you? Sign out, then change your password.</p>`
           : open322 ? `<p>${hold.how === "EXPIRED AFTER 1 MONTH" ? "The month of this device has ended. " : ""}We asked your trusted device <b>${esc(ask.trusted)}</b>. Press <b>YES</b> there. Then type its code here, or scan its QR code.</p><div class="dev-confirm" id="dvAsk"></div>`
-          : need322 ? (ask.request ? `<p>Your request is <b>WAITING FOR REVIEW</b>. Give the printed paper to EMON HASAN. The ERP System opens here by itself.</p>` : `<p>You have <b>no trusted device</b>. Ask for one with a printed request. EMON HASAN approves it.</p>`)
-          : `<p>You signed in on a <b>new device</b>. For your safety, a new device must be approved before the ERP System opens.</p>
-             <p>${admin ? "Approve it from your <b>other device</b> in <b>Settings &gt; Login &amp; Access</b>" + (self ? ", or confirm here that it is you." : ". It opens here by itself.") : "<b>EMON HASAN</b> is told now. When he approves it, the ERP System opens here by itself."}</p>`}
+          : need322 ? (ask.request ? `<p>Your request is <b>WAITING FOR REVIEW</b>. Give the printed paper to EMON HASAN.</p>` : `<p>You have <b>no trusted device</b>. Ask for one with a printed request.</p>`)
+          : `<p>You signed in on a <b>new device</b>. It must be approved first.</p>
+             <p>${admin ? "Approve it from your <b>other device</b> in <b>Settings &gt; Login &amp; Access</b>" + (self ? ", or confirm here that it is you." : ". It opens here by itself.") : "<b>EMON HASAN</b> is told now. It opens here after approval."}</p>`}
         ${self ? `${ask ? `<div class="dev-or"><span>or confirm it is you</span></div>` : ""}<div class="dev-confirm" id="dvConfirm"></div>` : ""}
         ${ask?.list && (open322 || need322) ? `<div class="btnrow dev-req">${ask.request ? `<button type="button" class="btn" id="dvPaper">${ic("print")} Print My Request</button>` : ""}<button type="button" class="btn ${need322 && !ask.request ? "primary" : "small"}" id="dvReq">${open322 ? "I Do Not Have My Trusted Device" : ask.request ? "Fill It In Again" : "Ask for a Trusted Device"}</button></div>` : ""}
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small>
@@ -481,16 +485,16 @@
     const self = p?.id === S.profile.id, role = emp?.role || p?.role || "staff", canStatus = emp ? ["active", "inactive"].includes(emp.status) : !!p;
     const live = emp ? emp.status === "active" : p?.status === "active";
     const m = E.modal(`Login & Access · ${nameOf({ p, emp })}`, `
-      ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · it is made at the first sign in with the ID card</div>`}
+      ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · made at the first sign in</div>`}
       ${self ? `<p class="muted">This is your own login: full access.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
         ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
         ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}</div></fieldset>`}
       <div id="laReq"></div>
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${d.trusted ? `${E.pill("approved", "TRUSTED")} ` : ""}${d.waits_for ? E.pill("pending", d.waits_for === "person" ? "WAITS FOR THE TRUSTED DEVICE" : "NEEDS A PRINTED REQUEST") : pill(d.status)}${!d.trusted && d.expires_at && d.status === "approved" ? ` · until ${esc(E.mdy(String(d.expires_at).slice(0, 10)))}` : ""} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
-          ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet. The first one is registered at the first sign in.</p>`}
+          ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
         <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login Record</button></div>
-        <small class="muted">One trusted device for each person. It opens the other devices, each for 1 month.</small></fieldset>` : ""}
+        <small class="muted">One trusted device for each person.</small></fieldset>` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
         <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
       `${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
@@ -507,12 +511,12 @@
       const has = new Set(data.kinds || []);
       const ticks = (a) => a.kinds.map((k) => `<label class="la-tick"><input type="checkbox" data-kind="${esc(k.kind)}" ${has.has(k.kind) ? "checked" : ""}> ${esc(k.label)}</label>`).join("");
       box.innerHTML = `<fieldset class="opt"><legend>${self ? "Requests That Come to Me" : "Approve Requests"}</legend>${self
-        ? `${data.areas.map((a) => `<b class="la-area">${esc(a.label)}</b>${ticks(a)}`).join("")}<small class="muted">Ticked: it also comes to you when an employee has it. Not ticked: it comes to you only when no employee with it is at work. The Requests list always shows you everything.</small>`
+        ? `${data.areas.map((a) => `<b class="la-area">${esc(a.label)}</b>${ticks(a)}`).join("")}<small class="muted">Ticked: it comes to you too. Not ticked: only when no employee with it is at work.</small>`
         : `<div class="fields wide"><label for="laArea">Area</label><select id="laArea"><option value="">None: no requests</option>${data.areas.map((a) => `<option value="${esc(a.area)}" ${a.area === data.area ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select></div><div id="laTicks"></div>`}</fieldset>`;
       if (self) { $("#laSave", m.el).hidden = false; return; }
       const area = $("#laArea", m.el), draw = () => {
         const a = data.areas.find((x) => x.area === area.value), t = $("#laTicks", m.el);
-        t.innerHTML = a ? `<label class="la-tick full"><input type="checkbox" id="laFull"> Full access: every request of this area</label>${ticks(a)}<small class="muted">These requests go to this employee, not to you. One area at a time. An employee of a store approves only for that store, and never an own request.</small>` : "";
+        t.innerHTML = a ? `<label class="la-tick full"><input type="checkbox" id="laFull"> Full access: every request of this area</label>${ticks(a)}<small class="muted">These requests go to this employee. Never their own request.</small>` : "";
         if (!a) return;
         const full = $("#laFull", m.el), all = $$("[data-kind]", t), sync = () => (full.checked = all.every((x) => x.checked));
         full.onchange = () => all.forEach((x) => (x.checked = full.checked)); all.forEach((x) => (x.onchange = sync)); sync();

@@ -1,4 +1,4 @@
-// 3.99.698: CHECK EVERY PORTAL SCREEN — node tools/check-portals.cjs [login type] [rows per list] [attack]
+// 3.99.698: CHECK EVERY PORTAL SCREEN — node tools/check-portals.cjs [login type] [rows per list] [attack] [full]
 // Opens public/ in a headless Chrome with a pretend server (tools/lib/pretend-portal.cjs: no real database, nothing is
 // sent anywhere), signs in as the login type given (admin, coadmin, staff, customer, viewer, authorizer; default admin)
 // and opens every screen of the portal one after another. It reports:
@@ -8,24 +8,28 @@
 // The rows are made up, so a screen may look odd, but it must never break.
 // With the word attack (3.99.716) every text of every record holds a small script, as a hacker would type it in a name or
 // a note; a screen that lets it run is reported.
+// With the word full (3.99.753) every record page is opened with a made-up record, too (#customer/<id>, #invoice/<id> ...),
+// and an employee has every menu.
 // Needs Playwright once: npm install --no-save playwright && npx playwright install chromium
 // Run it before a release, together with tools/stamp-files.mjs.
 const { openPortal } = require("./lib/pretend-portal.cjs");
 
 const ROLE = process.argv[2] || "admin";
 const ROWS = Number(process.argv[3] || 0);
-const ATTACK = process.argv[4] === "attack";
+const ATTACK = process.argv.includes("attack");
+const FULL = process.argv.includes("full");
 
 (async () => {
   const errors = [];
   let screen = "start";
-  const { page, close, url } = await openPortal({ role: ROLE, rows: ROWS, attack: ATTACK, port: Number(process.env.PORT || 8123), before: (p) => {
+  const { page, close, url } = await openPortal({ role: ROLE, rows: ROWS, attack: ATTACK, full: FULL, port: Number(process.env.PORT || 8123), before: (p) => {
     p.on("pageerror", (e) => errors.push([screen, String(e.stack || e).split("\n").slice(0, 3).join(" | ")]));
     p.on("console", (m) => { if (m.type() === "error" && !/status of 40[146]/.test(m.text()) && !(ATTACK && /Failed to load resource/.test(m.text()))) errors.push([screen, m.text().slice(0, 300)]); });
   } });
   await page.goto(url + "#dashboard");
   await page.waitForTimeout(4000);
-  const screens = await page.evaluate(() => Object.keys(window.EO_VIEWS || {}));
+  const keys = await page.evaluate(() => Object.keys(window.EO_VIEWS || {}));
+  const screens = FULL ? keys.flatMap((k) => (/s$|^new|dashboard|^find$/.test(k) ? [k] : [k, `${k}/a0000001-1111-4111-8111-111111111111`])) : keys;
   const busy = [], bare = [];
   for (const key of screens) {
     screen = key;

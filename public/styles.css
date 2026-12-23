@@ -1348,6 +1348,7 @@ a.todo-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 
 .qa { --c: var(--accent); display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 14px; line-height: 1.2;
   background: #fff; color: var(--ink) !important; text-decoration: none; font-weight: 600; font-size: 13.5px; box-shadow: var(--shadow-1);
   transition: transform .35s var(--spring), box-shadow .35s var(--ease); animation: rise .5s var(--spring) backwards; }
+button.qa { border: 0; font-family: inherit; text-align: left; cursor: pointer; }
 .qa:hover { transform: translateY(-3px); box-shadow: var(--shadow-2); }
 .qa:active { transform: scale(.97); }
 .qa-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #fff; background: var(--c); }
@@ -5541,53 +5542,11 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
    5 cards, a bar chart of the days, the daily tables, the summary and the signature) ===== */
 .page.landscape.bare:has(> .mr) { padding: 0; width: 297mm; height: 210mm; min-height: 210mm; overflow: hidden; }
 .mr { position: relative; width: 297mm; height: 210mm; box-sizing: border-box; font-family: "DejaVu Sans", Arial, Helvetica, sans-serif; color: #1E2329; background: #fff; }
-.mr-head { height: 27.5mm; background: #1d4fb0; border-bottom: 1.4mm solid #C9A227; display: flex; justify-content: space-between; align-items: center; padding: 0 12.7mm; box-sizing: content-box; color: #fff; }
-.mr-head b { display: block; font-size: 20pt; font-weight: 800; } .mr-head small { display: block; font-size: 9.5pt; margin-top: 2mm; opacity: .95; }
-.mr-ht { text-align: right; } .mr-ht b { font-size: 14pt; } .mr-ht small { white-space: pre; }
-.mr-body { padding: 5mm 12.7mm 0; }
 .mr h3 { margin: 0; font-size: 13pt; font-weight: 800; color: #1E2329; } .mr h4 { margin: 4mm 0 2mm; font-size: 11pt; font-weight: 800; color: #1E2329; }
-.mr-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4.2mm; margin-top: 4mm; }
-.mr-card { position: relative; height: 24.7mm; padding: 3mm 3mm 0 5mm; box-sizing: border-box; background: #F3F5F8; border: .3mm solid #D9DEE5; border-radius: 2mm; overflow: hidden; }
-.mr-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.4mm; background: var(--c); }
-.mr-card small { display: block; font-size: 7.5pt; font-weight: 800; color: #6B7280; letter-spacing: .02em; }
-.mr-card b { display: block; margin-top: 2.6mm; font-size: 16pt; font-weight: 800; white-space: nowrap; } .mr-card b.neg { color: #B23B3B; }
-.mr-card span { display: block; margin-top: 1mm; font-size: 8pt; color: #6B7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-chart { display: block; width: 100%; height: 92mm; }
-.mr-cols { display: grid; grid-template-columns: 167mm 1fr; gap: 8.5mm; }
-.mr-tt { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 4mm; align-items: start; }
-.mr-t { width: 100%; border-collapse: collapse; font-size: 8.5pt; border: .35mm solid #D9DEE5; }
-.mr-t th { background: #1d4fb0; color: #fff; font-weight: 800; text-align: left; padding: 1.3mm 2mm; font-size: 8pt; }
-.mr-t td { padding: 1mm 2mm; height: 4.4mm; } .mr-t tbody tr:nth-child(even) td { background: #F3F5F8; }
-.mr-t .r { text-align: right; } .mr-t .b { font-weight: 800; } .mr-t .up { color: #2E7D4F; font-weight: 800; } .mr-t .dn { color: #B23B3B; font-weight: 800; }
-.mr-t tfoot td { background: #1d4fb0; color: #fff; font-weight: 800; padding: 1.6mm 2mm; }
-.mr-sum td { padding: 2.2mm 2.8mm; font-size: 9pt; } .mr-sum th { padding: 2.2mm 2.8mm; }
-.mr-side h3 { margin-bottom: 4mm; }
-.mr-pl { display: grid; grid-template-columns: 116mm 1fr; gap: 10mm; }
-.mr-plt td { padding: 1.6mm 2.8mm; font-size: 9pt; } .mr-plt tr.bold td { font-weight: 800; background: #F3F5F8 !important; border-top: .25mm solid #1E2329; }
-.mr-plt tr.lossrow td { background: #FBECEC !important; font-weight: 800; border-top: .25mm solid #1E2329; } .mr-plt tr.winrow td { background: #E8F3EC !important; font-weight: 800; border-top: .25mm solid #1E2329; }
-.mr-plg .mr-chart { height: 112mm; }
-.mr-pt td, .mr-pt th { font-size: 8pt; }
 .mr-small { margin: 4mm 0 0; font-size: 7.8pt; color: #6B7280; line-height: 1.5; }
-.page:has(> .mr) > :not(.mr) { display: none !important; } /* 3.99.432: the report pages carry their own footer and page numbers */
-.mr-chart { height: auto !important; max-height: 96mm; } .mr-plg .mr-chart { max-height: 116mm; }
+.page:has(> .mr) > :not(.mr) { display: none !important; }
 /* 3.99.433: the shop reports in the portal theme (blue, gold), less wording, a logo in the head, a colour key on the charts */
-.mr-head { background: linear-gradient(135deg, #1d4fb0, #2f6fd6 60%, #1d4fb0) !important; border-bottom-color: #F2B705 !important; }
-.mr-co { display: flex; align-items: center; gap: 4mm; }
-.mr-co .mr-logo { width: 17mm; height: 17mm; border-radius: 50%; background: #fff; object-fit: contain; padding: 1mm; box-sizing: border-box; box-shadow: 0 0 0 .7mm #F2B705; }
 .mr { color: #1d4fb0; } .mr h3, .mr h4 { color: #1d4fb0; }
-.mr-card { background: #f4f7fc; border-color: #DCE3F0; } .mr-card b { color: #1d4fb0; } .mr-card small, .mr-card span { color: #5B6B8C; }
-.mr-cards { margin-top: 2mm; }
-.mr-t th, .mr-t tfoot td { background: #1d4fb0 !important; } .mr-t tfoot td { border-top: .6mm solid #F2B705; }
-.mr-t tbody tr:nth-child(even) td { background: #f4f7fc; } .mr-t .up { color: #1E8E4E; } .mr-t .dn { color: #D23B3B; }
-.mr-ch { display: flex; align-items: baseline; justify-content: space-between; margin-top: 5mm; }
-.mr-ch h4 { margin: 0 0 1mm; }
-.mr-key { font-size: 8pt; color: #5B6B8C; display: inline-flex; align-items: center; gap: 1.5mm; }
-.mr-key i { display: inline-block; width: 3mm; height: 3mm; border-radius: .6mm; margin-left: 2.5mm; }
-.mr-key i.ln { width: 6mm; height: 0; border-top: .6mm dashed #F2B705; border-radius: 0; }
-.mr-be { display: grid; grid-template-columns: 1fr auto; gap: 1.6mm 4mm; margin-top: 5mm; padding: 3mm 4mm; border: .3mm solid #DCE3F0; border-left: 1.4mm solid #F2B705; border-radius: 2mm; background: #fffaf0; font-size: 9.5pt; }
-.mr-be b { text-align: right; } .mr-be b.up { color: #1E8E4E; } .mr-be b.dn { color: #D23B3B; }
-.mr-cols { grid-template-columns: 150mm 1fr !important; }
-.mr-sum td { padding: 2.6mm 3mm !important; }
 /* 3.99.433: THE SEAL STICKER LAYOUT FIXED: no gold inner line (no white strip at the sides: the blue head and the gold foot
    frame it), a smaller logo ring that never touches the foot band, and the words fit above the foot band (at most 2 lines) */
 .eos { box-shadow: none !important; grid-template-columns: 15.5mm 1fr !important; gap: 2.6mm !important; padding-left: 3mm !important; padding-right: 3mm !important; padding-bottom: 3.2mm !important; }
@@ -5914,17 +5873,6 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.502: the Sales Report and Profit & Loss in PORTRAIT (210 x 297 mm) */
 .page.bare:has(> .mr.pt) { padding: 0; width: 210mm; height: 297mm; min-height: 297mm; overflow: hidden; }
 .mr.pt { width: 210mm; height: 297mm; }
-.mr.pt .mr-head { padding: 0 10mm; height: 26mm; }
-.mr.pt .mr-head b { font-size: 17pt; } .mr.pt .mr-ht b { font-size: 12pt; } .mr.pt .mr-head small { font-size: 8.5pt; }
-.mr.pt .mr-body { padding: 5mm 10mm 0; }
-.mr.pt .mr-cards { grid-template-columns: repeat(3, 1fr); gap: 3.5mm; }
-.mr.pt .mr-card { height: 22mm; } .mr.pt .mr-card b { font-size: 14pt; margin-top: 2mm; }
-.mr.pt .mr-cols, .mr.pt .mr-pl { grid-template-columns: 1fr; gap: 5mm; }
-.mr.pt .mr-tt { gap: 4mm; }
-.mr.pt .mr-chart { max-height: 92mm; } .mr.pt .mr-plg .mr-chart { max-height: 96mm; }
-.mr.pt .mr-cols, .mr.pt .mr-pl { grid-template-columns: 1fr !important; gap: 5mm !important; }
-.mr.pt .mr-plg .mr-chart { max-height: 72mm !important; } .mr.pt .mr-chart { max-height: 88mm !important; }
-.mr.pt .mr-side .mr-sum { width: 100%; }
 
 /* 3.99.504: private details behind the PIN */
 .vault-box { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--line, #cfd8ea); border-radius: 12px; background: rgba(29, 79, 176, .04); }
@@ -6235,11 +6183,6 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .ria-done p { margin: 8px 0 0; color: #3c4a66; font-size: 14px; line-height: 1.5; }
 .ria-done-m .wfoot { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 @media (max-width: 520px) { .ria-done-m .wfoot .btn { flex: 1 1 100%; justify-content: center; } }
-
-/* 3.99.528: the report's AVG key: the thin royal blue line of the candle chart */
-.mr-key i.ln { height: .6mm !important; border-top: 0 !important; background: #1d4fb0; border-radius: .3mm; }
-/* 3.99.528: the Sales Report / Profit & Loss tables: white words on their royal blue head (the ink-saving head colour hid them) */
-.page .mr-t thead th { color: #fff; }
 
 /* 3.99.528: A CLOSED ACCOUNT: its balance due in red; the payment form says it takes only payments up to that balance */
 .due-card.closed, #main .due-card.closed { border-color: #f3c4c4; border-left: 6px solid #d23b3b; box-shadow: 0 4px 16px rgba(210, 59, 59, .08); background: #fff6f6; }
@@ -6806,7 +6749,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-bsec.fit .eos .eos-micro.b span { font-size: 6.2pt !important; line-height: 3.2mm !important; }
 /* 3.99.565: EVERY PAPER'S LOGO IN A GOLD RING, like the ID card's top logo (white circle, even gold ring) */
 .page .ph2 .ph-logo-ring { box-sizing: border-box; border: .75mm solid #e0a800 !important; }
-.page .ja-left .ph-logo, .page .rp-brand .ph-logo, .page .cvr-logo, .page .cv3-co img, .page .qc-card-logo, .mr-co .mr-logo {
+.page .ja-left .ph-logo, .page .rp-brand .ph-logo, .page .cvr-logo, .page .cv3-co img, .page .qc-card-logo {
   box-sizing: border-box; border-radius: 50%; background: #fff; border: .7mm solid #e0a800; padding: .8mm; box-shadow: none; object-fit: contain; }
 .page .qc-card-logo, .psv .cvr-logo { border-width: .5mm; padding: .5mm; }
 /* 3.99.565: the foot address on ONE line (no OFFICE word), as big as fits beside the number */

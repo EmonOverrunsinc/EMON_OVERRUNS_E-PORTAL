@@ -162,7 +162,7 @@
   const PRIZE = [0, 10000, 6000, 3000], MKEY = ["", "gold", "silver", "bronze"];
   const amt = (v) => MONEY_FMT.format(Number(v || 0));
   const achHtml = (a, kind) => {
-    if (!a) return `<div class="empty">No achievement yet. It needs the database updates <b>126</b> and <b>130</b>.</div>`;
+    if (!a) return `<div class="empty">No achievement yet.</div>`;
     const shop = kind === "outlet", list = a.medals || [];
     const pool = shop ? "" : (() => {
       const y = a.year || new Date().getFullYear(), lines = [1, 2, 3].map((k) => [k, num(a[`${MKEY[k]}_y`])]), tot = lines.reduce((s, [k, n]) => s + n * PRIZE[k], 0);
@@ -186,16 +186,16 @@
   // 3.99.204: WEEK 2 OF NOVEMBER (the week a medal is for); the Redeem button of a customer's Achieved tab
   const weekOf = (p) => { const d = new Date(`${String(p).slice(0, 10)}T00:00:00`); return `WEEK ${Math.ceil(d.getDate() / 7)} OF ${MON[d.getMonth()]}`; };
   const bindAch = (el, customerId, reload) => el?.querySelectorAll("[data-redeem]").forEach((b) => (b.onclick = async () => {
-    if (!(await confirmBox(`Redeem the medal prizes <b>PHP ${amt(b.dataset.redeem)}</b> to this customer's account? The amount is taken off the balance due (a settlement on the statement) and these medals are marked <b>CLAIMED</b>; they cannot be redeemed again.`, { title: "Redeem to Account", ok: "Redeem" }))) return;
+    if (!(await confirmBox(`Redeem the medal prizes <b>PHP ${amt(b.dataset.redeem)}</b> to this customer's account? It is taken off the balance, and the medals are marked <b>CLAIMED</b>.`, { title: "Redeem to Account", ok: "Redeem" }))) return;
     b.disabled = true;
     const { data, error } = await sb.rpc("redeem_medal_prizes", { p_customer: customerId });
-    if (error) { b.disabled = false; return fail(error, /redeem_medal|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 131 first" : "Could not redeem"); }
+    if (error) { b.disabled = false; return fail(error, /redeem_medal|schema cache|PGRST202/.test(error.message || "") ? "Server update 131 is missing" : "Could not redeem"); }
     toast(`PHP ${amt(data?.amount)} taken off the balance (${data?.order_no || ""}).`); reload?.();
   }));
   // 3.99.208: the medal rules, shown once in the customer's Info tab (not under the medals)
   const medalRules = () => `<table class="mr-tab"><thead><tr><th>Medal</th><th>Weekly minimum</th><th>Prize</th></tr></thead><tbody>
     ${[[1, "GOLD", "100,000", "10,000"], [2, "SILVER", "60,000", "6,000"], [3, "BRONZE", "25,000", "3,000"]].map(([k, n, m, p]) => `<tr><td><span class="mr-dot ${MKEY[k]}"></span>#${k} ${n}</td><td>PHP ${m}</td><td>PHP ${p}</td></tr>`).join("")}</tbody></table>
-    <p class="mr-small">Week = Monday to Sunday · saved on Monday · a redeemed prize is taken off the balance due</p>`;
+    <p class="mr-small">Week: Monday to Sunday</p>`;
   const achievements = (kind, id) => Promise.resolve().then(() => sb.rpc("sales_achievements", { p_kind: kind, p_owner: id })).then((r) => (r.error ? null : r.data)).catch(() => null);
   // 3.99.386: VIP = a customer with a credit limit of PHP 1,000,000 or more: the gold animated badge near the name (back again)
   const vipBox = (limit) => (num(limit) >= 1000000 ? `<span class="vip-box" title="VIP · credit limit PHP ${peso(limit)}">${ic("crown")}<b>VIP</b></span>` : "");
@@ -420,7 +420,7 @@
       return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())} ${p2(h % 12 || 12)}:${p2(m.getMinutes())} ${h < 12 ? "A.M" : "P.M"}`; };
     const rows = (entries || []).filter((e) => e && e.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
-    const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${rows.length} line(s)`].join("\n");
+    const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
     downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself, opens in Notepad
   }
@@ -630,7 +630,7 @@
     [/numeric field overflow/i, "A number is too large."],
     [/jwt expired|invalid jwt|jwserror|token is expired/i, "Your session has expired. Please sign in again."],
     [/canceling statement due to statement timeout/i, "The server took too long to respond. Please try again."],
-    [/could not find the function|in the schema cache/i, "This feature needs a database update. Please contact EMON HASAN."],
+    [/could not find the function|in the schema cache/i, "Please tell EMON HASAN."],
     [/invalid login credentials/i, "The login or password is incorrect."],
     [/payload too large|exceeded the maximum allowed size|entity too large/i, "The file is too large."],
     [/\[object Object\]/, "Something went wrong. Please try again."],
@@ -647,6 +647,9 @@
     }
     return t.replace(/([^\s.!?)…])\s*$/, "$1.");
   }
+  const whyText = (e) => plainError(e?.message || e); // 3.99.753: the same plain words inside a page
+  // 3.99.753: the number with the right word: 1 file, 2 files, 3 boxes
+  const many = (n, one) => `${qtyText(n)} ${Number(n) === 1 ? one : one + (/(x|s|ch|sh)$/.test(one) ? "es" : "s")}`;
   function stackToasts() {
     let y = document.querySelector(".topbar") ? 70 : 16;
     const ts = $$(".toast"), hs = ts.map((t) => t.offsetHeight); // 3.99.569: all measured first, then placed (one layout, not one per message)
@@ -658,7 +661,7 @@
   // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active Digital Signature (the ID card
   // activated at the office) a login may view but not save (SQL 193)
   const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|^\s*not allowed\.?\s*$/i.test(String(e.message || "")));
-  const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "Your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
+  const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "You can view but not save. Activate your ID card at the office.");
   function fail(error, what) {
     if (error?.code === "AUTH_CANCELLED") return; // 3.99.635: the Director closed the Authorization
     console.error(error);
@@ -1286,7 +1289,7 @@
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint reader, Face ID or phone PIN · no password</small>` : ""}
+      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint, Face ID or phone PIN</small>` : ""}
       <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
       <div class="lg-or"><span>or with your login and password</span></div>
       <label class="fl" for="lgId">Login</label>
@@ -1432,7 +1435,7 @@
         show("#clNew", true); return $("#clNew1").focus();
       }
       if (data.state === "account_exists") return msg("warn", `<b>You already have a portal account with your email ${esc(data.email_hint || "")}.</b> Sign in with your email and password, and ask EMON HASAN to link it to your employee profile.`);
-      const why = { no_account: "The first sign-in with the ID card needs the database update 039_card_first_password.sql. Ask EMON HASAN.", blocked: "Your login is blocked. Ask EMON HASAN.",
+      const why = { no_account: "The first sign-in with the ID card is not ready: server update 039 is missing. Ask EMON HASAN.", blocked: "Your login is blocked. Ask EMON HASAN.",
         replaced: "This ID card was replaced by a newer card. Use your new ID card.", ended: "This ID card is no longer valid.", inactive: "This ID card is not activated yet. Ask EMON HASAN.", frozen: "Your access is locked. Contact the EMON OVERRUNS Office to unfreeze.", blacklisted: "This ID card is blacklisted.",
         expired: `This ID card expired on ${esc(mdy(data.valid_until))}. Ask EMON HASAN for a new card.`, invalid: "This ID card is not valid." }[data.state] || "This ID card cannot sign in.";
       msg("err", why);
@@ -2208,7 +2211,7 @@
     if (!rel?.version || !rel.url || !appNewer(rel.version, mine) || !/^https:\/\/github\.com\/EmonOverrunsinc\//.test(rel.url)) return;
     if ($(".modal.app-update")) return;
     const m = modal("New ERP System App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the ERP System app is ready</b> (this phone has ${esc(mine)}).</p>
-        <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install (if Android asks, allow installing from this source). Your sign-in stays.</p>
+        <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install.</p>
         <p class="muted small">From this version on, the app updates itself.</p></div>`,
       `<button type="button" class="btn" data-later>Later</button><button type="button" class="btn primary" data-now>${ic("download")} Update Now</button>`, { cls: "app-update" });
     $("[data-later]", m.el).onclick = m.close;
@@ -2323,7 +2326,7 @@
       }
     } catch (err) {
       if (pushUser && pushUser === meId()) toast("Background alerts are on for this device."); // connected meanwhile (the app sends its address when ready)
-      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Could not connect this device to background alerts. Please wait a few seconds and tap Enable alerts again.", true);
+      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Alerts could not be turned on. Tap Enable alerts again.", true);
     } finally { refreshAlertBars(); }
   });
   const refreshBadge = () => refreshBadges(true);
@@ -2532,7 +2535,7 @@
       try { const cap = track.getCapabilities?.() || {}; if (cap.focusMode?.includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {}); } catch (_) {} // sharp at a short distance
       d.classList.toggle("front", isFront(track)); // the front camera is shown like a mirror
       if (!det) { $("#scCapL", d).hidden = false; $("#scCapL", d).innerHTML = `${ic("camera")} Take Photo`; msg(`${hint} A long barcode (PDF417): hold closer, about 15 cm, so it fills the box, or press Take Photo.`); }
-      if (s.backFailed) { $("#scCapL", d).hidden = false; msg("The back camera did not start, so the front camera is on. Press Switch Camera to try another camera, or Open Camera."); }
+      if (s.backFailed) { $("#scCapL", d).hidden = false; msg("The front camera is on. Press Switch Camera for the back camera."); }
       cameras().then((list) => { if (live()) { cams = list; $("#scSwitch", d).hidden = cams.length < 2; } }, () => {});
       const video = $("#scVideo", d);
       if (det) {
@@ -3821,7 +3824,7 @@
     }
     if (!numbers.size) return;
     const { data, error } = await sb.rpc("document_people", { p_numbers: [...numbers], p_profiles: [] });
-    if (error) { toast("EOID details unavailable. Check your internet connection and database update 157.", true); return; }
+    if (error) { toast("The card details could not be loaded. Check your internet connection.", true); return; }
     const byNumber = new Map((data || []).map(row => [row.employee_no, row]));
     const localDay = stamp => new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     for (const { node, value } of nodes) {
@@ -4203,7 +4206,7 @@
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
       trx ? null : sb.rpc("issue_document_trx").then(({ data, error }) => {
-        if (error || !data) { toast("Document TRX unavailable. Check your internet connection and database update 157.", true); return; }
+        if (error || !data) { toast("The TRX ID could not be loaded. Check your internet connection.", true); return; }
         footers.forEach(f => { f.textContent = "TRX ID " + String(data).toUpperCase(); });
       }),
       // 3.99.491: a record signed with an Digital Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
@@ -4425,7 +4428,7 @@
         b.disabled = true;
         const { error: e2 } = await sb.rpc("set_form_visible", { p_key: b.dataset.vis, p_visible: show });
         b.disabled = false;
-        if (e2) return fail(e2, /set_form_visible/.test(e2.message || "") ? "Run 061_form_visible.sql in Supabase first" : "Could not change the form");
+        if (e2) return fail(e2, /set_form_visible/.test(e2.message || "") ? "Server update 061 is missing" : "Could not change the form");
         toast(show ? "The form is shown to everyone again." : "The form is hidden. Only you see it now."); load();
       }));
       setRecords(`Forms: ${built.length + rows.length}`);
@@ -4510,7 +4513,7 @@
     const [key, id] = h.slice(1).split("/");
     if (S.profile && S.profile.role !== "admin" && isStaff()) {
       if (esignMe === null) esignMe = await Promise.resolve(sb.rpc("esign_ok")).then((r) => (r.error ? true : !!r.data), () => true);
-      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Your Digital Signature is not active. Activate your ID card at the office.</span></div>`);
+      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Activate your ID card at the office.</span></div>`);
     }
     const t = ESIGN_T[key]; if (!t || !id || !isStaff()) return;
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
@@ -4518,7 +4521,7 @@
     const ok = data.state === "VALID";
     // 3.99.493: one small line, like the mark on the papers: DIGITAL SIGNATURE VERIFIED · number · who · date
     const word = ok ? "DIGITAL SIGNATURE VERIFIED" : data.state === "CHANGED" ? "DIGITAL SIGNATURE · CHANGED AFTER SIGNING" : "DIGITAL SIGNATURE · INVALID";
-    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${data.count} signature(s)`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
+    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${many(data.count, "signature")}`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
     const hero = $("#main .cust-hero, #main .os-hero, #main .ep-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
   async function route() {
@@ -4567,7 +4570,7 @@
         const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: "" });
         b.disabled = false;
         if (e2) return msg("Could not check. Try again.");
-        if (!data?.ok) return msg(/Wrong password/.test(data?.why || "") ? "Run the database update 226 first, or type your password." : data?.why || "Not confirmed.");
+        if (!data?.ok) return msg(/Wrong password/.test(data?.why || "") ? "Type your password." : data?.why || "Not confirmed.");
         ok = true; vaultUntil = Date.now() + 10 * 60 * 1000; m.close(); resolve(true);
       };
       setTimeout(() => $("#vpA", m.el)?.focus(), 60);
@@ -4769,8 +4772,8 @@
   // another device, or the session was ended (e.g. the device was removed)
   let mySid = "";
   const kickedWhy = () => (stored(SID_KEY) && mySid && stored(SID_KEY) !== mySid
-    ? "Your account was signed in again in another tab or window, so this one was signed out. Only one sign-in at a time is allowed."
-    : "This device was signed out because your account was signed in on another device, or the session was ended. Only one device at a time is allowed. Sign in again to use the portal here.");
+    ? "Signed out: your account is open in another window."
+    : "Signed out: your account was opened on another device. Sign in again to use it here.");
   async function aliveCheck(force) {
     if (!S.session || document.hidden || (!force && Date.now() - aliveAt < 25000)) return;
     const t0 = aliveAt = Date.now();
@@ -4871,7 +4874,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

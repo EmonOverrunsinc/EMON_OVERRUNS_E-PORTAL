@@ -165,7 +165,7 @@
       const { data, error } = await sb.rpc("submit_change_request", { p_table: table, p_id: row.id, p_changes: changes, p_reason: reason, p_label: label });
       if (error) {
         btn.disabled = false;
-        return fail(error, /reason/i.test(error.message || "") ? "Run the database update 022_update_2_9.sql first (a correction then needs no reason)" : admin ? "Could not save the changes" : "Could not send the correction");
+        return fail(error, /reason/i.test(error.message || "") ? "Server update 022 is missing" : admin ? "Could not save the changes" : "Could not send the correction");
       }
       m.close();
       toast(admin ? "Saved — the record shows the new details." : `Correction ${data.request_no} sent to the ${boss} for approval. You will be told when it is approved.`);
@@ -179,12 +179,12 @@
     if (!isAdmin() || !DELETABLE.includes(table)) return;
     // A carried-out order letter is also undone (see undo_order in the database).
     const undo = table === "order_letters" && row.status === "applied" && row.stock_bill_id
-      ? `<br><br>This Released Notice was carried out, so deleting it also <b>undoes it</b>: the e-bill goes back to SHIP, and its released date, released charge and shipping fee are removed.`
+      ? `<br><br>This also <b>undoes the release</b>: the e-bill goes back to SHIP without its released charge and shipping fee.`
       : table === "order_letters" && row.status === "applied" && row.memo_bill_id
       ? `<br><br>This memo paid <b>BDT ${peso(row.amount_bdt)}</b> on E-Bill ${esc(row.stock_info?.bill_no || "")}, so deleting it also <b>removes that payment</b>: the e-bill's balance goes back up.`
       : table === "order_letters" && row.status === "applied"
-      ? `<br><br>This order was carried out, so deleting it also <b>undoes it</b>: the status goes back to what it was before the order (if no later order changed it again), and a charge or settlement adjustment is removed from the balance and the statements.` : "";
-    if (!(await E.confirmBox(`Delete <b>${esc(label)}</b> permanently? It will be removed from the portal with its files and its history lines, and cannot be brought back.${undo}`, { title: "Delete Record", ok: "Delete", danger: true }))) return;
+      ? `<br><br>This also <b>undoes the order</b>: the status goes back, and its charge or adjustment is removed.` : "";
+    if (!(await E.confirmBox(`Delete <b>${esc(label)}</b> permanently? Its files and history are deleted too. This cannot be undone.${undo}`, { title: "Delete Record", ok: "Delete", danger: true }))) return;
     const { data: paths, error } = await sb.rpc("delete_record", { p_table: table, p_id: row.id });
     if (error) return fail(error, "Could not delete");
     const files = [...new Set((paths || []).filter(Boolean))];
@@ -253,7 +253,7 @@
           <table class="grid cr-diff"><thead><tr><th>Field</th><th>Original</th><th>Corrected</th></tr></thead><tbody>
             ${Object.keys(r.changes || {}).map((k) => `<tr><td>${esc(fieldLabel(r.target_table, k))}</td><td class="old">${esc(showVal(r.previous?.[k]))}</td><td class="new">${esc(showVal(r.changes[k]))}</td></tr>`).join("")}</tbody></table>
           ${r.status !== "pending" ? `<div class="cr-done">${r.status === "approved" ? "Approved" : "Rejected"} by ${esc(r.reviewed_by_name || "")} · ${esc(E.dateTime(r.reviewed_at))}${r.review_note ? " — " + esc(r.review_note) : ""}</div>`
-            : r.target_table === "customers" && !S.mainDirector ? `<div class="cr-done">Waiting for EMON HASAN: a customer's details are changed by EMON HASAN only.</div>`
+            : r.target_table === "customers" && !S.mainDirector ? `<div class="cr-done">Waiting for EMON HASAN</div>`
             : `<div class="cr-act"><input type="text" placeholder="Note (optional)" data-note="${r.id}"><button type="button" class="btn ok" data-cr="${r.id}" data-a="approve">${ic("check")} Approve</button><button type="button" class="btn danger" data-cr="${r.id}" data-a="reject">Reject</button></div>`}
         </article>`).join("") : `<div class="empty">${f === "pending" ? "Nothing waiting for approval." : "Nothing here."}</div>`;
       $$("[data-cr]").forEach((b) => (b.onclick = async () => {
@@ -261,7 +261,7 @@
         b.disabled = true;
         const { error: e2 } = await sb.rpc("review_change_request", { p_id: b.dataset.cr, p_action: b.dataset.a, p_note: note });
         if (e2) { b.disabled = false; return fail(e2, "Could not update the request"); }
-        toast(b.dataset.a === "reject" ? "Rejected — the record stays as it is, and the correction is removed. The person who asked is told." : "Approved — the record shows the new details. The person who asked is told you approved it."); run(f); E.refreshBadge();
+        toast(b.dataset.a === "reject" ? "Rejected. The record stays the same." : "Approved. The record is changed."); run(f); E.refreshBadge();
       }));
       E.setRecords(`Requests: ${rows.length}`);
     };
@@ -282,14 +282,14 @@
       <section class="verify-hero join-hero">
         <div class="vh-badge">${ic("users")}</div>
         <h2>Work with ${esc(C.company.name)}</h2>
-        <p>${list.length ? "Choose an open position and apply in a few minutes. Create your free account, fill in the job application, and we will get back to you." : "Thank you for your interest in joining our team."}</p>
+        <p>${list.length ? "Choose a position, create your free account and apply." : "Thank you for your interest in joining our team."}</p>
       </section>
       ${list.length ? `<h3 class="home-h">Open Positions <span class="muted">(${list.length})</span></h3>
         <div class="pos-grid">${list.map((p) => `<article class="pos-card"><h4>${esc(p.title)}</h4><div class="pos-co">${esc(p.company_name || C.company.name)}</div>
           <div class="pos-meta">${num(p.monthly_salary) ? `<span>PHP ${peso(p.monthly_salary)} / month</span>` : ""}${p.duty_hours ? `<span>${esc(p.duty_hours)}</span>` : ""}</div>
           ${p.description ? `<p>${esc(p.description)}</p>` : "<p></p>"}<button type="button" class="btn primary" data-join="${p.id}">Apply Now</button></article>`).join("")}</div>`
       : `<div class="join-empty"><div class="je-ic">${ic("doc")}</div><h3>No open positions right now</h3>
-          <p>We post new jobs here first. Please check again soon — or send us a message and we will keep you in mind for the next opening.</p>
+          <p>New jobs are posted here first. Please check again soon.</p>
           <div class="btnrow center"><a class="btn primary" href="#contact">${ic("mail")} Contact Us</a><a class="btn" href="#dashboard">Back to Sign In</a></div></div>`}`;
     $$("[data-join]").forEach((b) => (b.onclick = () => {
       keepApply(b.dataset.join);
@@ -348,7 +348,7 @@
         <div class="as-ic">${a.status === "approved" ? ic("check") : ic("doc")}</div>
         <div><h2>${a.status === "approved" ? "Welcome to the Team!" : "Under Review"}</h2>
           <p>${a.status === "approved" ? `Approval No <b>${esc(a.approval_no || "")}</b>. Sign out and sign in again to open the portal.`
-            : "Next: download the application form, sign it, and bring it to the office. The office uploads your signed form and EMON HASAN approves your application (EMON HASAN's signature is printed by the portal). This page opens the full portal by itself once you are approved."}</p></div></section>
+            : "Next: download the form, sign it and bring it to the office. The portal opens here after approval."}</p></div></section>
       <div class="ch-ids big-ids">${E.idBox("Application No", a.application_no)}${E.idBox("Position", a.position_title)}${E.idBox("Company", a.company_name)}${E.idBox("Submitted", mdy(a.created_at))}${E.idBox("Status", a.status.toUpperCase())}</div>
       <div class="docgrid">${E.docCard({ key: "myja", title: `Job Application Form ${a.application_no}`, sub: "Download, print and sign", ownerType: "job_application", ownerId: a.id, att, print: () => E.printJobApp(a), canUpload: false, printLabel: "Download / Print Form",
         approved: a.status === "approved" && a.approved_by_name ? { name: a.approved_by_name, at: a.approved_at } : null })}</div>
@@ -359,7 +359,7 @@
     E.bindDocCards($("#main"), () => applicantStatus(a));
     if ($("#asPhoto")) $("#asPhoto").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const ok = await addApplicationPhoto(a, f); toast(ok ? "Photo added." : "The photo could not be added.", !ok); applicantStatus(a); };
     if ($("#asCheck")) $("#asCheck").onclick = async () => { S.profile = null; E.route(); };
-    if ($("#asReq")) $("#asReq").onchange = async (e) => { const here = E.stillHere(), f = await E.uploadRecords("job_application", a.id, "requirement", Array.from(e.target.files)); toast(f ? `${f} file(s) failed to upload.` : "Uploaded.", f > 0); if (here()) applicantStatus(a); };
+    if ($("#asReq")) $("#asReq").onchange = async (e) => { const here = E.stillHere(), f = await E.uploadRecords("job_application", a.id, "requirement", Array.from(e.target.files)); toast(f ? `${E.many(f, "file")} failed to upload.` : "Uploaded.", f > 0); if (here()) applicantStatus(a); };
   }
 
 
@@ -505,7 +505,7 @@
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(t)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: t })).then((r) => r, () => ({ data: null })); if (old) t = old; }
       const [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
       const out = $("#vfResult"); if (!out) return;
-      if (error) { out.innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(error.message)}</div></div>`; return; }
+      if (error) { out.innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(E.whyText(error))}</div></div>`; return; }
       if (!data?.found) {
         const sealOf = await sb.rpc("seal_by_ref", { p_ref: shown }).then((r) => r.data, () => null); // 3.99.240
         if (sealOf && !check._seal) { check._seal = true; try { await check(sealOf); } finally { check._seal = false; } return; }
@@ -961,7 +961,7 @@
       e.stopPropagation();
       if (!(await E.confirmBox("Delete this message? It is removed for both of you.", { title: "Delete Message", ok: "Delete", danger: true }))) return;
       const { data: path, error } = await sb.rpc("message_delete", { p_id: b.dataset.del });
-      if (error) return fail(error, /message_delete|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 151 first" : "Could not delete");
+      if (error) return fail(error, /message_delete|PGRST202|schema cache/.test(error.message || "") ? "Server update 151 is missing" : "Could not delete");
       if (path) sb.storage.from("records").remove([path]).catch(() => {});
       CH.msgs = CH.msgs.filter((x) => x.id !== b.dataset.del); renderMessages();
     }));

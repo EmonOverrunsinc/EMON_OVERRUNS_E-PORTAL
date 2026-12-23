@@ -11,7 +11,7 @@
   const { sb, esc, peso, mdy, $, $$, isAdmin, ic, busy, num, qtyText, toast, fail, bdt } = E;
 
   const needSql = (er) => /mfg_|PGRST202|schema cache/i.test(`${er?.code} ${er?.message}`);
-  const NEED = `<div class="empty">Manufacturing needs the database update <b>310</b>.</div>`;
+  const NEED = `<div class="empty">Manufacturing is not ready: server update 310 is missing.</div>`;
   const many = (n, one, more = one + "s") => `${qtyText(n)} ${num(n) === 1 ? one : more}`;
   const good = (l) => num(l.received) - num(l.rejected);
   // what waits at each step of a lot
@@ -43,7 +43,7 @@
     async function load() {
       const { data, error } = await sb.rpc("mfg_lots", { p_all: all });
       if (!here()) return;
-      if (error || !data) { $("#mfBody").innerHTML = !error || needSql(error) ? NEED : `<div class="empty">${esc(error.message)}</div>`; return; }
+      if (error || !data) { $("#mfBody").innerHTML = !error || needSql(error) ? NEED : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
       const link = (key, icon, label) => (E.canOpen(key) ? `<a class="btn" href="#${key}">${ic(icon)} ${label}</a>` : "");
       $("#mfBody").innerHTML = `
         <div class="mf-flow" id="mfFlow">${STEPS.map((s) => { const n = data.filter((l) => s.pcs(l) > 0), p = n.reduce((t, l) => t + s.pcs(l), 0), b = s.boxes ? n.reduce((t, l) => t + s.boxes(l), 0) : 0;
@@ -57,7 +57,7 @@
         $("#mfRes").innerHTML = E.grid({ cols: [{ label: "Lot No", html: (r) => `<b class="mono nw">${esc(r.lot_no)}</b>` }, { label: "Lot", get: (r) => r.name }, { label: "Bought", num: true, get: (r) => qtyText(r.bought) },
           { label: "Received", num: true, get: (r) => qtyText(r.received) }, { label: "Completed", num: true, get: (r) => qtyText(r.completed) }, { label: "Boxes", num: true, get: (r) => qtyText(r.boxes) },
           { label: "Shipped", num: true, html: (r) => `${qtyText(r.shipped)}${line(r)}` }, { label: "Cost per Pc (BDT)", num: true, get: (r) => (r.cost_pc == null ? "—" : peso(r.cost_pc)) }, { label: "Status", html: stepPill }],
-          rows, onRow: true, empty: s ? "No lot waits at this step." : "No approved lots yet. Press New Lot Purchase; after EMON HASAN approves it, it comes here." });
+          rows, onRow: true, empty: s ? "No lot waits at this step." : "No approved lots yet." });
         E.bindGrid($("#mfRes"), rows, (r) => (location.hash = "mfglot/" + r.id));
         E.setRecords(`Lots: ${rows.length}`);
       };
@@ -81,7 +81,7 @@
     const here = E.stillHere();
     const { data: l, error } = await sb.rpc("mfg_lot", { p_id: id });
     if (!here()) return;
-    if (error || !l) { $("#main").innerHTML = error ? (needSql(error) ? NEED : `<div class="empty">${esc(error.message)}</div>`) : `<div class="empty">Lot not found. <a href="#manufacturing">Back to Manufacturing</a></div>`; return; }
+    if (error || !l) { $("#main").innerHTML = error ? (needSql(error) ? NEED : `<div class="empty">${esc(E.whyText(error))}</div>`) : `<div class="empty">Lot not found. <a href="#manufacturing">Back to Manufacturing</a></div>`; return; }
     $(".band h1").textContent = `${l.lot_no} · ${l.name}`;
     const closed = l.entries.some((e) => e.kind === "closed"), w = E.canWrite("manufacturing") && !closed;
     const left = { received: Math.max(0, num(l.bought) - num(l.received)), completed: good(l) - num(l.completed), boxed: num(l.completed) - num(l.boxed), shipped: num(l.boxed) - num(l.shipped) };
@@ -108,7 +108,7 @@
       ${l.bills.length ? `<section class="box"><h3>E-Bills of this lot</h3><div class="mf-grid" id="mfBills">${E.grid({ cols: [{ label: "E-Bill", html: (b) => `<b class="mono nw">${esc(b.batch || b.bill_no)}</b>` }, { label: "Ship Date", get: (b) => mdy(b.ship_date) || "—" }, { label: "Boxes", num: true, get: (b) => qtyText(b.boxes) },
         { label: "Arrived", num: true, get: (b) => qtyText(b.arrived) }, { label: "Sold", num: true, get: (b) => qtyText(b.sold) }, { label: "Status", html: (b) => E.ebillPill(b.status) }], rows: l.bills, onRow: E.canOpen("stockbill"), limit: 0 })}</div></section>` : ""}
       <section class="box"><h3>Entries</h3><div class="mf-grid" id="mfLog">${E.grid({ cols: [{ label: "Date", get: (e) => mdy(e.day) }, { label: "Step", html: (e) => `<b>${KIND[e.kind]}</b>` }, { label: "Details", html: what, wrap: true }, { label: "Amount (BDT)", num: true, get: (e) => (e.kind === "cost" ? peso(e.amount) : "") },
-        { label: "By", get: (e) => e.by || "" }, ...(E.canWrite("manufacturing") ? [{ label: "", html: (e) => (e.kind === "shipped" && !e.bill_no ? `<button type="button" class="btn small" data-bill="${esc(e.id)}">Add E-Bill</button> ` : "") + (isAdmin() ? `<button type="button" class="btn small" data-undo="${esc(e.id)}">Take Back</button>` : "") }] : [])], rows: l.entries, empty: "Nothing recorded yet. Press Receive when the pcs are in the warehouse." })}</div></section>`;
+        { label: "By", get: (e) => e.by || "" }, ...(E.canWrite("manufacturing") ? [{ label: "", html: (e) => (e.kind === "shipped" && !e.bill_no ? `<button type="button" class="btn small" data-bill="${esc(e.id)}">Add E-Bill</button> ` : "") + (isAdmin() ? `<button type="button" class="btn small" data-undo="${esc(e.id)}">Take Back</button>` : "") }] : [])], rows: l.entries, empty: "Nothing recorded yet." })}</div></section>`;
     if (l.bills.length && E.canOpen("stockbill")) E.bindGrid($("#mfBills"), l.bills, (b) => (location.hash = "stockbill/" + b.id));
     E.setRecords(`Entries: ${l.entries.length}`);
     $$("[data-do]").forEach((b) => (b.onclick = () => entry(l, b.dataset.do, left, () => V.mfglot(id))));
@@ -141,7 +141,7 @@
   // one entry: the pcs left at the step stand in the box already
   async function entry(l, kind, left, done) {
     if (kind === "closed") {
-      if (!(await E.confirmBox(`Finish lot <b>${esc(l.lot_no)}</b>? Nothing more can be recorded on it. You can take this back later.`, { title: "Finish Lot", ok: "Finish" }))) return;
+      if (!(await E.confirmBox(`Finish lot <b>${esc(l.lot_no)}</b>? You can take this back later.`, { title: "Finish Lot", ok: "Finish" }))) return;
       const { error } = await sb.rpc("mfg_save", { p_lot: l.id, p_kind: "closed", p_data: {} });
       if (error) return fail(error, "Could not finish the lot");
       toast("Lot finished."); return done();
