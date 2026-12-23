@@ -171,10 +171,14 @@
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
   // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
   // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
+  // 3.99.757: after OPEN_UNTIL (Manila time) OPEN NOW is gone: a shop not opened by then offers only CLOSED NOW, and
+  // the regular opening time counts for the day (SQL 324). Change the hour here and in SQL 324 (private.door_open_until).
+  const OPEN_UNTIL = "17:00";
+  const late = () => hmNow() >= OPEN_UNTIL;
   const doorTile = (o) => {
     const s = doorOf(o);
     if (s === "closed") return "";
-    return s === "open"
+    return s === "open" || late()
       ? `<button type="button" class="os-tile door-tile shut" id="osDoorBtn" data-door="close" hidden>${ic("x")}<span>Closed Now</span></button>`
       : `<button type="button" class="os-tile door-tile go" id="osDoorBtn" data-door="open" hidden>${ic("check")}<span>Open Now</span></button>`;
   };
@@ -183,7 +187,7 @@
     const reset = isAdmin() && s !== "new" ? ` <button type="button" class="linkbtn" id="osDoorReset">Reset today</button>` : "";
     // not pressed: the shop's regular hours count for the day (opened but not closed: the regular closing time)
     const reg = (v) => esc(hourText(v) || "—");
-    const times = s === "closed" ? `Today: opened <b>${esc(hourText(t.opens))}</b> · closed <b>${esc(hourText(t.closes))}</b>${by}`
+    const times = s === "closed" ? `Today: ${t.opens ? `opened <b>${esc(hourText(t.opens))}</b>` : `regular opening <b>${reg(o.opens)}</b>`} · closed <b>${esc(hourText(t.closes))}</b>${by}`
       : s === "open" ? `Today: opened <b>${esc(hourText(t.opens))}</b>${by} · regular closing <b>${reg(o.closes)}</b>`
       : hoursOf(o) ? `Today: regular hours <b>${reg(o.opens)} – ${reg(o.closes)}</b>` : "";
     return `<p class="os-doorline">${ic("clock")}<span>${times}<span id="osDoorHint">${can && s !== "closed" ? "Checking your location…" : ""}</span>${reset}</span></p>`;
@@ -209,6 +213,9 @@
     let pin = null, timer = 0;
     const check = async () => {
       if (!btn.isConnected) { clearInterval(timer); return; }
+      if (btn.dataset.door === "open" && late()) { // the page was open past the hour: OPEN NOW turns into CLOSED NOW
+        btn.dataset.door = "close"; btn.className = "os-tile door-tile shut"; btn.innerHTML = `${ic("x")}<span>Closed Now</span>`;
+      }
       try {
         const me = await where(), d = distM(me, pin), near = d <= pin.radius_m + Math.min(Math.max(me.acc || 0, 0), 100);
         btn.hidden = !near;
@@ -217,7 +224,7 @@
       if ($("#osDoorAgain")) $("#osDoorAgain").onclick = () => { say("Checking your location…"); check(); };
     };
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
-      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252." : esc(error.message));
+      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252 and 324." : esc(error.message));
       pin = Array.isArray(data) ? data[0] : data;
       if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
       check(); timer = setInterval(check, 60000);
@@ -228,7 +235,7 @@
       const open = btn.dataset.door === "open", t = hourText(hmNow());
       const ok = await E.confirmBox(open
         ? `Are you sure you want to open <b>${esc(o.code)}</b> now?<br><br>Today's opening time <b>${esc(t)}</b> is saved.`
-        : `Are you sure you want to close <b>${esc(o.code)}</b> now?<br><br>Today's closing time <b>${esc(t)}</b> is saved and both buttons are locked until tomorrow.`,
+        : `Are you sure you want to close <b>${esc(o.code)}</b> now?<br><br>Today's closing time <b>${esc(t)}</b> is saved and both buttons are locked until tomorrow.${doorOf(o) === "new" ? `<br><br>OPEN NOW was not pressed today, so the regular opening time <b>${esc(hourText(o.opens) || "—")}</b> counts.` : ""}`,
         { title: open ? "Open the Store" : "Close the Store", ok: open ? "Yes, Open Now" : "Yes, Close Now", danger: !open });
       if (!ok) return;
       btn.disabled = true; btn.classList.add("is-busy");
