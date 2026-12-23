@@ -3343,7 +3343,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
     ["Lot Purchases", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
     ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
-    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"]];
+    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"], ["Open Boxes", "box_shares"]];
   async function dataBackup(btn) {
     if (btn.disabled) return;
     btn.disabled = true; const msg = $("#bkMsg"), sheets = [], skipped = [];
