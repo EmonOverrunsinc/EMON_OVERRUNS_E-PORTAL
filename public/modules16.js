@@ -197,9 +197,11 @@
   // SQL 320: THE LOGIN RECORD: every sign in, wrong password and block, with the IP address, the place and the device. It is
   // only read here: the server lets nobody change or delete it, and there is no download.
   const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED" };
-  const logRow = (x, who) => `<div class="lr-row ${x.suspicious ? "bad" : ""}"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
+  E.loginEvents = EV;
+  const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
+  const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
     ${who ? `<span class="lr-who">${esc(x.person || "UNKNOWN LOGIN")}</span>` : ""}${x.note ? `<span>${esc(x.note)}</span>` : ""}
-    <small>${[x.device_name, [x.place, x.country].filter(Boolean).join(", "), x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small></div>`;
+    <small>${[x.device_name, [x.place, x.country].filter(Boolean).join(", "), x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small></a>`;
   E.loginRecord = (userId, name) => {
     const m = E.modal(`Login Record${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div>
       <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change, delete or download this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
@@ -215,6 +217,7 @@
       if (error) { $("#lrList", m.el).innerHTML = `<div class="empty">The login record is not on the server yet (SQL 320).</div>`; return; }
       rows = more ? rows.concat(data) : data;
       $("#lrList", m.el).innerHTML = rows.length ? rows.map((x) => logRow(x, !userId)).join("") : `<div class="empty">Nothing here yet.</div>`;
+      $$("#lrList a", m.el).forEach((a) => (a.onclick = () => m.close()));
       $("#lrMore", m.el).hidden = data.length < 50;
     };
     $("[data-x]", m.el).onclick = () => m.close();

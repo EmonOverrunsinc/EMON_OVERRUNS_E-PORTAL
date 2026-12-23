@@ -4,6 +4,7 @@
    * #tracking/<id>       one employee: the work place and its full address, the map (locked: zoom in / out only), the last
                           location with its full address and IP, and the location log (3.99.545: no attendance calendar)
    * #tracking/day/<day>  OPEN / CLOSE of a day: who pressed it, when, and the exact place on the map (day by day)
+   * #tracking/logins/<day>  LOGIN HISTORY of a day (SQL 320): every login of everybody, EMON HASAN too; a press shows it on the map
    * #tracking/map        the MAP POINTS: every shop, company and office marked on the map (a point each)
    * #privatefiles        every file an employee, an applicant or a customer uploaded and the photos, with its own search
                           (these files are never shown by the search at the top) */
@@ -182,13 +183,14 @@
   };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
-  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "Tracking"], ["tracking/day", "clock", "Open / Close"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
+  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "Tracking"], ["tracking/logins", "lock", "Login History"], ["tracking/day", "clock", "Open / Close"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg, extra) => {
     if (!E.S.mainDirector) /* 3.99.635: EMON HASAN only */ { location.hash = "dashboard"; return; }
     if (arg === "map") return mapPoints();
     if (arg === "day") return dayPresses(extra);
+    if (arg === "logins") return loginDays(extra);
     if (arg) return person(arg);
     return people();
   };
@@ -258,18 +260,22 @@
   // ======================================================================
   // SQL 270: OPEN / CLOSE, DAY BY DAY: who pressed Open (the office) and Open / Closed Now (the stores), when and exactly where
   // ======================================================================
-  async function dayPresses(day) {
+  // a page of one day (page: tracking/day or tracking/logins): the day before, the day, the next day, the map and the list
+  function dayPage(page, day, more = "") {
     const now = localOf(new Date(), TZ).day; // the day in Manila
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day || "") || day > now) day = now;
     const step = (n) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
     const word = day === now ? "TODAY" : step(1) === now ? "YESTERDAY" : new Date(day + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long" }).toUpperCase();
-    E.shell("settings", "Tracking", `${nav("tracking/day")}
-      <div class="tkd-nav"><a class="btn" href="#tracking/day/${step(-1)}" aria-label="The day before">${ic("back")}</a>
+    E.shell("settings", "Tracking", `${nav(page)}
+      <div class="tkd-nav"><a class="btn" href="#${page}/${step(-1)}" aria-label="The day before">${ic("back")}</a>
         <label class="tkd-day"><small>${esc(word)}</small><b>${esc(mdy(day))}</b><input type="date" id="tkdDay" value="${day}" max="${now}" aria-label="Choose the day"></label>
-        <a class="btn${day === now ? " off" : ""}" ${day === now ? 'aria-disabled="true"' : `href="#tracking/day/${step(1)}"`} aria-label="The next day">${ic("next")}</a></div>
+        <a class="btn${day === now ? " off" : ""}" ${day === now ? 'aria-disabled="true"' : `href="#${page}/${step(1)}"`} aria-label="The next day">${ic("next")}</a></div>${more}
       <section class="box trk-box" id="tkdBox" hidden><div class="trk-map" id="tkdMap"></div></section><div id="tkdList">${busy()}</div>`);
-    const here = E.stillHere();
-    $("#tkdDay").onchange = (e) => { if (e.target.value) location.hash = `tracking/day/${e.target.value}`; };
+    $("#tkdDay").onchange = (e) => { if (e.target.value) location.hash = `${page}/${e.target.value}`; };
+    return { day, next: step(1) };
+  }
+  async function dayPresses(arg) {
+    const { day } = dayPage("tracking/day", arg), here = E.stillHere();
     const [{ data, error }, pins] = await Promise.all([sb.from("place_checks").select("*").eq("day", day).order("at"), safe(sb.from("place_pins").select("*"))]);
     if (!here()) return;
     if (error) { $("#tkdList").innerHTML = /place_checks|does not exist|schema cache|PGRST205/i.test(`${error.message} ${error.code}`) ? `<div class="empty">Run the database update <b>270</b> first.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
@@ -289,6 +295,61 @@
     rows.forEach((r, i) => L.marker([r.lat, r.lng], { icon: meIcon(L, `${i + 1} · ${r.person_name.split(" ")[0]} ${at(r)}`, r.action === "open" ? "ok" : "away"), zIndexOffset: 800 }).addTo(map));
     fitAll(L, map, rows.map((r) => [r.lat, r.lng]));
     $$("#tkdList [data-i]").forEach((b) => (b.onclick = () => { const r = rows[+b.dataset.i]; map.setView([r.lat, r.lng], 18); $("#tkdBox").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+  }
+
+  // ======================================================================
+  // SQL 320: LOGIN HISTORY, DAY BY DAY: every login of everybody (EMON HASAN too) and where it was. The exact place is the
+  // phone's GPS point of that moment; without one the city of the IP address is shown as a wide circle: about there, not exact.
+  // ======================================================================
+  const cityCache = new Map();
+  function cityPoint(country, place) {
+    const k = `${country}|${place}`;
+    if (!cityCache.has(k)) cityCache.set(k, (geoQ = geoQ.then(() => new Promise((r) => setTimeout(r, 1100))).then(async () => {
+      try { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=${encodeURIComponent(country.toLowerCase())}&q=${encodeURIComponent(place)}`, { headers: { "Accept-Language": "en" } });
+        const x = (await r.json())[0]; return x ? { lat: +x.lat, lng: +x.lon, about: true } : null; } catch (_) { return null; }
+    })));
+    return cityCache.get(k);
+  }
+  async function loginDays(arg) {
+    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div>`), here = E.stillHere();
+    const from = new Date(`${day}T00:00:00+08:00`), to = new Date(`${next}T00:00:00+08:00`), wide = (t, m) => new Date(+t + m * 6e4).toISOString();
+    const [lg, gps] = await Promise.all([E.allRows(() => sb.from("login_log").select("*").neq("event", "started").gte("at", from.toISOString()).lt("at", to.toISOString()).order("id", { ascending: false }), 1000, 2000),
+      safe(E.allRows(() => sb.from("employee_locations").select("id, profile_id, at, lat, lng, accuracy_m, ip_address").eq("status", "allowed").gte("at", wide(from, -5)).lt("at", wide(to, 15)).order("at"), 1000, 5000))]);
+    if (!here()) return;
+    if (lg.error) { $("#tkdList").innerHTML = `<div class="empty">Run the database update <b>320</b> first.</div>`; return; }
+    // the GPS point of a login: the nearest one of the person from 2 minutes before to 10 after; never for a stopped or a
+    // wrong one (the person's own phone is somewhere else); EMON HASAN has more devices: only from the same IP address
+    const pointOf = (x) => { if (x.suspicious || !x.user_id) return null;
+      return gps.filter((g) => g.lat != null && g.profile_id === x.user_id && (x.user_id !== E.S.profile.id || g.ip_address === x.ip)).map((g) => ({ g, d: new Date(g.at) - new Date(x.at) }))
+        .filter((o) => o.d > -12e4 && o.d < 6e5).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0]?.g || null; };
+    const rows = (lg.data || []).map((x) => ({ x, pt: pointOf(x) })), at = (x) => new Date(x.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+    const cityOf = (x) => [x.place, x.country].filter(Boolean).join(", ");
+    const draw = () => {
+      const q = up($("#tkdQ").value.trim()), list = rows.map((r, i) => ({ ...r, i })).filter(({ x }) => !q || up([x.person, x.ip, cityOf(x), x.device_name].join(" ")).includes(q));
+      E.setRecords?.(`Logins: ${list.length}`);
+      $("#tkdList").innerHTML = list.length ? `<div class="tkd-list">${list.map(({ x, pt, i }) => `<button type="button" class="tkd-row ${x.suspicious ? "close" : "open"}" data-i="${i}"><span class="tkd-n">${ic(pt ? "pin" : "globe")}</span>
+          <span class="tkd-m"><b>${esc(x.person || "UNKNOWN LOGIN")}</b><small>${[x.note, x.device_name, x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small><em>${pt ? "EXACT PLACE FROM GPS" : cityOf(x) ? `ABOUT ${esc(cityOf(x))} (FROM THE IP)` : "PLACE NOT KNOWN"}</em></span>
+          <span class="tkd-t"><b>${esc(at(x))}</b><small>${esc(E.loginEvents[x.event] || x.event)}</small></span></button>`).join("")}</div>`
+        : `<div class="empty">${rows.length ? "No login matches." : "No login on this day."}</div>`;
+      $$("#tkdList [data-i]").forEach((b) => (b.onclick = () => pick(b, rows[+b.dataset.i])));
+    };
+    let mapP = null, last = null;
+    const pick = async (b, r) => {
+      $$("#tkdList .on").forEach((o) => o.classList.remove("on")); b.classList.add("on"); last = r;
+      const em = $("em", b), pt = r.pt || (r.x.country && r.x.place ? await cityPoint(r.x.country, r.x.place) : null);
+      if (!here() || last !== r) return;
+      if (!pt) return toast("The place of this login is not known.", true);
+      $("#tkdBox").hidden = false;
+      const mm = await (mapP ||= makeMap($("#tkdMap"), { lock: false }).catch(() => (mapP = null)));
+      if (!mm || !here() || last !== r) return mm ? null : toast("The map could not load.", true);
+      const { L, map } = mm; map.invalidateSize(); mm.layer?.remove(); mm.layer = L.layerGroup().addTo(map);
+      L.circle([pt.lat, pt.lng], { radius: pt.about ? 5000 : Math.max(+pt.accuracy_m || 0, 10), color: r.x.suspicious ? "#c8102e" : "#1d4fb0", weight: 1, fillOpacity: 0.1 }).addTo(mm.layer);
+      L.marker([pt.lat, pt.lng], { icon: meIcon(L, `${String(r.x.person || "?").split(" ")[0]} ${at(r.x)}${pt.about ? " · ABOUT HERE" : ""}`, r.x.suspicious ? "away" : "ok"), zIndexOffset: 800 }).addTo(mm.layer);
+      map.setView([pt.lat, pt.lng], pt.about ? 11 : 17);
+      $("#tkdBox").scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!pt.about) { const g = await geocode(pt.lat, pt.lng); if (em.isConnected) em.textContent = `${g.line || `${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}`} · WITHIN ${pt.accuracy_m || 0} M`; }
+    };
+    $("#tkdQ").oninput = draw; draw();
   }
 
   // ======================================================================
