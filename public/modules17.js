@@ -477,7 +477,7 @@
     $("#olBody").innerHTML = `
       <!-- 3.99.650: no money boxes at the top of the Stores page -->
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${storeBars(act, m)}`}
-      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a></nav>` : ""}
+      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a>${E.S.mainDirector ? `<a class="os-tile" href="#salescheck">${ic("check")}<span>Verify Sales</span></a>` : ""}</nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your shop is closed." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
       ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden · records kept</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
     rankCards($("#olBody"), m);
@@ -584,6 +584,7 @@
     const peso = mine ? (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : E.peso;
     const ids = [...sales7.map((r) => r.id), ...exps7.map((r) => r.id)];
     const docs = await E.attachmentsOf("outlet", id).catch(() => []); // 3.99.119: the shop's documents
+    const checks = sales7.length ? await sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sales7.map((r) => r.id)).then((r) => (r.error ? [] : r.data || []), () => []) : [];
     const files = ids.length ? ((await sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", ids).order("created_at", { ascending: false })).data || []) : [];
     if (!here()) return;
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
@@ -597,7 +598,10 @@
 
     // 3.99.153: the shop page in a new layout: the head, 4 boxes, the buttons, and tabs (Daily Sales · Expenses & Cash Out ·
     // Employees · Documents). Daily Sales is a day by day table: sales, the day's expenses, cash out, cash left.
-    const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
+    // 3.99.744: VERIFIED / WAITING / REJECTED on the day's sales; a rejected report is corrected by the store once more
+    const checkOf = new Map((checks || []).map((c) => [c.sale_id, c]));
+    const checkMark = (r) => { const c = r && checkOf.get(r.id); return c ? `<span class="sc-st">${checkPill(c)}${c.status === "rejected" && c.reason ? `<small>${esc(c.reason)}</small>` : ""}</span>` : ""; };
+    const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() || checkOf.get(r.id)?.status === "rejected" ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
     const dayOf = (d, k) => sum(exps.filter((x) => x.exp_date === d && x.kind === k), "amount");
     // 3.99.220: CASH LEFT goes on to the next day: the cash left of yesterday + today's sales − the daily operation cost − the cash out
     const days = [...new Set([first.slice(0, 7), m])].flatMap((mm) => chainDays(sales.filter((r) => r.sale_date.startsWith(mm)), exps.filter((r) => r.exp_date.startsWith(mm))))
@@ -608,7 +612,7 @@
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
     const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH LEFT</th><th></th></tr></thead><tbody>
-        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b></td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
+        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b>${checkMark(x.r)}</td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
         <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Left">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
       : empty(`No sales recorded ${inP}.`);
     const xps = exps7.filter((r) => r.kind !== "cashout"), cos = exps7.filter((r) => r.kind === "cashout");
@@ -1318,6 +1322,59 @@
       m.close(); toast(`${E.fullName(cust)} is now the Store Account of ${o.code} (locked).`); o.customer_id = cust.id; E.route();
     };
   }
+  // ---------- 3.99.744: VERIFY SALES (314): only VERIFIED store sales go to the office's books (EMON HASAN) ----------
+  const checkPill = (c) => (c.status === "verified" ? E.pill("verified", "VERIFIED") : c.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("pending", "WAITING"));
+  V.salescheck = async () => {
+    if (!E.S.mainDirector) { location.hash = "outlets"; return; }
+    E.shell("salescheck", "Verify Sales", `<div id="scBody">${busy()}</div>`);
+    const here = E.stillHere();
+    const { data, error } = await sb.rpc("sales_check_list");
+    if (!here()) return;
+    if (error || !data) { $("#scBody").innerHTML = !error || /sales_check|PGRST202/i.test(`${error.code} ${error.message}`) ? `<div class="empty">Verify Sales needs the database update <b>314</b>.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
+    const wait = data.waiting || [], done = data.done || [], P = (v) => `PHP ${peso(v)}`;
+    const line = (k, v, cls = "") => `<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
+    const card = (r) => `<article class="sc-card" data-id="${esc(r.id)}">
+        <header><a href="#outlet/${esc(r.outlet_id)}/${esc(r.day.slice(0, 7))}"><b>${esc(r.code)}</b>${r.name && r.name !== r.code ? ` <span>${esc(r.name)}</span>` : ""}</a><time>${esc(mdy(r.day))}</time></header>
+        <div class="sc-total"><small>Total Sales</small><b>${P(r.total)}</b>${r.changed ? E.pill("partial", "CHANGED") : ""}</div>
+        <div class="sc-lines">${line("Cash", P(r.cash))}${line("GCash", P(r.gcash))}${num(r.other) ? line("Other", P(r.other)) : ""}${line("Expenses", P(r.expenses))}${line("Cash out", P(r.cashout))}${r.pcs != null ? line("Pcs sold", pcs(r.pcs)) : ""}
+          ${r.changed && r.office != null ? line("In the office books now", P(r.office), "old") : ""}</div>
+        <p class="sc-by">${r.by_name ? `Recorded by ${esc(r.by_name)}` : ""}${r.note ? `<br>${esc(r.note)}` : ""}</p>
+        <footer><button type="button" class="btn sc-ok" data-ok="${esc(r.id)}">${ic("check")} VERIFIED</button><button type="button" class="btn sc-no" data-no="${esc(r.id)}">${ic("x")} REJECTED</button></footer></article>`;
+    const mail = data.mail, mailText = !mail ? "No email sent yet." : mail.result === "sent" ? `Last email sent ${E.dateTime(mail.at)}.` : `The last email was not sent (${E.dateTime(mail.at)}). The email setup is not finished.`;
+    $("#scBody").innerHTML = `${data.missing ? `<div class="banner warn">${ic("info")} <span>No sales report for ${esc(mdy(data.last_day))}: <b>${esc(data.missing)}</b></span></div>` : ""}
+      ${wait.length ? `<button type="button" class="btn primary sc-eye" id="scEye">${ic("eye")} Show Amounts to verify</button><div class="sc-top"><div><small>${wait.length} report${wait.length === 1 ? "" : "s"} waiting</small><b>${P(sum(wait, "total"))}</b></div>${wait.length > 1 ? `<button type="button" class="btn sc-ok" id="scAll">${ic("check")} VERIFY ALL</button>` : ""}</div><div class="sc-cards">${wait.map(card).join("")}</div>`
+        : `<div class="empty">Nothing to verify. The next request comes at 11:30 PM.</div>`}
+      <section class="box"><h3>Last 31 Days</h3><div class="in" id="scDone"></div></section>
+      <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message here and an email. ${esc(mailText)}</span> <button type="button" class="btn small" id="scTest">Send Test Email</button></p>`;
+    $("#scDone").innerHTML = E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b><br><small>${esc(mdy(r.day))}</small>` }, { label: "Sales (PHP)", num: true, get: (r) => peso(r.total) },
+      { label: "Status", html: (r) => `${checkPill(r)}${r.reason ? `<br><small>${esc(r.reason)}</small>` : ""}` }], rows: done, onRow: true, empty: "No answers yet." });
+    E.bindGrid($("#scDone"), done, (r) => (location.hash = `outlet/${r.outlet_id}/${r.day.slice(0, 7)}`));
+    const send = async (rows, ok, reason, btn) => {
+      btn.disabled = true;
+      const r = await sb.rpc("sales_check_decide", { p_rows: rows.map((x) => ({ id: x.id, total: x.total })), p_ok: ok, p_reason: reason });
+      btn.disabled = false;
+      if (r.error) return fail(r.error, "Not saved");
+      E.todoItems?.(true);
+      toast(ok ? `Verified: ${P(sum(rows, "total"))} is in the office books.` : `Rejected. ${rows[0].code} is asked to correct it.`);
+      if (here()) E.route();
+      return true;
+    };
+    const of = (id) => wait.find((x) => x.id === id);
+    $$("[data-ok]", $("#scBody")).forEach((b) => (b.onclick = () => send([of(b.dataset.ok)], true, null, b)));
+    $$("[data-no]", $("#scBody")).forEach((b) => (b.onclick = () => {
+      const r = of(b.dataset.no);
+      const m = E.modal(`${r.code} · Reject`, `<div class="sc-why"><label for="scWhy">Why is it rejected? *</label><input type="text" id="scWhy" maxlength="300" placeholder="Example: the cash is not correct"></div>`,
+        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn danger" id="scNo">${ic("x")} REJECTED</button>`);
+      $("[data-x]", m.el).onclick = () => m.close();
+      $("#scNo", m.el).onclick = async (e) => { const why = $("#scWhy", m.el).value.trim(); if (!why) return toast("Write why it is rejected.", true); if (await send([r], false, why, e.currentTarget)) m.close(); };
+    }));
+    if ($("#scEye")) $("#scEye").onclick = () => $("#amtEye")?.click(); // the amounts are hidden: seen first, then verified
+    if ($("#scAll")) $("#scAll").onclick = async (e) => { const b = e.currentTarget;
+      if (await E.confirmBox(`Verify all <b>${wait.length}</b> reports, <b>${P(sum(wait, "total"))}</b>?`, { title: "Verify All", ok: "VERIFIED" })) send(wait, true, null, b); };
+    $("#scTest").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; const r = await sb.rpc("sales_check_test_mail"); b.disabled = false; if (r.error) return fail(r.error, "Not sent"); toast("Test email requested. Look in your mailbox in a minute."); };
+    E.setRecords(`Waiting: ${wait.length}`);
+  };
+
   // ---------- 3.99.740: STORE STOCK (311): last count + invoiced to the Store Account - returned - sold = pcs now ----------
   const NEED311 = `<div class="empty">Store stock needs the database update <b>311</b>.</div>`;
   const no311 = (e) => /store_stock|store_count|PGRST202/i.test(`${e?.code} ${e?.message}`);

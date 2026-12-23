@@ -155,6 +155,7 @@ test("Analysis: only the Director, and the money is counted once", { skip }, () 
   // a store with its own customer account, its sales, expenses and moved cash; a customer's payment and the store's own
   const setup = `reset role; set local session_replication_role = replica;
     insert into public.customers (id, first_name, middle_name, last_name, account_no, public_id, status, application_date) values ('${OWN}', 'STORE', null, 'ACCOUNT', 'A-2026-0009', 'BD20260009', 'active', '2026-01-05');
+    update private.sales_check_start set starts = ${T} + 1; -- these days are from before the nightly VERIFIED (SQL 314)
     insert into public.outlets (id, code, name, status, customer_id, monthly_rent, rent_day, created_at) values ('${SHOP}', 'SHOP-1', 'SHOP ONE', 'active', '${OWN}', 9000, 1, '2026-01-01');
     insert into public.outlet_sales (outlet_id, sale_date, cash) values ('${SHOP}', ${T}, 1000), ('${SHOP}', ${T} - 3, 700);
     insert into public.outlet_expenses (outlet_id, exp_date, kind, amount) values ('${SHOP}', ${T}, 'daily', 100), ('${SHOP}', ${T}, 'cashout', 800), ('${SHOP}', ${T}, 'deposit', 500);
@@ -316,4 +317,51 @@ test("Open box: one box on two orders, never more pcs than it has, and the rest 
   assert.throws(() => as("shop", `${setup}${part}`), /Not allowed/);
   assert.throws(() => as("boss", `insert into public.box_shares (serial_no) values ('X-1')`), /permission denied/);
   assert.equal(JSON.parse(as("boss", `${setup}${part} select json_build_array(open_boxes, pcs_left) from public.box_batch_book where batch = 'X1'`).split("\n").pop()).join(), "1,110");
+});
+
+test("Sales check: asked at 11:30 PM, only VERIFIED sales are in the office's books, one reminder with an email", { skip }, () => {
+  const S1 = "80000000-0000-4000-8000-000000000001", S2 = "80000000-0000-4000-8000-000000000002", A = "90000000-0000-4000-8000-000000000001", B = "90000000-0000-4000-8000-000000000002", OLD = "90000000-0000-4000-8000-000000000003";
+  const sys = (sql) => `reset role; ${sql}; set local role authenticated; `, d = "date '2026-12-23'";
+  const tick = (t) => sys(`select private.sales_check_tick('2026-12-${t}+08') \\g /dev/null\n`);
+  const setup = sys(`set local session_replication_role = replica; update private.sales_check_start set starts = ${d};
+    insert into auth.users (id, email) values ('${U.boss}', 'boss@example.test') on conflict (id) do update set email = excluded.email;
+    insert into public.outlets (id, code, name, status, created_at) values ('${S1}', 'SHOP-T1', 'T1', 'active', '2026-01-01'), ('${S2}', 'SHOP-T2', 'T2', 'active', '2026-01-01');
+    update public.employees set profile_id = '${U.shop}' where id = '${EMP}'; insert into public.outlet_staff (outlet_id, employee_id) values ('${S1}', '${EMP}');
+    insert into public.outlet_sales (id, outlet_id, sale_date, cash, created_by) values ('${OLD}', '${S1}', ${d} - 1, 700, '${U.shop}'), ('${A}', '${S1}', ${d}, 1000, '${U.shop}'), ('${B}', '${S2}', ${d}, 50, null);
+    delete from public.notifications; set local session_replication_role = origin`);
+  const last = (who, sql) => as(who, `${setup}${sql}`).split("\n").pop();
+  const books = sys("select 1 \\g /dev/null\n") + "reset role; select coalesce(string_agg(total::text, ',' order by sale_date, total), '') from private.office_sales";
+  const decide = (sale, total, ok, why = "") => `do $x$ begin perform public.sales_check_decide(jsonb_build_array(jsonb_build_object('id', (select id from public.sales_checks where sale_id = '${sale}'), 'total', ${total})), ${ok}, '${why}'); end $x$; `;
+  const me = (who) => `select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\n`;
+  const notes = (who) => `reset role; select coalesce(string_agg(title, '|' order by id), '') from public.notifications where user_id = '${U[who]}'`;
+  assert.equal(last("boss", `${tick("23 23:29")} select count(*) from public.sales_checks`), "0", "not before 11:30 PM");
+  assert.equal(last("boss", `${tick("23 23:30")} select count(*) from public.sales_checks`), "2", "the day before the start is not asked");
+  assert.equal(last("boss", tick("23 23:30") + books), "700.00", "waiting sales are not in the office's books");
+  assert.equal(last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, true) + decide(B, 50, false, "wrong") + books), "700.00,1000.00");
+  assert.equal(last("boss", tick("23 23:30") + tick("24 00:00") + tick("24 00:30") + tick("24 01:00") + tick("24 03:00") + notes("boss")), "Verify store sales · PHP 1,050.00|Not verified yet · PHP 1,050.00", "one request, one reminder");
+  const mail = last("boss", tick("23 23:30") + tick("24 00:30") + "reset role; select replace(to_email || ' ' || subject || ' ' || body, E'\\n', '/') from private.mails");
+  assert.match(mail, /^boss@example.test Verify store sales · PHP 1,050.00 2 sales reports wait.*SHOP-T1 · DECEMBER 23 2026.*#salescheck/);
+  assert.equal(last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, true) + decide(B, 50, true) + tick("24 00:30") + "reset role; select count(*) from private.mails"), "0", "answered: no email");
+  // a changed report waits again and the office keeps the verified number
+  const change = `update public.outlet_sales set cash = 1200 where id = '${A}'; `;
+  assert.equal(last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, true) + change + books), "700.00,1000.00");
+  assert.equal(last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, true) + change + decide(A, 1200, true) + books), "700.00,1200.00");
+  assert.throws(() => last("boss", tick("23 23:30") + me("boss") + change + decide(A, 1000, true)), /was changed/);
+  assert.throws(() => last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, false)), /Write why/);
+  // the store's employee: corrects a rejected report only, and never decides
+  const total = `select total from public.outlet_sales where id = '${A}'`;
+  assert.equal(last("shop", tick("23 23:30") + me("shop") + change + total), "1000.00", "waiting: not changed");
+  const rejected = tick("23 23:30") + me("boss") + decide(A, 1000, false, "wrong cash") + me("shop");
+  assert.equal(last("shop", rejected + change + total), "1200.00");
+  assert.equal(last("shop", rejected + change + `update public.outlet_sales set cash = 1 where id = '${A}'; ` + total), "1200.00", "one correction, then it waits");
+  assert.throws(() => last("shop", rejected + `update public.outlet_sales set outlet_id = '${S2}' where id = '${A}'`), /row-level security/);
+  assert.match(last("shop", rejected + notes("shop")), /REJECTED/);
+  assert.equal(last("shop", tick("23 23:30") + me("shop") + "select count(*) from public.sales_checks"), "1", "only its own store");
+  for (const who of ["shop", "money", null]) for (const fn of ["sales_check_list()", "sales_check_decide('[]', true)", "sales_check_test_mail()"]) assert.throws(() => as(who, `select public.${fn}`), /Not allowed|permission denied/);
+  assert.throws(() => as("boss", "update public.sales_checks set status = 'verified'"), /permission denied/);
+  // an email is given out once, with its key only
+  const take = `reset role; insert into private.mails (key, to_email, subject, body) values ('${A}', 'x@example.test', 's', 'b'); set local role anon; select public.take_mail('${A}') \\g /dev/null\nselect coalesce(public.take_mail('${A}')::text, 'gone')`;
+  assert.equal(as(null, take), "gone");
+  const list = JSON.parse(last("boss", tick("23 23:30") + me("boss") + "select public.sales_check_list()"));
+  assert.equal(list.waiting.length, 2); assert.equal(list.waiting[0].code, "SHOP-T1");
 });
