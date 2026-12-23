@@ -477,7 +477,7 @@
     $("#olBody").innerHTML = `
       <!-- 3.99.650: no money boxes at the top of the Stores page -->
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${storeBars(act, m)}`}
-      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button></nav>` : ""}
+      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a></nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your shop is closed." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
       ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden · records kept</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
     rankCards($("#olBody"), m);
@@ -644,6 +644,7 @@
       mine || week ? "" : act("olSoa", "print", `SOA${soaMonths?.length ? ` <small>${soaMonths.length} month${soaMonths.length === 1 ? "" : "s"}</small>` : ""}`),
       mine || week || !hasActivity ? "" : act("olMrep", "print", "Sales Report &amp; PNL"), // 3.99.432; 3.99.704: PNL
       !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Store Account") : "", // 3.99.642: the shop's own customer account
+      boss || (edit && st.some((x) => x.employees?.profile_id === E.meId())) ? act("olCount", "box", "Stock Count") : "", // 3.99.740
       // 3.99.709: Pay Rent is back for the Director only, while this month's rent is not fully paid
       boss && (rs.k === "unpaid" || rs.k === "overdue") ? act("olPayRent", "receipt", `Pay Rent <small>PHP ${peso(rs.left)}</small>`) : "",
       boss && rs.k === "paid" && rs.next ? act("olNextRent", "receipt", `Next Rent <small>${dDay(rs.next)}</small>`, " is-info") : "", // 3.99.731
@@ -671,6 +672,7 @@
         <div class="tabs os-tabs rec-tabs" id="osTabs">${tabs.map(([t, n], k) => `<button type="button" class="${k ? "" : "on"}" data-t="${k}">${ic(E.tabIcon ? E.tabIcon(t) : "doc")}<span>${esc(t)}</span>${n ? `<em>${n}</em>` : ""}</button>`).join("")}</div>
         <div class="tabpanes os-panes" id="osPanes">${tabs.map(([, , html], k) => `<div data-p="${k}" class="os-pane"${k ? " hidden" : ""}>${html}</div>`).join("")}</div></section>`;
     if ($("#olAcct")) $("#olAcct").onclick = () => shopAccount(o); // 3.99.642
+    if ($("#olCount")) $("#olCount").onclick = () => stockCount(o);
     $$("#osTabs button").forEach((t) => (t.onclick = () => { $$("#osTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#osPanes > div").forEach((q) => (q.hidden = q.dataset.p !== t.dataset.t)); }));
     E.keepTab("#osTabs", "outlet:" + id);
     if ($("#olEdit")) $("#olEdit").onclick = () => editOutlet(o);
@@ -1316,6 +1318,77 @@
       m.close(); toast(`${E.fullName(cust)} is now the Store Account of ${o.code} (locked).`); o.customer_id = cust.id; E.route();
     };
   }
+  // ---------- 3.99.740: STORE STOCK (311): last count + invoiced to the Store Account - returned - sold = pcs now ----------
+  const NEED311 = `<div class="empty">Store stock needs the database update <b>311</b>.</div>`;
+  const no311 = (e) => /store_stock|store_count|PGRST202/i.test(`${e?.code} ${e?.message}`);
+  const pcsText = (n) => `${pcs(n)} pc${Math.abs(num(n)) === 1 ? "" : "s"}`;
+  const diffPill = (d) => (d == null ? "" : num(d) === 0 ? E.pill("paid", "MATCHED") : num(d) < 0 ? E.pill("overdue", `SHORT ${pcs(-d)}`) : E.pill("partial", `OVER ${pcs(d)}`));
+
+  // every store in one table: its pcs and its account (the Director)
+  V.storestock = async () => {
+    if (!isAdmin()) { location.hash = "outlets"; return; }
+    E.shell("storestock", "Stock and Accounts", `<div id="skBody">${busy()}</div>`);
+    const here = E.stillHere();
+    const { data, error } = await sb.rpc("store_stock");
+    if (!here()) return;
+    if (error || !data) { $("#skBody").innerHTML = !error || no311(error) ? NEED311 : `<div class="empty">${esc(error.message)}</div>`; return; }
+    const ids = data.map((r) => r.customer_id).filter(Boolean);
+    const bal = ids.length ? await sb.from("customer_balances").select("customer_id, balance_due").in("customer_id", ids) : { data: [] };
+    if (!here()) return;
+    const due = new Map((bal.data || []).map((b) => [b.customer_id, num(b.balance_due)]));
+    const rows = data.filter((r) => r.status !== "closed" || num(r.now) !== 0 || Math.abs(due.get(r.customer_id) || 0) > 0.004);
+    const counted = rows.filter((r) => r.day), first = rows.length - counted.length;
+    const noPcs = sum(counted, "days_no_pcs"), noInv = sum(counted, "invoices_no_pcs"), toPay = sum(rows, (r) => Math.max(0, due.get(r.customer_id) || 0));
+    const warn = [first ? `${first} store${first === 1 ? " has" : "s have"} no count yet. Open the store and press <b>Stock Count</b>.` : "",
+      noPcs ? `${noPcs} sales day${noPcs === 1 ? " has" : "s have"} no <b>Pcs Sold</b>, so the pcs now can be too high.` : "",
+      noInv ? `${noInv} store invoice${noInv === 1 ? " has" : "s have"} no pcs.` : ""].filter(Boolean);
+    $("#skBody").innerHTML = `<div class="sa-kpis sk-kpis"><div class="sa-k"><small>Pcs in the Stores</small><b>${pcs(sum(counted, "now"))}</b></div><div class="sa-k${toPay > 0.004 ? " warn" : ""}"><small>Stores Still to Pay</small><b>${bal.error ? "—" : `PHP ${peso(toPay)}`}</b></div></div>
+      ${warn.length ? `<div class="banner warn">${ic("info")} <span>${warn.join("<br>")}</span></div>` : ""}<div id="skRes"></div>`;
+    $("#skRes").innerHTML = E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b>${r.name && r.name !== r.code ? `<br><small>${esc(r.name)}</small>` : ""}` },
+      { label: "Pcs Now", num: true, html: (r) => (r.day ? `<b>${pcs(r.now)}</b>` : "—") },
+      { label: "Last Count", html: (r) => (r.day ? `${pcsText(r.counted)}<br><small>${esc(mdy(r.day))}</small>` : E.pill("pending", "NOT COUNTED")) },
+      { label: "Came In", num: true, get: (r) => (r.day ? pcs(r.in) : "—") }, { label: "Returned", num: true, get: (r) => (r.day ? pcs(r.returned) : "—") }, { label: "Sold", num: true, get: (r) => (r.day ? pcs(r.sold) : "—") },
+      { label: "At Last Count", html: (r) => diffPill(r.diff) || "—" },
+      { label: "To Pay (PHP)", num: true, get: (r) => (!r.customer_id ? "No account" : due.has(r.customer_id) ? peso(due.get(r.customer_id)) : "—") }], rows, onRow: true, empty: "No store yet." });
+    E.bindGrid($("#skRes"), rows, (r) => (location.hash = "outlet/" + r.id));
+    E.setRecords(`Stores: ${rows.length}`);
+  };
+
+  // count one store at the end of a day; the employee does not see the system's number, the Director does
+  async function stockCount(o) {
+    const m = E.modal(`${o.code} · Stock Count`, `<div class="sa-body">
+        <div class="formgrid ol-form"><div><label for="skDay">Counted at the end of</label><input type="date" id="skDay" value="${today()}" max="${today()}"></div>
+          <div><label for="skPcs">Pcs counted *</label><input type="number" id="skPcs" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+          <div class="span2"><label for="skNote">Note</label><input type="text" id="skNote" maxlength="300"></div></div>
+        <section class="sa-sec"><h4>Counts</h4><div id="skList">${busy()}</div></section></div>`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" id="skSave">${ic("check")} Save Count</button>`, { wide: true });
+    $("[data-x]", m.el).onclick = () => m.close();
+    const list = async () => {
+      const { data, error } = await sb.rpc("store_counts_of", { p_outlet: o.id }), el = $("#skList", m.el);
+      if (!el) return;
+      if (error || !data) { el.innerHTML = !error || no311(error) ? NEED311 : `<div class="empty">${esc(error.message)}</div>`; return; }
+      el.innerHTML = data.map((c) => `<div class="ol-li"><div class="ol-li-m"><b>${pcsText(c.pcs)}</b><small>${esc(mdy(c.day))} · ${esc(c.by || "")}${c.system != null ? ` · system ${pcs(c.system)}` : ""}${c.note ? ` · ${esc(c.note)}` : ""}</small></div>${c.system != null ? diffPill(num(c.pcs) - num(c.system)) : ""}${isAdmin() ? `<button type="button" class="btn small" data-skundo="${esc(c.id)}">Take Back</button>` : ""}</div>`).join("") || empty("No count yet. The first count is the start of the stock.");
+      $$("[data-skundo]", el).forEach((b) => (b.onclick = async () => {
+        const c = data.find((x) => x.id === b.dataset.skundo);
+        if (!(await E.confirmBox(`Take back the count of <b>${esc(mdy(c.day))}</b> (${pcsText(c.pcs)})?`, { title: "Take Back", ok: "Take Back", danger: true }))) return;
+        b.disabled = true;
+        const r = await sb.rpc("store_count_undo", { p_id: c.id });
+        if (r.error) { b.disabled = false; return fail(r.error, "Could not take it back"); }
+        toast("Count taken back."); list();
+      }));
+    };
+    $("#skSave", m.el).onclick = async (e) => {
+      const v = $("#skPcs", m.el).value.trim(), btn = e.currentTarget;
+      if (!/^\d+$/.test(v)) return toast("Please enter the pcs counted (a whole number).", true);
+      btn.disabled = true;
+      const { error } = await sb.rpc("store_count_save", { p_outlet: o.id, p_day: $("#skDay", m.el).value || null, p_pcs: Number(v), p_note: $("#skNote", m.el).value });
+      btn.disabled = false;
+      if (error) return fail(error, "Could not save");
+      $("#skPcs", m.el).value = $("#skNote", m.el).value = ""; toast("Count saved."); list();
+    };
+    list();
+  }
+
   async function shopAccount(o) {
     const m = E.modal(`${o.code} · Store Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
     $("[data-x]", m.el).onclick = () => m.close();

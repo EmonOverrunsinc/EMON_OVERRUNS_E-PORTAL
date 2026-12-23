@@ -229,3 +229,60 @@ test("Manufacturing: each step holds at most the step before it, and the cost of
   assert.throws(() => lot(work + save("completed", { pcs: 980 }) + undo("received")), /Only 0 pcs were received|Only  pcs/);
   assert.equal(lot(work + save("completed", { pcs: 980 }) + undo("completed")).completed, 0);
 });
+
+test("Store stock: last count + invoiced - returned - sold, and an employee never sees the system's number", { skip }, () => {
+  const S1 = "80000000-0000-4000-8000-000000000001", S2 = "80000000-0000-4000-8000-000000000002";
+  for (const who of ["money", "waiting", null]) for (const fn of ["store_stock()", `store_counts_of('${S1}')`, `store_count_save('${S1}', current_date, 1)`, `store_count_undo('${S1}')`])
+    assert.throws(() => as(who, `select public.${fn}`), /Not allowed|Only the Director|permission denied/, `${fn} ${who}`);
+  assert.throws(() => as("boss", `insert into public.store_counts (outlet_id, day, pcs) values ('${S1}', current_date, 5)`), /permission denied/);
+  const d = (n) => `public.manila_today() - ${n}`;
+  const setup = `reset role; set local session_replication_role = replica;
+    insert into public.outlets (id, code, name, status, customer_id) values ('${S1}', 'SHOP-T1', 'T1', 'active', '${CUST}'), ('${S2}', 'SHOP-T2', 'T2', 'active', null);
+    update public.employees set profile_id = '${U.shop}' where id = '${EMP}';
+    insert into public.outlet_staff (outlet_id, employee_id) values ('${S1}', '${EMP}');
+    insert into public.customer_invoices (invoice_no, customer_id, invoice_date, total_pcs, total_amount) values
+      ('T-1', '${CUST}', ${d(10)}, 999, 1), ('T-2', '${CUST}', ${d(8)}, 300, 1), ('T-3', '${CUST}', ${d(2)}, 50, 1);
+    insert into public.credit_memos (memo_no, customer_id, memo_date, qty, is_return, return_kind, status, request_amount, defect_category, requested_action) values
+      ('T-1', '${CUST}', ${d(7)}, 20, true, 'return', 'approved', 1, 'other', 'credit'), ('T-2', '${CUST}', ${d(7)}, 500, true, 'price_less', 'approved', 1, 'other', 'credit'), ('T-3', '${CUST}', ${d(7)}, 500, true, 'return', 'pending', 1, 'other', 'credit');
+    insert into public.outlet_sales (outlet_id, sale_date, cash, pcs_sold) values ('${S1}', ${d(10)}, 100, 77), ('${S1}', ${d(6)}, 100, 80), ('${S1}', ${d(1)}, 100, 10), ('${S1}', ${d(0)}, 100, null);
+    set local session_replication_role = origin; set local role authenticated; `;
+  const count = (day, n) => `select public.store_count_save('${S1}', ${d(day)}, ${n}) \\g /dev/null\n`;
+  const get = (who, steps, q) => JSON.parse(as(who, `${setup}\n${steps} select public.${q}`).split("\n").filter(Boolean).pop());
+  assert.equal(get("boss", "", "store_stock()").find((r) => r.id === S1).now, null, "no count yet: no number");
+  // 1000 at the end of day -10 (that day's invoice and sales are in it) + 300 - 20 - 80 = 1200; counted 1190
+  const s = get("boss", count(10, 1000) + count(5, 1190), "store_stock()"), r = s.find((x) => x.id === S1);
+  assert.equal(r.diff, -10); assert.equal(r.now, 1230, "1190 + 50 - 10"); assert.equal(r.days_no_pcs, 1);
+  assert.equal(s.find((x) => x.id === S2).now, null, "a store with no account");
+  assert.equal(get("boss", count(10, 1000) + count(5, 1190), `store_counts_of('${S1}')`)[0].system, 1200);
+  const mine = get("shop", count(10, 1000) + count(5, 1190), `store_counts_of('${S1}')`);
+  assert.equal(mine.length, 2); assert.ok(mine.every((c) => !("system" in c)));
+  assert.throws(() => get("shop", "", `store_counts_of('${S2}')`), /Not allowed/, "another store");
+  assert.throws(() => get("shop", "", "store_stock()"), /Not allowed/);
+  assert.equal(as("shop", `${setup}\n${count(5, 9)} select count(*) from public.store_counts`).split("\n").pop(), "0", "the table itself is the Director's");
+  assert.throws(() => get("shop", count(5, 9) + count(5, 8), "store_stock()"), /has its count already/);
+  assert.throws(() => get("shop", count(5, 9) + count(6, 8), "store_stock()"), /newer count/);
+  assert.throws(() => get("shop", count(-1, 9), "store_stock()"), /Check the date/);
+});
+
+test("Box ledger: a locked record no by batch and year, and the status of a box by itself", { skip }, () => {
+  const box = (s, batch, x = "") => `('${s}', '${batch}', 10, ${x || "null, null, null"})`;
+  const setup = `reset role; delete from public.box_stock; insert into public.box_stock (serial_no, batch, qty, ship_date, release_date, price) values
+    ${[box("B-2", "b7", "'2026-01-20', null, null"), box("B-1", "B7", "'2026-01-20', '2026-02-10', null"), box("C-1", "C1", "'2026-03-05', '2026-03-20', 90"), box("D-1", "B7", "'2027-01-03', null, null"), box("E-1", ""), box("F-1", "F9")].join(", ")};
+    insert into public.customer_order_boxes (order_id, serial_no) values ('${ORD}', 'F-1'); set local role authenticated; `;
+  const rows = (more = "", who = "boss") => JSON.parse(as(who, `${setup}${more} select coalesce(json_object_agg(serial_no, json_build_array(record_no, state)), '{}') from public.box_book`).split("\n").filter(Boolean).pop());
+  const r = rows();
+  assert.deepEqual(r["B-1"], ["AA2026010001", "stock"]); assert.deepEqual(r["B-2"], ["AA2026010002", "shipped"]);
+  assert.deepEqual(r["C-1"], ["AB2026020001", "sold"], "the second batch of the year is 02");
+  assert.deepEqual(r["D-1"], ["AA2027010001", "shipped"], "a new year starts at AA again");
+  assert.equal(r["E-1"][0], null, "no batch, no record no yet"); assert.equal(r["E-1"][1], "prepared"); assert.equal(r["F-1"][1], "order");
+  // a box taken out and read again keeps its number; a later box of the batch goes on
+  const again = rows(`reset role; delete from public.box_stock where serial_no = 'B-1'; insert into public.box_stock (serial_no, batch, qty) values ('A-0', 'B7', 1), ('B-1', 'ZZ', 1); set local role authenticated;`);
+  assert.equal(again["B-1"][0], "AA2026010001"); assert.match(again["A-0"][0], /^AA202701000[2]$/, "no date: the newest year of its batch");
+  assert.throws(() => as("boss", `${setup} reset role; update public.box_records set record_no = 'X'`), /locked/);
+  assert.throws(() => as("boss", `${setup} reset role; delete from public.box_records`), /locked/);
+  assert.throws(() => as("boss", `${setup} update public.box_records set seq = 9`), /permission denied/);
+  const b = JSON.parse(as("boss", `${setup} select to_json(x) from public.box_batch_book x where batch = 'C1'`).split("\n").filter(Boolean).pop());
+  assert.equal(b.boxes, 1); assert.equal(b.sold, 1);
+  assert.equal(as("shop", `${setup} select count(*) from public.box_book`).split("\n").pop(), "0");
+  assert.equal(run(at(NAME), "select private.batch_letters(0) || private.batch_letters(27) || private.batch_letters(675) || private.batch_letters(676)").trim(), "AABBZZAAA");
+});
