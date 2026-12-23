@@ -1977,10 +1977,10 @@
     const page = `${printHead("PAYMENT NOTICE", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>NOTICE REF NO</small><b class="mono">${esc(no)}</b></div>`)}
       <div class="rem-to"><small>TO</small><b>${esc(noticeName(g))}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
       <p class="rem-p">Dear Customer,</p>
-      <p class="rem-p">Our records show that ${!g.inv.length ? "the invoices below are open on your account" : g.soon > 0.004 ? `PHP ${peso(g.late)} of your account is past its due date` : "the invoices below are past their due date"}. The total amount due is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.</p>
+      <p class="rem-p">Our records show that ${!g.inv.length ? "the invoices below are open on your account" : g.soon > 0.004 ? `PHP ${peso(g.late)} of your account is past its due date` : "the invoices below are past their due date"}. ${g.soon > 0.004 ? "Your total balance" : "The total amount due"} is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Please pay as soon as you can. If you have already paid, please send us the payment details.</p>
       <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
         <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}${(g.notYet || []).map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">Not yet due</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td colspan="4">TOTAL AMOUNT DUE</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
+        <tfoot><tr><td colspan="4">${g.soon > 0.004 ? "TOTAL BALANCE" : "TOTAL AMOUNT DUE"}</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
       <p class="rem-p">Thank you for your business.</p>
       <div class="rem-sign">${sigPicOf(S.profile.id) ? `<img class="rem-sig" src="${sigPicOf(S.profile.id)}" alt="Signature">` : ""}<div class="rem-st">${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div></div>`;
     E.openPreview(`Payment Notice ${r0.account_no || ""}`, [page], { customerId: g.id });
@@ -2348,7 +2348,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${ord ? box(`Order Items · ${esc(ord.order_no)}`, orderItems(ord, true)) : ""}
       ${fix}
       ${ins && E.insPrintBox ? E.insPrintBox(ins) : ""}
-      ${box("Payment", `<div class="pgrid2">${cell("Payment Status", ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY(S)` : "") + (bal < 0 ? " (OVERPAID)" : ""))}${cell("Total Amount", peso(inv.total_amount))}${num(inv.amount_returned) > 0 ? cell("Returned", peso(inv.amount_returned)) : ""}${cell("Paid", peso(inv.amount_paid))}${cell("Balance", peso(bal))}</div>
+      ${box("Payment", `<div class="pgrid2">${cell("Payment Status", ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : ""))}${cell("Total Amount", peso(inv.total_amount))}${num(inv.amount_returned) > 0 ? cell("Returned", peso(inv.amount_returned)) : ""}${cell("Paid", peso(inv.amount_paid))}${cell("Balance", peso(bal))}</div>
         ${links.length ? `<table class="ptl"><thead><tr><th>Linked Payment (Receipt No)</th><th>Date Paid</th><th class="num">Amount Linked</th></tr></thead><tbody>
           ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}`)}
       <div class="inv-sealsig">${E.secSeal(inv.invoice_no, { kind: "invoice", trx: inv.id, by: eoidOf(directorId("EMON HASAN")), code: E.sealCached("invoice", inv.invoice_no), lines: [inv.invoice_no, fullName(inv), inv.account_no].filter(Boolean) })}${invDirector()}</div>`; // 3.99.142: the seal in place of the customer signature
@@ -2501,7 +2501,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${box("Payment Details", `<div class="prow3">${cell("Amount", peso(p.amount))}${cell("Method", METHOD[p.method])}${cell("Reference No", p.reference_no)}</div>
         <div class="prow3">${cell("Bank", p.bank_name)}${cell("Deposit Account", p.bank_account)}${cell("Description", "PAYMENT RECEIVED")}</div>
         <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(p.amount))}</div></div>`)}
-      <p class="pdecl">This acknowledges that ${esc(C.company.name)} has received the payment above. Receipt No ${esc(p.receipt_no)}.</p>
+      <p class="pdecl">${esc(C.company.name)} received the payment above. Receipt No ${esc(p.receipt_no)}.</p>
       <div class="doc-seal mid">${E.secSeal(p.receipt_no, { kind: "receipt", trx: p.id, by: eoidOf(p.created_by), code: E.sealCached("receipt", p.receipt_no) })}</div>
       <div class="soa-sys">This is a system-generated receipt. No signature is required.</div>`; // 3.99.113: the note under the seal
   }
@@ -2773,9 +2773,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           ${cell("Warehouse", wh + (m.warehouse_status === "received" && m.warehouse_at ? ` · ${mdy(m.warehouse_at)}` : ""))}${cell("Recorded By", m.created_by_name || "")}</div>`)}`,
       boxTitle: "Returned Items", thead: `<tr><th>#</th><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount (PHP)</th></tr>`,
       rows: ls, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item || "")}</td><td>${esc(l.desc || "")}</td><td class="num">${num(l.boxes)}</td><td class="num">${num(l.pcs)}</td><td class="num">${peso(l.amount)}</td></tr>`,
-      totalRow: `<tr class="ptl-tot"><td colspan="3">TOTAL RETURNS</td><td class="num">${sum("boxes")} BOX</td><td class="num">${sum("pcs")} PCS</td><td class="num">${peso(m.request_amount)}</td></tr>`,
+      totalRow: `<tr class="ptl-tot"><td colspan="3">TOTAL RETURNS</td><td class="num">${sum("boxes")} ${Number(sum("boxes")) === 1 ? "BOX" : "BOXES"}</td><td class="num">${sum("pcs")} PCS</td><td class="num">${peso(m.request_amount)}</td></tr>`,
       bottom: `<div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(m.request_amount))}</div></div>${m.inspection_notes ? cell("Note", m.inspection_notes) : ""}
-        <p class="pdecl">The amount above is taken off invoice ${esc(m.po_number || "")} and the customer's balance once approved.${m.warehouse_status ? " The returned items are checked and received at the warehouse." : ""}</p>
+        <p class="pdecl">${memoApproved(m) ? "The" : "Once approved, the"} amount is taken off invoice ${esc(m.po_number || "")} and the customer's balance.</p>
         ${sigs("Received by (Warehouse) &nbsp; / &nbsp; Date", sign ? "Approved by" : "Approved by (Signature) &nbsp; / &nbsp; Date", sign)}`,
       caps: { single: 12, first: 14, next: 26, last: 12 }
     });
@@ -3166,7 +3166,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${box("My Agreement", `<div class="fm-agree"><p>I, the employee named above, agree that:</p><ol>
         <li>The 3 signatures above are <b>my own true signature</b>.</li>
         <li>${esc(C.company.name)} may scan them and <b>use my signature in the ${esc(E.APP)} and on my EOID card</b>.</li>
-        <li><b>My signature in the portal is valid as my handwritten signature.</b> Every document, record and ID card that carries it is signed by me and binds me, the same as a paper I signed by hand (Electronic Commerce Act, RA 8792).</li>
+        <li><b>My signature in the ERP SYSTEM is valid as my handwritten signature.</b> Every document, record and ID card that carries it is signed by me and binds me, the same as a paper I signed by hand (Electronic Commerce Act, RA 8792).</li>
         <li>Every <b>Submit, Save or Approve</b> I do with my login is also my signature. <b>I will not deny it.</b></li>
         <li>My signature is kept safe and used <b>only for company work</b> (Data Privacy Act, RA 10173). If my signature changes, I will fill in a new form.</li></ol>
         <div class="fm-ok"><i></i>I HAVE READ THIS FORM AND I AGREE</div><div class="fm-sl"><div class="line"></div>Employee's signature over printed name</div></div>`)}

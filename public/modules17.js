@@ -1547,10 +1547,10 @@
       <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Pcs sold <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
     blocks.push(head + info + tiles + await last30(o, m === monthNow() ? today() : monthEnd(m)).catch(() => ""));
     // a table: its title, its head, its rows (split over pages) and its total
-    const table = (title, cols, rows, foot) => {
+    const table = (title, cols, rows, foot, cls = "") => {
       const th = `<tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr>`;
       if (!rows.length) { blocks.push(`<div class="soa-sec"><h4>${title}</h4><div class="soa-none">None this month.</div></div>`); return; }
-      blocks.push(`<div class="soa-sec"><h4>${title}</h4><table class="soa-t"><thead>${th}</thead><tbody>${rows.join("")}</tbody><tfoot>${foot}</tfoot></table></div>`);
+      blocks.push(`<div class="soa-sec${cls ? ` ${cls}` : ""}"><h4>${title}</h4><table class="soa-t"><thead>${th}</thead><tbody>${rows.join("")}</tbody><tfoot>${foot}</tfoot></table></div>`);
     };
     table("Daily Sales", [["Date"], ...PAY.map(([, l]) => [l, 1]), ["Total Sales", 1], ["Expenses", 1], ["Cash Out", 1], ["Cash Left", 1]],
       days.map((x) => `<tr><td>${esc(sdate(x.dt))}</td>${PAY.map(([k]) => `<td class="num">${Z(x.r?.[k])}</td>`).join("")}<td class="num"><b>${Z(x.t)}</b></td><td class="num">${Z(x.ex)}</td><td class="num">${Z(x.co)}</td><td class="num"><b>${P(x.left)}</b></td></tr>`),
@@ -1558,15 +1558,22 @@
     table("Expenses &amp; Bills", [["Date"], ["Type"], ["Paid To / Note"], ["Amount", 1]],
       xps.map((r) => `<tr><td>${esc(sdate(r.exp_date))}</td><td>${esc(String(KIND[r.kind] || r.kind || "").toUpperCase())}</td><td>${esc(payNote(r))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="3">TOTAL EXPENSES</td><td class="num">${P(d.out)}</td></tr>`);
-    table("Cash Out", [["Date"], ["Cash Out To"], ["Note"], ["Amount", 1]],
-      [...d.sales.filter((r) => nonCash(r) > 0).map((r) => ({ exp_date: r.sale_date, payee: "GCash", amount: nonCash(r) })), ...cos].sort((a, b) => (a.exp_date < b.exp_date ? -1 : 1)).map((r) => `<tr><td>${esc(sdate(r.exp_date))}</td><td>${esc(String(r.payee || "—").toUpperCase())}</td><td>${esc(r.note && !/PAPER (SALES )?REPORT|RESTORED FROM/i.test(r.note) ? String(r.note).toUpperCase() : "—")}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
-      `<tr><td colspan="3">TOTAL CASH OUT</td><td class="num">${P(d.cash || 0)}</td></tr>`);
+    // 3.99.752: the Cash Out section and its total stand out a little (soft gold); the Note column only when a note is written
+    const coRows = [...d.sales.filter((r) => nonCash(r) > 0).map((r) => ({ exp_date: r.sale_date, payee: "GCash", amount: nonCash(r) })), ...cos].sort((a, b) => (a.exp_date < b.exp_date ? -1 : 1));
+    const coNote = (r) => (r.note && !/PAPER (SALES )?REPORT|RESTORED FROM/i.test(r.note) ? String(r.note).toUpperCase() : "");
+    const noted = coRows.some(coNote);
+    table("Cash Out", [["Date"], ["Cash Out To"], ...(noted ? [["Note"]] : []), ["Amount", 1]],
+      coRows.map((r) => `<tr><td>${esc(sdate(r.exp_date))}</td><td>${esc(String(r.payee || "—").toUpperCase())}</td>${noted ? `<td>${esc(coNote(r))}</td>` : ""}<td class="num"><b>${P(r.amount)}</b></td></tr>`),
+      `<tr><td colspan="${noted ? 3 : 2}">TOTAL CASH OUT</td><td class="num">${P(d.cash || 0)}</td></tr>`, "soa-co");
     if (d.cust) table("Account Payments", [["Receipt No"], ["Date"], ["Amount", 1]], // 3.99.642: paid to the shop's customer account
       [...(d.pays || [])].sort((a, b) => (a.paid_date < b.paid_date ? -1 : 1)).map((r) => `<tr><td class="mono">${esc(r.receipt_no || "")}</td><td>${esc(sdate(r.paid_date))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="2">TOTAL ACCOUNT PAYMENTS</td><td class="num">${P(d.paid)}</td></tr>`);
     // the signatures
     blocks.push(dsrSign(bossId, mdy(isoNow()))); // no Store Responsible signature; the tiles show the sums
     const html = [`<div class="soa-doc">${blocks.join("")}</div>`];
+    // 3.99.752: the first print after opening the portal: the preview waited for the barcode maker, so the shop's logo, the
+    // short rows and the signature place below were missed (company logo, 4 pages in place of 3)
+    await E.needLib("bwip").catch(() => {});
     E.openPreview(`Store Statement ${o.code} ${E.monthText(m)}`, html, { trx: null });
     storeHead(o);
     $$(".preview .page").forEach((pg) => pg.classList.add("dsr-page")); // 3.99.374: the same clean close as the daily report; no barcode in the letterhead
