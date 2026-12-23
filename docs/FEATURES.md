@@ -16,7 +16,7 @@ below describes the core of the portal as of update 2.6.
 | Menu | What it does |
 |---|---|
 | Dashboard | Totals, what is waiting for the Director (applications, orders, corrections, credit memos) and the monthly chart |
-| Analysis | For the Director: what to follow up today, money in and out for 12 months, unpaid invoices by age, stores, best customers and box stock; the follow-ups also come as a notification at 8:00 AM |
+| Analysis | For Emon Hasan only: what to follow up today, money in and out for 12 months, unpaid invoices by age, stores, best customers and box stock; the follow-ups also come as a notification at 8:00 AM |
 | Manufacturing | Every approved lot in one line: received in the warehouse, completed (or rejected), packed in boxes and shipped with its e-bill, each step typed once in pcs and boxes; the cost of one good piece in BDT (price and warehouse costs); the boxes arrived and sold; and what is left to pay to the manufacturing company. Lots come from Lot Purchases, bills from E-Bills (`supabase/310_manufacturing.sql`) |
 | 1. Customer | Application with photo and requirements, account number (shown as a preview on the form), Facebook name and Facebook account link, LOCATION check (FOUND, NO NEED TO CHECK LOCATION or NOT FOUND), one person one account (see below), credit limit, opening balance, wallet-style Public ID with its QR, approval, profile with balance, monthly SOA and history |
 | 2. Invoice | Sales for ACTIVE customers: one date (the invoice date), boxes, pieces, amount, the invoice copy, receipts and delivery receipt; payment terms and due date (2.4) and the Purchase Order (2.6, see below) |
