@@ -11,6 +11,8 @@
     "not_found_handling": "none",
     "binding": "ASSETS"
   },
+  // 3.99.744: /api/mail (one email to the Director): Cloudflare › Email Service, the domain must be set up there
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["erp@emonoverruns.online"] }],
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },

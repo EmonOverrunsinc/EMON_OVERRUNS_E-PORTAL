@@ -376,16 +376,16 @@
   // the Director's decision: approve (the details are saved; Generate New ID opens) or reject (with an optional note)
   async function cardDecide(r, act, em, after) {
     const nm = em ? fullName(em) : "", rn = r.kind === "renewal";
+    // 3.99.745: Approve = the printed paper must match first (SQL 315)
+    if (act === "approve") return requestCheck({ kind: "card", id: r.id, no: r.ref_no, person: nm, what: `ID card ${r.kind || "reissue"}`, ask: CARD_ASK }, after);
     let note = "";
-    const ok = act === "approve"
-      ? await E.confirmBox(`Approve ${kindName(r.kind)} <b>${esc(r.ref_no || "")}</b>${nm ? ` of <b>${esc(nm)}</b>` : ""}?<br><br>${r.changes ? "The changed details are saved. " : ""}${rn ? "The current card works until the new card is made." : "The old card is <b>REVOKED</b> for good."} Then press <b>Generate New ID</b>.`, { title: `Approve ${rn ? "Renewal" : "Reissue"}`, ok: "Approve" })
-      : await E.confirmBox(`Reject ${kindName(r.kind)} <b>${esc(r.ref_no || "")}</b>${nm ? ` of <b>${esc(nm)}</b>` : ""}? ${rn ? "Nothing changes." : "The card works again."}
+    const ok = await E.confirmBox(`Reject ${kindName(r.kind)} <b>${esc(r.ref_no || "")}</b>${nm ? ` of <b>${esc(nm)}</b>` : ""}? ${rn ? "Nothing changes." : "The card works again."}
           <label class="ria-full" for="cdNote" style="margin-top:12px">Reason (optional)<textarea id="cdNote" rows="2" maxlength="300"></textarea></label>`,
         { title: "Reject Application", ok: "Reject", danger: true, validate: (el) => { note = $("#cdNote", el)?.value.trim() || ""; return true; } });
     if (!ok) return false;
     const { error } = await sb.rpc("reissue_decide", { p_id: r.id, p_action: act, p_note: note || null });
     if (error) { fail(error, "Could not save the decision"); return false; }
-    toast(act === "approve" ? (rn ? "Renewal approved · generate the new ID card." : "Approved. Old card revoked · generate the new ID card.") : rn ? "Renewal not approved." : "Not approved. The card works again.");
+    toast(rn ? "Renewal not approved." : "Not approved. The card works again.");
     after?.();
     return true;
   }
@@ -552,5 +552,90 @@
     if (eoid && name) verify(); else setTimeout(() => $("#caEoid", el)?.focus(), 60);
   }
 
-  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide,});
+  // ======================================================================
+  // 3.99.745: REQUESTS (SQL 315): every request in one list. A request with a printed form: the TRX ID and the name typed
+  // from the paper must match on the server, then Approve (login password or fingerprint). The TRX ID is never shown here.
+  // ======================================================================
+  const CARD_ASK = [{ key: "name", label: "Applicant's full name" }];
+  const no315 = (e) => /request_(list|verify|decide)|PGRST202/.test(`${e?.code} ${e?.message}`);
+  const KIND_NAME = { device: "Device", closure: "Store", customer: "Order", purchase: "Lot Purchase", insurance: "Coverage", edit: "Correction", correction: "Correction", print: "Print", job: "Job" };
+  function requestCheck(r, after) {
+    return new Promise((resolve) => {
+      let done = false;
+      const m = E.modal("Verify the Request", `<div class="rq"><header><small>${esc(r.what || "")}</small><b>${esc(r.person || "")}</b>${r.no ? `<span class="mono">${esc(r.no)}</span>` : ""}</header><div class="rq-body" aria-live="polite"></div></div>`,
+        "", { onClose: () => resolve(done) });
+      const body = $(".rq-body", m.el), foot = document.createElement("footer"); foot.className = "rq-foot btnrow"; body.after(foot);
+      const draw = (html, buttons) => { body.innerHTML = html; foot.innerHTML = buttons; };
+      const typed = {};
+      const form = (why = "", locked = false) => {
+        draw(`${why ? `<p class="rq-bad" role="alert">${ic("x")} ${esc(why)}</p>` : `<p class="rq-hint">Take the signed paper and type what is printed on it.</p>`}
+          <label for="rqTrx">TRX ID<input id="rqTrx" class="mono" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" value="${esc(typed.trx || "")}"></label>
+          ${(r.ask || []).map((a) => `<label for="rq_${esc(a.key)}">${esc(a.label)}<input id="rq_${esc(a.key)}" data-k="${esc(a.key)}" type="text" maxlength="120" autocomplete="off" value="${esc(typed[a.key] || "")}"></label>`).join("")}`,
+        `<button type="button" class="btn danger" data-no>${ic("x")} Reject</button><span class="grow"></span><button type="button" class="btn primary" data-go${locked ? " disabled" : ""}>${ic("shield")} Verify</button>`);
+        $("[data-no]", foot).onclick = reject; $("[data-go]", foot).onclick = verify;
+        $$("input", body).forEach((x) => (x.onkeydown = (e) => { if (e.key === "Enter" && !$("[data-go]", foot).disabled) verify(); }));
+        if (!locked) ($$("input", body).find((x) => !x.value) || $("#rqTrx", body)).focus();
+      };
+      const verify = async () => {
+        typed.trx = $("#rqTrx", body).value.trim(); $$("[data-k]", body).forEach((x) => (typed[x.dataset.k] = x.value.trim()));
+        const empty = $$("input", body).find((x) => !x.value.trim());
+        if (empty) { toast("Fill in every box.", true); return empty.focus(); }
+        draw(`<div class="rq-run"><i class="rq-ring"></i><b>Checking the paper</b></div>`, "");
+        const { trx, ...data } = typed;
+        const [res] = await Promise.all([sb.rpc("request_verify", { p_kind: r.kind, p_id: r.id, p_trx: trx, p_data: data }), new Promise((ok) => setTimeout(ok, 900))]);
+        if (!m.el.isConnected) return;
+        if (res.error) { form(); return no315(res.error) ? toast("Please run the database update 315 first.", true) : fail(res.error, "Could not verify"); }
+        if (res.data?.gone) { toast(res.data.why, true); done = true; m.close(); return after?.(); }
+        if (!res.data?.ok) return form(res.data?.why || "Not matched.", !!res.data?.locked);
+        matched(res.data.details || []);
+      };
+      const matched = (rows) => {
+        draw(`<div class="rq-run ok"><i class="rq-ring">${ic("check")}</i><b>MATCHED</b></div>
+          <table class="vf-fields"><tbody>${rows.filter(([, v]) => v != null && v !== "" && v !== 0).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+          ${r.kind === "card" ? `<p class="rq-hint">${/renewal/i.test(r.what || "") ? "The card now works until the new card is made." : "Approve <b>revokes the old card</b> for good."} Then press Generate New ID on the employee's page.</p>` : ""}`,
+        `<button type="button" class="btn danger" data-no>${ic("x")} Reject</button><span class="grow"></span><button type="button" class="btn ok" data-ok>${ic("check")} Approve</button>`);
+        $("[data-no]", foot).onclick = reject;
+        $("[data-ok]", foot).onclick = (e) => decide("approve", null, e.currentTarget);
+      };
+      const reject = async () => {
+        let note = "";
+        if (await E.confirmBox(`Reject this request of <b>${esc(r.person || "")}</b>?<label class="ria-full" for="rqNote" style="margin-top:12px">Reason (optional)<textarea id="rqNote" rows="2" maxlength="300"></textarea></label>`,
+          { title: "Reject Request", ok: "Reject", danger: true, validate: (el) => { note = $("#rqNote", el)?.value.trim() || ""; return true; } })) decide("reject", note || null, $("[data-no]", foot));
+      };
+      const decide = async (act, note, btn) => {
+        if (btn) btn.disabled = true;
+        const { data, error } = await sb.rpc("request_decide", { p_kind: r.kind, p_id: r.id, p_action: act, p_note: note });
+        if (btn) btn.disabled = false;
+        if (error) return no315(error) ? toast("Please run the database update 315 first.", true) : fail(error, "Not saved");
+        if (!data?.ok && !data?.gone) { toast(data?.why || "Not saved.", true); return data?.verify ? form() : null; }
+        toast(data.gone ? data.why : act === "approve" ? "Approved." : "Rejected.", !!data.gone);
+        done = true; m.close(); E.todoItems?.(true); E.refreshNotifications?.(); after?.();
+      };
+      form();
+    });
+  }
+  V.requests = async () => {
+    if (!isAdmin()) { location.hash = "dashboard"; return; }
+    E.shell("requests", "Requests", `<input type="search" id="rqQ" class="rq-q" placeholder="Search name, application no or request" aria-label="Search requests"><div id="rqRes">${busy()}</div>`);
+    const here = E.stillHere();
+    const { data, error } = await sb.rpc("request_list");
+    if (!here()) return;
+    if (error || !Array.isArray(data)) { $("#rqRes").innerHTML = !error || no315(error) ? `<div class="empty">Requests needs the database update <b>315</b>.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
+    const wait = (r) => r.status === "waiting", when = (r) => String(r.at || "");
+    const all = data.sort((a, b) => wait(b) - wait(a) || when(b).localeCompare(when(a)));
+    const st = (r) => (wait(r) ? E.pill("pending", "WAITING FOR REVIEW") : r.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("approved", r.status === "done" ? "DONE" : "APPROVED"));
+    const line = (r) => `<article class="rq-row${wait(r) ? " wait" : ""}"><div class="rq-m"><small>${esc(r.label || KIND_NAME[r.kind] || "Request")}${r.no ? ` · <span class="mono">${esc(r.no)}</span>` : ""}</small><b>${esc(r.person || "")}</b><span>${esc(r.what || "")}</span></div>
+        <div class="rq-s">${st(r)}<small>${esc(E.dateTime(wait(r) ? r.at : r.decided_at || r.at))}${!wait(r) && r.decided_by ? ` · ${esc(r.decided_by)}` : ""}</small>${wait(r) && r.paper && !r.printed ? `<small class="rq-np">Paper not printed yet</small>` : ""}</div>
+        ${wait(r) && r.paper ? `<button type="button" class="btn primary" data-rq="${all.indexOf(r)}">${ic("shield")} Verify</button>` : r.link ? `<a class="btn" href="#${esc(r.link)}">Open</a>` : ""}</article>`;
+    const draw = () => {
+      const q = $("#rqQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const rows = all.filter((r) => { const t = [r.person, r.no, r.what, r.label || KIND_NAME[r.kind]].join(" ").toLowerCase(); return q.every((w) => t.includes(w)); });
+      $("#rqRes").innerHTML = rows.length ? `<div class="rq-list">${rows.slice(0, 200).map(line).join("")}</div>` : `<div class="empty">${q.length ? "No request matches." : "No requests yet."}</div>`;
+      $$("[data-rq]", $("#rqRes")).forEach((b) => (b.onclick = () => requestCheck(all[+b.dataset.rq], () => { if (here()) V.requests(); })));
+      E.setRecords(`Waiting: ${all.filter(wait).length}`);
+    };
+    $("#rqQ").oninput = draw; draw();
+  };
+
+  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide, requestCheck });
 })();

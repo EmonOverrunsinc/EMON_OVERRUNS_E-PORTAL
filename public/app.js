@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.742"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.746"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.742"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.746"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -301,7 +301,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock", "salescheck"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -1108,11 +1108,13 @@
     S.hideMoneyBase = S.hideMoney;
     staffMark(data);
   }
+  // 3.99.743: a much softer mark (asked by EMON HASAN: the many lines made the work hard to read): small and light,
+  // with the employee no.
   function staffMark(p) {
     let el = document.getElementById("staffWm");
     if (!p || p.role === "admin") { el?.remove(); return; }
-    const t = `${p.full_name || p.email || ""} · ${mdy(isoToday())}`.toUpperCase();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="20" y="130" transform="rotate(-24 210 110)" font-family="Arial" font-size="17" font-weight="700" fill="#1d4fb0" fill-opacity=".07">${t.replace(/[&<>"]/g, "")}</text></svg>`;
+    const t = [p.full_name || p.email || "", S.employee?.employee_no, mdy(isoToday())].filter(Boolean).join(" · ").toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="230"><text x="230" y="115" text-anchor="middle" transform="rotate(-20 230 115)" font-family="Arial" font-size="13" font-weight="700" fill="#1d4fb0" fill-opacity=".022">${t.replace(/[&<>"]/g, "")}</text></svg>`;
     if (!el) { el = document.createElement("div"); el.id = "staffWm"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }
@@ -1794,7 +1796,7 @@
     modina: ["billing", "inventory"],
     inventory: "inventory", newstockbill: "inventory", stockbill: "inventory",
     manufacturing: "manufacturing", mfglot: "manufacturing", // 3.99.738: its own access "15 Manufacturing"
-    outlets: "outlets", outlet: "outlets", storestock: "outlets", // 3.99.116: its own access "14 Stores"
+    outlets: "outlets", outlet: "outlets", storestock: "outlets", salescheck: "outlets", // 3.99.116: its own access "14 Stores"
     eooffice: EO_MODULES, newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice",
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
     custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
@@ -1811,13 +1813,14 @@
   const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
   const OTHER = [
     ["verify", "Verification", () => true, "shield"],
+    ["requests", "Requests", () => isAdmin(), "check"], // 3.99.745: every request in one list
     ["changes", "Corrections", () => isAdmin(), "edit"],
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
@@ -2328,7 +2331,8 @@
         const { data, error } = await sb.rpc("notification_decide", {
           p_kind: kind, p_id: id, p_revision: revision, p_action: action, p_note: reason
         });
-        if (error) fail(error, "Could not decide the request");
+        if (error && /VERIFY FIRST/.test(error.message || "")) location.hash = "requests"; // 3.99.745: the printed paper must match first
+        else if (error) fail(error, "Could not decide the request");
         else if (data === "resolved") toast("This request is no longer pending.");
         else toast(action === "approve" ? "Approved." : "Done.");
         await refreshNotifications();
@@ -4682,7 +4686,7 @@
   sb.rpc = (name, args, opts) => {
     const auth = window.EO?.directorAuth;
     if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);
-    return (async () => (await auth("Approve")) ? rpcRaw(name, args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } })();
+    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, name === "request_decide" ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }

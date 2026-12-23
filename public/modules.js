@@ -756,6 +756,20 @@
       [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "box", "purple"],
       [true, "#verify", "Verification", "shield", "gray"]
     ].filter((q) => q[0]);
+    // 3.99.743: MY WORK for the employees: first on the page, big buttons with one plain line under each
+    const mine = isAdmin() ? null : [
+      [E.canOpen("outlets"), "#outlets", "Stores", "building", "Sales, stock and records"],
+      [E.canWrite("invoices"), "#newinvoice", "New Invoice", "doc", "Record a sale"],
+      [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "New Payment", "wallet", "Record money received"],
+      [E.canWrite("customers"), "#newcustomer", "New Customer", "user", "Open an account"],
+      [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "order", "A customer's boxes"],
+      [H("eooffice"), "#eooffice", "Manila Office", "box", "All office pages"],
+      [E.canWrite("creditmemos"), "#newcreditmemo", "New Credit Memo", "tag", "Lower a balance"],
+      [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "Pay a bill"],
+      [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "Buy a new lot"],
+      [true, "#verify", "Verification", "shield", "Check a paper or a code"],
+      [true, "#profile", "My Profile", "users", "My details and password"]
+    ].filter((q) => q[0]);
     const now = new Date(), today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${mdy(isoToday())}`;
     // 2.7: a greeting by the time of day (Manila time, as every date in the portal)
     const hr = now.getHours(), greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
@@ -777,9 +791,11 @@
       ${H("outlets") ? `<section class="nwd-notice" id="dClosed" hidden></section>` : ""}
       ${isAdmin() ? `<section class="todo" id="dTodo" hidden></section>` : ""}
       <section class="box my-dlv" id="dDlv" hidden></section>
+      ${mine ? `<h3 class="home-h">My Work</h3>
+      <div class="quick my-work">${mine.map((q) => `<a class="qa" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}<small>${esc(q[4])}</small></span></a>`).join("")}</div>` : ""}
       ${H("customers") ? `<div class="tiles" id="dTiles">${tiles.map(tile).join("")}</div>` : ""}
-      <h3 class="home-h">Quick Actions</h3>
-      <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>
+      ${mine ? "" : `<h3 class="home-h">Quick Actions</h3>
+      <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>`}
       ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}
       ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
@@ -911,7 +927,7 @@
     const cnt = (q) => q.then((r) => (r.error ? 0 : r.count || 0), () => 0);
     const head = { count: "exact", head: true };
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
-    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd] = await Promise.all([
+    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs] = await Promise.all([
       cnt(sb.from("customers").select("id", head).in("status", ["pending", "verified"])),
       cnt(sb.from("job_applications").select("id", head).eq("status", "submitted")),
       cnt(sb.from("change_requests").select("id", head).eq("status", "pending")),
@@ -925,9 +941,12 @@
       sb.from("customer_orders").select("id", { count: "exact" }).eq("status", "approved").not("delivery_request_at", "is", null).order("delivery_request_at").limit(1).then((r) => (r.error ? { n: 0 } : { n: r.count || 0, id: r.data?.[0]?.id }), () => ({ n: 0 })),
       cnt(sb.from("order_insurance").select("id", head).eq("status", "review")),
       cnt(sb.from("user_devices").select("id", head).eq("status", "pending").not("held", "is", null)), // SQL 322: only a stopped device waits for EMON HASAN here
-      cnt(sb.from("outlet_closures").select("id", head).eq("status", "pending")) // 3.99.196: a non-working day asked by a shop
+      cnt(sb.from("outlet_closures").select("id", head).eq("status", "pending")), // 3.99.196: a non-working day asked by a shop
+      S.mainDirector ? cnt(sb.from("sales_checks").select("id", head).eq("status", "waiting")) : 0, // 3.99.744: the stores' sales to verify
+      cnt(sb.from("card_reissue_requests").select("id", head).eq("status", "pending")), // 3.99.745
+      cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")) // SQL 322
     ]);
-    return [[apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
+    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "ID card request", "#requests"], [devReqs, "Trusted device request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [prints, "Print request", "#printreqs"],
       [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
@@ -2791,6 +2810,17 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // 3.99.35: the box database (the Google Sheet) in the top search: a box SERIAL NO shows only that box; a BATCH NO shows
   // every box of that batch. 3.99.39: a summary on top (sold boxes, total amount sold, shipping, released, arrival and
   // sold dates, company) and a clean table; the print shows only the invoice no and the date sold of each sold box
+  // 3.99.742: the OPEN BOXES (SQL 313) of these serial nos: a box shared by two or more orders, with the pcs that are left
+  E.openBoxes = async (serials) => {
+    const sh = await E.allRows(() => sb.from("box_shares").select("serial_no").order("serial_no")).then((r) => { E.openBoxOn = !r.error; return new Set((r.data || []).map((x) => x.serial_no)); }, () => { E.openBoxOn = false; return new Set(); });
+    const want = [...new Set(serials)].filter((x) => sh.has(x)), out = new Map();
+    for (let i = 0; i < want.length; i += 150) {
+      const { data } = await sb.from("box_book").select("serial_no, qty, state, is_open, pcs_out, pcs_left").eq("shared", true).in("serial_no", want.slice(i, i + 150)).then((r) => r, () => ({ data: [] }));
+      (data || []).forEach((x) => out.set(x.serial_no, x));
+    }
+    return out;
+  };
+  E.openBoxPill = (left) => `<span class="pill bx-open">${ic("box")} OPEN BOX${left == null ? "" : ` · ${qtyText(left)} PCS LEFT`}</span>`;
   async function findBoxes(t, here) {
     let key = t.toUpperCase().replace(/\s+/g, " ").slice(0, 60);
     const batchOf = (k) => E.allRows(() => sb.from("box_stock").select("*").eq("batch", k).order("serial_no")).then((r) => r.data || [], () => []);
@@ -2830,17 +2860,18 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const got = await Promise.all(parts.map((ch) => Promise.all([
       sb.from("customer_order_boxes").select("serial_no, customer_orders(id, order_no, status)").in("serial_no", ch).then((r) => r.data || [], () => []),
       sb.from("box_sales").select("serial_no, invoice_id, invoice_no, price, total, sold_at").in("serial_no", ch).then((r) => r.data || [], () => [])])));
+    const open = await E.openBoxes(boxes.map((b) => b.serial_no));
     if (!here()) return false;
     const onOrder = new Map(), sold = new Map();
     for (const [on, sd] of got) {
       for (const x of on) if (x.customer_orders && x.customer_orders.status !== "cancelled") onOrder.set(x.serial_no, x.customer_orders);
-      for (const x of sd) sold.set(x.serial_no, x);
+      for (const x of sd) { const had = sold.get(x.serial_no); sold.set(x.serial_no, had ? { ...x, total: num(had.total) + num(x.total) } : x); }
     }
     const rows = boxes.map((b) => {
       const o = onOrder.get(b.serial_no), sl = sold.get(b.serial_no);
-      const st = BX ? BX.key(b, o, sl, arr) : sl || o?.status === "completed" ? "sold" : o ? "order" : "stock";
+      const op = open.get(b.serial_no), st = op ? op.state : BX ? BX.key(b, o, sl, arr) : sl || o?.status === "completed" ? "sold" : o ? "order" : "stock";
       const price = num(sl?.price) || num(b.price);
-      return { ...b, st, order: o, sale: sl, price, amount: st === "sold" ? num(sl?.total) || price * num(b.qty) : 0,
+      return { ...b, st, open: op?.is_open ? op : null, order: o, sale: sl, price, amount: op ? num(sl?.total) : st === "sold" ? num(sl?.total) || price * num(b.qty) : 0,
         invoice: sl?.invoice_no || b.sheet_invoice || "", soldOn: sl?.sold_at ? String(sl.sold_at).slice(0, 10) : b.sold_date || "" };
     });
     const LBL = { prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
@@ -2874,7 +2905,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       { label: "Product", wrap: true, get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN No", get: (r) => r.ctn || "" }, { label: "Style No", get: (r) => (r.style && r.style !== "-" ? r.style : "") }, // 3.99.506
       { label: "Pcs", key: "pcs", num: true, get: (r) => qtyText(r.qty) }, { label: "Price", key: "price", num: true, get: (r) => (r.price ? peso(r.price) : "") },
       { label: "Amount", key: "amount", num: true, get: (r) => (r.amount ? peso(r.amount) : "") },
-      { label: "Status", html: (r) => stPill(r.st) },
+      { label: "Status", html: (r) => (r.open ? E.openBoxPill(r.open.pcs_left) : stPill(r.st)) },
       { label: "Invoice No", html: (r) => (r.sale?.invoice_id ? `<a class="nw" href="#invoice/${esc(r.sale.invoice_id)}">${esc(r.invoice)}</a>` : r.order && r.st !== "sold" ? `<a class="nw" href="#custorder/${esc(r.order.id)}">${esc(r.order.order_no)}</a>` : `<span class="nw">${esc(r.invoice)}</span>`) },
       { label: "Date Sold", get: (r) => (r.st === "sold" ? day(r.soldOn) : "") }, { label: "Arrival", phone: false, get: (r) => day(r.arrival_date) },
       ...exTable.map((k) => ({ label: k, phone: false, get: (r) => r.extra?.[k] || "" }))];
@@ -2902,7 +2933,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       let lastDone = -1; steps.forEach(([, v], i) => { if (v.length) lastDone = i; });
       if (lastDone < 0 && r.st === "stock") lastDone = 2; // in stock: it has arrived
       const track = `<div class="bxtrack">${steps.map(([k, v], i) => `<div class="bt${i <= lastDone ? " done" : ""}${i === lastDone ? " now bt-" + k.split(" ")[0].toLowerCase() : ""}"><i></i><b>${esc(k.toUpperCase())}</b><small>${v.length ? v.map((x) => `<span class="${/^[A-Z]{3} \d{2} \d{4}$/.test(x) ? "dt" : "nw"}">${esc(x)}</span>`).join("<br>") : i <= lastDone ? "—" : ""}</small></div>`).join("")}</div>`;
-      const det = [["Product", pr], ["Brand", br], ["Batch No", r.batch], ["CTN No", r.ctn], ["Style No", r.style && r.style !== "-" ? r.style : ""], ["Pcs", qtyText(r.qty)],
+      const det = [["Product", pr], ["Brand", br], ["Batch No", r.batch], ["CTN No", r.ctn], ["Style No", r.style && r.style !== "-" ? r.style : ""], ["Pcs", qtyText(r.qty)], ["Pcs Left", r.open ? qtyText(r.open.pcs_left) : ""],
         ["Company", coName(r)], ["Cost per Box", peso(boxCost)],
         // 3.99.118: a sold box: what is left after the cost of the box; a box not sold: when it arrived
         ["Net Sales", sold1 && r.amount ? peso(r.amount - boxCost) : ""], ["Arrived Date", sold1 ? "" : day(r.arrival_date) || "—"],
@@ -2914,7 +2945,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const big = r.amount > 0 ? ["Amount Sold", `PHP ${peso(r.amount)}`] : ["Pcs", qtyText(r.qty)]; // 3.99.62: the suggested price is no amount
       E.shell("find", `Search: ${t}`, "");
       $("#main").innerHTML = `<div class="bxr bx1">
-        <div class="bxr-head bx1-${r.st}"><div>${ic("box")} <span>Box</span> <b class="mono nw">${esc(r.serial_no)}</b> ${stPill(r.st)}</div>
+        <div class="bxr-head bx1-${r.st}"><div>${ic("box")} <span>Box</span> <b class="mono nw">${esc(r.serial_no)}</b> ${r.open ? E.openBoxPill(r.open.pcs_left) : stPill(r.st)}</div>
           <div class="bxr-amt${big[0] === "Suggested Price" ? " sug" : ""}"><small>${big[0]}</small><b>${big[1]}</b></div></div>
         <div class="bx1-card"><small>Tracking</small>${track}</div>
         <div class="bxr-facts">${det.map(([k, v, n]) => `<div><small>${esc(k)}</small><b>${link(k, v)}</b>${n ? `<em>${esc(n)}</em>` : ""}</div>`).join("")}</div>
@@ -2932,7 +2963,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         E.openPreview(title, [`${printHead("SEARCH RESULT", `<img src="${E.pdf417DataUrl("EMONBOX|" + r.serial_no)}" alt="" class="ph-bar"><div class="mono">${esc(r.serial_no)}</div>`)}
           <div class="bxsec">
           <div class="bxsec-micro">${esc(micro)}</div>
-          <div class="bx1-band bxp1-${r.st}"><div><small>Serial No</small><b>${esc(r.serial_no)}</b></div><div><small>Status</small><b>${LBL[r.st]}</b></div><div><small>Batch No</small><b>${esc(r.batch || "—")}</b></div><div><small>Pcs</small><b>${qtyText(r.qty)}</b></div></div>
+          <div class="bx1-band bxp1-${r.st}"><div><small>Serial No</small><b>${esc(r.serial_no)}</b></div><div><small>Status</small><b>${r.open ? "OPEN BOX" : LBL[r.st]}</b></div><div><small>Batch No</small><b>${esc(r.batch || "—")}</b></div><div><small>Pcs</small><b>${qtyText(r.qty)}</b></div></div>
           ${money.length ? `<div class="bxp-sum money"><div><small>${esc(money[0][0])}</small><b>${money[0][1]}</b></div><div class="amt${sold1 ? "" : " sug"}"><small>${esc(money[1][0])}</small><b>${money[1][1]}</b></div></div>` : ""}
           ${E.box("Tracking", track)}
           <div class="bxcards"><div class="bxseal-cell">${E.secSeal(r.serial_no, { kind: "box", code, trx: r.id || "" })}</div>
@@ -3333,7 +3364,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
     ["Lot Purchases", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
     ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
-    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"]];
+    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"], ["Open Boxes", "box_shares"]];
   async function dataBackup(btn) {
     if (btn.disabled) return;
     btn.disabled = true; const msg = $("#bkMsg"), sheets = [], skipped = [];

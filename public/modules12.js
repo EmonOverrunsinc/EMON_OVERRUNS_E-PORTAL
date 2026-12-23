@@ -190,12 +190,22 @@
     return ["EO OFFICE", "MANILA OFFICE", "WAREHOUSE", ...(data || []).filter((o) => o.status !== "closed").map((o) => String(o.code || "").toUpperCase())].filter(Boolean);
   };
 
+  // 3.99.742: AN OPEN BOX: which orders took its pcs, the total, and what is left
+  async function sharesOf(b) {
+    const { data, error } = await sb.from("customer_order_boxes").select("pcs, created_at, customer_orders(id, order_no, status, customers(first_name, middle_name, last_name))").eq("serial_no", b.serial_no).order("created_at");
+    if (error) return `<p class="muted">${esc(error.message)}</p>`;
+    const rows = (data || []).filter((x) => x.customer_orders && x.customer_orders.status !== "cancelled");
+    return `<div class="bxl-sh"><div class="bxl-sh-h">${ic("box")} <b>Open Box</b><span>${qtyText(b.qty)} pcs in the box</span></div>
+      ${rows.map((x) => { const o = x.customer_orders, c = o.customers || {}; return `<div><a href="#custorder/${esc(o.id)}">${esc(o.order_no)}</a><span>${esc([c.first_name, c.middle_name, c.last_name].filter(Boolean).join(" ").toUpperCase())}</span>${E.boxStatus.pill(o.status === "completed" ? "sold" : "order")}<b>${qtyText(x.pcs)}</b></div>`; }).join("")}
+      <div class="t"><span>Total on orders</span><b>${qtyText(b.pcs_out)}</b></div><div class="t left"><span>Ready to sell</span><b>${qtyText(b.pcs_left)}</b></div></div>`;
+  }
+
   // ADD BOX, or the details of a box of the list (b)
   async function boxDialog(b, done) {
     const v = (k) => esc(String(b?.[k] ?? "")), list = await places();
-    const m = E.modal(b ? `Box ${b.serial_no}` : "Add Box", `${b?.record_no ? `<div class="bxl-rec"><div><small>${ic("lock")} Record No</small><b class="mono">${esc(b.record_no)}</b></div><div><small>Status</small>${E.boxStatus.pill(b._st)}</div>
-        ${b.order_no ? `<div><small>Purchase Order</small><a href="#custorder/${esc(b.order_id)}" data-go>${esc(b.order_no)}</a></div>` : ""}${b.invoice_no ? `<div><small>Invoice</small><b>${esc(b.invoice_no)}</b></div>` : ""}
-        ${b.ship_date ? `<div><small>Date of Ship</small><b>${esc(mdy(b.ship_date))}</b></div>` : ""}${b.release_date ? `<div><small>Released Date</small><b>${esc(mdy(b.release_date))}</b></div>` : ""}${b.company ? `<div><small>Company</small><b>${esc(b.company)}</b></div>` : ""}${b.company_code ? `<div><small>Code</small><b>${esc(b.company_code)}</b></div>` : ""}${b.area ? `<div><small>Area</small><b>${esc(b.area)}</b></div>` : ""}</div>` : ""}<div class="formgrid"><div class="fields wide">
+    const m = E.modal(b ? `Box ${b.serial_no}` : "Add Box", `${b?.record_no ? `<div class="bxl-rec"><div><small>${ic("lock")} Record No</small><b class="mono">${esc(b.record_no)}</b></div><div><small>Status</small>${b.is_open ? E.openBoxPill(b.pcs_left) : E.boxStatus.pill(b._st)}</div>
+        ${b.order_no && !b.shared ? `<div><small>Purchase Order</small><a href="#custorder/${esc(b.order_id)}" data-go>${esc(b.order_no)}</a></div>` : ""}${b.invoice_no && !b.shared ? `<div><small>Invoice</small><b>${esc(b.invoice_no)}</b></div>` : ""}
+        ${b.ship_date ? `<div><small>Date of Ship</small><b>${esc(mdy(b.ship_date))}</b></div>` : ""}${b.release_date ? `<div><small>Released Date</small><b>${esc(mdy(b.release_date))}</b></div>` : ""}${b.company ? `<div><small>Company</small><b>${esc(b.company)}</b></div>` : ""}${b.company_code ? `<div><small>Code</small><b>${esc(b.company_code)}</b></div>` : ""}${b.area ? `<div><small>Area</small><b>${esc(b.area)}</b></div>` : ""}</div>` : ""}${b?.shared ? `<div id="bxShares">${busy()}</div>` : ""}<div class="formgrid"><div class="fields wide">
         <label for="bxSer">Serial No *</label><input type="text" id="bxSer" maxlength="60" autocomplete="off" value="${v("serial_no")}" placeholder="e.g. U20261240" ${b ? "disabled" : ""}>
         <label for="bxPlace">Work Place</label><input type="text" id="bxPlace" maxlength="80" list="bxPlaces" autocomplete="off" value="${v("work_place")}" placeholder="Choose or type, e.g. SHOP-1"><datalist id="bxPlaces">${list.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
         <label for="bxProd">Product</label><input type="text" id="bxProd" maxlength="120" value="${v("product")}">
@@ -212,6 +222,7 @@
     const at = (id) => $("#" + id, m.el).value.trim();
     $("[data-x]", m.el).onclick = m.close;
     if ($("[data-go]", m.el)) $("[data-go]", m.el).addEventListener("click", () => m.close());
+    if (b?.shared) sharesOf(b).then((h) => { const el = $("#bxShares", m.el); if (!el) return; el.innerHTML = h; $$("a", el).forEach((a) => a.addEventListener("click", () => m.close())); });
     if ($("[data-del]", m.el)) $("[data-del]", m.el).onclick = async () => {
       if (!(await E.confirmBox(`Remove box <b>${esc(b.serial_no)}</b> from the box sheet?`, { title: "Remove Box", ok: "Remove", danger: true }))) return;
       const { error } = await sb.rpc("box_remove", { p_serial: b.serial_no });
@@ -268,7 +279,7 @@
         { label: "Boxes", num: true, html: (r) => `<b>${qtyText(r.boxes)}</b>` }, { label: "Pcs", num: true, get: (r) => qtyText(r.pcs) },
         { label: "Date of Ship", get: (r) => (r.ship_date ? mdy(r.ship_date) : "—") }, { label: "Released", get: (r) => (r.release_date ? mdy(r.release_date) : "—") },
         { label: "Company", wrap: true, get: (r) => r.company || "—" }, { label: "Code", get: (r) => r.company_code || "—" }, { label: "Area", get: (r) => r.area || "—" },
-        { label: "Status", wrap: true, html: (r) => `<span class="bxl-st">${KEYS.filter((k) => r[LEDGER[k]] > 0).map((k) => E.pill(BOX_PILL[k], `${BOX_STATE[k]} ${qtyText(r[LEDGER[k]])}`)).join("")}</span>` }],
+        { label: "Status", wrap: true, html: (r) => `<span class="bxl-st">${KEYS.filter((k) => r[LEDGER[k]] > 0).map((k) => E.pill(BOX_PILL[k], `${BOX_STATE[k]} ${qtyText(r[LEDGER[k]])}`)).join("")}${r.open_boxes ? `<span class="pill bx-open">${ic("box")} OPEN BOX ${qtyText(r.open_boxes)}</span>` : ""}</span>` }],
         rows, onRow: true, limit: 0, empty: words() ? "No batch matches the search." : "No batch yet. Press Add Box, or read your Google Sheet below." });
       E.bindGrid($("#bxRes"), rows, (r) => { batch = r.batch; mode = "boxes"; st = ""; q = $("#bxQ").value = ""; page = 0; load(); });
       pages(total); E.setRecords(`Batches: ${qtyText(total)}`);
@@ -277,13 +288,13 @@
       const ok = fresh(); top();
       $("#bxStates").hidden = mode === "batches" || !book;
       if (mode === "batches") return batches(ok);
-      $("#bxStates").innerHTML = ["", ...KEYS].map((k) => `<button type="button" class="${st === k ? "on" : ""}" data-s="${k}">${k ? BOX_STATE[k] : "ALL"}</button>`).join("");
+      $("#bxStates").innerHTML = ["", ...KEYS, ...(E.openBoxOn ? ["open"] : [])].map((k) => `<button type="button" class="${st === k ? "on" : ""}" data-s="${k}">${k === "open" ? "OPEN BOX" : k ? BOX_STATE[k] : "ALL"}</button>`).join("");
       $$("#bxStates button").forEach((b) => (b.onclick = () => { st = b.dataset.s; page = 0; load(); }));
       let ask = sb.from(book ? "box_book" : "box_stock").select("*", { count: "exact" });
       const w = words();
       if (w) ask = ask.or(["serial_no", "product", "brand", "batch", ...(book ? ["record_no"] : [])].map((k) => `${k}.ilike."%${w}%"`).join(","));
       if (batch) ask = ask.ilike("batch", batch.replace(/[%_\\]/g, "\\$&"));
-      if (st && book) ask = ask.eq("state", st);
+      if (st && book) ask = st === "open" ? ask.eq("is_open", true) : ask.eq("state", st);
       const { data, error, count } = await ask.order("serial_no").range(page * PAGE, page * PAGE + PAGE - 1);
       if (!ok()) return;
       if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet needs the database updates <b>050 and 099</b>." : esc(error.message)}</div>`; $("#bxPages").innerHTML = ""; return; }
@@ -300,7 +311,7 @@
       }
       $("#bxN").textContent = `${qtyText(total)} box${total === 1 ? "" : "es"}${w ? " found" : ""}`;
       $("#bxRes").innerHTML = E.grid({ cols: [...(book ? [{ label: "Record No", html: (r) => (r.record_no ? `<b class="mono nw">${esc(r.record_no)}</b>` : "—") }] : []), { label: "Serial No", html: (r) => `<b class="mono">${esc(r.serial_no)}</b>` },
-        { label: "Status", html: (r) => E.boxStatus.pill(r._st) }, ...(book ? [{ label: "Purchase Order", get: (r) => r.order_no || r.invoice_no || "—" }] : []),
+        { label: "Status", html: (r) => (r.is_open ? E.openBoxPill(r.pcs_left) : E.boxStatus.pill(r._st)) }, ...(book ? [{ label: "Purchase Order", get: (r) => r.order_no || r.invoice_no || "—" }] : []),
         { label: "Product", get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN", get: (r) => r.ctn || "" },
         { label: "Style", get: (r) => r.style || "" }, { label: "Qty", num: true, get: (r) => qtyText(r.qty) }, ...(batch ? [] : [{ label: "Batch", get: (r) => r.batch || "" }]),
         { label: "Work Place", get: (r) => r.work_place || "—" }, { label: "Price", num: true, get: (r) => (num(r.price) ? peso(r.price) : "") }],
@@ -314,6 +325,8 @@
     $("#bxAdd").onclick = () => boxDialog(null, load);
     const src = () => sheetSection($("#bxSrc"), load).catch((err) => { if ($("#bxSrc")) $("#bxSrc").innerHTML = `<div class="empty">${esc(err.message)}</div>`; });
     src();
+    await E.openBoxes([]); // 3.99.742: is SQL 313 there
+    if (!here()) return;
     await load();
     const said = await autoRead().catch((err) => err.message || "The Google Sheet could not be read.");
     if (!said || !here()) return;
@@ -365,6 +378,7 @@
         const [st, on, sd, arr] = await Promise.all([E.allRows(() => sb.from("box_stock").select("*").order("serial_no")),
           E.allRows(() => sb.from("customer_order_boxes").select("serial_no, customer_orders(order_no, status)").order("id")), E.allRows(() => sb.from("box_sales").select("serial_no, invoice_no").order("serial_no")), hasArrival()]);
         if (st.error) throw st.error;
+        const open = await E.openBoxes((st.data || []).map((b) => b.serial_no));
         const ord = new Map(), sold = new Map();
         for (const x of on.data || []) if (x.customer_orders && x.customer_orders.status !== "cancelled") ord.set(x.serial_no, x.customer_orders);
         for (const x of sd.data || []) sold.set(x.serial_no, x);
@@ -373,7 +387,7 @@
         const head = ["SERIAL NO", "PRODUCT", "BRAND", "CTN", "STYLE", "QTY", "BATCH", "PRICE", "DATE OF ARRIVAL", "WORK PLACE", ...ex, "STATUS", "ORDER NO", "INVOICE NO"];
         const lines = [head, ...(st.data || []).map((b) => { const o = ord.get(b.serial_no), s0 = sold.get(b.serial_no);
           return [b.serial_no, b.product, b.brand, b.ctn, b.style, b.qty, b.batch, num(b.price) ? num(b.price).toFixed(2) : "", b.arrival_date || "", b.work_place || "", ...ex.map((k) => b.extra?.[k] || ""),
-            BOX_STATE[boxKey(b, o, s0, arr)], o?.order_no || "", s0?.invoice_no || ""]; })];
+            open.get(b.serial_no)?.is_open ? `OPEN BOX ${open.get(b.serial_no).pcs_left} PCS LEFT` : BOX_STATE[open.get(b.serial_no)?.state || boxKey(b, o, s0, arr)], o?.order_no || "", s0?.invoice_no || ""]; })];
         const blob = new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Box-Database-Status-${isoToday()}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
         step("");

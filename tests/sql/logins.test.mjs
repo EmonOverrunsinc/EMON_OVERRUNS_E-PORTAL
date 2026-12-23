@@ -217,12 +217,7 @@ const devRow = (d, col) => db(`select ${col} from public.user_devices where user
 
 test("322: today's devices keep working: the one used last is trusted, the others work 1 month", { skip }, () => {
   U.cat = CAT;
-  // the Requests list (SQL 315) of the other update, as small as possible
-  db(`create type private.request_row as (request_id uuid, revision timestamptz, request_no text, person text, what text, status text, decided_at timestamptz, decided_by text, link text, owners uuid[], matches jsonb, details jsonb);
-    create table private.request_kinds (kind text primary key, label text, rows_fn text, decide_fn text, ask jsonb);
-    create function private.trx_code(p_kind text, p_id uuid, p_at timestamptz) returns text language sql as $f$ select 'TRX-' || left(p_id::text, 8) $f$;
-    create function private.request_gate(p_kind text, p_id uuid) returns void language plpgsql as $f$ begin if coalesce(current_setting('test.gate', true), '') <> 'open' then raise exception 'Match the paper first.'; end if; end $f$;
-    set session_replication_role = replica;
+  db(`set session_replication_role = replica;
     insert into auth.users (id, email) values ('${CAT}', 'cat@example.test');
     insert into public.profiles (id, email, username, full_name, role, status) values ('${CAT}', 'cat@example.test', 'cat', 'CAT LIM', 'staff', 'active');
     drop view public.user_devices_list; drop index public.user_devices_one_trusted; drop trigger zz_device_life on public.user_devices;
@@ -311,17 +306,24 @@ test("322: a new trusted device: the printed request, and only the check of the 
   const n = fresh("cat-new"), b = fresh("boss"); signIn("cat", n);
   assert.throws(() => J("cat", `device_request('{"model":"X"}')`, n), /Fill in the brand/);
   const r = J("cat", `device_request(${data})`, n);
-  assert.match(r.trx, /^TRX-/); assert.equal(r.status, "waiting");
+  assert.match(r.trx, /^[2-9A-Z]{5}-[2-9A-Z]{5}$/); assert.equal(r.status, "waiting");
   assert.equal(J("cat", "device_ask()", n).request.trx, r.trx); // printed again from the waiting page
-  assert.ok(!ask("boss", "select to_jsonb(q) from public.device_requests q", b).includes("TRX-"));
+  const list = ask("boss", "select public.request_list()", b), row = JSON.parse(list).find((x) => x.id === r.id);
+  assert.equal(row.person, "CAT LIM"); assert.equal(row.printed, true);
+  assert.ok(![r.trx, "SN 123"].some((x) => (list + ask("boss", "select to_jsonb(q) - 'data' from public.device_requests q", b)).includes(x)));
+  assert.equal(JSON.parse(list).filter((x) => x.kind === "device" && !x.paper).length, 0); // the old device rows are gone
   assert.throws(() => ask("cat", `select private.device_request_decide('${r.id}', true, null)`, n), /permission denied/);
   assert.throws(() => ask("boss", `select private.device_request_decide('${r.id}', true, null)`, b), /permission denied/);
   assert.throws(() => ask("boss", `select public.device_decide('${devRow("cat-new", "id")}', 'approve')`, b), /printed request/);
-  assert.equal(db("select person || ' ' || status || ' ' || (matches ->> 'serial') from private.req_device()"), 'CAT LIM waiting ["SN 123"]');
-  const as = (who, gate) => db(`begin; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who] })}', true), set_config('test.gate', '${gate}', true) \\g /dev/null\nselect private.req_device_decide('${r.id}', 'approve', null); commit;`);
-  assert.throws(() => as("boss", ""), /Match the paper first/);
-  assert.throws(() => as("ben", "open"), /Only EMON HASAN/);
-  as("boss", "open");
+  const verify = (trx, serial) => J("boss", `request_verify('device', '${r.id}', '${trx}', '{"name":"cat lim","serial":"${serial}"}')`, b);
+  const decide = (pin) => J("boss", `request_decide('device', '${r.id}', 'approve', null, '${pin}')`, b);
+  assert.equal(decide("right").ok, false); // no paper matched yet
+  assert.equal(verify(r.trx, "SN 999").ok, false); assert.equal(verify("AAAAA-AAAAA", "SN 123").ok, false);
+  const good = verify(r.trx.toLowerCase(), "sn123");
+  assert.equal(good.ok, true); assert.ok(good.details.some(([k, v]) => k === "Brand and Model" && v === "SAMSUNG A15"));
+  assert.equal(decide("wrong").ok, false); // the password or passkey is needed
+  assert.equal(devRow("cat-new", "status"), "pending");
+  assert.equal(decide("right").ok, true);
   assert.equal(devRow("cat-new", "status || trusted"), "approvedtrue");
   assert.equal(devRow("cat", "status || trusted || how"), "removedfalseREPLACED BY TEST PHONE");
   assert.equal(signIn("cat", n), "approved");
