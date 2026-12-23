@@ -92,8 +92,8 @@ jobs:
             gh release upload "$TAG" "$FILE" --clobber
           else
             gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --latest=false \
-              --title "E-Portal for Android $VERSION" \
-              --notes "EMON OVERRUNS E-Portal for Android $VERSION. Download $FILE on the Android phone and open it to install (allow installing from this source when the phone asks)."
+              --title "ERP System for Android $VERSION" \
+              --notes "EMON OVERRUNS ERP SYSTEM for Android $VERSION. Download $FILE on the Android phone and open it to install (allow installing from this source when the phone asks)."
           fi
           echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
           # 3.3: the installed apps (3.3 and newer) read android-update.json from the release android-latest and offer
@@ -107,7 +107,7 @@ jobs:
           cat android-update.json
           if ! gh release view android-latest >/dev/null 2>&1; then
             gh release create android-latest --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "E-Portal for Android: update notice" \
+              --title "ERP System for Android: update notice" \
               --notes "Holds android-update.json for the installed Android apps (3.3 and newer). Download the app from the newest android-v release."
           fi
           gh release upload android-latest android-update.json --clobber

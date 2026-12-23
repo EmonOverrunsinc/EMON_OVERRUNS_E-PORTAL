@@ -2,7 +2,7 @@
 
 <img src="public/brand/icon-192.png" alt="EMON OVERRUNS logo" width="96" height="96">
 
-# EMON OVERRUNS E-Portal
+# EMON OVERRUNS ERP SYSTEM
 
 **The business management portal of EMON OVERRUNS, Pasay City, Metro Manila.**
 
@@ -10,10 +10,10 @@ Customers, invoicing, payments, statements of account, e-bills, staff and approv
 on the web and as apps for Android, Windows and Linux (Ubuntu).
 
 [![Website](https://img.shields.io/badge/website-emonoverruns.online-1f7a3a)](https://www.emonoverruns.online)
-[![Portal](https://img.shields.io/badge/portal-3.99.735-1f7a3a)](public/version.json)
-[![Android](https://img.shields.io/badge/Android-3.4-3ddc84?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.4)
-[![Windows](https://img.shields.io/badge/Windows-1.9.1-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.1)
-[![Linux](https://img.shields.io/badge/Ubuntu-1.0.0-e95420?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.0)
+[![Portal](https://img.shields.io/badge/portal-3.99.736-1f7a3a)](public/version.json)
+[![Android](https://img.shields.io/badge/Android-3.5-3ddc84?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5)
+[![Windows](https://img.shields.io/badge/Windows-1.9.2-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2)
+[![Linux](https://img.shields.io/badge/Ubuntu-1.0.1-e95420?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1)
 
 [Website](https://www.emonoverruns.online) ·
 [Feature guide](docs/FEATURES.md) ·
@@ -27,7 +27,7 @@ on the web and as apps for Android, Windows and Linux (Ubuntu).
 
 ## Overview
 
-The E-Portal runs the daily work of EMON OVERRUNS: it records every customer, sale and payment, keeps each account's
+The ERP System runs the daily work of EMON OVERRUNS: it records every customer, sale and payment, keeps each account's
 balance and monthly statement up to date, and routes corrections and official orders to the Director for approval.
 Every document it produces (invoices, receipts, order letters, certificates, payslips) prints on A4 with the company
 letterhead, the Director's signature and a scannable code that anyone can check on the public **Verify** page.
@@ -51,10 +51,10 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Get it |
 |---|---|---|
-| Web | 3.99.735 | [www.emonoverruns.online](https://www.emonoverruns.online) |
-| Android | 3.4 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.4) |
-| Windows 11 | 1.9.1 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.1) (updates itself) |
-| Linux (Ubuntu) | 1.0.0 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.0) |
+| Web | 3.99.736 | [www.emonoverruns.online](https://www.emonoverruns.online) |
+| Android | 3.5 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5) |
+| Windows 11 | 1.9.2 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2) (updates itself) |
+| Linux (Ubuntu) | 1.0.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1) |
 
 The apps open the live portal, so every portal update reaches them at once. The Windows app adds document scanning
 with the computer's scanner. How the apps are built and signed: [apps/README.md](apps/README.md).

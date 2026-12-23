@@ -18,7 +18,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * 3.1: phone alerts through Firebase Cloud Messaging. The Firebase project details come from the E-Portal itself
+ * 3.1: phone alerts through Firebase Cloud Messaging. The Firebase project details come from the ERP System itself
  * (https://www.emonoverruns.online/app-push.json), so the app needs no new version when they are set or changed.
  * The alert shows the title and text of the notification.
  */
@@ -36,7 +36,7 @@ final class Push {
 
     static boolean ready(Context c) { return !FirebaseApp.getApps(c).isEmpty(); }
 
-    /** 3.2: why this phone has no alert address yet (empty when it has one): shown in the E-Portal */
+    /** 3.2: why this phone has no alert address yet (empty when it has one): shown in the ERP System */
     static String error(Context c) { return prefs(c).getString("err", ""); }
 
     private static void fail(Context c, String why) { prefs(c).edit().putString("err", why == null ? "unknown error" : why).apply(); }
@@ -45,9 +45,9 @@ final class Push {
     static void init(Context c) {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
-            if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "E-Portal alerts", NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("New notifications and messages of the E-Portal");
+            if (nm != null) { // 3.5: made at every start: a channel the phone already has only takes the new name (E-Portal is now ERP System)
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "ERP System alerts", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("New notifications and messages of the ERP System");
                 nm.createNotificationChannel(ch);
             }
         }
@@ -73,7 +73,7 @@ final class Push {
         }
     }
 
-    /** Reads the newest Firebase details from the E-Portal, then gets this phone's alert address (token). */
+    /** Reads the newest Firebase details from the ERP System, then gets this phone's alert address (token). */
     static void refresh(Context c, Runnable onToken) {
         Context app = c.getApplicationContext();
         new Thread(() -> {

@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL — Lot Purchases (3.0, in place of Community).
+/* EMON OVERRUNS ERP SYSTEM — Lot Purchases (3.0, in place of Community).
    A lot purchase asks to buy one lot: photos (up to 5), lot name, date, processing time, the authorized responsible
    person, up to 20 item lines (item, brand, demand price, quantity, negotiable / fixed, note; price x qty), notes. It is
    numbered LOT-YYYYMM-### and waits for the Director: Approve, Negotiate (new prices, the maker edits and submits

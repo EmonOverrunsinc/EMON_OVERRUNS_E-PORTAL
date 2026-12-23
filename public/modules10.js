@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL — Purchase Order (3.37), in EO-Office.
+/* EMON OVERRUNS ERP SYSTEM — Purchase Order (3.37), in EO-Office.
    An order for a customer, like the paper order: the CUSTOMER (3.38.1: no Delivered To, the order goes to the customer it is for),
    ADDRESS, ACCOUNT NO, BATCH NO (3.39; was REFERENCES), DATE, DUE DATE, TERMS, NOTE and the
    lines QUANTITY | BOXES | CODE | PCS | LOT NO. | PRODUCT | PRICE | AMOUNT (QUANTITY = BOXES × PCS, AMOUNT = QUANTITY × PRICE), with up

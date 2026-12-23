@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL - 3.99.116: OUTLETS (the shops: SHOP-1, SHOP-2 …)
+/* EMON OVERRUNS ERP SYSTEM - 3.99.116: OUTLETS (the shops: SHOP-1, SHOP-2 …)
    Outlets (menu) lists the shops with today's sales, this month's net sales and the balance; the totals of all shops are
    on top (and on the Dashboard). A shop's profile: address, opening / closing hours, monthly rental and its due day, the
    employees assigned to it, its own customer account (orders, invoices and payments like a customer; every payment of
@@ -193,7 +193,7 @@
   const where = () => new Promise((ok, no) => {
     if (!navigator.geolocation) return no(new Error("This phone cannot share its location."));
     navigator.geolocation.getCurrentPosition((g) => ok({ lat: g.coords.latitude, lng: g.coords.longitude, acc: g.coords.accuracy }),
-      () => no(new Error("Turn on the location of this phone for the E-Portal.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+      () => no(new Error("Turn on the location of this phone for the ERP System.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
   });
   // the employee's door on the store page: find the shop's point, then show the button only inside its circle
   const bindDoor = (o, can, after) => {

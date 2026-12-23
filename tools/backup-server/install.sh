@@ -62,7 +62,7 @@ if [ ! -f "$SB/.env" ]; then
   setv SITE_URL http://localhost:8080
   setv POOLER_TENANT_ID emon-standby
   setv STUDIO_DEFAULT_ORGANIZATION "EMON OVERRUNS"
-  setv STUDIO_DEFAULT_PROJECT "E-Portal standby"
+  setv STUDIO_DEFAULT_PROJECT "ERP System standby"
   setv ENABLE_EMAIL_AUTOCONFIRM true            # no email is sent from the standby
 fi
 chmod 600 "$SB/.env"

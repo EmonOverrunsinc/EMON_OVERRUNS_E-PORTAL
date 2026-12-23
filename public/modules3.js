@@ -1,4 +1,4 @@
-/* EMON OVERRUNS E-PORTAL — job applicant portal, Verification (public),
+/* EMON OVERRUNS ERP SYSTEM — job applicant portal, Verification (public),
    Messages (chat), Corrections, and the Edit / Delete (Director) tools used on every record
    (saved records are never edited; only the Director deletes, permanently). */
 (function () {
@@ -516,7 +516,7 @@
       const checked = new Date();
       if (E.vfTrx) setTimeout(() => { const o2 = $("#vfResult"); if (o2 && !o2.querySelector(".vf-trx")) o2.insertAdjacentHTML("afterbegin", `<div class="vf-trx">${ic("check")} TRX ID <b class="mono">${esc(E.vfTrx)}</b> · ${esc(shown)}</div>`); }, 0);
       // A found record shows on its own (no search box above it). Verification in the menu, or the
-      // E-Portal name on the public page, opens the search again.
+      // ERP System name on the public page, opens the search again.
       $(".verify-hero").hidden = true;
       window.scrollTo(0, 0);
       // Anyone can verify and view; only employees signed in to the portal get the Validated Print.
@@ -790,8 +790,8 @@
         <span class="cp-av">${avatarOf(c)}<i class="dot ${E.online(c.last_seen_at) ? "on" : ""}"></i></span>
         <span class="cp-who"><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small>${esc(c.job_position || "")} · ${E.online(c.last_seen_at) ? `<span class="on-txt">Active now</span>` : "Offline"}</small></span>
         ${c.unread ? `<span class="badge">${c.unread}</span>` : c.last_at ? `<small class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">${esc(chatWhen(c.last_at))}</small>` : ""}</button>`).join("");
-    const portal = !q || "emon overruns e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""}" data-c="__portal">
-        <span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span><span class="cp-who"><b>EMON OVERRUNS E-PORTAL<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Notifications</small></span>
+    const portal = !q || "emon overruns erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""}" data-c="__portal">
+        <span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span><span class="cp-who"><b>EMON OVERRUNS ERP SYSTEM<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Notifications</small></span>
         ${CH.sysUnread ? `<span class="badge">${CH.sysUnread}</span>` : ""}</button>` : "";
     const html = portal + (people ? `<div class="cp-sec">PEOPLE</div>${people}` : "") || '<div class="empty small">No matching contacts.</div>'; // 3.99.428
     if (html === box.renderedContacts) return;
@@ -799,14 +799,14 @@
     box.innerHTML = html;
     $$(".cp-contact", box).forEach((b) => (b.onclick = () => openConversation(b.dataset.c)));
   }
-  // 3.99.291: every notification also comes as a message from EMON OVERRUNS E-PORTAL (read only; press Open to go there)
+  // 3.99.291: every notification also comes as a message from EMON OVERRUNS ERP SYSTEM (read only; press Open to go there)
   async function openPortalChat() {
     const p = $(".chat-panel"); if (!p) return;
     CH.other = "__portal"; CH.msgs = []; CH.sysLast = "";
     p.classList.add("in-conv");
     renderContacts();
     $(".cp-conv", p).innerHTML = `<div class="cv-head"><span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span>
-        <div><b>EMON OVERRUNS E-PORTAL<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Portal notifications</small></div></div>
+        <div><b>EMON OVERRUNS ERP SYSTEM<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Portal notifications</small></div></div>
       <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the portal can post in this conversation.</div>`;
     await loadPortalChat();
     // 3.99.428: no Mark read button: opening this chat marks its notifications read (the new ones stay marked a moment)
@@ -1009,12 +1009,12 @@
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   async function startVoice() {
     if (REC.mr || REC.starting || CH.busy) return;
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the E-Portal app.", true);
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the ERP System app.", true);
     const other = CH.other;
     REC.starting = true;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for the E-Portal (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
+    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for the ERP System (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
     finally { REC.starting = false; }
     const form = $("#cvForm");
     if (!form || CH.other !== other) { stream.getTracks().forEach((t) => t.stop()); return; }

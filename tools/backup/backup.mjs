@@ -1,4 +1,4 @@
-// EMON OVERRUNS E-Portal backup: copies every table of the database (as a .sql file that can be loaded again, and as
+// EMON OVERRUNS ERP SYSTEM backup: copies every table of the database (as a .sql file that can be loaded again, and as
 // .json per table) and every uploaded file from Supabase Storage into BACKUP_FOLDER\YYYY-MM-DD on this PC.
 // Settings are read from settings.txt next to this file (see settings.example.txt). Run: node backup.mjs
 import fs from "node:fs";
@@ -29,7 +29,7 @@ async function database() {
   await db.connect();
   const tables = (await db.query(`select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1`)).rows.map((r) => r.table_name);
   const sql = fs.createWriteStream(path.join(out, "database.sql"));
-  sql.write(`-- EMON OVERRUNS E-Portal data, ${day}. Rows of every public table (load into a database that has the same tables).\n`);
+  sql.write(`-- EMON OVERRUNS ERP SYSTEM data, ${day}. Rows of every public table (load into a database that has the same tables).\n`);
   let total = 0;
   for (const t of tables) {
     const { rows } = await db.query(`select * from public."${t}"`);
