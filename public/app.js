@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.742"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.743"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.742"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.743"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1100,11 +1100,13 @@
     S.hideMoneyBase = S.hideMoney;
     staffMark(data);
   }
+  // 3.99.743: a much softer mark (asked by EMON HASAN: the many lines made the work hard to read): small and light,
+  // with the employee no.
   function staffMark(p) {
     let el = document.getElementById("staffWm");
     if (!p || p.role === "admin") { el?.remove(); return; }
-    const t = `${p.full_name || p.email || ""} · ${mdy(isoToday())}`.toUpperCase();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="20" y="130" transform="rotate(-24 210 110)" font-family="Arial" font-size="17" font-weight="700" fill="#1d4fb0" fill-opacity=".07">${t.replace(/[&<>"]/g, "")}</text></svg>`;
+    const t = [p.full_name || p.email || "", S.employee?.employee_no, mdy(isoToday())].filter(Boolean).join(" · ").toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="230"><text x="230" y="115" text-anchor="middle" transform="rotate(-20 230 115)" font-family="Arial" font-size="13" font-weight="700" fill="#1d4fb0" fill-opacity=".022">${t.replace(/[&<>"]/g, "")}</text></svg>`;
     if (!el) { el = document.createElement("div"); el.id = "staffWm"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }

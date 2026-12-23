@@ -756,6 +756,20 @@
       [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "box", "purple"],
       [true, "#verify", "Verification", "shield", "gray"]
     ].filter((q) => q[0]);
+    // 3.99.743: MY WORK for the employees: first on the page, big buttons with one plain line under each
+    const mine = isAdmin() ? null : [
+      [E.canOpen("outlets"), "#outlets", "Stores", "building", "Sales, stock and records"],
+      [E.canWrite("invoices"), "#newinvoice", "New Invoice", "doc", "Record a sale"],
+      [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "New Payment", "wallet", "Record money received"],
+      [E.canWrite("customers"), "#newcustomer", "New Customer", "user", "Open an account"],
+      [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "order", "A customer's boxes"],
+      [H("eooffice"), "#boxlist", "Box List", "box", "Find a box"],
+      [E.canWrite("creditmemos"), "#newcreditmemo", "New Credit Memo", "tag", "Lower a balance"],
+      [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "Pay a bill"],
+      [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "Buy a new lot"],
+      [true, "#verify", "Verification", "shield", "Check a paper or a code"],
+      [true, "#profile", "My Profile", "users", "My details and password"]
+    ].filter((q) => q[0]);
     const now = new Date(), today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${mdy(isoToday())}`;
     // 2.7: a greeting by the time of day (Manila time, as every date in the portal)
     const hr = now.getHours(), greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
@@ -777,9 +791,11 @@
       ${H("outlets") ? `<section class="nwd-notice" id="dClosed" hidden></section>` : ""}
       ${isAdmin() ? `<section class="todo" id="dTodo" hidden></section>` : ""}
       <section class="box my-dlv" id="dDlv" hidden></section>
+      ${mine ? `<h3 class="home-h">My Work</h3>
+      <div class="quick my-work">${mine.map((q) => `<a class="qa" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}<small>${esc(q[4])}</small></span></a>`).join("")}</div>` : ""}
       ${H("customers") ? `<div class="tiles" id="dTiles">${tiles.map(tile).join("")}</div>` : ""}
-      <h3 class="home-h">Quick Actions</h3>
-      <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>
+      ${mine ? "" : `<h3 class="home-h">Quick Actions</h3>
+      <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>`}
       ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}
       ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
