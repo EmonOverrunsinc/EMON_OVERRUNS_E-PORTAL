@@ -432,8 +432,8 @@
       rows, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item)}${l.note ? `<br><small>${esc(l.note)}</small>` : ""}</td><td>${esc(l.brand || "")}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.qty)}</td><td>${l.terms === "fixed" ? "FIXED" : "NEGOTIABLE"}</td><td class="num">${peso(l.amount)}</td></tr>`,
       totalRow: `<tr class="ptl-tot"><td colspan="4">TOTAL · AVERAGE PRICE BDT ${peso(avg(p))}</td><td class="num">${qtyText(p.total_qty)}</td><td></td><td class="num">${peso(p.total_amount)}</td></tr>`,
       bottom: `${netBox(p)}${p.notes ? E.box("Notes / Details", `<div class="pcell"><div class="pv" style="white-space:pre-wrap">${esc(p.notes)}</div></div>`) : ""}
-        <p class="pdecl">EMON OVERRUNS authority approved this lot — buy this lot purchase immediately at the approved price.</p>
-        <p class="po-warn"><b>Warning:</b> this approval does not mean the products must be bought only at the approved price. Depending on the market, the price of this lot can sometimes be higher or lower. This order is for this lot, and all product designs are APPROVED to buy. For a different price, the person who made the lot purchase requests an update, and the new details show here after the EOA approves it.</p>
+        <p class="pdecl">Approved by EMON OVERRUNS. Buy this lot now at the approved price.</p>
+        <p class="po-warn"><b>Note:</b> all designs of this lot are approved. The market price can go up or down: for a different price, request an update first and wait for its approval.</p>
         ${E.sigs("Request Created By: " + esc(p.created_by_name || ""), "Approved by", sign, E.signerBy(p.created_by))}`,
       caps: pics.length ? { single: 5, first: 9, next: 22, last: 11 } : { single: 11, first: 15, next: 22, last: 11 }
     });

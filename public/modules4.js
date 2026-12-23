@@ -674,7 +674,7 @@
           <tr><td>EOO Fees, Other Fees and Penalties</td><td class="num">${peso(feesOf(b))}</td></tr>
           <tr class="grand ${loss ? "loss" : "gain"}"><td>${loss ? "NET LOSS" : "NET PROFIT"}</td><td class="num">BDT ${peso(Math.abs(profit))}</td></tr></tbody></table>
         <div class="sb-formula">Net Sales ${peso(b.net_sales)} − Total Expenses ${peso(expensesOf(b))} = ${loss ? "−" : ""}${peso(Math.abs(profit))} · ${esc(words(Math.abs(profit), "TAKA"))}</div>`)}
-        ${E.box("Secret Code", `<div class="sb-secret"><b>${esc(d.secret)}</b><span>Scan the QR code at the top of this e-bill (or type the code) in Verification to check it. The e-bill and its profit or loss are shown only with this secret code. Keep this e-bill private.</span></div>`)}` : ""}`;
+        ${E.box("Secret Code", `<div class="sb-secret"><b>${esc(d.secret)}</b><span>Scan the QR code at the end of this e-bill, or type this code in Verification. Keep it private: it shows the profit or loss.</span></div>`)}` : ""}`;
     // The statement: the bill cost first, then the released charge, the shipping fee and the payments by date (charges
     // before payments on the same day), with the running balance.
     const later = [];
@@ -698,7 +698,7 @@
         cols: [{ label: "Date", get: (r) => sd(r.entry_date) }, { label: "Type", get: (r) => ENTRY[r.entry_type] || r.entry_type }, { label: "Receipt No", get: (r) => r.receipt_no || "" },
           { label: "Description", get: (r) => r.description || "" }, { label: "Added By", get: (r) => r.created_by_name || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
         foot: ["", "", "", `Net Sales ${peso(sumType("sales"))} · Fees and Penalties ${peso(sumType("eoo_fee") + sumType("fee") + sumType("penalty"))}`, "", ""] },
-      { title: "PAYMENTS (MEMOS IN THE DIRECTOR PORTAL)", rows: payRows, empty: "No payments yet.", widths: [11, 17, 25, 13, 8, 13, 13],
+      { title: "PAYMENTS", rows: payRows, empty: "No payments yet.", widths: [11, 17, 25, 13, 8, 13, 13],
         cols: [{ label: "Date", get: (r) => sd(r.date) }, { label: "Memo No", get: (r) => r.no }, { label: "Subject", get: (r) => r.what },
           { label: "Amount (PHP)", num: true, get: (r) => (r.php == null ? "" : peso(r.php)) }, { label: "Rate", num: true, get: (r) => (r.rate == null ? "" : rate(r.rate)) },
           { label: "Amount (BDT)", num: true, get: (r) => peso(r.bdt) }, { label: "Approved By", get: (r) => r.by || "" }],
@@ -707,7 +707,7 @@
         cols: [{ label: "Date / Time", get: (r) => E.dateTime(r.created_at) }, { label: "What Happened", get: (r) => cap(r.action) }, { label: "Note", get: (r) => r.note || "" }, { label: "By", get: (r) => r.actor_name || "" }] },
       { title: "UPLOADED FILES", rows: d.files, empty: "No files were uploaded.", widths: [5, 33, 15, 18, 12, 17],
         cols: [{ label: "No.", num: true, get: (r) => d.files.indexOf(r) + 1 }, { label: "File", get: (r) => r.file_name }, { label: "Kind", get: (r) => KINDS[r.kind] || cap(r.kind) },
-          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in the portal") }] }
+          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in the ERP System") }] }
     ];
     // Lines on page 1 under the boxes (a page holds about 48 lines): the header 9, the company and shipment 8, the
     // steps 3 and the account summary 10; after PAID also the profit or loss 9 and the secret code 4.
