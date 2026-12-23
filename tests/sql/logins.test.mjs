@@ -51,6 +51,14 @@ const confirm = (who, o) => JSON.parse(ask(who, "select public.device_confirm()"
 const now = () => Math.floor(Date.now() / 1000) + 1;
 const events = (who) => db(`select event || coalesce(':' || note, '') from public.login_log where user_id = '${U[who]}' order by id`).split("\n");
 
+test("before the new screens are live nobody is stopped", { skip }, () => {
+  assert.equal(signIn("ben", { d: "ben", place: "" }), "approved");
+  const old = (country) => db(`begin; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U.ben, role: "authenticated" })}', true), set_config('request.headers', '${JSON.stringify({ "x-client-info": `x eo-device/${dev("ben")}`, "cf-ipcountry": country })}', true) \\g /dev/null
+    set local role authenticated; select public.device_check('${dev("ben")}', 'PHONE') ->> 'status'; commit;`);
+  assert.equal(old("PH"), "approved"); assert.equal(old("SG"), "approved");
+  assert.equal(db("select count(*) from public.login_log where event = 'blocked'"), "0");
+});
+
 test("another network, IP or city in the same country blocks nobody, and it is written down", { skip }, () => {
   assert.equal(signIn("ana", { d: "ana" }), "approved");
   assert.equal(signIn("ana", { d: "ana", ip: "198.51.100.7", place: "PH-Cebu" }), "approved");

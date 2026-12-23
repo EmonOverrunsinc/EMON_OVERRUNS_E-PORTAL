@@ -8,6 +8,7 @@
 -- 4. EMON HASAN opens a block in Settings > Login & Access. A blocked person confirms with a code sent to the email or with
 --    the phone's own Face ID / fingerprint; after 3 failed tries only Face ID / fingerprint. A NEW device of an employee still needs
 --    EMON HASAN.
+-- 5. Until the new screens (3.99.742) are live, everything is only written down; the blocking starts by itself with them.
 -- The last line says "320 OK" and also whether SQL 290 is complete.
 --
 -- IF NOTHING ELSE WORKS (EMON HASAN only): sign in on your device, run this one line, then press Check Again:
@@ -156,6 +157,9 @@ begin
         insert into private.login_places (user_id, country) values (new.user_id, f.country) on conflict do nothing;
       else stop := 'NEW COUNTRY ' || f.country; end if;
     end if;
+    -- stopping starts by itself once the new screens are live (only they send the city), so nobody is stopped without
+    -- the page to confirm on
+    if stop is not null and f.place is null and not exists (select 1 from public.login_log l where l.place is not null) then stop := null; end if;
     if stop is not null then
       new.status := 'pending'; new.held := stop; new.held_at := now(); new.how := 'STOPPED: ' || stop; new.decided_at := null; new.decided_by := null; new.decided_by_name := null;
       perform private.login_note(new.user_id, 'blocked', true, stop, new.name, null);
@@ -350,7 +354,7 @@ begin
   return 'OPENED: ' || coalesce(nullif(d.name, ''), 'DEVICE');
 end $$;
 
--- the old sign in with an ID card and a 4-digit PIN is not used by the portal any more: closed (4 digits are too weak)
+-- the old sign in with an ID card and a 4-digit PIN is not used by the portal any more: closed
 do $$ begin
   if to_regprocedure('public.card_login(text,text)') is not null then
     revoke execute on function public.card_login(text, text) from public, anon, authenticated;
