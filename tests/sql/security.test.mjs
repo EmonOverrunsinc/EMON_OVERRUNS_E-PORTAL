@@ -267,12 +267,12 @@ test("Store stock: last count + invoiced - returned - sold, and an employee neve
 test("Box ledger: a locked record no by batch and year, and the status of a box by itself", { skip }, () => {
   const box = (s, batch, x = "") => `('${s}', '${batch}', 10, ${x || "null, null, null"})`;
   const setup = `reset role; delete from public.box_stock; insert into public.box_stock (serial_no, batch, qty, ship_date, release_date, price) values
-    ${[box("B-2", "b7", "'2026-01-20', null, null"), box("B-1", "B7", "'2026-01-20', '2026-02-10', null"), box("C-1", "C1", "'2026-02-05', '2026-03-01', 90"), box("D-1", "B7", "'2027-01-03', null, null"), box("E-1", ""), box("F-1", "F9")].join(", ")};
+    ${[box("B-2", "b7", "'2026-01-20', null, null"), box("B-1", "B7", "'2026-01-20', '2026-02-10', null"), box("C-1", "C1", "'2026-03-05', '2026-03-20', 90"), box("D-1", "B7", "'2027-01-03', null, null"), box("E-1", ""), box("F-1", "F9")].join(", ")};
     insert into public.customer_order_boxes (order_id, serial_no) values ('${ORD}', 'F-1'); set local role authenticated; `;
   const rows = (more = "", who = "boss") => JSON.parse(as(who, `${setup}${more} select coalesce(json_object_agg(serial_no, json_build_array(record_no, state)), '{}') from public.box_book`).split("\n").filter(Boolean).pop());
   const r = rows();
   assert.deepEqual(r["B-1"], ["AA2026010001", "stock"]); assert.deepEqual(r["B-2"], ["AA2026010002", "shipped"]);
-  assert.deepEqual(r["C-1"], ["AB2026020001", "sold"]);
+  assert.deepEqual(r["C-1"], ["AB2026020001", "sold"], "the second batch of the year is 02");
   assert.deepEqual(r["D-1"], ["AA2027010001", "shipped"], "a new year starts at AA again");
   assert.equal(r["E-1"][0], null, "no batch, no record no yet"); assert.equal(r["E-1"][1], "prepared"); assert.equal(r["F-1"][1], "order");
   // a box taken out and read again keeps its number; a later box of the batch goes on

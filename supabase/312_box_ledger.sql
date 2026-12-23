@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 312: THE BOX LEDGER (3.99.741): a record no for every box, and the status of every box by itself
---  * RECORD NO, e.g. AA2026010001: AA = the batch (its own letters, never twice in one year), 2026 01 = the year and
---    month the batch was shipped, 0001 = the box in the batch. 76 boxes in a batch: 0001 to 0076.
+--  * RECORD NO, e.g. AA2026010001: AA = the batch (its own letters, never twice in one year), 2026 = the year,
+--    01 = the serial no of the batch in that year (01, 02, 03 ...), 0001 = the box in the batch. 76 boxes in a batch: 0001 to 0076.
 --    The system gives it when the box is saved. Nobody can change it or use it again, also when the box is taken out.
 --  * TRX ID: every record gets one too
 --  * STATUS: PREPARED > SHIPPED (it has a date of ship) > WAREHOUSE (it has a released or arrival date) > ON ORDER (its
@@ -13,10 +13,10 @@ create table if not exists public.box_batches (
   id uuid primary key default gen_random_uuid(),
   batch text not null,
   year integer not null check (year between 2000 and 2100),
-  month integer not null check (month between 1 and 12),
+  batch_no integer not null check (batch_no > 0), -- 1 = the first batch of the year
   letters text not null check (letters ~ '^[A-Z]{2,4}$'),
   created_at timestamptz not null default now(),
-  unique (batch, year), unique (year, letters)
+  unique (batch, year), unique (year, batch_no), unique (year, letters)
 );
 create table if not exists public.box_records (
   id uuid primary key default gen_random_uuid(), -- its TRX ID
@@ -78,14 +78,15 @@ begin
         (select max(k.year) from public.box_batches k where k.batch = x.batch), extract(year from max(x.d) over (partition by x.batch))::integer, extract(year from today)::integer) as year
     from (select b.serial_no, upper(trim(b.batch)) batch, coalesce(b.ship_date, b.release_date, b.arrival_date) d from public.box_stock b
       where trim(coalesce(b.batch, '')) <> '' and not exists (select 1 from public.box_records r where r.serial_no = b.serial_no)) x;
-  insert into public.box_batches (batch, year, month, letters)
-  select g.batch, g.year, coalesce(extract(month from g.d)::integer, extract(month from today)::integer),
-      private.batch_letters((row_number() over (partition by g.year order by g.d nulls last, g.batch))::integer - 1 + (select count(*)::integer from public.box_batches k where k.year = g.year))
-    from (select w.batch, w.year, min(w.d) d from pg_temp.box_new w group by 1, 2) g
-    where not exists (select 1 from public.box_batches k where k.batch = g.batch and k.year = g.year);
+  insert into public.box_batches (batch, year, batch_no, letters)
+  select n.batch, n.year, n.batch_no, private.batch_letters(n.batch_no - 1)
+    from (select g.batch, g.year, (row_number() over (partition by g.year order by g.d nulls last, g.batch))::integer
+          + coalesce((select max(k.batch_no) from public.box_batches k where k.year = g.year), 0) as batch_no
+        from (select w.batch, w.year, min(w.d) d from pg_temp.box_new w group by 1, 2) g
+        where not exists (select 1 from public.box_batches k where k.batch = g.batch and k.year = g.year)) n;
   insert into public.box_records (serial_no, batch_id, seq, record_no)
-  select x.serial_no, x.id, x.seq, x.letters || x.year || lpad(x.month::text, 2, '0') || lpad(x.seq::text, greatest(4, length(x.seq::text)), '0')
-    from (select w.serial_no, k.id, k.letters, k.year, k.month,
+  select x.serial_no, x.id, x.seq, x.letters || x.year || lpad(x.batch_no::text, greatest(2, length(x.batch_no::text)), '0') || lpad(x.seq::text, greatest(4, length(x.seq::text)), '0')
+    from (select w.serial_no, k.id, k.letters, k.year, k.batch_no,
         (row_number() over (partition by k.id order by w.serial_no))::integer + coalesce((select max(r.seq) from public.box_records r where r.batch_id = k.id), 0) seq
       from pg_temp.box_new w join public.box_batches k on k.batch = w.batch and k.year = w.year) x;
   get diagnostics n = row_count;
