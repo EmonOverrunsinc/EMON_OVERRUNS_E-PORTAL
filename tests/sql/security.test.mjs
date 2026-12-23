@@ -176,3 +176,41 @@ test("Analysis: only the Director, and the money is counted once", { skip }, () 
   assert.equal(of("report")[0].title, "SHOP-1", "no sales report yesterday");
   assert.equal(of("rent").at(-1).amount, 9000);
 });
+
+test("Manufacturing: each step holds at most the step before it, and the cost of a piece is right", { skip }, () => {
+  const LOT = "60000000-0000-4000-8000-000000000001", BILL = "70000000-0000-4000-8000-000000000001";
+  // a login without the access, a login not approved yet and a visitor get nothing
+  for (const who of ["shop", "waiting", null]) for (const fn of ["mfg_lots()", `mfg_lot('${LOT}')`, `mfg_save('${LOT}', 'received', '{"pcs":1}')`, `mfg_undo('${LOT}')`, `mfg_bill('${LOT}', '${LOT}')`])
+    assert.throws(() => as(who, `select public.${fn}`), /Not allowed|Only the Director|permission denied/, `${fn} ${who}`);
+  assert.throws(() => as("boss", `insert into public.mfg_entries (lot_id, kind, day, pcs) values ('${LOT}', 'received', current_date, 5)`), /permission denied/);
+  const setup = `reset role; set local session_replication_role = replica;
+    insert into public.purchase_orders (id, po_no, lot_name, po_date, items, total_qty, total_amount, status) values ('${LOT}', 'LOT-T-1', 'TEST LOT', current_date, '[]', 1000, 50000, 'approved');
+    insert into public.pay_companies (id, name) values ('${BILL}', 'TEST COMPANY');
+    insert into public.stock_bills (id, bill_no, company_id, batch_no, total_boxes) values ('${BILL}', 'EB-T-1', '${BILL}', 'T1', 9);
+    insert into public.box_stock (serial_no, batch, qty, price, arrival_date) values ('T-1', 't1', 100, 0, current_date), ('T-2', 'T1', 100, 3000, current_date);
+    set local session_replication_role = origin; set local role authenticated; `;
+  const save = (kind, d) => `select public.mfg_save('${LOT}', '${kind}', '${JSON.stringify(d)}') \\g /dev/null\n`;
+  const lot = (steps, who = "boss") => JSON.parse(as(who, `${setup}\n${steps} select public.mfg_lot('${LOT}')`).split("\n").filter(Boolean).pop());
+  const work = save("received", { pcs: 1000 }) + save("rejected", { pcs: 20 }) + save("cost", { label: "labor", amount: 3900 });
+  let l = lot("");
+  assert.equal(l.step, "buy"); assert.equal(l.cost_pc, null);
+  l = lot(work);
+  assert.equal(l.step, "warehouse"); assert.equal(l.cost_pc, 55, "(50,000 + 3,900) / 980 good pcs");
+  l = lot(work + save("completed", { pcs: 980 }) + save("boxed", { pcs: 900, boxes: 9 }) + save("shipped", { pcs: 900, boxes: 9, bill: BILL }));
+  assert.equal(l.step, "completed", "80 pcs still wait for a box"); assert.equal(l.bills[0].arrived, 2); assert.equal(l.bills[0].sold, 1);
+  l = lot(work + save("completed", { pcs: 980 }) + save("boxed", { pcs: 980, boxes: 10 }) + save("shipped", { pcs: 980, boxes: 10 }));
+  assert.equal(l.step, "done");
+  const ship = work + save("completed", { pcs: 980 }) + save("boxed", { pcs: 980, boxes: 10 }) + save("shipped", { pcs: 980, boxes: 10 });
+  const late = `select public.mfg_bill((select id from public.mfg_entries where kind = 'shipped'), '${BILL}') \\g /dev/null\n`;
+  assert.equal(lot(ship + late).bills[0].batch, "T1", "the e-bill put on the shipment later");
+  assert.throws(() => lot(ship + late + late), /has its e-bill already/);
+  assert.throws(() => lot(work + save("completed", { pcs: 981 })), /Only 1000 pcs were received/);
+  assert.throws(() => lot(work + save("boxed", { pcs: 1, boxes: 1 })), /Only 0 pcs are completed/);
+  assert.throws(() => lot(work + save("completed", { pcs: 500 }) + save("boxed", { pcs: 500, boxes: 5 }) + save("shipped", { pcs: 400, boxes: 6 })), /Only 5 boxes/);
+  assert.throws(() => lot(work + save("received", { pcs: -5 })), /check constraint/);
+  assert.throws(() => lot(work + save("closed", {}) + save("received", { pcs: 5 })), /finished/);
+  // an entry that others stand on cannot be taken back; the last one can
+  const undo = (kind) => `select public.mfg_undo((select id from public.mfg_entries where kind = '${kind}')) \\g /dev/null\n`;
+  assert.throws(() => lot(work + save("completed", { pcs: 980 }) + undo("received")), /Only 0 pcs were received|Only  pcs/);
+  assert.equal(lot(work + save("completed", { pcs: 980 }) + undo("completed")).completed, 0);
+});

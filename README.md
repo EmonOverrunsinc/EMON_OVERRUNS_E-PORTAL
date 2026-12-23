@@ -5,7 +5,7 @@
 <br>
 
 [![Website](https://img.shields.io/badge/Website-emonoverruns.online-1d4fb0?style=for-the-badge)](https://www.emonoverruns.online)
-[![Version](https://img.shields.io/badge/ERP_System-3.99.737-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
+[![Version](https://img.shields.io/badge/ERP_System-3.99.738-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
 
 [![Android](https://img.shields.io/badge/Android-3.5-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5)
 [![Windows](https://img.shields.io/badge/Windows-1.9.2-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2)
@@ -83,6 +83,7 @@ Use it in any browser, or install the apps for Android, Windows and Ubuntu. Upda
 |---|---|---|
 | 👥 | **Customers** | Applications with photo and requirements, one-person-one-account checks, credit limits, Public ID cards with QR code, automatic monthly statements of account |
 | 🧾 | **Sales and payments** | Invoices with payment terms and due dates, payments by cash, bank or online transfer, credit memos; balances are settled oldest first, so every invoice shows Paid, Partial Payment or Unpaid |
+| 📦 | **Manufacturing** | Each product order followed from buying to receiving, completing, boxing and shipping, with its costs and the supplier account |
 | 🚢 | **E-Bills** | Shipments in BDT from Ship to Released, Sales and Paid, with the released charge, sales report, payments and profit or loss on one statement |
 | 🏬 | **Stores** | Daily sales and expenses for each store, with 30, 60 and 90-day charts |
 | ✍️ | **Director Portal** | Order letters (closures, reactivations, charges, settlements, certificates, memos), each approved before it takes effect |
@@ -97,7 +98,7 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Download |
 |---|---|---|
-| 🌐 Web | 3.99.737 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
+| 🌐 Web | 3.99.738 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
 | 🤖 Android | 3.5 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5) |
 | 🪟 Windows 11 | 1.9.2 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2) (updates itself) |
 | 🐧 Ubuntu | 1.0.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1) |
