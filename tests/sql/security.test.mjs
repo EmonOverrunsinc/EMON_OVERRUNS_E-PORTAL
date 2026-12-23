@@ -404,13 +404,11 @@ test("Sales check: asked at 11:30 PM, only VERIFIED sales are in the office's bo
   assert.equal(last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, true) + change + decide(A, 1200, true) + books), "700.00,1200.00");
   assert.throws(() => last("boss", tick("23 23:30") + me("boss") + change + decide(A, 1000, true)), /was changed/);
   assert.throws(() => last("boss", tick("23 23:30") + me("boss") + decide(A, 1000, false)), /Write why/);
-  // the store's employee: corrects a rejected report only, and never decides
+  // the store's employee never changes a saved report directly (SQL 316: it sends a request) and never decides
   const total = `select total from public.outlet_sales where id = '${A}'`;
   assert.equal(last("shop", tick("23 23:30") + me("shop") + change + total), "1000.00", "waiting: not changed");
   const rejected = tick("23 23:30") + me("boss") + decide(A, 1000, false, "wrong cash") + me("shop");
-  assert.equal(last("shop", rejected + change + total), "1200.00");
-  assert.equal(last("shop", rejected + change + `update public.outlet_sales set cash = 1 where id = '${A}'; ` + total), "1200.00", "one correction, then it waits");
-  assert.throws(() => last("shop", rejected + `update public.outlet_sales set outlet_id = '${S2}' where id = '${A}'`), /row-level security/);
+  assert.equal(last("shop", rejected + change + total), "1000.00", "rejected: by request too");
   assert.match(last("shop", rejected + notes("shop")), /REJECTED/);
   assert.equal(last("shop", tick("23 23:30") + me("shop") + "select count(*) from public.sales_checks"), "1", "only its own store");
   for (const who of ["shop", "money", null]) for (const fn of ["sales_check_list()", "sales_check_decide('[]', true)", "sales_check_test_mail()"]) assert.throws(() => as(who, `select public.${fn}`), /Not allowed|permission denied/);
@@ -461,4 +459,85 @@ test("Requests: Approve only after the printed paper matches, with the password;
   for (const who of ["shop", "money", null]) for (const fn of ["request_list()", `request_verify('card', '${R}', 'x')`, `request_decide('card', '${R}', 'approve')`]) assert.throws(() => as(who, `select public.${fn}`), /Only the Director|permission denied/);
   assert.throws(() => as("boss", `select private.trx_code('card', '${R}', now())`), /permission denied/);
   assert.throws(() => as("boss", "select * from private.trx_codes"), /permission denied/);
+});
+
+test("Request access: a store's sales edit goes to the employee of that area, not to the Director; one area at a time", { skip }, () => {
+  const S1 = "80000000-0000-4000-8000-000000000001", S2 = "80000000-0000-4000-8000-000000000002", A = "90000000-0000-4000-8000-000000000001", B = "90000000-0000-4000-8000-000000000002", C = "a1000000-0000-4000-8000-000000000001", E2 = "40000000-0000-4000-8000-000000000002";
+  const me = (who) => `select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\n`, quiet = " \\g /dev/null\n";
+  const sys = (sql) => `reset role; ${sql}; set local role authenticated; `;
+  // shop = the store's employee (SHOP-T1), money = the office employee
+  const setup = sys(`set local session_replication_role = replica;
+    insert into public.outlets (id, code, name, status, created_at) values ('${S1}', 'SHOP-T1', 'T1', 'active', '2026-01-01'), ('${S2}', 'SHOP-T2', 'T2', 'active', '2026-01-01');
+    update public.employees set profile_id = '${U.shop}' where id = '${EMP}'; insert into public.outlet_staff (outlet_id, employee_id) values ('${S1}', '${EMP}');
+    insert into public.employees (id, employee_no, first_name, last_name, status, profile_id) values ('${E2}', 'EOID-2026-0002', 'Mia', 'Lim', 'active', '${U.money}');
+    insert into public.employee_cards (id, card_no, employee_id, status, issued_at, valid_until, activated_at) values ('${C}', 'EOID-2026-0001', '${EMP}', 'active', current_date, current_date + 300, now());
+    insert into private.employee_card_keys (card_id, secret) values ('${C}', '${"A".repeat(40)}') on conflict (card_id) do update set secret = excluded.secret;
+    insert into public.outlet_sales (id, outlet_id, sale_date, cash, gcash, created_by) values ('${A}', '${S1}', current_date - 1, 1000, 0, '${U.shop}'), ('${B}', '${S2}', current_date - 1, 50, 0, null);
+    insert into public.sales_checks (sale_id, status) values ('${A}', 'verified');
+    delete from public.notifications; set local session_replication_role = origin`);
+  const last = (sql, who = "boss") => as(who, `${setup}${me(who)}${sql}`).split("\n").pop(), J = (...a) => JSON.parse(last(...a));
+  const give = (who, area, kinds) => `${me("boss")}select public.request_access_set('${U[who]}', ${area ? `'${area}'` : "null"}, '{${kinds}}')${quiet}`;
+  const ask = (data = '{"cash": 800, "gcash": 400}', card = "null", sale = A) => `select public.sale_edit_request('${sale}', '${data}', 'wrong cash', ${card}) `;
+  const sent = me("shop") + ask() + quiet, CARD = `'EMONID|EOID-2026-0001|${"A".repeat(40)}'`;
+  const id = sys("select set_config('test.id', (select id::text from public.sale_edits limit 1), true) \\g /dev/null\nselect 1 \\g /dev/null\nselect 1");
+  const answer = (ok) => `${id}select public.request_answer('sale_edit', current_setting('test.id')::uuid, ${ok}) `;
+  const bell = "reset role; select coalesce(string_agg(p.full_name, ',' order by p.full_name), 'nobody') from public.notifications n join public.profiles p on p.id = n.user_id where n.title like '%Sales edit SE-%'";
+  const sale = `reset role; select cash || '/' || gcash || '/' || (select status || changed from public.sales_checks where sale_id = '${A}') from public.outlet_sales where id = '${A}'`;
+  // asking
+  assert.equal(J(me("shop") + ask(), "shop").ok, true);
+  assert.equal(last(sent + sale), "1000.00/0.00/verifiedfalse", "nothing is changed before the answer");
+  assert.equal(last(`${me("shop")}${ask(undefined, CARD)}${quiet}reset role; select scanned from public.sale_edits`), "t");
+  assert.match(J(me("shop") + ask(undefined, `'EMONID|EOID-2026-0001|${"B".repeat(40)}'`)).why, /not an ID card/);
+  assert.match(J(sys(`update public.employee_cards set employee_id = '${E2}' where id = '${C}'`) + me("shop") + ask(undefined, CARD)).why, /not your own/);
+  assert.match(J(sys(`update public.employee_cards set status = 'cancelled' where id = '${C}'`) + me("shop") + ask(undefined, CARD)).why, /CANCELLED/);
+  assert.match(J(me("shop") + ask('{"cash": 1000, "outlet_id": "x", "created_by": null}')).why, /Nothing is changed/, "other fields are left out");
+  assert.throws(() => last(sent + ask()), /already waiting/);
+  assert.throws(() => last(me("shop") + ask('{"cash": -5}')), /Check the numbers/);
+  assert.throws(() => last(me("shop") + ask(undefined, "null", B)), /Not allowed/, "another store");
+  assert.throws(() => last(me("money") + ask()), /Not allowed/);
+  // who gets it
+  assert.equal(last(sent + bell), "THE BOSS", "nobody has the tick");
+  assert.equal(last(give("money", "stores", "sale_edit") + sent + bell), "MONEY STAFF", "not the Director");
+  assert.equal(last(give("money", "stores", "closure") + sent + bell), "THE BOSS", "another request of the area");
+  assert.equal(last(give("money", "stores", "sale_edit") + give("boss", null, "sale_edit") + sent + bell), "MONEY STAFF,THE BOSS", "his own choice");
+  assert.equal(last(give("money", "stores", "sale_edit") + sys(`insert into public.staff_days (employee_id, day, kind) values ('${E2}', public.manila_today(), 'off')`) + sent + bell), "THE BOSS", "a day off");
+  assert.equal(last(give("money", "stores", "sale_edit") + sys(`insert into public.outlet_staff (outlet_id, employee_id) values ('${S2}', '${E2}')`) + sent + bell), "THE BOSS", "hired for another store");
+  // the answer
+  const given = give("money", "stores", "sale_edit") + sent;
+  assert.equal(last(given + me("money") + answer(true) + quiet + sale), "800.00/400.00/waitingtrue", "saved, and the Director verifies it again");
+  assert.equal(last(given + me("money") + answer(false) + quiet + sale), "1000.00/0.00/verifiedfalse");
+  assert.equal(last(given + me("money") + answer(true) + quiet + "reset role; select actor_name || '/' || requested_by_name || '/' || (request_no like 'SE-%') from public.record_changes where target_table = 'outlet_sales'"), "MONEY STAFF/SHOP STAFF/true");
+  assert.equal(last(given + me("money") + answer(true) + quiet + me("shop") + "select string_agg(title, '|') from public.notifications"), "SHOP-T1 · Sales edit APPROVED");
+  assert.equal(last(given + me("boss") + answer(true) + quiet + sale), "800.00/400.00/waitingtrue", "the Director can always decide");
+  assert.equal(last(given + me("money") + answer(true) + quiet + answer(true)), "resolved");
+  assert.throws(() => last(sent + me("money") + answer(true)), /Not allowed/, "no tick");
+  assert.throws(() => last(give("shop", "stores", "sale_edit") + sent + answer(true)), /Not allowed/, "never an own request");
+  assert.throws(() => last(given + sys(`update public.outlet_sales set cash = 900 where id = '${A}'`) + me("money") + answer(true)), /changed after this request/);
+  // the lists
+  const kinds = (who) => `${me(who)}select public.my_requests()`;
+  assert.deepEqual(J(given + kinds("money")), { kinds: ["sale_edit"], waiting: { sale_edit: 1 } });
+  assert.deepEqual(J(given + kinds("shop")), { kinds: [], waiting: {} });
+  assert.deepEqual(J(given + kinds("boss")).waiting, {}, "it is not sent to him");
+  assert.deepEqual(J(given + me("boss") + "select public.request_list()").filter((x) => x.kind !== "device").map((x) => x.kind + x.answer), ["sale_edittrue"], "but he sees it");
+  assert.equal(J(given + me("money") + "select public.request_list()").length, 1);
+  assert.equal(last(given + me("money") + "select public.notification_inbox() ->> 'pending'"), "1");
+  assert.throws(() => last(given + me("shop") + "select public.request_list()"), /Only the Director/);
+  // the other kinds: a non-working day, and a collection voucher older than 24 hours
+  const day = `${me("shop")}select public.outlet_closure_request('${S1}', array[public.manila_today() + 1], 'inventory')${quiet}`, dayId = sys("select set_config('test.id', (select id::text from public.outlet_closures limit 1), true) \\g /dev/null\nselect 1");
+  assert.equal(last(give("money", "stores", "closure") + day + dayId + me("money") + `select public.request_answer('closure', current_setting('test.id')::uuid, true)${quiet}reset role; select status || (select count(*) from public.notifications where user_id = '${U.boss}') from public.outlet_closures`), "approved0");
+  assert.throws(() => last(day + dayId + me("money") + "select public.outlet_closure_decide(current_setting('test.id')::uuid, true)"), /Only EMON HASAN/);
+  const cv = sys(`update public.profiles set modules = '{eooffice,outlets}' where id = '${U.shop}'`) + me("shop") + `select public.edit_submit('collection', (select id from public.collection_vouchers), '{"received_from": "ANA CRUZ", "amount": "9000", "method": "cash"}', true)${quiet}` + sys("select set_config('test.id', (select id::text from public.edit_requests limit 1), true) \\g /dev/null\nselect 1");
+  const cvEnd = "reset role; select amount || (select count(*) from private.deciding)::text from public.collection_vouchers";
+  assert.equal(last(give("money", "sales", "edit") + cv + me("money") + `select public.request_answer('edit', current_setting('test.id')::uuid, true)${quiet}` + cvEnd), "9000.000");
+  assert.throws(() => last(give("money", "sales", "edit") + cv + me("money") + `select public.save_collection((select id from public.collection_vouchers), '{"received_from": "ANA CRUZ", "amount": "1"}')`), /Director|Not allowed|EMON HASAN/);
+  // a print request: its message goes to the employee with the tick
+  const print = me("shop") + `select public.request_print('invoice', '${CUST}', 'INV-1')${quiet}reset role; select string_agg(p.full_name, ',') from public.notifications n join public.profiles p on p.id = n.user_id where n.title like 'Print request%'`;
+  assert.equal(last(print), "THE BOSS"); assert.equal(last(give("money", "sales", "print") + print), "MONEY STAFF");
+  // one area at a time, set by EMON HASAN only
+  assert.throws(() => last(give("money", "stores", "sale_edit,edit")), /one area/);
+  assert.equal(last(give("money", "stores", "sale_edit") + give("money", "sales", "edit,print") + "select (public.request_access_get('" + U.money + "') ->> 'area') || (public.request_access_get('" + U.money + "') ->> 'kinds')"), 'sales["edit", "print"]');
+  assert.equal(last(give("money", "stores", "sale_edit") + give("money", null, "") + "reset role; select count(*) from private.request_access"), "0");
+  for (const who of ["shop", "money", null]) for (const fn of [`request_access_get('${U.shop}')`, `request_access_set('${U.shop}', 'stores', '{sale_edit}')`]) assert.throws(() => as(who, `select public.${fn}`), /Only EMON HASAN|permission denied/);
+  assert.throws(() => as("money", "select * from private.request_access"), /permission denied/);
+  assert.throws(() => as("shop", "insert into public.sale_edits (request_no) values ('x')"), /permission denied/);
 });

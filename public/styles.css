@@ -8176,3 +8176,22 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .tr-tab { width: 100%; border-collapse: collapse; font-size: 11px; } .tr-tab th { width: 32%; text-align: left; font-weight: 700; color: #33415c; } .tr-tab :is(th, td) { padding: 6px 8px; border-bottom: 1px solid #dbe3f1; } .tr-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
 .tr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 56px; text-align: center; } .tr-sign div { display: grid; gap: 2px; } .tr-sign i { border-top: 1px solid #33415c; } .tr-sign b { font-size: 11px; } .tr-sign small { font-size: 9px; color: #56627a; }
 body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed request is in front of the waiting page */
+/* 3.99.747: a store's sales edit (scan the own ID card), the answer in the Requests list, and who approves what */
+.ev { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 6px 0; }
+.ev-ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #eef4fd; color: var(--accent); }
+.ev-ic svg { width: 32px; height: 32px; }
+.ev > b { font-size: 1.25em; }
+.ev p { margin: 0; max-width: 42ch; }
+.ev .btn { width: 100%; max-width: 320px; min-height: 46px; justify-content: center; }
+.rq-yn { display: grid; gap: 6px; }
+.rq-d { font-size: .92em; }
+.la-area { display: block; margin: 10px 0 2px; }
+.la-tick { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.la-tick input { flex: none; width: 20px; height: 20px; margin: 0; }
+.la-tick.full { font-weight: 700; border-bottom: 1px solid var(--panel-line); }
+@media (max-width: 700px) { .rq-yn { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { /* a store employee has two buttons only: always on the row */
+  .os-days .os-act.two { position: static; }
+  .os-days .os-act.two > summary { display: none; }
+  .os-days .os-act.two[open] > .ol-tools { position: static; padding: 0; border: 0; box-shadow: none; background: none; }
+}

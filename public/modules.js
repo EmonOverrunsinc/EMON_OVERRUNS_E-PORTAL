@@ -758,6 +758,7 @@
     ].filter((q) => q[0]);
     // 3.99.743: MY WORK for the employees: first on the page, big buttons with one plain line under each
     const mine = isAdmin() ? null : [
+      [!!S.requestKinds?.length, "#requests", "Requests", "check", "Approve or reject"], // 3.99.747
       [E.canOpen("outlets"), "#outlets", "Stores", "building", "Sales, stock and records"],
       [E.canWrite("invoices"), "#newinvoice", "New Invoice", "doc", "Record a sale"],
       [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "New Payment", "wallet", "Record money received"],
@@ -927,7 +928,7 @@
     const cnt = (q) => q.then((r) => (r.error ? 0 : r.count || 0), () => 0);
     const head = { count: "exact", head: true };
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
-    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs] = await Promise.all([
+    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked] = await Promise.all([
       cnt(sb.from("customers").select("id", head).in("status", ["pending", "verified"])),
       cnt(sb.from("job_applications").select("id", head).eq("status", "submitted")),
       cnt(sb.from("change_requests").select("id", head).eq("status", "pending")),
@@ -944,11 +945,13 @@
       cnt(sb.from("outlet_closures").select("id", head).eq("status", "pending")), // 3.99.196: a non-working day asked by a shop
       S.mainDirector ? cnt(sb.from("sales_checks").select("id", head).eq("status", "waiting")) : 0, // 3.99.744: the stores' sales to verify
       cnt(sb.from("card_reissue_requests").select("id", head).eq("status", "pending")), // 3.99.745
-      cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")) // SQL 322
+      cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")), // SQL 322
+      sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null) // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
     ]);
+    const mine = (k, n) => (asked ? asked[k] || 0 : n);
     return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "ID card request", "#requests"], [devReqs, "Trusted device request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
-      [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [prints, "Print request", "#printreqs"],
-      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
+      [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
+      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
   E.todoItems = todoItems;
 

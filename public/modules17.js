@@ -585,6 +585,8 @@
     const ids = [...sales7.map((r) => r.id), ...exps7.map((r) => r.id)];
     const docs = await E.attachmentsOf("outlet", id).catch(() => []); // 3.99.119: the shop's documents
     const checks = sales7.length ? await sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sales7.map((r) => r.id)).then((r) => (r.error ? [] : r.data || []), () => []) : [];
+    // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
+    const asks = sales7.length ? await sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null) : [];
     const files = ids.length ? ((await sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", ids).order("created_at", { ascending: false })).data || []) : [];
     if (!here()) return;
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
@@ -601,7 +603,10 @@
     // 3.99.744: VERIFIED / WAITING / REJECTED on the day's sales; a rejected report is corrected by the store once more
     const checkOf = new Map((checks || []).map((c) => [c.sale_id, c]));
     const checkMark = (r) => { const c = r && checkOf.get(r.id); return c ? `<span class="sc-st">${checkPill(c)}${c.status === "rejected" && c.reason ? `<small>${esc(c.reason)}</small>` : ""}</span>` : ""; };
-    const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() || checkOf.get(r.id)?.status === "rejected" ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
+    const asking = (r) => asks?.find((a) => a.sale_id === r?.id);
+    const askMark = (r) => (r && asking(r) ? `<span class="sc-st">${E.pill("pending", "EDIT WAITING")}</span>` : "");
+    const canAsk = (r) => (asks ? edit && !asking(r) : checkOf.get(r.id)?.status === "rejected");
+    const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() || canAsk(r) ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}${isAdmin() ? "" : " Edit"}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
     const dayOf = (d, k) => sum(exps.filter((x) => x.exp_date === d && x.kind === k), "amount");
     // 3.99.220: CASH LEFT goes on to the next day: the cash left of yesterday + today's sales − the daily operation cost − the cash out
     const days = [...new Set([first.slice(0, 7), m])].flatMap((mm) => chainDays(sales.filter((r) => r.sale_date.startsWith(mm)), exps.filter((r) => r.exp_date.startsWith(mm))))
@@ -612,7 +617,7 @@
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
     const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH LEFT</th><th></th></tr></thead><tbody>
-        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b>${checkMark(x.r)}</td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
+        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b>${checkMark(x.r)}${askMark(x.r)}</td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act${isAdmin() ? "" : " two"}"${narrow && isAdmin() ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
         <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Left">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
       : empty(`No sales recorded ${inP}.`);
     const xps = exps7.filter((r) => r.kind !== "cashout"), cos = exps7.filter((r) => r.kind === "cashout");
@@ -698,7 +703,7 @@
       toast(`${mdy(d)} deleted (${n || 0} record(s)).`); E.route();
     }));
     $$("[data-addsale]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); saleForm(o, null, sales, prevOf, exps, b.dataset.addsale); })); // 3.99.288: a day without its sales
-    $$("[data-esale]").forEach((b) => (b.onclick = () => saleForm(o, sales.find((r) => r.id === b.dataset.esale), sales, prevOf, exps)));
+    $$("[data-esale]").forEach((b) => (b.onclick = () => saleForm(o, sales.find((r) => r.id === b.dataset.esale), sales, prevOf, exps, undefined, !isAdmin() && !!asks)));
     // 3.99.224: INFO: expenses, cash out, employees, achieved, documents and every month's SOA
     // the sheet goes to the top of the page while it is open (the page's slide-in would keep it under the top bar)
     const info = $("#osInfo"), home = info?.parentElement, infoClose = () => { info.hidden = true; document.body.classList.remove("os-info-open"); if (home?.isConnected) home.appendChild(info); else info.remove(); };
@@ -777,7 +782,7 @@
   };
 
   // ---------- daily sales: the cash breakdown and the report photo ----------
-  function saleForm(o, row, existing, prevOf = () => 0, exps = [], day = "") {
+  function saleForm(o, row, existing, prevOf = () => 0, exps = [], day = "", ask = false) {
     const m = E.modal(`${o.code} · ${row ? "Edit Daily Sales" : "Add Daily Sales"}`, `<div class="formgrid ol-form sales-entry-form">
         <div class="span2"><label for="osDate">Sales date</label><input id="osDate" type="date" required value="${esc(row?.sale_date || day || today())}" aria-describedby="osDateHelp">
           ${row ? "" : `<div class="os-qd" role="group" aria-label="Quick date"><button type="button" class="btn small" data-qd="0">Today</button><button type="button" class="btn small" data-qd="1">Yesterday</button></div>`}
@@ -798,10 +803,11 @@
         <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
         <div class="span2 os-pcs-f"><label for="osPcs">Pcs Sold <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
-        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note and photos</summary>
+        ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
+        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note${ask ? "" : " and photos"}</summary>
         <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div>
-        <div><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div></details>
-      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="osSave">${ic("check")} Save</button>`, { wide: true });
+        ${ask ? "" : `<div><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div>`}</details>
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="osSave">${ic("check")} ${ask ? "Confirm" : "Save"}</button>`, { wide: true });
     const legacyKeys = ["maya", "bank", "card", "other"];
     const legacyOther = legacyKeys.reduce((sum, key) => sum + num(row?.[key]), 0);
     const allCash = $("#osAllCash", m.el);
@@ -866,6 +872,11 @@
       if (allCash?.checked) legacyKeys.forEach((key) => { data[key] = 0; });
       const pv = $("#osPcs", m.el)?.value.trim() || ""; // 3.99.644: the pcs sold, optional
       if (pv !== "" || row?.pcs_sold != null) data.pcs_sold = pv === "" ? null : Math.round(num(pv));
+      if (ask) {
+        const why = $("#osWhy", m.el).value.trim();
+        if (why.length < 3) { showError("Write why it is changed."); return $("#osWhy", m.el).focus(); }
+        return verifyEdit(o, row, data, why, () => { m.close(); E.route(); });
+      }
       button.disabled = true;
       const put = () => (row
         ? sb.from("outlet_sales").update(data).eq("id", row.id).eq("sale_date", row.sale_date).select().maybeSingle()
@@ -894,6 +905,23 @@
       if (date.slice(0, 7) !== currentMonth) location.hash = destination;
       else E.route();
     };
+  }
+
+  // 3.99.747: a store employee's change of a saved report goes to the office (SQL 316): with the scan of the QR code on the
+  // back of the own ID card, or as a request without the scan when the phone has no camera
+  function verifyEdit(o, row, data, why, after) {
+    const m = E.modal("Verify It Is You", `<div class="ev"><span class="ev-ic">${ic("shield")}</span><b>Scan your QR</b><p>It is on the back of your own ID card. The office then approves the change of ${esc(o.code)} · ${esc(mdy(row.sale_date))}.</p>
+        <button type="button" class="btn primary" data-scan>${ic("camera")} Scan My ID Card</button><button type="button" class="btn" data-plain>No camera? Send Request</button><p class="hint err" role="alert" hidden></p></div>`);
+    const err = $(".err", m.el), both = $$("[data-scan],[data-plain]", m.el);
+    const send = async (card) => {
+      err.hidden = true; both.forEach((b) => (b.disabled = true));
+      const { data: r, error } = await sb.rpc("sale_edit_request", { p_sale: row.id, p_data: data, p_reason: why, p_card: card });
+      both.forEach((b) => (b.disabled = false));
+      if (error || !r?.ok) { err.textContent = error ? (error.code === "P0001" ? error.message : E.refused?.(error) ? E.refusedText() : "Could not send it. Check your connection and try again.") : r?.why || "Not sent."; err.hidden = false; return; }
+      m.close(); toast(`${card ? "ID verified. " : ""}Request ${r.no} is sent to the office.`); after();
+    };
+    $("[data-scan]", m.el).onclick = () => E.scanDialog((t) => send(String(t || "").trim()), { title: "Scan Your ID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false });
+    $("[data-plain]", m.el).onclick = () => send(null);
   }
 
   // ---------- an expense, bill, supplier payment or the rental ----------
@@ -1156,7 +1184,7 @@
       btn.disabled = true;
       const { data, error } = await sb.rpc("outlet_closure_request", { p_outlet: o.id, p_days: days, p_reason: el.querySelector("#nwdWhy").value });
       if (error) { btn.disabled = false; return fail(error, "Could not submit"); }
-      toast(data ? (isAdmin() ? `${data} non-working day(s) saved.` : `${data} day(s) sent to EMON HASAN for approval.`) : "These days were already asked.");
+      toast(data ? (isAdmin() ? `${data} non-working day(s) saved.` : `${data} day(s) sent for approval.`) : "These days were already asked.");
       reload();
     };
     el.querySelectorAll("[data-nok],[data-nno]").forEach((b) => (b.onclick = async () => {
