@@ -1730,7 +1730,7 @@
   // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
-    { k: "analysis", icon: "t_bar_chart", label: "Analysis", boss: true }, // 3.99.737: the Director only
+    { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
@@ -1875,7 +1875,7 @@
   }
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
-    const items = MENU.filter((m) => m.boss ? isAdmin() : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
+    const items = MENU.filter((m) => m.main ? !!S.mainDirector : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
     const main = items.map((m, i) => `${m.g && m.g !== items[i - 1]?.g ? `<div class="drawer-sep">${m.g}</div>` : ""}<a href="#${m.k}" style="--i:${i}" class="${m.k === cur ? "active" : ""}"><span class="num">${ic(m.icon)}</span><span class="lbl">${esc(m.label)}</span></a>`).join("");
     const other = OTHER.filter((o) => o[2]()).map(([k, label, , icon], j) => `<a href="#${k}" style="--i:${items.length + j + 1}" class="sub ${k === cur ? "active" : ""}"><span class="num">${ic(icon)}</span><span class="lbl">${esc(label)}</span></a>`).join("");
     const av = avatarUrl();
@@ -1998,7 +1998,7 @@
     let timer = 0, turn = 0, at = -1;
     const seen = new Map(); // what was found for the words typed in the last minute
     const hide = () => { clearTimeout(timer); turn++; box.hidden = true; at = -1; };
-    const pagesFor = (t) => [...MENU.map((m) => [m.k, m.label, m.icon]), ...OTHER.filter((o) => o[2]()).map((o) => [o[0], o[1], o[3]])]
+    const pagesFor = (t) => [...MENU.filter((m) => !m.main || S.mainDirector).map((m) => [m.k, m.label, m.icon]), ...OTHER.filter((o) => o[2]()).map((o) => [o[0], o[1], o[3]])]
       .filter(([k, l]) => l.toLowerCase().split(/\s+/).some((x) => x.startsWith(t)) && canOpen(k)).slice(0, 3)
       .map(([k, l, i]) => ({ kind: "Page", icon: i, title: l, sub: "", href: k }));
     const draw = (t, rows, busyNow) => {

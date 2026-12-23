@@ -1,4 +1,4 @@
--- 3.99.737: BUSINESS ANALYSIS AND THE MORNING FOLLOW-UP (the Director only)
+-- 3.99.737: BUSINESS ANALYSIS AND THE MORNING FOLLOW-UP (EMON HASAN only)
 --  * follow_ups(): what needs an action today: overdue customers, customers over the credit limit, stores without
 --    yesterday's sales report, store rent due, purchase orders past their due date, collection vouchers about to expire
 --  * business_numbers(): the numbers of the Analysis page, worked out on the server in one call: money in and out for 12
@@ -60,7 +60,7 @@ revoke execute on function private.follow_up_list() from public;
 create or replace function public.follow_ups() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not coalesce(public.is_admin(), false) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if not coalesce(public.is_main_director(), false) then raise exception 'Not allowed' using errcode = '42501'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(f) order by array_position(array['overdue', 'limit', 'report', 'rent', 'order', 'voucher'], f.kind), f.days desc nulls last, f.amount desc nulls last, f.title), '[]')
             from private.follow_up_list() f);
 end $$;
@@ -73,7 +73,7 @@ declare
   today date := current_date; m0 date := date_trunc('month', current_date)::date; first date := (date_trunc('month', current_date) - interval '11 months')::date;
   prev date := (date_trunc('month', current_date) - interval '1 month')::date; prev_to date; arrivals boolean; r jsonb;
 begin
-  if not coalesce(public.is_admin(), false) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if not coalesce(public.is_main_director(), false) then raise exception 'Not allowed' using errcode = '42501'; end if;
   prev_to := least(prev + (today - m0), m0 - 1); -- the same days of last month
   select coalesce((select (s.value ->> 'has_arrival')::boolean from public.ai_settings s where s.key = 'box_sheet_read'), false) into arrivals;
 
@@ -157,7 +157,7 @@ begin
         else count(*) || ' voucher' || case when count(*) = 1 then '' else 's' end || ' about to expire' end t
       from private.follow_up_list() f group by f.kind) x;
   if coalesce(n, 0) = 0 then return; end if;
-  perform public.notify_admins('To follow up today · ' || n, body, 'analysis');
+  perform public.notify_user(public.main_director_id(), 'To follow up today · ' || n, body, 'analysis');
 end $$;
 revoke execute on function private.follow_up_notice() from public;
 
