@@ -53,8 +53,8 @@ before(() => {
 });
 
 // what a login (or a visitor: null) gets for a query; the changes are undone
-function as(who, sql, { headers = "", op = "" } = {}) {
-  const claims = who ? JSON.stringify({ sub: U[who], role: "authenticated" }) : "";
+function as(who, sql, { headers = "", op = "", session = "" } = {}) {
+  const claims = who ? JSON.stringify({ sub: U[who], role: "authenticated", ...(session && { session_id: session }) }) : "";
   return run(at(NAME), `begin; select set_config('request.jwt.claims', '${claims}', true), set_config('request.headers', '${headers}', true), set_config('storage.operation', '${op}', true) \\g /dev/null
     set local role ${who ? "authenticated" : "anon"};\n${sql};\nrollback;`).trim();
 }
@@ -229,6 +229,62 @@ test("Manufacturing: each step holds at most the step before it, and the cost of
   const undo = (kind) => `select public.mfg_undo((select id from public.mfg_entries where kind = '${kind}')) \\g /dev/null\n`;
   assert.throws(() => lot(work + save("completed", { pcs: 980 }) + undo("received")), /Only 0 pcs were received|Only  pcs/);
   assert.equal(lot(work + save("completed", { pcs: 980 }) + undo("completed")).completed, 0);
+});
+
+// ---------- 290: the password alone opens nothing: the device must be approved ----------
+const DEV = { good: "good-device-0123456789", bad: "strange-device-0123456789" };
+const SES = { good: "50000000-0000-4000-8000-000000000001", bad: "50000000-0000-4000-8000-000000000002" };
+const from = (d) => ({ headers: JSON.stringify(d ? { "x-client-info": `supabase-js-web/2 eo-device/${DEV[d]}` } : { "x-client-info": "supabase-js-web/2" }) });
+before(() => {
+  if (!DB) return;
+  run(at(NAME), `set session_replication_role = replica;
+    update public.company_settings set device_grace_until = null where id = 1;
+    insert into public.user_devices (user_id, device_id, name, status) values ('${U.money}', '${DEV.good}', 'PC', 'approved'), ('${U.boss}', 'boss-device-0123456789', 'PC', 'approved');
+    insert into auth.users (id, email) values ('${U.money}', 'money@example.test') on conflict do nothing;
+    insert into auth.sessions (id, user_id, created_at) values ('${SES.good}', '${U.money}', now()), ('${SES.bad}', '${U.money}', now() + interval '1 second');`);
+});
+
+test("a login on a device that is not approved reads no record of any table", { skip }, () => {
+  const open = ["profiles", "employees", "company_settings", "legal_acceptances", "legal_rejections", "job_positions", "office_hours"];
+  const tables = run(at(NAME), "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('authenticated', oid, 'select') order by 1").trim().split("\n").filter((t) => !open.includes(t));
+  const count = tables.map((t) => `select '${t} ' || count(*) from public.${t}`).join(" union all ");
+  for (const dev of ["bad", null]) assert.deepEqual(as("money", count, from(dev)).split("\n").filter((l) => !/ 0$/.test(l)), []);
+  assert.ok(as("money", count, from("good")).split("\n").some((l) => /^customers 1$/.test(l)));
+});
+
+test("the approved device's number cannot be read from another device", { skip }, () => {
+  assert.equal(as("money", "select count(*) from public.user_devices", from("bad")), "0");
+  assert.equal(as("money", "select count(*) from public.user_devices", from("good")), "1");
+});
+
+test("a menu cannot be opened or changed from a device that is not approved", { skip }, () => {
+  const q = "select public.has_module('customers'), public.can_write('customers')";
+  assert.equal(as("money", q, from("bad")), "f|f");
+  assert.equal(as("money", "select public.has_module('customers')", from("good")), "t");
+});
+
+test("a file opens only for a sign-in made on an approved device", { skip }, () => {
+  const q = "select count(*) from storage.objects where name like 'chat/%'", op = "storage.object.sign";
+  const check = (d) => run(at(NAME), `select set_config('request.jwt.claims', '${JSON.stringify({ sub: U.money, role: "authenticated", session_id: SES[d] })}', false), set_config('request.headers', '${from(d).headers}', false);
+    select public.device_check('${DEV[d]}', 'PC') ->> 'status'`).trim().split("\n").pop();
+  assert.equal(as("money", q, { ...from(null), op, session: SES.bad }), "0"); // a new sign-in that never showed its device
+  assert.equal(check("bad"), "pending");
+  assert.equal(as("money", q, { ...from(null), op, session: SES.bad }), "0");
+  assert.equal(check("good"), "approved");
+  assert.equal(as("money", q, { ...from(null), op, session: SES.good }), "1");
+  assert.equal(as("money", q, { ...from("good"), op }), "1");
+  assert.equal(as("money", q, { ...from("bad"), op, session: SES.good }), "0");
+});
+
+test("a profile photo stays in the person's own folder", { skip }, () => {
+  assert.throws(() => as("boss", `select public.set_my_avatar('${U.money}/x.png')`), /own folder/);
+  as("boss", `select public.set_my_avatar('${U.boss}/Photo_1.jpg')`);
+});
+
+test("every table is closed to a device that is not approved (a new table too: see SQL 320, part 7)", { skip }, () => {
+  assert.equal(run(at(NAME), `select coalesce(string_agg(c.relname, ', '), '') from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relrowsecurity
+    and c.relname not in ('profiles', 'employees', 'company_settings', 'legal_acceptances', 'legal_rejections', 'job_positions', 'office_hours')
+    and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'approved device only')`).trim(), "");
 });
 
 test("Store stock: last count + invoiced - returned - sold, and an employee never sees the system's number", { skip }, () => {

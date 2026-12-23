@@ -3345,7 +3345,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         e.target.disabled = true;
         const r = await sb.auth.registerPasskey();
         if (r.error) { e.target.disabled = false; const x = E.pkWhy(r.error); console.warn("passkey save:", r.error.name || r.error.code, r.error.message); return toast(x || "The passkey was not saved. Try again.", true); }
-        E.pkMem.set("eoPasskey", "1"); toast("Passkey saved successfully."); draw();
+        E.pkMem.set("eoPasskey", "1"); E.passkeyKnown(); toast("Passkey saved successfully."); draw();
       };
       $$("[data-pkdel]").forEach((b) => (b.onclick = async () => {
         if (!(await E.confirmBox("Remove this passkey? You can still sign in with your password.", { title: "Remove Passkey", ok: "Remove", danger: true }))) return;
@@ -3391,7 +3391,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}</div></div>
+        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "GPS") : ""}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
