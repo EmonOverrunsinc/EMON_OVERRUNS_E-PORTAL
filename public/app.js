@@ -1813,6 +1813,7 @@
   const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
   const OTHER = [
     ["verify", "Verification", () => true, "shield"],
+    ["requests", "Requests", () => isAdmin(), "check"], // 3.99.745: every request in one list
     ["changes", "Corrections", () => isAdmin(), "edit"],
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
@@ -2330,7 +2331,8 @@
         const { data, error } = await sb.rpc("notification_decide", {
           p_kind: kind, p_id: id, p_revision: revision, p_action: action, p_note: reason
         });
-        if (error) fail(error, "Could not decide the request");
+        if (error && /VERIFY FIRST/.test(error.message || "")) location.hash = "requests"; // 3.99.745: the printed paper must match first
+        else if (error) fail(error, "Could not decide the request");
         else if (data === "resolved") toast("This request is no longer pending.");
         else toast(action === "approve" ? "Approved." : "Done.");
         await refreshNotifications();
@@ -4684,7 +4686,7 @@
   sb.rpc = (name, args, opts) => {
     const auth = window.EO?.directorAuth;
     if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);
-    return (async () => (await auth("Approve")) ? rpcRaw(name, args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } })();
+    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, name === "request_decide" ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
