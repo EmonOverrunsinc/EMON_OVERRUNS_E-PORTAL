@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.750"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.754"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.750"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.754"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -301,7 +301,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock", "salescheck"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -4002,7 +4002,8 @@
       const slots = pg.querySelectorAll("[data-corr-slot], .ph2 .ph-mid, .cvr-sub");
       if (slots.length) slots.forEach((s) => {
         // 3.99.673: in a title head the mark sits right under the title, lined up with the title's right end (not alone at the side)
-        const t = s.querySelector(":scope > .ph-title");
+        const t = s.querySelector(":scope > .ph-title"), tw = s.querySelector(":scope > .ph-tw");
+        if (tw) return tw.insertAdjacentHTML("beforeend", mark); // the VERIFIED stamp already stands under the title
         if (t) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = getComputedStyle(t).alignSelf; t.replaceWith(w); w.append(t); w.insertAdjacentHTML("beforeend", mark); return; }
         s.insertAdjacentHTML(s.matches(".cvr-sub") ? "afterend" : "beforeend", s.matches(".cvr-sub") ? `<div class="cvr-corr">${mark}</div>` : mark);
       });
@@ -4160,9 +4161,9 @@
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
             if (!(data?.signed && data.state === "VALID")) return;
             const mark = `<span class="pg-es">✔ DIGITALLY SIGNED · VERIFIED · ${esc(String(data.serial || ""))}${data.by ? ` · ${esc(String(data.by).toUpperCase())}` : ""}</span>`;
-            // 3.99.590: on the Daily Sales Report the mark stands right under the stamp and signature, after its SALES RECORD NO box
-            $$(".page", pv).forEach((page) => { const dc = page.matches(".dsr-page") && page.querySelector(".dsr-close");
-              if (dc) { dc.insertAdjacentHTML("beforeend", `<div class="dc-es">${mark}</div>`); return; }
+            $$(".page", pv).forEach((page) => {
+              // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
+              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
