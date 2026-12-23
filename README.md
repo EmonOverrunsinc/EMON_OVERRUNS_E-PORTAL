@@ -85,7 +85,7 @@ Use it in any browser, or install the apps for Android, Windows and Ubuntu. Upda
 | 🧾 | **Sales and payments** | Invoices with payment terms and due dates, payments by cash, bank or online transfer, credit memos; balances are settled oldest first, so every invoice shows Paid, Partial Payment or Unpaid |
 | 📦 | **Manufacturing** | Each product order followed from buying to receiving, completing, boxing and shipping, with its costs and the supplier account |
 | 🚢 | **E-Bills** | Shipments in BDT from Ship to Released, Sales and Paid, with the released charge, sales report, payments and profit or loss on one statement |
-| 🏬 | **Stores** | Daily sales and expenses for each store, with 30, 60 and 90-day charts |
+| 🏬 | **Stores** | Daily sales and expenses for each store with 30, 60 and 90-day charts, the pcs each store must have, stock counts and the account of each store |
 | ✍️ | **Director Portal** | Order letters (closures, reactivations, charges, settlements, certificates, memos), each approved before it takes effect |
 | 🧑‍💼 | **People** | Employees, job applications, payroll and payslips, ID cards, e-signatures, login accounts and access levels |
 | 💬 | **Office and community** | Projects and budgets, billing companies and vouchers, company posts and chat, contact messages from the website |

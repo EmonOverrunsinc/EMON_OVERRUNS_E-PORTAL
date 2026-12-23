@@ -8095,3 +8095,9 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .lr-row.bad { border-left-color: #c8102e; background: #fff8f8; } .lr-row time { color: #5a6b8c; font-size: 12px; } .lr-row > span, .lr-row > small { grid-column: 1 / -1; } .lr-row > small { color: #5a6b8c; } .lr-who { font-weight: 700; color: #1d4fb0; }
 .la-wait.lr-block { margin: 8px 0; background: #fff4f4; border-color: #f0b4b4; } .la-wait.lr-block > svg { color: #c62828; } .la-wait.lr-block small { color: #6b3a3a; }
 #laWatch { margin-bottom: 10px; }
+.sk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; } .sk-kpis .sa-k:first-child { grid-column: auto; }
+/* 3.99.741: the box ledger: PREPARED in the new green, the locked record no of a box, the batches */
+.pill.bx-prep { color: #04351f; border-color: #17c671; background: #a8f5cd; }
+.bxl-seg { margin: 0 0 10px; } #bxStates { display: flex; flex-wrap: wrap; } #bxStates[hidden] { display: none; } #bxStates button { flex: 1 0 auto; } .bxl-at { margin: 0 0 10px; } .bxl-st { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.bxl-rec { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 14px; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: #eef3fc; border: 1px solid #d5e0f5; }
+.bxl-rec small { display: block; color: #55617d; font-size: 12px; } .bxl-rec .ic { width: 13px; height: 13px; } .bxl-rec b { overflow-wrap: anywhere; }

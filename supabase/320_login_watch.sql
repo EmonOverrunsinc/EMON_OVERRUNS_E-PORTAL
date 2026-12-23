@@ -393,6 +393,16 @@ do $$ declare f record; begin
 end $$;
 insert into public.login_log (event, note) select 'started', 'LOGIN RECORD STARTED' where not exists (select 1 from public.login_log);
 
+-- ---------- 7. the tables made after SQL 290: closed to a device that is not approved, as all the others ----------
+do $$ declare t record; begin
+  if to_regprocedure('public.known_device()') is null then return; end if;
+  for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relrowsecurity
+      and c.relname not in ('profiles', 'employees', 'company_settings', 'legal_acceptances', 'legal_rejections', 'job_positions', 'office_hours')
+      and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'approved device only') loop
+    execute format('create policy "approved device only" on public.%I as restrictive for all to authenticated using ((select public.known_device())) with check ((select public.known_device()))', t.relname);
+  end loop;
+end $$;
+
 notify pgrst, 'reload schema';
 
 select '320 OK: every login is watched · SQL 290: ' || case when bad = '' then 'OK' else 'NOT COMPLETE (' || bad || '), run it and send this line to Claude' end as result
