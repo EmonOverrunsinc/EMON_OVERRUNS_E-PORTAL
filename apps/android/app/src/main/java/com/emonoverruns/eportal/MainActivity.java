@@ -24,6 +24,8 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
@@ -153,6 +155,7 @@ public class MainActivity extends Activity {
         // 3.1: phone alerts: the newest Firebase details and this phone's alert address; the page connects it
         refreshPush();
         if (!(this instanceof BubbleActivity)) { updater = new Updater(this); updater.check(true); }
+        registerBack();
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
@@ -181,12 +184,43 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
+    // ---------- the phone's own Back button ----------
+    // 3.6: Android 16 no longer calls onBackPressed() for apps built for it (targetSdk 36), so Back closed the app.
+    // On Android 13 and newer Back now comes through an OnBackInvokedCallback; older phones still use onBackPressed().
+    // One press first closes what is open on the page (a window, a preview, the chat, the menu), then goes back one
+    // page; with no page to go back to it opens the Dashboard; only on the Dashboard does it leave the app.
+    private static final String CLOSE_TOP = "(function(){var d=document,q=function(s){return d.querySelector(s)},n=function(){return d.querySelectorAll('.modal,.preview,.chat-panel.open').length};"
+        + "var before=n();if(before){d.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));if(n()<before)return true}"
+        + "if(d.body&&d.body.classList.contains('drawer-open')){var x=q('#drawerX');if(x){x.click();return true}}return false})()";
+    private boolean backBusy;
+
+    private void registerBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        OnBackInvokedCallback cb = this::handleBack;
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+    }
+
+    private void handleBack() {
+        if (offline.getVisibility() == View.VISIBLE || web.getUrl() == null) { leave(); return; }
+        if (backBusy) return;
+        backBusy = true;
+        web.evaluateJavascript(CLOSE_TOP, (closed) -> {
+            backBusy = false;
+            if ("true".equals(closed)) return;
+            if (web.canGoBack()) { web.goBack(); return; }
+            String u = web.getUrl(), hash = u == null || u.indexOf('#') < 0 ? "" : u.substring(u.indexOf('#') + 1);
+            boolean home = hash.isEmpty() || hash.equals("dashboard") || hash.equals("login");
+            if (!home && !(this instanceof BubbleActivity) && SITE.equals(originOf(u))) web.evaluateJavascript("location.hash='#dashboard'", null);
+            else leave();
+        });
+    }
+
+    /** Leaves the app but keeps it running, so its sign-in stays (a chat bubble folds back into its circle). */
+    private void leave() { if (!moveTaskToBack(true)) finish(); }
+
     @SuppressWarnings("deprecation")
     @Override
-    public void onBackPressed() {
-        if (offline.getVisibility() == View.VISIBLE) { super.onBackPressed(); return; }
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
-    }
+    public void onBackPressed() { handleBack(); }
 
     // ---------- the loading circle and the no-internet page ----------
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -560,7 +594,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.4"; }
+        public String version() { return "3.6"; }
 
         // 3.4: one sign-in for the whole app (main window, chat bubble, Reply in the alert): see Session
         @JavascriptInterface
