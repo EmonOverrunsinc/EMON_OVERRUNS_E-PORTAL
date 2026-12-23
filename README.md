@@ -1,63 +1,122 @@
 <div align="center">
 
-<img src="public/brand/icon-192.png" alt="EMON OVERRUNS logo" width="96" height="96">
+<img src="docs/images/banner.png" alt="EMON OVERRUNS ERP SYSTEM" width="100%">
 
-# EMON OVERRUNS ERP SYSTEM
+<br>
 
-**The business management portal of EMON OVERRUNS, Pasay City, Metro Manila.**
+[![Website](https://img.shields.io/badge/Website-emonoverruns.online-1d4fb0?style=for-the-badge)](https://www.emonoverruns.online)
+[![Version](https://img.shields.io/badge/ERP_System-3.99.738-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
 
-Customers, invoicing, payments, statements of account, e-bills, staff and approvals in one secure system,
-on the web and as apps for Android, Windows and Linux (Ubuntu).
+[![Android](https://img.shields.io/badge/Android-3.5-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5)
+[![Windows](https://img.shields.io/badge/Windows-1.9.2-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2)
+[![Ubuntu](https://img.shields.io/badge/Ubuntu-1.0.1-1d4fb0?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1)
+[![CodeQL](https://img.shields.io/badge/Security-CodeQL-1d4fb0?logo=github&logoColor=white)](.github/workflows/codeql.yml)
+[![License](https://img.shields.io/badge/License-Proprietary-f2b705?labelColor=1d4fb0)](LICENSE)
 
-[![Website](https://img.shields.io/badge/website-emonoverruns.online-1f7a3a)](https://www.emonoverruns.online)
-[![Portal](https://img.shields.io/badge/portal-3.99.738-1f7a3a)](public/version.json)
-[![Android](https://img.shields.io/badge/Android-3.5-3ddc84?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5)
-[![Windows](https://img.shields.io/badge/Windows-1.9.2-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2)
-[![Linux](https://img.shields.io/badge/Ubuntu-1.0.1-e95420?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1)
-
-[Website](https://www.emonoverruns.online) ·
-[Feature guide](docs/FEATURES.md) ·
-[Setup guide](docs/SETUP.md) ·
-[Apps](apps/README.md) ·
-[Security](SECURITY.md)
+**[Website](https://www.emonoverruns.online)** &nbsp;·&nbsp;
+**[Screenshots](#screenshots)** &nbsp;·&nbsp;
+**[Features](#features)** &nbsp;·&nbsp;
+**[Download the apps](#download-the-apps)** &nbsp;·&nbsp;
+**[Documentation](#documentation)**
 
 </div>
 
 ---
 
-## Overview
+## About
 
-The ERP System runs the daily work of EMON OVERRUNS: it records every customer, sale and payment, keeps each account's
-balance and monthly statement up to date, and routes corrections and official orders to the Director for approval.
+**EMON OVERRUNS ERP SYSTEM** is the business management system of **EMON OVERRUNS**, Pasay City, Metro Manila.
+It runs the company's daily work in one place: every customer, sale and payment is recorded, each account's balance
+and monthly statement stays up to date, and corrections and official orders go to the Director for approval before
+they take effect.
+
 Every document it produces (invoices, receipts, order letters, certificates, payslips) prints on A4 with the company
 letterhead, the Director's signature and a scannable code that anyone can check on the public **Verify** page.
 
-## Key features
+<table>
+<tr>
+<td width="33%" valign="top">
 
-| Area | What it covers |
-|---|---|
-| **Customers** | Applications with photo and requirements, one-person-one-account checks, credit limits, Public ID cards with QR code, automatic monthly statements of account |
-| **Sales and payments** | Invoices with payment terms and due dates, payments by cash, bank or online transfer, credit memos; balances are settled oldest first, so every invoice shows Paid, Partial Payment or Unpaid |
-| **E-Bills** | Shipments in BDT from Ship to Released, Sales and Paid, with the released charge, sales report, payments and profit or loss on one statement |
-| **Director Portal** | Order letters (closures, reactivations, charges, settlements, certificates, memos), each approved before it takes effect |
-| **People** | Employees, job applications, payroll and payslips, ID cards, e-signatures, login accounts and access levels |
-| **Office and community** | Projects and budgets, billing companies and vouchers, company posts and chat, contact messages from the website |
-| **Verification** | Any printed record can be checked online by its number or by scanning its QR or PDF417 code, without signing in |
-| **Alerts** | Phone and computer notifications through web push and Firebase Cloud Messaging |
+**One system**<br>
+Sales, money, people and documents share one database, so every figure matches everywhere.
+
+</td>
+<td width="33%" valign="top">
+
+**Approved before it counts**<br>
+Corrections, cancellations and official orders wait for the Director, and every change is logged.
+
+</td>
+<td width="33%" valign="top">
+
+**Every device**<br>
+Use it in any browser, or install the apps for Android, Windows and Ubuntu. Updates reach everyone at once.
+
+</td>
+</tr>
+</table>
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/dashboard.png" alt="Dashboard"><p align="center"><b>Dashboard</b>: today's work, totals and store sales</p></td>
+<td width="50%"><img src="docs/images/invoices.png" alt="Invoices"><p align="center"><b>Invoices</b>: paid, partial, unpaid and overdue at a glance</p></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/customers.png" alt="Customers"><p align="center"><b>Customers</b>: accounts, status and balances</p></td>
+<td width="50%"><img src="docs/images/sign-in.png" alt="Sign in"><p align="center"><b>Sign in</b>: fingerprint, ID card or password</p></td>
+</tr>
+</table>
+
+<p align="center">
+<img src="docs/images/phone-dashboard.png" alt="Dashboard on a phone" width="240">
+&nbsp;&nbsp;&nbsp;
+<img src="docs/images/phone-sign-in.png" alt="Sign in on a phone" width="240">
+</p>
+
+<p align="center"><sub>All names, account numbers and amounts in these pictures are made-up sample data.</sub></p>
+
+## Features
+
+| | Module | What it covers |
+|---|---|---|
+| 👥 | **Customers** | Applications with photo and requirements, one-person-one-account checks, credit limits, Public ID cards with QR code, automatic monthly statements of account |
+| 🧾 | **Sales and payments** | Invoices with payment terms and due dates, payments by cash, bank or online transfer, credit memos; balances are settled oldest first, so every invoice shows Paid, Partial Payment or Unpaid |
+| 📦 | **Manufacturing** | Each product order followed from buying to receiving, completing, boxing and shipping, with its costs and the supplier account |
+| 🚢 | **E-Bills** | Shipments in BDT from Ship to Released, Sales and Paid, with the released charge, sales report, payments and profit or loss on one statement |
+| 🏬 | **Stores** | Daily sales and expenses for each store, with 30, 60 and 90-day charts |
+| ✍️ | **Director Portal** | Order letters (closures, reactivations, charges, settlements, certificates, memos), each approved before it takes effect |
+| 🧑‍💼 | **People** | Employees, job applications, payroll and payslips, ID cards, e-signatures, login accounts and access levels |
+| 💬 | **Office and community** | Projects and budgets, billing companies and vouchers, company posts and chat, contact messages from the website |
+| ✅ | **Verification** | Any printed record can be checked online by its number or by scanning its QR or PDF417 code, without signing in |
+| 🔔 | **Alerts** | Phone and computer notifications through web push and Firebase Cloud Messaging |
 
 The full description of every module is in the **[Feature guide](docs/FEATURES.md)**.
 
-## Platforms
+## Download the apps
 
-| Platform | Version | Get it |
+| Platform | Version | Download |
 |---|---|---|
-| Web | 3.99.738 | [www.emonoverruns.online](https://www.emonoverruns.online) |
-| Android | 3.5 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5) |
-| Windows 11 | 1.9.2 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2) (updates itself) |
-| Linux (Ubuntu) | 1.0.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1) |
+| 🌐 Web | 3.99.738 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
+| 🤖 Android | 3.5 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5) |
+| 🪟 Windows 11 | 1.9.2 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2) (updates itself) |
+| 🐧 Ubuntu | 1.0.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1) |
 
-The apps open the live portal, so every portal update reaches them at once. The Windows app adds document scanning
-with the computer's scanner. How the apps are built and signed: [apps/README.md](apps/README.md).
+The apps open the live system, so every update reaches them at once. The Windows app adds document scanning with the
+computer's scanner. How the apps are built and signed: [apps/README.md](apps/README.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    U["Staff and customers<br>browser · Android · Windows · Ubuntu"] --> CF["Cloudflare Workers<br>website and alerts"]
+    CF --> SB[("Supabase · Singapore<br>PostgreSQL · sign-in · files")]
+    CF --> FCM["Firebase Cloud Messaging<br>phone alerts"]
+    V["Anyone with a printed document"] --> VER["Public Verify page"] --> SB
+    classDef blue fill:#1d4fb0,stroke:#f2b705,stroke-width:2px,color:#ffffff
+    class U,CF,SB,FCM,V,VER blue
+```
 
 ## Technology
 
@@ -83,7 +142,7 @@ with the computer's scanner. How the apps are built and signed: [apps/README.md]
 │   ├── android/       Android app
 │   ├── linux/         Linux (Ubuntu) app
 │   └── windows/       Windows app
-├── tools/             Release helper (stamp-files.mjs), screen checks, unused style check, backup and standby server
+├── tools/             Release, screen-check, backup and standby-server tools
 ├── docs/              Feature guide, setup guide, server and Play Store notes
 ├── legal-docs/        Customer agreement, employee agreement and terms of use (PDF)
 └── .github/           Workflows (app builds, code scanning) and issue / pull request templates
@@ -126,9 +185,18 @@ and do not open a public issue.
 
 ## Contact
 
-**EMON OVERRUNS**
-Pasay City, Metro Manila, Philippines
-[www.emonoverruns.online](https://www.emonoverruns.online) · emonoverruns@gmail.com
+<table>
+<tr>
+<td>
+
+**EMON OVERRUNS**<br>
+Pasay City, Metro Manila, Philippines<br>
+🌐 [www.emonoverruns.online](https://www.emonoverruns.online)<br>
+✉️ emonoverruns@gmail.com
+
+</td>
+</tr>
+</table>
 
 ## License
 
