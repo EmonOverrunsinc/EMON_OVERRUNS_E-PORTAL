@@ -286,3 +286,34 @@ test("Box ledger: a locked record no by batch and year, and the status of a box 
   assert.equal(as("shop", `${setup} select count(*) from public.box_book`).split("\n").pop(), "0");
   assert.equal(run(at(NAME), "select private.batch_letters(0) || private.batch_letters(27) || private.batch_letters(675) || private.batch_letters(676)").trim(), "AABBZZAAA");
 });
+
+test("Open box: one box on two orders, never more pcs than it has, and the rest stays ready to sell", { skip }, () => {
+  const O2 = "30000000-0000-4000-8000-000000000002", O3 = "30000000-0000-4000-8000-000000000003";
+  const setup = `reset role; insert into public.customer_orders (id, order_no, customer_id, status) values ('${O2}', 'PO-202601-0002', '${CUST}', 'approved'), ('${O3}', 'PO-202601-0003', '${CUST}', 'approved');
+    insert into public.box_stock (serial_no, product, batch, qty, price, release_date) values ('X-1', 'SHIRT', 'X1', 100, null, '2026-01-10'), ('X-2', 'SHIRT', 'X1', 50, null, '2026-01-10'); set local role authenticated; `;
+  const add = (o, d) => `select null from public.add_order_box('${o}', '${JSON.stringify(d)}') \\g /dev/null\n`;
+  const cancel = (o) => `reset role; update public.customer_orders set status = 'cancelled' where id = '${o}'; set local role authenticated; `;
+  const see = (sql, ser = "X-1") => JSON.parse(as("boss", `${setup}${sql} select json_build_array(state, is_open, pcs_out, pcs_left) from public.box_book where serial_no = '${ser}'`).split("\n").filter(Boolean).pop());
+  const part = add(ORD, { serial_no: "X-1", pcs: 40, part: true });
+  assert.deepEqual(see(""), ["stock", false, 0, 100]);
+  assert.deepEqual(see(part), ["stock", true, 40, 60], "the rest is still in the warehouse, ready to sell");
+  assert.deepEqual(see(part + add(O2, { serial_no: "X-1", pcs: 25, part: true })), ["stock", true, 65, 35]);
+  assert.deepEqual(see(part + add(O2, { serial_no: "X-1", pcs: 999 })), ["order", false, 100, 0], "without a part: all that is left");
+  assert.deepEqual(see(part + add(O2, { serial_no: "X-1" }) + cancel(O2)), ["stock", true, 40, 60], "a cancelled order gives its pcs back");
+  assert.deepEqual(see(`${part} reset role; update public.box_stock set price = 90 where serial_no = 'X-1'; set local role authenticated;`), ["stock", true, 40, 60], "a price in the sheet does not sell the rest");
+  // both orders completed: sold
+  assert.equal(see(`${part + add(O2, { serial_no: "X-1" })} reset role; set local session_replication_role = replica; update public.customer_orders set status = 'completed'; set local session_replication_role = origin; set local role authenticated;`)[0], "sold");
+  assert.throws(() => see(part + add(O2, { serial_no: "X-1", pcs: 61, part: true })), /only 60 pcs left/);
+  assert.throws(() => see(part + add(O2, { serial_no: "X-1" }) + add(O3, { serial_no: "X-1", pcs: 1, part: true })), /no pcs left/);
+  // a box that is not shared: one order only, as before
+  assert.throws(() => see(add(ORD, { serial_no: "X-2" }) + add(O2, { serial_no: "X-2" }), "X-2"), /is on order PO-202601-0001 already/);
+  assert.throws(() => see(add(ORD, { serial_no: "X-2" }) + add(O2, { serial_no: "X-2", pcs: 5, part: true }), "X-2"), /is on order PO-202601-0001 already/);
+  // the pcs of a box on an order: part = true opens it; a shared box is checked
+  const change = (d) => `select public.change_order_box(id, '${JSON.stringify(d)}') from public.customer_order_boxes where serial_no in ('X-1', 'X-2') and order_id = '${ORD}' \\g /dev/null\n`;
+  assert.deepEqual(see(add(ORD, { serial_no: "X-2" }) + change({ pcs: 20, part: true }), "X-2"), ["stock", true, 20, 30]);
+  assert.deepEqual(see(add(ORD, { serial_no: "X-2" }) + change({ pcs: 48 }), "X-2"), ["order", false, 48, 0], "a corrected count does not open the box");
+  assert.throws(() => see(part + add(O2, { serial_no: "X-1" }) + change({ pcs: 41 })), /only 40 pcs left/);
+  assert.throws(() => as("shop", `${setup}${part}`), /Not allowed/);
+  assert.throws(() => as("boss", `insert into public.box_shares (serial_no) values ('X-1')`), /permission denied/);
+  assert.equal(JSON.parse(as("boss", `${setup}${part} select json_build_array(open_boxes, pcs_left) from public.box_batch_book where batch = 'X1'`).split("\n").pop()).join(), "1,110");
+});
