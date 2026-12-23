@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.758"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.760"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.758"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.760"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3911,7 +3911,7 @@
               const next = pg.cloneNode(false);
               if (more.children.length) next.appendChild(more);
               rest.filter((n) => !n.parentNode).forEach((n) => next.appendChild(n));
-              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
+              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
               if (next.childNodes.length > fixed.length) { pg.after(next); pg = next; }
               continue;
             }
@@ -3976,7 +3976,7 @@
           if (cont) next.prepend(cont.content.cloneNode(true));
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
@@ -4166,6 +4166,9 @@
       if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
     drawTrx();
+    // 3.99.760: EMON OVERRUNS hidden in fine lines, in three places only (little ink, fast to print): seen when you look closely
+    // (public/paper-name.svg, drawn by tools/paper-name-lines.py). Not on the ID card and the stickers
+    $$(".page", pv).forEach((page) => { if (!page.querySelector(".idc-face, .idc-saved, .qc-card")) page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${'<img src="paper-name.svg" alt="">'.repeat(3)}</div>`); });
     const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
     // written in the print log (SQL 179). 3.99.664: a MAJOR change (not only a date, reference or note) after the record

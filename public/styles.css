@@ -8220,3 +8220,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .ph2 > .ph-trx { position: absolute; right: 5mm; bottom: -1.5mm; padding: 0 1.6mm; background: #fff; font: 700 5.6pt/3mm Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #6b7a99; white-space: nowrap; }
 .page .ph2 > .ph-trx b { font: 700 6.6pt/3mm ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
 .page > .pg-trx:not(:has(.pg-es)) > .tx:empty { display: none; }
+/* 3.99.760: EMON OVERRUNS hidden in fine lines, in three places of a paper */
+.page:has(> .pg-name) { isolation: isolate; } .page > .pg-name { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.page > .pg-name img { position: absolute; width: 150mm; height: 18.9mm; max-width: none; left: 14mm; top: 27%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page > .pg-name img:nth-child(2) { left: auto; right: 14mm; top: 52%; } .page > .pg-name img:nth-child(3) { top: 77%; }
+.page.a5l > .pg-name img:nth-child(3) { display: none; }
