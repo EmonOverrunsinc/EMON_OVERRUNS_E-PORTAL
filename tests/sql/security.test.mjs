@@ -365,3 +365,44 @@ test("Sales check: asked at 11:30 PM, only VERIFIED sales are in the office's bo
   const list = JSON.parse(last("boss", tick("23 23:30") + me("boss") + "select public.sales_check_list()"));
   assert.equal(list.waiting.length, 2); assert.equal(list.waiting[0].code, "SHOP-T1");
 });
+
+test("Requests: Approve only after the printed paper matches, with the password; 5 wrong tries stop the check", { skip }, () => {
+  const R = "a0000000-0000-4000-8000-000000000001";
+  const me = (who) => `select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\n`;
+  const setup = `reset role; set local session_replication_role = replica;
+    insert into auth.users (id, email) values ('${U.boss}', 'boss@example.test') on conflict (id) do nothing; update auth.users set encrypted_password = extensions.crypt('Secret-1', extensions.gen_salt('bf', 4)) where id = '${U.boss}';
+    update public.employees set profile_id = '${U.shop}', middle_name = 'Mea' where id = '${EMP}';
+    insert into public.card_reissue_requests (id, ref_no, employee_id, reason, kind, filed_by, filed_by_name) values ('${R}', 'EOE-TEST-1', '${EMP}', 'LOST', 'reissue', '${U.shop}', 'SHOP STAFF');
+    set local session_replication_role = origin; set local role authenticated; `;
+  // the paper is printed by the applicant; its TRX ID stays in a setting of the test only
+  const print = `${me("shop")} select set_config('test.trx', public.request_paper('card', '${R}'), true) \\g /dev/null\n${me("boss")}`;
+  const verify = (trx = "current_setting('test.trx')", name = "ben  reyes") => `select public.request_verify('card', '${R}', ${trx}, '{"name": "${name}"}') `;
+  const decide = (act = "approve", pin = "Secret-1") => `select public.request_decide('card', '${R}', '${act}', null, '${pin}') `;
+  const quiet = "\\g /dev/null\n", status = `; select status from public.card_reissue_requests where id = '${R}'`;
+  const last = (sql, who = "boss") => as(who, setup + sql).split("\n").pop(), J = (...a) => JSON.parse(last(...a));
+  assert.match(last(`${print} select current_setting('test.trx')`), /^[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
+  assert.equal(last(`${print}${me("shop")} select public.request_paper('card', '${R}') = current_setting('test.trx')`), "t", "printed again: the same TRX ID");
+  assert.equal(last(`${me("boss")} select coalesce(public.request_paper('card', '${R}'), 'none')`), "none", "the Director does not get it");
+  assert.equal(last(`${me("money")} select coalesce(public.request_paper('card', '${R}'), 'none')`), "none");
+  // the list: the status, no TRX ID and no answer
+  const list = J(`${print} select public.request_list()`), row = list.find((x) => x.id === R), trx = last(`${print} select public.request_list()::text like '%' || replace(current_setting('test.trx'), '-', '') || '%' or public.request_list()::text like '%' || current_setting('test.trx') || '%'`);
+  assert.equal(row.status, "waiting"); assert.equal(row.printed, true); assert.equal(row.ask[0].key, "name"); assert.equal(row.details, undefined); assert.equal(row.matches, undefined); assert.equal(trx, "f");
+  // the match
+  assert.match(J(verify("'22222-22222'")).why, /not printed yet/);
+  assert.equal(J(print + verify("'22222-22222'")).left, 4);
+  assert.equal(J(print + verify(undefined, "someone else")).ok, false); assert.equal(J(print + verify(undefined, "")).ok, false);
+  const good = J(print + verify("lower(replace(current_setting('test.trx'), '-', ' '))", "BEN MEA REYES"));
+  assert.equal(good.ok, true); assert.ok(good.details.some(([k, v]) => k === "Reason" && v === "LOST"));
+  assert.equal(J(print + (verify("'22222-22222'") + quiet).repeat(5) + verify()).locked, true, "the right paper too, after 5 wrong tries");
+  // the decision
+  assert.equal(J(print + decide()).verify, true, "no match, no approval");
+  assert.equal(J(print + verify() + quiet + decide("approve", "wrong")).ok, false);
+  assert.equal(last(print + verify() + quiet + decide() + quiet + status.slice(1)), "approved");
+  assert.equal(J(print + verify() + quiet + decide() + quiet + decide()).gone, true);
+  assert.equal(last(print + decide("reject", "") + quiet + status.slice(1)), "rejected", "a refusal needs no paper");
+  assert.throws(() => last(`${print + verify() + quiet} select public.reissue_decide('${R}', 'approve', null)`), /VERIFY FIRST/, "the old way is closed");
+  assert.equal(J(`${print + verify() + quiet} reset role; update private.request_checks set at = now() - interval '11 minutes'; set local role authenticated; ${decide()}`).verify, true, "10 minutes only");
+  for (const who of ["shop", "money", null]) for (const fn of ["request_list()", `request_verify('card', '${R}', 'x')`, `request_decide('card', '${R}', 'approve')`]) assert.throws(() => as(who, `select public.${fn}`), /Only the Director|permission denied/);
+  assert.throws(() => as("boss", `select private.trx_code('card', '${R}', now())`), /permission denied/);
+  assert.throws(() => as("boss", "select * from private.trx_codes"), /permission denied/);
+});
