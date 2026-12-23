@@ -763,7 +763,7 @@
       [E.canWrite("payments") || E.canWrite("invoices"), "#newpayment", "New Payment", "wallet", "Record money received"],
       [E.canWrite("customers"), "#newcustomer", "New Customer", "user", "Open an account"],
       [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "order", "A customer's boxes"],
-      [H("eooffice"), "#boxlist", "Box List", "box", "Find a box"],
+      [H("eooffice"), "#eooffice", "Manila Office", "box", "All office pages"],
       [E.canWrite("creditmemos"), "#newcreditmemo", "New Credit Memo", "tag", "Lower a balance"],
       [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "Pay a bill"],
       [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "Buy a new lot"],
