@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.745"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.747"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.745"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.747"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1088,10 +1088,13 @@
     if (data?.status === "active") { window.EO.deviceGate?.()?.catch(() => {}); window.EO.legalWarm?.(); }
     // 2.2: the main Director (one account only) edits a customer's details; the job position shown with the user's
     // name (the Director is shown as Director). 3.0: both asked at the same time.
-    const [md, [emp]] = await Promise.all([
+    // 3.99.747: the requests this employee may approve (SQL 316; Settings > Login & Access)
+    const [md, [emp], rq] = await Promise.all([
       data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
-      later
+      later,
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("my_requests").then((r) => r.data, () => null) : null
     ]);
+    S.requestKinds = Array.isArray(rq?.kinds) ? rq.kinds : [];
     if (data && emp) { S.employee = emp; S.empId = emp.id || ""; }
     S.mainDirector = md === true; S.position = (data && emp?.position) || "";
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
@@ -1774,7 +1777,7 @@
   const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
   const OTHER = [
     ["verify", "Verification", () => true, "shield"],
-    ["requests", "Requests", () => isAdmin(), "check"], // 3.99.745: every request in one list
+    ["requests", "Requests", () => isAdmin() || !!S.requestKinds?.length, "check"], // 3.99.745: every request in one list; 3.99.747: an employee sees the own area
     ["changes", "Corrections", () => isAdmin(), "edit"],
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],

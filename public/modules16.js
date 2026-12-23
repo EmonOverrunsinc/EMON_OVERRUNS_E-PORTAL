@@ -190,9 +190,10 @@
     const live = emp ? emp.status === "active" : p?.status === "active";
     const m = E.modal(`Login & Access · ${nameOf({ p, emp })}`, `
       ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · it is made at the first sign in with the ID card</div>`}
-      ${self ? `<p class="muted">This is your own login. Its access cannot be changed here.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
+      ${self ? `<p class="muted">This is your own login: full access.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
         ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
         ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}</div></fieldset>`}
+      <div id="laReq"></div>
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${pill(d.status)} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
           ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet. The first one is registered at the first sign in.</p>`}
@@ -200,12 +201,35 @@
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
         <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
       `${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
-       <button type="button" class="btn" data-x>Close</button>${self ? "" : `<button type="button" class="btn primary" id="laSave">${ic("check")} Save</button>`}`, { wide: true });
+       <button type="button" class="btn" data-x>Close</button>${self && !S.mainDirector ? "" : `<button type="button" class="btn primary" id="laSave"${self ? " hidden" : ""}>${ic("check")} Save</button>`}`, { wide: true });
     const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
     on("[data-x]", () => m.close());
     $$("[data-d]", m.el).forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.d, done)));
+    // 3.99.747: the requests this person approves (SQL 316): an employee has one area at a time; EMON HASAN chooses his own
+    let reqOn = false;
+    if (p && S.mainDirector && (self || ["staff", "coadmin"].includes(role))) sb.rpc("request_access_get", { p_profile: p.id }).then(({ data, error }) => {
+      const box = $("#laReq", m.el); if (error || !data?.areas || !box) return;
+      reqOn = true;
+      const has = new Set(data.kinds || []);
+      const ticks = (a) => a.kinds.map((k) => `<label class="la-tick"><input type="checkbox" data-kind="${esc(k.kind)}" ${has.has(k.kind) ? "checked" : ""}> ${esc(k.label)}</label>`).join("");
+      box.innerHTML = `<fieldset class="opt"><legend>${self ? "Requests That Come to Me" : "Approve Requests"}</legend>${self
+        ? `${data.areas.map((a) => `<b class="la-area">${esc(a.label)}</b>${ticks(a)}`).join("")}<small class="muted">Ticked: it also comes to you when an employee has it. Not ticked: it comes to you only when no employee with it is at work. The Requests list always shows you everything.</small>`
+        : `<div class="fields wide"><label for="laArea">Area</label><select id="laArea"><option value="">None: no requests</option>${data.areas.map((a) => `<option value="${esc(a.area)}" ${a.area === data.area ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select></div><div id="laTicks"></div>`}</fieldset>`;
+      if (self) { $("#laSave", m.el).hidden = false; return; }
+      const area = $("#laArea", m.el), draw = () => {
+        const a = data.areas.find((x) => x.area === area.value), t = $("#laTicks", m.el);
+        t.innerHTML = a ? `<label class="la-tick full"><input type="checkbox" id="laFull"> Full access: every request of this area</label>${ticks(a)}<small class="muted">These requests go to this employee, not to you. One area at a time. An employee of a store approves only for that store, and never an own request.</small>` : "";
+        if (!a) return;
+        const full = $("#laFull", m.el), all = $$("[data-kind]", t), sync = () => (full.checked = all.every((x) => x.checked));
+        full.onchange = () => all.forEach((x) => (x.checked = full.checked)); all.forEach((x) => (x.onchange = sync)); sync();
+      };
+      area.onchange = () => { has.clear(); draw(); }; draw();
+    }, () => {});
+    const saveReq = () => (reqOn ? sb.rpc("request_access_set", { p_profile: p.id, p_area: $("#laArea", m.el)?.value || null, p_kinds: $$("#laReq [data-kind]:checked", m.el).map((x) => x.dataset.kind) }) : { error: null });
     on("#laSave", async (e) => {
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
+      const q = await saveReq();
+      if (q.error || self) { E.setBusy(btn, false); if (q.error) return fail(q.error, "Could not save"); toast("Saved successfully."); return done(); }
       let r;
       if (emp) {
         const acc = E.readAccess();
