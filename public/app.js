@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.741"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.754"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.741"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.754"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -26,11 +26,19 @@
     try { localStorage.setItem("eo.device", DEVICE); } catch { /* kept for this visit only */ }
   }
   window.EO.deviceId = DEVICE;
+  // 3.99.742: the country and city of this visit (from the website, never from the GPS) go with it, for the login record
+  let PLACE = "";
+  const placeRead = fetch("/api/where", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((w) => {
+    if (!/^[A-Z][A-Z0-9]$/.test(w?.country || "")) return;
+    const city = [w.region, w.city].filter((x, i, a) => x && a.indexOf(x) === i).join(" ").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 80);
+    PLACE = w.country + (city ? "-" + city : "");
+  }).catch(() => {});
+  window.EO.placeReady = Promise.race([placeRead, new Promise((r) => setTimeout(r, 1500))]);
   function withDevice(input, init) {
     if (!/\/(rest|storage)\/v1\//.test(String(input?.url || input))) return init;
     const h = new Headers(init.headers || undefined), info = h.get("x-client-info");
     if (!info || info.includes("eo-device/")) return init;
-    h.set("x-client-info", `${info} eo-device/${DEVICE}`);
+    h.set("x-client-info", `${info} eo-device/${DEVICE}${PLACE ? ` eo-place/${PLACE}` : ""}`);
     return { ...init, headers: h };
   }
   // 3.99.672: the same read asked twice at the same time (two parts of a page) goes to the server once; both get the answer
@@ -1088,10 +1096,13 @@
     if (data?.status === "active") { window.EO.deviceGate?.()?.catch(() => {}); window.EO.legalWarm?.(); }
     // 2.2: the main Director (one account only) edits a customer's details; the job position shown with the user's
     // name (the Director is shown as Director). 3.0: both asked at the same time.
-    const [md, [emp]] = await Promise.all([
+    // 3.99.747: the requests this employee may approve (SQL 316; Settings > Login & Access)
+    const [md, [emp], rq] = await Promise.all([
       data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
-      later
+      later,
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("my_requests").then((r) => r.data, () => null) : null
     ]);
+    S.requestKinds = Array.isArray(rq?.kinds) ? rq.kinds : [];
     if (data && emp) { S.employee = emp; S.empId = emp.id || ""; }
     S.mainDirector = md === true; S.position = (data && emp?.position) || "";
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
@@ -1100,11 +1111,13 @@
     S.hideMoneyBase = S.hideMoney;
     staffMark(data);
   }
+  // 3.99.743: a much softer mark (asked by EMON HASAN: the many lines made the work hard to read): small and light,
+  // with the employee no.
   function staffMark(p) {
     let el = document.getElementById("staffWm");
     if (!p || p.role === "admin") { el?.remove(); return; }
-    const t = `${p.full_name || p.email || ""} · ${mdy(isoToday())}`.toUpperCase();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="20" y="130" transform="rotate(-24 210 110)" font-family="Arial" font-size="17" font-weight="700" fill="#1d4fb0" fill-opacity=".07">${t.replace(/[&<>"]/g, "")}</text></svg>`;
+    const t = [p.full_name || p.email || "", S.employee?.employee_no, mdy(isoToday())].filter(Boolean).join(" · ").toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="230"><text x="230" y="115" text-anchor="middle" transform="rotate(-20 230 115)" font-family="Arial" font-size="13" font-weight="700" fill="#1d4fb0" fill-opacity=".022">${t.replace(/[&<>"]/g, "")}</text></svg>`;
     if (!el) { el = document.createElement("div"); el.id = "staffWm"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }
@@ -1125,7 +1138,15 @@
   }
   const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>ERP SYSTEM</small></div></div>`;
   const pwField = (id, label, auto) => `<label class="fl" for="${id}">${label}</label>
-    <div class="pw"><input type="password" id="${id}" autocomplete="${auto}" minlength="6" required><button type="button" class="pw-eye" data-eye="${id}" aria-label="Show password">${ic("eye")}</button></div>`;
+    <div class="pw"><input type="password" id="${id}" autocomplete="${auto}" minlength="${auto === "new-password" ? 8 : 6}" required><button type="button" class="pw-eye" data-eye="${id}" aria-label="Show password">${ic("eye")}</button></div>`;
+  // SQL 290: a new password: 8 characters or more and not one of the first a robot tries ("" = good)
+  const weakPassword = (p) => {
+    const x = String(p || "").toLowerCase();
+    if (x.length < 8) return "Please use a password of at least 8 characters.";
+    if (/^\d+$/.test(x)) return "Please use letters too, not only numbers.";
+    if (new Set(x).size < 4 || /^(password|passw0rd|qwerty|abcdef|iloveyou|welcome|admin|emon(hasan|overruns)?)[\d!@#$%.]*$/.test(x)) return "This password is too easy to guess. Please choose another one.";
+    return "";
+  };
   function bindEyes(root = document) {
     $$("[data-eye]", root).forEach((b) => (b.onclick = () => { const i = $("#" + b.dataset.eye); i.type = i.type === "password" ? "text" : "password"; b.classList.toggle("on", i.type === "text"); }));
   }
@@ -1230,6 +1251,19 @@
     return { ok: true };
   }
   const fpButton = (id) => (PK_OK() ? `<button type="button" class="btn fp-btn" id="${id}">${ic("key")} Use Fingerprint</button>` : "");
+  // 3.99.742 (SQL 320): wrong passwords are counted by the server: after 3 the login is stopped for a while on this device.
+  // stopped: the words to show, or "" (also when the server does not answer or has no SQL 320 yet).
+  const stoppedFor = (d) => (d?.blocked ? `Too many wrong passwords. Sign in is stopped here for ${d.minutes} minute${d.minutes === 1 ? "" : "s"}. Use your Face ID or fingerprint, or ask EMON HASAN.` : "");
+  const askGuard = async (fn, args) => { await window.EO.placeReady; const r = await Promise.race([sb.rpc(fn, args), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null); return r?.data || null; };
+  const loginStopped = async (login) => stoppedFor(await askGuard("login_state", { p_login: login }));
+  async function wrongPassword(login) {
+    const d = await askGuard("login_failed", { p_login: login, p_name: thisDevice() });
+    return { stopped: stoppedFor(d), left: d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "" };
+  }
+  const thisDevice = () => window.EO.deviceName?.() || "";
+  // Face ID / fingerprint just added on this approved device: the server lets it confirm a stopped login later
+  const passkeyKnown = () => sb.rpc("passkey_known").then(() => {}, () => {});
+  window.EO.passkeyKnown = passkeyKnown;
   // after a password sign-in: save a passkey on this device? (asked again after 30 days when "Not now")
   async function askPasskey() {
     if (!PK_OK() || pkMem.get("eoPasskey") === "1" || Date.now() - Number(pkMem.get("eoPasskeyNo") || 0) < 30 * 864e5) return;
@@ -1239,7 +1273,7 @@
     $("[data-yes]", m.el).onclick = async (e) => {
       e.target.disabled = true;
       const { error } = await sb.auth.registerPasskey();
-      if (!error || /credential_exists/.test(String(error.code || error.message))) { pkMem.set("eoPasskey", "1"); m.close(); return toast("Passkey saved. Next time sign in with Face ID or your fingerprint."); }
+      if (!error || /credential_exists/.test(String(error.code || error.message))) { pkMem.set("eoPasskey", "1"); if (!error) passkeyKnown(); m.close(); return toast("Passkey saved. Next time sign in with Face ID or your fingerprint."); }
       e.target.disabled = false;
       console.warn("passkey save:", error.name || error.code, error.message);
       const w = pkWhy(error); toast(w || "The passkey was not saved. Try again.", true);
@@ -1322,6 +1356,8 @@
         if (!data) { setBusy(form, false); fieldErr("lgId", "No account has this login."); $("#lgId").focus(); return lgFail(`No account uses the login “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
         email = data;
       }
+      const stop = await loginStopped(id);
+      if (stop) { setBusy(form, false); $("#lgPass").value = ""; return lgFail(stop, "", true); }
       const { error } = await within(30000, sb.auth.signInWithPassword({ email, password }), { error: late });
       if (!error) {
         // the auth listener opens the portal (or the Waiting for Approval page of a new account)
@@ -1338,7 +1374,10 @@
       }
       if (/invalid login|invalid credentials/i.test(m)) {
         $("#lgPass").value = ""; fieldErr("lgPass", "Wrong password."); $("#lgPass").focus();
-        return lgFail(id.includes("@") ? `Wrong password, or no account uses ${email}. Check Caps Lock, or press “Forgot password?”.` : `Wrong password for “${id.toUpperCase()}”. Check Caps Lock, or press “Forgot password?”.`);
+        const w = await wrongPassword(id);
+        if (!form.isConnected) return;
+        if (w.stopped) return lgFail(w.stopped, "", true);
+        return lgFail((id.includes("@") ? `Wrong password, or no account uses ${email}.` : `Wrong password for “${id.toUpperCase()}”.`) + `${w.left} Check Caps Lock, or press “Forgot password?”.`);
       }
       const why = timedOut(error) ? "The server did not answer. Check your internet, then press Sign In again."
         : error.status === 429 || /rate limit|too many|security purposes/i.test(m) ? "Too many tries. Wait 5 minutes, then sign in again."
@@ -1407,7 +1446,7 @@
       if (!st) return toast("Please scan your ID card first.", true);
       if (st.state === "set_password") {
         const p1 = $("#clNew1").value, p2 = $("#clNew2").value;
-        if (p1.length < 6) { toast("Please use a password of at least 6 characters.", true); return $("#clNew1").focus(); }
+        if (weakPassword(p1)) { toast(weakPassword(p1), true); return $("#clNew1").focus(); }
         if (p1 !== p2) { toast("The two passwords do not match.", true); return $("#clNew2").focus(); }
         setBusy(e.target, true, "Saving");
         const { data, error } = await sb.rpc("card_set_password", { p_code: st.code, p_password: p1 });
@@ -1421,12 +1460,17 @@
       const password = $("#clPass").value;
       if (!password) { toast("Please enter your password.", true); return $("#clPass").focus(); }
       setBusy(e.target, true, "Signing in");
+      const stop = await loginStopped(st.email);
+      if (stop) { setBusy(e.target, false); $("#clPass").value = ""; return msg("err", esc(stop)); }
       const { error } = await sb.auth.signInWithPassword({ email: st.email, password });
       if (!error) return; // the auth listener opens the portal
       setBusy(e.target, false);
       if (/confirm/i.test(error.message)) { sb.auth.resend({ type: "signup", email: st.email, options: { emailRedirectTo: authRedirect() } }).then(() => {}, () => {}); toast("Your email is not confirmed yet. Enter the code we emailed you.", true); return renderCode(st.email); }
       $("#clPass").value = ""; $("#clPass").focus();
-      fail(/invalid login/i.test(error.message) ? "Wrong password." : error, "Sign-in failed");
+      if (!/invalid login|invalid credentials/i.test(error.message)) return fail(error, "Sign-in failed");
+      const w = await wrongPassword(st.email);
+      if (w.stopped) return $("#clMsg") && msg("err", esc(w.stopped));
+      toast(`Wrong password.${w.left}`, true);
     };
   }
 
@@ -1533,7 +1577,7 @@
       e.preventDefault();
       const token = $("#rsCode").value.trim(), p1 = $("#rsPass").value, p2 = $("#rsPass2").value;
       if (token.length < 6) return toast("Please enter the code from the email.", true);
-      if (p1.length < 6) return toast("Please use at least 6 characters.", true);
+      if (weakPassword(p1)) return toast(weakPassword(p1), true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       S.resetting = true;
@@ -1565,7 +1609,7 @@
     $("#pwForm").onsubmit = async (e) => {
       e.preventDefault();
       const p1 = $("#pw1").value, p2 = $("#pw2").value;
-      if (p1.length < 6) return toast("Please use at least 6 characters.", true);
+      if (weakPassword(p1)) return toast(weakPassword(p1), true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       // 3.23: a change from My Profile needs the old password (a reset from the email link does not)
@@ -1755,7 +1799,7 @@
     modina: ["billing", "inventory"],
     inventory: "inventory", newstockbill: "inventory", stockbill: "inventory",
     manufacturing: "manufacturing", mfglot: "manufacturing", // 3.99.738: its own access "15 Manufacturing"
-    outlets: "outlets", outlet: "outlets", storestock: "outlets", // 3.99.116: its own access "14 Stores"
+    outlets: "outlets", outlet: "outlets", storestock: "outlets", salescheck: "outlets", // 3.99.116: its own access "14 Stores"
     eooffice: EO_MODULES, newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice",
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
     custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
@@ -1772,15 +1816,16 @@
   const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
   const OTHER = [
     ["verify", "Verification", () => true, "shield"],
+    ["requests", "Requests", () => isAdmin() || !!S.requestKinds?.length, "check"], // 3.99.745: every request in one list; 3.99.747: an employee sees the own area
     ["changes", "Corrections", () => isAdmin(), "edit"],
     ["contacts", "Inbox", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
-  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", legal: "profile", register: "settings" };
+  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   // 3.99.730: the width is read once and again only when the window changes (reading it in the middle of drawing made
@@ -2289,7 +2334,8 @@
         const { data, error } = await sb.rpc("notification_decide", {
           p_kind: kind, p_id: id, p_revision: revision, p_action: action, p_note: reason
         });
-        if (error) fail(error, "Could not decide the request");
+        if (error && /VERIFY FIRST/.test(error.message || "")) location.hash = "requests"; // 3.99.745: the printed paper must match first
+        else if (error) fail(error, "Could not decide the request");
         else if (data === "resolved") toast("This request is no longer pending.");
         else toast(action === "approve" ? "Approved." : "Done.");
         await refreshNotifications();
@@ -3956,7 +4002,8 @@
       const slots = pg.querySelectorAll("[data-corr-slot], .ph2 .ph-mid, .cvr-sub");
       if (slots.length) slots.forEach((s) => {
         // 3.99.673: in a title head the mark sits right under the title, lined up with the title's right end (not alone at the side)
-        const t = s.querySelector(":scope > .ph-title");
+        const t = s.querySelector(":scope > .ph-title"), tw = s.querySelector(":scope > .ph-tw");
+        if (tw) return tw.insertAdjacentHTML("beforeend", mark); // the VERIFIED stamp already stands under the title
         if (t) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = getComputedStyle(t).alignSelf; t.replaceWith(w); w.append(t); w.insertAdjacentHTML("beforeend", mark); return; }
         s.insertAdjacentHTML(s.matches(".cvr-sub") ? "afterend" : "beforeend", s.matches(".cvr-sub") ? `<div class="cvr-corr">${mark}</div>` : mark);
       });
@@ -4114,9 +4161,9 @@
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
             if (!(data?.signed && data.state === "VALID")) return;
             const mark = `<span class="pg-es">✔ DIGITALLY SIGNED · VERIFIED · ${esc(String(data.serial || ""))}${data.by ? ` · ${esc(String(data.by).toUpperCase())}` : ""}</span>`;
-            // 3.99.590: on the Daily Sales Report the mark stands right under the stamp and signature, after its SALES RECORD NO box
-            $$(".page", pv).forEach((page) => { const dc = page.matches(".dsr-page") && page.querySelector(".dsr-close");
-              if (dc) { dc.insertAdjacentHTML("beforeend", `<div class="dc-es">${mark}</div>`); return; }
+            $$(".page", pv).forEach((page) => {
+              // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
+              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
@@ -4643,7 +4690,7 @@
   sb.rpc = (name, args, opts) => {
     const auth = window.EO?.directorAuth;
     if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);
-    return (async () => (await auth("Approve")) ? rpcRaw(name, args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } })();
+    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, name === "request_decide" ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
@@ -4770,7 +4817,7 @@
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
-    needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
+    vaultGate, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot

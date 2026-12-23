@@ -40,7 +40,7 @@
   const boxesText = (n) => `${qtyText(n)} BOX${num(n) === 1 ? "" : "ES"}`;
   // 3.46: a line with a serial no is a box; a line added without one (items, pcs) is kept but not counted as a box
   const nBoxes = (bs) => bs.filter((b) => b.serial_no).length;
-  const serHtml = (b) => b.serial_no ? `<b class="mono">${esc(b.serial_no)}</b>` : `<span class="bx-loose" title="No serial no: not counted as a box">-</span>`;
+  const serHtml = (b) => b.serial_no ? `<b class="mono">${esc(b.serial_no)}</b>${b._open ? ` ${E.openBoxPill(b._open.is_open ? b._open.pcs_left : null)}` : ""}` : `<span class="bx-loose" title="No serial no: not counted as a box">-</span>`;
   const boxNo = (bs, b) => b.serial_no ? String(bs.filter((x) => x.serial_no).indexOf(b) + 1) : "—";
   const boxName = (b) => b.serial_no ? `box <b>${esc(b.serial_no)}</b>` : `the line <b>${esc(b.items || "without serial no")}</b>`;
   // the due date: as written, or from the terms (30 DAYS after the order date …)
@@ -276,8 +276,9 @@
       if (st.error) return `✖ ${/box_stock|schema cache/i.test(st.error.message || "") ? "The box database needs the database updates 050 and 099." : st.error.message}`;
       if (!st.data) return `✖ Box ${ser} is not in the box database (the Google Sheet). ${isAdmin() ? "Open Billing › Box Sheet and press Read Sheet." : "EMON HASAN adds it in Billing › Box Sheet."}`;
       const other = (on.data || []).find((x) => x.customer_orders && x.customer_orders.status !== "cancelled" && x.order_id !== o?.id);
-      if (other) return `✖ Box ${ser} is on order ${other.customer_orders.order_no} already.`;
-      const b = st.data;
+      const op = other && (await E.openBoxes([ser])).get(ser); // 3.99.742: an open box: the pcs that are left
+      if (other && !op?.is_open) return `✖ Box ${ser} ${op ? "has no pcs left" : `is on order ${other.customer_orders.order_no} already`}.`;
+      const b = op ? { ...st.data, qty: op.pcs_left, price: null } : st.data;
       // 3.99.56: the box's price: the sheet's (column H), else the price for all boxes; otherwise only a SUGGESTED price
       const price = num(b.price) || num($("#cfAllPrice").value);
       if (!ed.addBox(b, 1, price, suggestOf(b))) return `✖ The order has up to ${MAX_LINES} lines.`;
@@ -455,6 +456,9 @@
       sb.from("order_tracking").select("*").eq("order_id", o.id).order("at").then((r) => (r.error ? null : r.data || []), () => null)]); // 3.88
     o._asg = await sb.from("order_assignees").select("*").eq("order_id", o.id).order("assigned_at").then((r) => (r.error ? null : r.data || []), () => null); // 3.99.233
     if (!here()) return;
+    const shared = await E.openBoxes((bx.data || []).map((b) => b.serial_no).filter(Boolean)); // 3.99.742
+    if (!here()) return;
+    (bx.data || []).forEach((b) => { b._open = shared.get(b.serial_no) || null; });
     o._dl = dl; o._trk = trk || []; o._trkOn = trk !== null;
     o.lines = foundPerLine(o.lines, bx.data || []); // 3.99.549: a line without a box count shows its boxes found
     draw(o, bx.data || [], inv, urls);
@@ -987,6 +991,8 @@
     let b;
     try { b = await findBox(ser, rpc); } catch (e) { return `✖ ${e.message}`; }
     if (!b) return `✖ Box ${ser} not found · Add Box`;
+    const op = !rpc && (await E.openBoxes([ser])).get(ser);
+    if (op) b = { ...b, qty: op.pcs_left };
     const r = await add({ serial_no: ser, code: b.style || "", batch_no: b.batch || "", items: b.product || "", pcs: b.qty || "" }, how);
     const n = (/([\d,]+ BOX (?:ADDED|DELIVERED))$/u.exec(r) || [])[1];
     return r.startsWith("✔") && !/checked/.test(r) ? `✔ Found and added: ${ser} · ${foundSays(b)}${n ? ` · ${n}` : ""}` : r;
@@ -1079,8 +1085,9 @@
         <div class="bp-list" role="list">${rows.map((r) => { const [lbl, c] = ST[r.st]; const id = "bp_" + r.b.serial_no.replace(/[^A-Z0-9]/gi, "_");
           return `<label class="bp-row ${r.st}${tick.has(r.b.serial_no) ? " on" : ""}" role="listitem"${r.st === "free" ? ` for="${id}"` : ""}>${r.st === "free" ? `<input type="checkbox" id="${id}" data-s="${esc(r.b.serial_no)}"${tick.has(r.b.serial_no) ? " checked" : ""}>` : `<span class="bp-lock" aria-label="${r.st === "this" ? "On this order" : "Cannot be added"}">${ic(r.st === "this" ? "check" : "lock")}</span>`}
             <span class="bp-main"><b class="mono">${esc(r.b.serial_no)}</b><small>${esc([r.b.product, r.b.brand && r.b.brand !== "-" ? r.b.brand : "", r.b.style ? "STYLE " + r.b.style : "", r.b.batch, r.b.ctn ? "CTN " + r.b.ctn : ""].filter(Boolean).join(" · "))}</small></span>
-            <span class="bp-pcs">${qtyText(r.b.qty)}<small>PCS</small></span>${lbl ? `<span class="bp-st ${c}">${esc(lbl)}${r.ord ? `<small>${esc(r.ord)}</small>` : ""}</span>` : "<span></span>"}</label>`; }).join("")}</div>`;
+            <span class="bp-pcs">${qtyText(r.b.qty)}<small>${r.open ? `LEFT OF ${qtyText(r.b._all)}` : "PCS"}</small></span>${r.st === "free" && E.openBoxOn && num(r.b.qty) > 1 ? `<span class="bp-st part">${r.open ? E.openBoxPill() : ""}<button type="button" class="btn small" data-part="${esc(r.b.serial_no)}">Part</button></span>` : lbl ? `<span class="bp-st ${c}">${esc(lbl)}${r.ord ? `<small>${esc(r.ord)}</small>` : ""}</span>` : "<span></span>"}</label>`; }).join("")}</div>`;
       $$("#bpList input[data-s]").forEach((c) => (c.onchange = () => { if (c.checked) tick.add(c.dataset.s); else tick.delete(c.dataset.s); draw(); }));
+      $$("#bpList [data-part]").forEach((p) => (p.onclick = (e) => { e.preventDefault(); e.stopPropagation(); partForm(rows.find((r) => r.b.serial_no === p.dataset.part), lots, onThis, fitLine, add, reload); }));
       $("#bpAll").onclick = () => { free.forEach((r) => tick.add(r.b.serial_no)); draw(); };
       $("#bpNone").onclick = () => { tick.clear(); draw(); };
       $("#bpAdd").onclick = async (e) => {
@@ -1116,7 +1123,10 @@
       if (!$("#bpList")) return;
       const onOrd = new Map(), sold = new Set();
       for (const [on, sd] of got) { on.forEach((x) => { if (x.customer_orders && x.customer_orders.status !== "cancelled") onOrd.set(x.serial_no, x); }); sd.forEach((x) => sold.add(x.serial_no)); }
-      rows = list.map((b) => { const x = onOrd.get(b.serial_no);
+      const shared = await E.openBoxes(list.map((b) => b.serial_no));
+      if (!$("#bpList")) return;
+      rows = list.map((b) => { const x = onOrd.get(b.serial_no), op = shared.get(b.serial_no);
+        if (op?.is_open && !boxes.some((y) => y.serial_no === b.serial_no)) return { b: { ...b, qty: op.pcs_left, _all: b.qty }, st: "free", open: true, ord: "" };
         return { b, st: x?.order_id === o.id ? "this" : x ? (x.customer_orders.status === "completed" ? "sold" : "order") : sold.has(b.serial_no) ? "sold" : "free", ord: x && x.order_id !== o.id ? x.customer_orders.order_no : "" }; })
         .sort((a, b) => ["free", "this", "order", "sold"].indexOf(a.st) - ["free", "this", "order", "sold"].indexOf(b.st) || String(a.b.serial_no).localeCompare(String(b.b.serial_no)));
       // the ticks: one serial no typed: that box; else the free boxes that fit each order line, up to its pcs
@@ -1186,6 +1196,27 @@
       toast("Box removed successfully."); reload();
     }));
   }
+  // 3.99.742: OPEN BOX: this order takes only a part of the pcs of a box; the rest stays ready to sell
+  function partForm(r, lots, onThis, fitLine, add, reload) {
+    const b = r.b, all = num(b.qty), l = lots.find((x) => fitLine(x, b)), need = l ? l.qty - onThis(l) : 0;
+    const m = E.modal(`Open Box ${b.serial_no}`, `<div class="fields wide"><label for="ptPcs">Pcs for this order</label><input type="number" id="ptPcs" min="1" max="${all}" step="1" inputmode="numeric" value="${need > 0 && need < all ? need : ""}"></div>
+        <p class="pt-left" id="ptLeft" role="status"></p>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("box")} Add Part</button>`);
+    const inp = $("#ptPcs", m.el), okBtn = $("[data-ok]", m.el);
+    const say = () => {
+      const v = num(inp.value), ok = v > 0 && v <= all && Number.isInteger(v);
+      $("#ptLeft", m.el).innerHTML = !v ? `${qtyText(all)} pcs in the box` : ok ? `<b>${qtyText(all - v)} pcs</b> stay ready to sell` : `The box has ${qtyText(all)} pcs`;
+      okBtn.disabled = !ok;
+    };
+    inp.oninput = say; say(); inp.focus();
+    $("[data-x]", m.el).onclick = m.close;
+    okBtn.onclick = async () => {
+      okBtn.disabled = true;
+      const res = await add({ serial_no: b.serial_no, code: b.style || "", batch_no: b.batch || "", items: b.product || "", pcs: num(inp.value), part: true }, "typed");
+      if (res.startsWith("✖")) { say(); return toast(res.slice(2), true); }
+      m.close(); toast(res.slice(2)); reload();
+    };
+  }
   // Type a box (x null) or change one; save(d) gives true when it is saved.
   function boxForm(o, x, save) {
     const codes = [...new Set((o.lines || []).map((l) => l.code).filter(Boolean))];
@@ -1195,9 +1226,11 @@
         <label for="bfBatch">Batch No</label><input type="text" id="bfBatch" maxlength="40" value="${esc(x?.batch_no || "")}">
         <label for="bfItems">Items</label><input type="text" id="bfItems" maxlength="120" value="${esc(x?.items || "")}">
         <label for="bfPcs">Pcs</label><input type="number" id="bfPcs" min="0" step="1" inputmode="numeric" value="${x ? num(x.pcs) : ""}">
+        ${S.session && E.openBoxOn ? `<span id="bfPartL" hidden></span><label class="bf-part" id="bfPartW" hidden><input type="checkbox" id="bfPart"> <span>Open box: the rest stays ready to sell</span></label>` : ""}
         <label for="bfRem">Remarks</label><input type="text" id="bfRem" maxlength="120" value="${esc(x?.remarks || "")}"></div>
         <p class="muted" id="bfFrom" style="margin:8px 0 0" hidden></p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${x ? "Save" : "Add Box"}</button>`);
+    let whole = 0, shared = false; // the pcs of the box; an open box is always added as a part
     if (!x) {
       // a box typed from the line of its code: the batch no, items and pcs of that line
       $("#bfCode", m.el).onchange = () => { const l = (o.lines || []).find((y) => y.code === $("#bfCode", m.el).value.trim().toUpperCase()); if (!l) return;
@@ -1212,15 +1245,24 @@
         if (b.style) $("#bfCode", m.el).value = b.style;
         if (b.batch) $("#bfBatch", m.el).value = b.batch;
         if (b.product) $("#bfItems", m.el).value = b.product;
-        if (b.qty) $("#bfPcs", m.el).value = b.qty;
+        const op = (await E.openBoxes([ser])).get(ser);
+        if (!m.el.isConnected) return;
+        shared = !!op; whole = op ? 0 : num(b.qty);
+        if (b.qty) $("#bfPcs", m.el).value = op ? op.pcs_left : b.qty;
         $("#bfFrom", m.el).hidden = false;
         $("#bfFrom", m.el).textContent = `From the box database: ${[b.product, b.brand && b.brand !== "-" ? b.brand : "", b.ctn ? "CTN " + b.ctn : "", b.batch].filter(Boolean).join(" · ")}`;
       };
     }
+    // 3.99.742: fewer pcs than the box has: tick to keep the rest ready to sell (an open box), else it is a corrected count
+    const pcsIn = $("#bfPcs", m.el), wrap = $("#bfPartW", m.el);
+    const part = () => { if (wrap) $("#bfPartL", m.el).hidden = wrap.hidden = !(num(pcsIn.value) > 0 && num(pcsIn.value) < whole); };
+    pcsIn.addEventListener("input", part);
+    if (x?.serial_no && S.session && !x._open) sb.from("box_stock").select("qty").eq("serial_no", x.serial_no).maybeSingle().then((r) => { whole = num(r.data?.qty); }, () => {});
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
       const d = { serial_no: $("#bfSer", m.el).value.trim(), code: $("#bfCode", m.el).value.trim(), batch_no: $("#bfBatch", m.el).value.trim(), items: $("#bfItems", m.el).value.trim(),
         pcs: $("#bfPcs", m.el).value, remarks: $("#bfRem", m.el).value.trim() };
+      if (shared || (wrap && !wrap.hidden && $("#bfPart", m.el).checked)) d.part = true;
       if (!d.serial_no && !d.items && !num(d.pcs)) return toast("Please enter the serial no, or the items and pcs.", true);
       e.target.disabled = true;
       if (await save(d)) m.close(); else e.target.disabled = false;

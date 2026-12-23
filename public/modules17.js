@@ -169,7 +169,7 @@
     } catch (_) {}
   };
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
-  // circle on the map, Settings > Tracking > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
+  // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
   // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
   const doorTile = (o) => {
     const s = doorOf(o);
@@ -219,7 +219,7 @@
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
       if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252." : esc(error.message));
       pin = Array.isArray(data) ? data[0] : data;
-      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > Tracking > Mark Places.");
+      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
       check(); timer = setInterval(check, 60000);
     }, () => say("Could not check the shop's location."));
     btn.onpointerdown = doorClick;
@@ -242,8 +242,8 @@
     };
   };
 
-  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on Tracking > Mark Places),
-  // once a day for each person. The time, the date and the place are kept and shown on Tracking.
+  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on GPS > Mark Places),
+  // once a day for each person. The time, the date and the place are kept and shown on GPS.
   E.officeDoor = async (el) => {
     if (!el) return;
     const { data: d, error } = await Promise.resolve(sb.rpc("office_door")).then((r) => r, (e) => ({ error: e }));
@@ -477,7 +477,7 @@
     $("#olBody").innerHTML = `
       <!-- 3.99.650: no money boxes at the top of the Stores page -->
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}${storeBars(act, m)}`}
-      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a></nav>` : ""}
+      ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a>${E.S.mainDirector ? `<a class="os-tile" href="#salescheck">${ic("check")}<span>Verify Sales</span></a>` : ""}</nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your shop is closed." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
       ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden · records kept</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
     rankCards($("#olBody"), m);
@@ -584,6 +584,9 @@
     const peso = mine ? (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : E.peso;
     const ids = [...sales7.map((r) => r.id), ...exps7.map((r) => r.id)];
     const docs = await E.attachmentsOf("outlet", id).catch(() => []); // 3.99.119: the shop's documents
+    const checks = sales7.length ? await sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sales7.map((r) => r.id)).then((r) => (r.error ? [] : r.data || []), () => []) : [];
+    // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
+    const asks = sales7.length ? await sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null) : [];
     const files = ids.length ? ((await sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", ids).order("created_at", { ascending: false })).data || []) : [];
     if (!here()) return;
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
@@ -597,7 +600,13 @@
 
     // 3.99.153: the shop page in a new layout: the head, 4 boxes, the buttons, and tabs (Daily Sales · Expenses & Cash Out ·
     // Employees · Documents). Daily Sales is a day by day table: sales, the day's expenses, cash out, cash left.
-    const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
+    // 3.99.744: VERIFIED / WAITING / REJECTED on the day's sales; a rejected report is corrected by the store once more
+    const checkOf = new Map((checks || []).map((c) => [c.sale_id, c]));
+    const checkMark = (r) => { const c = r && checkOf.get(r.id); return c ? `<span class="sc-st">${checkPill(c)}${c.status === "rejected" && c.reason ? `<small>${esc(c.reason)}</small>` : ""}</span>` : ""; };
+    const asking = (r) => asks?.find((a) => a.sale_id === r?.id);
+    const askMark = (r) => (r && asking(r) ? `<span class="sc-st">${E.pill("pending", "EDIT WAITING")}</span>` : "");
+    const canAsk = (r) => (asks ? edit && !asking(r) : checkOf.get(r.id)?.status === "rejected");
+    const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() || canAsk(r) ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}${isAdmin() ? "" : " Edit"}</button>` : "") : isAdmin() ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
     const dayOf = (d, k) => sum(exps.filter((x) => x.exp_date === d && x.kind === k), "amount");
     // 3.99.220: CASH LEFT goes on to the next day: the cash left of yesterday + today's sales − the daily operation cost − the cash out
     const days = [...new Set([first.slice(0, 7), m])].flatMap((mm) => chainDays(sales.filter((r) => r.sale_date.startsWith(mm)), exps.filter((r) => r.exp_date.startsWith(mm))))
@@ -608,7 +617,7 @@
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
     const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH LEFT</th><th></th></tr></thead><tbody>
-        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b></td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act"${narrow ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
+        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b>${checkMark(x.r)}${askMark(x.r)}</td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act${isAdmin() ? "" : " two"}"${narrow && isAdmin() ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
         <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Left">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
       : empty(`No sales recorded ${inP}.`);
     const xps = exps7.filter((r) => r.kind !== "cashout"), cos = exps7.filter((r) => r.kind === "cashout");
@@ -694,7 +703,7 @@
       toast(`${mdy(d)} deleted (${n || 0} record(s)).`); E.route();
     }));
     $$("[data-addsale]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); saleForm(o, null, sales, prevOf, exps, b.dataset.addsale); })); // 3.99.288: a day without its sales
-    $$("[data-esale]").forEach((b) => (b.onclick = () => saleForm(o, sales.find((r) => r.id === b.dataset.esale), sales, prevOf, exps)));
+    $$("[data-esale]").forEach((b) => (b.onclick = () => saleForm(o, sales.find((r) => r.id === b.dataset.esale), sales, prevOf, exps, undefined, !isAdmin() && !!asks)));
     // 3.99.224: INFO: expenses, cash out, employees, achieved, documents and every month's SOA
     // the sheet goes to the top of the page while it is open (the page's slide-in would keep it under the top bar)
     const info = $("#osInfo"), home = info?.parentElement, infoClose = () => { info.hidden = true; document.body.classList.remove("os-info-open"); if (home?.isConnected) home.appendChild(info); else info.remove(); };
@@ -773,7 +782,7 @@
   };
 
   // ---------- daily sales: the cash breakdown and the report photo ----------
-  function saleForm(o, row, existing, prevOf = () => 0, exps = [], day = "") {
+  function saleForm(o, row, existing, prevOf = () => 0, exps = [], day = "", ask = false) {
     const m = E.modal(`${o.code} · ${row ? "Edit Daily Sales" : "Add Daily Sales"}`, `<div class="formgrid ol-form sales-entry-form">
         <div class="span2"><label for="osDate">Sales date</label><input id="osDate" type="date" required value="${esc(row?.sale_date || day || today())}" aria-describedby="osDateHelp">
           ${row ? "" : `<div class="os-qd" role="group" aria-label="Quick date"><button type="button" class="btn small" data-qd="0">Today</button><button type="button" class="btn small" data-qd="1">Yesterday</button></div>`}
@@ -794,10 +803,11 @@
         <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
         <div class="span2 os-pcs-f"><label for="osPcs">Pcs Sold <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
-        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note and photos</summary>
+        ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
+        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note${ask ? "" : " and photos"}</summary>
         <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div>
-        <div><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div></details>
-      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="osSave">${ic("check")} Save</button>`, { wide: true });
+        ${ask ? "" : `<div><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div>`}</details>
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="osSave">${ic("check")} ${ask ? "Confirm" : "Save"}</button>`, { wide: true });
     const legacyKeys = ["maya", "bank", "card", "other"];
     const legacyOther = legacyKeys.reduce((sum, key) => sum + num(row?.[key]), 0);
     const allCash = $("#osAllCash", m.el);
@@ -862,6 +872,11 @@
       if (allCash?.checked) legacyKeys.forEach((key) => { data[key] = 0; });
       const pv = $("#osPcs", m.el)?.value.trim() || ""; // 3.99.644: the pcs sold, optional
       if (pv !== "" || row?.pcs_sold != null) data.pcs_sold = pv === "" ? null : Math.round(num(pv));
+      if (ask) {
+        const why = $("#osWhy", m.el).value.trim();
+        if (why.length < 3) { showError("Write why it is changed."); return $("#osWhy", m.el).focus(); }
+        return verifyEdit(o, row, data, why, () => { m.close(); E.route(); });
+      }
       button.disabled = true;
       const put = () => (row
         ? sb.from("outlet_sales").update(data).eq("id", row.id).eq("sale_date", row.sale_date).select().maybeSingle()
@@ -890,6 +905,23 @@
       if (date.slice(0, 7) !== currentMonth) location.hash = destination;
       else E.route();
     };
+  }
+
+  // 3.99.747: a store employee's change of a saved report goes to the office (SQL 316): with the scan of the QR code on the
+  // back of the own ID card, or as a request without the scan when the phone has no camera
+  function verifyEdit(o, row, data, why, after) {
+    const m = E.modal("Verify It Is You", `<div class="ev"><span class="ev-ic">${ic("shield")}</span><b>Scan your QR</b><p>It is on the back of your own ID card. The office then approves the change of ${esc(o.code)} · ${esc(mdy(row.sale_date))}.</p>
+        <button type="button" class="btn primary" data-scan>${ic("camera")} Scan My ID Card</button><button type="button" class="btn" data-plain>No camera? Send Request</button><p class="hint err" role="alert" hidden></p></div>`);
+    const err = $(".err", m.el), both = $$("[data-scan],[data-plain]", m.el);
+    const send = async (card) => {
+      err.hidden = true; both.forEach((b) => (b.disabled = true));
+      const { data: r, error } = await sb.rpc("sale_edit_request", { p_sale: row.id, p_data: data, p_reason: why, p_card: card });
+      both.forEach((b) => (b.disabled = false));
+      if (error || !r?.ok) { err.textContent = error ? (error.code === "P0001" ? error.message : E.refused?.(error) ? E.refusedText() : "Could not send it. Check your connection and try again.") : r?.why || "Not sent."; err.hidden = false; return; }
+      m.close(); toast(`${card ? "ID verified. " : ""}Request ${r.no} is sent to the office.`); after();
+    };
+    $("[data-scan]", m.el).onclick = () => E.scanDialog((t) => send(String(t || "").trim()), { title: "Scan Your ID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false });
+    $("[data-plain]", m.el).onclick = () => send(null);
   }
 
   // ---------- an expense, bill, supplier payment or the rental ----------
@@ -1152,7 +1184,7 @@
       btn.disabled = true;
       const { data, error } = await sb.rpc("outlet_closure_request", { p_outlet: o.id, p_days: days, p_reason: el.querySelector("#nwdWhy").value });
       if (error) { btn.disabled = false; return fail(error, "Could not submit"); }
-      toast(data ? (isAdmin() ? `${data} non-working day(s) saved.` : `${data} day(s) sent to EMON HASAN for approval.`) : "These days were already asked.");
+      toast(data ? (isAdmin() ? `${data} non-working day(s) saved.` : `${data} day(s) sent for approval.`) : "These days were already asked.");
       reload();
     };
     el.querySelectorAll("[data-nok],[data-nno]").forEach((b) => (b.onclick = async () => {
@@ -1228,16 +1260,19 @@
   }
   async function printDay(o, date, sales, exps, mine, prev = 0, staff = []) {
     const mdy = shopDate; // 3.99.309
+    if (!window.bwipjs) await E.needLib("bwip").catch(() => {}); // 3.99.754: else the first paper after opening the app lost its layout
     const r = sales.find((x) => x.sale_date === date) || {}, day = exps.filter((x) => x.exp_date === date);
-    // 3.99.229: the sales records before and after this day (the cash left came from / went to)
-    const near = (op, asc) => sb.from("outlet_sales").select("id, sale_date, created_at").eq("outlet_id", o.id)[op]("sale_date", date).order("sale_date", { ascending: asc }).limit(1)
-      .then(({ data }) => (data || []).filter((x) => (asc ? x.sale_date > date : x.sale_date < date)).sort((a, b) => (asc ? 1 : -1) * String(a.sale_date).localeCompare(String(b.sale_date)))[0] || null, () => null);
+    // 3.99.229: the sales record before this day (the cash left came from it)
+    const dayBefore = () => sb.from("outlet_sales").select("id, sale_date, created_at").eq("outlet_id", o.id).lt("sale_date", date).order("sale_date", { ascending: false }).limit(1)
+      .then(({ data }) => (data || []).find((x) => x.sale_date < date) || null, () => null);
+    // 3.99.754: EMON HASAN verified this report (SQL 314; a report changed after that waits again and has no stamp)
+    const verified = () => (r.id ? sb.from("sales_checks").select("status, decided_at").eq("sale_id", r.id).maybeSingle().then(({ data }) => (data?.status === "verified" ? data : null), () => null) : null);
     // 3.99.385: the store manager of THAT day (who worked at this shop on that date, from the transfer history; SQL 167),
     // the one who recorded the day first; before 167 is run: the shop's staff of today
     const dayStaff = await Promise.resolve(sb.rpc("outlet_day_staff", { p_outlet: o.id, p_day: date })).then((x) => (x.error ? null : x.data || []), () => null);
     const onDuty = dayStaff || (staff || []).map((x) => x.employees).filter(Boolean);
     const resp = onDuty[0] || null;
-    const [bossId, dh, before, after] = await Promise.all([loadBoss([r.created_by, resp?.profile_id]), sb.from("outlet_day_hours").select("*").eq("outlet_id", o.id).eq("day", date).maybeSingle().then((r) => r.data, () => null), near("lt", false), near("gt", true)]);
+    const [bossId, dh, before, ok] = await Promise.all([loadBoss([r.created_by, resp?.profile_id]), sb.from("outlet_day_hours").select("*").eq("outlet_id", o.id).eq("day", date).maybeSingle().then((r) => r.data, () => null), dayBefore(), verified()]);
     const xp = day.filter((x) => x.kind === "daily"), co = day.filter((x) => x.kind === "cashout");
     const fmt = (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const P = mine ? fmt : peso, tot = num(r.total), ex = sum(xp, "amount"), gc = nonCash(r), paidOut = sum(co, "amount");
@@ -1247,13 +1282,10 @@
     const reportCode = E.pdf417DataUrl(no);
     // 3.99.571: no chart on the Daily Sales Report (the Director: it must fit one page)
     const row = (k, v, cls = "") => `<tr class="${cls}"><td>${k}</td><td class="num">${v}</td></tr>`;
-    // 3.99.229: the CASH LEFT stamp: nothing left: VERIFIED; cash left: VERIFIED once the next sales record took it (its date,
-    // record no, TRX ID and system time), PENDING until then; less than nothing: CASH SHORT
-    const vst = (cls, lines) => `<div class="dsr-cash"><span class="eo-stamp vst ${cls}">${lines}</span></div>`;
-    const stampAmount = `<span class="st-rows"><em class="st-out"><i>CASH OUT</i><u>PHP ${P(paidOut)}</u></em><em class="st-left"><i>CASH LEFT</i><u>PHP ${P(left)}</u></em></span>`; // 3.99.375: out green, left red; label left, amount right
-    const cashStamp = !r.id ? "" : left < 0 ? vst("bad", `<b>CASH SHORT</b>${stampAmount}`)
-      : Math.abs(left) < 0.005 || after ? vst("ok", `<b><svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>VERIFIED</b>${stampAmount}`)
-      : vst("wait", `<b>PENDING</b>${stampAmount}`);
+    // 3.99.754: the box shows the saved amounts of the cash drawer and the time the system saved them; no title, no PENDING or VERIFIED
+    const savedAt = [r, ...xp, ...co].flatMap((x) => [x.created_at, x.updated_at]).filter(Boolean).map((x) => new Date(x)).sort((a, b) => b - a)[0];
+    const drawer = (cls, k, v) => `<em class="${cls}"><i>${k}</i><u>PHP ${P(v)}</u></em>`;
+    const cashBox = !r.id ? "" : `<div class="dsr-cash"><span class="eo-stamp vst${left < 0 ? " bad" : ""}"><span class="st-rows">${drawer("", "OPENING CASH", num(prev))}${drawer("", "CASH SALES", num(r.cash))}${drawer("st-less", "EXPENSES", ex)}${drawer("st-less", "CASH OUT", paidOut)}${drawer("st-sum", left < 0 ? "CASH SHORT" : "CASH LEFT", left)}</span>${savedAt ? `<small>${esc(mdy(E.isoDay(savedAt)))} · ${esc(savedAt.toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", second: "2-digit" }))}</small>` : ""}</span></div>`;
     const list = (title, rows, cols) => `<div class="soa-sec"><h4>${title}</h4>${rows.length ? `<table class="soa-t"><thead><tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>` : `<div class="soa-none">None this day.</div>`}</div>`;
     const page = `<div class="soa-doc" data-one-page>${E.printHead("DAILY SALES REPORT", `<div class="soa-no"><small>Sales Record No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(date))}</small></div>`)}
       <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Date</small><b>${esc(mdy(date))}</b></div>
@@ -1284,7 +1316,7 @@
           ${acts.map((a) => `<tr><td>${esc(tm(a.at))}</td><td>${esc(String(a.what || "").replace(/₱\s?/g, "PHP ").toUpperCase())}</td><td>${esc(String(a.by || "—").toUpperCase())}</td><td class="mono dsr-trx">${esc(String(a.id || "—").toUpperCase())}</td></tr>`).join("")}</tbody></table></div>` : ""}
           ${duty.length > 1 ? `<div class="soa-sec dsr-duty"><h4>Employees on Duty</h4>${duty.length ? `<div class="dsr-names">${duty.map((e) => `<span><b>${esc(E.fullName(e).toUpperCase())}</b>${e.employee_no ? ` · ${esc(e.employee_no)}` : ""}${e.position ? ` · ${esc(String(e.position).toUpperCase())}` : ""}</span>`).join("")}</div>` : `<div class="soa-none">No employee assigned.</div>`}</div>` : ""}`;
       })()}
-      ${dsrSign(bossId, mdy(date), cashStamp, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) })}</div>`;
+      ${dsrSign(bossId, mdy(date), cashBox, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) })}</div>`;
     E.openPreview(`Daily Sales Report ${o.code} ${mdy(date)}`, [page], { trx: r.id, issuedOn: date });
     // Keep the header barcode; the single report TRX ID sits below the lower barcode under the Director stamp.
     storeHead(o);
@@ -1292,7 +1324,10 @@
     $$(".preview .page").forEach((pg) => {
       pg.classList.add("dsr-page");
       if (r.id) pg.querySelector(":scope > .pg-trx")?.remove(); // the single TRX ID is beside the PDF417 below the Director's stamp
-
+      const t = ok && pg.querySelector(".ph2 .ph-mid > .ph-title, .ph2 .ph-mid > .ph-tw > .ph-title");
+      if (!t) return;
+      if (!t.parentElement.matches(".ph-tw")) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = "center"; t.replaceWith(w); w.append(t); }
+      t.insertAdjacentHTML("afterend", `<span class="dsr-ok" title="Verified by ${esc(BOSS)}"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>VERIFIED</b><small>${esc(mdy(E.isoDay(new Date(ok.decided_at))))}</small></span>`);
     });
   }
 
@@ -1318,6 +1353,59 @@
       m.close(); toast(`${E.fullName(cust)} is now the Store Account of ${o.code} (locked).`); o.customer_id = cust.id; E.route();
     };
   }
+  // ---------- 3.99.744: VERIFY SALES (314): only VERIFIED store sales go to the office's books (EMON HASAN) ----------
+  const checkPill = (c) => (c.status === "verified" ? E.pill("verified", "VERIFIED") : c.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("pending", "WAITING"));
+  V.salescheck = async () => {
+    if (!E.S.mainDirector) { location.hash = "outlets"; return; }
+    E.shell("salescheck", "Verify Sales", `<div id="scBody">${busy()}</div>`);
+    const here = E.stillHere();
+    const { data, error } = await sb.rpc("sales_check_list");
+    if (!here()) return;
+    if (error || !data) { $("#scBody").innerHTML = !error || /sales_check|PGRST202/i.test(`${error.code} ${error.message}`) ? `<div class="empty">Verify Sales needs the database update <b>314</b>.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
+    const wait = data.waiting || [], done = data.done || [], P = (v) => `PHP ${peso(v)}`;
+    const line = (k, v, cls = "") => `<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
+    const card = (r) => `<article class="sc-card" data-id="${esc(r.id)}">
+        <header><a href="#outlet/${esc(r.outlet_id)}/${esc(r.day.slice(0, 7))}"><b>${esc(r.code)}</b>${r.name && r.name !== r.code ? ` <span>${esc(r.name)}</span>` : ""}</a><time>${esc(mdy(r.day))}</time></header>
+        <div class="sc-total"><small>Total Sales</small><b>${P(r.total)}</b>${r.changed ? E.pill("partial", "CHANGED") : ""}</div>
+        <div class="sc-lines">${line("Cash", P(r.cash))}${line("GCash", P(r.gcash))}${num(r.other) ? line("Other", P(r.other)) : ""}${line("Expenses", P(r.expenses))}${line("Cash out", P(r.cashout))}${r.pcs != null ? line("Pcs sold", pcs(r.pcs)) : ""}
+          ${r.changed && r.office != null ? line("In the office books now", P(r.office), "old") : ""}</div>
+        <p class="sc-by">${r.by_name ? `Recorded by ${esc(r.by_name)}` : ""}${r.note ? `<br>${esc(r.note)}` : ""}</p>
+        <footer><button type="button" class="btn sc-ok" data-ok="${esc(r.id)}">${ic("check")} VERIFIED</button><button type="button" class="btn sc-no" data-no="${esc(r.id)}">${ic("x")} REJECTED</button></footer></article>`;
+    // the last email is named only when it was not sent (3.99.750)
+    const mail = data.mail, mailText = mail && mail.result && mail.result !== "sent" ? ` The last email was not sent (${E.dateTime(mail.at)}).` : "";
+    const late = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour12: false }) >= "23:30";
+    $("#scBody").innerHTML = `${data.missing ? `<div class="banner warn">${ic("info")} <span>No sales report for ${esc(mdy(data.last_day))}: <b>${esc(data.missing)}</b></span></div>` : ""}
+      ${wait.length ? `<div class="sc-top"><div><small>${wait.length} report${wait.length === 1 ? "" : "s"} waiting</small><b>${P(sum(wait, "total"))}</b></div>${wait.length > 1 ? `<button type="button" class="btn sc-ok" id="scAll">${ic("check")} VERIFY ALL</button>` : ""}</div><div class="sc-cards">${wait.map(card).join("")}</div>`
+        : `<div class="empty">Nothing to verify. The next request comes ${late ? "tomorrow" : "today"} at 11:30 PM.</div>`}
+      <section class="box"><h3>Last 31 Days</h3><div class="in" id="scDone"></div></section>
+      <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message here and an email.${esc(mailText)}</span></p>`;
+    $("#scDone").innerHTML = E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b><br><small>${esc(mdy(r.day))}</small>` }, { label: "Sales (PHP)", num: true, get: (r) => peso(r.total) },
+      { label: "Status", html: (r) => `${checkPill(r)}${r.reason ? `<br><small>${esc(r.reason)}</small>` : ""}` }], rows: done, onRow: true, empty: "No answers yet." });
+    E.bindGrid($("#scDone"), done, (r) => (location.hash = `outlet/${r.outlet_id}/${r.day.slice(0, 7)}`));
+    const send = async (rows, ok, reason, btn) => {
+      btn.disabled = true;
+      const r = await sb.rpc("sales_check_decide", { p_rows: rows.map((x) => ({ id: x.id, total: x.total })), p_ok: ok, p_reason: reason });
+      btn.disabled = false;
+      if (r.error) return fail(r.error, "Not saved");
+      E.todoItems?.(true);
+      toast(ok ? `Verified: ${P(sum(rows, "total"))} is in the office books.` : `Rejected. ${rows[0].code} is asked to correct it.`);
+      if (here()) E.route();
+      return true;
+    };
+    const of = (id) => wait.find((x) => x.id === id);
+    $$("[data-ok]", $("#scBody")).forEach((b) => (b.onclick = () => send([of(b.dataset.ok)], true, null, b)));
+    $$("[data-no]", $("#scBody")).forEach((b) => (b.onclick = () => {
+      const r = of(b.dataset.no);
+      const m = E.modal(`${r.code} · Reject`, `<div class="sc-why"><label for="scWhy">Why is it rejected? *</label><input type="text" id="scWhy" maxlength="300" placeholder="Example: the cash is not correct"></div>`,
+        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn danger" id="scNo">${ic("x")} REJECTED</button>`);
+      $("[data-x]", m.el).onclick = () => m.close();
+      $("#scNo", m.el).onclick = async (e) => { const why = $("#scWhy", m.el).value.trim(); if (!why) return toast("Write why it is rejected.", true); if (await send([r], false, why, e.currentTarget)) m.close(); };
+    }));
+    if ($("#scAll")) $("#scAll").onclick = async (e) => { const b = e.currentTarget;
+      if (await E.confirmBox(`Verify all <b>${wait.length}</b> reports, <b>${P(sum(wait, "total"))}</b>?`, { title: "Verify All", ok: "VERIFIED" })) send(wait, true, null, b); };
+    E.setRecords(`Waiting: ${wait.length}`);
+  };
+
   // ---------- 3.99.740: STORE STOCK (311): last count + invoiced to the Store Account - returned - sold = pcs now ----------
   const NEED311 = `<div class="empty">Store stock needs the database update <b>311</b>.</div>`;
   const no311 = (e) => /store_stock|store_count|PGRST202/i.test(`${e?.code} ${e?.message}`);

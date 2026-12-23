@@ -407,7 +407,7 @@
   }
   // 3.99.523: the printed EMPLOYEE ID CARD APPLICATION FORM (one A4, laid out like the job application form): the employee,
   // the current card, the reason, the fee, the declaration and the two signatures (the Director's stamp once approved)
-  function reissueAppPage(r, em, card, photo, sig = "") {
+  function reissueAppPage(r, em, card, photo, sig = "", trx = "") {
     const nm = fullName(em).toUpperCase(), pos = String(em.position || "").toUpperCase();
     const ok = ["approved", "done"].includes(r.status), sign = ok && r.decided_by_name ? E.approvedBy(null, r.decided_by_name, r.decided_at) : null;
     const rn = r.kind === "renewal", nw = r.kind === "new"; // 3.99.634: NEW = the first card, its form made from the saved data // 3.99.529: a RENEWAL (the card works until the new card) or a REISSUE (the card on hold)
@@ -423,6 +423,7 @@
           <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${esc(C.company.name)}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
           <div class="ja-ids"><div><span>Application No</span><b class="mono">${esc(r.ref_no || "")}</b></div><div><span>Name</span><b>${esc(nm)}</b></div>
             <div><span>Employee No</span><b class="mono">${esc(em.employee_no || "")}</b></div><div><span>Position</span><b>${esc(pos)}</b></div>
+            ${trx ? `<div><span>TRX ID</span><b class="mono">${esc(trx)}</b></div>` : ""}
             ${ok ? `<div class="ja-appr">( APPROVED ) ${esc(mdy(r.decided_at))}</div>` : ""}</div></div>
         <div class="ja-pcol"><div class="ja-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
           <div class="ja-sig">${sig ? `<img src="${esc(sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div></div>
@@ -443,9 +444,12 @@
       sb.from("employees").select("*").eq("id", r.employee_id).maybeSingle().then((x) => x.data, () => null),
       r.card_id ? sb.from("employee_cards").select("card_no, issued_at, valid_until, status").eq("id", r.card_id).maybeSingle().then((x) => x.data, () => null) : null]);
     if (!em) return toast("The employee could not be loaded.", true);
-    const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", empSignature(em), E.loadSignatures?.().catch(() => {})]);
+    // 3.99.745: the TRX ID (SQL 315): printed only for the person who filed it; the Director types it from this paper to approve
+    const [photo, sig, , code] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", empSignature(em), E.loadSignatures?.().catch(() => {}),
+      r.kind === "new" ? null : Promise.resolve(sb.rpc("request_paper", { p_kind: "card", p_id: r.id })).catch((e) => ({ error: e }))]);
+    const trx = code?.data || "", noCode = r.status === "pending" && code && !code.error && !trx;
     // 3.99.527: the PDF is named by the application no (e.g. 2026EOE12001, 3.99.565)
-    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig)], { trx: r.id, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
+    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig, trx)], { trx: trx || (noCode ? "is on the applicant's copy" : r.id), recId: r.id, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
   }
   const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
   const RN_ST = [["sub", "SUBMITTED"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]]; // 3.99.529: a renewal: the card is not on hold
