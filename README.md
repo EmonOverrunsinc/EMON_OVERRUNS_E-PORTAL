@@ -2,7 +2,7 @@
 
 <img src="public/brand/icon-192.png" alt="EMON OVERRUNS logo" width="96" height="96">
 
-# EMON OVERRUNS ERP
+# EMON OVERRUNS ERP SYSTEM
 
 **The business management portal of EMON OVERRUNS, Pasay City, Metro Manila.**
 
@@ -27,7 +27,7 @@ on the web and as apps for Android, Windows and Linux (Ubuntu).
 
 ## Overview
 
-The ERP runs the daily work of EMON OVERRUNS: it records every customer, sale and payment, keeps each account's
+The ERP System runs the daily work of EMON OVERRUNS: it records every customer, sale and payment, keeps each account's
 balance and monthly statement up to date, and routes corrections and official orders to the Director for approval.
 Every document it produces (invoices, receipts, order letters, certificates, payslips) prints on A4 with the company
 letterhead, the Director's signature and a scannable code that anyone can check on the public **Verify** page.

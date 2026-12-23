@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP — ANALYSIS (3.99.737), for the Director only.
+/* EMON OVERRUNS ERP SYSTEM — ANALYSIS (3.99.737), for the Director only.
    One page over the whole business, made from the records already saved (nothing is typed here):
    * TO FOLLOW UP: overdue customers, accounts over the limit, stores without yesterday's report, rent due, late orders and
      vouchers about to expire. Each line opens its record. The same list comes as one notification every morning at 8:00 AM.

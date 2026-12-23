@@ -40,7 +40,7 @@ self.addEventListener("fetch", (e) => {
 
 
 // 3.99.335: WEB PUSH: an alert even when the portal is closed (sent by www.emonoverruns.online/api/push); a tap opens the portal
-// 3.99.697: ANDROID ALERTS ONLY FROM THE APP: since 3.99.687 an Android phone gets its alerts from the ERP app, but a
+// 3.99.697: ANDROID ALERTS ONLY FROM THE APP: since 3.99.687 an Android phone gets its alerts from the ERP System app, but a
 // Chrome alert sign-up saved before stayed until the portal was opened in Chrome again, so the phone kept getting a second
 // alert from Chrome that opened Chrome. Now Chrome (or any phone browser) on Android switches its own alerts off at the
 // first alert it gets (the app's own browser never gets these alerts: it has no web push). The server then gets
@@ -50,12 +50,12 @@ self.addEventListener("push", (e) => {
   e.waitUntil((async () => {
     if (onAndroid) {
       try { const sub = await self.registration.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (_) {}
-      return self.registration.showNotification("EMON OVERRUNS ERP", {
-        body: "You have a new notification or message. Open the ERP app to see it. Alerts now come only from the app.",
+      return self.registration.showNotification("EMON OVERRUNS ERP SYSTEM", {
+        body: "You have a new notification or message. Open the ERP System app to see it. Alerts now come only from the app.",
         icon: "brand/icon-192.png", badge: "brand/icon-192.png", tag: "eo-push", renotify: true
       });
     }
-    return self.registration.showNotification("EMON OVERRUNS ERP", {
+    return self.registration.showNotification("EMON OVERRUNS ERP SYSTEM", {
       body: "You have a new notification or message. Tap to open.", icon: "brand/icon-192.png", badge: "brand/icon-192.png", tag: "eo-push", renotify: true
     });
   })());

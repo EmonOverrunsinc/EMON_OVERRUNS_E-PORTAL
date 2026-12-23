@@ -43,8 +43,8 @@ Installed-Size: $SIZE
 Maintainer: EMON OVERRUNS <emonoverruns@gmail.com>
 Homepage: https://www.emonoverruns.online
 Depends: libgtk-3-0t64 | libgtk-3-0, libnss3, libnotify4, libxss1, libxtst6, xdg-utils, libatspi2.0-0t64 | libatspi2.0-0, libuuid1, libsecret-1-0, libasound2t64 | libasound2, libgbm1, libdrm2, libxkbcommon0
-Description: EMON OVERRUNS ERP, the business portal in its own window
- The live EMON OVERRUNS ERP (www.emonoverruns.online) in its own window,
+Description: EMON OVERRUNS ERP SYSTEM, the business portal in its own window
+ The live EMON OVERRUNS ERP SYSTEM (www.emonoverruns.online) in its own window,
  with printing, downloads to the Downloads folder and update notices.
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$ROOT" "dist/${PKG}_${VERSION}_amd64.deb"

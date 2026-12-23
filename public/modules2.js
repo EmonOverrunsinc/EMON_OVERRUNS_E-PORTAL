@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP — 5 Employee (staff, termination, payslips, job applications, positions, payroll),
+/* EMON OVERRUNS ERP SYSTEM — 5 Employee (staff, termination, payslips, job applications, positions, payroll),
    7 Project (application, approval, payments) and 8 Billing (companies → accounts → PHP/BDT payment vouchers). */
 (function () {
   "use strict";

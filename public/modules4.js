@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP — 10 E-Bill: e-bills in BDT with their own item columns and rows (and the bill uploaded), the
+/* EMON OVERRUNS ERP SYSTEM — 10 E-Bill: e-bills in BDT with their own item columns and rows (and the bill uploaded), the
    shipping company, the Released Notice (an order letter: price per box × boxes × exchange rate + shipping fee), the
    Sales Report (net sales, EOO fees, other fees and penalties with receipts; more can be added after PAID), the steps
    1 SHIP → 2 RELEASED → 3 SALES → 4 PAID, the payments (memos in the Director Portal, in PESOS, paid in BDT), the

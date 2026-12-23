@@ -1,24 +1,24 @@
-# ERP apps for Windows, Linux (Ubuntu) and Android
+# ERP System apps for Windows, Linux (Ubuntu) and Android
 
-Both apps open the live ERP (https://www.emonoverruns.online). Records, prints and uploads come from the
-site, so a change to the ERP reaches the apps at once and the apps rarely need a new version.
+Both apps open the live ERP System (https://www.emonoverruns.online). Records, prints and uploads come from the
+site, so a change to the ERP System reaches the apps at once and the apps rarely need a new version.
 
 ## Windows 11: `windows/`
-An Electron window with the ERP:
+An Electron window with the ERP System:
 - Links to other sites, e-mail and phone open outside the app.
-- ERP pages and uploaded files that open in a new tab get their own app window.
-- The camera (scanning codes) and the clipboard are allowed for the ERP only.
+- ERP System pages and uploaded files that open in a new tab get their own app window.
+- The camera (scanning codes) and the clipboard are allowed for the ERP System only.
 - Without internet it shows a page that tries again by itself.
-- **1.9.2**: the new name, EMON OVERRUNS ERP, on the window, the shortcuts and Settings › Apps. The program folder and file names keep the old name, so updates and the sign-in on the PC go on.
+- **1.9.2**: the new name, EMON OVERRUNS ERP SYSTEM, on the window, the shortcuts and Settings › Apps. The program folder and file names keep the old name, so updates and the sign-in on the PC go on.
 - **1.9.1**: updates reach the installed apps again (the update address uses the repository's first name, which GitHub sends on).
-- **1.9**: the logo and a loading circle show while the ERP opens; **Print** opens the Windows print window at
+- **1.9**: the logo and a loading circle show while the ERP System opens; **Print** opens the Windows print window at
   once; **Download** saves the file in Downloads at once (same name again gets (1), (2)…), with a message in the page.
 - Only one copy of the app runs at a time, and it remembers its window size.
-- **Scanning (1.4)**: every document upload of the ERP (signed copies, requirements, receipts, e-bill files,
+- **Scanning (1.4)**: every document upload of the ERP System (signed copies, requirements, receipts, e-bill files,
   signatures, forms) has a **Scan** button. It scans the page with the scanner of the computer (any scanner Windows
   knows, by USB cable or on the same Wi-Fi: the same scanner the Windows Scan app uses; no HP Smart app is needed) and
   puts it in that upload; where the upload saves at once it is saved, and a green ✔ shows it. Nothing else is
-  installed: the app uses the Windows scanner driver (Windows Image Acquisition, through PowerShell). From ERP 2.2
+  installed: the app uses the Windows scanner driver (Windows Image Acquisition, through PowerShell). From ERP System 2.2
   **Scan** always opens the Windows scanner window: choose the scanner, colour and size there and press **Scan**; the
   page comes back and is saved by itself. In a browser or on a phone there is no Scan button (a website cannot reach a
   scanner).
@@ -50,7 +50,7 @@ Install: download `emon-overruns-e-portal_<version>_amd64.deb`, open it and pres
 
     sudo apt install ./emon-overruns-e-portal_<version>_amd64.deb
 
-Then open **EMON OVERRUNS ERP** from the app list (or run `emon-overruns-e-portal`). Remove it with
+Then open **EMON OVERRUNS ERP SYSTEM** from the app list (or run `emon-overruns-e-portal`). Remove it with
 `sudo apt remove emon-overruns-e-portal`.
 
 GitHub builds it when `apps/linux` or the shared Windows files change (`.github/workflows/linux-app.yml`): the `.deb`
@@ -66,7 +66,7 @@ Build it yourself on Linux (needs Node.js and `dpkg-deb`):
 
 ## Android: `android/`
 From 3.0 the app has its own browser (Android WebView, package `com.emonoverruns.eportal`), not Chrome: no address
-bar ever, the logo and a loading circle while the ERP opens, **Print** opens the Android print window at once,
+bar ever, the logo and a loading circle while the ERP System opens, **Print** opens the Android print window at once,
 **Download** saves the file in Downloads › EMON OVERRUNS at once, and uploads, the camera, the microphone and the
 location work inside the app. Passkeys work through `public/.well-known/assetlinks.json` (fingerprint of the key);
 a passkey made in Chrome may need to be added again once. Web push alerts need Chrome, so the app has none.

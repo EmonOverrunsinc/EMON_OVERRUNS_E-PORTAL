@@ -33,7 +33,7 @@ import java.security.MessageDigest;
  * android-update.json from the release android-latest (written by the Android app workflow for every new version).
  * When that version is newer, a window says so: Update Now downloads the new app with a progress bar, checks it
  * (size and SHA-256), and opens Android's installer. Later closes the window; it comes again the next time the app
- * opens, until the phone has the new version. The first time, Android asks to allow installing apps from the ERP.
+ * opens, until the phone has the new version. The first time, Android asks to allow installing apps from the ERP System.
  */
 final class Updater {
     private static final String INFO = "https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/download/android-latest/android-update.json";
@@ -87,7 +87,7 @@ final class Updater {
 
     private void offer(JSONObject info) {
         String notes = info.optString("notes", "").trim();
-        String msg = "A new version of the ERP app is ready: " + info.optString("version") + " (this phone has " + myName() + ")."
+        String msg = "A new version of the ERP System app is ready: " + info.optString("version") + " (this phone has " + myName() + ")."
                 + (notes.isEmpty() ? "" : "\n\nWhat's new:\n" + notes)
                 + "\n\nUpdate now? It takes about a minute.";
         shown = new AlertDialog.Builder(a)
@@ -113,7 +113,7 @@ final class Updater {
         box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         box.addView(pct, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog dlg = new AlertDialog.Builder(a)
-                .setTitle("Downloading ERP " + info.optString("version"))
+                .setTitle("Downloading ERP System " + info.optString("version"))
                 .setView(box)
                 .setCancelable(false)
                 .show();
@@ -181,7 +181,7 @@ final class Updater {
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             ready = apk;
             new AlertDialog.Builder(a).setTitle("Allow the update")
-                    .setMessage("Android asks once: turn on \u201cAllow from this source\u201d for the ERP, then come back. The update then installs.")
+                    .setMessage("Android asks once: turn on \u201cAllow from this source\u201d for the ERP System, then come back. The update then installs.")
                     .setPositiveButton("Open Settings", (d, w) -> {
                         try { a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()))); }
                         catch (Exception e) { Toast.makeText(a, "Open Settings › Apps › EMON OVERRUNS › Install unknown apps.", Toast.LENGTH_LONG).show(); }
