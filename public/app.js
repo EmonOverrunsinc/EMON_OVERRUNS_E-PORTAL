@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.750"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.754"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.750"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.754"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -301,7 +301,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock", "salescheck"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };

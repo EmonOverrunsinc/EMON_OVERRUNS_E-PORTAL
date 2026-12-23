@@ -8127,7 +8127,6 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .btn.sc-ok { border-color: #12804a; background: #12804a; color: #fff; } .btn.sc-no { border-color: #b3261e; background: #fff; color: #b3261e; }
 .sc-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #55617d; font-size: 13.5px; } .sc-mail > span { flex: 1 1 240px; } .sc-mail .ic { width: 18px; height: 18px; }
 .sc-st { display: block; margin-top: 3px; } .sc-st small { display: block; color: #b3261e; white-space: normal; }
-.sc-eye { display: none; margin: 0 0 12px; } body:has(#amtEye.shut) .sc-eye { display: inline-flex; align-items: center; gap: 8px; } body:has(#amtEye.shut) :is(.sc-card footer, #scAll) { display: none; }
 .sc-why { padding: 14px; } .sc-why label { display: block; margin-bottom: 6px; } .sc-why input { width: 100%; box-sizing: border-box; }
 
 /* 3.99.745: Requests (one list) and the check of the printed paper */

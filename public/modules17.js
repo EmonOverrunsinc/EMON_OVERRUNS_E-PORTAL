@@ -1372,7 +1372,7 @@
     const mail = data.mail, mailText = mail && mail.result && mail.result !== "sent" ? ` The last email was not sent (${E.dateTime(mail.at)}).` : "";
     const late = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour12: false }) >= "23:30";
     $("#scBody").innerHTML = `${data.missing ? `<div class="banner warn">${ic("info")} <span>No sales report for ${esc(mdy(data.last_day))}: <b>${esc(data.missing)}</b></span></div>` : ""}
-      ${wait.length ? `<button type="button" class="btn primary sc-eye" id="scEye">${ic("eye")} Show Amounts to verify</button><div class="sc-top"><div><small>${wait.length} report${wait.length === 1 ? "" : "s"} waiting</small><b>${P(sum(wait, "total"))}</b></div>${wait.length > 1 ? `<button type="button" class="btn sc-ok" id="scAll">${ic("check")} VERIFY ALL</button>` : ""}</div><div class="sc-cards">${wait.map(card).join("")}</div>`
+      ${wait.length ? `<div class="sc-top"><div><small>${wait.length} report${wait.length === 1 ? "" : "s"} waiting</small><b>${P(sum(wait, "total"))}</b></div>${wait.length > 1 ? `<button type="button" class="btn sc-ok" id="scAll">${ic("check")} VERIFY ALL</button>` : ""}</div><div class="sc-cards">${wait.map(card).join("")}</div>`
         : `<div class="empty">Nothing to verify. The next request comes ${late ? "tomorrow" : "today"} at 11:30 PM.</div>`}
       <section class="box"><h3>Last 31 Days</h3><div class="in" id="scDone"></div></section>
       <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message here and an email.${esc(mailText)}</span></p>`;
@@ -1398,7 +1398,6 @@
       $("[data-x]", m.el).onclick = () => m.close();
       $("#scNo", m.el).onclick = async (e) => { const why = $("#scWhy", m.el).value.trim(); if (!why) return toast("Write why it is rejected.", true); if (await send([r], false, why, e.currentTarget)) m.close(); };
     }));
-    if ($("#scEye")) $("#scEye").onclick = () => $("#amtEye")?.click(); // the amounts are hidden: seen first, then verified
     if ($("#scAll")) $("#scAll").onclick = async (e) => { const b = e.currentTarget;
       if (await E.confirmBox(`Verify all <b>${wait.length}</b> reports, <b>${P(sum(wait, "total"))}</b>?`, { title: "Verify All", ok: "VERIFIED" })) send(wait, true, null, b); };
     E.setRecords(`Waiting: ${wait.length}`);
