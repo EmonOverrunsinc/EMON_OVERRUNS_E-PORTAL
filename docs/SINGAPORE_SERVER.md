@@ -1,6 +1,6 @@
-# The ERP server (Singapore)
+# The ERP System server (Singapore)
 
-Since version 2.2.1 (OCTOBER 2026), the ERP has used the Supabase project **EMON OVERRUNS**:
+Since version 2.2.1 (OCTOBER 2026), the ERP System has used the Supabase project **EMON OVERRUNS**:
 
 | | |
 |---|---|
@@ -31,7 +31,7 @@ and daily schedules `emon-monthly-soa` and `emon-community-cleanup`.
    organization (Team) and only a few emails an hour, so staff would get no code. With Gmail: host `smtp.gmail.com`,
    port `465`, username `emonoverruns@gmail.com`, password a Google **App Password** (Google Account › Security ›
    2-Step Verification › App passwords; typed only in the Supabase dashboard), sender email `emonoverruns@gmail.com`,
-   sender name `EMON OVERRUNS ERP`.
+   sender name `EMON OVERRUNS ERP SYSTEM`.
 3. **Emails › Templates**: the portal asks for the code from the email, so **Confirm signup** and **Reset password**
    must show `{{ .Token }}` (the texts below).
 4. **Sign In / Providers › Email**: keep **Confirm email** ON. Without it anybody could sign up with the company email
@@ -39,26 +39,26 @@ and daily schedules `emon-monthly-soa` and `emon-community-cleanup`.
 
 ### Confirm signup
 
-Subject: `EMON OVERRUNS ERP - your sign-up code`
+Subject: `EMON OVERRUNS ERP SYSTEM - your sign-up code`
 
 ```html
-<h2>EMON OVERRUNS ERP</h2>
+<h2>EMON OVERRUNS ERP SYSTEM</h2>
 <p>Your sign-up code:</p>
 <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-<p>Enter this code on the ERP to finish your sign-up.</p>
+<p>Enter this code on the ERP System to finish your sign-up.</p>
 <p>If you did not sign up, please ignore this email.</p>
 <p style="color:#666">EMON OVERRUNS · Pasay City, Metro Manila · emonoverruns.online</p>
 ```
 
 ### Reset password
 
-Subject: `EMON OVERRUNS ERP - your password reset code`
+Subject: `EMON OVERRUNS ERP SYSTEM - your password reset code`
 
 ```html
-<h2>EMON OVERRUNS ERP</h2>
+<h2>EMON OVERRUNS ERP SYSTEM</h2>
 <p>Your password reset code:</p>
 <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-<p>Enter this code on the ERP to set a new password.</p>
+<p>Enter this code on the ERP System to set a new password.</p>
 <p>If you did not ask for this, please ignore this email.</p>
 <p style="color:#666">EMON OVERRUNS · Pasay City, Metro Manila · emonoverruns.online</p>
 ```

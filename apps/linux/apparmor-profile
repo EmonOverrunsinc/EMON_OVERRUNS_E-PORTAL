@@ -1,5 +1,5 @@
 # Ubuntu 23.10 and newer only let programs with an AppArmor profile make the user namespaces that the Chromium
-# sandbox of the ERP uses. This profile allows that and nothing else (the app stays unconfined, like Chrome's).
+# sandbox of the ERP System uses. This profile allows that and nothing else (the app stays unconfined, like Chrome's).
 abi <abi/4.0>,
 include <tunables/global>
 

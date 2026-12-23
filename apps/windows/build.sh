@@ -8,8 +8,8 @@ rm -rf dist
 npx --no-install electron-packager . "E-Portal" --platform=win32 --arch=x64 --out=dist --overwrite --asar \
   --icon=icon.ico --executable-name="E-Portal" --app-version="$VERSION" --build-version="$VERSION" \
   --app-copyright="EMON OVERRUNS" \
-  --win32metadata.CompanyName="EMON OVERRUNS" --win32metadata.FileDescription="EMON OVERRUNS ERP" \
-  --win32metadata.ProductName="EMON OVERRUNS ERP" --win32metadata.InternalName="E-Portal" \
+  --win32metadata.CompanyName="EMON OVERRUNS" --win32metadata.FileDescription="EMON OVERRUNS ERP SYSTEM" \
+  --win32metadata.ProductName="EMON OVERRUNS ERP SYSTEM" --win32metadata.InternalName="E-Portal" \
   --win32metadata.OriginalFilename="E-Portal.exe" \
   --ignore='^/(dist|build\.sh|installer\.nsi|icon\.ico|README\.md|test)($|/)'
 # English screens only: Chromium uses en-US when a language file is missing, and the installer is smaller

@@ -24,10 +24,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * 3.3: CHAT BUBBLES, like Messenger's chat heads. A new ERP message comes as a conversation alert with the
+ * 3.3: CHAT BUBBLES, like Messenger's chat heads. A new ERP System message comes as a conversation alert with the
  * sender's circle; on Android 11 and newer the circle can float over other apps, and a tap opens that chat in a small
  * window (BubbleActivity). Android decides when a circle shows: the person allows it once in the app's settings
- * ("All conversations can bubble"), which the ERP's Messenger offers with a button (EOAndroid.openBubbles()).
+ * ("All conversations can bubble"), which the ERP System's Messenger offers with a button (EOAndroid.openBubbles()).
  * Before Android 11 the message is a normal alert.
  */
 final class Bubbles {
@@ -42,9 +42,9 @@ final class Bubbles {
     static void channel(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm == null) return; // 3.5: a channel the phone already has only takes the new name (E-Portal is now ERP)
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "ERP chat messages", NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("New messages from people in the ERP Messenger (can show as chat bubbles)");
+        if (nm == null) return; // 3.5: a channel the phone already has only takes the new name (E-Portal is now ERP System)
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "ERP System chat messages", NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("New messages from people in the ERP System Messenger (can show as chat bubbles)");
         if (Build.VERSION.SDK_INT >= 29) ch.setAllowBubbles(true);
         nm.createNotificationChannel(ch);
     }
@@ -79,7 +79,7 @@ final class Bubbles {
     static boolean show(Context c, String sender, String title, String text, String url, PendingIntent tap) {
         if (!supported() || sender == null || sender.isEmpty()) return false;
         String name = title.replaceFirst("(?i)^.*?\\bfrom\\s+", "").trim();
-        if (name.isEmpty() || name.equals(title)) name = "ERP";
+        if (name.isEmpty() || name.equals(title)) name = "ERP System";
         try {
             remember(c, sender, text, false);
             return post(c, sender, name, url, tap, false, null);
@@ -95,8 +95,8 @@ final class Bubbles {
             Intent open = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent tap = PendingIntent.getActivity(c, ("open-" + sender).hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            post(c, sender, name == null ? "ERP" : name, url, tap, true,
-                    err == null ? null : "sign in".equals(err) ? "Not sent: open the ERP app and sign in, then reply." : "Not sent: check the internet and try again.");
+            post(c, sender, name == null ? "ERP System" : name, url, tap, true,
+                    err == null ? null : "sign in".equals(err) ? "Not sent: open the ERP System app and sign in, then reply." : "Not sent: check the internet and try again.");
         } catch (Exception ignored) {}
     }
 

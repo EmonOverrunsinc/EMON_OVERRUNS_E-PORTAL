@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP — 3.69: LEGAL TERMS, DATA PRIVACY, CONFIDENTIALITY AND ELECTRONIC SIGNATURE CONSENT.
+/* EMON OVERRUNS ERP SYSTEM — 3.69: LEGAL TERMS, DATA PRIVACY, CONFIDENTIALITY AND ELECTRONIC SIGNATURE CONSENT.
    After signing in, every login reads the terms, ticks "I have read all and I agree" and presses Submit. The server keeps
    each acceptance for good (073_legal_terms.sql): who, the version and SHA-256 fingerprint of the exact text, date and
    time, device and IP address. The agreements of a person are in the employee's profile (Information) and on My Profile. */
@@ -36,7 +36,7 @@
       <li><b>MISTAKE?</b> Tell the office within <b>7 days</b>. <b>Not paying</b> allows legal action.</li>
       <li><b>LOCATION:</b> employees' location is recorded while the portal is open.</li></ul></div>`],
     ["1. ABOUT THE PORTAL AND THESE TERMS", `<ul>
-      <li>The EMON OVERRUNS ERP (website and apps) belongs to <b>${esc(co())}</b>, ${esc(addr())}.</li>
+      <li>The EMON OVERRUNS ERP SYSTEM (website and apps) belongs to <b>${esc(co())}</b>, ${esc(addr())}.</li>
       <li>Managed by <b>EMON HASAN</b>, Managing Director and Data Protection Officer (${esc(C.company.email)}).</li>
       <li>Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> means you accept all of these terms.</li></ul>`],
     ["2. TERMS OF USE", `<ul>
@@ -95,11 +95,11 @@
       <li><b>CONFIDENTIAL:</b> leaking data is a crime, plus dismissal and damages.</li>
       <li><b>YOUR DIGITAL SIGNATURE</b> and every action with your login are your signature.</li>
       <li><b>LOCATION:</b> recorded while the portal is open; only the Director sees it.</li></ul></div>` };
-  const about = (t) => `<ul><li>The EMON OVERRUNS ERP belongs to <b>${esc(co())}</b>, ${esc(addr())}, managed by <b>EMON HASAN</b> (${esc(C.company.email)}).</li>
+  const about = (t) => `<ul><li>The EMON OVERRUNS ERP SYSTEM belongs to <b>${esc(co())}</b>, ${esc(addr())}, managed by <b>EMON HASAN</b> (${esc(C.company.email)}).</li>
       <li>This <b>${esc(TYPES[t])}</b> binds ${esc(WHO[t])}. Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> accepts all of it.</li></ul>`;
-  // 3.99.736: THE NEW NAME IS ERP (it was E-Portal). An agreement signed before the change keeps the text it was signed with:
+  // 3.99.736: THE NEW NAME IS ERP System (it was E-Portal). An agreement signed before the change keeps the text it was signed with:
   // old = that text, with the old name, so its fingerprint and its paper stay exactly as agreed
-  const OLD_NAME = "EMON OVERRUNS E-PORTAL", asSigned = (html, old) => (old ? html.replaceAll("EMON OVERRUNS ERP", OLD_NAME) : html);
+  const OLD_NAME = "EMON OVERRUNS E-PORTAL", asSigned = (html, old) => (old ? html.replaceAll("EMON OVERRUNS ERP SYSTEM", OLD_NAME) : html);
   function sectionsFor(t, old = false) {
     const x = Object.fromEntries(SECTIONS().map(([h, b]) => [h.replace(/^\d+\.\s*/, ""), b]));
     const k = (name) => [name, x[name]];
@@ -171,7 +171,7 @@
             if (String(v).length <= 34 && last && last.n === 1) { last.h += cell; last.n = 2; } else rows.push({ h: cell, n: String(v).length > 34 ? 2 : 1 });
             return rows; }, []).map((r) => `<tr>${r.h}${r.n === 1 ? "<th></th><td></td>" : ""}</tr>`).join("")}
       </tbody></table>
-      <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS ERP SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
+      <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS ERP SYSTEM SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
       <div class="lg-proof"><div class="lgp-sig">${pr?.pic ? `<img src="${esc(pr.pic)}" alt="Signature">` : ""}<i></i><b>${esc(String(acc.full_name || "").toUpperCase())}</b><small>SIGNED ELECTRONICALLY · ${esc(E.dateTime(acc.accepted_at))}</small></div>
         <div class="lgp-stamp">${E.stampHtml ? E.stampHtml({ name: acc.full_name || "", eoid: d.employee_no || d.account_no || "", date: mdy(acc.accepted_at).toUpperCase() }) : ""}</div>
         <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(acc.ref_no || "")}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
@@ -244,7 +244,7 @@
     const ov = document.createElement("div");
     ov.className = "legal-ov";
     ov.innerHTML = `<div class="legal-win" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
-      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="lgTitle">${esc(TYPES[t])}${opts.step ? ` <span class="lg-step">${esc(opts.step)}</span>` : ""}</b><small>${esc(co())} ERP · Version ${esc(VER(t))}</small></div></div>
+      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="lgTitle">${esc(TYPES[t])}${opts.step ? ` <span class="lg-step">${esc(opts.step)}</span>` : ""}</b><small>${esc(co())} ERP SYSTEM · Version ${esc(VER(t))}</small></div></div>
       <div class="legal-body" id="lgBody" tabindex="0">${termsHtml(t)}<p class="lg-end">— END OF THE ${esc(TYPES[t])} —</p></div>
       <div class="legal-foot">
         <label class="lg-agree"><input type="checkbox" id="lgAgree"> <span><b>I have read all and I agree</b> to all of this ${esc(TYPES[t])}.</span></label>
@@ -355,8 +355,8 @@
   const locNotice = () => new Promise((resolve) => {
     const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
     ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locNT"><div class="loc-ic">${ic("pin")}</div><b id="locNT">Location Notice</b>
-      <p>EMON OVERRUNS ERP collects your <b>location</b> when you open the ERP and <b>every 5 minutes while it is open on the screen</b>, to confirm where staff work and to keep your account safe.</p>
-      <p>It is <b>not</b> collected when the ERP is closed. Only the Director can see it. Employee accounts need location ON to use the ERP.</p>
+      <p>EMON OVERRUNS ERP SYSTEM collects your <b>location</b> when you open the ERP System and <b>every 5 minutes while it is open on the screen</b>, to confirm where staff work and to keep your account safe.</p>
+      <p>It is <b>not</b> collected when the ERP System is closed. Only the Director can see it. Employee accounts need location ON to use the ERP System.</p>
       <a class="loc-pp" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
       <div class="btnrow"><button type="button" class="btn primary" id="locGo">${ic("check")} Continue</button><button type="button" class="btn" id="locNo">${ic("x")} Sign Out</button></div></div>`;
     document.body.appendChild(ov);
@@ -379,7 +379,7 @@
     if ($(".loc-ov")) return; locOn = false;
     const ov = document.createElement("div"); ov.className = "legal-ov loc-ov";
     ov.innerHTML = `<div class="legal-win loc-win" role="dialog" aria-modal="true" aria-labelledby="locT"><div class="loc-ic">${ic("pin")}</div><b id="locT">Allow Location</b>
-      <p>Location must be ON to use the portal. It is collected while the ERP is open, to confirm where staff work (Terms · Location).</p>
+      <p>Location must be ON to use the portal. It is collected while the ERP System is open, to confirm where staff work (Terms · Location).</p>
       <ol><li>Phone or iPad: <b>Settings › Privacy › Location</b> › your browser › <b>Allow</b></li><li>Browser: tap the <b>lock icon</b> beside the address › <b>Location › Allow</b></li></ol>
       <div class="btnrow"><button type="button" class="btn primary" id="locTry">${ic("check")} Try Again</button><button type="button" class="btn" id="locOut">${ic("x")} Sign Out</button></div></div>`;
     document.body.appendChild(ov);

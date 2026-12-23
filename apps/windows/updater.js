@@ -95,8 +95,8 @@ async function offerLinux(m) {
   const w = opts.window();
   const box = {
     type: "info", title: "Update", icon: opts.icon, buttons: ["Download", "Later"], defaultId: 0, cancelId: 1,
-    message: `A new version of the ERP is ready: ${m.version}`,
-    detail: `You have version ${app.getVersion()}.\n\nDownload opens ${m.file} in your browser. Open the downloaded file and press Install, then start the ERP again.`,
+    message: `A new version of the ERP System is ready: ${m.version}`,
+    detail: `You have version ${app.getVersion()}.\n\nDownload opens ${m.file} in your browser. Open the downloaded file and press Install, then start the ERP System again.`,
   };
   const r = w ? await dialog.showMessageBox(w, box) : await dialog.showMessageBox(box);
   if (r.response === 0) shell.openExternal(m.url).catch(() => {});
@@ -108,20 +108,20 @@ async function offer() {
   const w = opts.window();
   const box = {
     type: "info", title: "Update", icon: opts.icon, buttons: ["Restart now", "Later"], defaultId: 0, cancelId: 1,
-    message: `A new version of the ERP is ready: ${ready.version}`,
-    detail: `You have version ${app.getVersion()}.\n\nRestart now to update (about 30 seconds), or choose Later: the update is installed when you close the ERP.`,
+    message: `A new version of the ERP System is ready: ${ready.version}`,
+    detail: `You have version ${app.getVersion()}.\n\nRestart now to update (about 30 seconds), or choose Later: the update is installed when you close the ERP System.`,
   };
   const r = w ? await dialog.showMessageBox(w, box) : await dialog.showMessageBox(box);
   if (r.response === 0 && install(true)) app.quit();
 }
 
 async function check(byHand) {
-  if (busy) { if (byHand) note("The ERP is already checking for a new version."); return; }
+  if (busy) { if (byHand) note("The ERP System is already checking for a new version."); return; }
   busy = true;
   try {
     const m = await readManifest();
     if (!m || !newer(m.version, app.getVersion())) {
-      if (byHand) note(`The ERP is up to date (version ${app.getVersion()}).`);
+      if (byHand) note(`The ERP System is up to date (version ${app.getVersion()}).`);
       return;
     }
     if (LINUX) {
@@ -155,7 +155,7 @@ function start(o) {
   setTimeout(() => check(false), 15000);
   setInterval(() => check(false), EVERY);
   if (LINUX) return;
-  // "Later": the update is installed when the ERP is closed (it opens again only when asked)
+  // "Later": the update is installed when the ERP System is closed (it opens again only when asked)
   app.on("will-quit", () => { if (ready) install(false); });
 }
 

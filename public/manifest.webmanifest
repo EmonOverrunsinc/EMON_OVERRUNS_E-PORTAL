@@ -1,7 +1,7 @@
 {
   "name": "EMON OVERRUNS",
   "short_name": "EMON OVERRUNS",
-  "description": "EMON OVERRUNS ERP — customers, invoices, payments, employees, billing, order letters and record verification. Pasay City.",
+  "description": "EMON OVERRUNS ERP SYSTEM — customers, invoices, payments, employees, billing, order letters and record verification. Pasay City.",
   "id": "/",
   "start_url": "/#dashboard",
   "scope": "/",
