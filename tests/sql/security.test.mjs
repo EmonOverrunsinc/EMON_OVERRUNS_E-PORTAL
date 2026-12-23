@@ -530,6 +530,9 @@ test("Request access: a store's sales edit goes to the employee of that area, no
   const cvEnd = "reset role; select amount || (select count(*) from private.deciding)::text from public.collection_vouchers";
   assert.equal(last(give("money", "sales", "edit") + cv + me("money") + `select public.request_answer('edit', current_setting('test.id')::uuid, true)${quiet}` + cvEnd), "9000.000");
   assert.throws(() => last(give("money", "sales", "edit") + cv + me("money") + `select public.save_collection((select id from public.collection_vouchers), '{"received_from": "ANA CRUZ", "amount": "1"}')`), /Director|Not allowed|EMON HASAN/);
+  // a print request: its message goes to the employee with the tick
+  const print = me("shop") + `select public.request_print('invoice', '${CUST}', 'INV-1')${quiet}reset role; select string_agg(p.full_name, ',') from public.notifications n join public.profiles p on p.id = n.user_id where n.title like 'Print request%'`;
+  assert.equal(last(print), "THE BOSS"); assert.equal(last(give("money", "sales", "print") + print), "MONEY STAFF");
   // one area at a time, set by EMON HASAN only
   assert.throws(() => last(give("money", "stores", "sale_edit,edit")), /one area/);
   assert.equal(last(give("money", "stores", "sale_edit") + give("money", "sales", "edit,print") + "select (public.request_access_get('" + U.money + "') ->> 'area') || (public.request_access_get('" + U.money + "') ->> 'kinds')"), 'sales["edit", "print"]');

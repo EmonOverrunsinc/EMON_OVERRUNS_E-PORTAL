@@ -304,16 +304,36 @@ end $$;
 -- ---------- 4. the functions that were for the Director only ----------
 create or replace function private.patch_316(p_fn regprocedure, variadic p text[]) returns void
 language plpgsql set search_path = '' as $$
-declare f text := pg_get_functiondef(p_fn); g text := f; i int;
+declare f text := replace(pg_get_functiondef(p_fn), chr(13), ''); g text := f; i int; -- a file pasted from Windows keeps chr(13) at every line end
 begin
+  p := array(select replace(x, chr(13), '') from unnest(p) with ordinality u(x, n) order by n);
   for i in 1 .. array_length(p, 1) by 2 loop
     if position(p[i + 1] in g) > 0 then continue; end if; -- done before
-    if position(p[i] in g) = 0 then raise exception 'The function % is different on this server. Send this message to Claude.', p_fn; end if;
+    if position(p[i] in g) = 0 then perform set_config('eo.bad_316', concat_ws(', ', nullif(current_setting('eo.bad_316', true), ''), p_fn::text || ' (' || (i + 1) / 2 || ')'), true); return; end if;
     g := replace(g, p[i], p[i + 1]);
   end loop;
   if g <> f then execute g; end if;
 end $$;
+-- the employee's print request: its message goes to the employees with the tick
+create or replace function public.request_print(p_kind text, p_record uuid, p_label text) returns public.print_requests
+language plpgsql security definer set search_path = '' as $$
+declare r public.print_requests; me text;
+begin
+  if not public.is_active() then raise exception 'Not allowed'; end if;
+  if p_kind not in ('invoice', 'payment', 'soa') then raise exception 'Unknown document'; end if;
+  select * into r from public.print_requests where requested_by = auth.uid() and kind = p_kind and record_id = p_record and status = 'pending' limit 1;
+  if found then return r; end if;
+  me := (select full_name from public.profiles where id = auth.uid());
+  insert into public.print_requests (kind, record_id, label, requested_by, requested_by_name)
+  values (p_kind, p_record, left(coalesce(nullif(trim(p_label), ''), p_kind), 200), auth.uid(), me) returning * into r;
+  perform private.request_tell('print', null, 'Print request: ' || r.label, coalesce(me, 'An employee') || ' asks to print / download ' || r.label, 'printreqs');
+  return r;
+end $$;
+revoke execute on function public.request_print(text, uuid, text) from public, anon;
+grant execute on function public.request_print(text, uuid, text) to authenticated;
+
 do $$ begin
+  perform set_config('eo.bad_316', '', true);
   perform private.patch_316('public.outlet_closure_decide(uuid,boolean)', 'if not public.is_admin() then', 'if not private.may_decide(''closure'', p_id) then');
   perform private.patch_316('public.decide_print(uuid,boolean)', 'if not public.is_admin() then', 'if not private.may_decide(''print'', p_id) then');
   perform private.patch_316('public.edit_request_decide(uuid,boolean,text)', 'if not public.is_admin() then', 'if not private.may_decide(''edit'', p_id) then',
@@ -326,9 +346,6 @@ do $$ begin
   -- the messages go to the employees with the tick
   perform private.patch_316('public.outlet_closure_request(uuid,date[],text)', 'perform public.notify_admins(', 'perform private.request_tell(''closure'', p_outlet, ');
   perform private.patch_316('public.edit_submit(text,uuid,jsonb,boolean)', 'perform public.notify_admins(', 'perform private.request_tell(''edit'', null, ');
-  perform private.patch_316('public.request_print(text,uuid,text)', 'for a in select id from public.profiles where role = ''admin'' and status = ''active'' loop
-    perform public.notify_user(a.id, ', 'for a in select 1 loop
-    perform private.request_tell(''print'', null, ');
   -- an approved edit: the Director is asked at 11:30 PM (CHANGED), no other message
   perform private.patch_316('public.outlet_sales_notify()', 'if public.is_admin() then return null; end if;', 'if public.is_admin() or private.deciding_now(''sale_edit'', new.id) then return null; end if;');
   -- the bell
@@ -343,6 +360,7 @@ do $$ begin
     'if not public.is_admin() then raise', 'if not (public.is_admin() or (p_kind in (''closure'', ''edit'', ''sale_edit'') and private.may_decide(p_kind, p_id))) then raise',
     'when ''edit'' then perform 1 from public.edit_requests where id = p_id for update;', 'when ''edit'' then perform 1 from public.edit_requests where id = p_id for update; when ''sale_edit'' then perform 1 from public.sale_edits where id = p_id for update;',
     'when ''edit'' then perform public.edit_request_decide(p_id, p_action = ''approve'', p_note);', 'when ''edit'' then perform public.edit_request_decide(p_id, p_action = ''approve'', p_note); when ''sale_edit'' then perform public.sale_edit_decide(p_id, p_action = ''approve'', p_note);');
+  if current_setting('eo.bad_316', true) <> '' then raise exception 'Different on this server: %. Nothing was changed. Send this message to Claude.', current_setting('eo.bad_316', true); end if;
 end $$;
 drop function private.patch_316(regprocedure, text[]);
 
