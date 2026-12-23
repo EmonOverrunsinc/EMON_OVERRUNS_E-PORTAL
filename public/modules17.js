@@ -1266,13 +1266,17 @@
     const dayBefore = () => sb.from("outlet_sales").select("id, sale_date, created_at").eq("outlet_id", o.id).lt("sale_date", date).order("sale_date", { ascending: false }).limit(1)
       .then(({ data }) => (data || []).find((x) => x.sale_date < date) || null, () => null);
     // 3.99.754: EMON HASAN verified this report (SQL 314; a report changed after that waits again and has no stamp)
-    const verified = () => (r.id ? sb.from("sales_checks").select("status, decided_at").eq("sale_id", r.id).maybeSingle().then(({ data }) => (data?.status === "verified" ? data : null), () => null) : null);
+    const verified = () => (r.id ? sb.from("sales_checks").select("status, decided_at, decided_by").eq("sale_id", r.id).maybeSingle().then(({ data }) => (data?.status === "verified" ? data : null), () => null) : null);
     // 3.99.385: the store manager of THAT day (who worked at this shop on that date, from the transfer history; SQL 167),
     // the one who recorded the day first; before 167 is run: the shop's staff of today
     const dayStaff = await Promise.resolve(sb.rpc("outlet_day_staff", { p_outlet: o.id, p_day: date })).then((x) => (x.error ? null : x.data || []), () => null);
     const onDuty = dayStaff || (staff || []).map((x) => x.employees).filter(Boolean);
     const resp = onDuty[0] || null;
     const [bossId, dh, before, ok] = await Promise.all([loadBoss([r.created_by, resp?.profile_id]), sb.from("outlet_day_hours").select("*").eq("outlet_id", o.id).eq("day", date).maybeSingle().then((r) => r.data, () => null), dayBefore(), verified()]);
+    // 3.99.756: Activities show WHO by the EOID, not the name (an employee without an ID card yet: the employee no)
+    await Promise.all([E.eoidsReady?.(), E.loadSigners?.([ok?.decided_by, ...day.map((x) => x.created_by)].filter(Boolean)).catch(() => {})]);
+    const eoidBy = (id, name) => { const n = String(name || "").trim().toUpperCase(), who = onDuty.find((e) => E.fullName(e).toUpperCase() === n);
+      const no = E.eoidOf?.(id) || (n === BOSS ? bossStamp(bossId).eoid : who?.employee_no) || ""; return E.eoidNo?.(no) || no; };
     const xp = day.filter((x) => x.kind === "daily"), co = day.filter((x) => x.kind === "cashout");
     const fmt = (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const P = mine ? fmt : peso, tot = num(r.total), ex = sum(xp, "amount"), gc = nonCash(r), paidOut = sum(co, "amount");
@@ -1305,15 +1309,16 @@
         const tm = (at) => (at ? new Date(at).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) : "—");
         const acts = [
           ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash left from ${mdy(before.sale_date)} added · PHP ${P(prev)}`, by: "SYSTEM", id: before.id }] : []),
-          ...(r.id ? [{ at: r.created_at, what: `Sales recorded · PHP ${P(tot)}`, by: r.created_by_name, id: r.id }] : []),
+          ...(r.id ? [{ at: r.created_at, what: `Sales recorded · PHP ${P(tot)}`, by: eoidBy(r.created_by, r.created_by_name), id: r.id }] : []),
           ...(r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? [{ at: r.updated_at, what: "Sales changed", by: "", id: r.id }] : []),
-          ...xp.map((x) => ({ at: x.created_at, what: `Daily operation cost · PHP ${P(x.amount)}`, by: x.created_by_name, id: x.id })),
-          ...co.map((x) => ({ at: x.created_at, what: `Cash out to ${x.payee || "—"} · PHP ${P(x.amount)}`, by: x.created_by_name, id: x.id })),
-          ...(dh ? [{ at: dh.updated_at, what: `Hours of the day · ${dh.opens || "—"} – ${dh.closes || "—"}${dh.note ? ` · ${dh.note}` : ""}`, by: dh.set_by_name, id: "" }] : [])
+          ...xp.map((x) => ({ at: x.created_at, what: `Daily operation cost · PHP ${P(x.amount)}`, by: eoidBy(x.created_by, x.created_by_name), id: x.id })),
+          ...co.map((x) => ({ at: x.created_at, what: `Cash out to ${x.payee || "—"} · PHP ${P(x.amount)}`, by: eoidBy(x.created_by, x.created_by_name), id: x.id })),
+          ...(dh ? [{ at: dh.updated_at, what: `Hours of the day · ${dh.opens || "—"} – ${dh.closes || "—"}${dh.note ? ` · ${dh.note}` : ""}`, by: eoidBy("", dh.set_by_name), id: "" }] : []),
+          ...(ok ? [{ at: ok.decided_at, what: `Sales report verified · PHP ${P(tot)}${E.isoDay(new Date(ok.decided_at)) === date ? "" : ` · ${mdy(E.isoDay(new Date(ok.decided_at)))}`}`, by: eoidBy(ok.decided_by, BOSS), id: r.id }] : [])
         ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
         const duty = onDuty;
-        return `${acts.length ? `<div class="soa-sec dsr-acts"><h4>Activities</h4><table class="soa-t"><thead><tr><th>Time</th><th>Activity</th><th>By</th><th>TRX ID</th></tr></thead><tbody>
-          ${acts.map((a) => `<tr><td>${esc(tm(a.at))}</td><td>${esc(String(a.what || "").replace(/₱\s?/g, "PHP ").toUpperCase())}</td><td>${esc(String(a.by || "—").toUpperCase())}</td><td class="mono dsr-trx">${esc(String(a.id || "—").toUpperCase())}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        return `${acts.length ? `<div class="soa-sec dsr-acts"><h4>Activities</h4><table class="soa-t"><thead><tr><th>Time</th><th>Activity</th><th>EOID</th><th>TRX ID</th></tr></thead><tbody>
+          ${acts.map((a) => `<tr><td>${esc(tm(a.at))}</td><td>${esc(String(a.what || "").replace(/₱\s?/g, "PHP ").toUpperCase())}</td><td data-eo-raw>${esc(String(a.by || "—").toUpperCase())}</td><td class="mono dsr-trx">${esc(String(a.id || "—").toUpperCase())}</td></tr>`).join("")}</tbody></table></div>` : ""}
           ${duty.length > 1 ? `<div class="soa-sec dsr-duty"><h4>Employees on Duty</h4>${duty.length ? `<div class="dsr-names">${duty.map((e) => `<span><b>${esc(E.fullName(e).toUpperCase())}</b>${e.employee_no ? ` · ${esc(e.employee_no)}` : ""}${e.position ? ` · ${esc(String(e.position).toUpperCase())}` : ""}</span>`).join("")}</div>` : `<div class="soa-none">No employee assigned.</div>`}</div>` : ""}`;
       })()}
       ${dsrSign(bossId, mdy(date), cashBox, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) })}</div>`;
