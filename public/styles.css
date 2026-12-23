@@ -8216,3 +8216,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page.dsr-page .dsr-close .eo-stamp.vst.bad em.st-sum { color: #b42318; }
 .page.dsr-page .dsr-close .eo-stamp.vst > small { justify-self: center; font: 700 6.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .06em; color: #42506b; }
 .page.dsr-page .dsr-close .dc-es { font: 700 5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .08em; color: #6b7a99; }
+/* 3.99.758: the encrypted TRX ID on the lower line of the letterhead */
+.page .ph2 > .ph-trx { position: absolute; right: 5mm; bottom: -1.5mm; padding: 0 1.6mm; background: #fff; font: 700 5.6pt/3mm Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #6b7a99; white-space: nowrap; }
+.page .ph2 > .ph-trx b { font: 700 6.6pt/3mm ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
+.page > .pg-trx:not(:has(.pg-es)) > .tx:empty { display: none; }

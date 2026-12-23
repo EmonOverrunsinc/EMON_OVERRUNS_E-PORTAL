@@ -3087,6 +3087,11 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (nt?.length) { done(); $("#main").innerHTML = `<div class="find-sum">${ic("search")} ${nt.length} notice${nt.length === 1 ? "" : "s"} found for “${esc(t)}”</div><div class="ntc-list">${nt.map(E.noticeRecordHtml).join("")}</div>`; E.setRecords(`Notices: ${nt.length}`); return; }
     }
     const trx = (t.replace(/^TRX\s*(ID)?\s*/i, "").match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) || [])[0];
+    const short = !trx && isStaff() ? E.trxTyped(t) : ""; // 3.99.758: the short TRX ID of the papers (SQL 317)
+    if (short) {
+      const { data: f } = await Promise.resolve(sb.rpc("trx_find", { p_code: short })).then((r) => r, () => ({ data: null })); if (!here()) return;
+      const hit = f?.id ? await findTrx(f.id) : ""; if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; }
+    }
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
     const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a purchase order no opens that order
     if (om && E.canOpen?.("custorder")) {
