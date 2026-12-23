@@ -4117,6 +4117,43 @@
     if (window.EOApp?.print) return;
     setTimeout(() => { removeEventListener("beforeprint", began); if (!opened) show(); }, 1500);
   }
+  // 3.99.760: a word hidden in fine lines, like on a certificate: each line steps up by half a space where a letter stands.
+  // Sizes in mm; drawn once for each word
+  const namePics = new Map();
+  function hiddenWord(word) {
+    if (namePics.has(word)) return namePics.get(word);
+    const PX = 12, GAP = 0.5, LINES = 16, CAP = 5.8, SIDE = 5;
+    const cv = document.createElement("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
+    const font = `700 ${(CAP / 0.72) * PX}px Arial, Helvetica, sans-serif`, letters = [...word];
+    g.font = font;
+    const wide = letters.map((c) => g.measureText(c).width + 0.8 * PX), W = Math.ceil(wide.reduce((a, b) => a + b, 0) / PX + SIDE * 2), H = GAP * LINES;
+    cv.width = W * PX; cv.height = H * PX;
+    g.font = font;
+    let x = SIDE * PX;
+    letters.forEach((c, i) => { g.fillText(c, x, ((H + CAP) / 2) * PX); x += wide[i]; });
+    const dots = g.getImageData(0, 0, cv.width, cv.height).data;
+    let all = "", inside = "";
+    for (let n = 0; n < LINES; n++) {
+      const y = +((n + 0.75) * GAP).toFixed(2), up = +(y - GAP / 2).toFixed(2), row = Math.floor(y * PX) * cv.width, end = ((n * 7) % 5) * 0.7; // uneven ends: no box is seen
+      all += `M${end.toFixed(1)} ${y}`;
+      for (let i = 0, from = -1; i < cv.width; i++) {
+        const ink = dots[(row + i) * 4 + 3] > 127;
+        if (ink && from < 0) from = i;
+        if (!ink && from >= 0) {
+          const a = from / PX, b = i / PX, r = Math.min(0.12, (b - a) / 2), top = `${(a + r).toFixed(2)} ${up}L${(b - r).toFixed(2)} ${up}`;
+          all += `L${(a - r).toFixed(2)} ${y}L${top}L${(b + r).toFixed(2)} ${y}`;
+          inside += `M${top}`;
+          from = -1;
+        }
+      }
+      all += `H${(W - end).toFixed(1)}`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><g fill="none" stroke="#1d4fb0" stroke-opacity=".15"><path stroke-width=".1" d="${all}"/><path stroke-width=".16" d="${inside}"/></g></svg>`;
+    const pic = { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, W, H };
+    namePics.set(word, pic);
+    return pic;
+  }
+
   function openPreview(title, pages, opts = {}) {
     if (!("auto" in opts) || !opts.auto) opts = { ...opts, auto: wantedPaper() };
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
@@ -4166,9 +4203,15 @@
       if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
     drawTrx();
-    // 3.99.760: EMON OVERRUNS hidden in fine lines, in three places only (little ink, fast to print): seen when you look closely
-    // (public/paper-name.svg, drawn by tools/paper-name-lines.py). Not on the ID card and the stickers
-    $$(".page", pv).forEach((page) => { if (!page.querySelector(".idc-face, .idc-saved, .qc-card")) page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${'<img src="paper-name.svg" alt="">'.repeat(3)}</div>`); });
+    // 3.99.760: small words hidden in fine lines (hiddenWord): EMON OVERRUNS in two places and the paper's own name at the
+    // bottom. Only there: little ink, fast to print. Not on the ID card and the stickers
+    let paperName = "";
+    $$(".page", pv).forEach((page) => {
+      if (page.querySelector(".idc-face, .idc-saved, .qc-card")) return;
+      const t = page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
+      paperName = (t?.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
+      page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${["EMON OVERRUNS", "EMON OVERRUNS", paperName].filter(Boolean).map((w) => { const p = hiddenWord(w), k = Math.min(1, 130 / p.W); return `<img src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; }).join("")}</div>`);
+    });
     const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
     // written in the print log (SQL 179). 3.99.664: a MAJOR change (not only a date, reference or note) after the record
