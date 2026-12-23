@@ -1,0 +1,115 @@
+/* EMON OVERRUNS ERP — ANALYSIS (3.99.737), for the Director only.
+   One page over the whole business, made from the records already saved (nothing is typed here):
+   * TO FOLLOW UP: overdue customers, accounts over the limit, stores without yesterday's report, rent due, late orders and
+     vouchers about to expire. Each line opens its record. The same list comes as one notification every morning at 8:00 AM.
+   * MONEY IN AND OUT for 12 months, the unpaid invoices by age, the stores against the same days of last month, the best
+     day of the week, the best customers, the customers who stopped buying, and the boxes in stock.
+   The numbers are worked out on the server (300_business_analysis.sql: follow_ups, business_numbers). */
+(() => {
+  "use strict";
+  const E = window.EO, V = window.EO_VIEWS;
+  const { sb, esc, peso, mdy, $, $$, isAdmin, ic, busy, num, monthText, qtyText } = E;
+
+  const IN = [["stores", "Store sales"], ["customers", "Customer payments"], ["collections", "Collection vouchers"]];
+  const OUT = [["store_costs", "Store expenses"], ["salaries", "Salaries"], ["office", "Cash vouchers"], ["suppliers", "Billing payments"]];
+  const total = (row, list) => list.reduce((t, [k]) => t + num(row?.[k]), 0);
+  const php = (v) => `${num(v) < 0 ? "−" : ""}PHP ${peso(Math.abs(num(v)))}`;
+  // the change against the same days of last month, in words and an arrow (never by colour alone)
+  const change = (now, before, upIsGood = true) => {
+    if (!num(before)) return `<span class="an-ch">no record last month</span>`;
+    const p = ((num(now) - num(before)) / num(before)) * 100, flat = Math.abs(p) < 0.5;
+    return `<span class="an-ch ${flat ? "" : (p > 0) === upIsGood ? "good" : "bad"}">${flat ? "same as" : `${p > 0 ? "▲" : "▼"} ${Math.abs(p).toFixed(0)}% vs`} last month</span>`;
+  };
+  const KIND = { overdue: ["wallet", "Overdue customers"], limit: ["shield", "Over the credit limit"], report: ["building", "No sales report"],
+    rent: ["receipt", "Store rent"], order: ["box", "Late purchase orders"], voucher: ["clock", "Vouchers about to expire"] };
+
+  function followHtml(list) {
+    if (!list.length) return `<p class="an-none">${ic("check")} Nothing to follow up today.</p>`;
+    return Object.entries(KIND).map(([k, [icon, label]]) => {
+      const rows = list.filter((r) => r.kind === k);
+      if (!rows.length) return "";
+      const sum = rows.reduce((t, r) => t + num(r.amount), 0);
+      return `<details class="an-fu"${k === "overdue" ? " open" : ""}><summary><span class="an-ic">${ic(icon)}</span><b>${esc(label)}</b><i>${rows.length}</i>${sum && k !== "limit" ? `<em>${php(sum)}</em>` : ""}</summary>
+        ${rows.map((r, i) => `<a class="an-row" href="#${esc(r.link)}"${i >= 8 ? " hidden" : ""}><span><b>${esc(r.title)}</b><small>${esc(r.detail)}</small></span>
+          <span class="an-r">${r.amount == null ? "" : `<b>${php(r.amount)}</b>`}${r.days > 0 && k !== "report" ? `<small>${r.days} day${r.days === 1 ? "" : "s"} late</small>` : k === "limit" ? "<small>over</small>" : ""}</span></a>`).join("")}
+        ${rows.length > 8 ? `<button type="button" class="btn small an-more">Show All ${rows.length}</button>` : ""}</details>`;
+    }).join("");
+  }
+
+  // MONEY IN AND OUT: two bars a month from one zero line; tap a month: where it came from and where it went
+  function moneyChart(el, months) {
+    const W = Math.max(280, Math.round(el.clientWidth)), ph = W < 560, L = 44, R = 4, T = 8, HM = ph ? 170 : 220, H = T + HM + 22, cw = (W - L - R) / months.length;
+    const bw = Math.min(20, (cw - 6) / 2), sc = E.niceTicks(0, Math.max(1000, ...months.flatMap((m) => [m.in, m.out])), 4), Y = (v) => T + HM * (1 - v / sc.top);
+    const f = (v) => v.toFixed(1), name = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-US", { month: "short" });
+    // the top of a bar is round, its foot stands flat on the line
+    const bar = (x, v, cls) => { const h = Y(0) - Y(v), r = Math.min(4, h, bw / 2); return v > 0 ? `<path class="${cls}" d="M${f(x)} ${f(Y(0))}v${f(-(h - r))}q0 ${f(-r)} ${f(r)} ${f(-r)}h${f(bw - 2 * r)}q${f(r)} 0 ${f(r)} ${f(r)}v${f(h - r)}z"/>` : ""; };
+    $(".an-plot", el)?.remove();
+    el.insertAdjacentHTML("afterbegin", `<svg class="an-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and money out for each of the last ${months.length} months">
+      ${sc.ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${f(Y(v))}" y2="${f(Y(v))}" class="cx-grid"/><text x="${L - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" class="cx-ax">${E.kNum(v)}</text>`).join("")}
+      <rect class="an-sel" y="${T}" width="${f(cw)}" height="${HM}" rx="6"/>
+      ${months.map((m, i) => { const x = L + cw * i + cw / 2; return `${bar(x - bw - 1, m.in, "an-in")}${bar(x + 1, m.out, "an-out")}${ph && (months.length - 1 - i) % 2 ? "" : `<text x="${f(x)}" y="${H - 6}" text-anchor="middle" class="cx-ax">${name(m.m)}</text>`}`; }).join("")}
+      ${months.map((m, i) => `<rect class="an-hit" x="${f(L + cw * i)}" y="0" width="${f(cw)}" height="${H}" data-i="${i}"/>`).join("")}</svg>`);
+    const side = (m, list, sum, label, cls) => `<div><h4><i class="an-key ${cls}"></i>${label}<b>${php(sum)}</b></h4>${list.map(([k, l]) => `<p>${l}<span>${php(m[k])}</span></p>`).join("")}</div>`;
+    const show = (i) => {
+      const m = months[i], left = m.in - m.out;
+      $(".an-sel", el).setAttribute("x", f(L + cw * i));
+      $(".an-month", el).innerHTML = `<div class="an-mh"><b>${esc(monthText(m.m + "-01"))}</b><span>Left <b class="${left < 0 ? "neg" : ""}">${php(left)}</b></span></div><div class="an-sides">${side(m, IN, m.in, "Money in", "an-in")}${side(m, OUT, m.out, "Money out", "an-out")}</div>`;
+    };
+    $$(".an-hit", el).forEach((r) => { r.onclick = () => show(+r.dataset.i); r.onpointerenter = (e) => { if (e.pointerType === "mouse") show(+r.dataset.i); }; });
+    show(months.length - 1);
+  }
+
+  // one bar a line, the longest is full; the value is written beside it
+  const bars = (rows) => { const top = Math.max(1, ...rows.map((r) => r.v)); return `<div class="an-bars">${rows.map((r) => `<div><span>${esc(r.l)}</span><i><u style="width:${r.v > 0 ? Math.max(1, (r.v / top) * 100).toFixed(1) : 0}%"></u></i><b>${r.t || php(r.v)}</b></div>`).join("")}</div>`; };
+  const box = (title, sub, html, cls = "") => `<section class="box an-box ${cls}"><h3>${title}</h3><div class="in">${sub ? `<p class="an-sub">${sub}</p>` : ""}${html}</div></section>`;
+
+  V.analysis = async () => {
+    if (!isAdmin()) { location.hash = "dashboard"; return; }
+    E.shell("analysis", "Analysis", `<div id="anBody">${busy()}</div>`);
+    const here = E.stillHere();
+    const [fu, bn] = await Promise.all([sb.rpc("follow_ups"), sb.rpc("business_numbers")]);
+    if (!here()) return;
+    const error = fu.error || bn.error, d = bn.data;
+    if (error || !d) {
+      const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
+      $("#anBody").innerHTML = `<div class="empty">${old ? "The Analysis page needs the database update <b>300</b>." : esc(error.message)}</div>`;
+      return;
+    }
+    const list = fu.data || [], months = (d.months || []).map((m) => ({ ...m, in: total(m, IN), out: total(m, OUT) }));
+    const now = months[months.length - 1] || { in: 0, out: 0 }, was = d.last_same_days || {}, a = d.aging || {}, st = d.stores || [], stock = d.stock || {};
+    const late = ["d30", "d60", "d90", "over"].reduce((t, k) => t + num(a[k]), 0), owed = late + num(a.soon);
+    const day = Number(String(d.day).slice(8, 10)), days = new Date(+String(d.day).slice(0, 4), +String(d.day).slice(5, 7), 0).getDate();
+    const sold = st.reduce((t, s) => t + num(s.now), 0), pace = sold + st.reduce((t, s) => t + num(s.avg), 0) * (days - day);
+    const kpi = (k, v, s) => `<div class="an-kpi"><small>${k}</small><b>${php(v)}</b>${s}</div>`;
+    const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], wk = (d.weekdays || []).map((w) => ({ l: WD[w.d - 1], v: num(w.avg) }));
+    const best = wk.length > 1 ? wk.reduce((x, y) => (y.v > x.v ? y : x)) : null;
+    $("#anBody").innerHTML = `
+      ${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
+      <div class="an-kpis">${kpi("Money in this month", now.in, change(now.in, total(was, IN)))}${kpi("Money out this month", now.out, change(now.out, total(was, OUT), false))}
+        ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
+      ${box("Money in and out", `<i class="an-key an-in"></i>Money in <i class="an-key an-out"></i>Money out`, `<div id="anMoney"><div class="an-month" aria-live="polite"></div></div>
+        <details class="an-table"><summary>Show as a table</summary>${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m + "-01") }, { label: "Money In", num: true, get: (r) => peso(r.in) }, { label: "Money Out", num: true, get: (r) => peso(r.out) }, { label: "Left", num: true, get: (r) => peso(r.in - r.out) }], rows: [...months].reverse(), limit: 0 })}</details>`)}
+      <div class="an-two">
+        ${box("Unpaid invoices by age", `${qtyText(a.invoices)} invoice${num(a.invoices) === 1 ? "" : "s"} · ${qtyText(a.customers)} customer${num(a.customers) === 1 ? "" : "s"}`,
+          bars([["Not due yet", a.soon], ["1 to 30 days late", a.d30], ["31 to 60 days late", a.d60], ["61 to 90 days late", a.d90], ["Over 90 days late", a.over]].map(([l, v]) => ({ l, v: num(v) }))))}
+        ${wk.length ? box("Store sales by day of the week", best ? `Best day: <b>${best.l}</b> · average of the last 12 weeks` : "Average of the last 12 weeks", bars(wk)) : ""}
+      </div>
+      ${st.length ? box("Stores this month", `At this pace the month ends at about <b>${php(pace)}</b> in sales (${php(sold)} so far)`, `<div id="anStores">${E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b>` }, { label: "Sales", num: true, get: (r) => peso(r.now) },
+        { label: "Same Days Last Month", num: true, get: (r) => peso(r.before) }, { label: "Change", html: (r) => change(r.now, r.before) }, { label: "Expenses", num: true, get: (r) => peso(r.costs) }, { label: "Average a Day", num: true, get: (r) => peso(r.avg) }], rows: st, onRow: true, limit: 0 })}</div>`) : ""}
+      ${box("Best customers", "Invoices of the last 12 months", `<div id="anTop">${E.grid({ cols: [{ label: "Customer", html: (r) => `<b>${esc(r.name)}</b>` }, { label: "Invoices", num: true, get: (r) => qtyText(r.n) }, { label: "Bought", num: true, get: (r) => peso(r.total) },
+        { label: "Share", num: true, get: (r) => `${num(d.customers_total) ? ((num(r.total) / num(d.customers_total)) * 100).toFixed(0) : 0}%` }, { label: "Unpaid", num: true, get: (r) => peso(r.unpaid) }], rows: d.top_customers || [], onRow: true, limit: 0, empty: "No invoices in the last 12 months." })}</div>`)}
+      ${(d.quiet || []).length ? box("Customers who stopped buying", "Bought 3 times or more, but nothing for 45 days", `<div id="anQuiet">${E.grid({ cols: [{ label: "Customer", html: (r) => `<b>${esc(r.name)}</b>` }, { label: "Last Invoice", get: (r) => mdy(r.last) }, { label: "Days Ago", num: true, get: (r) => qtyText(r.days) }, { label: "Bought in All", num: true, get: (r) => peso(r.total) }], rows: d.quiet, onRow: true, limit: 0 })}</div>`) : ""}
+      ${num(stock.boxes) ? box("Boxes in stock", `${qtyText(stock.boxes)} box${num(stock.boxes) === 1 ? "" : "es"} · ${qtyText(stock.pcs)} pcs${num(stock.old) ? ` · <b>${qtyText(stock.old)} here for more than 60 days</b>` : ""} · <a href="#boxsheet">Open Box Sheet</a>`,
+        bars((stock.products || []).map((p) => ({ l: p.product, v: num(p.boxes), t: `${qtyText(p.boxes)} box${num(p.boxes) === 1 ? "" : "es"}` })))) : ""}`;
+    const go = (id, rows, page) => { const el = $(id); if (el) E.bindGrid(el, rows, (r) => (location.hash = `${page}/${r.id}`)); };
+    go("#anStores", st, "outlet"); go("#anTop", d.top_customers || [], "customer"); go("#anQuiet", d.quiet || [], "customer");
+    $$(".an-more").forEach((b) => (b.onclick = () => { $$("[hidden]", b.parentElement).forEach((x) => (x.hidden = false)); b.remove(); }));
+    const plot = $("#anMoney");
+    if (months.length) {
+      moneyChart(plot, months);
+      let w = plot.clientWidth; // drawn again when the page gets wider or narrower (a turned phone, the menu)
+      new ResizeObserver((_, ro) => { if (!plot.isConnected) return ro.disconnect(); if (Math.abs(plot.clientWidth - w) > 8) { w = plot.clientWidth; moneyChart(plot, months); } }).observe(plot);
+    }
+    E.setRecords(`To follow up: ${list.length}`);
+  };
+})();

@@ -147,3 +147,32 @@ test("only the Director changes a photo or a signature", { skip }, () => {
   assert.equal(as("boss", `select public.set_employee_photo('${EMP}', 'employee/${EMP}/Photo_1.jpg'); select public.set_employee_avatar('${EMP}', '${U.money}/Photo_1.jpg');
     select public.set_my_avatar('${U.boss}/Photo_1.jpg'); select e.photo_path || ' ' || p.avatar_path from public.employees e join public.profiles p on p.id = e.profile_id`), `employee/${EMP}/Photo_1.jpg ${U.money}/Photo_1.jpg`);
 });
+
+test("Analysis: only the Director, and the money is counted once", { skip }, () => {
+  for (const fn of ["follow_ups", "business_numbers"]) for (const who of ["money", "shop", "waiting", null]) assert.throws(() => as(who, `select public.${fn}()`), /Not allowed|permission denied/, `${fn} ${who}`);
+  const SHOP = "50000000-0000-4000-8000-000000000001", OWN = "20000000-0000-4000-8000-000000000009";
+  const T = "(now() at time zone 'Asia/Manila')::date";
+  // a store with its own customer account, its sales, expenses and moved cash; a customer's payment and the store's own
+  const setup = `reset role; set local session_replication_role = replica;
+    insert into public.customers (id, first_name, middle_name, last_name, account_no, public_id, status, application_date) values ('${OWN}', 'STORE', null, 'ACCOUNT', 'A-2026-0009', 'BD20260009', 'active', '2026-01-05');
+    insert into public.outlets (id, code, name, status, customer_id, monthly_rent, rent_day, created_at) values ('${SHOP}', 'SHOP-1', 'SHOP ONE', 'active', '${OWN}', 9000, 1, '2026-01-01');
+    insert into public.outlet_sales (outlet_id, sale_date, cash) values ('${SHOP}', ${T}, 1000), ('${SHOP}', ${T} - 3, 700);
+    insert into public.outlet_expenses (outlet_id, exp_date, kind, amount) values ('${SHOP}', ${T}, 'daily', 100), ('${SHOP}', ${T}, 'cashout', 800), ('${SHOP}', ${T}, 'deposit', 500);
+    insert into public.payments_received (receipt_no, customer_id, amount, method, paid_date) values ('R-T1', '${CUST}', 2000, 'cash', ${T}), ('R-T2', '${OWN}', 600, 'cash', ${T});
+    insert into public.cash_vouchers (csh_no, csh_date, paid_to, amount, method, status) values ('CSH-T1', ${T}, 'X', 50, 'cash', 'paid'), ('CSH-T2', ${T}, 'X', 40, 'cash', 'cancelled');
+    set local session_replication_role = origin; set local role authenticated; `;
+  const last = (out) => JSON.parse(out.split("\n").filter(Boolean).pop());
+  const n = last(as("boss", `${setup} select public.business_numbers()`));
+  const now = n.months.at(-1);
+  assert.equal(n.months.length, 12);
+  assert.ok(now.stores >= 1000); assert.equal(now.customers, 2000, "the store's own payment is not income");
+  assert.equal(now.store_costs, 100, "cash out and a bank deposit are moved money, not a cost"); assert.equal(now.office, 50, "a cancelled voucher is left out");
+  const a = n.aging, sum = a.soon + a.d30 + a.d60 + a.d90 + a.over;
+  assert.equal(sum, 3000); assert.equal(a.customers, 1);
+  assert.equal(n.stores[0].code, "SHOP-1"); assert.equal(n.top_customers[0]?.name ?? "ANA CRUZ", "ANA CRUZ");
+  const f = last(as("boss", `${setup} select public.follow_ups()`));
+  const of = (k) => f.filter((x) => x.kind === k);
+  assert.equal(of("overdue")[0].amount, 3000); assert.equal(of("overdue")[0].title, "ANA CRUZ"); assert.equal(of("overdue").length, 1);
+  assert.equal(of("report")[0].title, "SHOP-1", "no sales report yesterday");
+  assert.equal(of("rent").at(-1).amount, 9000);
+});

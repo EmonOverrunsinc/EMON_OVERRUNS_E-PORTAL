@@ -44,3 +44,14 @@ test("customer analysis: invoices are dated paid in the oldest-first order", () 
   assert.equal(a.late.length, 1, "INV-2 was paid 13 days late");
   assert.equal(a.onTime, 50);
 });
+
+test("gate pass: an additional charge is paid before a later invoice, as on the server", () => {
+  const invs = [row("1", "2026-01-10", 5000, 0, "2026-02-09", "paid"), row("2", "2026-03-10", 3000, 0, "2026-04-09", "paid")];
+  const orders = [{ status: "applied", subject_type: "charge", amount: 1000, applied_at: "2026-02-01T04:00:00Z" }];
+  const pays = [pay("p1", "2026-03-15", 8000), pay("p2", "2026-05-01", 1000)];
+  const paidOn = (o) => analyse(cust({ opening_balance: 0 }), { b: { balance_due: 0 }, invs, pays, orders: o }).rows.map((r) => r.paidOn);
+  assert.deepEqual([...paidOn([])], ["2026-03-15", "2026-03-15"]);
+  assert.deepEqual([...paidOn(orders)], ["2026-03-15", "2026-05-01"]);
+  assert.deepEqual([...paidOn([{ ...orders[0], applied_at: "2026-03-10T04:00:00Z" }])], ["2026-03-15", "2026-03-15"], "a charge of the same day comes after the invoice");
+  assert.deepEqual([...paidOn([{ ...orders[0], status: "pending" }])], ["2026-03-15", "2026-03-15"]);
+});

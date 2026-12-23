@@ -77,6 +77,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /modules19.js
   Cache-Control: public, max-age=31536000, immutable
+/modules20.js
+  Cache-Control: public, max-age=31536000, immutable
 
 # 3.99.672: the small copies that index.html loads (made by tools/stamp-files.mjs)
 /app.min.js
@@ -118,4 +120,6 @@
 /modules18.min.js
   Cache-Control: public, max-age=31536000, immutable
 /modules19.min.js
+  Cache-Control: public, max-age=31536000, immutable
+/modules20.min.js
   Cache-Control: public, max-age=31536000, immutable

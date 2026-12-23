@@ -6,7 +6,7 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP";
-  const VERSION = "3.99.736"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.737"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
   const BUILD = "3.99.735"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
@@ -293,7 +293,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -1726,15 +1726,17 @@
   }
 
   // ---------- shell: company header, top bar, slide-out menu ----------
+  // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
-    { k: "customers", icon: "user", label: "Customers" },
-    { k: "invoices", icon: "doc", label: "Invoices" },
-    { k: "payments", icon: "wallet", label: "Payments" },
-    { k: "employees", icon: "users", label: "Employees" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
-    { k: "eooffice", icon: "shield", label: "Manila Office" }, // 3.99.158: was EO-Office
-    { k: "modina", icon: "globe", label: "Modina Fashion" }, // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
-    { k: "outlets", icon: "building", label: "Stores" } // 3.99.116: the shops
+    { k: "analysis", icon: "t_bar_chart", label: "Analysis", boss: true }, // 3.99.737: the Director only
+    { k: "customers", icon: "user", label: "Customers", g: "Sales" },
+    { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
+    { k: "payments", icon: "wallet", label: "Payments", g: "Sales" },
+    { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
+    { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
+    { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
+    { k: "modina", icon: "globe", label: "Modina Fashion", g: "Office" } // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
   const EO_MODULES = ["eooffice", "creditmemos", "projects", "billing", "purchase", "inventory", "outlets"]; // SQL 270: with Lot Purchases, Billing and E-Bills
@@ -1870,8 +1872,8 @@
   }
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
-    const items = MENU.filter((m) => m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
-    const main = items.map((m, i) => `<a href="#${m.k}" style="--i:${i}" class="${m.k === cur ? "active" : ""}"><span class="num">${ic(m.icon)}</span><span class="lbl">${esc(m.label)}</span></a>`).join("");
+    const items = MENU.filter((m) => m.boss ? isAdmin() : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
+    const main = items.map((m, i) => `${m.g && m.g !== items[i - 1]?.g ? `<div class="drawer-sep">${m.g}</div>` : ""}<a href="#${m.k}" style="--i:${i}" class="${m.k === cur ? "active" : ""}"><span class="num">${ic(m.icon)}</span><span class="lbl">${esc(m.label)}</span></a>`).join("");
     const other = OTHER.filter((o) => o[2]()).map(([k, label, , icon], j) => `<a href="#${k}" style="--i:${items.length + j + 1}" class="sub ${k === cur ? "active" : ""}"><span class="num">${ic(icon)}</span><span class="lbl">${esc(label)}</span></a>`).join("");
     const av = avatarUrl();
     const who = S.profile.full_name || S.session.user.email;
