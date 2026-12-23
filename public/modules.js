@@ -924,12 +924,12 @@
       // 3.74.1: deliveries submitted by the order paper wait for EMON HASAN (approved: COMPLETED and the invoice is made)
       sb.from("customer_orders").select("id", { count: "exact" }).eq("status", "approved").not("delivery_request_at", "is", null).order("delivery_request_at").limit(1).then((r) => (r.error ? { n: 0 } : { n: r.count || 0, id: r.data?.[0]?.id }), () => ({ n: 0 })),
       cnt(sb.from("order_insurance").select("id", head).eq("status", "review")),
-      cnt(sb.from("user_devices").select("id", head).eq("status", "pending")), // 3.80: a new device waits for approval
+      cnt(sb.from("user_devices").select("id", head).eq("status", "pending").not("held", "is", null)), // SQL 322: only a stopped device waits for EMON HASAN here
       cnt(sb.from("outlet_closures").select("id", head).eq("status", "pending")) // 3.99.196: a non-working day asked by a shop
     ]);
     return [[apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [prints, "Print request", "#printreqs"],
-      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "New device approval", "#logins"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
+      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [nwd, "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
   E.todoItems = todoItems;
 
@@ -3234,6 +3234,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
       </div>
       <div class="me-grid me-two"><div id="mpPk" hidden></div></div>
+      <h3 class="me-h" id="mpDevH" hidden>${ic("device")} My Devices</h3><div class="me-dev" id="mpDev" hidden></div>
       ${isAdmin() ? "" : `<h3 class="me-h">${ic("handshake")} My Agreements</h3><div id="mpAgr"></div>`}
       <h3 class="me-h">${ic("edit")} Signature &amp; Stamp</h3>
       <div class="me-grid me-two me-sig">
@@ -3295,6 +3296,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
     E.setRecords(emp ? `Employee: ${emp.employee_no}` : "My Profile");
     passkeyBox(); // 3.99.75
+    E.devicesBox?.(); // SQL 322
   };
   // 3.99.75: My Profile › Passkeys: the passkeys of this login (sign in with Face ID / fingerprint), add one, remove one
   async function passkeyBox() {

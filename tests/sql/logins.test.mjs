@@ -207,3 +207,147 @@ test("EMON HASAN's check opens the work history for that login only", { skip }, 
   ask("boss", "select public.vault_open('right')", b); assert.equal(open(b), false);
   assert.equal(open({ d: "boss", session: newSession() }), true);
 });
+
+// ---------- SQL 322: one trusted device ----------
+const J = (who, sql, o) => JSON.parse(ask(who, `select public.${sql}`, o) || "null");
+const CAT = "30000000-0000-4000-8000-000000000001", fresh = (d) => ({ d, session: newSession() });
+const FILE322 = () => db(readFileSync(new URL("322_trusted_devices.sql", SUPA), "utf8")).split("\n").pop();
+const data = `'{"model":"SAMSUNG A15","serial":"SN 123","phone":"0917","reason":"FIRST TRUSTED DEVICE"}'`;
+const devRow = (d, col) => db(`select ${col} from public.user_devices where user_id = '${CAT}' and device_id = '${dev(d)}'`);
+
+test("322: today's devices keep working: the one used last is trusted, the others work 1 month", { skip }, () => {
+  U.cat = CAT;
+  // the Requests list (SQL 315) of the other update, as small as possible
+  db(`create type private.request_row as (request_id uuid, revision timestamptz, request_no text, person text, what text, status text, decided_at timestamptz, decided_by text, link text, owners uuid[], matches jsonb, details jsonb);
+    create table private.request_kinds (kind text primary key, label text, rows_fn text, decide_fn text, ask jsonb);
+    create function private.trx_code(p_kind text, p_id uuid, p_at timestamptz) returns text language sql as $f$ select 'TRX-' || left(p_id::text, 8) $f$;
+    create function private.request_gate(p_kind text, p_id uuid) returns void language plpgsql as $f$ begin if coalesce(current_setting('test.gate', true), '') <> 'open' then raise exception 'Match the paper first.'; end if; end $f$;
+    set session_replication_role = replica;
+    insert into auth.users (id, email) values ('${CAT}', 'cat@example.test');
+    insert into public.profiles (id, email, username, full_name, role, status) values ('${CAT}', 'cat@example.test', 'cat', 'CAT LIM', 'staff', 'active');
+    drop view public.user_devices_list; drop index public.user_devices_one_trusted; drop trigger zz_device_life on public.user_devices;
+    alter table public.user_devices drop column trusted cascade, drop column expires_at, drop column waits_for;
+    create view public.user_devices_list with (security_invoker = true) as select d.id, d.user_id, d.device_id, d.name, d.status, d.how, d.ip_address, d.first_seen, d.last_seen, d.decided_by, d.decided_by_name, d.decided_at, p.full_name, p.email, p.role from public.user_devices d join public.profiles p on p.id = d.user_id;
+    insert into public.user_devices (user_id, device_id, name, status, last_seen) values ('${CAT}', '${dev("cat-old")}', 'TABLET', 'approved', now() - interval '9 days'), ('${CAT}', '${dev("cat")}', 'PHONE', 'approved', now()), ('${CAT}', '${dev("cat-x")}', 'OLD PC', 'blocked', now());`);
+  assert.match(FILE322(), /^322 OK: \d+ trusted devices, \d+ other devices.*Requests list: OK$/);
+  assert.equal(devRow("cat", "trusted || ' ' || coalesce(expires_at::text, 'no end')"), "true no end");
+  assert.equal(devRow("cat-old", "trusted || ' ' || (expires_at::date - current_date between 27 and 32)"), "false true");
+  assert.equal(devRow("cat-x", "trusted"), "f");
+  assert.match(FILE322(), /^322 OK/); // again: nothing moves
+  assert.equal(signIn("cat", { d: "cat" }), "approved");
+  assert.equal(signIn("cat", { d: "cat-old" }), "approved");
+});
+
+test("322: YES gives a code for 5 minutes, one time, and the trusted device keeps working", { skip }, () => {
+  const n = fresh("cat-n1"), t = fresh("cat");
+  assert.equal(signIn("cat", n), "pending");
+  assert.equal(ask("cat", "select public.device_ok()", n), "f");
+  let a = J("cat", "device_ask(true)", n);
+  assert.equal(a.trusted, "TEST PHONE"); assert.equal(a.answer, null); assert.equal(a.wait, 180);
+  assert.equal(J("cat", "device_asks()", n).length, 0); // the new device cannot answer itself
+  assert.equal(J("cat", "device_asks()", fresh("cat-old")).length, 0); // nor another device
+  assert.throws(() => J("cat", "device_code()", n), /Only your trusted device/);
+  const q = J("cat", "device_asks()", t);
+  assert.equal(q.length, 1);
+  assert.throws(() => J("cat", `device_answer('${q[0].id}', true)`, n), /Only your trusted device/);
+  assert.deepEqual(J("ben", "device_asks()", { d: "ben" }), []); // another person sees nothing
+  const c = J("cat", `device_answer('${q[0].id}', true)`, t);
+  assert.match(c.code, /^\d{6}$/); assert.match(c.qr, /^EODEV:[0-9a-f]{64}$/); assert.equal(c.seconds, 300);
+  assert.equal(J("cat", "device_ask()", n).answer, "yes");
+  const bad = String((+c.code + 1) % 1e6).padStart(6, "0");
+  assert.match(J("cat", `device_use('${bad}')`, n).error, /Wrong code. 4 tries left/);
+  assert.equal(J("cat", `device_use('${c.code}')`, n).status, "approved");
+  assert.equal(signIn("cat", n), "approved"); assert.equal(signIn("cat", t), "approved");
+  assert.equal(devRow("cat-n1", "expires_at::date - current_date between 27 and 32"), "t");
+  const m = fresh("cat-n2"); signIn("cat", m);
+  assert.match(J("cat", `device_use('${c.code}')`, m).error, /no code now/); // used one time
+  // the QR code from My Devices, too old, then a new one; 5 wrong codes end a code
+  const o = J("cat", "device_code()", t);
+  db("update private.device_codes set until = now() - interval '1 second' where used_at is null");
+  assert.match(J("cat", `device_use('${o.qr}')`, m).error, /older than 5 minutes/);
+  const x = J("cat", "device_code()", t);
+  for (let i = 0; i < 5; i++) J("cat", "device_use('EODEV:00')", m);
+  assert.match(J("cat", `device_use('${x.qr}')`, m).error, /no code now/);
+  assert.equal(J("cat", `device_use('${J("cat", "device_code()", t).qr}')`, m).status, "approved");
+  assert.equal(events("cat").filter((e) => e.startsWith("device_code_wrong")).length, 6);
+});
+
+test("322: NO blocks the new device and EMON HASAN is told at once", { skip }, () => {
+  const n = fresh("cat-thief"), t = fresh("cat");
+  signIn("cat", n); J("cat", "device_ask(true)", n);
+  const q = J("cat", "device_asks()", t);
+  db(`delete from public.notifications where user_id = '${U.boss}'`);
+  assert.equal(J("cat", `device_answer('${q[0].id}', false)`, t).blocked, true);
+  assert.equal(signIn("cat", n), "blocked");
+  assert.throws(() => J("cat", "device_use('123456')", n), /cannot be opened with a code/);
+  assert.equal(J("cat", `device_answer('${q[0].id}', true)`, t).old, true);
+  assert.equal(db(`select title from public.notifications where user_id = '${U.boss}'`), "LOGIN BLOCKED: NOT THE PERSON");
+});
+
+test("322: asking again waits 3, 6, 12, 24 minutes and starts again after 1 day", { skip }, () => {
+  const n = fresh("cat-n3"); signIn("cat", n);
+  const waits = [], older = (iv) => db(`update private.device_asks set at = at - interval '${iv}' where device = (select id from public.user_devices where device_id = '${dev("cat-n3")}')`);
+  for (const m of [3, 6, 12, 24]) { waits.push(J("cat", "device_ask(true)", n).wait / 60); J("cat", "device_ask(true)", n); older(`${m} minutes 1 second`); }
+  assert.deepEqual(waits, [3, 6, 12, 24]);
+  assert.equal(db(`select count(*) from private.device_asks a join public.user_devices d on d.id = a.device where d.device_id = '${dev("cat-n3")}'`), "4"); // too early: not sent
+  older("1 day");
+  assert.equal(J("cat", "device_ask(true)", n).wait, 180);
+});
+
+test("322: after 1 month another device is closed, stays in the list and is opened again; the trusted one has no end", { skip }, () => {
+  const n = fresh("cat-n1"), t = fresh("cat");
+  db(`update public.user_devices set expires_at = now() - interval '1 minute' where device_id = '${dev("cat-n1")}'`);
+  assert.equal(ask("cat", "select public.device_ok()", n), "f"); // at once, also before the next check
+  assert.equal(J("cat", "my_devices()", t).devices.find((d) => d.ends && new Date(d.ends) < new Date()).status, "expired");
+  assert.equal(signIn("cat", n), "pending");
+  J("cat", "device_ask(true)", n);
+  assert.ok(J("cat", "device_asks()", t).length); // the question comes again
+  assert.equal(J("cat", `device_use('${J("cat", "device_code()", t).code}')`, n).status, "approved");
+  const l = J("cat", "my_devices()", t);
+  assert.equal(l.trusted_here, true); assert.equal(l.devices[0].trusted, true); assert.equal(l.devices[0].ends, null); assert.ok(!JSON.stringify(l).includes("0123456789abcdef"));
+});
+
+test("322: a new trusted device: the printed request, and only the check of the Requests list approves it", { skip }, () => {
+  const n = fresh("cat-new"), b = fresh("boss"); signIn("cat", n);
+  assert.throws(() => J("cat", `device_request('{"model":"X"}')`, n), /Fill in the brand/);
+  const r = J("cat", `device_request(${data})`, n);
+  assert.match(r.trx, /^TRX-/); assert.equal(r.status, "waiting");
+  assert.equal(J("cat", "device_ask()", n).request.trx, r.trx); // printed again from the waiting page
+  assert.ok(!ask("boss", "select to_jsonb(q) from public.device_requests q", b).includes("TRX-"));
+  assert.throws(() => ask("cat", `select private.device_request_decide('${r.id}', true, null)`, n), /permission denied/);
+  assert.throws(() => ask("boss", `select private.device_request_decide('${r.id}', true, null)`, b), /permission denied/);
+  assert.throws(() => ask("boss", `select public.device_decide('${devRow("cat-new", "id")}', 'approve')`, b), /printed request/);
+  assert.equal(db("select person || ' ' || status || ' ' || (matches ->> 'serial') from private.req_device()"), 'CAT LIM waiting ["SN 123"]');
+  const as = (who, gate) => db(`begin; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who] })}', true), set_config('test.gate', '${gate}', true) \\g /dev/null\nselect private.req_device_decide('${r.id}', 'approve', null); commit;`);
+  assert.throws(() => as("boss", ""), /Match the paper first/);
+  assert.throws(() => as("ben", "open"), /Only EMON HASAN/);
+  as("boss", "open");
+  assert.equal(devRow("cat-new", "status || trusted"), "approvedtrue");
+  assert.equal(devRow("cat", "status || trusted || how"), "removedfalseREPLACED BY TEST PHONE");
+  assert.equal(signIn("cat", n), "approved");
+  assert.equal(db(`select count(*) from public.user_devices where user_id = '${CAT}' and trusted`), "1");
+  assert.equal(ask("cat", "select count(*) from public.device_requests", n), "1");
+  assert.equal(ask("ben", "select count(*) from public.device_requests", { d: "ben" }), "0");
+});
+
+test("322: EMON HASAN's trusted device is lost: the confirm step opens a new one, and nobody reads another device's number", { skip }, () => {
+  db(`update public.user_devices set status = 'removed' where user_id = '${U.boss}'`);
+  const o = { ...fresh("boss-lost"), amr: [{ method: "otp", timestamp: now() + 1 }] };
+  assert.equal(signIn("boss", o), "pending");
+  assert.equal(J("boss", "device_hold()", o).self, true);
+  assert.equal(confirm("boss", o), "approved");
+  assert.equal(signIn("boss", o), "approved");
+  assert.equal(J("boss", `device_request(${data})`, o).status, "waiting");
+  assert.throws(() => ask("cat", "select device_id from public.user_devices", { d: "cat-new" }), /permission denied/);
+  assert.equal(ask("cat", "select count(device_id) || ' ' || count(*) from public.user_devices_list", { d: "cat-new" }).split(" ")[0], "0");
+  assert.equal(ask("cat", `select count(*) from public.user_devices_list where user_id <> '${CAT}'`, { d: "cat-new" }), "0");
+  assert.ok(+ask("boss", "select count(device_id) from public.user_devices_list", { d: "boss-lost" }) > 5);
+});
+
+test("322: a trusted device stopped in a new country stays the trusted one after the confirm step", { skip }, () => {
+  const o = { d: "cat-new", place: "JP-Tokyo", session: newSession() };
+  assert.equal(signIn("cat", o), "pending");
+  assert.throws(() => J("cat", "device_code()", o), /Only your trusted device/);
+  assert.equal(confirm("cat", { ...o, amr: [{ method: "otp", timestamp: now() + 1 }] }), "approved");
+  assert.equal(devRow("cat-new", "trusted || coalesce(expires_at::text, '')"), "true");
+});
