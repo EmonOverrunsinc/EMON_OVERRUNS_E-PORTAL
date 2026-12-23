@@ -1,1 +1,2 @@
-• New name: EMON OVERRUNS ERP SYSTEM (it was E-Portal). Your sign-in and records stay the same
+• The phone's Back button goes back one page in the app (it closed the app on new phones). On the Dashboard it leaves the app
+• Back also closes an open window, preview, chat or the menu first
