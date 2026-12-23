@@ -10,7 +10,7 @@ Customers, invoicing, payments, statements of account, e-bills, staff and approv
 on the web and as apps for Android, Windows and Linux (Ubuntu).
 
 [![Website](https://img.shields.io/badge/website-emonoverruns.online-1f7a3a)](https://www.emonoverruns.online)
-[![Portal](https://img.shields.io/badge/portal-3.99.737-1f7a3a)](public/version.json)
+[![Portal](https://img.shields.io/badge/portal-3.99.738-1f7a3a)](public/version.json)
 [![Android](https://img.shields.io/badge/Android-3.5-3ddc84?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5)
 [![Windows](https://img.shields.io/badge/Windows-1.9.2-0078d4)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2)
 [![Linux](https://img.shields.io/badge/Ubuntu-1.0.1-e95420?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1)
@@ -51,7 +51,7 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Get it |
 |---|---|---|
-| Web | 3.99.737 | [www.emonoverruns.online](https://www.emonoverruns.online) |
+| Web | 3.99.738 | [www.emonoverruns.online](https://www.emonoverruns.online) |
 | Android | 3.5 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.5) |
 | Windows 11 | 1.9.2 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2) (updates itself) |
 | Linux (Ubuntu) | 1.0.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1) |
