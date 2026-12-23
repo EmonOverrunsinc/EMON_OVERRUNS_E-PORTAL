@@ -82,7 +82,12 @@
     });
     q.sort((x, y) => String(x.d).localeCompare(String(y.d)));
     pay(Math.max(0, num(c.opening_balance)), null);
+    // 3.99.737: the additional charges and the amounts added by a settlement take their turn too, by their date (an invoice
+    // of the same day first), as on the server; left out before, so a later invoice looked paid too early
+    const owed = (ctx.orders || []).filter((o) => o.status === "applied" && (o.subject_type === "charge" || (o.subject_type === "settlement" && o.adjust_type === "add")))
+      .map((o) => ({ d: isoDay(new Date(o.applied_at || o.created_at)), amount: num(o.amount) })).sort((x, y) => x.d.localeCompare(y.d));
     const rows = invs.map((i, k) => {
+      while (owed.length && owed[0].d < String(i.invoice_date)) pay(owed.shift().amount, null);
       let [need, last] = start[k];
       [need, last] = pay(need, last);
       // paid or not comes from the server (invoice_balances); the payments only date it

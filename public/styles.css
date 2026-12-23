@@ -8035,3 +8035,39 @@ html { touch-action: pan-x pan-y; }
 .eo-bubble .chat-panel { width: 100vw; box-shadow: none; transition: none; }
 .eo-bubble .chat-panel .cp-x { display: none; }
 .eo-bubble #drawer, .eo-bubble .statusbar { display: none; }
+
+/* 3.99.737: ANALYSIS (modules20.js) */
+#anBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+#anBody > .box, #anBody .an-two > .box { margin: 0; }
+.an-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+.an-sub { margin: 0 0 12px; color: var(--ink-soft); font-size: 13px; } .an-sub b { color: var(--ink); }
+.an-n { margin-left: 8px; margin-right: auto; padding: 1px 9px; border-radius: 99px; background: #fff7e0; color: #7a5800; font-size: 13px; }
+.an-none { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ok); font-weight: 600; } .an-none .ic { width: 18px; height: 18px; }
+.an-fu { border-top: 1px solid #e9edf5; } .an-fu:first-child { border-top: 0; }
+.an-fu summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; } .an-fu summary::-webkit-details-marker { display: none; }
+.an-fu summary i { font-style: normal; font-weight: 700; color: var(--ink-soft); } .an-fu summary em { margin-left: auto; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.an-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #eaf0fb; color: #1d4fb0; } .an-ic .ic { width: 17px; height: 17px; }
+a.an-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 8px 9px 40px; border-radius: 8px; color: var(--ink); text-decoration: none; } a.an-row[hidden] { display: none; }
+a.an-row:hover { background: #f4f7fd; }
+.an-row span { min-width: 0; } .an-row b { display: block; font-size: 13.5px; } .an-row small { color: var(--ink-soft); font-size: 12px; }
+.an-r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.an-more { margin: 6px 0 10px 40px; }
+.an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.an-kpi { padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-1); min-width: 0; }
+.an-kpi small { display: block; color: var(--ink-soft); font-size: 12.5px; } .an-kpi b { display: block; margin: 3px 0; font-size: 21px; color: #1d4fb0; overflow-wrap: anywhere; }
+.an-ch { font-size: 12.5px; color: var(--ink-soft); } .an-ch.good { color: #1a7535; } .an-ch.bad { color: #b3261e; }
+.an-key { display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 0; border-radius: 3px; vertical-align: -1px; } .an-sub .an-key + .an-key, .an-sub .an-key.an-out { margin-left: 12px; }
+i.an-in { background: #1d4fb0; } i.an-out { background: #c98500; } path.an-in { fill: #1d4fb0; } path.an-out { fill: #c98500; }
+.an-plot { display: block; width: 100%; height: auto; } .an-sel { fill: #eef3fc; } .an-hit { fill: transparent; cursor: pointer; }
+.an-month { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: #f8fafd; font-size: 13px; }
+.an-mh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; } .an-month .neg { color: #b3261e; }
+.an-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px 28px; margin-top: 8px; }
+.an-sides h4, .an-sides p { display: flex; align-items: center; margin: 0; padding: 4px 0; font-size: 13px; } .an-sides h4 b, .an-sides p span { margin-left: auto; font-variant-numeric: tabular-nums; } .an-sides p { color: var(--ink-soft); }
+.an-table { margin-top: 10px; } .an-table summary { cursor: pointer; min-height: 32px; color: #1d4fb0; font-size: 13px; }
+.an-bars > div { display: grid; grid-template-columns: minmax(96px, 150px) 1fr auto; align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; }
+.an-bars i { height: 12px; } .an-bars u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1d4fb0; } .an-bars b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 560px) {
+  .an-kpis { grid-template-columns: 1fr 1fr; gap: 10px; } .an-kpi { padding: 12px; } .an-kpi b { font-size: 16px; }
+  .an-bars > div { grid-template-columns: 1fr auto; gap: 3px 10px; } .an-bars i { grid-column: 1 / -1; grid-row: 2; }
+  a.an-row { padding-left: 4px; padding-right: 4px; } .an-more { margin-left: 4px; }
+}
