@@ -808,7 +808,7 @@
         <div><label for="osOut">Cash Out <button type="button" class="linkbtn os-all" id="osAll">All</button></label><input id="osOut" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
         <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
-        <div class="span2 os-pcs-f"><label for="osPcs">Pcs Sold <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
+        <div class="span2 os-pcs-f"><label for="osPcs">Quantity <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
         ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
         <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note${ask ? "" : " and photos"}</summary>
@@ -1305,7 +1305,7 @@
         <div class="dsr-resp w2"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${r.note ? `<div class="w3"><small>Note</small><b>${esc(r.note)}</b></div>` : ""}</div>
       <div class="soa-tiles t5">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
-      <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}${r.pcs_sold != null ? row("Pcs Sold", `${pcs(r.pcs_sold)} PCS`) : ""}</tbody></table></div>
+      <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}${r.pcs_sold != null ? row("Quantity", `${pcs(r.pcs_sold)} PCS`) : ""}</tbody></table></div>
       ${list("Expenses", xp.map((x) => `<tr><td>DAILY OPERATION COST</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Description"], ["Amount", 1]])}
       ${list("Cash Out", co.map((x) => `<tr><td>${esc(x.payee || "—")}</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Cash Out To"], ["Amount", 1]])}
       <div class="soa-sec"><h4>I Received</h4><table class="soa-t"><tbody>
@@ -1379,7 +1379,7 @@
     const card = (r) => `<article class="sc-card" data-id="${esc(r.id)}">
         <header><a href="#outlet/${esc(r.outlet_id)}/${esc(r.day.slice(0, 7))}"><b>${esc(r.code)}</b>${r.name && r.name !== r.code ? ` <span>${esc(r.name)}</span>` : ""}</a><time>${esc(mdy(r.day))}</time></header>
         <div class="sc-total"><small>Total Sales</small><b>${P(r.total)}</b>${r.changed ? E.pill("partial", "CHANGED") : ""}</div>
-        <div class="sc-lines">${line("Cash", P(r.cash))}${line("GCash", P(r.gcash))}${num(r.other) ? line("Other", P(r.other)) : ""}${line("Expenses", P(r.expenses))}${line("Cash out", P(r.cashout))}${r.pcs != null ? line("Pcs sold", pcs(r.pcs)) : ""}
+        <div class="sc-lines">${line("Cash", P(r.cash))}${line("GCash", P(r.gcash))}${num(r.other) ? line("Other", P(r.other)) : ""}${line("Expenses", P(r.expenses))}${line("Cash out", P(r.cashout))}${r.pcs != null ? line("Quantity", pcs(r.pcs)) : ""}
           ${r.changed && r.office != null ? line("In the office books now", P(r.office), "old") : ""}</div>
         <p class="sc-by">${r.by_name ? `Recorded by ${esc(r.by_name)}` : ""}${r.note ? `<br>${esc(r.note)}` : ""}</p>
         <footer><button type="button" class="btn sc-ok" data-ok="${esc(r.id)}">${ic("check")} VERIFIED</button><button type="button" class="btn sc-no" data-no="${esc(r.id)}">${ic("x")} REJECTED</button></footer></article>`;
@@ -1440,7 +1440,7 @@
     const counted = rows.filter((r) => r.day), first = rows.length - counted.length;
     const noPcs = sum(counted, "days_no_pcs"), noInv = sum(counted, "invoices_no_pcs"), toPay = sum(rows, (r) => Math.max(0, due.get(r.customer_id) || 0));
     const warn = [first ? `${first} store${first === 1 ? " has" : "s have"} no count yet. Open the store and press <b>Stock Count</b>.` : "",
-      noPcs ? `${noPcs} sales day${noPcs === 1 ? " has" : "s have"} no <b>Pcs Sold</b>, so the pcs now can be too high.` : "",
+      noPcs ? `${noPcs} sales day${noPcs === 1 ? " has" : "s have"} no <b>Quantity</b>, so the pcs now can be too high.` : "",
       noInv ? `${noInv} store invoice${noInv === 1 ? " has" : "s have"} no pcs.` : ""].filter(Boolean);
     $("#skBody").innerHTML = `<div class="sa-kpis sk-kpis"><div class="sa-k"><small>Pcs in the Stores</small><b>${pcs(sum(counted, "now"))}</b></div><div class="sa-k${toPay > 0.004 ? " warn" : ""}"><small>Stores Still to Pay</small><b>${bal.error ? "—" : `PHP ${peso(toPay)}`}</b></div></div>
       ${warn.length ? `<div class="banner warn">${ic("info")} <span>${warn.join("<br>")}</span></div>` : ""}<div id="skRes"></div>`;
@@ -1558,7 +1558,7 @@
         ${d.cust ? `<div class="w2"><small>Store Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
     const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
-      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Pcs sold <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
+      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Quantity <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
     blocks.push(head + info + tiles + await last30(o, m === monthNow() ? today() : monthEnd(m)).catch(() => ""));
     // a table: its title, its head, its rows (split over pages) and its total
     const table = (title, cols, rows, foot, cls = "") => {
