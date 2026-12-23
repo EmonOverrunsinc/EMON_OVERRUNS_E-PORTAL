@@ -259,7 +259,7 @@
     const q = data.request;
     box.hidden = false;
     box.innerHTML = `<div class="md-list">${data.devices.map((d) => `<div class="dev-row ${d.trusted ? "md-trust" : ""}">${ic(d.trusted ? "shield" : "device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}</b>
-        <small>${d.trusted ? E.pill("approved", "TRUSTED") : ""}${d.trusted && d.status === "approved" ? "" : pill2(d.status)}${d.here ? ` <span class="pill closed">THIS DEVICE</span>` : ""} last used ${esc(ago(d.last))}${d.trusted ? " · no end" : d.ends ? ` · ${d.status === "expired" ? "ended" : "until"} ${esc(E.mdy(String(d.ends).slice(0, 10)))}` : ""}</small></div>
+        <small>${d.trusted ? E.pill("approved", "TRUSTED") : ""}${d.trusted && d.status === "approved" ? "" : pill2(d.status)}${d.here ? ` <span class="pill active">THIS DEVICE</span>` : ""} last used ${esc(ago(d.last))}${d.trusted ? " · no end" : d.ends ? ` · ${d.status === "expired" ? "ended" : "until"} ${esc(E.mdy(String(d.ends).slice(0, 10)))}` : ""}</small></div>
         ${d.here ? "" : `<button type="button" class="btn small ico" data-md="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name || "device")}">${ic("trash")}</button>`}</div>`).join("")}</div>
       ${q ? `<div class="la-wait">${ic("clock")}<span><b>TRUSTED DEVICE REQUEST</b> ${esc(q.device_name)}<small>WAITING FOR REVIEW · ${esc(fmt(q.asked_at))}</small></span><button type="button" class="btn small" id="mdPrint">${ic("print")} Print</button></div>` : ""}
       <div class="btnrow">${data.trusted_here ? `<button type="button" class="btn primary" id="mdAdd">${ic("plus")} Add a Device</button>` : data.list ? `<button type="button" class="btn" id="mdTrust">${ic("shield")} Make This My Trusted Device</button>` : ""}</div>
