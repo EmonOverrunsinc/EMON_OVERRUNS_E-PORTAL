@@ -263,3 +263,26 @@ test("Store stock: last count + invoiced - returned - sold, and an employee neve
   assert.throws(() => get("shop", count(5, 9) + count(6, 8), "store_stock()"), /newer count/);
   assert.throws(() => get("shop", count(-1, 9), "store_stock()"), /Check the date/);
 });
+
+test("Box ledger: a locked record no by batch and year, and the status of a box by itself", { skip }, () => {
+  const box = (s, batch, x = "") => `('${s}', '${batch}', 10, ${x || "null, null, null"})`;
+  const setup = `reset role; delete from public.box_stock; insert into public.box_stock (serial_no, batch, qty, ship_date, release_date, price) values
+    ${[box("B-2", "b7", "'2026-01-20', null, null"), box("B-1", "B7", "'2026-01-20', '2026-02-10', null"), box("C-1", "C1", "'2026-02-05', '2026-03-01', 90"), box("D-1", "B7", "'2027-01-03', null, null"), box("E-1", ""), box("F-1", "F9")].join(", ")};
+    insert into public.customer_order_boxes (order_id, serial_no) values ('${ORD}', 'F-1'); set local role authenticated; `;
+  const rows = (more = "", who = "boss") => JSON.parse(as(who, `${setup}${more} select coalesce(json_object_agg(serial_no, json_build_array(record_no, state)), '{}') from public.box_book`).split("\n").filter(Boolean).pop());
+  const r = rows();
+  assert.deepEqual(r["B-1"], ["AA2026010001", "stock"]); assert.deepEqual(r["B-2"], ["AA2026010002", "shipped"]);
+  assert.deepEqual(r["C-1"], ["AB2026020001", "sold"]);
+  assert.deepEqual(r["D-1"], ["AA2027010001", "shipped"], "a new year starts at AA again");
+  assert.equal(r["E-1"][0], null, "no batch, no record no yet"); assert.equal(r["E-1"][1], "prepared"); assert.equal(r["F-1"][1], "order");
+  // a box taken out and read again keeps its number; a later box of the batch goes on
+  const again = rows(`reset role; delete from public.box_stock where serial_no = 'B-1'; insert into public.box_stock (serial_no, batch, qty) values ('A-0', 'B7', 1), ('B-1', 'ZZ', 1); set local role authenticated;`);
+  assert.equal(again["B-1"][0], "AA2026010001"); assert.match(again["A-0"][0], /^AA202701000[2]$/, "no date: the newest year of its batch");
+  assert.throws(() => as("boss", `${setup} reset role; update public.box_records set record_no = 'X'`), /locked/);
+  assert.throws(() => as("boss", `${setup} reset role; delete from public.box_records`), /locked/);
+  assert.throws(() => as("boss", `${setup} update public.box_records set seq = 9`), /permission denied/);
+  const b = JSON.parse(as("boss", `${setup} select to_json(x) from public.box_batch_book x where batch = 'C1'`).split("\n").filter(Boolean).pop());
+  assert.equal(b.boxes, 1); assert.equal(b.sold, 1);
+  assert.equal(as("shop", `${setup} select count(*) from public.box_book`).split("\n").pop(), "0");
+  assert.equal(run(at(NAME), "select private.batch_letters(0) || private.batch_letters(27) || private.batch_letters(675) || private.batch_letters(676)").trim(), "AABBZZAAA");
+});

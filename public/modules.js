@@ -2843,7 +2843,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       return { ...b, st, order: o, sale: sl, price, amount: st === "sold" ? num(sl?.total) || price * num(b.qty) : 0,
         invoice: sl?.invoice_no || b.sheet_invoice || "", soldOn: sl?.sold_at ? String(sl.sold_at).slice(0, 10) : b.sold_date || "" };
     });
-    const LBL = { sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "IN STOCK" };
+    const LBL = { prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
     const stPill = (k) => (BX ? BX.pill(k) : pill(k, LBL[k]));
     const sum = (list, f) => list.reduce((s, r) => s + num(f(r)), 0);
     const of = (k) => rows.filter((r) => r.st === k);
@@ -2869,7 +2869,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ["Shipping Date", span((r) => r.ship_date)], ["Released Date", span((r) => r.release_date)], ["Arrival Date", span((r) => r.arrival_date)], ["Date Sold", span((r) => (r.st === "sold" ? r.soldOn : ""))]]
       .filter(([, v], i) => i === 0 || v);
     const counts = [["Boxes", qtyText(rows.length)], ["Pcs", qtyText(pcs)], ["Sold Boxes", qtyText(soldRows.length), "ok"],
-      ["In Stock", qtyText(of("stock").length), "bad"], ...(avgPrice ? [["Avg Price", peso(avgPrice)]] : []), ["Total Cost", `PHP ${peso(totalCost)}`, "cost"], ["On Order", qtyText(of("order").length)], ...(arr ? [["Shipped", qtyText(of("shipped").length)]] : [])];
+      ["Warehouse", qtyText(of("stock").length), "bad"], ...(avgPrice ? [["Avg Price", peso(avgPrice)]] : []), ["Total Cost", `PHP ${peso(totalCost)}`, "cost"], ["On Order", qtyText(of("order").length)], ...(arr ? [["Shipped", qtyText(of("shipped").length)]] : []), ...(of("prepared").length ? [["Prepared", qtyText(of("prepared").length)]] : [])];
     const cols = [{ label: "#", num: true, get: (r) => String(rows.indexOf(r) + 1) }, { label: "Serial No", key: "serial", html: (r) => `<b class="mono nw">${esc(r.serial_no)}</b>` },
       { label: "Product", wrap: true, get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN No", get: (r) => r.ctn || "" }, { label: "Style No", get: (r) => (r.style && r.style !== "-" ? r.style : "") }, // 3.99.506
       { label: "Pcs", key: "pcs", num: true, get: (r) => qtyText(r.qty) }, { label: "Price", key: "price", num: true, get: (r) => (r.price ? peso(r.price) : "") },
@@ -3331,7 +3331,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
     ["Lot Purchases", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
     ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
-    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"]];
+    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"]];
   async function dataBackup(btn) {
     if (btn.disabled) return;
     btn.disabled = true; const msg = $("#bkMsg"), sheets = [], skipped = [];

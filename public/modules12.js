@@ -7,25 +7,29 @@
 (() => {
   "use strict";
   const E = window.EO, V = window.EO_VIEWS;
-  const { sb, S, esc, peso, isoToday, mdy, $, toast, fail, ic, busy, num, qtyText, isAdmin } = E;
+  const { sb, S, esc, peso, isoToday, mdy, $, $$, toast, fail, ic, busy, num, qtyText, isAdmin } = E;
 
   // ---------- boxes (the box database read from the sheet) ----------
-  // 3.99.38: the state of a box: SOLD (green) when its order is invoiced or the sheet has its PRICE; ON ORDER; SHIPPED (on the
-  // way) when the sheet has a DATE OF ARRIVAL column and the box has no date yet; else IN STOCK (red: arrived, not sold)
-  const BOX_STATE = { sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "IN STOCK" };
-  const BOX_PILL = { sold: "bx-sold", order: "bx-order", shipped: "bx-ship", stock: "bx-stock" };
-  function boxKey(b, o, sale, hasArrival) {
+  // 3.99.741: the status of a box, by itself: PREPARED (no date yet) > SHIPPED (it has a date of ship) > WAREHOUSE (it has a
+  // released or arrival date) > ON ORDER (on a purchase order) > SOLD (invoiced, or sold in the sheet). The same rule is in
+  // the view box_book (SQL 312). Old sheets without a date column: SHIPPED / WAREHOUSE as before.
+  const BOX_STATE = { prepared: "PREPARED", shipped: "SHIPPED", stock: "WAREHOUSE", order: "ON ORDER", sold: "SOLD" };
+  const BOX_PILL = { prepared: "bx-prep", sold: "bx-sold", order: "bx-order", shipped: "bx-ship", stock: "bx-stock" };
+  function boxKey(b, o, sale, dates) {
     if (sale || o?.status === "completed" || num(b?.price) > 0 || b?.sold_date || b?.sheet_invoice) return "sold"; // (3.99.39: a DATE SOLD or INVOICE NO in the sheet too)
     if (o && o.status !== "cancelled") return "order";
-    if (hasArrival && b && !b.arrival_date) return "shipped";
-    return "stock";
+    if (!b || b.release_date || b.arrival_date) return "stock";
+    if (b.ship_date) return "shipped";
+    if (b.added_at || dates === "ship") return "prepared";
+    return dates ? "shipped" : "stock";
   }
-  // whether the sheet read last has a DATE OF ARRIVAL column (then a box without a date is SHIPPED)
+  // which dates the boxes have: "ship" (dates of ship), true (only dates of arrival) or false (none)
   let HAS_ARR = null;
   const hasArrival = async () => {
     if (HAS_ARR && Date.now() - HAS_ARR.at < 60000) return HAS_ARR.v;
-    const r = await sb.from("ai_settings").select("value").eq("key", "box_sheet_read").maybeSingle().then((x) => x, () => ({}));
-    HAS_ARR = { at: Date.now(), v: !!r.data?.value?.has_arrival }; return HAS_ARR.v;
+    const any = (k) => sb.from("box_stock").select("serial_no").not(k, "is", null).limit(1).then((x) => !!x.data?.length, () => false);
+    const [ship, arr] = await Promise.all([any("ship_date"), any("arrival_date")]);
+    HAS_ARR = { at: Date.now(), v: ship ? "ship" : arr }; return HAS_ARR.v;
   };
   E.boxStatus = { key: boxKey, label: BOX_STATE, pill: (k) => E.pill(BOX_PILL[k], BOX_STATE[k]), hasArrival };
 
@@ -88,9 +92,9 @@
   }
   // 3.99.38: the columns are found by their TITLES in the top row (any order); a sheet without titles is read as
   // A serial no, B product, C brand, D CTN, E style, F qty, G batch, H price. Every other titled column is kept (extra).
-  const COL_RE = { serial_no: /serial|^s\.?\s*n\.?o?$|box\s*no/, product: /product|item|article|description/, brand: /brand/, ctn: /ctn|carton/, style: /style|code/,
+  const COL_RE = { serial_no: /serial|^s\.?\s*n\.?o?$|box\s*no/, product: /product|item|article|description/, brand: /brand/, ctn: /ctn|carton/, style: /style|(product|item)\s*code/,
     qty: /qty|pcs|quantity|pieces/, batch: /batch|lot/, price: /price|rate/, arrival: /arriv|received\s*date|date\s*in\b/,
-    work_place: /work\s*place|location/, ship: /ship/, released: /releas/, sold_on: /sold|sale\s*date|date\s*of\s*sale/, invoice: /invoice|inv\.?\s*no/ };
+    work_place: /work\s*place|location/, ship: /^(?!.*(company|code|name|area|address)).*ship/, released: /releas/, sold_on: /sold|sale\s*date|date\s*of\s*sale/, invoice: /invoice|inv\.?\s*no/ };
   // a date written in the sheet → yyyy-mm-dd ("" when it is not a date)
   const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, agu: 8, agt: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12 }; // (Agust, Okt as typed)
   function sheetDate(t) {
@@ -143,6 +147,29 @@
   const fromDb = (b) => ({ serial_no: b.serial_no, product: b.product || "", brand: b.brand || "", ctn: b.ctn || "", style: b.style || "", qty: num(b.qty) ? String(b.qty) : "", batch: b.batch || "",
     price: b.price != null ? String(b.price) : "", arrival: b.arrival_date || "", ship: b.ship_date || "", released: b.release_date || "", sold_on: b.sold_date || "", invoice: b.sheet_invoice || "", work_place: b.work_place || "", extra: b.extra || {} });
   const sheetLinks = (t) => [...new Set(String(t || "").split(/[\s,]+/).map((x) => x.trim()).filter((x) => sheetIdOf(x)))].slice(0, 20);
+  // every sheet must be read; else nothing is changed (no box is lost)
+  async function readSheets(urls, tab, step = () => {}) {
+    const lists = [];
+    for (const [i, url] of urls.entries()) {
+      step(`Reading sheet ${i + 1} of ${urls.length}…`);
+      try { lists.push(boxesOf(await readSheetCsv(url).catch(() => readSheet(url, tab)))); }
+      catch (err) { throw new Error(`Sheet ${i + 1} could not be read, so nothing was changed. ${err.message || ""}`); }
+    }
+    return mergeBoxes(lists);
+  }
+  // 3.99.741: the sheet is read again by itself when this page opens and the last read is older than 30 minutes. When the
+  // sheet suddenly has a lot fewer boxes, nothing is changed: the Director looks and presses Read Sheet.
+  async function autoRead() {
+    const { data } = await sb.from("ai_settings").select("key, value").in("key", ["box_sheet", "box_sheet_read"]);
+    const of = (k) => (data || []).find((x) => x.key === k)?.value || {}, cfg = of("box_sheet"), last = of("box_sheet_read");
+    const urls = cfg.urls || (cfg.url ? [cfg.url] : []);
+    if (!urls.length || !last.read_at || Date.now() - new Date(last.read_at) < 18e5) return "";
+    const { boxes } = await readSheets(urls, cfg.tab || "DATABASE");
+    const { count } = await sb.from("box_stock").select("serial_no", { count: "exact", head: true }).is("added_at", null);
+    if (boxes.length < (count || 0) * 0.9) return `The Google Sheet has ${qtyText(boxes.length)} boxes but ${qtyText(count)} are saved, so nothing was changed. Check the sheet, then press Read Sheet.`;
+    await saveBoxes(boxes, `Google Sheets (${urls.length}), by itself`);
+    return "ok";
+  }
   async function saveBoxes(boxes, source) {
     if (!boxes.length) throw new Error("No boxes found: column A must have the serial no (for example U20261240).");
     const { data, error } = await sb.rpc("replace_box_stock", { p_rows: boxes, p_source: source });
@@ -166,7 +193,9 @@
   // ADD BOX, or the details of a box of the list (b)
   async function boxDialog(b, done) {
     const v = (k) => esc(String(b?.[k] ?? "")), list = await places();
-    const m = E.modal(b ? `Box ${b.serial_no}` : "Add Box", `<div class="formgrid"><div class="fields wide">
+    const m = E.modal(b ? `Box ${b.serial_no}` : "Add Box", `${b?.record_no ? `<div class="bxl-rec"><div><small>${ic("lock")} Record No</small><b class="mono">${esc(b.record_no)}</b></div><div><small>Status</small>${E.boxStatus.pill(b._st)}</div>
+        ${b.order_no ? `<div><small>Purchase Order</small><a href="#custorder/${esc(b.order_id)}" data-go>${esc(b.order_no)}</a></div>` : ""}${b.invoice_no ? `<div><small>Invoice</small><b>${esc(b.invoice_no)}</b></div>` : ""}
+        ${b.ship_date ? `<div><small>Date of Ship</small><b>${esc(mdy(b.ship_date))}</b></div>` : ""}${b.release_date ? `<div><small>Released Date</small><b>${esc(mdy(b.release_date))}</b></div>` : ""}${b.company ? `<div><small>Company</small><b>${esc(b.company)}</b></div>` : ""}${b.company_code ? `<div><small>Code</small><b>${esc(b.company_code)}</b></div>` : ""}${b.area ? `<div><small>Area</small><b>${esc(b.area)}</b></div>` : ""}</div>` : ""}<div class="formgrid"><div class="fields wide">
         <label for="bxSer">Serial No *</label><input type="text" id="bxSer" maxlength="60" autocomplete="off" value="${v("serial_no")}" placeholder="e.g. U20261240" ${b ? "disabled" : ""}>
         <label for="bxPlace">Work Place</label><input type="text" id="bxPlace" maxlength="80" list="bxPlaces" autocomplete="off" value="${v("work_place")}" placeholder="Choose or type, e.g. SHOP-1"><datalist id="bxPlaces">${list.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
         <label for="bxProd">Product</label><input type="text" id="bxProd" maxlength="120" value="${v("product")}">
@@ -182,6 +211,7 @@
       `${b?.added_at ? `<button type="button" class="btn danger" data-del>${ic("trash")} Remove</button>` : ""}<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} ${b ? "Save" : "Add Box"}</button>`, { wide: true });
     const at = (id) => $("#" + id, m.el).value.trim();
     $("[data-x]", m.el).onclick = m.close;
+    if ($("[data-go]", m.el)) $("[data-go]", m.el).addEventListener("click", () => m.close());
     if ($("[data-del]", m.el)) $("[data-del]", m.el).onclick = async () => {
       if (!(await E.confirmBox(`Remove box <b>${esc(b.serial_no)}</b> from the box sheet?`, { title: "Remove Box", ok: "Remove", danger: true }))) return;
       const { error } = await sb.rpc("box_remove", { p_serial: b.serial_no });
@@ -202,46 +232,92 @@
   V.boxsheet = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
     E.shell("boxsheet", "Billing › Box Sheet", `
-      <div class="bxs-top"><label class="emd-q">${ic("search")}<input type="search" id="bxQ" placeholder="Serial no, product, brand, batch" aria-label="Search boxes" autocomplete="off"></label>
+      <div class="bxs-top"><label class="emd-q">${ic("search")}<input type="search" id="bxQ" placeholder="Record no, serial no, product, batch" aria-label="Search boxes" autocomplete="off"></label>
         <button type="button" class="btn primary" id="bxAdd">${ic("plus")} Add Box</button></div>
+      <div class="banner warn" id="bxWarn" hidden></div>
+      <div class="seg bxl-seg" id="bxSeg"><button type="button" data-m="batches">Batches</button><button type="button" data-m="boxes">All Boxes</button></div>
+      <p class="bxl-at" id="bxAt" hidden></p><div class="seg bxl-seg" id="bxStates" hidden></div>
       <p class="muted bxs-n" id="bxN" role="status"></p><div id="bxRes">${busy("Loading boxes")}</div><div class="btnrow bxs-pages" id="bxPages"></div>
       <details class="bxs-src"><summary>${ic("download")} Google Sheet and CSV</summary><div id="bxSrc">${busy()}</div></details>`);
     const here = E.stillHere(), fresh = E.loadGuard();
-    let page = 0, q = "";
-    const arr = hasArrival();
-    async function load() {
-      const ok = fresh();
-      let ask = sb.from("box_stock").select("*", { count: "exact" });
-      const w = q.replace(/[%_,()\\"]/g, " ").trim();
-      if (w) ask = ask.or(["serial_no", "product", "brand", "batch"].map((k) => `${k}.ilike."%${w}%"`).join(","));
-      const { data, error, count } = await ask.order("serial_no").range(page * PAGE, page * PAGE + PAGE - 1);
-      if (!ok()) return;
-      if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet needs the database updates <b>050 and 099</b>." : esc(error.message)}</div>`; $("#bxPages").innerHTML = ""; return; }
-      const rows = data || [], total = count || 0, ser = rows.map((r) => r.serial_no);
-      // the status of each box of this page: on an order, sold, shipped or in stock
-      const [on, sd, ha] = await Promise.all([
-        ser.length ? sb.from("customer_order_boxes").select("serial_no, customer_orders(order_no, status)").in("serial_no", ser).then((r) => r.data || [], () => []) : [],
-        ser.length ? sb.from("box_sales").select("serial_no, invoice_no").in("serial_no", ser).then((r) => r.data || [], () => []) : [], arr]);
-      if (!ok()) return;
-      const ord = new Map(on.filter((x) => x.customer_orders && x.customer_orders.status !== "cancelled").map((x) => [x.serial_no, x.customer_orders])), sold = new Map(sd.map((x) => [x.serial_no, x]));
-      rows.forEach((r, i) => { r._no = page * PAGE + i + 1; r._st = boxKey(r, ord.get(r.serial_no), sold.get(r.serial_no), ha); });
-      $("#bxN").textContent = `${qtyText(total)} box${total === 1 ? "" : "es"}${w ? " found" : ""}`;
-      $("#bxRes").innerHTML = E.grid({ cols: [{ label: "No", num: true, get: (r) => r._no }, { label: "Serial No", html: (r) => `<b class="mono">${esc(r.serial_no)}</b>` },
-        { label: "Work Place", get: (r) => r.work_place || "—" }, { label: "Product", get: (r) => r.product || "" }, { label: "Brand", get: (r) => r.brand || "" }, { label: "CTN", get: (r) => r.ctn || "" },
-        { label: "Style", get: (r) => r.style || "" }, { label: "Qty", num: true, get: (r) => qtyText(r.qty) }, { label: "Batch", get: (r) => r.batch || "" },
-        { label: "Price", num: true, get: (r) => (num(r.price) ? peso(r.price) : "") }, { label: "Arrival", get: (r) => (r.arrival_date ? mdy(r.arrival_date) : "") }, { label: "Status", html: (r) => E.boxStatus.pill(r._st) }],
-        rows, onRow: true, limit: 0, empty: w ? "No box matches the search." : "No boxes yet. Press Add Box, or read your Google Sheet below." });
-      E.bindGrid($("#bxRes"), rows, (r) => boxDialog(r, load));
+    let page = 0, q = "", st = "", batch = "", mode = "batches", book = true; // book: SQL 312 is there
+    const KEYS = Object.keys(BOX_STATE), LEDGER = { prepared: "prepared", shipped: "shipped", stock: "stock", order: "on_order", sold: "sold" };
+    const no312 = (e) => /box_book|box_batch_book|schema cache|PGRST20|42P01/.test(`${e?.code || ""} ${e?.message || ""}`);
+    const words = () => q.replace(/[%_,()\\"]/g, " ").trim();
+    const pages = (total) => {
       const last = Math.max(0, Math.ceil(total / PAGE) - 1);
       $("#bxPages").innerHTML = last ? `<button type="button" class="btn small" id="bxPrev" ${page ? "" : "disabled"}>${ic("back")} Previous</button><span class="muted">Page ${page + 1} of ${last + 1}</span><button type="button" class="btn small" id="bxNext" ${page < last ? "" : "disabled"}>Next ${ic("next")}</button>` : "";
       if (last) { $("#bxPrev").onclick = () => { page--; load(); }; $("#bxNext").onclick = () => { page++; load(); }; }
-      E.setRecords(`Boxes: ${qtyText(total)}`);
+    };
+    const top = () => {
+      $$("#bxSeg button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+      $("#bxSeg").hidden = !book; $("#bxAt").hidden = !batch;
+      if (batch) { $("#bxAt").innerHTML = `Batch <b>${esc(batch)}</b> <button type="button" class="btn small" id="bxOff">${ic("x")} All Batches</button>`; $("#bxOff").onclick = () => { batch = ""; mode = "batches"; page = 0; load(); }; }
+    };
+    // every batch: its boxes, its record numbers, where the boxes are, and the shipment of the sheet
+    async function batches(ok) {
+      let ask = sb.from("box_batch_book").select("*", { count: "exact" });
+      if (words()) ask = ask.or(["batch", "company", "company_code", "area", "first_no"].map((k) => `${k}.ilike."%${words()}%"`).join(","));
+      const { data, error, count } = await ask.order("ship_date", { ascending: false, nullsFirst: true }).order("batch").range(page * PAGE, page * PAGE + PAGE - 1);
+      if (!ok()) return;
+      if (error && no312(error)) { book = false; mode = "boxes"; return load(); }
+      if (error) { $("#bxRes").innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
+      const rows = data || [], total = count || 0;
+      $("#bxN").textContent = `${qtyText(total)} batch${total === 1 ? "" : "es"}`;
+      $("#bxRes").innerHTML = E.grid({ cols: [{ label: "Batch", html: (r) => `<b>${esc(r.batch)}</b>` }, { label: "Record No", html: (r) => (r.first_no ? `<b class="mono nw">${esc(r.first_no)}</b>${r.last_no !== r.first_no ? `<br><small class="mono nw">to ${esc(r.last_no)}</small>` : ""}` : "—") },
+        { label: "Boxes", num: true, html: (r) => `<b>${qtyText(r.boxes)}</b>` }, { label: "Pcs", num: true, get: (r) => qtyText(r.pcs) },
+        { label: "Date of Ship", get: (r) => (r.ship_date ? mdy(r.ship_date) : "—") }, { label: "Released", get: (r) => (r.release_date ? mdy(r.release_date) : "—") },
+        { label: "Company", wrap: true, get: (r) => r.company || "—" }, { label: "Code", get: (r) => r.company_code || "—" }, { label: "Area", get: (r) => r.area || "—" },
+        { label: "Status", wrap: true, html: (r) => `<span class="bxl-st">${KEYS.filter((k) => r[LEDGER[k]] > 0).map((k) => E.pill(BOX_PILL[k], `${BOX_STATE[k]} ${qtyText(r[LEDGER[k]])}`)).join("")}</span>` }],
+        rows, onRow: true, limit: 0, empty: words() ? "No batch matches the search." : "No batch yet. Press Add Box, or read your Google Sheet below." });
+      E.bindGrid($("#bxRes"), rows, (r) => { batch = r.batch; mode = "boxes"; st = ""; q = $("#bxQ").value = ""; page = 0; load(); });
+      pages(total); E.setRecords(`Batches: ${qtyText(total)}`);
     }
+    async function load() {
+      const ok = fresh(); top();
+      $("#bxStates").hidden = mode === "batches" || !book;
+      if (mode === "batches") return batches(ok);
+      $("#bxStates").innerHTML = ["", ...KEYS].map((k) => `<button type="button" class="${st === k ? "on" : ""}" data-s="${k}">${k ? BOX_STATE[k] : "ALL"}</button>`).join("");
+      $$("#bxStates button").forEach((b) => (b.onclick = () => { st = b.dataset.s; page = 0; load(); }));
+      let ask = sb.from(book ? "box_book" : "box_stock").select("*", { count: "exact" });
+      const w = words();
+      if (w) ask = ask.or(["serial_no", "product", "brand", "batch", ...(book ? ["record_no"] : [])].map((k) => `${k}.ilike."%${w}%"`).join(","));
+      if (batch) ask = ask.ilike("batch", batch.replace(/[%_\\]/g, "\\$&"));
+      if (st && book) ask = ask.eq("state", st);
+      const { data, error, count } = await ask.order("serial_no").range(page * PAGE, page * PAGE + PAGE - 1);
+      if (!ok()) return;
+      if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet needs the database updates <b>050 and 099</b>." : esc(error.message)}</div>`; $("#bxPages").innerHTML = ""; return; }
+      const rows = data || [], total = count || 0;
+      if (book) rows.forEach((r) => { r._st = r.state; });
+      else { // before SQL 312: the status of each box of this page is worked out here
+        const ser = rows.map((r) => r.serial_no);
+        const [on, sd, ha] = await Promise.all([
+          ser.length ? sb.from("customer_order_boxes").select("serial_no, customer_orders(order_no, status)").in("serial_no", ser).then((r) => r.data || [], () => []) : [],
+          ser.length ? sb.from("box_sales").select("serial_no, invoice_no").in("serial_no", ser).then((r) => r.data || [], () => []) : [], hasArrival()]);
+        if (!ok()) return;
+        const ord = new Map(on.filter((x) => x.customer_orders && x.customer_orders.status !== "cancelled").map((x) => [x.serial_no, x.customer_orders])), sold = new Map(sd.map((x) => [x.serial_no, x]));
+        rows.forEach((r) => { r._st = boxKey(r, ord.get(r.serial_no), sold.get(r.serial_no), ha); });
+      }
+      $("#bxN").textContent = `${qtyText(total)} box${total === 1 ? "" : "es"}${w ? " found" : ""}`;
+      $("#bxRes").innerHTML = E.grid({ cols: [...(book ? [{ label: "Record No", html: (r) => (r.record_no ? `<b class="mono nw">${esc(r.record_no)}</b>` : "—") }] : []), { label: "Serial No", html: (r) => `<b class="mono">${esc(r.serial_no)}</b>` },
+        { label: "Status", html: (r) => E.boxStatus.pill(r._st) }, ...(book ? [{ label: "Purchase Order", get: (r) => r.order_no || r.invoice_no || "—" }] : []),
+        { label: "Product", get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN", get: (r) => r.ctn || "" },
+        { label: "Style", get: (r) => r.style || "" }, { label: "Qty", num: true, get: (r) => qtyText(r.qty) }, ...(batch ? [] : [{ label: "Batch", get: (r) => r.batch || "" }]),
+        { label: "Work Place", get: (r) => r.work_place || "—" }, { label: "Price", num: true, get: (r) => (num(r.price) ? peso(r.price) : "") }],
+        rows, onRow: true, limit: 0, empty: w || st || batch ? "No box matches." : "No boxes yet. Press Add Box, or read your Google Sheet below." });
+      E.bindGrid($("#bxRes"), rows, (r) => boxDialog(r, load));
+      pages(total); E.setRecords(`Boxes: ${qtyText(total)}`);
+    }
+    $$("#bxSeg button").forEach((b) => (b.onclick = () => { mode = b.dataset.m; batch = st = ""; page = 0; load(); }));
     let t;
     $("#bxQ").addEventListener("input", (e) => { const v = e.target.value; clearTimeout(t); t = setTimeout(() => { if (v === q || !here()) return; q = v; page = 0; load(); }, 250); });
     $("#bxAdd").onclick = () => boxDialog(null, load);
-    sheetSection($("#bxSrc"), load).catch((err) => { if ($("#bxSrc")) $("#bxSrc").innerHTML = `<div class="empty">${esc(err.message)}</div>`; });
+    const src = () => sheetSection($("#bxSrc"), load).catch((err) => { if ($("#bxSrc")) $("#bxSrc").innerHTML = `<div class="empty">${esc(err.message)}</div>`; });
+    src();
     await load();
+    const said = await autoRead().catch((err) => err.message || "The Google Sheet could not be read.");
+    if (!said || !here()) return;
+    if (said === "ok") { HAS_ARR = null; src(); load(); } else { $("#bxWarn").hidden = false; $("#bxWarn").innerHTML = `${ic("info")} <span>${esc(said)}</span>`; }
   };
 
   // GOOGLE SHEET AND CSV: read the sheet, a CSV file, the cost of one box, and the list with the status to download
@@ -276,13 +352,7 @@
       e.target.disabled = true;
       try {
         await sb.from("ai_settings").upsert({ key: "box_sheet", value: { url: urls[0], urls, tab }, updated_by_name: S.profile?.full_name || null, updated_at: new Date().toISOString() });
-        const lists = [];
-        for (const [i, url] of urls.entries()) { // every sheet must be read; else nothing is changed (no box is lost)
-          step(`Reading sheet ${i + 1} of ${urls.length}…`);
-          try { lists.push(boxesOf(await readSheetCsv(url).catch(() => readSheet(url, tab)))); }
-          catch (err) { throw new Error(`Sheet ${i + 1} could not be read, so nothing was changed. ${err.message || ""}`); }
-        }
-        const { boxes, dup } = mergeBoxes(lists);
+        const { boxes, dup } = await readSheets(urls, tab, step);
         step(`Saving ${qtyText(boxes.length)} boxes…`);
         const n = await saveBoxes(boxes, `Google Sheets (${urls.length})`);
         done(n, `${qtyText(n)} boxes saved from ${urls.length} sheet${urls.length === 1 ? "" : "s"}.${dup ? ` ${qtyText(dup)} duplicate${dup === 1 ? "" : "s"} saved once.` : ""}`);
