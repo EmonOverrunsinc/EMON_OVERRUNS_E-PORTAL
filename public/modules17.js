@@ -1324,8 +1324,8 @@
           ...(ok ? [{ at: ok.decided_at, what: `Sales report verified · PHP ${P(tot)}${E.isoDay(new Date(ok.decided_at)) === date ? "" : ` · ${mdy(E.isoDay(new Date(ok.decided_at)))}`}`, by: eoidBy(ok.decided_by, BOSS), id: r.id }] : [])
         ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
         const duty = onDuty;
-        return `${acts.length ? `<div class="soa-sec dsr-acts"><h4>Activities</h4><table class="soa-t"><thead><tr><th>Time</th><th>Activity</th><th>EOID</th><th>TRX ID</th></tr></thead><tbody>
-          ${acts.map((a) => `<tr><td>${esc(tm(a.at))}</td><td>${esc(String(a.what || "").replace(/₱\s?/g, "PHP ").toUpperCase())}</td><td data-eo-raw>${esc(String(a.by || "—").toUpperCase())}</td><td class="mono dsr-trx"${a.id ? ` data-trx="${esc(a.id)}"` : ""}></td></tr>`).join("")}</tbody></table></div>` : ""}
+        return `${acts.length ? `<div class="soa-sec dsr-acts"><h4>Activities</h4><table class="soa-t"><thead><tr><th>EOID</th><th>Time</th><th>Activity</th><th>TRX ID</th></tr></thead><tbody>
+          ${acts.map((a) => `<tr><td data-eo-raw>${esc(String(a.by || "—").toUpperCase())}</td><td>${esc(tm(a.at))}</td><td>${esc(String(a.what || "").replace(/₱\s?/g, "PHP ").toUpperCase())}</td><td class="mono dsr-trx"${a.id ? ` data-trx="${esc(a.id)}"` : ""}></td></tr>`).join("")}</tbody></table></div>` : ""}
           ${duty.length > 1 ? `<div class="soa-sec dsr-duty"><h4>Employees on Duty</h4>${duty.length ? `<div class="dsr-names">${duty.map((e) => `<span><b>${esc(E.fullName(e).toUpperCase())}</b>${e.employee_no ? ` · ${esc(e.employee_no)}` : ""}${e.position ? ` · ${esc(String(e.position).toUpperCase())}` : ""}</span>`).join("")}</div>` : `<div class="soa-none">No employee assigned.</div>`}</div>` : ""}`;
       })()}
       ${dsrSign(bossId, mdy(date), cashBox, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) })}</div>`;
