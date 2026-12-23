@@ -174,3 +174,36 @@ test("the way back for EMON HASAN in the SQL Editor, and the update can run agai
   const out = db(readFileSync(new URL("320_login_watch.sql", SUPA), "utf8")).split("\n").pop();
   assert.equal(out, "320 OK: every login is watched · SQL 290: OK");
 });
+
+test("the work history: written by itself, opened only by EMON HASAN after the check", { skip }, () => {
+  const s = newSession(), o = { d: "ben", session: s }, day = "(now() at time zone 'Asia/Manila')::date";
+  ask("ben", "select public.use_ping(array['invoices', 'invoices', 'BAD KEY'])", o);
+  db(`update private.work_time set last_at = now() - interval '5 minutes' where session_id = '${s}'`);
+  ask("ben", "select public.use_ping(array['payments'])", o);
+  db(`update private.work_time set last_at = now() - interval '3 hours' where session_id = '${s}'`); // away: not counted
+  ask("ben", "select public.use_ping()", o);
+  const as = (sql) => db(`begin; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U.ben, session_id: s })}', true) \\g /dev/null\n${sql}; commit;`);
+  as("insert into public.announcements (title, body) values ('SHOP', 'x')");
+  as("update public.announcements set title = 'NEW SHOP' where title in ('SHOP','NEW SHOP')");
+  as("update public.announcements set title = title where title in ('SHOP','NEW SHOP')"); // nothing changed: no line
+  const b = { d: "boss", session: newSession() };
+  assert.throws(() => ask("ben", `select public.work_day(${day})`, o), /Not allowed/);
+  assert.throws(() => ask("boss", "select * from private.work_log", b), /permission denied/);
+  assert.equal(JSON.parse(ask("boss", `select public.work_day(${day})`, b)).locked, true);
+  db(`insert into private.work_keys values ('${b.session}', '${U.boss}', now() + interval '10 minutes')`);
+  const r = JSON.parse(ask("boss", `select public.work_day(${day})`, b)), t = r.times.find((x) => x.session === s);
+  assert.ok(Math.abs(t.seconds - 300) <= 2); assert.deepEqual(t.pages, { invoices: 2, payments: 1 });
+  assert.deepEqual(r.acts.filter((x) => x.session === s && x.tbl === "announcements").map((x) => [x.action, x.label, x.fields]), [["changed", "NEW SHOP", "title"], ["saved", "SHOP", null]]);
+  assert.equal(events("boss").at(-1), "history_opened");
+  assert.throws(() => db("delete from private.work_log"), /cannot be changed or deleted/);
+  assert.match(db(readFileSync(new URL("321_work_history.sql", SUPA), "utf8")).split("\n").pop(), /^321 OK: the work history is on for \d+ kinds/);
+});
+
+test("EMON HASAN's check opens the work history for that login only", { skip }, () => {
+  const b = { d: "boss", session: newSession() };
+  db("create or replace function private.vault_check(p_profile uuid, p_pin text) returns jsonb language sql as $f$ select jsonb_build_object('ok', p_pin = 'right') $f$");
+  const open = (x) => JSON.parse(ask("boss", "select public.work_day(current_date)", x)).locked;
+  ask("boss", "select public.vault_open('wrong')", b); assert.equal(open(b), true);
+  ask("boss", "select public.vault_open('right')", b); assert.equal(open(b), false);
+  assert.equal(open({ d: "boss", session: newSession() }), true);
+});

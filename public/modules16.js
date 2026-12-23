@@ -196,7 +196,7 @@
   const nameOf = (x) => String((x.emp && E.fullName(x.emp)) || x.p?.full_name || x.p?.email || "").toUpperCase();
   // SQL 320: THE LOGIN RECORD: every sign in, wrong password and block, with the IP address, the place and the device. It is
   // only read here: the server lets nobody change or delete it, and there is no download.
-  const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED" };
+  const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED" };
   E.loginEvents = EV;
   const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
   const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
@@ -345,6 +345,22 @@
       toast(data?.result === "deleted" ? "Account deleted." : "Account deleted. The records the business keeps now show Deleted User."); done();
     });
   }
+
+  // ---------- SQL 321: the time in use: a short sign to the server every 5 minutes, only while the person works on it ----------
+  // (on the screen and touched); the server measures the time. The pages opened go with it. Nothing typed is sent.
+  let useAt = 0, touched = true, useOff = false;
+  const pagesSeen = [], pageKey = () => (location.hash.slice(1) || "dashboard").split("/")[0].toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30);
+  const usePing = async () => {
+    if (useOff || !S.session || !S.profile || S.deviceOk !== S.profile.id) return;
+    const pages = pagesSeen.splice(0, 40); useAt = Date.now(); touched = false;
+    const { error } = await sb.rpc("use_ping", { p_pages: pages });
+    if (error && /use_ping|PGRST202|42883|schema cache/.test(`${error.message || ""} ${error.code || ""}`)) useOff = true; // before SQL 321
+  };
+  ["pointerdown", "keydown", "wheel", "touchmove"].forEach((ev) => addEventListener(ev, () => { touched = true; }, { passive: true, capture: true }));
+  addEventListener("hashchange", () => { if (pagesSeen.length < 40) pagesSeen.push(pageKey()); });
+  pagesSeen.push(pageKey());
+  setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
   Object.assign(E, { deviceGate, workdayGate, deviceName, loginAccess: true });
 })();

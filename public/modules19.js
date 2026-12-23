@@ -311,7 +311,7 @@
     return cityCache.get(k);
   }
   async function loginDays(arg) {
-    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div>`), here = E.stillHere();
+    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div><div class="wh-bar" id="whBar"><button type="button" class="btn" id="whOpen">${ic("lock")} Open Work History</button><small class="muted">Secret: hours used and records saved. It asks for your password, Face ID or fingerprint.</small></div>`), here = E.stillHere();
     const from = new Date(`${day}T00:00:00+08:00`), to = new Date(`${next}T00:00:00+08:00`), wide = (t, m) => new Date(+t + m * 6e4).toISOString();
     const [lg, gps] = await Promise.all([E.allRows(() => sb.from("login_log").select("*").neq("event", "started").gte("at", from.toISOString()).lt("at", to.toISOString()).order("id", { ascending: false }), 1000, 2000),
       safe(E.allRows(() => sb.from("employee_locations").select("id, profile_id, at, lat, lng, accuracy_m, ip_address").eq("status", "allowed").gte("at", wide(from, -5)).lt("at", wide(to, 15)).order("at"), 1000, 5000))]);
@@ -324,11 +324,42 @@
         .filter((o) => o.d > -12e4 && o.d < 6e5).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0]?.g || null; };
     const rows = (lg.data || []).map((x) => ({ x, pt: pointOf(x) })), at = (x) => new Date(x.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
     const cityOf = (x) => [x.place, x.country].filter(Boolean).join(", ");
+    // SQL 321: the secret work history of the day: the hours, the pages and the records of each login
+    let work = null;
+    const hrs = (s) => (s < 60 ? "UNDER 1 MIN" : `${s >= 3600 ? `${Math.floor(s / 3600)} HR ` : ""}${Math.floor((s % 3600) / 60)} MIN`), many = (n, w) => `${n} ${w}${n === 1 ? "" : "S"}`;
+    const actsOf = (t) => work.acts.filter((a) => a.session === t.session && a.user === t.user), recs = (t) => many(actsOf(t).reduce((n, a) => n + a.n, 0), "RECORD");
+    const workLine = (x) => {
+      const t = work && x.event === "signed_in" && work.times.find((w) => w.session === x.session_id);
+      return t ? `<span class="wh-line">${ic("clock")} ${hrs(t.seconds)} IN USE · ${recs(t)}</span>` : "";
+    };
+    const workWin = (t) => {
+      const acts = actsOf(t), pages = Object.entries(t.pages || {}).sort((a, b) => b[1] - a[1]), nice = (k) => up(String(k).replace(/_/g, " "));
+      const m = E.modal(`Work History · ${t.name || ""}`, `<div class="wh-top"><span><small>IN USE</small><b>${hrs(t.seconds)}</b></span><span><small>FROM</small><b>${esc(at({ at: t.from }))}</b></span><span><small>TO</small><b>${esc(at({ at: t.to }))}</b></span></div>
+        ${pages.length ? `<h4 class="doc-h">Pages Opened</h4><div class="wh-pages">${pages.map(([k, n]) => `<span>${esc(nice(k))} <b>${esc(String(n))}</b></span>`).join("")}</div>` : ""}
+        <h4 class="doc-h">Records</h4><div class="lr-list">${acts.length ? acts.map((a) => `<div class="lr-row ${a.action === "deleted" ? "bad" : ""}"><b>${esc(nice(a.tbl))} ${esc(up(a.action))}</b><time>${esc(at(a))}</time>${a.n > 1 ? `<span>${a.n} RECORDS TOGETHER</span>` : a.label ? `<span>${esc(a.label)}</span>` : ""}${a.fields ? `<small>CHANGED: ${esc(nice(a.fields))}</small>` : ""}</div>`).join("") : `<div class="empty">No record saved or changed.</div>`}</div>`,
+        `<span class="muted small">Only EMON HASAN sees this.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
+      $("[data-x]", m.el).onclick = () => m.close();
+    };
+    const drawWork = () => {
+      $("#whBar").innerHTML = `<div class="wh-list">${work.times.length ? work.times.map((t, i) => `<button type="button" class="wh-card" data-w="${i}"><b>${esc(t.name || "")}</b><span>${hrs(t.seconds)} IN USE</span><small>${esc(at({ at: t.from }))} – ${esc(at({ at: t.to }))} · ${recs(t)}</small></button>`).join("") : `<div class="empty">No work on this day.</div>`}</div>`;
+      $$("#whBar [data-w]").forEach((b) => (b.onclick = () => workWin(work.times[+b.dataset.w])));
+    };
+    $("#whOpen").onclick = async (e) => {
+      const b = e.currentTarget, ask = () => sb.rpc("work_day", { p_day: day });
+      b.disabled = true;
+      let r = await ask();
+      if (r.data?.locked && (await E.vaultGate({ always: true, title: "Open Work History", say: "Use your passkey or enter your <b>login password</b>." }))) r = await ask();
+      if (!here()) return;
+      b.disabled = false;
+      if (r.error) return toast(/work_day|PGRST202/.test(`${r.error.message} ${r.error.code}`) ? "Run the database update 321 first." : r.error.message, true);
+      if (!r.data || r.data.locked) return;
+      work = r.data; drawWork(); draw();
+    };
     const draw = () => {
       const q = up($("#tkdQ").value.trim()), list = rows.map((r, i) => ({ ...r, i })).filter(({ x }) => !q || up([x.person, x.ip, cityOf(x), x.device_name].join(" ")).includes(q));
       E.setRecords?.(`Logins: ${list.length}`);
       $("#tkdList").innerHTML = list.length ? `<div class="tkd-list">${list.map(({ x, pt, i }) => `<button type="button" class="tkd-row ${x.suspicious ? "close" : "open"}" data-i="${i}"><span class="tkd-n">${ic(pt ? "pin" : "globe")}</span>
-          <span class="tkd-m"><b>${esc(x.person || "UNKNOWN LOGIN")}</b><small>${[x.note, x.device_name, x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small><em>${pt ? "EXACT PLACE FROM GPS" : cityOf(x) ? `ABOUT ${esc(cityOf(x))} (FROM THE IP)` : "PLACE NOT KNOWN"}</em></span>
+          <span class="tkd-m"><b>${esc(x.person || "UNKNOWN LOGIN")}</b><small>${[x.note, x.device_name, x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small>${workLine(x)}<em>${pt ? "EXACT PLACE FROM GPS" : cityOf(x) ? `ABOUT ${esc(cityOf(x))} (FROM THE IP)` : "PLACE NOT KNOWN"}</em></span>
           <span class="tkd-t"><b>${esc(at(x))}</b><small>${esc(E.loginEvents[x.event] || x.event)}</small></span></button>`).join("")}</div>`
         : `<div class="empty">${rows.length ? "No login matches." : "No login on this day."}</div>`;
       $$("#tkdList [data-i]").forEach((b) => (b.onclick = () => pick(b, rows[+b.dataset.i])));
