@@ -238,6 +238,7 @@
     desk.style.cssText = "position:fixed;top:0;left:-320mm;width:210mm;pointer-events:none";
     desk.setAttribute("aria-hidden", "true");
     desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr })}</div>`; // 3.99.511: no TRX ID on the ID card
+    await E.fillTrx(desk).catch(() => {}); // 3.99.758: the encrypted one on its security sticker
     document.body.appendChild(desk);
     try {
       await E.documentCards(desk, card.issued_at);

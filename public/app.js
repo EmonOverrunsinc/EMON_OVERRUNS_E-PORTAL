@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.758"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.759"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.758"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.759"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1048,7 +1048,7 @@
         <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
         <div class="eos-logo-in">${logoHtml("eos-img")}</div></div>
       <div class="eos-mid"><div class="eos-no">${esc(ser || no)}</div>
-        <div class="eos-ref">${ser ? `<span class="eos-line eos-recno">${esc(ref)}</span>` : ""}${lines.length ? lines.map((l, i) => `<span class="eos-line${i ? "" : " main"}">${esc(l)}</span>`).join("") : noRef || docNo ? "" : code ? esc(ref) : "REFERENCE NO"}<small>${esc(site.toLowerCase())}/verify</small><em class="eos-printed"><span>${esc(dateTime(new Date().toISOString()))}</span>${S.profile?.full_name ? `<span>PRINTED BY: ${esc(String(S.profile.full_name).toUpperCase())}</span>` : ""}${trx ? `<span class="eos-trx">TRX ID ${esc(String(trx).toUpperCase())}</span>` : ""}</em></div></div></div>`; // 3.99.240: and the record's TRX ID
+        <div class="eos-ref">${ser ? `<span class="eos-line eos-recno">${esc(ref)}</span>` : ""}${lines.length ? lines.map((l, i) => `<span class="eos-line${i ? "" : " main"}">${esc(l)}</span>`).join("") : noRef || docNo ? "" : code ? esc(ref) : "REFERENCE NO"}<small>${esc(site.toLowerCase())}/verify</small><em class="eos-printed"><span>${esc(dateTime(new Date().toISOString()))}</span>${S.profile?.full_name ? `<span>PRINTED BY: ${esc(String(S.profile.full_name).toUpperCase())}</span>` : ""}${trx ? `<span class="eos-trx" data-trx="${esc(trx)}" data-say="TRX ID "></span>` : ""}</em></div></div></div>`; // 3.99.240: and the record's TRX ID
   }
 
   // ---------- new versions ----------
@@ -2827,18 +2827,39 @@
   const setTrx = (id) => { trxSet = { id: UUID_RE.test(String(id || "")) ? String(id) : "", at: location.hash }; markTrx(); };
   // the TRX ID of the transaction page open now ("" on other pages)
   const trxNow = () => { const [key, arg] = location.hash.slice(1).split("/"); return !TRX_KEYS.has(key) ? "" : UUID_RE.test(arg || "") ? arg : trxSet.at === location.hash ? trxSet.id : ""; };
+  // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like 7KM4Q-X9TRB) that only the server
+  // can turn back into the record (SQL 317). docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
+  const trxKept = new Map();
+  const docTrx = async (ids) => {
+    if (!ids) { const { data, error } = await sb.rpc("doc_trx"); if (error || !data?.new) throw error || new Error("No TRX ID"); return data.new; }
+    const all = [...new Set(ids.map((x) => String(x).toLowerCase()))], ask = all.filter((x) => !trxKept.has(x));
+    if (ask.length) {
+      const { data, error } = await sb.rpc("doc_trx", { p_ids: ask });
+      if (error || !data) throw error || new Error("No TRX ID");
+      Object.entries(data).forEach(([k, v]) => trxKept.set(k, v));
+    }
+    return Object.fromEntries(all.map((x) => [x, trxKept.get(x) || ""]));
+  };
+  // an element with data-trx="record id" gets that record's TRX ID (data-say: the words before it)
+  const putTrx = (spots, m) => spots.forEach((s) => { const c = m[s.dataset.trx.toLowerCase()]; s.textContent = c ? (s.dataset.say || "") + c : ""; });
+  const fillTrx = async (root) => { const s = $$("[data-trx]", root); if (s.length) putTrx(s, await docTrx(s.map((x) => x.dataset.trx))); };
+  const TRX_CODE = /^(?:TRX\s*(?:ID)?\s*)?([2-9A-HJ-NP-Z]{5})([\s-]?)([2-9A-HJ-NP-Z]{5})$/i;
+  // the TRX ID in what was typed or scanned ("" when it is something else: ten letters in a row are a name)
+  const trxTyped = (t) => { const m = TRX_CODE.exec(String(t || "").trim()); return m && (m[2] === "-" || /^TRX/i.test(t.trim()) || /\d/.test(m[1] + m[3])) ? `${m[1]}-${m[3]}`.toUpperCase() : ""; };
   const markTrx = () => {
     const h = document.querySelector(".band h1"); if (!h) return;
     const id = trxNow();
     const el = document.querySelector(".band .trx-line");
     if (el && el.dataset.id === id) return;
     el?.remove();
-    if (id) h.insertAdjacentHTML("afterend", `<div class="trx-line" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(id.toUpperCase())}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    if (!id) return;
+    const code = trxKept.get(id.toLowerCase()) || "";
+    h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "XXXXX-XXXXX")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    if (!code) docTrx([id]).then((m) => { const l = document.querySelector(".band .trx-line"), c = m[id.toLowerCase()]; if (c && l?.dataset.id === id) { l.querySelector("b").textContent = c; l.classList.remove("trx-wait"); } }, () => {});
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".trx-copy"); if (!b) return;
-    const id = b.closest(".trx-line")?.dataset.id || "";
-    navigator.clipboard?.writeText(id.toUpperCase()).then(() => toast("TRX ID copied to the clipboard."), () => {});
+    navigator.clipboard?.writeText(b.closest(".trx-line")?.querySelector("b")?.textContent || "").then(() => toast("TRX ID copied to the clipboard."), () => {});
   });
   const markWide = () => {
     markTrx();
@@ -3578,7 +3599,7 @@
     try {
       const originals = $$("canvas", desk), copies = $$("canvas", capture);
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
-      const blob = await renderPdf(capture, { title, trx: capture.querySelector(".pg-trx")?.textContent.replace(/^TRX ID\s*/, "") || "" });
+      const blob = await renderPdf(capture, { title, trx: capture.querySelector(".ph-trx b, .pg-trx .tx b")?.textContent || "" });
       const name = (String(file || title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
       await downloadFile(name, blob); ok = true;
     } catch (e) {
@@ -4185,16 +4206,22 @@
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
       </div>
-      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
+      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     gridPlaces(pv);
     // 3.99.591: a bare paper (the QC stickers) has nothing written at its bottom: no TRX ID and no page number (the rest of the sheet is used)
-    const footers = $$(".page:not(.bare)", pv).map(page => {
-      const footer = page.querySelector(":scope > .pg-trx") || document.createElement("div");
-      footer.className = "pg-trx"; page.appendChild(footer);
-      footer.textContent = trx ? "TRX ID " + trx.toUpperCase() : "";
-      return footer;
+    $$(".page:not(.bare)", pv).forEach((page) => page.insertAdjacentHTML("beforeend", `<div class="pg-trx"><span class="tx"></span></div>`));
+    // 3.99.758: the TRX ID stands on the lower line of the letterhead; a page without a letterhead has it at its bottom.
+    // A request's own TRX ID (SQL 315) is already in its paper: it stays at the bottom too
+    let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "", verText = "";
+    const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
+      const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
+      heads.forEach((h) => { (h.querySelector(":scope > .ph-trx") || h.appendChild(Object.assign(document.createElement("div"), { className: "ph-trx" }))).innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
+      const tx = page.querySelector(":scope > .pg-trx > .tx");
+      if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
+    drawTrx();
+    const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
     // written in the print log (SQL 179). 3.99.664: a MAJOR change (not only a date, reference or note) after the record
     // was made: a small CORRECTED mark at the top of the paper, before it can be printed (SQL 238)
@@ -4206,10 +4233,13 @@
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
-      trx ? null : sb.rpc("issue_document_trx").then(({ data, error }) => {
-        if (error || !data) { toast("The TRX ID could not be loaded. Check your internet connection.", true); return; }
-        footers.forEach(f => { f.textContent = "TRX ID " + String(data).toUpperCase(); });
-      }),
+      (bare && !trxSpots.length) || (trxText && !trxSpots.length) ? null : (async () => {
+        const ids = [...(UUID_RE.test(trx || "") ? [trx] : []), ...trxSpots.map((s) => s.dataset.trx)];
+        const [m, made] = await Promise.all([ids.length ? docTrx(ids) : {}, trx || bare ? "" : docTrx()]);
+        trxText = made || m[String(trx || "").toLowerCase()] || trxText;
+        putTrx(trxSpots, m);
+        drawTrx();
+      })().catch(() => toast("The TRX ID cannot be made. Check the internet. If it stays, server update 317 is missing.", true)),
       // 3.99.491: a record signed with an Digital Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
       // page's bottom line, after the TRX ID (SQL 203; nothing shows before it, or when the record changed after signing)
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
@@ -4228,6 +4258,7 @@
     Promise.all([ready, document.fonts?.ready, ...$$("img", pv).map(im => im.decode().catch(() => {}))]).then(() => {
       if (!pv.isConnected) return;
       const count = paginatePaper($("#pvDesk", pv));
+      drawTrx(); // the pages just made have no letterhead
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
       nameLines($("#pvDesk", pv)); // 3.99.591
@@ -4252,7 +4283,7 @@
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
     verP.then((data) => {
       if (!data || !(data.version > 1) || !pv.isConnected) return;
-      footers.forEach((f) => { if (!/VERSION \d/.test(f.textContent)) f.textContent += ` · VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; });
+      verText = `VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; drawTrx();
     }, () => {});
     // 3.99.239: the paper's barcode (PDF417) goes from the head to the bottom right of the page, with its number; the TRX ID
     // stays at the bottom left. What else the head box held (e.g. the boxes of an order) stays in the head.
@@ -4873,7 +4904,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),

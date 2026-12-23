@@ -445,6 +445,17 @@
         }
         t = String(no); E.vfTrx = trx.toUpperCase();
       } else E.vfTrx = "";
+      // 3.99.758: the short TRX ID printed on the papers now (SQL 317); when it is not one, the words are searched as usual
+      const short = trx ? "" : E.trxTyped(t);
+      if (short) {
+        $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the TRX ID")}</div>`;
+        const { data: hit } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        if (hit?.found && !hit.no) {
+          if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
+          return;
+        }
+        if (hit?.found) { t = String(hit.no); E.vfTrx = short; }
+      }
       // 3.21: an employee ID card is checked by its full code; only the card no shows (the code never goes into the address)
       if (/^EMONID\|/i.test(t) && E.cardCheck) {
         $("#vfCode").value = (t.split("|")[1] || "").toUpperCase();

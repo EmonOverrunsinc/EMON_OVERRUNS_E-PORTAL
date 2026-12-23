@@ -411,7 +411,7 @@ test("Sales check: asked at 11:30 PM, only VERIFIED sales are in the office's bo
   assert.equal(last("shop", rejected + change + total), "1000.00", "rejected: by request too");
   assert.match(last("shop", rejected + notes("shop")), /REJECTED/);
   assert.equal(last("shop", tick("23 23:30") + me("shop") + "select count(*) from public.sales_checks"), "1", "only its own store");
-  for (const who of ["shop", "money", null]) for (const fn of ["sales_check_list()", "sales_check_decide('[]', true)", "sales_check_test_mail()"]) assert.throws(() => as(who, `select public.${fn}`), /Not allowed|permission denied/);
+  for (const who of ["shop", "money", null]) for (const fn of ["sales_check_list()", "sales_check_decide('[]', true)"]) assert.throws(() => as(who, `select public.${fn}`), /Not allowed|permission denied/);
   assert.throws(() => as("boss", "update public.sales_checks set status = 'verified'"), /permission denied/);
   // an email is given out once, with its key only
   const take = `reset role; insert into private.mails (key, to_email, subject, body) values ('${A}', 'x@example.test', 's', 'b'); set local role anon; select public.take_mail('${A}') \\g /dev/null\nselect coalesce(public.take_mail('${A}')::text, 'gone')`;
@@ -540,4 +540,23 @@ test("Request access: a store's sales edit goes to the employee of that area, no
   for (const who of ["shop", "money", null]) for (const fn of [`request_access_get('${U.shop}')`, `request_access_set('${U.shop}', 'stores', '{sale_edit}')`]) assert.throws(() => as(who, `select public.${fn}`), /Only EMON HASAN|permission denied/);
   assert.throws(() => as("money", "select * from private.request_access"), /permission denied/);
   assert.throws(() => as("shop", "insert into public.sale_edits (request_no) values ('x')"), /permission denied/);
+});
+
+test("Encrypted TRX ID: one for each record, found by anyone with the paper, the server ID only for staff", { skip }, () => {
+  const inv = "(select id from public.customer_invoices where invoice_no = 'INV-202601-0001')";
+  const out = as("boss", `select public.doc_trx(array[${inv}]) = public.doc_trx(array[${inv}, null]) as same;
+    select value from jsonb_each_text(public.doc_trx(array[${inv}]))`).split("\n");
+  assert.equal(out[0], "t", "the same TRX ID on every print");
+  assert.match(out[1], /^[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
+  const make = `reset role; insert into private.trx_codes (code, kind, record_id, revision) select 'ABCDE23456', 'doc', id, '2026-01-01+00' from public.customer_invoices where invoice_no = 'INV-202601-0001';
+    insert into private.trx_codes (code, kind, record_id, revision) values ('SECRET2345', 'device', gen_random_uuid(), now()); `;
+  const find = (who, code) => JSON.parse(as(who, `${make} set local role ${who ? "authenticated" : "anon"}; select public.trx_find('${code}')`).split("\n").pop());
+  assert.deepEqual(find(null, "abcde-23456"), { id: null, no: "INV-202601-0001", found: true, issued: null });
+  assert.equal(find("waiting", "ABCDE-23456").id, null);
+  assert.match(find("money", "ABCDE 23456").id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(find("boss", "SECRE-T2345"), { found: false }, "a request's secret TRX ID is never found here");
+  assert.deepEqual(find(null, "ZZZZZ-ZZZZZ"), { found: false });
+  const list = JSON.parse(as("money", "select public.trx_find(public.doc_trx() ->> 'new')"));
+  assert.ok(list.found && list.issued && !list.no, "a list: when it was printed");
+  for (const who of [null, "waiting"]) assert.throws(() => as(who, "select public.doc_trx()"), /permission denied|Active account/);
 });

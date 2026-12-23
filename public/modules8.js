@@ -154,11 +154,11 @@
   function gatePage(c, no, a, approved = null) {
     return `${E.printHead("GATE PASS CLEARANCE FOR DELIVERY", codes(c, no))}
       <div class="cert-no"><span>Gate Pass No: <b>${esc(no)}</b></span><span>Date Issued: <b>${esc(E.dateTime(new Date().toISOString()))}</b></span></div>
-      <div class="dc-head gp-clear"><b>CLEARED FOR DELIVERY</b><small>${approved ? `Cleared by EMON HASAN's approval of request ${esc(approved.order_no)}${approved.review_note ? ": " + esc(approved.review_note) : "."}` : a.byTrust ? `Cleared as a trusted customer: business since ${esc(mdy(a.since))}, buys regularly and keeps paying.` : "This account is open, within its credit limit and has no overdue invoice."}</small></div>
+      <div class="dc-head gp-clear"><b>CLEARED FOR DELIVERY</b><small>${approved ? `Cleared by EMON HASAN's approval of request ${esc(approved.order_no)}${approved.review_note ? ": " + esc(approved.review_note) : "."}` : a.byTrust ? `Cleared as a trusted customer: business since ${esc(mdy(a.since))}, buys regularly and keeps paying.` : ""}</small></div>
       <p class="cert-to">TO WHOM IT MAY CONCERN:</p>
       <p class="cert-body">This is to certify that the account of <b>${esc(fullName(c).toUpperCase())}</b>, Account No <b class="nw">${esc(c.account_no || "")}</b>, was checked by ${esc(C.company.name)}
-        on <span class="nw">${esc(mdy(a.today))}</span>${approved ? " and the delivery was approved by EMON HASAN" : a.byTrust ? ". The account is <b>ACTIVE</b> and is cleared as a <b>TRUSTED CUSTOMER</b> (an old account that buys regularly and keeps paying)" : `. The account is <b>ACTIVE</b>, ${a.limit != null ? "within its credit limit, " : ""}and every invoice is paid on or before its due date`}.
-        This gate pass clears the delivery of goods to this account on <span class="nw">${esc(mdy(a.today))}</span> only.</p>
+        on <span class="nw">${esc(mdy(a.today))}</span>${approved ? " and the delivery was approved by EMON HASAN" : a.byTrust ? ". The account is <b>ACTIVE</b> and is cleared as a <b>TRUSTED CUSTOMER</b> (an old account that buys regularly and keeps paying)" : `. The account is <b>ACTIVE</b>, ${a.limit != null ? "within its credit limit " : ""}and has no overdue invoice`}.
+        This gate pass is good for deliveries on <span class="nw">${esc(mdy(a.today))}</span> only.</p>
       <div class="ol-sec">ACCOUNT</div>
       <table class="ol-grid"><tbody>${tr2("Name of Customer", esc(fullName(c)))}${tr2("Account No", esc(c.account_no || "—"))}
         ${tr2("Account Status", esc(String(c.status || "").toUpperCase()))}${tr2("Credit Limit", a.limit != null ? `PHP ${peso(a.limit)}` : "No limit set")}
@@ -168,7 +168,6 @@
         ${tr2("Paid on Time", a.onTime == null ? "—" : `${a.onTime}%${a.late.length ? ` (${a.late.length} late)` : ""}`)}${tr2("Average Gap Between Payments", a.avgGap == null ? "—" : `${a.avgGap} days`)}
         ${tr2("Last Payment", a.lastPay ? esc(mdy(a.lastPay)) : "—")}${tr2("Business With Us Since", `${esc(mdy(a.since))} (${a.months} months)`)}
         ${a.byTrust ? tr2("Cleared As", "<b>TRUSTED CUSTOMER</b>") : ""}</tbody></table>
-      <p class="pdecl">A new gate pass is issued for each delivery day. The warehouse releases the goods only against a gate pass of the day of delivery.</p>
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
   }
@@ -280,12 +279,11 @@
       <table class="ol-grid"><tbody>${num(c.opening_balance) ? tr2("Opening Balance", php2(c.opening_balance)) : ""}${tr2("Total Invoiced", php2(b.total_invoiced))}
         ${num(b.total_charges) ? tr2("Additional Charges", php2(b.total_charges)) : ""}${st ? tr2("Settlement Adjustments", `${st < 0 ? "−" : "+"} ${php2(Math.abs(st))}`) : ""}
         ${tr2("Total Payments", `− ${php2(b.total_paid)}`)}${num(b.total_credits) ? tr2(`Credits / Discounts${ret ? " / Returns" : ""}`, `− ${php2(b.total_credits)}`) : ""}
-        ${tr2("Total Outstanding Balance", `<b>${php2(bal)}</b>`)}${tr2("Amount in Words", esc(bal < -0.004 ? `OVERPAID — ${E.words(-bal)}` : E.words(bal)))}${tr2("As Of", esc(asOf))}</tbody></table>
+        ${tr2("Total Outstanding Balance", `<b>${php2(bal)}</b>`)}</tbody></table>
       ${open.length ? `<div class="ol-sec">UNPAID INVOICES</div>
       <table class="ol-grid ol-sched"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Overdue</th><th class="num">Balance (PHP)</th></tr></thead><tbody>
         ${open.map((i) => `<tr><td class="nw">${esc(i.invoice_no)}</td><td>${esc(mdy(i.invoice_date))}</td><td>${esc(mdy(i.due_date) || "—")}</td><td class="num">${days(i.due_date) || "—"}</td><td class="num">${peso(i.balance)}</td></tr>`).join("")}</tbody></table>` : ""}
-      <p class="cert-body">This document is issued upon the request of the account holder.
-        Payments received after the date above are not included.</p>
+      <p class="cert-body">Issued at the request of the account holder. Later payments are not included.</p>
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
   }
@@ -304,7 +302,7 @@
       <div class="ol-sec">CLOSURE</div>
       <table class="ol-grid"><tbody>${tr2("Date Closed", esc(when || "—"))}${tr2("Reason for Closure", `<b>${esc(ord?.closure_reason || c.status_note || "—")}</b>`)}${ord ? tr2("Request No", esc(ord.order_no)) : ""}
         ${tr2("Balance at Issue", `<b>${php2(bal)}</b>`)}</tbody></table>
-      <p class="cert-body">This certificate is issued upon request. The account can be reopened only with the approval of EMON HASAN of ${esc(C.company.name)}.</p>
+      <p class="cert-body">The account can be reopened only with the approval of EMON HASAN.</p>
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
   }
@@ -321,7 +319,7 @@
       <div class="ol-sec">UPDATED INFORMATION</div>
       <table class="ol-grid uf-grid"><thead><tr><th>Detail</th><th>Old Information</th><th>New Information</th></tr></thead><tbody>
         ${keys.map((k) => `<tr><td>${esc(E.fieldLabel("customers", k))}</td><td>${val(k, r.previous?.[k])}</td><td><b>${val(k, r.changes[k])}</b></td></tr>`).join("")}</tbody></table>
-      <p class="cert-body">I confirm that the new information above is true and correct, and I ask ${esc(C.company.name)} to update my account with it.</p>
+      <p class="cert-body">The new information above is true and correct. Please update my account.</p>
       <!-- 3.99.700: no Date line beside the signatures (asked by EMON HASAN) -->
       <div class="ol-sign"><div class="ol-auth"><div class="ol-auth-name">${esc(fullName(r.previous).toUpperCase())}</div><div><div class="line"></div>Customer · Signature over Printed Name</div></div>
         <div class="ol-auth${sign ? " has-sig" : ""}"><div class="ol-auth-name"></div>${sign ? "<div class=\"line\"></div>" + E.sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: mdy(isoToday()) } }) : `<div><div class="line"></div>Approved by</div>`}</div></div>
