@@ -618,28 +618,30 @@
   async function answer(r, ok, btn, after) {
     let note = "";
     const rows = (r.details || []).filter(([, v]) => v).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
-    if (!(await E.confirmBox(`<b>${esc(r.what || "")}</b><br>${esc(r.person || "")}${rows ? `<table class="vf-fields"><tbody>${rows}</tbody></table>` : ""}${ok || !["sale_edit", "edit"].includes(r.kind) ? "" : `<label class="ria-full" for="rqNote" style="margin-top:12px">Reason (optional)<textarea id="rqNote" rows="2" maxlength="300"></textarea></label>`}`,
+    if (!(await E.confirmBox(`<b>${esc(r.what || "")}</b><br>${esc(r.person || "")}${rows ? `<table class="vf-fields"><tbody>${rows}</tbody></table>` : ""}${ok || !["sale_edit", "edit", "blacklist"].includes(r.kind) ? "" : `<label class="ria-full" for="rqNote" style="margin-top:12px">Reason (optional)<textarea id="rqNote" rows="2" maxlength="300"></textarea></label>`}`,
       { title: ok ? "Approve Request" : "Reject Request", ok: ok ? "Approve" : "Reject", danger: !ok, validate: (el) => { note = $("#rqNote", el)?.value.trim() || ""; return true; } }))) return;
     btn.disabled = true;
-    const { data, error } = await sb.rpc("request_answer", { p_kind: r.kind, p_id: r.id, p_ok: ok, p_note: note || null });
+    const bl = r.kind === "blacklist", { data, error } = await sb.rpc(bl ? "blacklist_decide" : "request_answer", { ...(bl ? {} : { p_kind: r.kind }), p_id: r.id, p_ok: ok, p_note: note || null });
     btn.disabled = false;
     if (error) return fail(error, "Not saved");
-    toast(data === "resolved" ? "This request is no longer waiting." : ok ? "Approved." : "Rejected.");
+    if (bl && !data?.ok && !data?.gone) return toast(data?.why || "Not saved.", true);
+    if (bl && data.open) { toast("Approved."); E.todoItems?.(true); location.hash = data.open; return; }
+    toast(data === "resolved" || data?.gone ? "This request is no longer waiting." : ok ? "Approved." : "Rejected.");
     E.todoItems?.(true); E.refreshNotifications?.(); after();
   }
   V.requests = async () => {
     if (!isAdmin() && !E.S.requestKinds?.length) { location.hash = "dashboard"; return; }
     E.shell("requests", "Requests", `<input type="search" id="rqQ" class="rq-q" placeholder="Search name, application no or request" aria-label="Search requests"><div id="rqRes">${busy()}</div>`);
     const here = E.stillHere();
-    const { data, error } = await sb.rpc("request_list");
+    const [{ data, error }, black] = await Promise.all([sb.rpc("request_list"), isAdmin() ? Promise.resolve(sb.rpc("blacklist_list")).then((r) => r.data || [], () => []) : []]); // SQL 318
     if (!here()) return;
     if (error || !Array.isArray(data)) { $("#rqRes").innerHTML = !error || no315(error) ? `<div class="empty">Requests needs the database update <b>315</b>.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
     const wait = (r) => r.status === "waiting", when = (r) => String(r.at || "");
-    const all = data.sort((a, b) => wait(b) - wait(a) || when(b).localeCompare(when(a)));
-    const st = (r) => (wait(r) ? E.pill("pending", "WAITING FOR REVIEW") : r.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("approved", r.status === "done" ? "DONE" : "APPROVED"));
+    const all = data.concat(black).sort((a, b) => wait(b) - wait(a) || when(b).localeCompare(when(a)));
+    const st = (r) => (wait(r) ? (r.sure ? E.pill("rejected", "BLOCKED") : "") + E.pill("pending", "WAITING FOR REVIEW") : r.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("approved", r.status === "done" ? "DONE" : "APPROVED"));
     const line = (r) => `<article class="rq-row${wait(r) ? " wait" : ""}"><div class="rq-m"><small>${esc(r.label || KIND_NAME[r.kind] || "Request")}${r.no ? ` · <span class="mono">${esc(r.no)}</span>` : ""}</small><b>${esc(r.person || "")}</b><span>${esc(r.what || "")}</span>${(r.details || []).filter(([, v]) => v).map(([k, v]) => `<span class="rq-d"><small>${esc(k)}</small> ${esc(v)}</span>`).join("")}</div>
         <div class="rq-s">${st(r)}<small>${esc(E.dateTime(wait(r) ? r.at : r.decided_at || r.at))}${!wait(r) && r.decided_by ? ` · ${esc(r.decided_by)}` : ""}</small>${wait(r) && r.paper && !r.printed ? `<small class="rq-np">Paper not printed yet</small>` : ""}</div>
-        ${wait(r) && r.paper ? `<button type="button" class="btn primary" data-rq="${all.indexOf(r)}">${ic("shield")} Verify</button>` : wait(r) && r.answer ? `<div class="rq-yn"><button type="button" class="btn ok" data-yes="${all.indexOf(r)}">${ic("check")} Approve</button><button type="button" class="btn danger" data-nope="${all.indexOf(r)}">${ic("x")} Reject</button></div>` : r.link ? `<a class="btn" href="#${esc(r.link)}">Open</a>` : ""}</article>`;
+        ${wait(r) && r.paper ? `<button type="button" class="btn primary" data-rq="${all.indexOf(r)}">${ic("shield")} Verify</button>` : (wait(r) || r.again) && r.answer ? `<div class="rq-yn"><button type="button" class="btn ok" data-yes="${all.indexOf(r)}">${ic("check")} Approve</button>${wait(r) ? `<button type="button" class="btn danger" data-nope="${all.indexOf(r)}">${ic("x")} Reject</button>` : ""}</div>` : r.link ? `<a class="btn" href="#${esc(r.link)}">Open</a>` : ""}</article>`;
     const draw = () => {
       const q = $("#rqQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const rows = all.filter((r) => { const t = [r.person, r.no, r.what, r.label || KIND_NAME[r.kind]].join(" ").toLowerCase(); return q.every((w) => t.includes(w)); });

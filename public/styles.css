@@ -8190,3 +8190,10 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page.dsr-page .dsr-close .eo-stamp.vst.bad em.st-sum { color: #b42318; }
 .page.dsr-page .dsr-close .eo-stamp.vst > small { justify-self: center; font: 700 6.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .06em; color: #42506b; }
 .page.dsr-page .dsr-close .dc-es { font: 700 5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .08em; color: #6b7a99; }
+/* 3.99.759: the blacklist check */
+.blk { display: grid; justify-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
+.blk > i { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; color: #fff; background: var(--warn); } .blk > i svg { width: 30px; height: 30px; }
+.blk > b { font-size: 1.25rem; letter-spacing: .06em; color: var(--warn); } .blk.bad > i { background: var(--bad); } .blk.bad > b { color: var(--bad); }
+.blk h3, .blk p { margin: 0; } .blk .blk-s, .blk > span { color: var(--ink-soft); }
+.blk-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--panel-line); }
+.blk-r:last-child { border-bottom: 0; } .blk-r small { display: block; color: var(--ink-soft); }
