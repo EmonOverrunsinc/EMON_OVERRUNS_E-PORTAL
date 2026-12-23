@@ -243,7 +243,7 @@
       const bx = await E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, ctn, style, qty, batch, price, ship_date, arrival_date, sold_date, sheet_invoice, extra").gte("serial_no", sb2.serial_from).lte("serial_no", sb2.serial_to).order("serial_no")).then((r) => r.data || [], () => []);
       const inRange = bx.filter((x) => x.serial_no.length === sb2.serial_from.length);
       const sales = inRange.length ? await sb.from("box_sales").select("serial_no, total").in("serial_no", inRange.slice(0, 900).map((x) => x.serial_no)).then((r) => r.data || [], () => []) : [];
-      const sold = new Map(sales.map((x) => [x.serial_no, num(x.total)]));
+      const sold = new Map(); sales.forEach((x) => sold.set(x.serial_no, (sold.get(x.serial_no) || 0) + num(x.total))); // an open box has two or more sales
       for (const x of inRange) {
         const amt = sold.get(x.serial_no) ?? (num(x.price) > 0 ? num(x.price) * num(x.qty) : 0);
         if (amt > 0) { autoSales += amt; autoBoxes++; }
