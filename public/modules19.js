@@ -321,7 +321,7 @@
     // wrong one (the person's own phone is somewhere else); EMON HASAN has more devices: only from the same IP address
     const pointOf = (x) => { if (x.suspicious || !x.user_id) return null;
       return gps.filter((g) => g.lat != null && g.profile_id === x.user_id && (x.user_id !== E.S.profile.id || g.ip_address === x.ip)).map((g) => ({ g, d: new Date(g.at) - new Date(x.at) }))
-        .filter((o) => o.d > -12e4 && o.d < 6e5).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0]?.g || null; };
+        .filter((o) => o.d > -12e4 && o.d < 6e5).sort((a, b) => (b.g.ip_address === x.ip) - (a.g.ip_address === x.ip) || Math.abs(a.d) - Math.abs(b.d))[0]?.g || null; }; // SQL 322: a person can have more devices: the one with the same IP first
     const rows = (lg.data || []).map((x) => ({ x, pt: pointOf(x) })), at = (x) => new Date(x.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
     const cityOf = (x) => [x.place, x.country].filter(Boolean).join(", ");
     // SQL 321: the secret work history of the day: the hours, the pages and the records of each login
