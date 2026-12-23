@@ -102,11 +102,15 @@ async function appPush() {
   } catch (e) { return json({ error: "not available" }, 503); }
 }
 
+// 3.99.742: where this visit comes from (country, region, city, as Cloudflare sees it), for the login record
+const where = (cf) => new Response(JSON.stringify({ country: cf?.country || "", region: cf?.region || "", city: cf?.city || "" }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/push") return request.method === "POST" ? push(request) : json({ ok: true });
     if (url.pathname === "/app-push.json") return appPush(); // 3.99.680: the Android app's Firebase details
+    if (url.pathname === "/api/where") return where(request.cf);
     return env.ASSETS.fetch(request);
   }
 };

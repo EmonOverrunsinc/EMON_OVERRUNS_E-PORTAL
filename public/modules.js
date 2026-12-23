@@ -3315,7 +3315,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         e.target.disabled = true;
         const r = await sb.auth.registerPasskey();
         if (r.error) { e.target.disabled = false; const x = E.pkWhy(r.error); console.warn("passkey save:", r.error.name || r.error.code, r.error.message); return toast(x || "The passkey was not saved. Try again.", true); }
-        E.pkMem.set("eoPasskey", "1"); toast("Passkey saved successfully."); draw();
+        E.pkMem.set("eoPasskey", "1"); E.passkeyKnown(); toast("Passkey saved successfully."); draw();
       };
       $$("[data-pkdel]").forEach((b) => (b.onclick = async () => {
         if (!(await E.confirmBox("Remove this passkey? You can still sign in with your password.", { title: "Remove Passkey", ok: "Remove", danger: true }))) return;

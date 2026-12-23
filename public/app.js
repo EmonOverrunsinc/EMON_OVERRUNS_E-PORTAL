@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.738"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.742"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.738"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.742"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -26,11 +26,19 @@
     try { localStorage.setItem("eo.device", DEVICE); } catch { /* kept for this visit only */ }
   }
   window.EO.deviceId = DEVICE;
+  // 3.99.742: the country and city of this visit (from the website, never from the GPS) go with it, for the login record
+  let PLACE = "";
+  const placeRead = fetch("/api/where", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((w) => {
+    if (!/^[A-Z][A-Z0-9]$/.test(w?.country || "")) return;
+    const city = [w.region, w.city].filter((x, i, a) => x && a.indexOf(x) === i).join(" ").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 80);
+    PLACE = w.country + (city ? "-" + city : "");
+  }).catch(() => {});
+  window.EO.placeReady = Promise.race([placeRead, new Promise((r) => setTimeout(r, 1500))]);
   function withDevice(input, init) {
     if (!/\/(rest|storage)\/v1\//.test(String(input?.url || input))) return init;
     const h = new Headers(init.headers || undefined), info = h.get("x-client-info");
     if (!info || info.includes("eo-device/")) return init;
-    h.set("x-client-info", `${info} eo-device/${DEVICE}`);
+    h.set("x-client-info", `${info} eo-device/${DEVICE}${PLACE ? ` eo-place/${PLACE}` : ""}`);
     return { ...init, headers: h };
   }
   // 3.99.672: the same read asked twice at the same time (two parts of a page) goes to the server once; both get the answer
@@ -1125,7 +1133,15 @@
   }
   const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>ERP SYSTEM</small></div></div>`;
   const pwField = (id, label, auto) => `<label class="fl" for="${id}">${label}</label>
-    <div class="pw"><input type="password" id="${id}" autocomplete="${auto}" minlength="6" required><button type="button" class="pw-eye" data-eye="${id}" aria-label="Show password">${ic("eye")}</button></div>`;
+    <div class="pw"><input type="password" id="${id}" autocomplete="${auto}" minlength="${auto === "new-password" ? 8 : 6}" required><button type="button" class="pw-eye" data-eye="${id}" aria-label="Show password">${ic("eye")}</button></div>`;
+  // SQL 290: a new password: 8 characters or more and not one of the first a robot tries ("" = good)
+  const weakPassword = (p) => {
+    const x = String(p || "").toLowerCase();
+    if (x.length < 8) return "Please use a password of at least 8 characters.";
+    if (/^\d+$/.test(x)) return "Please use letters too, not only numbers.";
+    if (new Set(x).size < 4 || /^(password|passw0rd|qwerty|abcdef|iloveyou|welcome|admin|emon(hasan|overruns)?)[\d!@#$%.]*$/.test(x)) return "This password is too easy to guess. Please choose another one.";
+    return "";
+  };
   function bindEyes(root = document) {
     $$("[data-eye]", root).forEach((b) => (b.onclick = () => { const i = $("#" + b.dataset.eye); i.type = i.type === "password" ? "text" : "password"; b.classList.toggle("on", i.type === "text"); }));
   }
@@ -1230,6 +1246,19 @@
     return { ok: true };
   }
   const fpButton = (id) => (PK_OK() ? `<button type="button" class="btn fp-btn" id="${id}">${ic("key")} Use Fingerprint</button>` : "");
+  // 3.99.742 (SQL 320): wrong passwords are counted by the server: after 3 the login is stopped for a while on this device.
+  // stopped: the words to show, or "" (also when the server does not answer or has no SQL 320 yet).
+  const stoppedFor = (d) => (d?.blocked ? `Too many wrong passwords. Sign in is stopped here for ${d.minutes} minute${d.minutes === 1 ? "" : "s"}. Use your Face ID or fingerprint, or ask EMON HASAN.` : "");
+  const askGuard = async (fn, args) => { await window.EO.placeReady; const r = await Promise.race([sb.rpc(fn, args), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null); return r?.data || null; };
+  const loginStopped = async (login) => stoppedFor(await askGuard("login_state", { p_login: login }));
+  async function wrongPassword(login) {
+    const d = await askGuard("login_failed", { p_login: login, p_name: thisDevice() });
+    return { stopped: stoppedFor(d), left: d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "" };
+  }
+  const thisDevice = () => window.EO.deviceName?.() || "";
+  // Face ID / fingerprint just added on this approved device: the server lets it confirm a stopped login later
+  const passkeyKnown = () => sb.rpc("passkey_known").then(() => {}, () => {});
+  window.EO.passkeyKnown = passkeyKnown;
   // after a password sign-in: save a passkey on this device? (asked again after 30 days when "Not now")
   async function askPasskey() {
     if (!PK_OK() || pkMem.get("eoPasskey") === "1" || Date.now() - Number(pkMem.get("eoPasskeyNo") || 0) < 30 * 864e5) return;
@@ -1239,7 +1268,7 @@
     $("[data-yes]", m.el).onclick = async (e) => {
       e.target.disabled = true;
       const { error } = await sb.auth.registerPasskey();
-      if (!error || /credential_exists/.test(String(error.code || error.message))) { pkMem.set("eoPasskey", "1"); m.close(); return toast("Passkey saved. Next time sign in with Face ID or your fingerprint."); }
+      if (!error || /credential_exists/.test(String(error.code || error.message))) { pkMem.set("eoPasskey", "1"); if (!error) passkeyKnown(); m.close(); return toast("Passkey saved. Next time sign in with Face ID or your fingerprint."); }
       e.target.disabled = false;
       console.warn("passkey save:", error.name || error.code, error.message);
       const w = pkWhy(error); toast(w || "The passkey was not saved. Try again.", true);
@@ -1322,6 +1351,8 @@
         if (!data) { setBusy(form, false); fieldErr("lgId", "No account has this login."); $("#lgId").focus(); return lgFail(`No account uses the login “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
         email = data;
       }
+      const stop = await loginStopped(id);
+      if (stop) { setBusy(form, false); $("#lgPass").value = ""; return lgFail(stop, "", true); }
       const { error } = await within(30000, sb.auth.signInWithPassword({ email, password }), { error: late });
       if (!error) {
         // the auth listener opens the portal (or the Waiting for Approval page of a new account)
@@ -1338,7 +1369,10 @@
       }
       if (/invalid login|invalid credentials/i.test(m)) {
         $("#lgPass").value = ""; fieldErr("lgPass", "Wrong password."); $("#lgPass").focus();
-        return lgFail(id.includes("@") ? `Wrong password, or no account uses ${email}. Check Caps Lock, or press “Forgot password?”.` : `Wrong password for “${id.toUpperCase()}”. Check Caps Lock, or press “Forgot password?”.`);
+        const w = await wrongPassword(id);
+        if (!form.isConnected) return;
+        if (w.stopped) return lgFail(w.stopped, "", true);
+        return lgFail((id.includes("@") ? `Wrong password, or no account uses ${email}.` : `Wrong password for “${id.toUpperCase()}”.`) + `${w.left} Check Caps Lock, or press “Forgot password?”.`);
       }
       const why = timedOut(error) ? "The server did not answer. Check your internet, then press Sign In again."
         : error.status === 429 || /rate limit|too many|security purposes/i.test(m) ? "Too many tries. Wait 5 minutes, then sign in again."
@@ -1407,7 +1441,7 @@
       if (!st) return toast("Please scan your ID card first.", true);
       if (st.state === "set_password") {
         const p1 = $("#clNew1").value, p2 = $("#clNew2").value;
-        if (p1.length < 6) { toast("Please use a password of at least 6 characters.", true); return $("#clNew1").focus(); }
+        if (weakPassword(p1)) { toast(weakPassword(p1), true); return $("#clNew1").focus(); }
         if (p1 !== p2) { toast("The two passwords do not match.", true); return $("#clNew2").focus(); }
         setBusy(e.target, true, "Saving");
         const { data, error } = await sb.rpc("card_set_password", { p_code: st.code, p_password: p1 });
@@ -1421,12 +1455,17 @@
       const password = $("#clPass").value;
       if (!password) { toast("Please enter your password.", true); return $("#clPass").focus(); }
       setBusy(e.target, true, "Signing in");
+      const stop = await loginStopped(st.email);
+      if (stop) { setBusy(e.target, false); $("#clPass").value = ""; return msg("err", esc(stop)); }
       const { error } = await sb.auth.signInWithPassword({ email: st.email, password });
       if (!error) return; // the auth listener opens the portal
       setBusy(e.target, false);
       if (/confirm/i.test(error.message)) { sb.auth.resend({ type: "signup", email: st.email, options: { emailRedirectTo: authRedirect() } }).then(() => {}, () => {}); toast("Your email is not confirmed yet. Enter the code we emailed you.", true); return renderCode(st.email); }
       $("#clPass").value = ""; $("#clPass").focus();
-      fail(/invalid login/i.test(error.message) ? "Wrong password." : error, "Sign-in failed");
+      if (!/invalid login|invalid credentials/i.test(error.message)) return fail(error, "Sign-in failed");
+      const w = await wrongPassword(st.email);
+      if (w.stopped) return $("#clMsg") && msg("err", esc(w.stopped));
+      toast(`Wrong password.${w.left}`, true);
     };
   }
 
@@ -1533,7 +1572,7 @@
       e.preventDefault();
       const token = $("#rsCode").value.trim(), p1 = $("#rsPass").value, p2 = $("#rsPass2").value;
       if (token.length < 6) return toast("Please enter the code from the email.", true);
-      if (p1.length < 6) return toast("Please use at least 6 characters.", true);
+      if (weakPassword(p1)) return toast(weakPassword(p1), true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       S.resetting = true;
@@ -1565,7 +1604,7 @@
     $("#pwForm").onsubmit = async (e) => {
       e.preventDefault();
       const p1 = $("#pw1").value, p2 = $("#pw2").value;
-      if (p1.length < 6) return toast("Please use at least 6 characters.", true);
+      if (weakPassword(p1)) return toast(weakPassword(p1), true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       // 3.23: a change from My Profile needs the old password (a reset from the email link does not)
