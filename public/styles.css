@@ -7677,9 +7677,8 @@ html { touch-action: pan-x pan-y; }
 .page .fm2 .fm-rt thead th { border-top: 0 !important; } .page .fm2 .fm-rt tfoot td { border-bottom: 0 !important; }
 .page .fm2 .fm-rt tbody td { height: 8mm; }
 .page .fm2 .fm-rem { height: 19mm; }
-/* 3.99.671: the SIGNATURE form: the words under the title; the security waves over the Employee part (never across the 3 signature boxes); no Date line */
+/* 3.99.671: the SIGNATURE form: the words under the title; no Date line */
 .page .fm-sig .fm-sub { margin-top: 1.4mm; font: 700 7.4pt/1.2 Arial, sans-serif; letter-spacing: .16em; color: #10204a; white-space: nowrap; }
-.page:has(.fm-sig) > .pg-sec { background-position: center 17.5% !important; }
 .page .fm2 .fm-sl { width: 110mm; margin: 15mm auto 0; text-align: center; font-size: 7.8pt; }
 .page .fm2 .fm-sl .line { border-top: .3mm solid #1d4fb0; margin-bottom: 1mm; }
 .page .fm-signs .fm-sl { width: 92mm; margin: 0; }
@@ -8182,6 +8181,33 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
   .os-days .os-act.two > summary { display: none; }
   .os-days .os-act.two[open] > .ol-tools { position: static; padding: 0; border: 0; box-shadow: none; background: none; }
 }
+/* ===================== 3.99.752: THE PAPERS CHECKED ONE BY ONE ===================== */
+/* the security waves in the white space above the letterhead: never over a word or an amount */
+.page > .pg-sec { background-position: center -2.6mm !important; }
+.page.a5l > .pg-sec { background-position: center -6mm !important; }
+.page.a4l > .pg-sec, .page.landscape > .pg-sec { background-position: center -4mm !important; }
+/* the TRX ID line was cut at the top and the bottom of its letters */
+.page > .pg-trx { line-height: 1.4; padding-block: .3mm; margin-bottom: -.5mm; }
+/* a long title with no box beside it stands on the right, like a short one */
+.page .ph2:not(:has(.ph-right)) .ph-mid.long .ph-title { align-self: flex-end; text-align: right; }
+/* Outlet Statement: CASH OUT stands out a little (soft gold): its title and its total */
+.page .soa-co h4 { background: #fdf6e0; }
+.page .soa-co .soa-t tfoot td { background: #fdf6e0; border-top-color: #e2b33c; }
+/* the name and stamp stand under the words RECEIVED AND ACKNOWLEDGED BY */
+.page.dsr-page .dsr-close .dc-sign > small { text-align: center; }
+/* the verification paper: full width boxes (the PIN window uses the same class name on the screen) */
+.page .vp { display: flex; justify-items: normal; gap: 0; text-align: left; }
+.page .vp .ph2 { margin-bottom: 4mm; } .page .vp > .pbox { margin-bottom: 3mm; }
+.page .vp-qr, .page .vp-sys { text-align: center; }
+/* the section titles over a table: square at the bottom, joined to the table */
+.page .ol-sec { border-radius: 1mm 1mm 0 0; box-shadow: none; }
+/* the update form: the old and the new details in equal columns */
+.page .uf-grid { table-layout: fixed; } .page .uf-grid th:first-child, .page .uf-grid td:first-child { width: 24%; }
+/* the shop's location in full (it was cut with three dots) */
+.pn-info b { white-space: normal; overflow: visible; }
+/* the coverage certificate: a space before the date */
+.cv3-status span > b { margin-left: .4em; }
+.cs-f.cs-w3 { grid-column: span 3; }
 /* 3.99.754: the Daily Sales Report: the VERIFIED stamp under the title, and the cash drawer box */
 .page .ph-tw > .dsr-ok { align-self: center; display: grid; justify-items: center; gap: .4mm; margin: 1.4mm 0 0; padding: .9mm 3mm; border: .5mm solid #17794a; border-radius: 1.4mm; color: #17794a; background: #fff; }
 .page .dsr-ok b { display: flex; align-items: center; gap: 1mm; font: 900 9.5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; } .page .dsr-ok svg { width: 3.6mm; height: 3.6mm; }
@@ -8190,3 +8216,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page.dsr-page .dsr-close .eo-stamp.vst.bad em.st-sum { color: #b42318; }
 .page.dsr-page .dsr-close .eo-stamp.vst > small { justify-self: center; font: 700 6.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .06em; color: #42506b; }
 .page.dsr-page .dsr-close .dc-es { font: 700 5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .08em; color: #6b7a99; }
+/* 3.99.758: the encrypted TRX ID on the lower line of the letterhead */
+.page .ph2 > .ph-trx { position: absolute; right: 5mm; bottom: -1.5mm; padding: 0 1.6mm; background: #fff; font: 700 5.6pt/3mm Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #6b7a99; white-space: nowrap; }
+.page .ph2 > .ph-trx b { font: 700 6.6pt/3mm ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
+.page > .pg-trx:not(:has(.pg-es)) > .tx:empty { display: none; }
