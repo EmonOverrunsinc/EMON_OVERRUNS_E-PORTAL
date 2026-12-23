@@ -63,6 +63,46 @@
   const bars = (rows) => { const top = Math.max(1, ...rows.map((r) => r.v)); return `<div class="an-bars">${rows.map((r) => `<div><span>${esc(r.l)}</span><i><u style="width:${r.v > 0 ? Math.max(1, (r.v / top) * 100).toFixed(1) : 0}%"></u></i><b>${r.t || php(r.v)}</b></div>`).join("")}</div>`; };
   const box = (title, sub, html, cls = "") => `<section class="box an-box ${cls}"><h3>${title}</h3><div class="in">${sub ? `<p class="an-sub">${sub}</p>` : ""}${html}</div></section>`;
 
+  // THE SAME MONEY IN BOTH PLACES? (3.99.759) A customer's payment and a collection voucher with the same customer, the same
+  // amount and a date at most 3 days apart. Each record is used once, the nearest dates first. A voucher not linked to a
+  // customer is compared by the name written on it. Only a list to check: nothing is changed.
+  const wordsOf = (t) => String(t || "").toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  function paidTwice(vouchers, payments) {
+    const pairs = [], usedV = new Set(), usedP = new Set(), cents = (v) => Math.round(num(v) * 100);
+    for (const v of vouchers) {
+      const written = new Set(wordsOf(v.received_from));
+      for (const p of payments) {
+        if (cents(v.amount) !== cents(p.amount)) continue;
+        const apart = Math.abs(Date.parse(v.cv_date) - Date.parse(p.paid_date)) / 864e5;
+        if (!(apart <= 3)) continue;
+        const name = wordsOf(`${p.customers?.first_name || ""} ${p.customers?.last_name || ""}`);
+        if (v.customer_id ? v.customer_id === p.customer_id : name.length > 1 && name.every((w) => written.has(w))) pairs.push({ v, p, apart });
+      }
+    }
+    return pairs.sort((a, b) => a.apart - b.apart).filter(({ v, p }) => !usedV.has(v.id) && !usedP.has(p.id) && usedV.add(v.id) && usedP.add(p.id))
+      .sort((a, b) => (a.p.paid_date < b.p.paid_date ? 1 : -1));
+  }
+  // the records the page counts as money in, from the first month of the chart
+  async function readTwice(first) {
+    const vs = await E.allRows(() => sb.from("collection_vouchers").select("id, cv_no, cv_date, received_from, amount, customer_id").gte("cv_date", first).eq("status", "paid").neq("method", "account").is("employee_id", null).order("id"));
+    if (vs.error) throw vs.error;
+    const amounts = [...new Set(vs.data.map((v) => num(v.amount)))], ps = [];
+    const { data: own, error } = await sb.from("outlets").select("customer_id, created_at").not("customer_id", "is", null);
+    if (error) throw error;
+    for (let i = 0; i < amounts.length; i += 100) {
+      const r = await E.allRows(() => sb.from("payments_received").select("id, receipt_no, paid_date, amount, customer_id, customers(first_name,middle_name,last_name)").gte("paid_date", first).in("amount", amounts.slice(i, i + 100)).order("id"));
+      if (r.error) throw r.error;
+      ps.push(...r.data);
+    }
+    // a store's own account is not counted as income, so it cannot be counted twice
+    return paidTwice(vs.data, ps.filter((p) => !own.some((o) => o.customer_id === p.customer_id && p.paid_date >= String(o.created_at).slice(0, 10))));
+  }
+  const twiceHtml = (rows) => !rows.length ? `<p class="an-none">${ic("check")} No payment was found in both places in the last 12 months.</p>`
+    : `<p class="an-sub"><b>${rows.length}</b> to check · ${php(rows.reduce((t, r) => t + num(r.p.amount), 0))} may be counted twice in Money In. Same customer and amount, at most 3 days apart.</p>${E.grid({ cols: [
+      { label: "Customer", html: (r) => `<b>${esc(E.fullName(r.p.customers) || r.v.received_from)}</b>` }, { label: "Amount", num: true, get: (r) => peso(r.p.amount) },
+      { label: "Payment", html: (r) => `<span><a href="#payment/${esc(r.p.id)}">${esc(r.p.receipt_no)}</a><br>${esc(mdy(r.p.paid_date))}</span>` },
+      { label: "Collection Voucher", html: (r) => `<span><a href="#collection/${esc(r.v.id)}">${esc(r.v.cv_no)}</a><br>${esc(mdy(r.v.cv_date))}</span>` }], rows })}`;
+
   V.analysis = async () => {
     if (!E.S.mainDirector) /* 3.99.739: EMON HASAN only */ { location.hash = "dashboard"; return; }
     E.shell("analysis", "Analysis", `<div id="anBody">${busy()}</div>`);
@@ -89,6 +129,7 @@
         ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
       ${box("Money in and out", `<i class="an-key an-in"></i>Money in <i class="an-key an-out"></i>Money out`, `<div id="anMoney"><div class="an-month" aria-live="polite"></div></div>
         <details class="an-table"><summary>Show as a table</summary>${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m + "-01") }, { label: "Money In", num: true, get: (r) => peso(r.in) }, { label: "Money Out", num: true, get: (r) => peso(r.out) }, { label: "Left", num: true, get: (r) => peso(r.in - r.out) }], rows: [...months].reverse(), limit: 0 })}</details>`)}
+      ${box("Payments recorded twice?", "", `<div id="anTwice">${busy()}</div>`)}
       <div class="an-two">
         ${box("Unpaid invoices by age", `${qtyText(a.invoices)} invoice${num(a.invoices) === 1 ? "" : "s"} · ${qtyText(a.customers)} customer${num(a.customers) === 1 ? "" : "s"}`,
           bars([["Not due yet", a.soon], ["1 to 30 days late", a.d30], ["31 to 60 days late", a.d60], ["61 to 90 days late", a.d90], ["Over 90 days late", a.over]].map(([l, v]) => ({ l, v: num(v) }))))}
@@ -110,6 +151,10 @@
       let w = plot.clientWidth; // drawn again when the page gets wider or narrower (a turned phone, the menu)
       new ResizeObserver((_, ro) => { if (!plot.isConnected) return ro.disconnect(); if (Math.abs(plot.clientWidth - w) > 8) { w = plot.clientWidth; moneyChart(plot, months); } }).observe(plot);
     }
+    // read after the page is shown, so it never slows it down
+    if (months.length) readTwice(`${months[0].m}-01`).then((rows) => { if (!here()) return; const el = $("#anTwice"); el.innerHTML = twiceHtml(rows); },
+      (e) => { if (here()) $("#anTwice").innerHTML = `<div class="empty">${esc(e.message || "Could not read the records.")}</div>`; });
+    else $("#anTwice").innerHTML = twiceHtml([]);
     E.setRecords(`To follow up: ${list.length}`);
   };
 })();
