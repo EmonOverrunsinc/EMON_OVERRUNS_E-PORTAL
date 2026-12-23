@@ -169,7 +169,7 @@
     } catch (_) {}
   };
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
-  // circle on the map, Settings > Tracking > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
+  // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
   // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
   const doorTile = (o) => {
     const s = doorOf(o);
@@ -219,7 +219,7 @@
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
       if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252." : esc(error.message));
       pin = Array.isArray(data) ? data[0] : data;
-      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > Tracking > Mark Places.");
+      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
       check(); timer = setInterval(check, 60000);
     }, () => say("Could not check the shop's location."));
     btn.onpointerdown = doorClick;
@@ -242,8 +242,8 @@
     };
   };
 
-  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on Tracking > Mark Places),
-  // once a day for each person. The time, the date and the place are kept and shown on Tracking.
+  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on GPS > Mark Places),
+  // once a day for each person. The time, the date and the place are kept and shown on GPS.
   E.officeDoor = async (el) => {
     if (!el) return;
     const { data: d, error } = await Promise.resolve(sb.rpc("office_door")).then((r) => r, (e) => ({ error: e }));

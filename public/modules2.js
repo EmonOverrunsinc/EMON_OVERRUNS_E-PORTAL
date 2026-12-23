@@ -350,7 +350,7 @@
           <div id="emAcctA" data-pf="all" hidden>${accountGrid(acct)}</div></div>
         ${main ? `<div data-p="info" hidden>
           <div class="emp-priv-h">${ic("lock")} <b>Information</b> · only EMON HASAN can see this</div>
-          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Tracking</b></a>
+          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>GPS</b></a>
             <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
             ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login Record</b></button>` : ""}
             <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button></div>
