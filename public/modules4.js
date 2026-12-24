@@ -332,7 +332,7 @@
         <div data-p="4" hidden>${E.filesHtml(files, "No files uploaded.")}
           ${w ? `<div class="sb-up"><label for="sbUpKind">Add File</label><select id="sbUpKind">${[["bill", "E-Bill Copy"], ["shipping_bill", "Shipping Fee Receipt"], ["sales_report", "Sales Report"], ["receipt", "Receipt"], ["other", "Other"]].map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
             <label class="btn" for="sbUpFile">${ic("upload")} Choose File</label><input type="file" id="sbUpFile" hidden multiple accept="image/*,application/pdf" data-save-now></div>` : ""}</div>
-        <div data-p="${sb2.serial_from ? 6 : 5}" hidden>${E.grid({ cols: evCols, rows: events, empty: "No history yet." })}</div>
+        <div data-p="${sb2.serial_from ? 6 : 5}" hidden>${events.length && S.mainDirector ? `<div class="btnrow log-row">${E.logBtn("sbLogPrint")}</div>` : ""}${E.grid({ cols: evCols, rows: events, empty: "No history yet." })}</div>
         ${sb2.serial_from ? `<div data-p="5" hidden>
           <div class="sb-sum"><div><small>Boxes</small><b>${boxRows.length} of ${esc(b.total_boxes ?? 0)}</b></div><div><small>In Stock</small><b>${boxRows.filter((x) => !x._sold).length}</b></div><div class="ok"><small>Sold</small><b>${autoBoxes}</b></div><div class="ok"><small>Net Sales</small><b>${peso(autoSales)}</b></div></div>
           ${w && autoGap > 0.004 && !isOpen(st) ? `<div class="btnrow"><button type="button" class="btn primary" id="sbAutoAdd">${ic("plus")} Add Net Sales ${esc(bdt(autoGap))}</button></div>` : ""}
@@ -368,6 +368,7 @@
       toast("Released Notice undone. The e-bill is at SHIP again."); reload();
     };
     if ($("#sbFinalDl")) $("#sbFinalDl").onclick = () => printEbill(b.id);
+    if ($("#sbLogPrint")) $("#sbLogPrint").onclick = () => E.printLog("E-Bill Log", b.batch_no || b.bill_no, events, (r) => ({ at: r.created_at, by: r.actor_name, area: "stock_bill_events", say: r.action, vals: { note: r.note } }));
     if ($("#sbNoticePrint")) $("#sbNoticePrint").onclick = () => E.openPreview(`Released Notice ${orders[0]?.order_no || b.bill_no}`, [noticePage(b, orders[0])], { date: orders[0]?.release_date, locked: !!orders[0] && orders[0].id !== "bill" && orders[0].status !== "pending" });
     if ($("#sbSold")) $("#sbSold").onclick = () => statusDialog(b, "sold", reload);
     if ($("#sbPaid")) $("#sbPaid").onclick = () => statusDialog(b, "paid", reload);

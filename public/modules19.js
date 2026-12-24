@@ -275,12 +275,13 @@
     return { day, next: step(1) };
   }
   async function dayPresses(arg) {
-    const { day } = dayPage("tracking/day", arg), here = E.stillHere();
+    const { day } = dayPage("tracking/day", arg, `<div class="btnrow log-row">${E.logBtn("tkdPrint")}</div>`), here = E.stillHere();
     const [{ data, error }, pins] = await Promise.all([sb.from("place_checks").select("*").eq("day", day).order("at"), safe(sb.from("place_pins").select("*"))]);
     if (!here()) return;
     if (error) { $("#tkdList").innerHTML = /place_checks|does not exist|schema cache|PGRST205/i.test(`${error.message} ${error.code}`) ? `<div class="empty">Server update 270 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const rows = data || [], at = (r) => new Date(r.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
     E.setRecords?.(`Presses: ${rows.length}`);
+    $("#tkdPrint").onclick = () => E.printLog("Open / Close Log", mdy(day), rows, (r) => ({ at: r.at, by: r.person_name, area: `place_checks.${r.action}`, say: r.place_name, vals: { lat: r.lat, lng: r.lng, accuracy_m: r.accuracy_m, distance_m: r.distance_m } }));
     $("#tkdList").innerHTML = rows.length ? `<div class="tkd-list">${rows.map((r, i) => `<button type="button" class="tkd-row ${r.action}" data-i="${i}"><span class="tkd-n">${i + 1}</span>
         <span class="tkd-m"><b>${esc(r.person_name)}</b><small>${esc(up(r.place_name))}${r.distance_m != null ? ` · ${esc(String(r.distance_m))} m from its point` : ""}</small><em data-ad="${i}">Finding the address…</em></span>
         <span class="tkd-t"><b>${esc(at(r))}</b><small>${r.action === "open" ? "OPEN" : "CLOSED"}</small></span></button>`).join("")}</div>`
@@ -311,7 +312,7 @@
     return cityCache.get(k);
   }
   async function loginDays(arg) {
-    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div><div class="wh-bar" id="whBar"><button type="button" class="btn" id="whOpen">${ic("lock")} Open Work History</button><small class="muted">Hours used and records saved</small></div>`), here = E.stillHere();
+    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div><div class="wh-bar" id="whBar"><button type="button" class="btn" id="whOpen">${ic("lock")} Open Work History</button><small class="muted">Hours used and records saved</small></div><div class="btnrow log-row">${E.logBtn("tkdPrint")}</div>`), here = E.stillHere();
     const from = new Date(`${day}T00:00:00+08:00`), to = new Date(`${next}T00:00:00+08:00`), wide = (t, m) => new Date(+t + m * 6e4).toISOString();
     const [lg, gps] = await Promise.all([E.allRows(() => sb.from("login_log").select("*").neq("event", "started").gte("at", from.toISOString()).lt("at", to.toISOString()).order("id", { ascending: false }), 1000, 2000),
       safe(E.allRows(() => sb.from("employee_locations").select("id, profile_id, at, lat, lng, accuracy_m, ip_address").eq("status", "allowed").gte("at", wide(from, -5)).lt("at", wide(to, 15)).order("at"), 1000, 5000))]);
@@ -337,8 +338,9 @@
       const m = E.modal(`Work History · ${t.name || ""}`, `<div class="wh-top"><span><small>IN USE</small><b>${hrs(t.seconds)}</b></span><span><small>FROM</small><b>${esc(at({ at: t.from }))}</b></span><span><small>TO</small><b>${esc(at({ at: t.to }))}</b></span></div>
         ${pages.length ? `<h4 class="doc-h">Pages Opened</h4><div class="wh-pages">${pages.map(([k, n]) => `<span>${esc(nice(k))} <b>${esc(String(n))}</b></span>`).join("")}</div>` : ""}
         <h4 class="doc-h">Records</h4><div class="lr-list">${acts.length ? acts.map((a) => `<div class="lr-row ${a.action === "deleted" ? "bad" : ""}"><b>${esc(nice(a.tbl))} ${esc(up(a.action))}</b><time>${esc(at(a))}</time>${a.n > 1 ? `<span>${a.n} RECORDS TOGETHER</span>` : a.label ? `<span>${esc(a.label)}</span>` : ""}${a.fields ? `<small>CHANGED: ${esc(nice(a.fields))}</small>` : ""}</div>`).join("") : `<div class="empty">No record saved or changed.</div>`}</div>`,
-        `<span class="muted small">Only EMON HASAN sees this.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
+        `<span class="muted small">Only EMON HASAN sees this.</span><span class="grow"></span>${acts.length ? E.logBtn("whPrint") : ""}<button type="button" class="btn" data-x>Close</button>`, { wide: true });
       $("[data-x]", m.el).onclick = () => m.close();
+      if ($("#whPrint", m.el)) $("#whPrint", m.el).onclick = () => E.printLog("Work History", mdy(day), acts, (a) => ({ at: a.at, by: t.name, area: `${a.tbl}.${a.action}`, say: a.label, vals: { records: a.n, fields: a.fields } }));
     };
     const drawWork = () => {
       $("#whBar").innerHTML = `<div class="wh-list">${work.times.length ? work.times.map((t, i) => `<button type="button" class="wh-card" data-w="${i}"><b>${esc(t.name || "")}</b><span>${hrs(t.seconds)} IN USE</span><small>${esc(at({ at: t.from }))} – ${esc(at({ at: t.to }))} · ${recs(t)}</small></button>`).join("") : `<div class="empty">No work on this day.</div>`}</div>`;
@@ -355,8 +357,10 @@
       if (!r.data || r.data.locked) return;
       work = r.data; drawWork(); draw();
     };
+    const found = () => { const q = up($("#tkdQ").value.trim()); return rows.map((r, i) => ({ ...r, i })).filter(({ x }) => !q || up([x.person, x.ip, cityOf(x), x.device_name].join(" ")).includes(q)); };
+    const print = $("#tkdPrint"); print.onclick = () => E.printLogins(found().map((r) => r.x), [mdy(day), $("#tkdQ").value.trim()].filter(Boolean).join(" · "));
     const draw = () => {
-      const q = up($("#tkdQ").value.trim()), list = rows.map((r, i) => ({ ...r, i })).filter(({ x }) => !q || up([x.person, x.ip, cityOf(x), x.device_name].join(" ")).includes(q));
+      const list = found();
       E.setRecords?.(`Logins: ${list.length}`);
       $("#tkdList").innerHTML = list.length ? `<div class="tkd-list">${list.map(({ x, pt, i }) => `<button type="button" class="tkd-row ${x.suspicious ? "close" : "open"}" data-i="${i}"><span class="tkd-n">${ic(pt ? "pin" : "globe")}</span>
           <span class="tkd-m"><b>${esc(x.person || "UNKNOWN LOGIN")}</b><small>${[x.note, x.device_name, x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small>${workLine(x)}<em>${pt ? "EXACT PLACE FROM GPS" : cityOf(x) ? `ABOUT ${esc(cityOf(x))} (FROM THE IP)` : "PLACE NOT KNOWN"}</em></span>
