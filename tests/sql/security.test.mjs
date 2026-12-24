@@ -633,3 +633,26 @@ test("The ledger: a deleted record is kept for good, and only EMON HASAN downloa
   assert.deepEqual([d.what, d.kind, d.rows], ["Invoices", "excel", 2]);
   for (const who of ["money", "shop", null]) for (const x of [save, book]) assert.throws(() => last(who, x), /Only EMON HASAN|permission denied/);
 });
+
+test("Budget: EMON HASAN only; spent comes from the records; a month that is over stays as it is", { skip }, () => {
+  const SHOP = "50000000-0000-4000-8000-000000000001", M = "date_trunc('month', now() at time zone 'Asia/Manila')::date";
+  const setup = `reset role; set local session_replication_role = replica;
+    insert into public.outlets (id, code, name, status, monthly_rent, rent_day, created_at) values ('${SHOP}', 'SHOP-1', 'SHOP ONE', 'active', 9000, 1, '2026-01-01');
+    delete from public.outlet_expenses; delete from public.cash_vouchers;
+    insert into public.outlet_expenses (outlet_id, exp_date, kind, amount) values ('${SHOP}', ${M}, 'daily', 100), ('${SHOP}', ${M}, 'cashout', 800), ('${SHOP}', ${M} - 5, 'daily', 300);
+    insert into public.cash_vouchers (csh_no, csh_date, paid_to, amount, method, status) values ('CSH-B1', ${M}, 'X', 50, 'cash', 'paid');
+    set local session_replication_role = origin; set local role authenticated; `;
+  const last = (sql) => JSON.parse(as("boss", setup + sql).split("\n").filter(Boolean).pop()), of = (d, k) => d.lines.find((l) => l.line === k);
+  const save = (m, lines) => `select public.budget_save(${m}, '${JSON.stringify(lines)}');`, all = { in: 90000, office: "40.50", [`store:${SHOP}`]: 500 };
+  const empty = last("select public.budget_month()");
+  assert.equal(empty.saved, false); assert.equal(empty.open, true); assert.equal(of(empty, "office").budget, null);
+  const d = last(`${save(M, all)} ${save(M, { office: 60 })} select public.budget_month()`);
+  assert.equal(d.saved, true); assert.equal(of(d, "office").budget, 60); assert.equal(of(d, "office").spent, 50);
+  const s = of(d, `store:${SHOP}`); assert.equal(s.budget, 500); assert.equal(s.spent, 100, "cash out is moved, not spent"); assert.ok(s.avg > 0 && s.avg <= 300);
+  assert.equal(last(`${save(`(${M} + interval '1 month')::date`, all)} select public.budget_month((${M} + interval '1 month')::date)`).saved, true);
+  assert.throws(() => last(save(`${M} - 1`, all)), /This month is over/);
+  assert.throws(() => last(save(`(${M} + interval '2 months')::date`, all)), /Only this month/);
+  for (const bad of [{ office: -1 }, { office: "abc" }, { rent: 5 }, { "store:50000000-0000-4000-8000-0000000000ff": 5 }, {}]) assert.throws(() => last(save(M, bad)), /./, JSON.stringify(bad));
+  for (const who of ["money", "shop", "waiting", null]) for (const x of ["select public.budget_month()", save(M, all)]) assert.throws(() => as(who, x), /Not allowed|permission denied/);
+  assert.throws(() => last("select * from private.budget_lines"), /permission denied/);
+});
