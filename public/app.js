@@ -4271,7 +4271,7 @@
       <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     // 3.99.774: lower: the lower half of the A4 sheet under an A5 paper (the uploaded receipt of a payment)
-    if (opts.lower) { const top = $(".page", pv); top.classList.add("has-rc"); top.insertAdjacentHTML("afterend", `<div class="page a5l bare rc">${opts.lower}${view}</div>`); }
+    if (opts.lower) { const top = $(".page", pv); top.classList.add("has-rc"); top.insertAdjacentHTML("afterend", `<div class="page a5l bare rc">${fillCodes(opts.lower)}${view}</div>`); }
     gridPlaces(pv);
     // 3.99.591: a bare paper (the QC stickers) has nothing written at its bottom: no TRX ID and no page number (the rest of the sheet is used)
     $$(".page:not(.bare)", pv).forEach((page) => page.insertAdjacentHTML("beforeend", `<div class="pg-trx"><span class="tx"></span></div>`));
@@ -4289,10 +4289,11 @@
     // bottom. Only there: little ink, fast to print. Not on the ID card and the stickers
     let paperName = "";
     $$(".page", pv).forEach((page) => {
-      if (page.matches(".rc") || page.querySelector(".idc-face, .idc-saved, .qc-card")) return;
-      const t = page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
-      paperName = (t?.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
+      if (page.querySelector(".idc-face, .idc-saved, .qc-card")) return;
+      const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
+      paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
+      if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.772: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
       if (page.matches(".a5l")) { page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows

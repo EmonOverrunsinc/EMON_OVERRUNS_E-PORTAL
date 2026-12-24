@@ -8166,9 +8166,13 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* 3.99.774: a payment with an uploaded receipt: one A4 sheet, the Acknowledgment Receipt above, the uploaded receipt below */
 @page a4rc { size: A4 portrait; margin: 0; }
 .page.a5l.has-rc { page: a4rc; margin-bottom: 0; }
-.page.a5l.rc { page: a4rc; margin-top: 0; min-height: 148mm; height: 148mm; padding: 6mm 10mm; overflow: hidden; border-top: 1px dashed #aab4c8; background: #fff; }
+.page.a5l.rc { page: a4rc; margin-top: 0; min-height: 148mm; height: 148mm; padding: 5mm 20mm 5mm 15mm; overflow: hidden; border-top: 1px dashed #aab4c8; background: #fff; }
 .page.rc .rc-pics { display: grid; place-content: center; place-items: center; gap: 4mm; height: 100%; }
 .page.rc .rc-pics img { display: block; max-width: none; max-height: none; }
+.page.rc .rc-side { position: absolute; left: 193mm; top: 143mm; width: 138mm; height: 11mm; display: flex; align-items: center; justify-content: space-between; gap: 6mm; transform: rotate(-90deg); transform-origin: 0 0; font: 700 9pt/1.25 Arial, Helvetica, sans-serif; color: #111; }
+.page.rc .rc-word { position: absolute; left: 4mm; top: 143mm; width: 138mm; height: 9mm; display: grid; place-items: center; transform: rotate(-90deg); transform-origin: 0 0; pointer-events: none; } .page.rc .rc-word img { max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page.rc .rc-side b, .page.rc .rc-side span { display: block; text-transform: uppercase; } .page.rc .rc-side span { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
+.page.rc .rc-side img { flex: none; width: 56mm; height: 10mm; max-width: none; object-fit: fill; image-rendering: pixelated; }
 @media print { .page.a5l.has-rc, .page.a5l.rc { min-height: 148mm; height: 148mm; } .page.a5l.has-rc { page-break-after: avoid; break-after: avoid; } }
 /* 3.99.759: the blacklist check */
 .blk { display: grid; justify-items: center; gap: 6px; padding: 14px 10px; text-align: center; }

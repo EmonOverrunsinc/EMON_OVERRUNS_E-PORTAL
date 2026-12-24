@@ -2512,15 +2512,22 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   };
 
   // 3.99.774: the uploaded receipts of a payment, for the lower half of the Acknowledgment Receipt's A4 sheet: each one whole,
-  // as large as fits (a picture, or the pages of a PDF); at most 6
+  // as large as fits (a picture, or the pages of a PDF); at most 6. A tall one is turned to the left, so it lies landscape;
+  // under it (on the right of the sheet, turned the same way): the name, the TRX ID and the barcode, the values only
   const isPdfFile = (f) => /pdf/.test(f.mime || "") || /\.pdf$/i.test(f.storage_path || "");
-  async function receiptHalf(files) {
-    const pics = [], W = 190, H = 136, GAP = 4, MAX = 6;
+  async function receiptHalf(files, p) {
+    const pics = [], W = 175, H = 138, GAP = 4, MAX = 6;
     let more = false, bad = false;
     const keep = (w, h, draw) => {
-      const c = document.createElement("canvas"); c.width = Math.round(w); c.height = Math.round(h);
-      const g = c.getContext("2d", { alpha: false }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      return Promise.resolve(draw(g, c)).then(() => pics.push({ src: c.toDataURL("image/jpeg", 0.92), r: w / h }));
+      const sheet = (cw, ch) => { const c = document.createElement("canvas"); c.width = Math.round(cw); c.height = Math.round(ch);
+        const g = c.getContext("2d", { alpha: false }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); return [g, c]; };
+      const [g, c] = sheet(w, h);
+      return Promise.resolve(draw(g, c)).then(() => {
+        if (h <= w) return pics.push({ src: c.toDataURL("image/jpeg", 0.92), r: w / h });
+        const [tg, tc] = sheet(h, w);
+        tg.translate(0, tc.height); tg.rotate(-Math.PI / 2); tg.drawImage(c, 0, 0);
+        return pics.push({ src: tc.toDataURL("image/jpeg", 0.92), r: h / w });
+      });
     };
     for (const f of files) {
       try {
@@ -2552,12 +2559,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // the number of columns that shows them largest
     const sized = (cols) => {
       const rows = Math.ceil(pics.length / cols), w = (W - GAP * (cols - 1)) / cols, h = (H - GAP * (rows - 1)) / rows;
-      return pics.map((p) => { const pw = Math.min(w, h * p.r); return { ...p, w: pw, h: pw / p.r }; });
+      return pics.map((x) => { const pw = Math.min(w, h * x.r); return { ...x, w: pw, h: pw / x.r }; });
     };
-    const area = (l) => l.reduce((t, p) => t + p.w * p.h, 0);
+    const area = (l) => l.reduce((t, x) => t + x.w * x.h, 0);
     let cols = 1, best = sized(1);
     for (let n = 2; n <= pics.length; n++) { const l = sized(n); if (area(l) > area(best)) { cols = n; best = l; } }
-    return `<div class="rc-pics" style="grid-template-columns:repeat(${cols},auto)">${best.map((p) => `<img src="${p.src}" alt="Uploaded receipt" style="width:${p.w.toFixed(2)}mm;height:${p.h.toFixed(2)}mm">`).join("")}</div>`;
+    return `<div class="rc-pics" style="grid-template-columns:repeat(${cols},auto)">${best.map((x) => `<img src="${x.src}" alt="Uploaded receipt" style="width:${x.w.toFixed(2)}mm;height:${x.h.toFixed(2)}mm">`).join("")}</div>
+      <div class="rc-side"><div><b>${esc(fullName(p.customers))}</b><span data-trx="${esc(p.id)}"></span></div><img src="${E.pdf417DataUrl("EMONPAY|" + p.receipt_no)}" alt=""></div>`;
   }
   V.payment = async (id, extra) => {
     E.shell("payment", "Payment", busy());
@@ -2588,7 +2596,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${links.length ? links.map((l) => `<div class="lp-row"><a href="#invoice/${l.invoice_id}"><b>${esc(l.customer_invoices?.invoice_no || "")}</b></a><span>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</span><b>PHP ${peso(l.amount)}</b><span class="pill active">LINKED</span></div>`).join("")
           : `<div class="empty small">Not linked</div>`}
         <div class="lp-sum"><span>Available to link</span><b>PHP ${peso(num(p.amount) - linked)}</b></div></div>`}
-      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, kind: "__system", uploadKind: "receipt", canUpload: isStaff() && !receipts.length, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id, size: "a5l", lower: await receiptHalf(receipts) })), uploadLabel: "Upload Receipt", copyName: "Receipt" })}</div>
+      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, kind: "__system", uploadKind: "receipt", canUpload: isStaff() && !receipts.length, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id, size: "a5l", lower: await receiptHalf(receipts, p) })), uploadLabel: "Upload Receipt", copyName: "Receipt" })}</div>
       <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att, "No receipts uploaded.")}</div>
       </div>
       <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}<a class="btn" href="#payments">Close</a></div></div>`;
