@@ -4296,8 +4296,8 @@
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.772: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
       // 3.99.776: the Invoice (A4 again) and the papers of a store (oneWord) too
-      // the Invoice: right under the row with the barcode, not at the foot of the page
-      const row = opts.oneWord && !page.matches(".a5l") && page.querySelector(".sys-end");
+      // the Invoice: right under the barcode, not at the foot of the page
+      const row = opts.oneWord && !page.matches(".a5l") && page.querySelector(".sys-code");
       if (row) { if (paperName) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word")); return; }
       if (page.matches(".a5l") || opts.oneWord) { page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
@@ -4336,6 +4336,9 @@
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
               if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
+              // 3.99.776: on the Invoice a line of the record, above Verify
+              const ver = !page.matches(".a5l") && page.querySelector(".sys-rec > .sr-ver");
+              if (ver) { ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`); return; }
               if (page.closest(".pv-desk").querySelector(".sys-code")) { page.querySelector(".sys-code")?.insertAdjacentHTML("beforeend", mark); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
