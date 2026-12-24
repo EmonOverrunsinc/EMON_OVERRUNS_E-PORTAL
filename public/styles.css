@@ -4577,11 +4577,6 @@ body.os-info-open > .band-back { display: none !important; }
 .page table td, .page .soa-t td { font-size: 10.5px; }
 
 /* 3.99.239: the paper's PDF417 at the bottom right (its number beside it); the TRX ID at the bottom left; the page no in the middle */
-.page > .pg-code { position: absolute; right: 14mm; bottom: 2.4mm; display: flex; align-items: center; gap: 2mm; }
-.page > .pg-code img { height: 6mm; width: auto; max-width: 48mm; image-rendering: pixelated; display: block; }
-.page > .pg-code span { font: 700 7px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #42506b; }
-.page:has(> .pg-code) > .pg-num { right: auto; left: 50%; transform: translateX(-50%); }
-.page:has(> .pg-code) > .pg-trx { max-width: 70mm; }
 .eos .eos-printed > span.eos-trx { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0; white-space: nowrap; }
 .idc-miniseal .eos .eos-printed { display: block; } .idc-miniseal .eos .eos-printed > span:not(.eos-trx) { display: none; }
 /* 3.99.240: the ID card: the company stamp in clean blue ink (front and back); the Director's name, position and EOID as
@@ -4601,9 +4596,6 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.243: the card stamps: front on the photo's corner (over the photo and the frame); back centred under the QR code */
 
 /* 3.99.244: the paper's number under its PDF417 (bottom right of every paper) */
-.page > .pg-code { flex-direction: column-reverse; align-items: center; gap: .7mm; bottom: 1.6mm; }
-.page > .pg-code img { height: 5.6mm; }
-.page > .pg-code span { font-size: 6.5px; letter-spacing: .08em; }
 /* 3.99.245: the ID card back: no stamp; the Director's blue words centred under the line (no line above the EOID) */
 .idc-sign { padding-left: 0 !important; }
 .idc-sign .eo-stamp i { display: block; width: auto; margin: 0; border: 0; }
@@ -4699,9 +4691,6 @@ body.os-info-open > .band-back { display: none !important; }
 .hist-fit td { overflow-wrap: break-word; word-break: normal; }
 @media (max-width: 600px) { .hist-fit table { font-size: 11px; } .hist-fit th:nth-child(1), .hist-fit td:nth-child(1) { width: 30%; white-space: normal !important; } .hist-fit th:nth-child(3), .hist-fit td:nth-child(3) { width: 20%; } }
 /* 3.99.283: the paper's PDF417 a little higher; room kept for it at the bottom of every paper */
-.page:has(> .pg-code) { padding-bottom: 15mm; }
-.page > .pg-code { bottom: 4.5mm; }
-.page:has(> .pg-code) > .pg-trx { bottom: 5mm; }
 .hist-fit .mail-from { display: inline-flex; margin: 0; font-size: 10.5px; }
 .modal { z-index: 6000; } /* 3.99.286: dialogs above the shop Info sheet */
 .toast { z-index: 6500; } .preview { z-index: 5500; } .modal ~ .preview { z-index: 6100; }
@@ -4737,11 +4726,6 @@ body.os-info-open > .band-back { display: none !important; }
 .wp-tl li.now::before { background: var(--ok, #17794a); }
 .wp-tl small { color: var(--muted, #6b7487); font-size: 11.5px; }
 /* 3.99.294: the paper's PDF417 at the bottom right: bigger and clear, its number under it */
-.page:has(> .pg-code) { padding-bottom: 19mm; }
-.page > .pg-code { right: 14mm; bottom: 4mm; flex-direction: column-reverse; align-items: center; gap: 1mm; }
-.page > .pg-code img { height: 10mm; width: 58mm; max-width: 58mm; object-fit: fill; image-rendering: pixelated; }
-.page > .pg-code span { font-size: 7.5px; letter-spacing: .12em; color: #2a3550; }
-.page:has(> .pg-code) > .pg-trx { bottom: 5mm; max-width: 95mm; }
 /* 3.99.294: the coverage strip on the invoice page: small and neat on a phone */
 @media (max-width: 640px) {
   .ins-strip.ins-inv { display: grid !important; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; padding: 10px 12px !important; align-items: start; }
@@ -8149,13 +8133,11 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .sys-end .sys-code { margin-top: .5mm; }
 .page :has(> .ph-wave) { position: relative; isolation: isolate; }
 .page .ph-wave { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; border-radius: 2.6mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-/* 3.99.778: the hidden name under the barcode */
-.page > .pg-code > img.own { width: auto; height: auto; max-width: none; margin-top: .6mm; image-rendering: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page:has(> .pg-code > img.own) { padding-bottom: 32mm; }
-/* the barcode with the name under it always in the middle of the foot, inside what a printer can print */
-.page > .pg-code { right: auto; left: 50%; transform: translateX(-50%); bottom: 7.5mm; }
-.page:has(> .pg-code) > .pg-num { left: auto; right: 14mm; transform: none; }
-.page:has(> .pg-code) > .pg-trx { bottom: 4.4mm; }
+/* 3.99.780: the barcode with the paper's hidden name under it: in the middle, right under the last line of the paper (EMON HASAN) */
+.page .pg-code:not(.sys-code .pg-code) { display: flex; flex-direction: column-reverse; align-items: center; gap: 1mm; width: fit-content; margin: 4mm auto 0; break-inside: avoid; }
+.page .pg-code:not(.sys-code .pg-code) > img { width: 58mm; height: 10mm; max-width: none; object-fit: fill; image-rendering: pixelated; }
+.page .pg-code:not(.sys-code .pg-code) > span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
+.page .pg-code:not(.sys-code .pg-code) > img.own { width: auto; height: auto; margin-top: .6mm; image-rendering: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page:has(> .pg-name.one) { padding-bottom: 15mm; }
 /* two copies on one sheet: the date in the line of the copy's name, the hidden name beside the barcode */
 .page .cv2-half > .inv-top { position: absolute; top: 4.2mm; right: 11mm; margin: 0; height: 3mm; font-size: 8pt; line-height: 3mm; }
