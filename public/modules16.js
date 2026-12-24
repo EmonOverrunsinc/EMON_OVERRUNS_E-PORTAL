@@ -203,7 +203,7 @@
         ...(r.asked_at ? [["Asked On", fmt(r.asked_at)], ["Reason", d.reason]] : []), ...(waits ? [["Status", "WAITING FOR REVIEW"]] : [["Added On", fmt(v.decided_at || v.first_seen)], ["Approved By", v.decided_by_name || v.how]])])}
       ${data ? sec("Agreement Record", a ? [["Agreement No", a.no], ["Version", a.terms_version], ["Name Typed", a.typed_name], ["Agreed On", fmt(a.accepted_at)], ["Device", a.device], ["IP Address", a.ip], ["Location", l?.status === "allowed" ? `${l.lat}, ${l.lng} (within ${l.accuracy_m} m)` : ""]] : [["Agreement", "NOT AGREED YET"]]) : ""}
       <p class="tr-note">This is my one trusted device. It is mine, it has a screen lock, and I tell the office at once if it is lost. What is done with it and my login is my act. The data above is true.</p>
-      <div class="tr-sign one"><div><i></i><b>${esc(p.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div></div>`], { date: r.asked_at || v.decided_at || v.first_seen, trx: q?.trx || "" });
+      <div class="tr-sign one"><div><i></i><b>${esc(p.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div></div>`], { date: r.asked_at || v.decided_at || v.first_seen, trx: q?.trx || "", headNo: ["DEVICE REGISTRATION NO", v.no] });
   }
   // ---------- SQL 322: THE TRUSTED DEVICE: "Are you signing in on a new device?", then the code and the QR code ----------
   function codeWin(c, title) {

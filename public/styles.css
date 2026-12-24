@@ -8039,7 +8039,9 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .cv3-status span > b { margin-left: .4em; }
 .cs-f.cs-w3 { grid-column: span 3; }
 /* 3.99.754: the Daily Sales Report: the VERIFIED stamp under the title, and the cash drawer box */
-.page .ph-tw > .dsr-ok { align-self: center; display: grid; justify-items: center; gap: .4mm; margin: 1.4mm 0 0; padding: .9mm 3mm; border: .5mm solid #17794a; border-radius: 1.4mm; color: #17794a; background: #fff; }
+/* 3.99.793: DAILY SALES REPORT and its VERIFIED stamp at the right edge of the letterhead, like the INVOICE */
+.page.dsr-page .ph2 .ph-tw { align-self: flex-end; align-items: flex-end; }
+.page .ph-tw > .dsr-ok { align-self: flex-end; display: grid; justify-items: center; gap: .4mm; margin: 1.4mm 0 0; padding: .9mm 3mm; border: .5mm solid #17794a; border-radius: 1.4mm; color: #17794a; background: #fff; }
 .page .dsr-ok b { display: flex; align-items: center; gap: 1mm; font: 900 9.5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; } .page .dsr-ok svg { width: 3.6mm; height: 3.6mm; }
 .page .dsr-ok small { font: 700 5.6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .1em; }
 .page.dsr-page .dsr-close .eo-stamp.vst em.st-less { color: #b42318; } .page.dsr-page .dsr-close .eo-stamp.vst em.st-sum { font-weight: 900 !important; color: #17794a; }

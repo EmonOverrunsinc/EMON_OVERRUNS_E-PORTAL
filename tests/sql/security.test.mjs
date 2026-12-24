@@ -764,6 +764,12 @@ test("USER AGREEMENT: one for every login, the server keeps the proof, the older
   const other = `select public.device_paper('70000000-0000-4000-8000-000000000001')`, off = "reset role; update public.company_settings set legal_version = '' where id = 1; set local role authenticated;";
   assert.throws(() => go("shop", `${off} ${other}`, {}), /Device not found/);
   assert.equal(JSON.parse(go("boss", `${off} ${other}`, {})).person.address, "12 TEST STREET");
+  // its number is given one time by the system, and nobody reads or changes the list
+  assert.match(paper.device.no, /^20\d{2}00001$/);
+  const no = "(public.device_paper('70000000-0000-4000-8000-000000000001') #>> '{device,no}')";
+  assert.equal(go("boss", `${off} select ${no} = ${no}`, {}), "t");
+  assert.throws(() => go("boss", "select * from private.device_reg_numbers"), /permission denied/);
+  assert.throws(() => go("boss", `${off} ${other} \\g /dev/null\nreset role; update private.device_reg_numbers set n = 9`, {}), /cannot be changed/);
   // a person of a store: the address of that store
   const shop = "reset role; with o as (insert into public.outlets (code, name, address) values ('T-9', 'TEST SHOP', '5 STORE ROAD') returning id) insert into public.outlet_staff (outlet_id, employee_id) select o.id, e.id from o, public.employees e where e.profile_id = '" + U.money + "'; set local role authenticated;";
   assert.equal(JSON.parse(go("boss", `${off} ${shop} ${other}`, {})).person.work_address, "5 STORE ROAD");

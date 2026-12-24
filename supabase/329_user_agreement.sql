@@ -146,9 +146,43 @@ do $$ declare f text := replace(pg_get_functiondef('public.device_request(jsonb)
   end if;
 end $$;
 
+-- each registration gets its number by itself with its first paper: the year and five digits, 202600001, 202600002 ...
+-- (as the agreements, SQL 328). It is never typed by hand, never used twice and never changed
+create table if not exists private.device_reg_numbers (
+  device_id uuid primary key,
+  year int not null,
+  n int not null check (n > 0),
+  no text generated always as (year::text || lpad(n::text, greatest(5, length(n::text)), '0')) stored unique,
+  given_at timestamptz not null default now(),
+  unique (year, n)
+);
+alter table private.device_reg_numbers enable row level security;
+revoke all on private.device_reg_numbers from public, anon, authenticated;
+create or replace function private.device_reg_keep() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'The number of a device registration cannot be changed or deleted';
+end $$;
+drop trigger if exists device_reg_keep on private.device_reg_numbers;
+create trigger device_reg_keep before update or delete on private.device_reg_numbers for each row execute function private.device_reg_keep();
+create or replace function private.device_reg_no(p_device uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare y int := extract(year from now() at time zone 'Asia/Manila'); v text;
+begin
+  select d.no into v from private.device_reg_numbers d where d.device_id = p_device;
+  if v is not null then return v; end if;
+  perform pg_advisory_xact_lock(hashtext('device_reg_numbers'));
+  insert into private.device_reg_numbers (device_id, year, n)
+  select p_device, y, coalesce(max(d.n), 0) + 1 from private.device_reg_numbers d where d.year = y
+  on conflict (device_id) do nothing;
+  select d.no into v from private.device_reg_numbers d where d.device_id = p_device;
+  return v;
+end $$;
+revoke execute on function private.device_reg_no(uuid) from public, anon, authenticated;
+
 -- a person's own paper, only from a device that is open; EMON HASAN: the paper of any device
 create or replace function public.device_paper(p_device uuid default null) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare d public.user_devices; q public.device_requests; a public.legal_acceptances; boss boolean := coalesce(public.is_main_director(), false);
 begin
   if auth.uid() is null or not coalesce(public.is_active(), false) then raise exception 'This device is not open yet.'; end if;
@@ -164,7 +198,8 @@ begin
     'person', private.person_card(d.user_id) - 'photo_path' || jsonb_build_object('email', (select p.email from public.profiles p where p.id = d.user_id),
       'work_address', (select nullif(btrim(o.address), '') from public.employees e join public.outlet_staff s on s.employee_id = e.id join public.outlets o on o.id = s.outlet_id
         where e.profile_id = d.user_id order by e.created_at desc, s.assigned_at desc limit 1)),
-    'device', jsonb_build_object('id', d.id, 'name', d.name, 'ip', d.ip_address, 'country', d.country, 'first_seen', d.first_seen, 'trusted', d.trusted, 'how', d.how,
+    'device', jsonb_build_object('id', d.id, 'name', d.name,
+      'no', case when d.trusted or q.status = 'waiting' then private.device_reg_no(d.id) end, 'ip', d.ip_address, 'country', d.country, 'first_seen', d.first_seen, 'trusted', d.trusted, 'how', d.how,
       'decided_at', d.decided_at, 'decided_by_name', d.decided_by_name),
     'request', case when q.id is not null then jsonb_build_object('data', q.data, 'asked_at', q.asked_at, 'status', q.status, 'ip', q.ip, 'place', q.place, 'country', q.country) end,
     'agreement', case when a.id is not null then jsonb_build_object('no', (select l.no from private.legal_numbers l where l.acceptance_id = a.id), 'terms_version', a.terms_version,

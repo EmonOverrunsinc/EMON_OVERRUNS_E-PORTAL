@@ -4351,7 +4351,9 @@
     let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "";
     const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
       const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
-      heads.forEach((h) => { headLine(h).lastElementChild.innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
+      // opts.headNo: [name, number]: the paper's own number on the same line
+      const line = [opts.headNo?.[1] ? `${esc(opts.headNo[0])} <b>${esc(opts.headNo[1])}</b>` : "", heads.length ? `TRX ID <b>${esc(trxText)}</b>` : ""].filter(Boolean).join(" · ");
+      if (line) $$(".ph2", page).forEach((h) => { headLine(h).lastElementChild.innerHTML = line; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
       const up = trxText && page.querySelector(".inv-top > span")?.textContent.includes(trxText);
       if (tx) tx.innerHTML = [trxText && !heads.length && !up ? `TRX ID <b>${esc(trxText)}</b>` : ""].join("");
