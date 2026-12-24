@@ -54,7 +54,7 @@
   const readAccess = () => ({ role: $("#emRole").value, modules: $$("input[name=emMod]:checked").map((x) => x.value) });
 
   // 3.27: one form for New Employee and Edit Employee (the Director edits every detail of an employee)
-  function employeeForm(em) {
+  function employeeForm(em, typed) {
     const ed = !!em, x = em || {};
     const val = (k, d = "") => esc(x[k] ?? d);
     const opt = (list, cur) => list.map((g) => `<option${g === (cur || "") ? " selected" : ""}>${g}</option>`).join("");
@@ -124,9 +124,11 @@
     bindRemove();
     // 3.99.541: the address in boxes, the date of birth on a roller, the ID from the list (changed parts only are saved)
     const nf = $("#neForm"), dirty = new Set();
+    if (typed) E.formFill(nf, typed);
     F.bindAddr(nf, "nePre", () => dirty.add("addr")); F.bindAddr(nf, "nePer", () => dirty.add("addr"));
     F.bindDob(nf, "neDob", () => dirty.add("dob")); F.bindIdField(nf, "neId", () => dirty.add("id"));
     $("#neSame").onchange = (ev) => { $("#nePerBox").hidden = ev.target.checked; dirty.add("addr"); };
+    if (typed) { E.formWake(nf); toast("Approved. Check the form, add the photo and files again, then save."); }
     $("#neExpAdd").onclick = () => { $("#neExp").insertAdjacentHTML("beforeend", expRow()); bindRemove(); };
     $("#neForm").onsubmit = async (e) => {
       e.preventDefault();
@@ -187,6 +189,7 @@
         }
         toast(`${x.employee_no} saved.`); location.hash = "employee/" + x.id; return;
       }
+      if (!(await E.blacklistOk("employee", rec, e.target))) return E.setBusy(e.target, false); // 3.99.759 (SQL 318)
       const id = E.uuid();
       const photo_path = await uploadPhoto("employee", id, $("#nePhoto").files[0]);
       let { data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" /* 3.25: EMON HASAN approves it next; then the ID card is generated (3.99.390) */ }).select().single();
@@ -199,9 +202,10 @@
       location.hash = "employee/" + id;
     };
   }
-  V.newemployee = () => {
+  V.newemployee = async (back) => {
     if (!isAdmin()) { location.hash = "employees"; return; }
-    employeeForm(null);
+    const here = E.stillHere(), old = await E.approvedForm(back); // 3.99.759: approved after the blacklist check: the form opens filled in
+    if (here()) employeeForm(null, old);
   };
   V.editemployee = async (id) => {
     if (!isAdmin()) { location.hash = "employee/" + id; return; }
@@ -370,6 +374,7 @@
       </div>`;
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
     // the Manage menu closes when something in it is pressed, or a press lands outside it
+    if (gone || em.frozen_at) E.blacklistTries(em.id, $(".ep-hero")); // 3.99.759: the tries to come back (SQL 318)
     const menu = $("#emMore");
     if (menu) {
       const shut = (e) => { if (!menu.isConnected) return document.removeEventListener("click", shut); if (!menu.contains(e.target) || e.target.closest(".ep-mi, .rtools")) menu.open = false; };

@@ -560,3 +560,56 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   assert.ok(list.found && list.issued && !list.no, "a list: when it was printed");
   for (const who of [null, "waiting"]) assert.throws(() => as(who, "select public.doc_trx()"), /permission denied|Active account/);
 });
+
+test("Blacklist check: a match is stopped by the server, saved and linked; it opens once after the Director approves", { skip }, () => {
+  const OLD = "b1000000-0000-4000-8000-000000000001", GONE = "b1000000-0000-4000-8000-000000000002", JOB = "b1000000-0000-4000-8000-000000000003";
+  const me = (who) => `select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\n`, quiet = " \\g /dev/null\n";
+  const setup = `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica;
+    insert into auth.users (id, email) values ('${U.boss}', 'boss@example.test'), ('${U.waiting}', 'rico@example.test') on conflict (id) do nothing; update auth.users set encrypted_password = extensions.crypt('Secret-1', extensions.gen_salt('bf', 4)) where id = '${U.boss}';
+    insert into public.customers (id, first_name, last_name, account_no, application_no, public_id, status, application_date, phone, facebook_link) values ('${OLD}', 'Lito', 'Dela Cruz', 'A-2026-0090', 'EO-2026-0090', 'BD20260090', 'closed', '2026-01-05', '0917 111 2222', 'https://facebook.com/lito.old');
+    insert into public.employees (id, employee_no, first_name, last_name, email, phone, id_number, status) values ('${GONE}', 'EO-20260190', 'Rico', 'Santos', 'rico@example.test', '09183334444', 'N01-23-456789', 'terminated');
+    set local session_replication_role = origin; set local role authenticated; `;
+  const last = (sql, who = "money") => as(who, setup + sql).split("\n").pop(), J = (...a) => JSON.parse(last(...a));
+  const D = (o) => `'${JSON.stringify(o)}'::jsonb`, check = (o, kind = "customer") => `select public.blacklist_check('${kind}', ${D(o)}, '{"ncFirst": "x"}') `;
+  const lito = { first_name: "lito", last_name: "Delacruz", phone: "+63 917 111 2222" }, name = { first_name: "Dela Cruz", last_name: "Lito", phone: "09990001111" };
+  const add = (o) => `insert into public.customers (first_name, last_name, phone, address, facebook_link) values ('${o.first_name}', '${o.last_name}', '${o.phone}', 'X', ${o.facebook_link ? `'${o.facebook_link}'` : "null"}) `;
+  const decide = (ok = true, pin = "Secret-1") => `${me("boss")} select public.blacklist_decide((public.blacklist_list() -> 0 ->> 'id')::uuid, ${ok}, 'ok', '${pin}') `;
+  // nobody else is stopped
+  assert.deepEqual(J(check({ first_name: "Maria", last_name: "Reyes", phone: "09175550000" })), { ok: true });
+  // two details: BLOCKED; one detail: not sure
+  const a = J(check(lito)); assert.equal(a.ok, false); assert.equal(a.sure, true); assert.equal(a.status, "waiting"); assert.equal(a.same, "name, phone"); assert.match(a.no, /^BR-\d{6}-\d{3}$/);
+  const b = J(check(name)); assert.equal(b.sure, false); assert.equal(b.same, "name");
+  assert.equal(J(check({ first_name: "Other", last_name: "Man", phone: "1", facebook_link: "https://m.facebook.com/lito.old" })).sure, true);
+  assert.equal(J(check({ first_name: "Other", last_name: "Man", id_number: "n01 23 456789" }, "employee"), "boss").sure, true);
+  // the server stops it also without the form
+  assert.throws(() => last(add(lito)), /BLACKLIST: .*WAIT FOR REVIEW/);
+  assert.throws(() => last(check(lito) + quiet + add(lito)), /BLACKLIST/);
+  // the same person again: one request, more tries, linked to the closed account
+  const list = J(`${check(lito) + quiet + check(lito) + quiet + me("boss")} select public.blacklist_list('${OLD}')`);
+  assert.equal(list.length, 1); assert.ok(list[0].details.some(([k, v]) => k === "CLOSED ACCOUNT" && /A-2026-0090/.test(v))); assert.ok(list[0].details.some(([k, v]) => k === "Tries" && v === "2"));
+  assert.equal(last(`${check(lito) + quiet + me("boss")} select public.blacklist_waiting()`), "1");
+  // the approval: with the password, for this person, once
+  assert.equal(J(check(lito) + quiet + decide(true, "wrong")).ok, false);
+  const fb = { ...lito, facebook_link: "https://facebook.com/lito.old" };
+  assert.equal(last(`${check(fb) + quiet + decide() + quiet + me("money") + add(fb)}; select count(*) from public.customers where phone = '${lito.phone}' and status = 'pending'`), "1", "also the older check of closed accounts lets this person in");
+  assert.throws(() => last(`${check(lito) + quiet + decide() + quiet + me("money") + add(lito)}; ${add(lito)}`), /BLACKLIST/, "once");
+  assert.throws(() => last(`${check(lito) + quiet + decide() + quiet + me("money") + add({ ...name })}`), /BLACKLIST/, "not for another person");
+  assert.throws(() => last(`${check(lito) + quiet + decide() + quiet} reset role; update private.blacklist_tries set decided_at = now() - interval '31 days'; set local role authenticated; ${me("money") + add(lito)}`), /BLACKLIST/, "30 days");
+  const formOf = (who) => last(`${check(lito) + quiet + decide() + quiet} reset role; select set_config('test.id', (select id::text from private.blacklist_tries order by created_at desc limit 1), true)${quiet} set local role authenticated; ${me(who)} select coalesce(public.blacklist_form(current_setting('test.id')::uuid) ->> 'ncFirst', 'none')`);
+  assert.equal(formOf("money"), "x"); assert.equal(formOf("shop"), "none", "only the person who typed it");
+  // refused: it stays closed, and can be approved later
+  assert.equal(J(check(lito) + quiet + decide(false, "") + quiet + me("money") + check(lito)).status, "refused");
+  assert.equal(J(check(lito) + quiet + decide(false, "") + quiet + decide()).ok, true);
+  // a job application is received; the approval of it waits for this check
+  const apply = `reset role; insert into public.job_applications (id, position_title, company_name, full_name, phone, email, profile_id) values ('${JOB}', 'Driver', 'EMON OVERRUNS', 'Rico Santos', '09183334444', 'rico@example.test', '${U.waiting}');
+    insert into public.attachments (owner_type, owner_id, kind, storage_path, file_name) values ('job_application', '${JOB}', 'signed_form', 'x', 'x'); update public.profiles set email = 'rico@example.test' where id = '${U.waiting}'; set local role authenticated; `;
+  const review = `select (public.review_job_application('${JOB}', 'approve', 'staff')).status`;
+  assert.equal(J(`${apply} select public.blacklist_list()`, "boss")[0].details.some(([k]) => k === "TERMINATED"), true);
+  assert.throws(() => last(apply + review, "boss"), /BLACKLIST/, "the old record cannot come back without it");
+  assert.equal(last(apply + decide() + quiet + review, "boss"), "approved");
+  // who may
+  for (const who of ["shop", null]) assert.throws(() => last(check(lito), who), /Not allowed|permission denied/);
+  assert.throws(() => last(check(lito, "employee")), /Not allowed/);
+  for (const fn of ["blacklist_list()", `blacklist_decide('${OLD}', true)`]) for (const who of ["money", "shop", null]) assert.throws(() => as(who, `select public.${fn}`), /Only the Director|permission denied/);
+  assert.throws(() => as("boss", "select * from private.blacklist_tries"), /permission denied/);
+});
