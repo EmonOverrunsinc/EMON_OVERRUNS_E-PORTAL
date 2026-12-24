@@ -1,4 +1,4 @@
--- 3.99.783: ONE INVENTORY PAGE, for EMON HASAN only
+-- 3.99.785: ONE INVENTORY PAGE, for EMON HASAN only
 --  * where the goods are now: at the factory (from Manufacturing), in boxes (from the Box Sheet) and in the stores (from the counts)
 --  * each product: ready to sell, on the way, sold in the last 90 days, and how many days the stock lasts at that speed
 -- Every number comes from the records already saved. No record is changed. Safe to run again.
