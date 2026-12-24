@@ -443,7 +443,7 @@
     "E-Bill": ["stock_bills", "bill_no", "stockbill"], "E-Bill Statistics": ["stock_bills", "bill_no", "stockbill"], "Stock-Bill Statistics": ["stock_bills", "bill_no", "stockbill"]
   };
   // 3.99.790: the original paper of each record, as its page prints it (E.paper); the others have no paper of their own
-  const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Statement of Account": "soa:", "Payment Voucher": "pv", Payslip: "slip",
+  const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Payment Voucher": "pv", Payslip: "slip",
     "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection" };
   Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"] });
   // the papers with one total amount: their first numbers and their document codes (payslips are never checked)
@@ -655,8 +655,8 @@
     const page = `<dl class="vd" style="--rows:${Math.ceil(rows.length / 2)}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`;
     E.openPreview(`Validation ${d.number}`, [page], { size: "a5l", onePage: true, bare: true });
   }
-  // CERTIFIED TRUE COPY (EMON HASAN only): 3.99.790: the original paper itself, opened by its own page, with a red stamp and the
-  // day it was certified. Its signature line is empty: he signs it by hand after printing.
+  // CERTIFIED TRUE COPY (EMON HASAN only): 3.99.790: the original paper itself, opened by its own page, with red words and the
+  // day it was certified (not for the Statement of Account). Its signature line is empty: he signs it by hand after printing.
   async function certifiedCopy(type, no, btn) {
     if (!S.mainDirector) return;
     btn.disabled = true;
@@ -669,7 +669,6 @@
         key = `dsr:${day[2]}-${day[3]}-${day[4]}`; if (shop) hash = `outlet/${shop.id}/${day[2]}-${day[3]}`;
       } else {
         const [table, col, route, via] = OPEN[type], { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, no).maybeSingle();
-        if (key === "soa:") key += no;
         if (row) hash = `${route}/${via ? row[via] : row.id}`;
       }
       if (!hash) return toast("The record could not be opened.", true);

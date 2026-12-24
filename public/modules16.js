@@ -165,7 +165,7 @@
   const REASONS = ["First trusted device", "Trusted device is lost", "Trusted device is broken", "I changed my device"];
   // the request for a trusted device: filled in on that device, printed, and given to EMON HASAN
   function requestForm(after) {
-    const m = E.modal("Trusted Device Request", `<p class="muted">Fill in, print, sign, and give it to EMON HASAN.</p>
+    const m = E.modal("Device Registration", `<p class="muted">Fill in, print, sign, and give it to EMON HASAN.</p>
       <form class="fields wide" id="trF"><label>This Device</label><b class="tr-dev">${esc(deviceName())}</b>
         <label for="trModel">Brand and Model</label><input type="text" id="trModel" maxlength="80" placeholder="SAMSUNG GALAXY A15" required>
         <label for="trSerial">Serial Number</label><input type="text" id="trSerial" maxlength="60" placeholder="Settings > About, or on the box" required>
@@ -177,21 +177,31 @@
     const go = async () => {
       if (!$("#trF", m.el).reportValidity()) return;
       const btn = $("#trGo", m.el); btn.disabled = true;
-      const { data, error } = await sb.rpc("device_request", { p_data: { model: $("#trModel", m.el).value, serial: $("#trSerial", m.el).value, phone: $("#trPhone", m.el).value, reason: $("#trWhy", m.el).value } });
+      const { data, error } = await sb.rpc("device_request", { p_data: { model: $("#trModel", m.el).value, serial: $("#trSerial", m.el).value, phone: $("#trPhone", m.el).value, reason: $("#trWhy", m.el).value,
+        browser: (navigator.userAgent || "").slice(0, 300), screen: `${screen.width}x${screen.height}` } });
       if (error) { btn.disabled = false; return fail(error, "Could not send the request"); }
       m.close(); toast("Request sent. It is waiting for review."); requestPaper(data); after?.(data);
     };
     $("#trGo", m.el).onclick = go;
     $("#trF", m.el).onsubmit = (e) => { e.preventDefault(); go(); };
   }
-  function requestPaper(q) {
-    const d = q.data || {}, tr = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v || "")}</td></tr>`;
-    E.openPreview(`Trusted Device Request ${q.full_name}`, [`${E.printHead("TRUSTED DEVICE REQUEST", `<div class="soa-no">${q.trx ? `<small>TRX ID</small><b class="mono">${esc(q.trx)}</b>` : ""}</div>`)}
-      <div class="soa-sec"><h4>Person</h4><table class="tr-tab">${tr("Full Name", q.full_name)}${q.employee_no ? tr("Employee No", q.employee_no) : ""}${tr("Phone Number", d.phone)}</table></div>
-      <div class="soa-sec"><h4>Device</h4><table class="tr-tab">${tr("Device", q.device_name)}${tr("Brand and Model", d.model)}${tr("Serial Number", d.serial)}${tr("Place", [q.place, q.country].filter(Boolean).join(", "))}${tr("IP Address", q.ip)}</table></div>
-      <div class="soa-sec"><h4>Request</h4><table class="tr-tab">${tr("Asked On", fmt(q.asked_at))}${tr("Reason", d.reason)}${tr("Status", "WAITING FOR REVIEW")}</table></div>
-      <p class="tr-note">I ask EMON OVERRUNS to make this my one trusted device. It is mine, it has a screen lock, and I tell the office at once if it is lost. When this request is approved, my old trusted device is signed out.</p>
-      <div class="tr-sign"><div><i></i><b>${esc(q.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div><div><i></i><b>EMON HASAN</b><small>MANAGING DIRECTOR</small></div></div>`], { date: q.asked_at, trx: q.trx || "" });
+  // 3.99.793: DEVICE REGISTRATION: the person, the device and the agreement record, one item on each line, and an empty
+  // line: the employee signs it by hand. q: the person's own request (its TRX ID is on the paper); without it the paper of a
+  // device that is trusted already (id: EMON HASAN prints it for anyone). SQL 329 gives the data only on a device that is open
+  async function requestPaper(q, id = null) {
+    const { data, error } = await sb.rpc("device_paper", { p_device: id }).then((r) => r, (e) => ({ error: e }));
+    if (!data && !q) return fail(error, "Could not open the paper");
+    const p = data?.person || { full_name: q.full_name, employee_no: q.employee_no, phone: q.data?.phone }, v = data?.device || {}, r = q || data?.request || {}, d = r.data || {}, a = data?.agreement, waits = !v.trusted || r.status === "waiting";
+    const line = (k, x) => `<tr><th>${esc(k)}</th><td>${esc(String(x || "NOT GIVEN").toUpperCase())}</td></tr>`, sec = (h, rows) => `<div class="soa-sec"><h4>${h}</h4><table class="tr-tab">${rows.map(([k, x]) => line(k, x)).join("")}</table></div>`;
+    const place = (x) => [x?.place, x?.country].filter(Boolean).join(", "), l = a?.location;
+    E.openPreview(`Device Registration ${p.full_name}`, [`${E.printHead("DEVICE REGISTRATION", q?.trx ? `<div class="soa-no"><small>TRX ID</small><b class="mono">${esc(q.trx)}</b></div>` : "")}
+      ${sec("Employee", data ? [["Full Name", p.full_name], ["EOID", p.employee_no], ["Position", p.position], ["Mobile", p.phone || d.phone], ["Email", p.email], ["Address", p.address], ["Date Hired", p.date_hired && E.mdy(p.date_hired)], ["Store or Office", p.work_place]]
+        : [["Full Name", p.full_name], ["EOID", p.employee_no], ["Mobile", p.phone]])}
+      ${sec("Device", [["Device", r.device_name || v.name], ["Brand and Model", d.model], ["Serial Number", d.serial], ["Browser", d.browser], ["Screen", d.screen], ["IP Address", r.ip || v.ip], ["Place", place(r) || place(v)],
+        ...(r.asked_at ? [["Asked On", fmt(r.asked_at)], ["Reason", d.reason]] : []), ...(waits ? [["Status", "WAITING FOR REVIEW"]] : [["Added On", fmt(v.decided_at || v.first_seen)], ["Approved By", v.decided_by_name || v.how]])])}
+      ${data ? sec("Agreement Record", a ? [["Agreement No", a.no], ["Version", a.terms_version], ["Name Typed", a.typed_name], ["Agreed On", fmt(a.accepted_at)], ["Device", a.device], ["IP Address", a.ip], ["Location", l?.status === "allowed" ? `${l.lat}, ${l.lng} (within ${l.accuracy_m} m)` : ""]] : [["Agreement", "NOT AGREED YET"]]) : ""}
+      <p class="tr-note">This is my one trusted device. It is mine, it has a screen lock, and I tell the office at once if it is lost. What is done with it and my login is my act. The data above is true.</p>
+      <div class="tr-sign one"><div><i></i><b>${esc(p.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div></div>`], { date: r.asked_at || v.decided_at || v.first_seen, trx: q?.trx || "" });
   }
   // ---------- SQL 322: THE TRUSTED DEVICE: "Are you signing in on a new device?", then the code and the QR code ----------
   function codeWin(c, title) {
@@ -267,13 +277,14 @@
     box.hidden = false;
     box.innerHTML = `<div class="md-list">${data.devices.map((d) => `<div class="dev-row ${d.trusted ? "md-trust" : ""}">${ic(d.trusted ? "shield" : "device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}</b>
         <small>${d.trusted ? E.pill("approved", "TRUSTED") : ""}${d.trusted && d.status === "approved" ? "" : pill2(d.status)}${d.here ? ` <span class="pill active">THIS DEVICE</span>` : ""} last used ${esc(ago(d.last))}${d.trusted ? " · no end" : d.ends ? ` · ${d.status === "expired" ? "ended" : "until"} ${esc(E.mdy(String(d.ends).slice(0, 10)))}` : ""}</small></div>
-        ${d.here ? "" : `<button type="button" class="btn small ico" data-md="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name || "device")}">${ic("trash")}</button>`}</div>`).join("")}</div>
+        ${d.trusted && d.status === "approved" ? `<button type="button" class="btn small ico" data-mp="${esc(d.id)}" title="Print the registration" aria-label="Print the registration">${ic("print")}</button>` : ""}${d.here ? "" : `<button type="button" class="btn small ico" data-md="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name || "device")}">${ic("trash")}</button>`}</div>`).join("")}</div>
       ${q ? `<div class="la-wait">${ic("clock")}<span><b>TRUSTED DEVICE REQUEST</b> ${esc(q.device_name)}<small>WAITING FOR REVIEW · ${esc(fmt(q.asked_at))}</small></span><button type="button" class="btn small" id="mdPrint">${ic("print")} Print</button></div>` : ""}
       <div class="btnrow">${data.trusted_here ? `<button type="button" class="btn primary" id="mdAdd">${ic("plus")} Add a Device</button>` : data.list ? `<button type="button" class="btn" id="mdTrust">${ic("shield")} Make This My Trusted Device</button>` : ""}</div>
       <small class="muted">Your trusted device opens your other devices, for 1 month each.</small>`;
     if ($("#mdAdd")) $("#mdAdd").onclick = (e) => addDevice(e.currentTarget);
     if ($("#mdTrust")) $("#mdTrust").onclick = () => requestForm(devicesBox);
     if ($("#mdPrint")) $("#mdPrint").onclick = () => requestPaper(q);
+    $$("[data-mp]", box).forEach((b) => (b.onclick = () => requestPaper(null, b.dataset.mp)));
     $$("[data-md]", box).forEach((b) => (b.onclick = async () => {
       if (!(await E.confirmBox("Remove this device? It is signed out and must be opened again.", { ok: "Remove", danger: true }))) return;
       const r = await sb.rpc("device_decide", { p_id: b.dataset.md, p_action: "remove" });
@@ -492,7 +503,7 @@
       <div id="laReq"></div>
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${d.trusted ? `${E.pill("approved", "TRUSTED")} ` : ""}${d.waits_for ? E.pill("pending", d.waits_for === "person" ? "WAITS FOR THE TRUSTED DEVICE" : "NEEDS A PRINTED REQUEST") : pill(d.status)}${!d.trusted && d.expires_at && d.status === "approved" ? ` · until ${esc(E.mdy(String(d.expires_at).slice(0, 10)))}` : ""} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
-          ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
+          ${d.trusted && S.mainDirector ? `<button type="button" class="btn small ico" data-reg="${esc(d.id)}" title="Print the registration" aria-label="Print the registration">${ic("print")}</button>` : ""}${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
         <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login Record</button></div>
         <small class="muted">One trusted device for each person.</small></fieldset>` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
@@ -502,6 +513,7 @@
     const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
     on("[data-x]", () => m.close());
     on("#laLr", () => E.loginRecord(p.id, nameOf({ p, emp })));
+    $$("[data-reg]", m.el).forEach((b) => (b.onclick = () => requestPaper(null, b.dataset.reg)));
     $$("[data-d]", m.el).forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.d, done)));
     // 3.99.747: the requests this person approves (SQL 316): an employee has one area at a time; EMON HASAN chooses his own
     let reqOn = false;
