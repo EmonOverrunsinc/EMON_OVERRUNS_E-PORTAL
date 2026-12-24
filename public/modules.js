@@ -369,8 +369,8 @@
     return SIG.list;
   }
   // 3.99.229: every employee has a STAMP, made by the system: name · position · EOID, in blue ink. The papers carry the
-  // stamp of who prepared or approved them; a signature picture only goes on the ID card and on the Director's
-  // Verification Copy (Verify page). Loaded before a print. Needs 138_people_stamp.sql (before it: name and EOID only).
+  // stamp of who prepared or approved them; a signature picture only goes on the ID card.
+  // Loaded before a print. Needs 138_people_stamp.sql (before it: name and EOID only).
   const SIGNERS = new Set(), STAMPS = new Map(), SIGPICS = new Map();
   async function loadSigners(ids) {
     const want = [...new Set((ids || []).filter((x) => x && !SIGNERS.has(x)))];
