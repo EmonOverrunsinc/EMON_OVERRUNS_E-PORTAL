@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.779"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.781"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.779"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.781"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4367,7 +4367,7 @@
       if (!data || !(data.version > 1) || !pv.isConnected) return;
       verText = `VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; drawTrx();
     }, () => {});
-    // 3.99.239: the paper's barcode (PDF417) goes from the head to the bottom right of the page, with its number; the TRX ID
+    // 3.99.780: the paper's barcode (PDF417) goes from the head to right under the last line of the paper, with its number; the TRX ID
     // stays at the bottom left. What else the head box held (e.g. the boxes of an order) stays in the head.
     $$(".page:not(.bare)", $("#pvDesk", pv)).forEach((pg) => {
       const r = pg.querySelector(".ph2 .ph-right"), img = r?.querySelector("img.ph-bar"); if (!img) return;

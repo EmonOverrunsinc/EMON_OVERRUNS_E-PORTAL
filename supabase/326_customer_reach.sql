@@ -1,4 +1,4 @@
--- 3.99.779: REACH CUSTOMERS, for the people with the Customers menu
+-- 3.99.781: REACH CUSTOMERS, for the people with the Customers menu
 --  * reach_list(): who to contact today: a customer with a problem, one who bought 3 to 14 days ago (ask if all is fine), one who
 --    stopped buying (45 days to 1 year), and one with an account who never bought. A customer stands in one group only.
 --  * reach_save(): what the customer answered. The customer then leaves the list for some time:

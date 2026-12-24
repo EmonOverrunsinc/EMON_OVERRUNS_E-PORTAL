@@ -573,7 +573,7 @@
   // ---------- the customer check (one person, one account) ----------
   // A Facebook link (facebook.com, m.facebook.com, fb.com …); only these open as a link.
   const FB_LINK = /^(https?:\/\/)?((www|m|web|mbasic|touch|mobile)\.)?(facebook\.com|fb\.com|fb\.me)\/\S+$/i;
-  // 3.99.779: the saved Facebook link as an address that opens, or "" when it is not a Facebook link
+  // 3.99.781: the saved Facebook link as an address that opens, or "" when it is not a Facebook link
   E.fbUrl = (u) => (u && FB_LINK.test(u) ? (/^https?:\/\//i.test(u) ? u : "https://" + u) : "");
   const fbLinkHtml = (u) => (u && FB_LINK.test(u) ? `<a href="${esc(/^https?:\/\//i.test(u) ? u : "https://" + u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>` : "");
   // 3.36: the same person check also asks for the phone number (database update 044); an older database is asked without it
