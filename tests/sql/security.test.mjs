@@ -656,3 +656,30 @@ test("Budget: EMON HASAN only; spent comes from the records; a month that is ove
   for (const who of ["money", "shop", "waiting", null]) for (const x of ["select public.budget_month()", save(M, all)]) assert.throws(() => as(who, x), /Not allowed|permission denied/);
   assert.throws(() => last("select * from private.budget_lines"), /permission denied/);
 });
+
+test("Reach customers: one group each, the answer takes the customer off the list, only for the Customers menu", { skip }, () => {
+  const id = (n) => `20000000-0000-4000-8000-0000000001${n}`, D = "(now() at time zone 'Asia/Manila')::date";
+  const people = [["11", "BOUGHT", 60, [5, 200]], ["12", "STOPPED", 400, [50, 100]], ["13", "NEVER", 20, []], ["14", "NEW", 2, []], ["15", "REGULAR", 90, [30]], ["16", "GONE", 900, [500]], ["17", "SHOPACC", 90, [60]]];
+  const setup = `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica; delete from public.customer_invoices; delete from public.customers;
+    ${people.map(([n, name, made, inv]) => `insert into public.customers (id, first_name, last_name, account_no, application_no, public_id, status, application_date, created_at) values ('${id(n)}', '${name}', 'X', 'R-${n}', 'RA-${n}', 'RP-${n}', 'active', ${D}, now() - interval '${made} days');
+      ${inv.map((d) => `insert into public.customer_invoices (invoice_no, customer_id, invoice_date, total_amount) values ('INV-R${n}-${d}', '${id(n)}', ${D} - ${d}, 100);`).join("")}`).join("")}
+    insert into public.outlets (id, code, name, status, customer_id) values ('50000000-0000-4000-8000-000000000009', 'SHOP-9', 'SHOP', 'active', '${id("17")}');
+    set local session_replication_role = origin; set local role authenticated; `;
+  const last = (sql, who = "money") => JSON.parse(as(who, `${setup}${sql} select public.reach_list()`).split("\n").filter(Boolean).pop());
+  const save = (n, a, note) => `select public.reach_save('${id(n)}', '${a}', ${note ? `'${note}'` : "null"});`, old = (d) => `reset role; update private.customer_reach set at = at - interval '${d} days'; set local role authenticated;`;
+  const kinds = (d) => d.list.map((r) => `${r.first}:${r.kind}`).join(" ");
+  assert.equal(kinds(last("")), "BOUGHT:bought STOPPED:stopped NEVER:never");
+  const d = last(save("11", "happy") + save("12", "no_answer") + save("13", "problem", "wrong size"));
+  assert.equal(kinds(d), "NEVER:problem"); assert.equal(d.list[0].note, "wrong size"); assert.deepEqual([d.reached, d.happy, d.asked], [3, 1, 2]);
+  assert.equal(kinds(last(save("12", "no_answer") + old(3))), "BOUGHT:bought STOPPED:stopped NEVER:never", "no answer: again after 3 days");
+  assert.equal(kinds(last(save("12", "not_interested") + old(100))), "BOUGHT:bought NEVER:never");
+  assert.equal(kinds(last(save("11", "happy") + old(4))), "STOPPED:stopped NEVER:never", "asked once after an order");
+  assert.equal(last(save("13", "problem", "wrong size") + save("13", "no_answer")).list[0].note, "wrong size", "a problem stays until it is solved");
+  assert.equal(kinds(last(save("13", "problem", "wrong size") + save("13", "solved"))), "BOUGHT:bought STOPPED:stopped");
+  assert.throws(() => last(save("12", "will_buy") + save("12", "will_buy")), /already contacted/);
+  assert.throws(() => last(save("17", "will_buy")), /already contacted/);
+  assert.throws(() => last(save("12", "happy")), /choose the answer/);
+  assert.throws(() => last(save("11", "problem")), /what the problem is/);
+  for (const who of ["shop", "waiting", null]) for (const x of ["select public.reach_list()", save("11", "happy")]) assert.throws(() => as(who, x), /Not allowed|permission denied/);
+  assert.throws(() => as("boss", "select * from private.customer_reach"), /permission denied/);
+});

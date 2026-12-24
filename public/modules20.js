@@ -215,4 +215,70 @@
       m.close(); E.toast("Budget saved."); V.budget(d.month);
     };
   }
+
+  // ---------- REACH CUSTOMERS (3.99.779, SQL 326: reach_list, reach_save), for the Customers menu ----------
+  // Who to contact today, with a message ready to paste on Facebook. The employee sends it; then the answer is saved here
+  // and the customer leaves the list for some time.
+  const REACH = {
+    problem: ["Has a problem", "Solve it first, then ask if everything is fine", "You told us about a problem with your order. Is everything fine now?", ["no_answer", "solved", "problem"]],
+    bought: ["Are they happy?", "Bought 3 to 14 days ago", "Thank you for your order. Are you happy with the items? If something is wrong, please tell us and we will help you.", ["no_answer", "happy", "problem"]],
+    stopped: ["Stopped buying", "No order for 45 days or more", "We have not seen an order from you for some time. Would you like to see pictures of the items we have now?", ["no_answer", "will_buy", "not_interested", "problem"]],
+    never: ["Never bought", "Has an account, but no order yet", "Thank you for opening an account with us. Would you like to see pictures of the items we have now?", ["no_answer", "will_buy", "not_interested", "problem"]] };
+  const ANSWER = { no_answer: "No Answer", happy: "Happy", will_buy: "Will Buy", not_interested: "Not Interested", problem: "Has a Problem", solved: "Solved" };
+  const reachText = (r) => `Good day, ${String(r.first || "").trim().toLowerCase().replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase())}! This is EMON OVERRUNS. ${REACH[r.kind][2]}`;
+  V.reach = async () => {
+    if (!E.canWrite("customers")) { location.hash = "customers"; return; }
+    E.shell("reach", "Reach Customers", `<div id="rcBody">${busy()}</div>`);
+    const here = E.stillHere();
+    const { data: d, error } = await sb.rpc("reach_list");
+    if (!here()) return;
+    if (error || !d) {
+      const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
+      $("#rcBody").innerHTML = `<div class="empty">${old ? "This page is not ready: server update 326 is missing." : esc(E.whyText(error))}</div>`;
+      return;
+    }
+    const list = d.list || [], kpi = (k, v, s) => `<div class="an-kpi"><small>${k}</small><b>${v}</b><span class="an-ch">${s}</span></div>`;
+    const why = (r) => [r.kind === "problem" ? esc(r.note || "") : r.last ? `Last order ${esc(mdy(r.last))} · ${r.days} days ago` : "No order yet",
+      r.at && r.kind !== "problem" ? `Last contact ${esc(mdy(r.at))}: ${ANSWER[r.answer]}` : ""].filter(Boolean).join("<br>");
+    $("#rcBody").innerHTML = `
+      <div class="an-kpis">${kpi("To contact", list.length, "customers today")}${kpi("Contacted", num(d.reached), "this month")}${kpi("Bought", num(d.bought), "after we contacted them this month")}
+        ${kpi("Happy", num(d.asked) ? `${num(d.happy)} of ${num(d.asked)}` : "–", "customers who answered in 90 days")}</div>
+      ${Object.entries(REACH).map(([k, [label, sub]]) => {
+        const rows = list.filter((r) => r.kind === k);
+        return !rows.length ? "" : box(`${label} <span class="an-n">${rows.length}</span>`, sub, rows.map((r, i) => `<button type="button" class="an-row rc-row" data-id="${esc(r.id)}"${i >= 8 ? " hidden" : ""}>
+          <span><b>${esc(r.name)}</b><small>${why(r)}</small></span><span class="an-r">${r.late ? `<small class="rc-late">Overdue invoice</small>` : ""}<small>${E.fbUrl(r.fb) ? "Facebook" : r.phone ? "Phone only" : "No contact saved"}</small></span></button>`).join("")
+          + (rows.length > 8 ? `<button type="button" class="btn small an-more">Show All ${rows.length}</button>` : ""), "an-follow rc-box");
+      }).join("") || `<div class="empty">Nobody to contact today.</div>`}`;
+    $$(".rc-box .an-more").forEach((b) => (b.onclick = () => { $$(".rc-row", b.parentElement).forEach((x) => (x.hidden = false)); b.remove(); }));
+    $$(".rc-row").forEach((b) => (b.onclick = () => reachOne(list.find((r) => r.id === b.dataset.id))));
+    E.setRecords(`To contact: ${list.length}`);
+  };
+  function reachOne(r) {
+    const fb = E.fbUrl(r.fb), tel = String(r.phone || "").replace(/[^\d+]/g, "");
+    const m = E.modal(r.name, `<label class="rc-l" for="rcText">Message</label><textarea id="rcText" rows="5" maxlength="1000">${esc(reachText(r))}</textarea>
+      <div class="btnrow">${fb ? `<a class="btn primary" id="rcOpen" href="${esc(fb)}" target="_blank" rel="noopener noreferrer">${ic("copy")} Copy and Open Facebook</a>` : `<button type="button" class="btn primary" id="rcOpen">${ic("copy")} Copy Message</button>`}
+        ${tel ? `<a class="btn" href="tel:${esc(tel)}">${ic("device")} Call</a>` : ""}<a class="btn" href="#customer/${esc(r.id)}" id="rcProfile">${ic("user")} Profile</a></div>
+      ${fb ? "" : `<p class="muted">No Facebook link is saved for this customer${r.fb_name ? `. Facebook name: <b>${esc(r.fb_name)}</b>` : ""}.</p>`}
+      <fieldset class="opt"><legend>The customer's answer</legend><div class="checks rc-ans">${REACH[r.kind][3].map((a) => `<label><input type="radio" name="rcA" value="${a}"> ${a === "problem" && r.kind === "problem" ? "Still a Problem" : ANSWER[a]}</label>`).join("")}</div>
+        <input type="text" id="rcNote" maxlength="300" aria-label="Note" placeholder="Note"></fieldset>`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" id="rcSave">${ic("check")} Save Answer</button>`);
+    const picked = () => $("input[name=rcA]:checked", m.el)?.value;
+    $("#rcOpen", m.el).onclick = () => { // the link opens by itself; the copy must start in the same tap
+      const t = $("#rcText", m.el), no = () => { t.select(); E.toast("Select the message and copy it.", true); };
+      if (!navigator.clipboard) return no();
+      navigator.clipboard.writeText(t.value).then(() => E.toast("Message copied. Paste it to the customer."), no);
+    };
+    $("#rcProfile", m.el).onclick = () => m.close();
+    $(".rc-ans", m.el).onchange = () => { $("#rcNote", m.el).placeholder = picked() === "problem" ? "What is the problem? *" : "Note"; };
+    $("[data-x]", m.el).onclick = m.close;
+    $("#rcSave", m.el).onclick = async (e) => {
+      const a = picked(), note = $("#rcNote", m.el).value.trim();
+      if (!a) return E.toast("Please choose the answer.", true);
+      if (a === "problem" && !note) { $("#rcNote", m.el).focus(); return E.toast("Please write what the problem is.", true); }
+      const btn = e.currentTarget; btn.disabled = true;
+      const { error } = await sb.rpc("reach_save", { p_customer: r.id, p_answer: a, p_note: note || null });
+      if (error) { btn.disabled = false; return E.fail(error, "Could not save"); }
+      m.close(); E.toast("Answer saved."); V.reach();
+    };
+  }
 })();
