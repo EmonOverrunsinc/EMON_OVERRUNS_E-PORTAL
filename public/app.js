@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.769"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.771"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.769"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.771"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2681,7 +2681,7 @@
   };
 
   // ---------- grid ----------
-  // 3.99.769: EMON HASAN selects records in any list and saves them (modules3.js): the rows of the newest lists are kept for it
+  // 3.99.771: EMON HASAN selects records in any list and saves them (modules3.js): the rows of the newest lists are kept for it
   const gridKept = new Map(); let gridNo = 0;
   function grid({ cols, rows, onRow, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
     if (!rows.length) return `<div class="grid-wrap"><div class="empty">${esc(empty)}</div></div>`;
@@ -4072,22 +4072,33 @@
   // approved lot purchase, a cash voucher ...). A small round padlock logo (no word) sits on the paper's top line: on the header's
   // top border, on a marked place ([data-lock-slot]) or, with no header, in the top corner. An editable paper has none.
   // 3.99.664: CORRECTED: a main detail of the record was changed after it was made (not only a date, a reference or a note).
-  // 3.99.769: both marks stand in ONE place on every paper: on the lower line of the letterhead, before the TRX ID. A paper
+  // 3.99.771: both marks stand beside the title of every paper, over its number (EMON HASAN: not on the lower line). A paper
   // without a letterhead has them in its top corner; a voucher and a QC card in their own title.
   const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9"/></svg>`;
   const LOCK_SAYS = "Locked: no one can change this record", FIX_SAYS = "A main detail of this record was changed after it was made";
   const PAPER_MARK = {
     lock: `<span class="pg-lock" role="img" aria-label="Locked document" title="${LOCK_SAYS}">${LOCK_SVG}</span>`, // the logo only, no word
     fix: `<span class="pg-corr" title="${FIX_SAYS}">CORRECTED</span>` };
-  // the line under the letterhead: the marks, then the TRX ID
-  const headLine = (h) => h.querySelector(":scope > .ph-trx") || h.appendChild(Object.assign(document.createElement("div"), { className: "ph-trx", innerHTML: `<span class="ph-mk"></span><span class="ph-tx"></span>` }));
+  // the line under the letterhead: the TRX ID
+  const headLine = (h) => h.querySelector(":scope > .ph-trx") || h.appendChild(Object.assign(document.createElement("div"), { className: "ph-trx", innerHTML: `<span class="ph-tx"></span>` }));
+  // the marks' place in the letterhead: at the right, over the number. A big box there (barcode, store report) leaves no
+  // room over it: then under the title, so the letterhead never grows
+  function headMarks(h) {
+    const old = h.querySelector(".ph-mk"); if (old) return old;
+    const mk = Object.assign(document.createElement("div"), { className: "ph-mk" }), box = h.querySelector(":scope > .ph-right"), mid = h.querySelector(":scope > .ph-mid");
+    if (box && mid && box.offsetHeight > (h.querySelector(":scope > .ph-left")?.offsetHeight || 0) - 20) { mid.appendChild(mk); return mk; }
+    const side = Object.assign(document.createElement("div"), { className: "ph-side" });
+    h.appendChild(side); side.append(mk, ...(box ? [box] : []));
+    return mk;
+  }
+
   function markPapers(desk, kind) {
     const cls = kind === "lock" ? ".pg-lock" : ".pg-corr";
     const put = (box) => box.insertAdjacentHTML(kind === "lock" ? "afterbegin" : "beforeend", PAPER_MARK[kind]);
     $$(".page", desk).forEach((pg) => {
       if (pg.querySelector(cls) || (kind === "lock" && pg.querySelector(".idc-pair, .idc-saved"))) return; // 3.99.608: no lock logo on the ID card (54 x 86 mm)
       const heads = $$(".ph2", pg), own = pg.querySelectorAll(".cvr-sub, [data-lock-slot]");
-      if (heads.length) return heads.forEach((h) => put(headLine(h).firstElementChild));
+      if (heads.length) return heads.forEach((h) => put(headMarks(h)));
       if (own.length) return own.forEach((s) => {
         if (!s.matches(".cvr-sub")) return put(s);
         if (!s.nextElementSibling?.matches(".cvr-mk")) s.insertAdjacentHTML("afterend", `<div class="cvr-mk"></div>`);

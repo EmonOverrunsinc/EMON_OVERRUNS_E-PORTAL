@@ -8170,19 +8170,20 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .blk h3, .blk p { margin: 0; } .blk .blk-s, .blk > span { color: var(--ink-soft); }
 .blk-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--panel-line); }
 .blk-r:last-child { border-bottom: 0; } .blk-r small { display: block; color: var(--ink-soft); }
-/* 3.99.769: LOCKED and CORRECTED: one place and one look. On the papers before the TRX ID, on the screens after it */
+/* 3.99.771: LOCKED and CORRECTED: one place and one look. On the papers before the TRX ID, on the screens after it */
 .page .pg-lock, .page .pg-corr { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .pg-lock { display: inline-grid; place-items: center; flex: none; width: 4mm; height: 4mm; border-radius: 1mm; background: #1d4fb0; line-height: 0; }
 .page .pg-lock svg { width: 3mm; height: 3mm; fill: #fff; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .page .pg-lock path { fill: none; }
 .page .pg-corr { display: inline-block; flex: none; height: 4mm; box-sizing: border-box; padding: 0 1.8mm; border-radius: 1mm; background: #b42318; color: #fff; font: 800 6pt/4mm Arial, "Liberation Sans", sans-serif; letter-spacing: .12em; white-space: nowrap; }
 .page .ph2 > .ph-trx { display: flex; align-items: center; } .page .ph-mk, .page .cvr-mk, .page .pg-mk-solo { display: flex; align-items: center; gap: 1mm; }
-.page .ph-mk:not(:empty) { margin: -.5mm 1.6mm -.5mm 0; } .page .ph-mk:empty { display: none; }
+.page .ph2 .ph-side { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
+.page .ph-mid > .ph-mk { justify-content: center; margin-top: 1.2mm; }
 .page .cvr-mk { justify-content: center; margin-top: .8mm; } .page .qc-card-h .pg-lock { margin-left: auto; }
 .page .pg-mk-solo { position: absolute; top: 3.5mm; right: 5mm; z-index: 4; }
 .rec-mk { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: #e8effc; color: #1d4fb0; font-size: 11px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; vertical-align: middle; }
 .rec-mk.fix { background: #fdecea; color: #b42318; } .rec-mk .ic { width: 14px; height: 14px; margin: 0; }
 .band .trx-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .pv-title .rec-mk { margin-left: 10px; height: 22px; }
-/* 3.99.769: select records in a list and save them (EMON HASAN only) */
+/* 3.99.771: select records in a list and save them (EMON HASAN only) */
 .g-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 0 8px; } .g-pick b { margin-right: auto; color: #1d4fb0; }
 .g-sel > .g-pick { position: fixed; left: 50%; bottom: calc(46px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100vw - 24px); padding: 10px 12px; border-radius: 16px; background: #fff; border: 1px solid #cfdcf5; box-shadow: 0 10px 30px rgba(20, 40, 90, .22); } .g-sel { margin-bottom: 80px; }
 input.g-ck { width: 20px; height: 20px; margin: 0 10px 0 0; vertical-align: middle; accent-color: #1d4fb0; cursor: pointer; }

@@ -216,7 +216,7 @@
   }
 
   // ======================================================================
-  // 3.99.769: SAVE MANY RECORDS: only EMON HASAN. Select in any list, then Excel or PDF. Every download asks the password or
+  // 3.99.771: SAVE MANY RECORDS: only EMON HASAN. Select in any list, then Excel or PDF. Every download asks the password or
   // passkey and is written down on the server (SQL 319)
   // ======================================================================
   const no319 = (e) => (/ledger_|PGRST202|schema cache/i.test(e?.message || e?.code || "") ? "This needs the database update <b>319</b>." : "");
