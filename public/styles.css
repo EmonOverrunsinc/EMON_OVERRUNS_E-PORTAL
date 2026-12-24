@@ -8123,7 +8123,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .pg-lock { display: inline-grid; place-items: center; flex: none; width: 4mm; height: 4mm; border-radius: 1mm; background: #1d4fb0; line-height: 0; }
 .page .pg-lock svg { width: 3mm; height: 3mm; fill: #fff; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .page .pg-lock path { fill: none; }
 .page .pg-corr { display: inline-block; flex: none; height: 4mm; box-sizing: border-box; padding: 0 1.8mm; border-radius: 1mm; background: #b42318; color: #fff; font: 800 6pt/4mm Arial, "Liberation Sans", sans-serif; letter-spacing: .12em; white-space: nowrap; }
-.page .ph2 > .ph-trx { display: flex; align-items: center; } .page .ph-mk, .page .cvr-mk, .page .pg-mk-solo { display: flex; align-items: center; gap: 1mm; }
+.page .ph2 > .ph-trx, .page > .pg-trx:has(.pg-lock) { display: flex; align-items: center; gap: 1.2mm; } .page :is(.ph-trx, .pg-trx) .pg-lock { width: 3.2mm; height: 3.2mm; margin: -.1mm 0; border-radius: .8mm; } .page :is(.ph-trx, .pg-trx) .pg-lock svg { width: 2.4mm; height: 2.4mm; } .page .ph-mk, .page .cvr-mk, .page .pg-mk-solo { display: flex; align-items: center; gap: 1mm; }
 .page .ph2 .ph-title:has(.ph-mk) { position: relative; } .page .ph2 .ph-mid:has(.ph-mk) { overflow: visible; }
 .page .ph-title .ph-mk { position: absolute; right: calc(100% + 10mm); top: calc(50% - 2.8mm); } .page .ph-title .ph-mk.under { position: static; justify-content: center; margin-top: 1mm; }
 .page .cvr-mk { justify-content: center; margin-top: .8mm; } .page .qc-card-h .pg-lock { margin-left: auto; }
@@ -8158,12 +8158,12 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 /* 3.99.786: the VALIDATION: the data in typewriter letters (Courier Prime, SIL Open Font License: the same on every device) */
 @font-face { font-family: "Courier Prime"; font-weight: 400; font-display: swap; src: url(vendor/fonts/courier-prime-regular.woff2) format("woff2"); }
 @font-face { font-family: "Courier Prime"; font-weight: 700; font-display: swap; src: url(vendor/fonts/courier-prime-bold.woff2) format("woff2"); }
-.page.a5l:has(.vd) { padding: 11mm 11mm 6mm; }
-.page .vd { columns: 2; column-gap: 6mm; margin: 4mm 0 0; color: #000; font-size: 9.6pt; line-height: 1.25; }
+.page.a5l:has(.vd) { padding: 9mm; }
+.page .vd { columns: 2; column-gap: 6mm; margin: 0; color: #000; font-size: 10.5pt; line-height: 1.25; }
 .page .vd, .page .vd * { font-family: "Courier Prime", "Courier New", Courier, monospace !important; }
-.page .vd > div { display: grid; grid-template-columns: 17ch minmax(0, 1fr); gap: 1.5ch; padding: .9mm 0; break-inside: avoid; }
+.page .vd > div { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 1.5ch; padding: clamp(.4mm, (104mm / var(--rows) - 4.7mm) / 2, 5mm) 0; break-inside: avoid; }
 .page .vd :is(dt, dd) { margin: 0; text-transform: uppercase; overflow-wrap: anywhere; } .page .vd dd { font-weight: 700; } .page .vd dd.key { text-transform: none; }
-.page .vd.many { font-size: 8.5pt; } .page .vd.many > div { padding: .4mm 0; }
 @media print { .page.a5l:has(.vd) { min-height: 147mm; height: 147mm; overflow: hidden; } }
 .page .cc-say { margin: 6mm 0 0; text-align: center; font-size: 11pt; font-weight: 700; color: #000; }
-.page .has-code:has(.cc-sign) { margin-top: 8mm; } .page .cc-sign { padding-top: 20mm; text-align: center; } .page .cc-sign > .cc-line { height: .3mm; background: #000; margin-bottom: 1.5mm; }
+.page .cc-end { display: flex; justify-content: space-between; align-items: flex-end; margin: 7mm 0 0 8mm; break-inside: avoid; } .page .cc-end > img { width: 28mm; height: 28mm; image-rendering: pixelated; } .page .cc-sign { width: 62mm; text-align: center; } .page .inv-top:has(.code-top) { position: relative; margin-top: -2.5mm; }
+.page .code-top { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-start; gap: 5mm; } .page .code-top > img { margin-top: 2.5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .page .code-top > .pg-code:not(.sys-code .pg-code) { margin: 0; } .page .cc-sign > .cc-line { height: .3mm; background: #000; margin-bottom: 1.5mm; }

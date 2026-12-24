@@ -627,14 +627,17 @@
     };
     if (code) run(code); else $("#vfCode").focus();
   };
-  // 3.99.786: the two papers of the check, each with the QR code to check it online, the record's barcode and who made it:
-  // VALIDATION (every employee): A5 across, only the data in typewriter letters. System-generated: no signature.
+  // 3.99.786: the two papers of the check:
+  // VALIDATION (every employee): A5 across, 3.99.788: nothing on it but the data in typewriter letters (asked by EMON HASAN).
+  // Its TRX ID is a new one for each print: it says when it was made.
   // CERTIFIED TRUE COPY (EMON HASAN only): the record with the words of the certification, on A4 with the record's own TRX ID.
+  // 3.99.788: its barcode and hidden name stand at the top beside the date; the QR code to check it online stands left of the signature (EMON HASAN).
   // Its signature line is empty: he signs it by hand after printing.
   async function checkedPaper(d, when, certified = false) {
     if (certified && !S.mainDirector) return;
     const at = when.toISOString(), me = meId(), name = S.profile?.full_name || "", [table, col] = (certified && OPEN[d.type]) || [];
-    const [rec] = await Promise.all([table ? sb.from(table).select("id").eq(col, d.number).maybeSingle().then((r) => r.data, () => null) : null,
+    const [rec, trx] = await Promise.all([table ? sb.from(table).select("id").eq(col, d.number).maybeSingle().then((r) => r.data, () => null) : null,
+      certified ? "" : sb.rpc("doc_trx").then((r) => r.data?.new || "", () => ""),
       E.needLib("bwip").catch(() => {}), E.loadSigners?.([me])?.catch?.(() => {}), ...[400, 700].map((w) => document.fonts?.load(`${w} 10pt "Courier Prime"`).catch(() => {}))]);
     // Stored codes in plain words (cash → Cash); empty values and the amount due are left out.
     const plain = (v) => /^[a-z][a-z ]*$/.test(String(v)) ? String(v).replace(/\b[a-z]/g, (x) => x.toUpperCase()) : String(v);
@@ -646,15 +649,19 @@
       : /^(E-Bill|E-Bill Statistics|Stock-Bill Statistics)$/.test(d.type) ? (fields.find(([k]) => k === "Secret Code") || [])[1] : null;
     const rows = [...(certified ? [] : [["Record", d.type]]), [d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No", d.number],
       ...rest.map(([k, v]) => [k, E.fixDates(plain(v))]), ...(d.status && !rest.some(([k]) => /status/i.test(k)) ? [["Status", String(d.status).toUpperCase()]] : []),
-      [certified ? "Certification No" : "Validation No", (certified ? "C" : "V") + at.replace(/\D/g, "").slice(2, 14)], [certified ? "Certified On" : "Checked", E.dateTime(at)]];
+      [certified ? "Certification No" : "Validation No", (certified ? "C" : "V") + at.replace(/\D/g, "").slice(2, 14)], [certified ? "Certified On" : "Checked", E.dateTime(at)], ...(trx ? [["TRX ID", trx]] : [])];
+    if (!certified) {
+      if (!trx) toast("The TRX ID cannot be made. Check the internet.", true);
+      const page = `<dl class="vd" style="--rows:${Math.ceil(rows.length / 2)}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`;
+      E.openPreview(`Validation ${d.number}`, [page], { size: "a5l", onePage: true, bare: true });
+      return;
+    }
     const stamp = E.stampOf?.(me, name);
-    const page = `${E.printHead(certified ? "CERTIFIED TRUE COPY" : "VALIDATION", `<img src="${E.pdf417DataUrl(String(d.number))}" alt="" class="ph-bar"><div class="mono">${esc(d.number)}</div>`)}
-      ${certified ? `${E.box(d.type, `<div class="pgrid2">${rows.map(([k, v]) => E.cell(k, v)).join("")}</div>`)}
-        <p class="cc-say">I certify that this is a true copy of the record kept in the ${esc(E.APP)}.</p>`
-        : `<dl class="vd${rows.length > 26 ? " many" : ""}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`}
-      <div class="psig one"><div class="doc-qr"><img src="${E.qrDataUrl(verifyUrl(key || d.number))}" alt="Verification QR code"></div>${certified
-        ? `<div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(stamp) || ""}</div>` : E.sigCol("Validated By", { name, at, stamp })}</div>`;
-    E.openPreview(`${certified ? "Certified True Copy" : "Validation"} ${d.number}`, [page], certified ? { onePage: true, ...(rec ? { recId: rec.id } : {}) } : { size: "a5l", onePage: true, topLeft: "RECORD FOUND" });
+    const page = `${E.printHead("CERTIFIED TRUE COPY", `<img src="${E.pdf417DataUrl(String(d.number))}" alt="" class="ph-bar"><div class="mono">${esc(d.number)}</div>`)}
+      ${E.box(d.type, `<div class="pgrid2">${rows.map(([k, v]) => E.cell(k, v)).join("")}</div>`)}
+      <p class="cc-say">I certify that this is a true copy of the record kept in the ${esc(E.APP)}.</p>
+      <div class="cc-end"><img src="${E.qrDataUrl(verifyUrl(key || d.number))}" alt="Verification QR code"><div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(stamp) || ""}</div></div>`;
+    E.openPreview(`Certified True Copy ${d.number}`, [page], { onePage: true, codeTop: true, ...(rec ? { recId: rec.id } : {}) });
   }
 
   // ======================================================================

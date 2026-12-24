@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.787"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.788"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.787"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.788"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4074,8 +4074,8 @@
   // approved lot purchase, a cash voucher ...). A small round padlock logo (no word) sits on the paper's top line: on the header's
   // top border, on a marked place ([data-lock-slot]) or, with no header, in the top corner. An editable paper has none.
   // 3.99.664: CORRECTED: a main detail of the record was changed after it was made (not only a date, a reference or a note).
-  // 3.99.771: both marks stand left of the title of every paper, on its line (EMON HASAN). A paper
-  // without a letterhead has them in its top corner; a voucher and a QC card in their own title.
+  // 3.99.788: the lock stands small on the line of the TRX ID, left of it, on every page (EMON HASAN); CORRECTED stands left of
+  // the title (3.99.771), on a page without a letterhead in its top corner. A voucher and a QC card have both in their own title.
   const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9"/></svg>`;
   const LOCK_SAYS = "Locked: no one can change this record", FIX_SAYS = "A main detail of this record was changed after it was made";
   const PAPER_MARK = {
@@ -4101,12 +4101,14 @@
     $$(".page:not(.rc)", desk).forEach((pg) => {
       if (pg.querySelector(cls) || (kind === "lock" && pg.querySelector(".idc-pair, .idc-saved"))) return; // 3.99.608: no lock logo on the ID card (54 x 86 mm)
       const heads = $$(".ph2", pg), own = pg.querySelectorAll(".cvr-sub, [data-lock-slot]");
-      if (heads.length) return heads.forEach((h) => headMarks(h, put));
+      if (heads.length) return heads.forEach((h) => (kind === "lock" ? put(headLine(h)) : headMarks(h, put)));
       if (own.length) return own.forEach((s) => {
         if (!s.matches(".cvr-sub")) return put(s);
         if (!s.nextElementSibling?.matches(".cvr-mk")) s.insertAdjacentHTML("afterend", `<div class="cvr-mk"></div>`);
         put(s.nextElementSibling);
       });
+      const foot = kind === "lock" && pg.querySelector(":scope > .pg-trx");
+      if (foot) return put(foot);
       if (!pg.querySelector(":scope > .pg-mk-solo")) pg.insertAdjacentHTML("beforeend", `<div class="pg-mk-solo"></div>`);
       put(pg.querySelector(":scope > .pg-mk-solo"));
     });
@@ -4292,7 +4294,7 @@
     let paperName = "";
     const paperDate = opts.undated ? "" : mdy(opts.date || isoToday()); // a paper without its own date: the day it is made
     $$(".page", pv).forEach((page) => {
-      if (page.querySelector(".idc-face, .idc-saved, .qc-card") && !page.querySelector(".idcol")) return;
+      if (page.querySelector(".idc-face, .idc-saved, .qc-card, .vd") && !page.querySelector(".idcol")) return;
       const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
       paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w, max); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W}mm;height:${p.H}mm">`; };
@@ -4392,6 +4394,15 @@
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
+      const top = opts.codeTop && pg.querySelector(".inv-top");
+      if (top) { // 3.99.788: CERTIFIED TRUE COPY: the barcode and beside it the hidden name, on the line of the date
+        const w = hiddenWord(paperName, 66), line = document.createElement("div"); line.className = "code-top";
+        pg.querySelector(":scope > .pg-name.one")?.remove();
+        box.appendChild(img); line.appendChild(box); top.prepend(line);
+        line.insertAdjacentHTML("beforeend", `<img src="${w.src}" alt="" style="width:${w.W}mm;height:${w.H}mm">`);
+        if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.remove();
+        return;
+      }
       const spot = pg.querySelector(".code-here"); // Employee Details: the barcode in the EMPLOYEE box, the hidden name alone under the last box
       const own = !spot && !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one"), row = $$(".psig, .ol-sign", pg).pop();
       if (own) {
