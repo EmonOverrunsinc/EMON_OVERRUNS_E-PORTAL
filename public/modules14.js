@@ -198,7 +198,7 @@
     const bigQr = () => { const m = E.modal("Scan to Pay — InstaPay", `<div class="ins-qr-full"><img src="${esc(q)}" alt="Payment QR code"><b>PHP ${peso(i.amount)}</b><span>${esc(s.pay_qr_note || "")}</span><span class="mono">Ref: ${esc(i.ins_no)}</span></div>`, `<button type="button" class="btn primary" data-x>Close</button>`, { wide: true }); $("[data-x]", m.el).onclick = m.close; };
     if ($("#ipQrBig")) { $("#ipQrBig").onclick = bigQr; $("#ipQrZoom").onclick = bigQr; }
     if ($("#ipOpen")) $("#ipOpen").onclick = () => E.viewFile({ storage_path: i.proof_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${i.ins_no} Proof of Payment` });
-    if ($("#ipCert")) $("#ipCert").onclick = () => printCert(i, o, invoice, cv);
+    if ($("#ipCert")) { $("#ipCert").onclick = () => printCert(i, o, invoice, cv); E.paper("coverage", () => printCert(i, o, invoice, cv)); }
     if ($("#ipMove")) $("#ipMove").onclick = async (e) => { // 3.91: the old way (an invoice) to an unpaid voucher
       const btn = e.currentTarget;
       if (!(await E.confirmBox(`Change coverage <b>${esc(i.ins_no)}</b> to an <b>unpaid voucher</b>?<br><br>Invoice <b>${esc(prem.invoice_no)}</b> (PHP ${esc(peso(i.amount))}) is <b>removed</b> from ${esc(i.customer_name || "the customer")}'s account and an unpaid voucher is issued (pay before 1 month after the invoice date).`, { title: "Change to Unpaid Voucher", ok: "Change", danger: true }))) return;
@@ -367,7 +367,7 @@
     const { data, error } = await sb.rpc("verify_insurance", { p_code: t });
     if (error || !data?.found) return null;
     const ok = data.state !== "EXPIRED";
-    return `<div class="${ok ? "vf-ok" : "vf-bad"}"><div class="vf-seal">${ic("shield")}</div><div class="vf-title">COVERAGE ${ok ? "FOUND" : "EXPIRED"}</div>
+    return `<div class="${ok ? "vf-ok" : "vf-bad"}" data-cert="Coverage Certificate" data-no="${esc(data.ins_no)}"><div class="vf-seal">${ic("shield")}</div><div class="vf-title">COVERAGE ${ok ? "FOUND" : "EXPIRED"}</div>
       <div class="vf-sub"><b>${esc(data.state === "VALID" ? `VALID UNTIL ${mdy(data.valid_until)}` : data.state === "EXPIRED" ? `EXPIRED ${mdy(data.valid_until)}` : data.state)}</b></div>
       <table class="grid vf-ins"><tbody><tr><th>Certificate No</th><td>${esc(data.ins_no)}</td></tr><tr><th>Order No</th><td>${esc(data.order_no || "")}</td></tr>
         <tr><th>Customer</th><td>${esc(data.customer || "")}</td></tr><tr><th>Boxes Covered</th><td>${E.qtyText(data.boxes)}</td></tr>

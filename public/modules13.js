@@ -151,7 +151,7 @@
   const locText = (l) => (!l ? "—" : l.status === "allowed" ? `${l.lat}, ${l.lng} (within ${l.accuracy_m} m) · maps.google.com/?q=${l.lat},${l.lng}` : String(l.status || "—").toUpperCase());
   // ---------- the print: the terms, and the acceptance when there is one ----------
   // 3.99.523: THE PROOF THAT THE PERSON AGREED (pr = proofOf(acc)): the record of the server, the check that this printed text
-  // is the very text agreed (SHA-256), the person's signature with the date, and a QR anyone can scan to see
+  // is the very text agreed (SHA-256), what the person did (the tick and Submit, with the date), and a QR anyone can scan to see
   // the acceptance on the server (SQL 210). The text alone (no person) is printed as a SPECIMEN, never as an acceptance.
   // 3.99.789: the number shown is the running one of the system (202600001, SQL 328); the QR code keeps the LT- number of the
   // record, which nobody can guess. Without SQL 328 the LT- number is shown as before
@@ -180,22 +180,23 @@
             return rows; }, []).map((r) => `<tr>${r.h}${r.n === 1 ? "<th></th><td></td>" : ""}</tr>`).join("")}
       </tbody></table>
       <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS ERP SYSTEM SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
-      <div class="lg-proof"><div class="lgp-sig">${pr?.pic ? `<img src="${esc(pr.pic)}" alt="Signature">` : ""}<i></i><b>${esc(String(acc.full_name || "").toUpperCase())}</b><small>SIGNED ELECTRONICALLY · ${esc(E.dateTime(acc.accepted_at))}</small></div>
+      <div class="lg-proof"><div class="lgp-did"><div class="lgp-tick"><i>${ic("check")}</i><span><b>I have read all and I agree</b> to all of this ${esc(TYPES[t])}.</span></div>
+          ${/agreed on the Create Account form/.test(acc.device || "") ? "" : `<span class="lgp-btn">${ic("check")} Submit</span>`}
+          <p><b>${esc(String(acc.full_name || "").toUpperCase())}</b>${[d.employee_no, E.dateTime(acc.accepted_at)].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</p></div>
         <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(noOf(acc))}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
-      : `<p class="lg-specnote">SPECIMEN OF ${esc(VER(t))}: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE DIGITAL SIGNATURE AND A QR TO VERIFY.</p>`;
+      : `<p class="lg-specnote">SPECIMEN OF ${esc(VER(t))}: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE TICK AND SUBMIT, AND A QR TO VERIFY.</p>`;
     // 3.99.523: ONE PAGE WHEN IT FITS: the terms in two columns, the summary across the top; never a half empty page
     // (before, every page held only two parts); a long one goes on to the next page by itself
     return [`${head}<div class="lg-print lg-cols">${secs.map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("")}</div>${accBox}`];
   }
-  // the proof for the print: does the text of today match the fingerprint agreed (same version only), and the person's signature
+  // the proof for the print: does the text of today match the fingerprint agreed (same version only)
   async function proofOf(acc) {
     if (!acc) return null;
     const t = typeOf(acc.terms_version);
     const now = isCurrent(acc.terms_version), print = (old) => (now ? sha256(plain(t, old)).catch(() => "") : "");
-    const [h, h0, pic] = await Promise.all([print(false), print(true),
-      acc.user_id && E.loadSigners ? E.loadSigners([acc.user_id]).then(() => E.sigPicOf?.(acc.user_id) || "", () => "") : ""]);
+    const [h, h0] = await Promise.all([print(false), print(true)]);
     const old = !!h0 && h0 === acc.terms_hash;
-    return { match: old || (!!h && h === acc.terms_hash), old, pic };
+    return { match: old || (!!h && h === acc.terms_hash), old };
   }
   const printTerms = async (acc, t = "portal") => {
     const [proof] = await Promise.all([proofOf(acc), withNo([acc])]);

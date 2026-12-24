@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.789"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.790"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.789"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.790"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4126,7 +4126,7 @@
   const recordLock = (id, why) => setRecMark(id, "lock", why || "");
   // 3.99.576: THE DIRECTOR'S SIGNING PLACE on every paper. With the signature picture printed: AUTHORIZED SIGNATURE over it
   // and the picture in one fixed size. 3.99.579: a plain line (signed by hand) has no words over it.
-  const SIGN_BLOCK = ".sig-on, .rem-sign, .inv-dir, .dc-sign, .lgp-sig, .ol-auth";
+  const SIGN_BLOCK = ".sig-on, .rem-sign, .inv-dir, .dc-sign, .ol-auth";
   function signNotes(desk) {
     $$(".page:not(.bare) .eo-stamp.st-boss", desk).forEach((st) => {
       const blk = st.closest(SIGN_BLOCK) || st.parentElement;
@@ -4253,7 +4253,29 @@
     top.classList.add("named");
     next.forEach((p) => p.insertAdjacentHTML("beforeend", `<div class="inv-top named next"><span>${esc(no || "")}</span>${pic}<i style="width:${end.toFixed(1)}mm"></i></div>`));
   }
+  // 3.99.790: CERTIFIED TRUE COPY (EMON HASAN): the original paper as it always prints, with a red stamp, the words of the
+  // certification and an empty line for the hand signature after its last row. The Receipt has them in the empty place at the
+  // right of its record. A full sheet is made a little smaller: nothing is covered, no page is added
+  function certify(desk, html) {
+    const pg = $$(".page:not(.rc)", desk).pop(), slot = pg.matches(".a5l") && pg.querySelector(".sys-end.two");
+    (slot || pg).insertAdjacentHTML("beforeend", html);
+    const cc = pg.querySelector(".cc"); if (slot) { cc.classList.add("side"); return; }
+    if (!pg.matches(".bare")) return; // fitOnePage makes the room on the other papers
+    const css = getComputedStyle(pg), sheet = pg.getBoundingClientRect(), mm = sheet.width / (pg.matches(".letter") ? 215.9 : 210);
+    const box = document.createElement("div"); box.className = "pg-fit";
+    [...pg.childNodes].filter((n) => n !== cc && !(n.nodeType === 1 && getComputedStyle(n).position === "absolute")).forEach((n) => box.appendChild(n)); pg.prepend(box);
+    const room = (pg.matches(".letter") ? 279.4 : 297) * mm - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - cc.offsetHeight - 8 * mm;
+    let f = Math.min(1, room / box.offsetHeight);
+    for (let t = 0; t < 6; t++) {
+      box.style.cssText = `width:${100 / f}%;transform:scale(${f});transform-origin:top left`;
+      const h = box.offsetHeight; box.style.marginBottom = `${-(1 - f) * h}px`;
+      if (h * f <= room + 1) break;
+      f = Math.min(f - 0.01, room / h);
+    }
+    box.style.setProperty("--fit", String(f));
+  }
   function openPreview(title, pages, opts = {}) {
+    if (S.certNext) { opts = { ...opts, cert: S.certNext }; S.certNext = ""; }
     if (!("auto" in opts) || !opts.auto) opts = { ...opts, auto: wantedPaper() };
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
     pages = pages.map((p) => String(p).replace(/>(\s|&nbsp;)*[—–-](\s|&nbsp;)*</g, "><")); // 3.99.228: nothing written: nothing printed
@@ -4270,6 +4292,7 @@
     // 3.99.200: no "Date Printed / Printed by" line on the papers (the paper shows who PREPARED it, with the EOID)
     const dated = () => "";
     S.docTitle = document.title;
+    if (opts.cert) title = `Certified True Copy ${title}`;
     document.title = title; // "Save as PDF" uses this as the file name
     const pv = document.createElement("div");
     const direct = !!opts.auto;
@@ -4374,6 +4397,7 @@
     printButtons.forEach(b => { b.disabled = true; });
     Promise.all([ready, document.fonts?.ready, ...$$("img", pv).map(im => im.decode().catch(() => {}))]).then(() => {
       if (!pv.isConnected) return;
+      if (opts.cert) certify($("#pvDesk", pv), opts.cert);
       const count = paginatePaper($("#pvDesk", pv));
       if (opts.nameTop) nameOnTop($("#pvDesk", pv), paperName, opts.secId);
       drawTrx(); // the pages just made have no letterhead
@@ -4408,15 +4432,6 @@
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
-      const top = opts.codeTop && pg.querySelector(".inv-top");
-      if (top) { // 3.99.788: CERTIFIED TRUE COPY: the barcode and beside it the hidden name, on the line of the date
-        const w = hiddenWord(paperName, 66), line = document.createElement("div"); line.className = "code-top";
-        pg.querySelector(":scope > .pg-name.one")?.remove();
-        box.appendChild(img); line.appendChild(box); top.prepend(line);
-        line.insertAdjacentHTML("beforeend", `<img src="${w.src}" alt="" style="width:${w.W}mm;height:${w.H}mm">`);
-        if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.remove();
-        return;
-      }
       const spot = pg.querySelector(".code-here"); // Employee Details: the barcode in the EMPLOYEE box, the hidden name alone under the last box
       const own = !spot && !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one"), row = $$(".psig, .ol-sign", pg).pop();
       if (own) {
