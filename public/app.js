@@ -1792,7 +1792,7 @@
   const EO_MODULES = ["eooffice", "creditmemos", "projects", "billing", "purchase", "inventory", "outlets"]; // SQL 270: with Lot Purchases, Billing and E-Bills
   // Which menu item (module) each page belongs to; pages a user has no access to are blocked.
   const MODULE_OF = {
-    customers: "customers", newcustomer: "customers", customer: "customers", statements: "customers", order: "customers",
+    customers: "customers", newcustomer: "customers", customer: "customers", reach: "customers", statements: "customers", order: "customers",
     invoices: "invoices", newinvoice: "invoices", invoice: "invoices",
     // 2.9: staff who record invoices also record payments (the server allows both)
     payments: ["payments", "invoices"], newpayment: ["payments", "invoices"], payment: ["payments", "invoices"],
