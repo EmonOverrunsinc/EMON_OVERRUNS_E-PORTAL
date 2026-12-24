@@ -1164,7 +1164,7 @@
           <dt>${gap > 0.004 ? "Short by" : "Above by"}</dt><dd class="${gap > 0.004 ? "neg" : "pos"}">${P(Math.abs(gap))}</dd><dt>Days at or above break-even</dt><dd>${profDays} of ${nRec}</dd></dl>`)}</div>
       ${sec("PNL by Day", "PHP", cols2(pTable))}
       <p class="pn-note">Gross profit is ${pct} of sales (the cost of goods is estimated). Expenses are the costs recorded in ${esc(monName)}${rentNote ? `, with ${esc(rentNote)}` : ""}; supplier payments, cash out and bank deposits are not expenses here. Net per day = gross profit − PHP ${A(DAILY)} (the expenses ÷ ${nRec} days with sales). Brackets = loss.</p></div>`;
-    E.openPreview(`Sales Report and PNL ${o.code} ${E.monthText(m)}`, [page1, page2]);
+    E.openPreview(`Sales Report and PNL ${o.code} ${E.monthText(m)}`, [page1, page2], { oneWord: true });
   }
   E.shopMonthReports = monthReports; // 3.99.727: for the render check (tools)
   // ---------- the monthly statement (SOA): a ledger of the month ----------
@@ -1335,7 +1335,7 @@
           ${duty.length > 1 ? `<div class="soa-sec dsr-duty"><h4>Employees on Duty</h4>${duty.length ? `<div class="dsr-names">${duty.map((e) => `<span><b>${esc(E.fullName(e).toUpperCase())}</b>${e.employee_no ? ` · ${esc(e.employee_no)}` : ""}${e.position ? ` · ${esc(String(e.position).toUpperCase())}` : ""}</span>`).join("")}</div>` : `<div class="soa-none">No employee assigned.</div>`}</div>` : ""}`;
       })()}
       ${dsrSign(bossId, mdy(date), cashBox, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) })}</div>`;
-    E.openPreview(`Daily Sales Report ${o.code} ${mdy(date)}`, [page], { trx: r.id, issuedOn: date });
+    E.openPreview(`Daily Sales Report ${o.code} ${mdy(date)}`, [page], { trx: r.id, issuedOn: date, oneWord: true });
     // Keep the header barcode; the single report TRX ID sits below the lower barcode under the Director stamp.
     storeHead(o);
     // 3.99.303: the report no barcode goes up into the head, under DAILY SALES REPORT
@@ -1594,7 +1594,7 @@
     // 3.99.752: the first print after opening the portal: the preview waited for the barcode maker, so the shop's logo, the
     // short rows and the signature place below were missed (company logo, 4 pages in place of 3)
     await E.needLib("bwip").catch(() => {});
-    E.openPreview(`Store Statement ${o.code} ${E.monthText(m)}`, html, { trx: null });
+    E.openPreview(`Store Statement ${o.code} ${E.monthText(m)}`, html, { trx: null, oneWord: true });
     storeHead(o);
     $$(".preview .page").forEach((pg) => pg.classList.add("dsr-page")); // 3.99.374: the same clean close as the daily report; no barcode in the letterhead
   }

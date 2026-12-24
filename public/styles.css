@@ -8148,7 +8148,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .sys-rec b { grid-column: 1 / -1; margin-bottom: .6mm; font-size: 7.6pt; letter-spacing: .1em; color: #1d4fb0; }
 .page .sys-rec > span:nth-of-type(odd) { font-weight: 400; color: #55617a; }
 /* 3.99.768: the Invoice and the Receipt are A5 (the top half of an A4 sheet): SYSTEMS RECORD, the barcode with the signed line, who signed, in one row */
-.page.a5l > .pg-name img.own { left: 0; right: 0; margin: 0 auto; top: auto; bottom: 7mm; }
+.page > .pg-name.one img.own { left: 0; right: 0; margin: 0 auto; top: auto; bottom: 12mm; } .page.a5l > .pg-name.one img.own { bottom: 7mm; }
 .page.a5l:has(.sys-end) { padding: 8mm 11mm 6mm; }
 .page.a5l .sys-end { display: grid; grid-template-columns: max-content 1fr 50mm; column-gap: 4mm; align-items: end; margin: 3mm 0 0; break-inside: avoid; }
 .page.a5l .sys-end .sys-rec { margin: 0 0 0 2mm; max-width: 70mm; }
