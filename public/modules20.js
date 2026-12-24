@@ -281,4 +281,41 @@
       m.close(); E.toast("Answer saved."); V.reach();
     };
   }
+
+  // ---------- INVENTORY (3.99.787, SQL 327: inventory_book), EMON HASAN only ----------
+  // Where the goods are now, from the factory to the stores, and each product: what is left, what sells and how long it lasts
+  const MARK = { out: ["overdue", "OUT OF STOCK"], low: ["partial", "LOW"], slow: ["pending", "NOT SELLING"], ok: ["paid", "OK"], none: ["", ""] };
+  V.stock = async () => {
+    if (!E.S.mainDirector) { location.hash = "dashboard"; return; }
+    E.shell("stock", "Inventory", `<div id="stBody">${busy()}</div>`);
+    const here = E.stillHere();
+    const { data: d, error } = await sb.rpc("inventory_book");
+    if (!here()) return;
+    if (error || !d) {
+      const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
+      $("#stBody").innerHTML = `<div class="empty">${old ? "The Inventory page is not ready: server update 327 is missing." : esc(E.whyText(error))}</div>`;
+      return;
+    }
+    const f = d.factory || {}, b = d.boxes || {}, s = d.stores || {}, all = d.products || [];
+    const card = (icon, label, n, sub, href) => `<a href="#${href}">${ic(icon)}<small>${label}</small><b>${qtyText(n)} pcs</b><em>${sub}</em></a>`;
+    const boxes = (k) => `${qtyText(b[k]?.boxes)} box${num(b[k]?.boxes) === 1 ? "" : "es"}`;
+    const group = (title, cards) => `<section class="st-g"><h3>${title}</h3><div>${cards.join("")}</div></section>`;
+    const count = (k) => all.filter((p) => p.mark === k).length;
+    $("#stBody").innerHTML = `
+      <div class="st-flow">${group("Factory", [card("t_shopping_cart", "To receive", f.receive, "bought, not arrived", "manufacturing"), card("factory", "In work", f.work, "in the warehouse of Modina", "manufacturing"), card("check", "Completed", f.ready, "not in a box yet", "manufacturing")])}
+        ${group("Boxes", [card("box", "Prepared", b.prepared?.pcs, boxes("prepared"), "boxsheet"), card("t_local_shipping", "Shipped", b.shipped?.pcs, boxes("shipped"), "boxsheet"), card("warehouse", "Ready to sell", b.stock?.pcs, boxes("stock"), "boxsheet"), card("receipt", "On order", b.order?.pcs, boxes("order"), "custorders")])}
+        ${group("Stores", [card("building", "In the stores", s.pcs, `${qtyText(s.counted)} of ${qtyText(s.stores)} stores counted`, "storestock")])}</div>
+      ${box("Products", "Sold is the last 90 days. At this speed, the ready stock lasts the days shown.", `<div class="tabs" id="stTabs">${[["", "All", all.length], ["out", "Out of Stock", count("out")], ["low", "Low", count("low")], ["slow", "Not Selling", count("slow")]]
+        .map(([k, l, n]) => `<button type="button" data-k="${k}"${k ? "" : ` class="on"`}>${l} (${n})</button>`).join("")}</div><div id="stRes"></div>`)}`;
+    const show = (k) => {
+      const rows = k ? all.filter((p) => p.mark === k) : all;
+      $("#stRes").innerHTML = E.grid({ cols: [{ label: "Product", wrap: true, html: (p) => `<b>${esc(p.product)}</b>` }, { label: "Ready (Pcs)", num: true, get: (p) => qtyText(p.pcs) }, { label: "Boxes", num: true, phone: false, get: (p) => qtyText(p.boxes) },
+        { label: "On the Way", num: true, get: (p) => qtyText(p.coming) }, { label: "On Order", num: true, phone: false, get: (p) => qtyText(p.ordered) }, { label: "Sold", num: true, get: (p) => qtyText(p.sold) }, { label: "Last Sold", phone: false, get: (p) => (p.last_sold ? mdy(p.last_sold) : "") },
+        { label: "Lasts", num: true, get: (p) => (p.lasts == null ? "" : p.lasts > 365 ? "over 1 year" : `${p.lasts} day${p.lasts === 1 ? "" : "s"}`) }, { label: "Status", html: (p) => (p.mark === "none" ? "" : E.pill(...MARK[p.mark])) }],
+        rows, empty: k ? "No product here." : "No product in the Box Sheet yet." });
+      E.setRecords(`Products: ${rows.length}`);
+    };
+    $$("#stTabs button").forEach((t) => (t.onclick = () => { $$("#stTabs button").forEach((x) => x.classList.toggle("on", x === t)); show(t.dataset.k); }));
+    show("");
+  };
 })();
