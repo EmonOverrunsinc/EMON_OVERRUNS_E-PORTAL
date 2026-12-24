@@ -8176,8 +8176,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .pg-lock svg { width: 3mm; height: 3mm; fill: #fff; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .page .pg-lock path { fill: none; }
 .page .pg-corr { display: inline-block; flex: none; height: 4mm; box-sizing: border-box; padding: 0 1.8mm; border-radius: 1mm; background: #b42318; color: #fff; font: 800 6pt/4mm Arial, "Liberation Sans", sans-serif; letter-spacing: .12em; white-space: nowrap; }
 .page .ph2 > .ph-trx { display: flex; align-items: center; } .page .ph-mk, .page .cvr-mk, .page .pg-mk-solo { display: flex; align-items: center; gap: 1mm; }
-.page .ph2 .ph-side { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
-.page .ph-mid > .ph-mk { justify-content: center; margin-top: 1.2mm; }
+.page .ph2 .ph-title:has(.ph-mk) { position: relative; } .page .ph2 .ph-mid:has(.ph-mk) { overflow: visible; }
+.page .ph-title .ph-mk { position: absolute; right: calc(100% + 4mm); top: calc(50% - 2.8mm); } .page .ph-title .ph-mk.under { position: static; justify-content: center; margin-top: 1mm; }
 .page .cvr-mk { justify-content: center; margin-top: .8mm; } .page .qc-card-h .pg-lock { margin-left: auto; }
 .page .pg-mk-solo { position: absolute; top: 3.5mm; right: 5mm; z-index: 4; }
 .rec-mk { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: #e8effc; color: #1d4fb0; font-size: 11px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; vertical-align: middle; }
