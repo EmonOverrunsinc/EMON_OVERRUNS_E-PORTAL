@@ -368,7 +368,7 @@
       toast("Released Notice undone. The e-bill is at SHIP again."); reload();
     };
     if ($("#sbFinalDl")) $("#sbFinalDl").onclick = () => printEbill(b.id);
-    if ($("#sbNoticePrint")) $("#sbNoticePrint").onclick = () => E.openPreview(`Released Notice ${orders[0]?.order_no || b.bill_no}`, [noticePage(b, orders[0])], { locked: !!orders[0] && orders[0].id !== "bill" && orders[0].status !== "pending" });
+    if ($("#sbNoticePrint")) $("#sbNoticePrint").onclick = () => E.openPreview(`Released Notice ${orders[0]?.order_no || b.bill_no}`, [noticePage(b, orders[0])], { date: orders[0]?.release_date, locked: !!orders[0] && orders[0].id !== "bill" && orders[0].status !== "pending" });
     if ($("#sbSold")) $("#sbSold").onclick = () => statusDialog(b, "sold", reload);
     if ($("#sbPaid")) $("#sbPaid").onclick = () => statusDialog(b, "paid", reload);
     if ($("#sbSales")) $("#sbSales").onclick = () => salesDialog(b, reload);
@@ -638,7 +638,7 @@
     const imgs = files.filter((f) => E.isImage(f));
     const urls = await Promise.all(imgs.map((f) => E.signedUrl(f.storage_path, 3600)));
     E.openPreview(`E-Bill ${b.batch_no || b.bill_no}`, ebillPages(b, { co, entries, pays, vouchers, orders, events, files,
-      photos: imgs.map((f, i) => ({ ...f, url: urls[i] })).filter((f) => f.url), secret: b.status === "paid" ? sq.data?.secret_code || "" : "" }));
+      photos: imgs.map((f, i) => ({ ...f, url: urls[i] })).filter((f) => f.url), secret: b.status === "paid" ? sq.data?.secret_code || "" : "" }), { date: b.bill_date });
   }
   function ebillPages(b, d) {
     const cols = b.item_columns || [];

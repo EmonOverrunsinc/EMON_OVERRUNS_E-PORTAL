@@ -892,10 +892,10 @@
         <span>Net Salary</span><b class="big">PHP ${peso(p.net_pay)}</b><span>Paid</span><span>PHP ${peso(p.paid)}</span><span>Unpaid</span><b>PHP ${peso(p.balance)}</b></div></div>
       ${canPay ? `<div class="btnrow"><button type="button" class="btn ok" id="psPay">${ic("wallet")} Pay Salary</button></div>` : ""}
       ${p.issued_at ? `<h3 class="sec-h">Salary Paid</h3><div id="psPays">${payGrid(pays.rows, [p], "Not paid yet.", [{ label: "", html: (x) => `<button type="button" class="btn small" data-rc="${x.id}">${ic("print")} Receipt</button>${isAdmin() ? ` <button type="button" class="btn small danger" data-spdel="${x.id}">${ic("trash")} Delete</button>` : ""}` }])}</div>` : ""}
-      <div class="docgrid">${E.docCard({ key: "slip", title: `Payslip ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Payslip ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, trx: p.id }), canUpload: E.canWrite("employees") })}</div>
+      <div class="docgrid">${E.docCard({ key: "slip", title: `Payslip ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Payslip ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, date: p.pay_date, trx: p.id }), canUpload: E.canWrite("employees") })}</div>
       </div><div class="wfoot">${hr ? tools("payslips", p0, `Payslip ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
         <a class="btn" href="${hr ? "#employee/" + em.id : "#profile"}">Close</a></div></div>`;
-    $$("[data-rc]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const x = pays.rows.find((r) => r.id === b.dataset.rc); E.openPreview(`Salary Payment ${x.payment_no}`, [receiptPage(p, x)], { locked: true }); }));
+    $$("[data-rc]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const x = pays.rows.find((r) => r.id === b.dataset.rc); E.openPreview(`Salary Payment ${x.payment_no}`, [receiptPage(p, x)], { date: x.pay_date, locked: true }); }));
     if ($("#psPay")) $("#psPay").onclick = () => payDialog({ employee: em, payslip: p.id }, () => V.payslip(id));
     // 3.58: only the Director deletes a salary payment (the payslip is unpaid again by that amount)
     $$("[data-spdel]").forEach((b) => (b.onclick = async (ev) => {
@@ -1156,14 +1156,14 @@
     const appNo = a?.application_no || cards.find((c) => c.application_no)?.application_no || "";
     const card = [...cards].reverse().find((c) => c.status === "active") || cards[cards.length - 1] || null;
     const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.empSignature ? E.empSignature(em).catch(() => "") : "", E.loadSignatures?.().catch(() => {})]);
-    E.openPreview(`EOID Application ${appNo || up0(fullName(em))}`, [eoidAppPage(em, a, card, appNo, photo, sig)], { file: appNo || up0(fullName(em)), auto, recId: em.id });
+    E.openPreview(`EOID Application ${appNo || up0(fullName(em))}`, [eoidAppPage(em, a, card, appNo, photo, sig)], { date: a?.created_at || card?.issued_at, file: appNo || up0(fullName(em)), auto, recId: em.id });
   }
   const up0 = (v) => String(v || "").toUpperCase();
   // 3.24: the empty Employee Job Application Form (Download Forms)
-  const printBlankJobApp = () => E.openPreview("Employee Job Application Form", [jobAppPage({ blank: true, company_name: C.company.name }, "")]);
+  const printBlankJobApp = () => E.openPreview("Employee Job Application Form", [jobAppPage({ blank: true, company_name: C.company.name }, "")], { undated: true });
   async function printJobApp(a, auto = "") { // 3.99.586: auto "pdf": downloads at once; the PDF named by the application no
     const [photo] = await Promise.all([a.photo_path ? E.signedUrl(a.photo_path, 900) : "", E.loadSignatures()]);
-    E.openPreview(`${a.form_title ? "EOID Application" : "Job Application"} ${a.application_no || a.full_name || ""}`.trim(), [jobAppPage(a, photo)], { file: a.application_no || a.full_name || "", auto });
+    E.openPreview(`${a.form_title ? "EOID Application" : "Job Application"} ${a.application_no || a.full_name || ""}`.trim(), [jobAppPage(a, photo)], { date: a.created_at, file: a.application_no || a.full_name || "", auto });
   }
 
   V.jobapp = async (id) => {
@@ -1335,7 +1335,7 @@
         ${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="num">${esc(qtyOf(l))}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}
         <tr class="grand"><td colspan="2" class="num">TOTAL PROJECT COST</td><td class="num">${peso(pr.total_cost)}</td></tr></tbody></table>
         <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(pr.total_cost))}</div></div>`)}
-      ${E.sigs(`Prepared by: ${esc(pr.created_by_name || "")}${E.eoidOf?.(pr.created_by) ? ` · ${esc(E.eoidOf(pr.created_by))}` : ""}`, signed ? "Approved by" : "Approved by / Date", signed ? E.approvedBy(null, pr.approved_by_name, pr.approved_at) : null, E.signerBy(pr.created_by))}`]);
+      ${E.sigs(`Prepared by: ${esc(pr.created_by_name || "")}${E.eoidOf?.(pr.created_by) ? ` · ${esc(E.eoidOf(pr.created_by))}` : ""}`, signed ? "Approved by" : "Approved by / Date", signed ? E.approvedBy(null, pr.approved_by_name, pr.approved_at) : null, E.signerBy(pr.created_by))}`], { date: pr.created_at });
     $(".band h1").textContent = `Project › ${pr.project_no}`;
     $("#main").innerHTML = `
       <div class="window"><div class="wtitle">${esc(pr.project_no)} — ${esc(pr.title)} ${pill(pr.status)}</div><div class="wbody">
@@ -1783,7 +1783,7 @@
     if (!here()) return; // 3.35: not drawn over the page the person went to
     if (!v) { $("#main").innerHTML = `<div class="empty">Voucher not found. <a href="#billing">Back</a></div>`; return; }
     const rcpt = att.find((a) => a.kind === "receipt" && E.isImage(a));
-    const print = async () => E.openPreview(`Voucher ${v.voucher_no}`, [voucherPage(v, rcpt ? await E.signedUrl(rcpt.storage_path, 1800) : "")]);
+    const print = async () => E.openPreview(`Voucher ${v.voucher_no}`, [voucherPage(v, rcpt ? await E.signedUrl(rcpt.storage_path, 1800) : "")], { date: v.pay_date });
     const a = v.pay_accounts || {};
     $(".band h1").textContent = `Payment Voucher › ${v.voucher_no}`;
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.voucher_no)} · ${esc(v.pay_companies?.name || "")}</div><div class="wbody">
