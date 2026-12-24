@@ -1,4 +1,4 @@
--- 3.99.774: THE MONTHLY BUDGET, for EMON HASAN only
+-- 3.99.775: THE MONTHLY BUDGET, for EMON HASAN only
 --  * one amount a month for each cost: every store, salaries, cash vouchers, billing payments; and the money in he aims for
 --  * what is really spent comes from the records already saved (the same numbers as Analysis, SQL 300); nothing is typed twice
 --  * a month that is over keeps its budget: it cannot be changed any more

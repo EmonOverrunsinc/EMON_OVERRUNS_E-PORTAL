@@ -8163,6 +8163,17 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* no fixed paper size: A5 landscape paper is filled, an A4 sheet has it on its top half */
 @page a5l { size: auto; margin: 0; }
 @media print { html:has(body.print-a5l), body.print-a5l { background: #fff !important; } .page.a5l:has(.sys-end) { min-height: 147mm; height: 147mm; overflow: hidden; } }
+/* 3.99.774: a payment with an uploaded receipt: one A4 sheet, the Acknowledgment Receipt above, the uploaded receipt below */
+@page a4rc { size: A4 portrait; margin: 0; }
+.page.a5l.has-rc { page: a4rc; margin-bottom: 0; }
+.page.a5l.rc { page: a4rc; margin-top: 0; min-height: 148mm; height: 148mm; padding: 5mm 20mm 5mm 15mm; overflow: hidden; border-top: 1px dashed #aab4c8; background: #fff; }
+.page.rc .rc-pics { display: grid; place-content: center; place-items: center; gap: 4mm; height: 100%; }
+.page.rc .rc-pics img { display: block; max-width: none; max-height: none; }
+.page.rc .rc-side { position: absolute; left: 193mm; top: 143mm; width: 138mm; height: 11mm; display: flex; align-items: center; justify-content: space-between; gap: 6mm; transform: rotate(-90deg); transform-origin: 0 0; font: 700 9pt/1.25 Arial, Helvetica, sans-serif; color: #111; }
+.page.rc .rc-word { position: absolute; left: 4mm; top: 143mm; width: 138mm; height: 9mm; display: grid; place-items: center; transform: rotate(-90deg); transform-origin: 0 0; pointer-events: none; } .page.rc .rc-word img { max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page.rc .rc-side b, .page.rc .rc-side span { display: block; text-transform: uppercase; } .page.rc .rc-side span { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
+.page.rc .rc-side img { flex: none; width: 56mm; height: 10mm; max-width: none; object-fit: fill; image-rendering: pixelated; }
+@media print { .page.a5l.has-rc, .page.a5l.rc { min-height: 148mm; height: 148mm; } .page.a5l.has-rc { page-break-after: avoid; break-after: avoid; } }
 /* 3.99.759: the blacklist check */
 .blk { display: grid; justify-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
 .blk > i { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; color: #fff; background: var(--warn); } .blk > i svg { width: 30px; height: 30px; }
@@ -8192,7 +8203,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 @media print { .g-pick { display: none; } }
 .page .lst-t { table-layout: auto; width: 100%; } .page .lst-t td { max-width: 60mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .g-sel > .g-pick { width: calc(100vw - 24px); } .g-sel > .g-pick .btn { padding-left: 9px; padding-right: 9px; font-size: 13px; } .g-sel > .g-pick b { font-size: 13px; } .g-sel > .g-pick .ic { display: none; } }
-/* 3.99.774: the Budget page */
+/* 3.99.775: the Budget page */
 .bg-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; } .bg-month { display: flex; align-items: center; gap: 10px; } .bg-month b { font-size: 17px; color: #1d4fb0; }
 .bg-used { display: inline-flex; align-items: center; gap: 8px; } .bg-used i { width: 90px; height: 8px; border-radius: 99px; background: #e6ecf7; overflow: hidden; } .bg-used u { display: block; height: 100%; border-radius: inherit; background: #1d4fb0; }
 .bg-used b { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; } .bg-used.over u { background: #b3261e; } .bg-used.over b { color: #b3261e; }

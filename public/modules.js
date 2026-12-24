@@ -440,9 +440,9 @@
   const DC = new Map();
   // Print, and round buttons for Download and View
   const paperAct = (key, printLabel = "Print") => `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`;
-  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "" }) {
+  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "" }) {
     const tg = tag ? `<span class="dc-tag">${esc(tag)}</span>` : "";
-    DC.set(key, { att, print, kind, copyName });
+    DC.set(key, { att, print, kind: uploadKind || kind, copyName, plain: !!uploadKind }); // uploadKind: the upload goes with the system paper, it does not replace it
     const signed = latestSigned(att, kind);
     // 3.98: an approved document needs no upload; 3.99.726: the same card as every other paper, with who approved it
     if (approved) return `<div class="doccard signed">
@@ -486,7 +486,7 @@
   }
   function bindDocCards(root, reload) {
     // the Director's signature is loaded first, so an approved document prints with it
-    $$("[data-dc-print]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; await loadSignatures().catch(() => {}); b.disabled = false; DC.get(b.dataset.dcPrint)?.print(); }));
+    $$("[data-dc-print]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await loadSignatures().catch(() => {}); await DC.get(b.dataset.dcPrint)?.print(); } finally { b.disabled = false; } }));
     $$("[data-dc-view]", root).forEach((b) => (b.onclick = () => { const d = DC.get(b.dataset.dcView); if (d) viewFile(latestSigned(d.att, d.kind)); }));
     $$("[data-dc-up]", root).forEach((inp) => (inp.onchange = async (e) => {
       const files = Array.from(e.target.files).slice(0, 1);
@@ -2511,6 +2511,62 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
   };
 
+  // 3.99.774: the uploaded receipts of a payment, for the lower half of the Acknowledgment Receipt's A4 sheet: each one whole,
+  // as large as fits (a picture, or the pages of a PDF); at most 6. A tall one is turned to the left, so it lies landscape;
+  // under it (on the right of the sheet, turned the same way): the name, the TRX ID and the barcode, the values only
+  const isPdfFile = (f) => /pdf/.test(f.mime || "") || /\.pdf$/i.test(f.storage_path || "");
+  async function receiptHalf(files, p) {
+    const pics = [], W = 175, H = 138, GAP = 4, MAX = 6;
+    let more = false, bad = false;
+    const keep = (w, h, draw) => {
+      const sheet = (cw, ch) => { const c = document.createElement("canvas"); c.width = Math.round(cw); c.height = Math.round(ch);
+        const g = c.getContext("2d", { alpha: false }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); return [g, c]; };
+      const [g, c] = sheet(w, h);
+      return Promise.resolve(draw(g, c)).then(() => {
+        if (h <= w) return pics.push({ src: c.toDataURL("image/jpeg", 0.92), r: w / h });
+        const [tg, tc] = sheet(h, w);
+        tg.translate(0, tc.height); tg.rotate(-Math.PI / 2); tg.drawImage(c, 0, 0);
+        return pics.push({ src: tc.toDataURL("image/jpeg", 0.92), r: h / w });
+      });
+    };
+    for (const f of files) {
+      try {
+        const { data, error } = await sb.storage.from("records").download(f.storage_path);
+        if (error) throw error;
+        if (isPdfFile(f)) {
+          const pdfjs = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
+          pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
+          const task = pdfjs.getDocument({ data: await data.arrayBuffer(), isEvalSupported: false });
+          try {
+            const doc = await task.promise;
+            for (let n = 1; n <= doc.numPages; n++) {
+              if (pics.length >= MAX) { more = true; break; }
+              const page = await doc.getPage(n), one = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 1800 / Math.max(one.width, one.height) });
+              await keep(viewport.width, viewport.height, (canvasContext) => page.render({ canvasContext, viewport }).promise);
+            }
+          } finally { task.destroy(); }
+        } else {
+          if (pics.length >= MAX) { more = true; continue; }
+          const b = await createImageBitmap(data, { imageOrientation: "from-image" }), k = Math.min(1, 1800 / Math.max(b.width, b.height));
+          await keep(b.width * k, b.height * k, (g, c) => g.drawImage(b, 0, 0, c.width, c.height));
+          b.close();
+        }
+      } catch (e) { console.error(e); bad = true; }
+    }
+    if (bad) toast("An uploaded receipt could not be opened, so it is not on this paper.", true);
+    else if (more) toast(`Only the first ${MAX} uploaded receipts are on this paper.`);
+    if (!pics.length) return "";
+    // the number of columns that shows them largest
+    const sized = (cols) => {
+      const rows = Math.ceil(pics.length / cols), w = (W - GAP * (cols - 1)) / cols, h = (H - GAP * (rows - 1)) / rows;
+      return pics.map((x) => { const pw = Math.min(w, h * x.r); return { ...x, w: pw, h: pw / x.r }; });
+    };
+    const area = (l) => l.reduce((t, x) => t + x.w * x.h, 0);
+    let cols = 1, best = sized(1);
+    for (let n = 2; n <= pics.length; n++) { const l = sized(n); if (area(l) > area(best)) { cols = n; best = l; } }
+    return `<div class="rc-pics" style="grid-template-columns:repeat(${cols},auto)">${best.map((x) => `<img src="${x.src}" alt="Uploaded receipt" style="width:${x.w.toFixed(2)}mm;height:${x.h.toFixed(2)}mm">`).join("")}</div>
+      <div class="rc-side"><div><b>${esc(fullName(p.customers))}</b><span data-trx="${esc(p.id)}"></span></div><img src="${E.pdf417DataUrl("EMONPAY|" + p.receipt_no)}" alt=""></div>`;
+  }
   V.payment = async (id, extra) => {
     E.shell("payment", "Payment", busy());
     const here = E.stillHere();
@@ -2522,6 +2578,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       sb.from("payment_links").select("*, customer_invoices(invoice_no)").eq("payment_id", id).is("removed_at", null).order("linked_at")]);
     if (!here()) return; // another page was opened while this one loaded
     if (!p) { $("#main").innerHTML = `<div class="empty">Payment not found. <a href="#payments">Back to Payments</a></div>`; return; }
+    const receipts = att.filter((a) => ["receipt", "signed_form"].includes(a.kind) && (isImage(a) || isPdfFile(a))).reverse(); // the oldest first
     const links = lk.data || [], linked = links.reduce((s, l) => s + num(l.amount), 0);
     $(".band h1").textContent = `Payment › ${p.receipt_no}`;
     $("#main").innerHTML = `
@@ -2539,8 +2596,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${links.length ? links.map((l) => `<div class="lp-row"><a href="#invoice/${l.invoice_id}"><b>${esc(l.customer_invoices?.invoice_no || "")}</b></a><span>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</span><b>PHP ${peso(l.amount)}</b><span class="pill active">LINKED</span></div>`).join("")
           : `<div class="empty small">Not linked</div>`}
         <div class="lp-sum"><span>Available to link</span><b>PHP ${peso(num(p.amount) - linked)}</b></div></div>`}
-      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, () => E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id, size: "a5l" })), uploadLabel: "Upload Copy", copyName: "Copy" })}</div>
-      <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No receipts uploaded.")}</div>
+      <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, kind: "__system", uploadKind: "receipt", canUpload: isStaff() && !receipts.length, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id, size: "a5l", lower: await receiptHalf(receipts, p) })), uploadLabel: "Upload Receipt", copyName: "Receipt" })}</div>
+      <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att, "No receipts uploaded.")}</div>
       </div>
       <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}<a class="btn" href="#payments">Close</a></div></div>`;
     bindFiles($("#main"));

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.774"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.775"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.774"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.775"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1777,7 +1777,7 @@
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
-    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.774
+    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.775
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
@@ -3572,10 +3572,10 @@
         const part = opaqueCut(canvas, 0, cuts[i], cw, ph);
         const k = Math.min(w / cw, h / ph);
         // 3.99.768: an A5 paper (the Invoice, the Receipt) is an A5 landscape page in the PDF; every other sheet is A4
-        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : h === 148 ? [210, 148] : [210, 297]; // 3.99.423: Letter stays Letter
+        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : h === 148 && !pg.matches(".has-rc") ? [210, 148] : [210, 297]; // 3.99.423: Letter stays Letter
         if (!pdf) { pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() }); pdf.__eoUsed = true; }
-        else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
-        pdf.addImage(await pngBytes(part), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
+        else if (!pg.matches(".rc")) pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
+        pdf.addImage(await pngBytes(part), "PNG", (w - cw * k) / 2, pg.matches(".rc") ? 148.5 : 0, cw * k, ph * k, undefined, "FAST");
         const ar = (card || pg.querySelector(":scope > .pg-edge[data-words]")) && embedArimo(pdf, await arimoFiles()); // 3.99.584: one font inside the PDF
         if (card) drawCardText(pdf, pg, words, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);
         if (card) drawCardMicrotext(pdf, pg, k * cw / pg.getBoundingClientRect().width, (w - cw * k) / 2, -cuts[i] * k, ph * k, ar);
@@ -4043,7 +4043,7 @@
           pg = next;
         }
       }
-      const sheets = $$(".page", desk);
+      const sheets = $$(".page:not(.rc)", desk); // .rc: the lower half of the sheet before it
       sheets.forEach((pg, i) => {
         if (sheets.length < 2 || pg.classList.contains("bare")) return;
         let label = pg.querySelector(":scope > .pg-num");
@@ -4097,7 +4097,7 @@
   function markPapers(desk, kind) {
     const cls = kind === "lock" ? ".pg-lock" : ".pg-corr";
     const put = (box) => box.insertAdjacentHTML(kind === "lock" ? "afterbegin" : "beforeend", PAPER_MARK[kind]);
-    $$(".page", desk).forEach((pg) => {
+    $$(".page:not(.rc)", desk).forEach((pg) => {
       if (pg.querySelector(cls) || (kind === "lock" && pg.querySelector(".idc-pair, .idc-saved"))) return; // 3.99.608: no lock logo on the ID card (54 x 86 mm)
       const heads = $$(".ph2", pg), own = pg.querySelectorAll(".cvr-sub, [data-lock-slot]");
       if (heads.length) return heads.forEach((h) => headMarks(h, put));
@@ -4271,6 +4271,8 @@
       </div>
       <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
+    // 3.99.774: lower: the lower half of the A4 sheet under an A5 paper (the uploaded receipt of a payment)
+    if (opts.lower) { const top = $(".page", pv); top.classList.add("has-rc"); top.insertAdjacentHTML("afterend", `<div class="page a5l bare rc">${fillCodes(opts.lower)}${view}</div>`); }
     gridPlaces(pv);
     // 3.99.591: a bare paper (the QC stickers) has nothing written at its bottom: no TRX ID and no page number (the rest of the sheet is used)
     $$(".page:not(.bare)", pv).forEach((page) => page.insertAdjacentHTML("beforeend", `<div class="pg-trx"><span class="tx"></span></div>`));
@@ -4289,9 +4291,10 @@
     let paperName = "";
     $$(".page", pv).forEach((page) => {
       if (page.querySelector(".idc-face, .idc-saved, .qc-card")) return;
-      const t = page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
-      paperName = (t?.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
+      const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
+      paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
+      if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.772: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
       if (page.matches(".a5l")) { page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
@@ -4419,7 +4422,7 @@
     pvFit = () => { if (zs.value === "fit") zoomTo("fit"); };
     window.addEventListener("resize", pvFit);
     desk.onscroll = () => {
-      const pg = $$(".page", desk); let cur = 1;
+      const pg = $$(".page:not(.rc)", desk); let cur = 1;
       pg.forEach((p, i) => { if (p.offsetTop - desk.scrollTop < desk.clientHeight / 2) cur = i + 1; });
       $("#pvCur", pv).textContent = `Current Page No: ${cur}`;
     };
