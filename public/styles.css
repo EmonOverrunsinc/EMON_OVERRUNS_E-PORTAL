@@ -8163,6 +8163,13 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* no fixed paper size: A5 landscape paper is filled, an A4 sheet has it on its top half */
 @page a5l { size: auto; margin: 0; }
 @media print { html:has(body.print-a5l), body.print-a5l { background: #fff !important; } .page.a5l:has(.sys-end) { min-height: 147mm; height: 147mm; overflow: hidden; } }
+/* 3.99.774: a payment with an uploaded receipt: one A4 sheet, the Acknowledgment Receipt above, the uploaded receipt below */
+@page a4rc { size: A4 portrait; margin: 0; }
+.page.a5l.has-rc { page: a4rc; margin-bottom: 0; }
+.page.a5l.rc { page: a4rc; margin-top: 0; min-height: 148mm; height: 148mm; padding: 6mm 10mm; overflow: hidden; border-top: 1px dashed #aab4c8; background: #fff; }
+.page.rc .rc-pics { display: grid; place-content: center; place-items: center; gap: 4mm; height: 100%; }
+.page.rc .rc-pics img { display: block; max-width: none; max-height: none; }
+@media print { .page.a5l.has-rc, .page.a5l.rc { min-height: 148mm; height: 148mm; } .page.a5l.has-rc { page-break-after: avoid; break-after: avoid; } }
 /* 3.99.759: the blacklist check */
 .blk { display: grid; justify-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
 .blk > i { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; color: #fff; background: var(--warn); } .blk > i svg { width: 30px; height: 30px; }
