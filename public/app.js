@@ -2957,7 +2957,6 @@
     [/delivery/i, "t_local_shipping"],
     [/tracking|location/i, "t_location_on"],
     [/return/i, "t_assignment_return"],
-    [/gate pass/i, "t_door_open"],
     [/box/i, "t_inventory_2"],
     [/document|file/i, "t_folder"],
     [/private/i, "t_lock"],
@@ -4303,7 +4302,7 @@
       if (!heads.length) heads.push(...[page.querySelector(".ph2, .rp-brand, .ja-head, .cv3-head") || page.querySelector(".rp-title")].filter(Boolean));
       heads.forEach((h) => {
         (h.querySelector(".ja-left") || h).insertAdjacentHTML("afterbegin", headWave());
-        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${esc(paperDate)}</div>`);
+        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${opts.topLeft ? `<span>${esc(opts.topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
       });
       if (!paperName) return;
       const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);

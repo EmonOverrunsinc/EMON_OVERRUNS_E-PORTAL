@@ -146,7 +146,7 @@
   // An employee asks for a correction: the Director approves it, and the employee is told who approved it (2.9). No reason
   // is needed; an employee may add a note for the Director. A decided correction keeps no old details: the record shows only which details were changed and by whom.
   const correctsAtOnce = (table) => (table === "customers" ? !!S.mainDirector : isAdmin());
-  function correctRecord(table, row, label, reload, opts = {}) {
+  function correctRecord(table, row, label, reload) {
     const fields = FIELDS[table];
     if (!fields) return toast("This record cannot be corrected.", true);
     const admin = correctsAtOnce(table), boss = "EMON HASAN";
@@ -169,9 +169,7 @@
       }
       m.close();
       toast(admin ? "Saved — the record shows the new details." : `Correction ${data.request_no} sent to the ${boss} for approval. You will be told when it is approved.`);
-      // 3.11: the customer's Update Information request prints the update form after the page is drawn again
       if (reload) await reload();
-      opts.onSaved?.({ req: data, changes, previous: row, atOnce: admin });
     };
   }
   // The Director deletes a record permanently, with its files. Nothing of it is shown afterwards.

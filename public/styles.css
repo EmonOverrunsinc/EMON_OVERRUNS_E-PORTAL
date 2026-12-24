@@ -1638,12 +1638,6 @@ table.ptl th:first-child, table.ptl td:first-child { padding-left: 8px; } table.
 .rq-opt b { display: block; font-size: 15px; }
 .rq-opt small { display: block; color: #6e6e73; margin-top: 2px; }
 
-/* the printed delivery status */
-.dc-head { margin: 4px 0 8px; padding: 7px 10px; text-align: center; border: 2px solid currentColor; border-radius: 4px; }
-.dc-head b { display: block; font: 900 15px/1.25 Arial, sans-serif; letter-spacing: .1em; }
-.dc-head small { display: block; font-size: 10.5px; color: #333; margin-top: 2px; }
-.dc-head.dc-ok { color: #1e7b34; background: #f0f9f1; }
-
 /* 2.9: the return form's item lines */
 table.ptl tr.ptl-tot td { font-weight: 700; border-top: 1.5px solid var(--doc, #1f4fa3); }
 
@@ -1900,15 +1894,6 @@ input.wz-bad, select.wz-bad, textarea.wz-bad { outline: 2px solid #c41e3a; backg
 @media (max-width: 560px) { .wz-sec dl { grid-template-columns: 1fr; gap: 0; } .wz-sec dt { margin-top: 6px; } .wz-head b { font-size: 18px; } }
 
 /* ===================== 3.5: Gate Pass Clearance for Delivery ===================== */
-.gp-verdict { display: flex; gap: 12px; align-items: center; padding: 12px 14px; margin-bottom: 10px; border-radius: 14px; border: 1px solid; }
-.gp-verdict.ok { background: #e9f8ee; border-color: #9ad9ae; color: #0b5a2a; }
-.gp-verdict.no { background: #fff0f0; border-color: #f2b4b4; color: #8a1a1a; }
-.gp-verdict > span { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: currentColor; }
-.gp-verdict > span svg { width: 20px; height: 20px; stroke: #fff; }
-.gp-verdict b { display: block; font-size: 17px; letter-spacing: .03em; }
-.gp-verdict small { display: block; }
-.gp-why { margin: 8px 0 0; padding-left: 20px; color: #8a1a1a; }
-.dc-head.gp-clear { color: #1e7b34; background: #f0f9f1; }
 .credit-note { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #e9f8ee; border: 1px solid #9ad9ae; color: #0b5a2a; }
 .credit-note b { font-variant-numeric: tabular-nums; }
 .pay-free { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #eef4fd; border: 1px solid #b9d3f6; color: #1d4fb0; }
@@ -1987,11 +1972,6 @@ input.wz-bad, select.wz-bad, textarea.wz-bad { outline: 2px solid #c41e3a; backg
 .rq-item > div { flex: 1 1 260px; min-width: 0; }
 .rq-item b { display: block; color: #6b4500; }
 .rq-item small { display: block; color: #5c4400; }
-/* 3.11: the Customer Information Update Form */
-.uf-state { margin: 4px 0 8px; padding: 4px; text-align: center; font-weight: bold; letter-spacing: .08em; border: 2px solid #111; }
-.uf-state.wait { color: #8a4b00; border-style: dashed; border-color: #8a4b00; }
-.uf-grid th { width: auto; font-weight: bold; }
-.uf-grid td:first-child { width: 30%; }
 /* 3.13: an overdue invoice */
 .pill.overdue { color: #fff; border-color: #c41e3a; background: #c41e3a; }
 /* 3.15: the Gate Pass analysis */
@@ -2199,7 +2179,6 @@ input, select, textarea, input.otp, .vf-form input, .vf-form input::placeholder 
 .cs-f { min-height: 34px; padding: 3px 6px; border-right: 1px solid #000; border-bottom: 1px solid #000; }
 .cs-f small { display: block; font-size: 8.5px; letter-spacing: .04em; text-transform: uppercase; }
 .cs-f b { font-size: 11px; }
-.cs-f.cs-w2 { grid-column: span 2; }
 
 
 /* ---------- 3.39 Customer Order: the page in the style of a profile, the 3 steps, the Complete Delivery page ---------- */
@@ -2376,9 +2355,6 @@ input, select, textarea { transition: border-color .2s, box-shadow .2s, backgrou
 .co-invstat { grid-column: 1 / -1; border-right: 0 !important; }
 .co-invstat .pv { display: block; }
 .co-invstat .pill { display: block; width: 100%; box-sizing: border-box; text-align: center; border-radius: 8px; padding: 10px 18px; }
-/* 3.69: Gate Pass history, one line for each request */
-.gp-hist td small { display: block; margin-top: 4px; color: var(--muted, #667); font-size: 12px; white-space: normal; max-width: 360px; }
-.gp-hist td { vertical-align: top; }
 /* 3.69: legal terms popup (cannot be closed: Submit or Sign Out) */
 .legal-ov { position: fixed; inset: 0; z-index: 58; background: rgba(10,22,44,.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 14px; animation: fadeIn .25s ease; }
 .legal-ov.out { opacity: 0; transition: opacity .2s; }
@@ -2567,7 +2543,7 @@ input, select, textarea { transition: border-color .2s, box-shadow .2s, backgrou
 /* signatures and the foot */
 .page .psig { color: var(--nv); } .page .psig .line { border-top-color: #1d4fb0; }
 .page > .pg-web { border-top: 1px solid var(--ln); }
-.page .soa-due { border-color: var(--nv); } .page .soa-due b { color: var(--nv); }
+.page .soa-due { border-color: var(--nv); } .page .soa-due b { color: var(--nv); } .page .soa-due.owed b { color: #c81e1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .ph2 .ph-co { white-space: nowrap; font-size: 14pt; } .page .ph2 .ph-addr { font-size: 6.6pt; } .page .ph2 .ph-left > div { min-width: 0; }
 .page .ph2 .ph-mid { max-width: 54mm; } .page .ph2:has(.ph-right) .ph-title { font-size: 12pt; }
 .page table.soa-table { border-collapse: collapse; border-spacing: 0; } .page table.soa-table th, .page table.soa-table td { border: 1px solid var(--ln); }
@@ -6995,7 +6971,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.622: the Google Material icons are filled shapes (not lines): they take the text colour */
 svg.ic.ms { fill: currentColor !important; stroke: none !important; }
 svg.ic.ms path { stroke: none; }
-.gp-verdict > span svg.ms { fill: #fff !important; }
 .ins-seal .ic.ms { fill: #fff !important; }
 .ins-paidchip .ic.ms { fill: #fff !important; }
 .insx .ins-head .ins-seal .ic.ms { fill: var(--nv) !important; }
@@ -8086,8 +8061,6 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .vp-qr, .page .vp-sys { text-align: center; }
 /* the section titles over a table: square at the bottom, joined to the table */
 .page .ol-sec { border-radius: 1mm 1mm 0 0; box-shadow: none; }
-/* the update form: the old and the new details in equal columns */
-.page .uf-grid { table-layout: fixed; } .page .uf-grid th:first-child, .page .uf-grid td:first-child { width: 24%; }
 /* the shop's location in full (it was cut with three dots) */
 .pn-info b { white-space: normal; overflow: visible; }
 /* the coverage certificate: a space before the date */
@@ -8127,18 +8100,24 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .sys-end { grid-template-columns: max-content 1fr 42mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
 .page .sys-code > .sys-word { order: 2; margin-top: 1mm; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .sys-end .sys-code { margin-top: .5mm; }
-.page :has(> .ph-wave) { position: relative; isolation: isolate; }
+.page :has(> .ph-wave) { position: relative; z-index: 0; } /* z-index: the downloaded PDF keeps the waves too */
 .page .ph-wave { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; border-radius: 2.6mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* 3.99.780: the barcode with the paper's hidden name under it: in the middle, right under the last line of the paper (EMON HASAN) */
 .page .pg-code:not(.sys-code .pg-code) { display: flex; flex-direction: column-reverse; align-items: center; gap: 1mm; width: fit-content; margin: 4mm auto 0; break-inside: avoid; } .page .has-code > .pg-code:not(.sys-code .pg-code) { margin: 0 auto; }
 .page .pg-code:not(.sys-code .pg-code) > img { width: 58mm; height: 10mm; max-width: none; object-fit: fill; image-rendering: pixelated; }
 .page .pg-code:not(.sys-code .pg-code) > span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
 .page .pg-code:not(.sys-code .pg-code) > img.own { width: auto; height: auto; margin-top: .6mm; image-rendering: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page .inv-top > span { float: left; color: var(--nv); }
 /* 3.99.782: one row close under the last box: the QR code or a signature, the barcode, EMON HASAN */
 .page .has-code, .page .pbox .has-code, .page .eoa .psig.eoa-sigs.has-code { display: grid; grid-template-columns: minmax(0, 1fr) 62mm minmax(0, 1fr); gap: 3mm; align-items: end; margin-top: 4mm; }
 .page .has-code:has(.esig), .page .eoa .psig.eoa-sigs.has-code:has(.esig) { margin-top: 8mm; }
 .page .has-code > .ol-auth { width: auto; } .page .has-code > .ol-qr { justify-self: start; } .page .has-code > .doc-qr { align-self: end; }
-.page .code-here { display: grid; place-items: center; padding: 1mm; } .page .code-here > .pg-code:not(.sys-code .pg-code) { margin: 0; }
+/* Employee Details: photo · details · barcode, the addresses in a full row under them */
+.page .pgrid-code { grid-template-columns: 27mm minmax(0, 1fr) 50mm; border-bottom: 1px solid var(--doc-line); }
+.page .pgrid-code > .pphoto { position: relative; border-right: 1px solid var(--doc-line); min-height: 0; } .page .pgrid-code > .pphoto > img { position: absolute; inset: 0; max-height: none; }
+.page .pgrid-code > .pgrid2 { align-content: stretch; } .page .pgrid-code > .pgrid2 > :is(.g-w, .g-l:nth-last-child(2), .g-r):last-child, .page .pgrid-code > .pgrid2 > .g-l:nth-last-child(2) { border-bottom: 0; }
+.page .code-here { display: grid; place-items: center; border-left: 1px solid var(--doc-line); }
+.page .code-here > .pg-code:not(.sys-code .pg-code) > img { width: 44mm; height: 14mm; } .page .code-here > .pg-code:not(.sys-code .pg-code) { margin: 0; }
 .page:has(> .pg-name.one) { padding-bottom: 15mm; }
 /* two copies on one sheet: the date in the line of the copy's name, the hidden name beside the barcode */
 .page .cv2-half > .inv-top { position: absolute; top: 4.2mm; right: 11mm; margin: 0; height: 3mm; font-size: 8pt; line-height: 3mm; }
