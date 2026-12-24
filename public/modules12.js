@@ -153,7 +153,7 @@
     for (const [i, url] of urls.entries()) {
       step(`Reading sheet ${i + 1} of ${urls.length}…`);
       try { lists.push(boxesOf(await readSheetCsv(url).catch(() => readSheet(url, tab)))); }
-      catch (err) { throw new Error(`Sheet ${i + 1} could not be read, so nothing was changed. ${err.message || ""}`); }
+      catch (err) { throw new Error(`Sheet ${i + 1} could not be read. Nothing was changed. ${err.message || ""}`); }
     }
     return mergeBoxes(lists);
   }
@@ -183,7 +183,7 @@
   // ======================================================================
   const PAGE = 50;
   const noSetup = (e) => /ai_settings|box_stock|schema cache|PGRST20/.test(`${e?.code || ""} ${e?.message || ""}`);
-  const need280 = (e) => (/box_save|box_remove|PGRST202|schema cache/.test(`${e?.code || ""} ${e?.message || ""}`) ? "Run the database update 280 first" : "Could not save the box");
+  const need280 = (e) => (/box_save|box_remove|PGRST202|schema cache/.test(`${e?.code || ""} ${e?.message || ""}`) ? "Server update 280 is missing" : "Could not save the box");
   // the work places to choose from: the offices and the shops (any other place can be typed)
   const places = async () => {
     const { data } = await sb.from("outlets").select("code, name, status").order("code").then((r) => r, () => ({ data: [] }));
@@ -193,7 +193,7 @@
   // 3.99.742: AN OPEN BOX: which orders took its pcs, the total, and what is left
   async function sharesOf(b) {
     const { data, error } = await sb.from("customer_order_boxes").select("pcs, created_at, customer_orders(id, order_no, status, customers(first_name, middle_name, last_name))").eq("serial_no", b.serial_no).order("created_at");
-    if (error) return `<p class="muted">${esc(error.message)}</p>`;
+    if (error) return `<p class="muted">${esc(E.whyText(error))}</p>`;
     const rows = (data || []).filter((x) => x.customer_orders && x.customer_orders.status !== "cancelled");
     return `<div class="bxl-sh"><div class="bxl-sh-h">${ic("box")} <b>Open Box</b><span>${qtyText(b.qty)} pcs in the box</span></div>
       ${rows.map((x) => { const o = x.customer_orders, c = o.customers || {}; return `<div><a href="#custorder/${esc(o.id)}">${esc(o.order_no)}</a><span>${esc([c.first_name, c.middle_name, c.last_name].filter(Boolean).join(" ").toUpperCase())}</span>${E.boxStatus.pill(o.status === "completed" ? "sold" : "order")}<b>${qtyText(x.pcs)}</b></div>`; }).join("")}
@@ -217,7 +217,7 @@
         <label for="bxBatch">Batch</label><input type="text" id="bxBatch" maxlength="40" value="${v("batch")}">
         <label for="bxPrice">Price per pc (makes it SOLD)</label><input type="number" id="bxPrice" min="0" step="0.01" inputmode="decimal" value="${b?.price != null ? num(b.price) : ""}">
         <label for="bxArr">Date of Arrival</label><input type="date" id="bxArr" value="${v("arrival_date")}"></div></div>
-      ${b && !b.added_at ? `<small class="muted">This box comes from the Google Sheet. The next Read Sheet takes its details from the sheet again; the work place stays.</small>` : ""}`,
+      ${b && !b.added_at ? `<small class="muted">From the Google Sheet: the next Read Sheet replaces these details.</small>` : ""}`,
       `${b?.added_at ? `<button type="button" class="btn danger" data-del>${ic("trash")} Remove</button>` : ""}<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} ${b ? "Save" : "Add Box"}</button>`, { wide: true });
     const at = (id) => $("#" + id, m.el).value.trim();
     $("[data-x]", m.el).onclick = m.close;
@@ -272,7 +272,7 @@
       const { data, error, count } = await ask.order("ship_date", { ascending: false, nullsFirst: true }).order("batch").range(page * PAGE, page * PAGE + PAGE - 1);
       if (!ok()) return;
       if (error && no312(error)) { book = false; mode = "boxes"; return load(); }
-      if (error) { $("#bxRes").innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
+      if (error) { $("#bxRes").innerHTML = `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
       const rows = data || [], total = count || 0;
       $("#bxN").textContent = `${qtyText(total)} batch${total === 1 ? "" : "es"}`;
       $("#bxRes").innerHTML = E.grid({ cols: [{ label: "Batch", html: (r) => `<b>${esc(r.batch)}</b>` }, { label: "Record No", html: (r) => (r.first_no ? `<b class="mono nw">${esc(r.first_no)}</b>${r.last_no !== r.first_no ? `<br><small class="mono nw">to ${esc(r.last_no)}</small>` : ""}` : "—") },
@@ -297,7 +297,7 @@
       if (st && book) ask = st === "open" ? ask.eq("is_open", true) : ask.eq("state", st);
       const { data, error, count } = await ask.order("serial_no").range(page * PAGE, page * PAGE + PAGE - 1);
       if (!ok()) return;
-      if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet needs the database updates <b>050 and 099</b>." : esc(error.message)}</div>`; $("#bxPages").innerHTML = ""; return; }
+      if (error) { $("#bxRes").innerHTML = `<div class="empty">${noSetup(error) ? "The box sheet is not ready: server updates 050 and 099 are missing." : esc(E.whyText(error))}</div>`; $("#bxPages").innerHTML = ""; return; }
       const rows = data || [], total = count || 0;
       if (book) rows.forEach((r) => { r._st = r.state; });
       else { // before SQL 312: the status of each box of this page is worked out here
@@ -337,18 +337,18 @@
   async function sheetSection(el, changed) {
     const [set, read, cnt] = await Promise.all([sb.from("ai_settings").select("*").in("key", ["box_sheet", "box_sheet_read", "box_cost"]),
       sb.from("ai_settings").select("value").eq("key", "box_sheet_read").maybeSingle(), sb.from("box_stock").select("serial_no", { count: "exact", head: true })]);
-    if (set.error || cnt.error) { const e = set.error || cnt.error; el.innerHTML = `<div class="empty">${/ai_settings|box_stock|schema cache|PGRST20/.test(e.message || "") ? "The box database needs the database updates <b>050 and 099</b>. Run it in the Supabase SQL Editor." : esc(e.message)}</div>`; return; }
+    if (set.error || cnt.error) { const e = set.error || cnt.error; el.innerHTML = `<div class="empty">${/ai_settings|box_stock|schema cache|PGRST20/.test(e.message || "") ? "The box database is not ready: server updates 050 and 099 are missing." : esc(E.whyText(e))}</div>`; return; }
     const cfg = (set.data || []).find((x) => x.key === "box_sheet")?.value || {}, last = read.data?.value || null;
     const cost = num((set.data || []).find((x) => x.key === "box_cost")?.value?.amount) || 3200; // 3.99.52
     el.innerHTML = `
-      <div class="fields wide bxs-sheet"><label for="bsUrl">Google Sheet Links (one per line: every sheet, or every tab, is read)</label>
+      <div class="fields wide bxs-sheet"><label for="bsUrl">Google Sheet Links (one per line)</label>
         <textarea id="bsUrl" rows="3" data-case="keep" placeholder="https://docs.google.com/spreadsheets/d/…&#10;https://docs.google.com/spreadsheets/d/…">${esc((cfg.urls || (cfg.url ? [cfg.url] : [])).join("\n"))}</textarea>
         <label for="bsTab">Sheet (tab) Name</label><input type="text" id="bsTab" maxlength="60" data-case="keep" value="${esc(cfg.tab || "DATABASE")}">
         <label for="bsCost">Cost per Box</label><input type="number" id="bsCost" min="0" step="0.01" inputmode="decimal" value="${esc(String(cost))}"></div>
       <div class="btnrow"><button type="button" class="btn primary" id="bsRead">${ic("download")} Read Sheet</button>
         <label class="btn" for="bsCsv">${ic("upload")} Read a CSV File</label><button type="button" class="btn" id="bsOut">${ic("download")} Download with Status</button><input type="file" id="bsCsv" accept=".csv,text/csv" hidden><span class="muted" id="bsStep"></span></div>
       <p class="muted">${qtyText(cnt.count || 0)} boxes · ${last ? `last read ${esc(E.dateTime(last.read_at))}` : "not read yet"}</p>
-      <small class="muted">Sheet access: Anyone with the link (Viewer)</small>`;
+      <small class="muted">Share the sheet: Anyone with the link · Viewer</small>`;
     const step = (t) => { if ($("#bsStep")) $("#bsStep").textContent = t; };
     const done = (n, msg) => { HAS_ARR = null; toast(msg || `${qtyText(n)} boxes saved.`); sheetSection(el, changed); changed(); };
     // 3.99.52: the cost of one box (the box search shows the total cost: cost × boxes)

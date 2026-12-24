@@ -14,7 +14,7 @@
   const { sb, esc, mdy, $, $$, isAdmin, toast, fail, ic, busy, fullName } = E;
   const safe = (q) => Promise.resolve(q).then((r) => (r && !r.error ? r.data || [] : []), () => []);
   const need211 = (er) => /place_pins|attendance_month|location_address_set|place_pin|PGRST20[25]|schema cache|does not exist/i.test(String(er?.message || er || ""));
-  const SQL211 = `<div class="empty">Run the database update <b>211</b> first (it is on your Copy page). Then open this page again.</div>`;
+  const SQL211 = `<div class="empty">Server update 211 is missing.</div>`;
   const up = (t) => String(t || "").toUpperCase();
   const dist = (a, b) => { const R = 6371000, r = (x) => (x * Math.PI) / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
     return 2 * R * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2)); };
@@ -166,7 +166,7 @@
       const b = $("[data-oh]", el); if (b) b.onclick = () => edit(h);
     };
     const edit = (h) => {
-      const m = E.modal(`Office Hours · MANILA OFFICE`, `<div class="fields"><p class="muted" style="margin:0 0 6px">In Manila time. Each phone and computer shows them in its own time.</p>
+      const m = E.modal(`Office Hours · MANILA OFFICE`, `<div class="fields"><p class="muted" style="margin:0 0 6px">Manila time</p>
           <label for="ohO">Opens</label><input type="time" id="ohO" value="${esc(h.opens)}"><label for="ohC">Closes</label><input type="time" id="ohC" value="${esc(h.closes)}"></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-s>${ic("check")} Save Hours</button>`);
       $("[data-x]", m.el).onclick = () => m.close();
@@ -174,7 +174,7 @@
         const sv = ev.currentTarget; sv.disabled = true;
         const { error } = await sb.rpc("office_hours_set", { p_office: "MANILA", p_opens: $("#ohO", m.el).value, p_closes: $("#ohC", m.el).value });
         sv.disabled = false;
-        if (error) return fail(error, /office_hours|schema cache|PGRST20[25]/i.test(error.message || "") ? "Run the database update 222 first" : "Could not save the hours");
+        if (error) return fail(error, /office_hours|schema cache|PGRST20[25]/i.test(error.message || "") ? "Server update 222 is missing" : "Could not save the hours");
         offP = null; m.close(); toast("Office hours saved."); draw();
       };
     };
@@ -278,7 +278,7 @@
     const { day } = dayPage("tracking/day", arg), here = E.stillHere();
     const [{ data, error }, pins] = await Promise.all([sb.from("place_checks").select("*").eq("day", day).order("at"), safe(sb.from("place_pins").select("*"))]);
     if (!here()) return;
-    if (error) { $("#tkdList").innerHTML = /place_checks|does not exist|schema cache|PGRST205/i.test(`${error.message} ${error.code}`) ? `<div class="empty">Run the database update <b>270</b> first.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error) { $("#tkdList").innerHTML = /place_checks|does not exist|schema cache|PGRST205/i.test(`${error.message} ${error.code}`) ? `<div class="empty">Server update 270 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const rows = data || [], at = (r) => new Date(r.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
     E.setRecords?.(`Presses: ${rows.length}`);
     $("#tkdList").innerHTML = rows.length ? `<div class="tkd-list">${rows.map((r, i) => `<button type="button" class="tkd-row ${r.action}" data-i="${i}"><span class="tkd-n">${i + 1}</span>
@@ -311,12 +311,12 @@
     return cityCache.get(k);
   }
   async function loginDays(arg) {
-    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div><div class="wh-bar" id="whBar"><button type="button" class="btn" id="whOpen">${ic("lock")} Open Work History</button><small class="muted">Secret: hours used and records saved. It asks for your password, Face ID or fingerprint.</small></div>`), here = E.stillHere();
+    const { day, next } = dayPage("tracking/logins", arg, `<div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkdQ" placeholder="Search name, IP, place, device" aria-label="Search logins"></div><div class="wh-bar" id="whBar"><button type="button" class="btn" id="whOpen">${ic("lock")} Open Work History</button><small class="muted">Hours used and records saved</small></div>`), here = E.stillHere();
     const from = new Date(`${day}T00:00:00+08:00`), to = new Date(`${next}T00:00:00+08:00`), wide = (t, m) => new Date(+t + m * 6e4).toISOString();
     const [lg, gps] = await Promise.all([E.allRows(() => sb.from("login_log").select("*").neq("event", "started").gte("at", from.toISOString()).lt("at", to.toISOString()).order("id", { ascending: false }), 1000, 2000),
       safe(E.allRows(() => sb.from("employee_locations").select("id, profile_id, at, lat, lng, accuracy_m, ip_address").eq("status", "allowed").gte("at", wide(from, -5)).lt("at", wide(to, 15)).order("at"), 1000, 5000))]);
     if (!here()) return;
-    if (lg.error) { $("#tkdList").innerHTML = `<div class="empty">Run the database update <b>320</b> first.</div>`; return; }
+    if (lg.error) { $("#tkdList").innerHTML = `<div class="empty">Server update 320 is missing.</div>`; return; }
     // the GPS point of a login: the nearest one of the person from 2 minutes before to 10 after; never for a stopped or a
     // wrong one (the person's own phone is somewhere else); EMON HASAN has more devices: only from the same IP address
     const pointOf = (x) => { if (x.suspicious || !x.user_id) return null;
@@ -351,7 +351,7 @@
       if (r.data?.locked && (await E.vaultGate({ always: true, title: "Open Work History", say: "Use your passkey or enter your <b>login password</b>." }))) r = await ask();
       if (!here()) return;
       b.disabled = false;
-      if (r.error) return toast(/work_day|PGRST202/.test(`${r.error.message} ${r.error.code}`) ? "Run the database update 321 first." : r.error.message, true);
+      if (r.error) return toast(/work_day|PGRST202/.test(`${r.error.message} ${r.error.code}`) ? "Server update 321 is missing." : r.error.message, true);
       if (!r.data || r.data.locked) return;
       work = r.data; drawWork(); draw();
     };
@@ -416,7 +416,7 @@
         <section class="box trk-last"><h3>${ic("clock")} Today</h3>
           <div class="trk-today ${esc(c.k)}">${chip(c)}<p>${{ ok: "Found in the work place area during working hours.", away: "Seen during working hours, but not near the work place.", none: "Working hours now. No location from the phone yet.", offduty: "Outside working hours. Nothing to check.", nopin: "Mark the work place on Mark Places first.", }[c.k] || ""}</p></div>
           <div class="trk-kv"><span><small>WORKING HOURS</small><b>${esc(c.hrs || "—")}</b></span><span><small>IN THE AREA</small><b>${c.first ? `${esc(tm(c.first))}${c.last !== c.first ? ` – ${esc(tm(c.last))}` : ""}` : "—"}</b></span></div>
-          <p class="muted trk-how">Only working hours count (30 minutes before opening to 30 minutes after closing). If the phone is found near the work place, it is AT WORK.</p></section>
+          <p class="muted trk-how">Checked from 30 minutes before opening to 30 minutes after closing.</p></section>
       </div>
       <section class="box trk-box"><div class="trk-lastloc" id="tpLast"><small>LAST LOCATION</small><b>No location from the phone yet.</b></div><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
       <section class="box trk-hrs"><h3>${ic("clock")} Working Hours Check</h3>${dayRows.length ? `<ol class="trk-log">${dayRows.join("")}</ol>` : `<div class="muted">No location in working hours yet.</div>`}</section>`;
@@ -505,7 +505,7 @@
       const sv = ev.currentTarget; sv.disabled = true;
       const { error } = await sb.rpc("place_pin_set", { p_kind: p.kind, p_ref: p.ref, p_name: p.name, p_lat: pt.lat, p_lng: pt.lng, p_radius: rad(), p_address: $("#pmA", el).value.trim() });
       sv.disabled = false;
-      if (error) return fail(error, need211(error) ? "Run the database update 211 first" : "Could not save the point");
+      if (error) return fail(error, need211(error) ? "Server update 211 is missing" : "Could not save the point");
       m.close(); toast(`${up(offName(p.name))} marked on the map.`); mapPoints();
     };
     if ($("#pmDel", el)) $("#pmDel", el).onclick = async () => {
@@ -528,7 +528,7 @@
     E.shell("settings", "Private Files", `${nav("privatefiles")}
       <section class="pf-top"><div class="trk-search"><span>${ic("search")}</span><input type="search" id="pfQ" placeholder="Search name, ID, file" aria-label="Search the private files" autocomplete="off"></div>
         <div class="seg" id="pfF" role="group" aria-label="Show">${[["", "All"], ["employee", "Employees"], ["job_application", "Applicants"], ["customer", "Customers"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
-        <p class="pf-note">${ic("lock")} Sensitive area. These files are not shown in any other search.</p></section><div id="pfList">${busy()}</div>`);
+        <p class="pf-note">${ic("lock")} Private · not shown in any other search</p></section><div id="pfList">${busy()}</div>`);
     const here = E.stillHere();
     const [files, emps, apps, custs] = await Promise.all([safe(E.allRows(() => sb.from("attachments").select("id, owner_type, owner_id, kind, storage_path, file_name, mime, size, created_at").in("owner_type", Object.keys(OWN)).order("created_at", { ascending: false }), 1000, 3000)),
       safe(sb.from("employees").select("id, first_name, last_name, employee_no, photo_path, signature_path")), safe(sb.from("job_applications").select("id, application_no, full_name, photo_path")),

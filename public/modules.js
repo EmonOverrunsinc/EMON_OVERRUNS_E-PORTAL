@@ -592,7 +592,7 @@
     const first = rows.find((r) => r.blocked);
     const head = first && first.status === "closed" ? `<div class="addr-msg bad">✖ BLACKLIST · same ${esc(first.matched_on)} as closed account ${esc(first.account_no || "")}. The Director reviews it after you submit.</div>`
       : first ? `<div class="addr-msg bad">✖ BLOCKED — ${esc(blockReason(first))}</div>`
-      : `<div class="addr-msg warn">⚠ ${rows.length} similar account(s) · check</div>`;
+      : `<div class="addr-msg warn">⚠ ${E.many(rows.length, "similar account")} · check</div>`;
     return head + E.grid({ cols: [{ label: "Account No", get: (r) => r.account_no || "" }, { label: "Name", get: fullName }, { label: "Facebook Name", get: (r) => r.facebook_name || "" },
       { label: "Status", html: (r) => pill(r.status) }, { label: "Same", get: (r) => r.matched_on || "" },
       { label: "Check", html: (r) => (r.blocked ? `<b class="bad-txt">BLOCKED</b>` : "Similar") }], rows });
@@ -789,7 +789,8 @@
       [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "teal"],
       [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "pink"],
       [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "box", "purple"],
-      [true, "#verify", "Verification", "shield", "gray"]
+      [true, "#verify", "Verification", "shield", "gray"],
+      [S.deviceInfo?.trusted, "", "New Device QR", "qr", "blue"] // the code and QR code that open the person's other device
     ].filter((q) => q[0]);
     // 3.99.743: MY WORK for the employees: first on the page, big buttons with one plain line under each
     const mine = isAdmin() ? null : [
@@ -804,7 +805,8 @@
       [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "Pay a bill"],
       [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "Buy a new lot"],
       [true, "#verify", "Verification", "shield", "Check a paper or a code"],
-      [true, "#profile", "My Profile", "users", "My details and password"]
+      [true, "#profile", "My Profile", "users", "My details and password"],
+      [S.deviceInfo?.trusted, "", "New Device QR", "qr", "Open my other device"]
     ].filter((q) => q[0]);
     const now = new Date(), today = `${now.toLocaleDateString("en-US", { weekday: "long" })}, ${mdy(isoToday())}`;
     // 2.7: a greeting by the time of day (Manila time, as every date in the portal)
@@ -819,6 +821,10 @@
         <div class="v"><span class="spin sm"></span></div><div class="s">${esc(sub)}</div></${tag}>`;
     };
     const box = (id, title, page, attrs = "") => `<div class="box"${attrs}><h3>${title}${page && E.canOpen(page) ? `<a href="#${page}" class="box-link">View all ${ic("next")}</a>` : ""}</h3><div class="in" id="${id}">${busy()}</div></div>`;
+    const qa = (q, cls, more = "") => { // a page, or without an address: the New Device QR button
+      const inner = `<span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}${more}</span>`;
+      return q[1] ? `<a class="qa${cls}" href="${q[1]}">${inner}</a>` : `<button type="button" class="qa${cls}" id="dNewDev">${inner}</button>`;
+    };
     E.shell("dashboard", "Dashboard", `
       <section class="hero home-hero">${E.logoHtml("hero-logo")}<div>
         <p class="hero-date">${esc(today)}</p>
@@ -828,10 +834,10 @@
       ${isAdmin() ? `<section class="todo" id="dTodo" hidden></section>` : ""}
       <section class="box my-dlv" id="dDlv" hidden></section>
       ${mine ? `<h3 class="home-h">My Work</h3>
-      <div class="quick my-work">${mine.map((q) => `<a class="qa" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}<small>${esc(q[4])}</small></span></a>`).join("")}</div>` : ""}
+      <div class="quick my-work">${mine.map((q) => qa(q, "", `<small>${esc(q[4])}</small>`)).join("")}</div>` : ""}
       ${H("customers") ? `<div class="tiles" id="dTiles">${tiles.map(tile).join("")}</div>` : ""}
       ${mine ? "" : `<h3 class="home-h">Quick Actions</h3>
-      <div class="quick">${quick.map((q) => `<a class="qa qa-${q[4]}" href="${q[1]}"><span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}</span></a>`).join("")}</div>`}
+      <div class="quick">${quick.map((q) => qa(q, ` qa-${q[4]}`)).join("")}</div>`}
       ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}
       ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
@@ -840,6 +846,7 @@
         ${H("customers") ? box("dApps", "Pending Applications", "", ` id="dAppsBox" hidden`) : ""}
         ${isStaff() && H("purchase") ? box("dComm", "Lot Purchases", "purchase") : ""}
       </div>`);
+    if ($("#dNewDev")) $("#dNewDev").onclick = (e) => E.addDevice(e.currentTarget);
     myDeliveries();
 
     if (S.empId) {
@@ -940,7 +947,7 @@
     const el0 = $("#dComm"); if (!el0) return;
     const { data, error } = await sb.from("purchase_orders").select("id, po_no, lot_name, status, total_qty, total_amount, po_date, pending_update").order("created_at", { ascending: false }).limit(300);
     const el = $("#dComm"); if (!el) return;
-    if (error) { el.innerHTML = `<div class="empty small">Lot Purchases need the database update 023_purchase_orders.sql.</div>`; return; }
+    if (error) { el.innerHTML = `<div class="empty small">Lot Purchases are not ready: server update 023 is missing.</div>`; return; }
     const rows = data || [], m = isoToday().slice(0, 7);
     const wait = rows.filter((p) => ["pending", "negotiation"].includes(p.status) || p.pending_update);
     const appr = rows.filter((p) => p.status === "approved" && String(p.po_date).slice(0, 7) === m);
@@ -1016,7 +1023,7 @@
     const here = E.stillHere();
     const { data, error } = await sb.from("print_requests").select("*").order("created_at", { ascending: false }).limit(300);
     if (!here()) return;
-    if (error) { $("#prqRes").innerHTML = `<div class="empty">Run the database update <b>069_print_approval.sql</b> first.</div>`; return; }
+    if (error) { $("#prqRes").innerHTML = `<div class="empty">Server update 069 is missing.</div>`; return; }
     const ST = { pending: ["pending", "WAITING"], approved: ["approved", "APPROVED"], used: ["active", "PRINTED"], rejected: ["rejected", "NOT APPROVED"] };
     const rows = data || [];
     $("#prqRes").innerHTML = E.grid({ cols: [{ label: "Asked", get: (r) => E.dateTime(r.created_at) }, { label: "Employee", get: (r) => r.requested_by_name || "" }, { label: "Document", get: (r) => r.label },
@@ -1226,7 +1233,7 @@
         if (photo_path) await sb.from("attachments").insert({ owner_type: "customer", owner_id: c.id, kind: "photo", storage_path: photo_path, file_name: `${c.account_no || c.application_no} Profile Photo`, mime: photo.type, size: photo.size });
       } catch (err) { E.setBusy(e.target, false); return fail(err, "Could not submit the application"); } // 3.35: the form never stays disabled
       const failed = await uploadRecords("customer", c.id, "requirement", filesOf("ncReq"));
-      if (failed) toast(`${failed} requirement file(s) failed to upload. You can add them from the profile.`, true);
+      if (failed) toast(`${E.many(failed, "requirement file")} failed to upload. You can add them from the profile.`, true);
       location.hash = `customer/${c.id}/submitted`;
     };
     const f = $("#ncForm"), old = await approvedForm(back);
@@ -1395,7 +1402,7 @@
         </div>
       </section>
       ${fu.html && !closed ? "" : `<div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
-        <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (it is used by itself)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>`}
+        <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (used automatically)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>`}
       ${fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
@@ -1465,7 +1472,7 @@
       const on = !c.hide_identity;
       if (!(await E.confirmBox(on ? `Hide the real name on this customer's printed and downloaded papers? They will show the Public Identification <b>${esc(c.public_ident || "")}</b> instead. The portal screens stay the same.` : "Show the real name on this customer's papers again?", { title: on ? "Hide Identity on Papers" : "Show Identity on Papers", ok: on ? "Hide Identity" : "Show Identity" }))) return;
       const { error } = await sb.rpc("customer_hide_identity", { p_customer: c.id, p_on: on });
-      if (error) return fail(error, /customer_hide_identity|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 129 first" : "Could not save");
+      if (error) return fail(error, /customer_hide_identity|schema cache|PGRST202/.test(error.message || "") ? "Server update 129 is missing" : "Could not save");
       toast(on ? "Identity hidden on papers." : "Identity shown on papers."); V.customer(c.id);
     };
     $("#pfCopy").onclick = async () => {
@@ -1485,7 +1492,7 @@
     E.keepTab("#pfTabs", "customer:" + c.id);
     if (showOrders) E.customerOrdersOf(c.id).then((rows) => {
       const el = $("#pfOrders"); if (!el || !here()) return;
-      if (!rows) { el.innerHTML = `<div class="empty">Purchase orders need the database updates <b>041 to 046</b>.</div>`; return; }
+      if (!rows) { el.innerHTML = `<div class="empty">Purchase orders are not ready: server updates 041 to 046 are missing.</div>`; return; }
       el.innerHTML = E.customerOrdersHtml(rows, c.id);
       E.bindGrid(el, rows, (o) => (location.hash = "custorder/" + o.id));
       const t = $('#pfTabs button[data-t="10"]'); if (t) t.textContent = `Purchase Orders (${rows.length})`;
@@ -1544,11 +1551,11 @@
       const row = history.find((h) => h.src === src && String(h.id) === hid);
       if (!(await E.confirmBox(`Delete this history line?<br><b>${esc(row?.action || "")}</b> ${esc(row?.note || "")}<br>It cannot be brought back.`, { ok: "Delete", danger: true }))) return;
       const { error } = await sb.rpc("delete_history_line", { p_source: src, p_id: Number(hid) });
-      if (error) return fail(error, /delete_history_line|schema cache/i.test(error.message || "") ? "Run the database update 030_delete_history.sql first" : "Could not delete the history line");
+      if (error) return fail(error, /delete_history_line|schema cache/i.test(error.message || "") ? "Server update 030 is missing" : "Could not delete the history line");
       toast("History line deleted successfully."); V.customer(c.id);
     }));
     if ($("#pvShow")) $("#pvShow").onclick = () => { const el = $("#pvCode"); const hidden = el.textContent.startsWith("•"); el.textContent = hidden ? el.dataset.code || "(none)" : "••••••••"; $("#pvShow").textContent = hidden ? "Hide" : "Show"; };
-    if ($("#pfAdd")) $("#pfAdd").onchange = async (e) => { const here = E.stillHere(), f = await uploadRecords("customer", c.id, "requirement", Array.from(e.target.files)); toast(f ? `${f} file(s) failed to upload.` : "Uploaded.", f > 0); if (here()) V.customer(c.id); };
+    if ($("#pfAdd")) $("#pfAdd").onchange = async (e) => { const here = E.stillHere(), f = await uploadRecords("customer", c.id, "requirement", Array.from(e.target.files)); toast(f ? `${E.many(f, "file")} failed to upload.` : "Uploaded.", f > 0); if (here()) V.customer(c.id); };
     if (isAdmin() && ["pending", "verified"].includes(c.status)) bindReview(c);
     E.setRecords(c.account_no ? `Account: ${c.account_no}` : `Application: ${c.application_no}`);
   };
@@ -1569,7 +1576,7 @@
         note = list.length ? `Lifetime net purchases up to Monday ${mdy(list[0].as_of)}` : "";
       } else {
         const { data, error } = await sb.rpc("customer_period_ranks", { p_kind: kind });
-        if (error) { box.innerHTML = `<div class="empty">Run the database update 166 first.</div>`; return; }
+        if (error) { box.innerHTML = `<div class="empty">Server update 166 is missing.</div>`; return; }
         list = data || [];
         note = list.length ? `${kind === "week" ? "This week" : "This month"}: ${mdy(list[0].period_start)} to ${mdy(list[0].period_end)}` : "";
       }
@@ -1681,7 +1688,7 @@
           E.bindGrid(out, data, (r) => (location.hash = "customer/" + r.id));
           approveOpen(false, "BLOCKED: this person cannot open an account (see the check above).");
         } else {
-          out.innerHTML = `<div class="addr-msg warn">⚠ ${data.length} similar account(s) · check:</div>` +
+          out.innerHTML = `<div class="addr-msg warn">⚠ ${E.many(data.length, "similar account")} · check:</div>` +
             E.grid({ cols: [{ label: "Account No", get: (r) => r.account_no }, { label: "Name", get: fullName }, { label: "Phone", get: (r) => r.phone || "" }, { label: "Status", html: (r) => pill(r.status) }, { label: "Matched On", get: (r) => (r.matched_on || "").replace(/\b\w/g, (x) => x.toUpperCase()) }], rows: data, onRow: true })
             + `<div class="btnrow"><button type="button" class="btn" id="rvAnyway">Not the same person — Verify anyway</button></div>`;
           E.bindGrid(out, data, (r) => (location.hash = "customer/" + r.id));
@@ -1975,7 +1982,7 @@
     const inv = [...g.inv, ...g.notYet].map((r) => ({ id: r.id, invoice_no: r.invoice_no, due_date: r.due_date, balance: num(r.balance), days_late: isOverdue(r) ? daysOver(r) : 0 }));
     const { data, error } = await Promise.resolve(sb.rpc("notice_issue", { p_customer: g.id, p_kind: kind, p_total: g.total, p_overdue: g.late, p_invoices: inv })).then((r) => r, (e) => ({ error: e }));
     g.ref = data?.ref_no || null;
-    if (error) toast(noSql242(error) ? "Run the database update 242 to keep a record of each notice." : "The notice was not recorded. Check the connection.", true);
+    if (error) toast(noSql242(error) ? "The notice was not recorded: server update 242 is missing." : "The notice was not recorded. Check the connection.", true);
   }
   const NOTICE_KIND = { notice: "PAYMENT NOTICE · PRINTED", message: "REMINDER MESSAGE · COPIED", email: "REMINDER · EMAIL" };
   const atText = (at) => `${mdy(isoDay(new Date(at)))} · ${new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
@@ -2037,7 +2044,7 @@
           <fieldset class="opt"><legend>Invoice</legend><div class="formgrid">
             <div class="fields wide">
               <label for="niDate">Invoice Date</label><input type="date" id="niDate" value="${isoToday()}" max="${isoToday()}">
-              <span>Invoice No</span><small>Given by the system when you submit (INV-YYYYMM-####).</small>
+              <span>Invoice No</span><small>Given on submit</small>
             </div>
             <div class="fields wide">
               <label for="niBox">Total Boxes</label><input type="number" id="niBox" min="0" step="1" value="0">
@@ -2064,7 +2071,7 @@
       el.innerHTML = "";
       const { data } = await sb.from("customer_balances").select("balance_due").eq("customer_id", c.id).maybeSingle();
       if (cust?.id !== c.id || !el.isConnected) return;
-      if (data && num(data.balance_due) < 0) el.innerHTML = `<div class="credit-note">${fullName(c)} has overpaid: <b>PHP ${peso(-num(data.balance_due))}</b> is ready for this invoice. It is used by itself, oldest invoice first.</div>`;
+      if (data && num(data.balance_due) < 0) el.innerHTML = `<div class="credit-note">${fullName(c)} has overpaid: <b>PHP ${peso(-num(data.balance_due))}</b> is ready for this invoice. It is used automatically.</div>`;
     };
     customerPicker($("#niCust"), { statuses: ["active"], onPick: (c) => { cust = c; showCredit(c); }, preset: (await getCustomer(custId)) || undefined });
     if (cust && cust.status !== "active") { toast(`${fullName(cust)}'s account is ${cust.status.toUpperCase()} — invoices are blocked.`, true); cust = null; $("#niCust .pk-chosen").innerHTML = ""; }
@@ -2103,7 +2110,7 @@
       let failed = 0;
       failed += await uploadRecords("invoice", inv.id, "signed_form", filesOf("niInvF"));
       failed += await uploadRecords("invoice", inv.id, "delivery_receipt", filesOf("niDr"));
-      toast(`Invoice ${inv.invoice_no} recorded for ${fullName(cust)}.${noTerms ? " The Terms of Payment were not saved: the server needs database update 2.4 first (017_play_store.sql); after it, add them with Edit." : ""}${failed ? ` ${failed} file(s) failed to upload.` : ""}`, failed > 0 || noTerms);
+      toast(`Invoice ${inv.invoice_no} recorded for ${fullName(cust)}.${noTerms ? " The Terms of Payment were not saved. Add them with Edit." : ""}${failed ? ` ${E.many(failed, "file")} failed to upload.` : ""}`, failed > 0 || noTerms);
       location.hash = "invoice/" + inv.id;
     };
   };
@@ -2149,12 +2156,12 @@
         <span>Recorded By</span><span>${esc(inv.created_by_name || "")}</span></div>
       <div class="fields wide"><span>Total Boxes</span><b>${qtyText(inv.total_boxes)}</b><span>Total Pcs</span><b>${qtyText(inv.total_pcs)}</b>
         ${returned > 0 ? `<span>Returned</span><b>− PHP ${peso(returned)}</b>` : ""}
-        <span>Payment Status</span><span>${payPill(inv)}${isOverdue(inv) ? ` <small class="muted">${daysOver(inv)} day(s) overdue</small>` : ""}${bal < 0 ? ` <small class="muted">overpaid PHP ${peso(-bal)}</small>` : ""}</span></div></div>
+        <span>Payment Status</span><span>${payPill(inv)}${isOverdue(inv) ? ` <small class="muted">${E.many(daysOver(inv), "day")} overdue</small>` : ""}${bal < 0 ? ` <small class="muted">overpaid PHP ${peso(-bal)}</small>` : ""}</span></div></div>
       ${ord ? `<div class="linked-pays"><div class="lp-head"><b>Order Items · ${esc(ord.order_no)}</b></div>${orderItems(ord, false)}</div>` : ""}
 ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${retList(rets, canReturn, returned)}
       <div class="linked-pays"><div class="lp-head"><b>Linked Payments</b>${canLink && need > 0.004 ? `<button type="button" class="btn small" id="ivLink">${ic("plus")} Link a Payment</button>` : ""}</div>
-        ${!linksOn ? `<div class="empty small">Linking payments needs the database update 022_update_2_9.sql.</div>`
+        ${!linksOn ? `<div class="empty small">Linking payments is not ready: server update 022 is missing.</div>`
           // 3.22: an unlinked payment leaves no trace on the invoice
           : active.length ? active.map((l) => `<div class="lp-row"><a href="#payment/${l.payment_id}"><b>${esc(l.payments_received?.receipt_no || "")}</b></a>
             <span>Paid ${mdy(l.payments_received?.paid_date)} · PHP ${peso(l.payments_received?.amount)}<small>Linked ${esc(E.dateTime(l.linked_at))}${l.linked_by_name ? ` by ${esc(l.linked_by_name)}` : ""}</small></span>
@@ -2294,7 +2301,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         const items = ls.map((l) => l.item || l.desc).join(", ");
         const { error } = await sb.rpc("record_return", { p_invoice: inv.id, p_amount: amt, p_date: $("#rtDate", m.el).value || null, p_items: items.slice(0, 300),
           p_qty: ls.reduce((s2, l) => s2 + l.pcs, 0), p_note: $("#rtNote", m.el).value.trim() || null, p_lines: ls, p_kind: kind(), p_boxes: ls.reduce((s2, l) => s2 + l.boxes, 0) });
-        if (error) { b.disabled = false; return fail(error, /record_return|p_lines/.test(error.message || "") ? "Run the database update 022_update_2_9.sql first" : "Could not save the return"); }
+        if (error) { b.disabled = false; return fail(error, /record_return|p_lines/.test(error.message || "") ? "Server update 022 is missing" : "Could not save the return"); }
         m.close(); toast(isAdmin() ? "Return saved and taken off the invoice." : "Return saved. It waits for EMON HASAN's approval."); V.invoice(id);
       };
       setTimeout(() => ($("#rtFind", m.el) || $(".rtI", m.el))?.focus(), 50);
@@ -2330,7 +2337,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         if (amt > need + 0.004) return toast(`This invoice needs only PHP ${peso(need)}.`, true);
         b.disabled = true;
         const { error: e2 } = await sb.rpc("link_payment", { p_payment: p.id, p_invoice: inv.id, p_amount: amt });
-        if (e2) { b.disabled = false; return fail(e2, /link_payment|payment_links/.test(e2.message || "") ? "Run the database update 022_update_2_9.sql first" : "Could not link the payment"); }
+        if (e2) { b.disabled = false; return fail(e2, /link_payment|payment_links/.test(e2.message || "") ? "Server update 022 is missing" : "Could not link the payment"); }
         m.close(); toast(`PHP ${peso(amt)} of ${p.receipt_no} linked to this invoice.`); V.invoice(id);
       }));
     };
@@ -2434,7 +2441,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
               <label for="npAmt">Amount *</label><input type="number" id="npAmt" min="0.01" step="0.01" required>
               <label for="npMethod">Payment Method</label><select id="npMethod">${Object.entries(METHOD).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
               <label for="npDate">Date Paid</label><input type="date" id="npDate" value="${isoToday()}">
-              <span>For</span><span>The customer's account (pays the oldest invoices first)</span>
+              <span>For</span><span>Customer's account · oldest invoice first</span>
             </div>
             <div class="fields wide">
               <label for="npBank" class="npb">Bank Name</label><input type="text" id="npBank" class="npb" placeholder="e.g. BDO, BPI, GCash">
@@ -2493,7 +2500,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       }).select().single();
       if (error) { E.setBusy(e.target, false); return fail(error, "Could not record the payment"); }
       let failed = await uploadRecords("payment", p.id, "receipt", filesOf("npRcpt"));
-      if (failed) toast(`${failed} file(s) failed to upload.`, true);
+      if (failed) toast(`${E.many(failed, "file")} failed to upload.`, true);
       location.hash = `payment/${p.id}/done`;
     };
   };
@@ -2682,7 +2689,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
               <div class="fields wide"><label for="cmRate">Rate</label><input type="number" id="cmRate" min="0" step="0.01" value="0">
               <label for="cmAmt">Requested Amount</label><input type="number" id="cmAmt" min="0" step="0.01" value="0"></div>
               <small id="cmCalc"></small>
-              <div id="cmSettle"><b>Settle By</b> <small>(how the money goes back to the customer)</small>${Object.entries(SETTLE).map(([k, v]) => `<label class="rline"><input type="radio" name="cmSet" value="${k}" ${k === "account_credit" ? "checked" : ""}> ${v}</label>`).join("")}
+              <div id="cmSettle"><b>Settle By</b>${Object.entries(SETTLE).map(([k, v]) => `<label class="rline"><input type="radio" name="cmSet" value="${k}" ${k === "account_credit" ? "checked" : ""}> ${v}</label>`).join("")}
                 <small id="cmSetNote"></small></div></div></div></fieldset>
           <fieldset class="opt"><legend>Warehouse Check</legend><div class="fields wide">
             <label for="cmAssign">Assigned By</label><input type="text" id="cmAssign" value="${esc(myName())}">
@@ -2734,7 +2741,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       }).select().single();
       if (error) { E.setBusy(e.target, false); return fail(error, "Could not save the credit memo"); }
       const failed = await uploadRecords("credit_memo", m.id, "proof", filesOf("cmProof"));
-      toast(`Credit memo ${m.memo_no} submitted for approval.${failed ? ` ${failed} file(s) failed to upload.` : ""}`, failed > 0);
+      toast(`Credit memo ${m.memo_no} submitted for approval.${failed ? ` ${E.many(failed, "file")} failed to upload.` : ""}`, failed > 0);
       location.hash = "creditmemo/" + m.id;
     };
   };
@@ -3187,7 +3194,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ...(cv.data || []).filter((r) => eq(r.cv_no)).map((r) => "collection/" + r.id), ...apps.filter((r) => eq(r.no)).map((r) => r.link)];
     if (new Set(exact).size === 1) { location.replace("#" + exact[0]); return; }
     const total = sections.reduce((s, x) => s + x[1].length, 0);
-    $("#main").innerHTML = `<div class="find-sum">${total ? `${ic("search")} ${total} record(s) found for “${esc(t)}”` : `${ic("search")} Nothing found for “${esc(t)}”. Try a different spelling, or <a href="#verify/${encodeURIComponent(t)}">verify it as a record number</a>.`}</div>`
+    $("#main").innerHTML = `<div class="find-sum">${total ? `${ic("search")} ${E.many(total, "record")} found for “${esc(t)}”` : `${ic("search")} Nothing found for “${esc(t)}”. Try a different spelling, or <a href="#verify/${encodeURIComponent(t)}">verify it as a record number</a>.`}</div>`
       + sections.map(([title, rows], i) => `<h3>${esc(title)} (${rows.length})</h3><div id="fd${i}"></div>`).join("");
     sections.forEach(([, rows, cols, link], i) => {
       $("#fd" + i).innerHTML = E.grid({ cols, rows, onRow: true, empty: "No matches." });
@@ -3509,12 +3516,12 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       btn.disabled = true; msg.textContent = "Checking…";
       const { data, error } = await sb.rpc("unused_files");
       btn.disabled = false;
-      if (error) { msg.textContent = ""; return fail(error, "Could not check (database update 202 needed)"); }
+      if (error) { msg.textContent = ""; return fail(error, "Could not check"); }
       const list = data || [], size = list.reduce((t, f) => t + Number(f.size || 0), 0);
       const mb = (size / 1048576).toFixed(1) + " MB";
       if (!list.length) { msg.textContent = "Nothing to clean."; return; }
-      msg.textContent = `${list.length} file(s) · ${mb}`;
-      if (!(await E.confirmBox(`<b>Delete ${list.length} unused file(s) (${mb})?</b><br><br>Old signatures and photos that were replaced by a newer one. No record uses them. This cannot be undone.`, { title: "Clean Unused Files", ok: "Delete", danger: true }))) return;
+      msg.textContent = `${E.many(list.length, "file")} · ${mb}`;
+      if (!(await E.confirmBox(`<b>Delete ${E.many(list.length, "unused file")} (${mb})?</b><br><br>Old signatures and photos that were replaced by a newer one. No record uses them. This cannot be undone.`, { title: "Clean Unused Files", ok: "Delete", danger: true }))) return;
       btn.disabled = true; msg.textContent = "Deleting…";
       let done = 0;
       for (const bucket of [...new Set(list.map((f) => f.bucket))]) {
@@ -3525,8 +3532,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           done += (gone || []).length;
         }
       }
-      btn.disabled = false; msg.textContent = `${done} file(s) deleted · ${mb} free.`;
-      toast(`${done} unused file(s) deleted.`);
+      btn.disabled = false; msg.textContent = `${E.many(done, "file")} deleted · ${mb} free.`;
+      toast(`${E.many(done, "unused file")} deleted.`);
     };
     $("#lgFile").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
