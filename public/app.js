@@ -3642,6 +3642,15 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}</svg>`;
     return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
   };
+  // 3.99.776: the Invoice has the waves in its letterhead, more lines, from edge to edge of the box, under the words
+  const headWave = () => {
+    const waves = Array.from({ length: 18 }, (_, k) => {
+      let d = "";
+      for (let x = 0; x <= 700; x += 7) d += `${x ? " L" : "M"}${x} ${(43 + (k - 8.5) * 3.4 + Math.sin((x / 116.7) * 2 * Math.PI + k * 0.24) * 11).toFixed(1)}`;
+      return `<path d="${d}" stroke="${k % 2 ? "#a87a22" : "#1d4fb0"}" stroke-opacity="${k % 2 ? 0.2 : 0.17}" stroke-width=".55" fill="none"/>`;
+    }).join("");
+    return `<img class="ph-wave" alt="" aria-hidden="true" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="86" viewBox="0 0 700 86" preserveAspectRatio="none">${waves}</svg>`)}">`;
+  };
   // 3.99.522: THE MICROTEXT LINES of every paper: down the left edge (blue, read upwards) and the right edge (gold, read
   // downwards), in the white margin where they never cover a word: EMON OVERRUNS · the paper's number ·
   // the customer's public ID · VERIFY AT the website. Tiny (about 1.1 mm), readable with a magnifier, very little ink.
@@ -4298,6 +4307,7 @@
       // 3.99.776: the Invoice (A4 again) and the papers of a store (oneWord) too
       // the Invoice: right under the barcode, not at the foot of the page
       const row = opts.oneWord && !page.matches(".a5l") && page.querySelector(".sys-code");
+      if (row) page.querySelectorAll(".ph2").forEach((h) => { h.insertAdjacentHTML("afterbegin", headWave()); page.querySelector(":scope > .pg-sec")?.remove(); });
       if (row) { if (paperName) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word")); return; }
       if (page.matches(".a5l") || opts.oneWord) { page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
