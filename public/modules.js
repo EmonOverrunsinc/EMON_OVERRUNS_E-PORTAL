@@ -573,6 +573,8 @@
   // ---------- the customer check (one person, one account) ----------
   // A Facebook link (facebook.com, m.facebook.com, fb.com …); only these open as a link.
   const FB_LINK = /^(https?:\/\/)?((www|m|web|mbasic|touch|mobile)\.)?(facebook\.com|fb\.com|fb\.me)\/\S+$/i;
+  // 3.99.781: the saved Facebook link as an address that opens, or "" when it is not a Facebook link
+  E.fbUrl = (u) => (u && FB_LINK.test(u) ? (/^https?:\/\//i.test(u) ? u : "https://" + u) : "");
   const fbLinkHtml = (u) => (u && FB_LINK.test(u) ? `<a href="${esc(/^https?:\/\//i.test(u) ? u : "https://" + u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>` : "");
   // 3.36: the same person check also asks for the phone number (database update 044); an older database is asked without it
   async function personMatches(args) {
@@ -1058,7 +1060,7 @@
         <form id="cuForm" class="fields wide">
           <label for="cuQ">Name / Account</label><input type="search" id="cuQ" placeholder="Name, account no, business or phone">
         </form></fieldset></div>
-      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Store Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
+      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a><a class="btn" href="#reach">${ic("chat")} Reach Customers</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Store Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
 </div>
       <div id="cuRes">${busy("Searching")}</div>`);
     const fresh = E.loadGuard();
