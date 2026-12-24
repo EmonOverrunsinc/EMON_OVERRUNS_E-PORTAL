@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.781"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.783"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.781"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.783"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1780,6 +1780,7 @@
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
     { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
+    { k: "stock", icon: "warehouse", label: "Inventory", g: "Manufacturing", main: true }, // 3.99.783
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
     { k: "payments", icon: "wallet", label: "Payments", g: "Sales" },

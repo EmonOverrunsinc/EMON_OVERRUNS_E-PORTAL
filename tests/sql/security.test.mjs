@@ -683,3 +683,24 @@ test("Reach customers: one group each, the answer takes the customer off the lis
   for (const who of ["shop", "waiting", null]) for (const x of ["select public.reach_list()", save("11", "happy")]) assert.throws(() => as(who, x), /Not allowed|permission denied/);
   assert.throws(() => as("boss", "select * from private.customer_reach"), /permission denied/);
 });
+
+test("Inventory: EMON HASAN only; factory, boxes and stores from the records, and how long each product lasts", { skip }, () => {
+  const D = "(now() at time zone 'Asia/Manila')::date", SOLD = "30000000-0000-4000-8000-000000000009";
+  const setup = `reset role; set local session_replication_role = replica; delete from public.box_stock; delete from public.box_sales;
+    insert into public.box_stock (serial_no, product, batch, qty, ship_date, release_date, sold_date, price, added_at) values
+      ('I-1', 'Shirt ', 'I1', 100, null, ${D} - 5, null, null, now()), ('I-2', 'SHIRT', 'I1', 100, ${D} - 5, null, null, null, now()), ('I-3', 'SHIRT', 'I1', 100, null, null, null, null, now()),
+      ('I-4', 'SHIRT', 'I1', 100, null, ${D} - 50, null, null, now()), ('I-5', 'SHIRT', 'I1', 200, null, ${D} - 50, ${D} - 40, 90, now()), ('I-6', 'SHIRT', 'I1', 500, null, ${D} - 200, ${D} - 150, 90, now()),
+      ('I-7', 'JACKET', 'I1', 80, null, null, null, null, now() - interval '100 days'), ('I-8', 'CAP', 'I1', 60, null, ${D} - 50, null, null, now()), ('I-9', 'SHIRT', 'I1', 70, null, ${D} - 9, null, null, now());
+    update public.box_stock set release_date = ${D} - 90, arrival_date = ${D} - 90 where serial_no = 'I-7';
+    insert into public.customer_orders (id, order_no, customer_id, status) values ('${SOLD}', 'PO-I-9', '${CUST}', 'completed');
+    insert into public.customer_order_boxes (order_id, serial_no, pcs) values ('${SOLD}', 'I-4', 100), ('${SOLD}', 'I-8', 60), ('${ORD}', 'I-9', 70);
+    insert into public.box_sales (serial_no, order_id, pcs, sold_at) values ('I-4', '${SOLD}', 100, now()), ('I-8', '${SOLD}', 60, now());
+    set local session_replication_role = origin; set local role authenticated; `;
+  const d = JSON.parse(as("boss", `${setup} select public.inventory_book()`).split("\n").filter(Boolean).pop()), of = (p) => d.products.find((x) => x.product === p);
+  assert.deepEqual(d.boxes, { prepared: { boxes: 1, pcs: 100 }, shipped: { boxes: 1, pcs: 100 }, stock: { boxes: 2, pcs: 180 }, order: { boxes: 1, pcs: 70 } });
+  const s = of("SHIRT"); // sold 100 on an order + 200 only in the sheet; the 500 were sold too long ago
+  assert.deepEqual([s.pcs, s.boxes, s.coming, s.ordered, s.sold, s.lasts, s.mark], [100, 1, 200, 70, 300, 30, "ok"]);
+  assert.equal(of("JACKET").mark, "slow"); assert.equal(of("CAP").mark, "out"); assert.equal(d.products[0].product, "CAP");
+  assert.ok(d.factory.receive >= 0 && d.stores.stores >= 0);
+  for (const who of ["money", "shop", "waiting", null]) assert.throws(() => as(who, "select public.inventory_book()"), /Not allowed|permission denied/);
+});
