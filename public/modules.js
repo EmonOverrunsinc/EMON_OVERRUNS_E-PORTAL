@@ -590,11 +590,46 @@
   function personCheckHtml(rows) {
     if (!rows.length) return "";
     const first = rows.find((r) => r.blocked);
-    const head = first ? `<div class="addr-msg bad">✖ BLOCKED — ${esc(blockReason(first))}</div>`
+    const head = first && first.status === "closed" ? `<div class="addr-msg bad">✖ BLACKLIST · same ${esc(first.matched_on)} as closed account ${esc(first.account_no || "")}. The Director reviews it after you submit.</div>`
+      : first ? `<div class="addr-msg bad">✖ BLOCKED — ${esc(blockReason(first))}</div>`
       : `<div class="addr-msg warn">⚠ ${E.many(rows.length, "similar account")} · check</div>`;
     return head + E.grid({ cols: [{ label: "Account No", get: (r) => r.account_no || "" }, { label: "Name", get: fullName }, { label: "Facebook Name", get: (r) => r.facebook_name || "" },
       { label: "Status", html: (r) => pill(r.status) }, { label: "Same", get: (r) => r.matched_on || "" },
       { label: "Check", html: (r) => (r.blocked ? `<b class="bad-txt">BLOCKED</b>` : "Similar") }], rows });
+  }
+
+  // ---------- 3.99.759: THE BLACKLIST CHECK (SQL 318): before a new customer or employee is saved ----------
+  // the typed form (no files, no password), kept with the request: it opens filled in after the approval
+  const formRead = (f) => Object.fromEntries($$("input, select, textarea", f).filter((x) => (x.id || x.name) && !["file", "password"].includes(x.type) && (x.type !== "radio" || x.checked))
+    .map((x) => [x.type === "radio" ? "@" + x.name : x.id || x.name, x.type === "checkbox" ? x.checked : x.value]).filter(([, v]) => v !== ""));
+  const formFill = (f, form) => Object.entries(form || {}).forEach(([k, v]) => {
+    const x = k[0] === "@" ? $$("input[type=radio]", f).find((r) => r.name === k.slice(1) && r.value === v) : $$("input, select, textarea", f).find((r) => (r.id || r.name) === k);
+    if (!x || x.type === "file") return;
+    if (typeof v === "boolean" || k[0] === "@") x.checked = !!v; else x.value = v;
+  });
+  const formWake = (f) => $$("select, input[type=checkbox], input[type=radio]:checked", f).forEach((x) => x.dispatchEvent(new Event("change")));
+  const approvedForm = (id) => (/^[0-9a-f-]{36}$/i.test(id || "") ? Promise.resolve(sb.rpc("blacklist_form", { p_id: id })).then((r) => r.data || null, () => null) : null);
+  // true: go on and save. false: stopped, and the reason is on the screen
+  async function blacklistOk(kind, data, form) {
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === "string" && v.trim()));
+    const { data: r, error } = await Promise.resolve(sb.rpc("blacklist_check", { p_kind: kind, p_data: clean, p_form: formRead(form) })).catch((e) => ({ error: e }));
+    if (error) { if (error.code === "PGRST202") return true; fail(error, "The blacklist could not be checked"); return false; } // before SQL 318: as before
+    if (r?.ok) return true;
+    const no = r.status === "refused", boss = isAdmin();
+    const m = E.modal("Blacklist Check", `<div class="blk ${no || r.sure ? "bad" : "wait"}"><i>${ic(no || r.sure ? "x" : "clock")}</i><b>${no ? "NOT APPROVED" : r.sure ? "BLOCKED" : "WAIT FOR REVIEW"}</b>
+        <h3>${esc(r.name || "")}</h3><p>${no ? "The Director did not approve this person." : `Same <b>${esc(r.same || "details")}</b> as a person on the blacklist.`}</p>
+        <p class="blk-s">${no ? "" : boss ? "Nothing is saved yet. Approve this person in Requests first." : "Nothing is saved yet. The Director reviews it, and you get a message."}</p><span class="mono">${esc(r.no || "")}</span></div>`,
+      `<button type="button" class="btn" data-x>Close</button>${boss ? `<a class="btn primary" href="#requests" data-x>${ic("shield")} Open Requests</a>` : ""}`);
+    $$("[data-x]", m.el).forEach((b) => b.addEventListener("click", () => m.close()));
+    return false;
+  }
+  // on the profile of a blacklisted person: every try to make a new account (the Director only)
+  async function blacklistTries(id, before) {
+    if (!isAdmin() || !before) return;
+    const { data } = await Promise.resolve(sb.rpc("blacklist_list", { p_person: id })).catch(() => ({}));
+    if (!Array.isArray(data) || !data.length || !before.isConnected) return;
+    before.insertAdjacentHTML("afterend", `<section class="window blk-t"><div class="wtitle">Tries to open a new account · ${data.length}</div><div class="wbody">${data.map((t) => `<div class="blk-r"><div><b>${esc(t.person)}</b><small>${esc(t.what)} · <span class="mono">${esc(t.no)}</span> · ${esc(E.dateTime(t.at))}</small>
+      <small>${esc((t.details || []).filter(([k, v]) => v && ["Phone", "Tried by", "Tries"].includes(k)).map(([k, v]) => `${k}: ${v}`).join(" · "))}</small></div>${t.status === "waiting" ? pill("pending", "WAIT FOR REVIEW") : t.status === "rejected" ? pill("rejected", "NOT APPROVED") : pill("approved", "APPROVED")}${t.link ? `<a class="btn small" href="#${esc(t.link)}">Open</a>` : t.status === "waiting" ? `<a class="btn small" href="#requests">Review</a>` : ""}</div>`).join("")}</div></section>`);
   }
 
   // ---------- Edit Customer (the main Director, 2.2) ----------
@@ -935,7 +970,7 @@
     const cnt = (q) => q.then((r) => (r.error ? 0 : r.count || 0), () => 0);
     const head = { count: "exact", head: true };
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
-    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked] = await Promise.all([
+    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked, blackl] = await Promise.all([
       cnt(sb.from("customers").select("id", head).in("status", ["pending", "verified"])),
       cnt(sb.from("job_applications").select("id", head).eq("status", "submitted")),
       cnt(sb.from("change_requests").select("id", head).eq("status", "pending")),
@@ -953,10 +988,11 @@
       S.mainDirector ? cnt(sb.from("sales_checks").select("id", head).eq("status", "waiting")) : 0, // 3.99.744: the stores' sales to verify
       cnt(sb.from("card_reissue_requests").select("id", head).eq("status", "pending")), // 3.99.745
       cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")), // SQL 322
-      sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null) // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
+      sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null), // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
+      isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0 // 3.99.759 (SQL 318)
     ]);
     const mine = (k, n) => (asked ? asked[k] || 0 : n);
-    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "ID card request", "#requests"], [devReqs, "Trusted device request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
+    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "ID card request", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
       [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
@@ -1067,7 +1103,7 @@
     run();
   };
 
-  V.newcustomer = () => {
+  V.newcustomer = async (back) => {
     if (!E.canWrite("customers")) { toast("Only EMON HASAN and employees with Customer access can open customer accounts.", true); location.hash = "customers"; return; }
     E.shell("newcustomer", "New Customer", `
       <form class="window" id="ncForm" novalidate>
@@ -1138,7 +1174,8 @@
       const { data, error } = await personMatches({ p_first: first, p_last: last, p_fb_name: fb || null, p_fb_extra: fb2 || null, p_fb_link: link || null, p_phone: phone || null });
       if (my !== ckSeq || !$("#ncCheck")) return;
       const rows = error ? [] : data || []; // a failed check is made again by the database when the form is sent
-      blockedWhy = rows.find((r) => r.blocked) ? blockReason(rows.find((r) => r.blocked)) : "";
+      const open = rows.find((r) => r.blocked && r.status !== "closed"); // a closed account: the blacklist check decides (SQL 318)
+      blockedWhy = open ? blockReason(open) : "";
       $("#ncCheck").innerHTML = personCheckHtml(rows);
     };
     ["ncFirst", "ncLast", "ncPhone", "ncFb", "ncFb2", "ncFbLink"].forEach((k) => $("#" + k).addEventListener("input", () => { clearTimeout(ckTimer); ckTimer = setTimeout(personCheck, 400); }));
@@ -1170,6 +1207,8 @@
       E.setBusy(e.target, true, "Submitting");
       let c;
       try {
+        const who = { first_name: v("ncFirst"), middle_name: noMid ? "" : v("ncMiddle"), last_name: v("ncLast"), phone: v("ncPhone"), email: v("ncEmail"), facebook_name: v("ncFb"), facebook_link: v("ncFbLink"), extra_facebook_name: extra ? v("ncFb2") : "" };
+        if (!(await blacklistOk("customer", who, e.target))) return E.setBusy(e.target, false);
         const id = uuid();
         let photo_path = null;
         const photo = await E.slimFile($("#ncPhoto").files[0], "photo");
@@ -1197,6 +1236,8 @@
       if (failed) toast(`${E.many(failed, "requirement file")} failed to upload. You can add them from the profile.`, true);
       location.hash = `customer/${c.id}/submitted`;
     };
+    const f = $("#ncForm"), old = await approvedForm(back);
+    if (old && f.isConnected) { formFill(f, old); formWake(f); preview(); personCheck(); toast("Approved. Check the form, add the photo and files again, then submit."); }
   };
 
   // 3.80: no location check on a customer (the address only)
@@ -1487,6 +1528,7 @@
     if ($("#pfRequest")) $("#pfRequest").onclick = () => E.customerRequest(c, gctx);
     E.bindRequests(c, orders, gctx);
     E.standingBadge($("#pfStanding"), c, gctx);
+    if (c.status === "closed") blacklistTries(c.id, $(".cust-hero")); // 3.99.759
     if ($("#pfRank")) E.customerRanks().then((rk) => { // original lifetime net rank, fixed at Monday; only the Top 10 badge animates
       const el = $("#pfRank"), r = rk.get(c.id);
       if (!r || !el || el.dataset.cid !== c.id) return;
@@ -2337,7 +2379,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     void pic; // 3.99.235: a paper the Director issues carries the Director's stamp only
     return `<div class="inv-dir"><div class="inv-dir-sig"></div><div class="line"></div>${stampHtml(stampOf(d?.id, "EMON HASAN", "", true))}</div>`;
   }
-  // 3.99.766: SYSTEMS RECORD: what the sticker showed, as plain text on the invoice and the receipt (no sticker: EMON HASAN)
+  // 3.99.768: SYSTEMS RECORD: what the sticker showed, as plain text on the invoice and the receipt (no sticker: EMON HASAN)
   function sysRecord(rows, id) {
     const all = [...rows, ["Printed", E.dateTime(new Date().toISOString())], ["Printed By", S.profile?.full_name]].filter(([, v]) => v);
     return `<div class="sys-rec"><b>SYSTEMS RECORD</b>${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span><span data-trx="${esc(id || "")}"></span>
@@ -3513,7 +3555,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   Object.assign(E, {
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxSec, cxKv, uuid, idBox,
-    loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer
+    blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
 })();

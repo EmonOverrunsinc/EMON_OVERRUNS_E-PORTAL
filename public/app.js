@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.766"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.768"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.766"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.768"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3564,8 +3564,8 @@
         const ph = cuts[i + 1] - cuts[i];
         const part = opaqueCut(canvas, 0, cuts[i], cw, ph);
         const k = Math.min(w / cw, h / ph);
-        // 3.99.169: every sheet is A4 (an A5 receipt sits on the top half of an A4 portrait sheet)
-        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : [210, 297]; // 3.99.423: Letter stays Letter
+        // 3.99.768: an A5 paper (the Invoice, the Receipt) is an A5 landscape page in the PDF; every other sheet is A4
+        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : h === 148 ? [210, 148] : [210, 297]; // 3.99.423: Letter stays Letter
         if (!pdf) { pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() }); pdf.__eoUsed = true; }
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         pdf.addImage(await pngBytes(part), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
@@ -4171,7 +4171,7 @@
     if (window.EOApp?.print) return;
     setTimeout(() => { removeEventListener("beforeprint", began); if (!opened) show(); }, 1500);
   }
-  // 3.99.766: a word hidden in fine lines, like on a certificate: each line steps up by half a space where a letter stands.
+  // 3.99.768: a word hidden in fine lines, like on a certificate: each line steps up by half a space where a letter stands.
   // Sizes in mm; drawn once for each word
   const namePics = new Map();
   function hiddenWord(word) {
@@ -4257,7 +4257,7 @@
       if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
     drawTrx();
-    // 3.99.766: small words hidden in fine lines (hiddenWord): EMON OVERRUNS in two places and the paper's own name at the
+    // 3.99.768: small words hidden in fine lines (hiddenWord): EMON OVERRUNS in two places and the paper's own name at the
     // bottom. Only there: little ink, fast to print. Not on the ID card and the stickers
     let paperName = "";
     $$(".page", pv).forEach((page) => {
@@ -4345,7 +4345,7 @@
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
-      box.appendChild(img); (pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.766: on an A5 paper beside the SYSTEMS RECORD
+      box.appendChild(img); (pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.768: on an A5 paper beside the SYSTEMS RECORD
       if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.parentNode.removeChild(r);
     });
     // 3.99.306: the barcode stands centred under the Director's stamp (or the last signing place) when the paper has one
@@ -4831,7 +4831,7 @@
   sb.rpc = (name, args, opts) => {
     const auth = window.EO?.directorAuth;
     if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);
-    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, name === "request_decide" ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
+    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, ["request_decide", "blacklist_decide"].includes(name) ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
