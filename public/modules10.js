@@ -750,10 +750,10 @@
     $$("[data-og]").forEach((b) => (b.onclick = () => $(b.dataset.og)?.click())); // 3.99.30: the guide presses the old button
     const shut = !["pending", "approved", "completed"].includes(o.status);
     E.recordLock(o.id, shut ? "This order can no longer be changed" : "");
-    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { date: o.order_date, customerId: o.customer_id, recId: o.id, locked: shut }); };
+    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { date: o.order_date, topLeft: boxesText(o.total_boxes), customerId: o.customer_id, recId: o.id, locked: shut }); };
     $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { date: o.order_date, customerId: o.customer_id, locked: shut });
     // 3.38.1: everything in one PDF: the order (with its invoice and delivery), the Delivery Sheet with the boxes, the check photos
-    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { date: o.order_date, customerId: o.customer_id, recId: o.id, locked: shut }); };
+    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { date: o.order_date, topLeft: boxesText(o.total_boxes), customerId: o.customer_id, recId: o.id, locked: shut }); };
     bindBoxes(o, boxes, reload);
     if ((o.status === "approved" && w && !deliverNow) || canFixDelivery(o)) bindDelivery(o, boxes, urls, reload);
     E.insOrderStrip?.(o, $("#coIns")); // 3.72: insurance COVERED / EXPIRES, or Add Insurance before delivery
@@ -1356,10 +1356,7 @@
   // Prints: the PURCHASE ORDER (with the invoice and the delivery when completed) and the DELIVERY SHEET
   // ======================================================================
   // 3.39: the barcode carries the paper's secret code, and the QR code opens its Complete Delivery page (any phone camera)
-  const codesHtml = (o, extra = "") => {
-    const bar = `<img src="${E.pdf417DataUrl("EMONCO|" + o.order_no + (o.delivery_code ? "|" + o.delivery_code : ""))}" alt="" class="ph-bar"><div class="mono">${esc(o.order_no)}</div>${extra}`;
-    return bar;
-  };
+  const codesHtml = (o) => `<img src="${E.pdf417DataUrl("EMONCO|" + o.order_no + (o.delivery_code ? "|" + o.delivery_code : ""))}" alt="" class="ph-bar"><div class="mono">${esc(o.order_no)}</div>`;
   // 3.99.28: the QR code (it opens the paper's Complete Delivery page) is at the bottom left, not in the header
   const qrFoot = (o) => (o.delivery_code ? `<div class="doc-qr"><img src="${E.qrDataUrl(deliveryUrl(o.order_no, o.delivery_code))}" alt="QR code: verification"></div>` : "<div></div>");
   const asgCell = (o) => ((o._asg || []).length ? E.cell("Delivery By", o._asg.map((a) => `${a.full_name || ""}${a.employee_no ? ` (${a.employee_no})` : ""}`.trim()).filter(Boolean).join(", "), "span2") : ""); // 3.99.233
@@ -1374,7 +1371,7 @@
       <div class="psig one">${qrFoot(o)}${E.sigCol("Authorized Signature", sign)}</div>`; // 3.39: only EMON HASAN's approval signature
     const extraBoxes = done && inv ? 1 : 0;
     return E.pagedDoc({
-      head: E.printHead("PURCHASE ORDER", codesHtml(o, `<div class="co-bigbox">${esc(boxesText(o.total_boxes))}</div>`)), contHead: E.printHead("PURCHASE ORDER", ""),
+      head: E.printHead("PURCHASE ORDER", codesHtml(o)), contHead: E.printHead("PURCHASE ORDER", ""),
       // 3.39: no address on the order (the customer's account says where it goes)
       top: stLine(o) + E.box("Order", `<div class="pgrid2">${E.cell("Customer", fullName(c))}${E.cell("Account No", c.account_no || "")}${E.cell("Order No", o.order_no)}${E.cell("Batch No", o.reference || "")}
         ${E.cell("Date", mdy(o.order_date))}${E.cell("Due Date", mdy(dueOf(o)))}${E.cell("Terms of Payment", o.payment_terms || "")}${E.cell("Note", o.note || "")}${asgCell(o)}</div>`),
@@ -1428,7 +1425,7 @@
     const used = 9 + lines.length + (done && inv ? 4 : 0) + (o.delivered_at ? 3 : 0) + (pics.length ? 7 : 0);
     const rows = boxes.length ? boxes : [null];
     return E.pagedDoc({
-      head: E.printHead("PURCHASE ORDER — ALL DETAILS", codesHtml(o, `<div class="co-bigbox">${esc(boxesText(o.total_boxes))}</div>`)), contHead: E.printHead("PURCHASE ORDER — ALL DETAILS", ""),
+      head: E.printHead("PURCHASE ORDER — ALL DETAILS", codesHtml(o)), contHead: E.printHead("PURCHASE ORDER — ALL DETAILS", ""),
       top, boxTitle: `Boxes (${vsText(o.total_boxes, nBoxes(boxes), o.status === "completed").replace(/^([\d,]+) BOX /, (t, n) => (n === "1" ? t : `${n} BOXES `))})`,
       thead: `<tr><th>#</th><th>Serial No.</th><th>Code</th><th>Batch No.</th><th>Items</th><th>Brand</th><th>CTN</th><th class="num">Pcs</th></tr>`,
       rows, rowHtml: (b, i) => b ? `<tr class="ad-r"><td>${i + 1}</td><td class="mono">${b.serial_no ? esc(b.serial_no) : "-"}</td><td>${esc(b.code || "")}</td><td>${esc(b.batch_no || "")}</td><td>${esc(b.items || "")}</td><td>${esc(b.brand || "")}</td><td>${esc(b.ctn || "")}</td><td class="num">${qtyText(b.pcs)}</td></tr>`

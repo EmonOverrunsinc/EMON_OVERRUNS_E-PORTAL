@@ -1799,7 +1799,7 @@
   // attached invoice and receipt copies. System-generated: no signature lines.
   // 3.99.782: on the line above the letterhead: the UID at the left, the month of the statement in red at the right (no day)
   const soaTop = (c, start, end) => ({ customerId: c.id, topLeft: c.uid ? `UID ${E.uidText(c.uid)}` : "",
-    topText: [...new Set([monthText(start), monthText(end)])].filter(Boolean).join(" - ").toUpperCase() });
+    topText: [...new Set([monthText(start), monthText(end)])].filter(Boolean).map((m) => m.replace(/ \d{4}$/, "")).join(" - ").toUpperCase() }); // no year (it stands in PERIOD COVERED)
   function soaPages(c, p, txns, images) {
     let bal = p.opening;
     const rows = txns.map((x) => { bal += x.debit - x.credit; return { ...x, bal }; });
