@@ -616,7 +616,7 @@ a.mini-brand { color: inherit; text-decoration: none; }
 .mini-content main { max-width: 1100px; margin: 0 auto; }
 
 /* Document cards: the system form until the signed copy is uploaded, then the signed copy only */
-.docgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin: 6px 0 12px; }
+.docgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; margin: 6px 0 12px; }
 /* 2.6.5 document cards: a clean record card — type tag, title, status line, then the actions under a thin rule */
 .doccard { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 12px; padding: 12px 14px 10px; background: #fff; border: 1px solid var(--panel-line); border-top: 3px solid var(--title-1); border-radius: 8px; box-shadow: 0 1px 3px rgba(29, 79, 176,.08); transition: box-shadow .2s, opacity .2s; animation: rise .4s ease backwards; }
 .doccard:hover { box-shadow: 0 4px 12px rgba(29, 79, 176,.12); }
@@ -5977,10 +5977,11 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .ri-th .btn[data-riprint] { justify-self: start; margin-top: 4px; }
 /* 3.99.523: THE PROOF ON A SIGNED AGREEMENT: signature, stamp and the QR to verify; the text alone is a SPECIMEN */
 .lg-print .lg-proof { display: grid; grid-template-columns: minmax(0, 90mm) auto; justify-content: space-between; gap: 12px; align-items: end; margin-top: 8px; padding: 8px 10px; border: 1px solid #c9d6ee; border-radius: 6px; text-transform: none; }
-.lgp-sig { display: grid; justify-items: center; text-align: center; gap: 2px; }
-.lgp-sig img { max-height: 15mm; max-width: 60mm; object-fit: contain; margin-bottom: -4mm; }
-.lgp-sig i { display: block; width: 100%; border-top: .3mm solid #1d2433; }
-.lgp-sig b { font-size: 8.4pt; color: #1d4fb0; } .lgp-sig small, .lgp-qr small { font-size: 6.8pt; color: #5b6577; letter-spacing: .03em; }
+/* 3.99.790: what the person did on the screen: the ticked box, Submit, name, EOID, date (nobody signs by hand there) */
+.lgp-did { display: grid; justify-items: start; gap: 2.5mm; } .lgp-tick { display: flex; align-items: center; gap: 2.5mm; font-size: 9pt; }
+.lgp-tick i { flex: none; display: grid; place-items: center; width: 4.6mm; height: 4.6mm; border-radius: .8mm; background: #1d4fb0; color: #fff; } .lgp-tick i svg { width: 3.6mm; height: 3.6mm; stroke-width: 3.5; }
+.lgp-btn { display: inline-flex; align-items: center; gap: 1.5mm; padding: 1.6mm 6mm; border-radius: 1.4mm; background: #1d4fb0; color: #fff; font-size: 9pt; font-weight: 700; } .lgp-btn svg { width: 3.6mm; height: 3.6mm; }
+.lgp-did p { display: flex; flex-wrap: wrap; gap: 1mm 5mm; margin: 0; font-size: 8.4pt; color: #2a3550; } .lgp-did p b { color: #1d4fb0; } .lgp-qr small { font-size: 6.8pt; color: #5b6577; letter-spacing: .03em; }
 .lgp-qr { display: grid; justify-items: center; gap: 1px; } .lgp-qr img { width: 22mm; height: 22mm; }
 .lg-specnote { margin: 8px 0 0; padding: 5px 8px; border: 1px dashed #b3261e; border-radius: 5px; color: #b3261e; font-size: 7.6pt; text-align: center; }
 /* 3.99.523: THE PAYSLIP AS 2 A5 COPIES ON ONE A4 (EMPLOYEE COPY · OFFICE COPY), no cut line, the collection voucher style */
@@ -8164,8 +8165,12 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page .vd > div { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 1.5ch; padding: clamp(.4mm, (104mm / var(--rows) - 4.7mm) / 2, 5mm) 0; break-inside: avoid; }
 .page .vd :is(dt, dd) { margin: 0; text-transform: uppercase; overflow-wrap: anywhere; } .page .vd dd { font-weight: 700; } .page .vd dd.key { text-transform: none; }
 @media print { .page.a5l:has(.vd) { min-height: 147mm; height: 147mm; overflow: hidden; } }
-.page .cc-say { margin: 6mm 0 0; text-align: center; font-size: 11pt; font-weight: 700; color: #000; }
-.page .cc-end { display: flex; justify-content: space-between; align-items: flex-end; margin: 7mm 0 0 8mm; break-inside: avoid; } .page .cc-end > img { width: 28mm; height: 28mm; image-rendering: pixelated; } .page .cc-sign { width: 62mm; text-align: center; } .page .inv-top:has(.code-top) { position: relative; margin-top: -2.5mm; }
-.page .code-top { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-start; gap: 5mm; } .page .code-top > img { margin-top: 2.5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .page .code-top > .pg-code:not(.sys-code .pg-code) { margin: 0; } .page .cc-sign > .cc-line { height: .3mm; background: #000; margin-bottom: 1.5mm; }
+/* 3.99.790: the certification on a CERTIFIED TRUE COPY: a red rubber stamp, solid red (clear on a black laser print too) */
+.page .cc { display: grid; grid-template-columns: 84mm 62mm; justify-content: space-between; align-items: end; margin: 6mm 4mm 0; break-inside: avoid; color: #111; }
+.page .cc-stamp { width: 74mm; margin: 1mm 0 3mm 2mm; padding: 1.8mm 2mm 1.6mm; border: .7mm solid #c81e1e; border-radius: 1.6mm; box-shadow: inset 0 0 0 .5mm #fff, inset 0 0 0 .8mm #c81e1e; transform: rotate(-2deg); text-align: center; color: #c81e1e; font-family: Arial, Helvetica, sans-serif; text-transform: uppercase; }
+.page .cc-stamp b { display: block; font-size: 14pt; line-height: 1.15; font-weight: 900; letter-spacing: .04em; white-space: nowrap; } .page .cc-stamp span { display: block; margin-top: .6mm; font-size: 10.5pt; line-height: 1.15; font-weight: 800; letter-spacing: .08em; }
+.page .cc p { margin: 0; font: 600 8pt/1.35 Arial, Helvetica, sans-serif; } .page .cc-sign { text-align: center; } .page .cc-line { height: .3mm; margin-bottom: 1.5mm; background: #000; }
+.page .sys-end:has(> .cc) { position: relative; } .page .cc.side { position: absolute; top: 0; right: 0; width: 42mm; display: block; margin: 0; } .page .cc.side .cc-stamp { width: 40mm; margin: .6mm auto 1.6mm; padding: 1.3mm 0 1.1mm; border-width: .5mm; } .page .cc.side .cc-stamp b { font-size: 8pt; letter-spacing: 0; } .page .cc.side .cc-stamp span { font-size: 7pt; }
+.page .cc.side p { font-size: 5.6pt; text-align: center; } .page .cc.side .cc-sign { margin-top: 8mm; }
 .page .inv-top.named { display: flex; justify-content: space-between; align-items: center; } .page .inv-top.named > span { float: none; white-space: nowrap; } .page .inv-top.named > img { flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .inv-top.next { position: absolute; top: 13.5mm; left: 14mm; right: 18mm; margin: 0; }

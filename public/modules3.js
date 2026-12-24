@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const E = window.EO;
-  const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, meId, pill, toast, fail, ic, busy, num, verifyUrl } = E;
+  const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, meId, pill, toast, fail, ic, busy, num } = E;
   const V = window.EO_VIEWS;
 
   // Large phone photos are resized before upload (max 1600 px, JPEG).
@@ -442,6 +442,10 @@
     Employee: ["employees", "employee_no", "employee"], Project: ["projects", "project_no", "project"], "Project Payment": ["project_payments", "payment_no", "project", "project_id"],
     "E-Bill": ["stock_bills", "bill_no", "stockbill"], "E-Bill Statistics": ["stock_bills", "bill_no", "stockbill"], "Stock-Bill Statistics": ["stock_bills", "bill_no", "stockbill"]
   };
+  // 3.99.790: the original paper of each record, as its page prints it (E.paper); the others have no paper of their own
+  const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Statement of Account": "soa:", "Payment Voucher": "pv", Payslip: "slip",
+    "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection" };
+  Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"] });
   // the papers with one total amount: their first numbers and their document codes (payslips are never checked)
   const AMOUNT_NO = /^(?:(?:INV|ACK|PAY|CLN|EOC|CV|RPT|SOA|ORD|PO|PVC)-|(?:BD|MN)\d{8})/;
   V.verify = async (code) => {
@@ -556,7 +560,7 @@
         if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + t.toUpperCase()) history.replaceState(null, "", "#verify/" + encodeURIComponent(t.toUpperCase()));
         $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the voucher")}</div>`;
         const cv = await E.cvVerify(t);
-        if (cv) { if ($("#vfResult")) { $(".verify-hero").hidden = true; window.scrollTo(0, 0); $("#vfResult").innerHTML = cv; } return; }
+        if (cv) { if ($("#vfResult")) { $(".verify-hero").hidden = true; window.scrollTo(0, 0); $("#vfResult").innerHTML = cv; certButton(); } return; }
       }
       $("#vfCode").value = t.replace(/^.*#verify\//i, "");
       // 3.99.93: a SECURITY SEAL no (16 digits): genuine or not, and what it belongs to
@@ -583,7 +587,7 @@
       $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Searching the records")}</div>`;
       // 3.72: an insurance certificate (INS-…) or an order with coverage (OR-…)
       const insHtml = await E.insVerify?.($("#vfCode").value);
-      if (insHtml) { if ($("#vfResult")) { $(".verify-hero").hidden = true; $("#vfResult").innerHTML = insHtml; } return; }
+      if (insHtml) { if ($("#vfResult")) { $(".verify-hero").hidden = true; $("#vfResult").innerHTML = insHtml; certButton(); } return; }
       const shown = $("#vfCode").value;
       if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + shown) history.replaceState(null, "", "#verify/" + encodeURIComponent(shown));
       // 3.99.403: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is checked by its record's number
@@ -613,8 +617,9 @@
         <table class="vf-fields"><tbody>${(data.fields || []).map(([k, v]) => `<tr class="${/^Net (Profit|Loss)/.test(k) ? "vf-hl" : ""}"><th>${esc(k)}</th><td>${esc(E.fixDates(v))}</td></tr>`).join("")}</tbody></table>
         ${data.limited ? `<div class="vf-limited">${ic("shield")} Details: staff only</div>` : ""}
         <div class="vf-when">Checked ${esc(E.dateTime(checked.toISOString()))}</div>
-        ${inside ? `<div class="btnrow center"><button type="button" class="btn primary" id="vfPrint">${ic("print")} Validation</button>${S.mainDirector ? `<button type="button" class="btn" id="vfCopy">${ic("shield")} Certified True Copy</button>` : ""}${OPEN[data.type] ? `<button type="button" class="btn" id="vfOpen">${ic("eye")} Open Record</button>` : ""}</div>` : ""}</div>`;
-      [["#vfPrint", false], ["#vfCopy", true]].forEach(([id, cert]) => { const b = $(id); if (b) b.onclick = async () => { b.disabled = true; try { await checkedPaper(data, checked, cert); } finally { b.disabled = false; } }; });
+        ${inside ? `<div class="btnrow center"><button type="button" class="btn primary" id="vfPrint">${ic("print")} Validation</button>${S.mainDirector && (PAPER_OF[data.type] || data.type === "Daily Sales Report") ? `<button type="button" class="btn" id="vfCopy">${ic("shield")} Certified True Copy</button>` : ""}${OPEN[data.type] ? `<button type="button" class="btn" id="vfOpen">${ic("eye")} Open Record</button>` : ""}</div>` : ""}</div>`;
+      if ($("#vfPrint")) $("#vfPrint").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await validationPaper(data, checked); } finally { b.disabled = false; } };
+      if ($("#vfCopy")) $("#vfCopy").onclick = (e) => certifiedCopy(data.type, data.number, e.currentTarget);
       if ($("#vfOpen")) $("#vfOpen").onclick = async () => {
         const [table, col, route, via] = OPEN[data.type];
         const { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, data.number).maybeSingle();
@@ -635,38 +640,58 @@
   // 3.99.786: the two papers of the check:
   // VALIDATION (every employee): A5 across, 3.99.788: nothing on it but the data in typewriter letters (asked by EMON HASAN).
   // Its TRX ID is a new one for each print: it says when it was made.
-  // CERTIFIED TRUE COPY (EMON HASAN only): the record with the words of the certification, on A4 with the record's own TRX ID.
-  // 3.99.788: its barcode and hidden name stand at the top beside the date; the QR code to check it online stands left of the signature (EMON HASAN).
-  // Its signature line is empty: he signs it by hand after printing.
-  async function checkedPaper(d, when, certified = false) {
-    if (certified && !S.mainDirector) return;
-    const at = when.toISOString(), me = meId(), name = S.profile?.full_name || "", [table, col] = (certified && OPEN[d.type]) || [];
-    const [rec, trx] = await Promise.all([table ? sb.from(table).select("id").eq(col, d.number).maybeSingle().then((r) => r.data, () => null) : null,
-      certified ? "" : sb.rpc("doc_trx").then((r) => r.data?.new || "", () => ""),
-      E.needLib("bwip").catch(() => {}), E.loadSigners?.([me])?.catch?.(() => {}), ...[400, 700].map((w) => document.fonts?.load(`${w} 10pt "Courier Prime"`).catch(() => {}))]);
+  async function validationPaper(d, when) {
+    const at = when.toISOString();
+    const [trx] = await Promise.all([sb.rpc("doc_trx").then((r) => r.data?.new || "", () => ""), ...[400, 700].map((w) => document.fonts?.load(`${w} 10pt "Courier Prime"`).catch(() => {}))]);
     // Stored codes in plain words (cash → Cash); empty values and the amount due are left out.
     const plain = (v) => /^[a-z][a-z ]*$/.test(String(v)) ? String(v).replace(/\b[a-z]/g, (x) => x.toUpperCase()) : String(v);
     const fields = (d.fields || []).filter(([k, v]) => v != null && !["", "—", "-"].includes(String(v).trim()) && !/^amount due/i.test(k));
     const idField = fields.find(([, v]) => String(v) === String(d.number));
     const rest = fields.filter((f) => f !== idField);
-    // the QR code checks the record again: a customer by the Public ID key, an e-bill only by its secret code
-    const key = d.type === "Customer Account" ? (fields.find(([k]) => k === "Public ID") || [])[1]
-      : /^(E-Bill|E-Bill Statistics|Stock-Bill Statistics)$/.test(d.type) ? (fields.find(([k]) => k === "Secret Code") || [])[1] : null;
-    const rows = [...(certified ? [] : [["Record", d.type]]), [d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No", d.number],
+    const rows = [["Record", d.type], [d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No", d.number],
       ...rest.map(([k, v]) => [k, E.fixDates(plain(v))]), ...(d.status && !rest.some(([k]) => /status/i.test(k)) ? [["Status", String(d.status).toUpperCase()]] : []),
-      [certified ? "Certification No" : "Validation No", (certified ? "C" : "V") + at.replace(/\D/g, "").slice(2, 14)], [certified ? "Certified On" : "Checked", E.dateTime(at)], ...(trx ? [["TRX ID", trx]] : [])];
-    if (!certified) {
-      if (!trx) toast("The TRX ID cannot be made. Check the internet.", true);
-      const page = `<dl class="vd" style="--rows:${Math.ceil(rows.length / 2)}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`;
-      E.openPreview(`Validation ${d.number}`, [page], { size: "a5l", onePage: true, bare: true });
-      return;
-    }
-    const stamp = E.stampOf?.(me, name);
-    const page = `${E.printHead("CERTIFIED TRUE COPY", `<img src="${E.pdf417DataUrl(String(d.number))}" alt="" class="ph-bar"><div class="mono">${esc(d.number)}</div>`)}
-      ${E.box(d.type, `<div class="pgrid2">${rows.map(([k, v]) => E.cell(k, v)).join("")}</div>`)}
-      <p class="cc-say">I certify that this is a true copy of the record kept in the ${esc(E.APP)}.</p>
-      <div class="cc-end"><img src="${E.qrDataUrl(verifyUrl(key || d.number))}" alt="Verification QR code"><div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(stamp) || ""}</div></div>`;
-    E.openPreview(`Certified True Copy ${d.number}`, [page], { onePage: true, codeTop: true, ...(rec ? { recId: rec.id } : {}) });
+      ["Validation No", "V" + at.replace(/\D/g, "").slice(2, 14)], ["Checked", E.dateTime(at)], ...(trx ? [["TRX ID", trx]] : [])];
+    if (!trx) toast("The TRX ID cannot be made. Check the internet.", true);
+    const page = `<dl class="vd" style="--rows:${Math.ceil(rows.length / 2)}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`;
+    E.openPreview(`Validation ${d.number}`, [page], { size: "a5l", onePage: true, bare: true });
+  }
+  // CERTIFIED TRUE COPY (EMON HASAN only): 3.99.790: the original paper itself, opened by its own page, with a red stamp and the
+  // day it was certified. Its signature line is empty: he signs it by hand after printing.
+  async function certifiedCopy(type, no, btn) {
+    if (!S.mainDirector) return;
+    btn.disabled = true;
+    try {
+      let key = PAPER_OF[type], hash = "";
+      const day = type === "Daily Sales Report" && String(no).match(/^(?:DSR-)?(.+)-(\d{4})(\d\d)(\d\d)$/i);
+      if (day) {
+        const code = (x) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const shop = ((await sb.from("outlets").select("id, code")).data || []).find((o) => code(o.code) === code(day[1]));
+        key = `dsr:${day[2]}-${day[3]}-${day[4]}`; if (shop) hash = `outlet/${shop.id}/${day[2]}-${day[3]}`;
+      } else {
+        const [table, col, route, via] = OPEN[type], { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, no).maybeSingle();
+        if (key === "soa:") key += no;
+        if (row) hash = `${route}/${via ? row[via] : row.id}`;
+      }
+      if (!hash) return toast("The record could not be opened.", true);
+      await Promise.all([E.loadSigners?.([meId()])?.catch?.(() => {}), E.loadSignatures?.()?.catch?.(() => {})]);
+      E.forgetPaper(key);
+      location.hash = hash;
+      for (let t = 0; t < 200 && !E.paper(key); t++) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (location.hash.slice(1) !== hash) return; // another page was opened meanwhile
+      }
+      if (!E.paper(key)) return toast("This record has no paper to print.", true);
+      S.certNext = `<div class="cc"><div class="cc-l"><div class="cc-stamp"><b>CERTIFIED TRUE COPY</b><span>${esc(mdy(E.isoToday()))}</span></div>
+        <p>I hereby certify that this is a true copy of the original record kept in the ${esc(E.APP)}.</p></div>
+        <div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(E.stampOf?.(meId(), S.profile?.full_name || "")) || ""}</div></div>`;
+      await E.paper(key)();
+    } finally { btn.disabled = false; setTimeout(() => { S.certNext = ""; }, 15000); }
+  }
+  // the button under a found coverage certificate or collection voucher
+  function certButton() {
+    const box = $("#vfResult [data-cert]"); if (!box || !S.mainDirector) return;
+    box.insertAdjacentHTML("beforeend", `<div class="btnrow center"><button type="button" class="btn" id="vfCopy">${ic("shield")} Certified True Copy</button></div>`);
+    $("#vfCopy").onclick = (e) => certifiedCopy(box.dataset.cert, box.dataset.no, e.currentTarget);
   }
 
   // ======================================================================

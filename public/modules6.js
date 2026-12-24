@@ -781,6 +781,7 @@
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
     $("#cvPdf").onclick = async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
       E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, date: unpaid(v) ? v.issued_on || v.cv_date : v.cv_date, trx: v.id, file: v.cv_no, size: "letter" }); }; // 3.99.527: the PDF is named by the voucher no
+    E.paper("collection", $("#cvPdf").onclick);
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
     // 3.99.664: the Director approves (the change is saved now and the paper says CORRECTED) or rejects the change; the employee is told
     const decide = async (ok) => {
@@ -952,7 +953,7 @@
     const { data, error } = await sb.rpc("cv_verify", { p_code: code });
     if (error || !data?.found) return null;
     const s = data.state, cls = s === "PAID" ? "vf-ok" : s === "EXPIRED" ? "vf-bad" : "vf-ok vf-warn";
-    return `<div class="${cls} vf-cv"><div class="vf-seal">${s === "PAID" ? ic("check") : s === "EXPIRED" ? "!" : ic("clock")}</div><div class="vf-title">${esc(s)}</div>
+    return `<div class="${cls} vf-cv" data-cert="Collection Voucher" data-no="${esc(data.cv_no)}"><div class="vf-seal">${s === "PAID" ? ic("check") : s === "EXPIRED" ? "!" : ic("clock")}</div><div class="vf-title">${esc(s)}</div>
       <div class="vf-sub"><b>COLLECTION VOUCHER ${esc(data.cv_no)} · ${esc(s === "PAID" ? `PAID ON ${mdy(data.paid_on)}` : s === "EXPIRED" ? `CANCELLED · EXPIRED ${mdy(data.pay_by)}` : `NOT PAID YET · PAY BEFORE ${mdy(data.pay_by)}`)}</b></div>
       <table class="vf-fields"><tbody><tr><th>Voucher No</th><td>${esc(data.cv_no)}</td></tr><tr><th>Purpose</th><td>${esc(data.purpose)}</td></tr>
         ${data.amount == null ? "" : `<tr><th>Amount</th><td>PHP ${peso(data.amount)}</td></tr>`}<tr><th>Issue Date</th><td>${esc(mdy(data.issued_on))}</td></tr>

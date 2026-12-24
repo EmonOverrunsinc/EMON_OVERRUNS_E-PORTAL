@@ -484,6 +484,9 @@
           <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}
       </div></div>`;
   }
+  // 3.99.790: the print of a paper by its key: set by the record's page, used by the CERTIFIED TRUE COPY of Verify
+  const paper = (key, print) => (print ? DC.set(key, { att: [], print }) : DC.get(key)?.print);
+  const forgetPaper = (key) => DC.delete(key);
   function bindDocCards(root, reload) {
     // the Director's signature is loaded first, so an approved document prints with it
     $$("[data-dc-print]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await loadSignatures().catch(() => {}); await DC.get(b.dataset.dcPrint)?.print(); } finally { b.disabled = false; } }));
@@ -1860,6 +1863,7 @@
       rows.push({ start: m, from, end, opening, debit, credit, closing: opening + debit - credit, no: soaNo(m, c), live: m === cm });
     }
     rows.reverse();
+    rows.forEach((r) => paper(`soa:${r.no}`, () => printSoa(c, r, txns, invs)));
     box.innerHTML = `<div class="btnrow"><button type="button" class="btn" id="soaAll">${ic("print")} Print All Transactions</button></div>
       ${E.grid({ cols: [
         { label: "Period", get: (r) => (r.live ? `${monthText(r.start)} (to date)` : monthText(r.start)).toUpperCase() }, { label: "Statement No", get: (r) => r.no },
@@ -2172,8 +2176,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${linksOn && active.length ? `<div class="lp-sum"><span>Linked to this invoice</span><b>PHP ${peso(active.reduce((s, l) => s + num(l.amount), 0))}</b>${need > 0.004 ? `<span>Still needed from a payment</span><b>PHP ${peso(need)}</b>` : ""}</div>` : ""}</div>
       ${ins && E.insBox ? E.insBox(ins) : ""}
       <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the ERP System · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await loadSignatures(); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id, recId: inv.id, date: inv.invoice_date }); }) })}
-        ${copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", sub: "Upload the invoice", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form" })}</div>
-      <div><b>Other Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No other files.")}</div>
+        ${(att.pending || []).some((a) => a.kind === "signed_form") ? copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form", canUpload: false }) : ""}</div>
+      <div><b>Other Files</b>${filesHtml(att, "No other files.")}</div>
       </div>
       <div class="wfoot">${tools("customer_invoices", inv, `Invoice ${inv.invoice_no}`, { reload: () => V.invoice(id), afterDelete: () => (location.hash = "invoices") })}
         ${(E.canWrite("payments") || E.canWrite("invoices")) && ["active", "suspended", "closed"].includes(inv.customer_status) ? `<a class="btn" href="#newpayment/${inv.customer_id}">Record Payment</a>` : ""}
@@ -3613,7 +3617,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // shared with modules2.js and modules3.js
   Object.assign(E, {
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
-    docCard, bindDocCards, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxSec, cxKv, uuid, idBox,
+    docCard, bindDocCards, paper, forgetPaper, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
