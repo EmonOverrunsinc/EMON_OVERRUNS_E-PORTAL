@@ -1,15 +1,13 @@
-/* EMON OVERRUNS ERP SYSTEM — Gate Pass Clearance for Delivery (3.5) and the customer's Request menu (3.10).
-   One simple rule on the customer profile: an ACTIVE (open) account that keeps within its credit limit and pays before it is
-   overdue is cleared for delivery, and the portal issues a GATE PASS CLEARANCE FOR DELIVERY. Any other account is not cleared
-   and the portal says why (suspended or closed, an overdue invoice, over the credit limit). Every gate pass issued is written
-   in the customer's history.
-   REQUEST (on the customer profile): Account Balance, Gate Pass, and the account status requests: Restrict
-   (suspend), Lift Restriction, Close and Reopen. A status request waits for the Director, who approves or rejects it on the
-   same profile (the Director's own request is carried out at once); a closed account also gets its Certificate of Closure. */
+/* EMON OVERRUNS ERP SYSTEM — the customer's standing (3.18) and Request menu (3.10).
+   STANDING: the whole record of an account (balance, overdue, limit, how it pays): TRUSTED, REGULAR or NEW.
+   REQUEST (on the customer profile): Account Balance and the account status requests: Restrict (suspend), Lift Restriction,
+   Close and Reopen. A status request waits for the Director, who approves or rejects it on the same profile (the Director's
+   own request is carried out at once); a closed account also gets its Certificate of Closure.
+   3.99.782: the Gate Pass Clearance and the Update Information Form were taken out (asked by EMON HASAN). */
 (() => {
   "use strict";
   const E = window.EO;
-  const { sb, S, C, esc, peso, isoToday, isoDay, mdy, $, $$, isAdmin, isStaff, toast, fail, ic, num, fullName, verifyUrl } = E;
+  const { sb, S, C, esc, peso, isoToday, isoDay, mdy, $, $$, isAdmin, toast, fail, ic, num, fullName, verifyUrl } = E;
   const V = window.EO_VIEWS;
 
   // What the records say today: cleared or not, and why not.
@@ -25,10 +23,6 @@
     if (limit != null && bal > limit + 0.004) reasons.push(`Over the credit limit: balance PHP ${peso(bal)} is above the limit PHP ${peso(limit)}.`);
     return { ok: !reasons.length, reasons, overdue, owed, bal, limit, today };
   }
-  const stampNo = (c) => {
-    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
-    return `GP-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}-${c.account_no || c.application_no}`;
-  };
   const tr2 = (k, html) => `<tr><th>${esc(k)}</th><td>${html}</td></tr>`;
   // The person issuing: the Director's own signature is printed; anyone else signs the paper.
   // 3.99.27: the customer's verification QR code is at the bottom left, beside the signature (not in the header)
@@ -41,10 +35,8 @@
     ${qr && c.public_id ? `<img src="${E.qrDataUrl(verifyUrl(c.public_id))}" alt="Verification QR code" class="ph-qr">` : ""}</div>`;
 
   // ----------------------------------------------------------------------
-  // 3.15: the Gate Pass looks at the customer's whole record first (invoices, payments, overdue, credit memos, returns,
-  // the gaps between payments, how many days the customer takes to pay) and then clears the delivery or says why not.
-  // A delivery that is not cleared can be sent to the Director as a Request for Clearance: approved = the gate pass
-  // prints (cleared by the Director); rejected = HOLD FOR DELIVERY, with the Director's note. Every request is kept.
+  // 3.15: the customer's whole record (invoices, payments, overdue, credit memos, returns, the gaps between payments, how many
+  // days the customer takes to pay). An old Request for Clearance still waiting can be approved or rejected on the profile.
   // ----------------------------------------------------------------------
   const GATE = "Gate Pass Clearance";
   // the trusted-customer rule (3.16): every line must be met
@@ -151,100 +143,8 @@
         ${a.pays.slice(-12).map((p, j, last) => { const k = a.pays.length - last.length + j; return `<tr><td>${esc(mdy(p.paid_date))}</td><td>${esc(p.receipt_no || "")}</td><td class="num">${peso(p.amount)}</td><td class="num">${k ? a.gaps[k - 1].gap : "—"}</td></tr>`; }).reverse().join("")}</tbody></table>` : ""}`;
   }
 
-  function gatePage(c, no, a, approved = null) {
-    return `${E.printHead("GATE PASS CLEARANCE FOR DELIVERY", codes(c, no))}
-      <div class="cert-no"><span>Gate Pass No: <b>${esc(no)}</b></span><span>Date Issued: <b>${esc(E.dateTime(new Date().toISOString()))}</b></span></div>
-      <div class="dc-head gp-clear"><b>CLEARED FOR DELIVERY</b><small>${approved ? `Cleared by EMON HASAN's approval of request ${esc(approved.order_no)}${approved.review_note ? ": " + esc(approved.review_note) : "."}` : a.byTrust ? `Cleared as a trusted customer: business since ${esc(mdy(a.since))}, buys regularly and keeps paying.` : ""}</small></div>
-      <p class="cert-to">TO WHOM IT MAY CONCERN:</p>
-      <p class="cert-body">This is to certify that the account of <b>${esc(fullName(c).toUpperCase())}</b>, Account No <b class="nw">${esc(c.account_no || "")}</b>, was checked by ${esc(C.company.name)}
-        on <span class="nw">${esc(mdy(a.today))}</span>${approved ? " and the delivery was approved by EMON HASAN" : a.byTrust ? ". The account is <b>ACTIVE</b> and is cleared as a <b>TRUSTED CUSTOMER</b> (an old account that buys regularly and keeps paying)" : `. The account is <b>ACTIVE</b>, ${a.limit != null ? "within its credit limit " : ""}and has no overdue invoice`}.
-        This gate pass is good for deliveries on <span class="nw">${esc(mdy(a.today))}</span> only.</p>
-      <div class="ol-sec">ACCOUNT</div>
-      <table class="ol-grid"><tbody>${tr2("Name of Customer", esc(fullName(c)))}${tr2("Account No", esc(c.account_no || "—"))}
-        ${tr2("Account Status", esc(String(c.status || "").toUpperCase()))}${tr2("Credit Limit", a.limit != null ? `PHP ${peso(a.limit)}` : "No limit set")}
-        ${tr2("Balance Due Today", `PHP ${peso(Math.max(a.bal, 0))}`)}${tr2("Overdue Invoices", a.overdueNow.length ? `${a.overdueNow.length} · PHP ${peso(a.owed)}` : "None")}</tbody></table>
-      <div class="ol-sec">PAYMENT RECORD</div>
-      <table class="ol-grid"><tbody>${tr2("Rating", esc(a.rating))}${tr2("Invoices / Paid", `${a.invs.length} / ${a.paid.length}`)}${tr2("Average Days to Pay", a.avgDays == null ? "—" : `${a.avgDays} days`)}
-        ${tr2("Paid on Time", a.onTime == null ? "—" : `${a.onTime}%${a.late.length ? ` (${a.late.length} late)` : ""}`)}${tr2("Average Gap Between Payments", a.avgGap == null ? "—" : `${a.avgGap} days`)}
-        ${tr2("Last Payment", a.lastPay ? esc(mdy(a.lastPay)) : "—")}${tr2("Business With Us Since", `${esc(mdy(a.since))} (${a.months} months)`)}
-        ${a.byTrust ? tr2("Cleared As", "<b>TRUSTED CUSTOMER</b>") : ""}</tbody></table>
-      ${issuerBlock(c)}
-      <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
-  }
-  async function issueGate(c, a, approved = null) {
-    await E.loadSignatures().catch(() => {});
-    const no = stampNo(c);
-    issueDoc(c, "Gate Pass", no, gatePage(c, no, a, approved), approved ? `Cleared by EMON HASAN (${approved.order_no})` : `${a.byTrust ? "Cleared as a trusted customer" : "Cleared for delivery"} · balance PHP ${peso(a.bal)}`);
-  }
-
-  // The Director decides a Request for Clearance (from the profile or the gate pass window): a note, then approve / hold
-  // The decision on a Request for Clearance; approved = the gate pass prints. Gives back the error, if any.
-  async function applyDecision(c, a, o, action, note) {
-    const here = E.stillHere();
-    const { data: r, error } = await sb.rpc("review_order_letter", { p_id: o.id, p_action: action, p_note: note || null });
-    if (error) return error;
-    toast(action === "approve" ? "Clearance approved." : "HOLD FOR DELIVERY recorded.");
-    if (!here()) return null; // 3.35: the person went to another page meanwhile: the decision is saved, nothing pops up there
-    await V.customer(c.id);
-    if (action === "approve") issueGate(c, a, { ...o, ...(r || {}), review_note: note });
-    return null;
-  }
-  function decideGate(c, ctx, o, action, a = analyse(c, ctx)) {
-    const m = E.modal(`${action === "approve" ? "Approve Clearance" : "Hold for Delivery"} — ${o.order_no}`, `
-      <div class="gp-verdict ${action === "approve" ? "ok" : "no"}"><span>${ic(action === "approve" ? "check" : "x")}</span><div><b>${action === "approve" ? "APPROVE: CLEAR THE DELIVERY" : "REJECT: HOLD FOR DELIVERY"}</b>
-        <small>Asked by ${esc(o.created_by_name || "")} on ${esc(mdy(o.order_date))}${o.details ? " · " + esc(o.details.split("\n")[0]) : ""}</small></div></div>
-      ${a.reasons.length ? `<ul class="gp-why">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
-      ${analysisHtml(a)}
-      <div class="fields wide" style="margin-top:10px"><label for="gdNote">EMON HASAN's note${action === "reject" ? " *" : ""}</label><textarea id="gdNote" rows="2" maxlength="600" placeholder="${action === "approve" ? "e.g. approved for today's delivery only" : "e.g. hold until the overdue invoices are paid"}"></textarea></div>`,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ${action === "approve" ? "primary" : "danger"}" data-ok>${action === "approve" ? `${ic("check")} Approve &amp; Print Gate Pass` : `${ic("x")} Hold for Delivery`}</button>`, { wide: true });
-    $("[data-x]", m.el).onclick = m.close;
-    $("[data-ok]", m.el).onclick = async (e) => {
-      const note = $("#gdNote", m.el).value.trim();
-      if (action === "reject" && !note) { $("#gdNote", m.el).focus(); return toast("Please state why the delivery is on hold.", true); }
-      const btn = e.currentTarget; btn.disabled = true;
-      m.close();
-      const error = await applyDecision(c, a, o, action, note);
-      if (error) fail(error, "Could not record the decision");
-    };
-  }
-  // The Gate Pass history of the customer: every Request for Clearance (waiting / approved / on hold) and every gate pass issued
-  // 3.69: ONE line for each request: what the system said, what EMON HASAN did, and the status
-  // (CLEARED, or FREEZE ACCOUNT while it is on hold). The gate passes issued are lines too.
-  const U = (x) => String(x || "").toUpperCase();
-  function gateHistoryRows(orders, events) {
-    const why = (o) => String(o.subject || "").replace(/^Gate Pass Clearance:?\s*/, "");
-    const rows = [];
-    for (const o of (orders || []).filter(isGate)) {
-      const r = { at: o.created_at, when: o.status === "pending" ? o.created_at : o.approved_at || o.created_at, no: o.order_no, sys: "SYSTEM REJECT · NOT CLEAR", sysNote: why(o), asked: o.created_by_name || "", o };
-      if (o.status === "rejected") Object.assign(r, { act: `HOLD BY ${U(o.approved_by_name)}`, actTone: "rejected", actNote: [E.dateTime(o.approved_at), o.review_note].filter(Boolean).join(" · "), st: "FREEZE ACCOUNT", tone: "rejected" });
-      else if (o.status === "pending") Object.assign(r, { act: "WAITING FOR EMON HASAN", actTone: "pending", actNote: o.details?.split("\n")[0] || "", st: "WAITING", tone: "pending" });
-      else Object.assign(r, { act: `APPROVED BY ${U(o.approved_by_name)}`, actTone: "approved", actNote: [E.dateTime(o.approved_at), o.review_note].filter(Boolean).join(" · "), st: `CLEARED BY ${U(o.approved_by_name)}`, tone: "approved" });
-      rows.push(r);
-    }
-    for (const e of (events || []).filter((e) => /^GATE PASS GP-/.test(e.note || ""))) rows.push({ at: e.created_at, no: (e.note.match(/GP-\S+/) || [""])[0], sys: "SYSTEM CLEAR", sysTone: "approved", sysNote: e.note.replace(/^GATE PASS \S+\s*·?\s*/, ""),
-      act: `GATE PASS ISSUED BY ${U(e.actor_name)}`, actTone: "approved", actNote: "", st: "CLEARED", tone: "approved" });
-    return rows.sort((x, y) => String(y.when || y.at).localeCompare(String(x.when || x.at)));
-  }
-  // the gate pass now: the newest line decides (FREEZE ACCOUNT while on hold, CLEARED BY name when cleared)
-  function gateNow(rows) {
-    const r = rows[0];
-    if (!r) return "";
-    const cls = r.tone === "approved" ? "ok" : "no";
-    return `<div class="gp-verdict gp-now ${cls}"><span>${ic(cls === "ok" ? "check" : r.tone === "pending" ? "clock" : "x")}</span><div><b>${esc(r.st)}</b>
-      <small>${esc(r.no)} · System: ${esc(r.sys)} · Action: ${esc(r.act)}${r.actNote ? " · " + esc(r.actNote) : ""}</small></div></div>`;
-  }
   // the History tab line of an approved Request for Clearance (the server writes it as "other by <request no>")
   const gateEventLabel = (ev) => (/^other by /i.test(ev.action) && String(ev.note || "").startsWith(GATE) ? `GATE PASS CLEARANCE APPROVED (${ev.action.replace(/^other by /i, "")})` : null);
-  function gateHistoryHtml(orders, events) {
-    const rows = gateHistoryRows(orders, events);
-    if (!rows.length) return `<div class="empty">No gate pass or request for clearance yet.</div>`;
-    return `${gateNow(rows)}<div class="grid-wrap"><table class="grid gp-hist"><thead><tr><th>Date / Time</th><th>No</th><th>System Result</th><th>Action of EMON HASAN</th><th>Status</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${esc(E.dateTime(r.at))}${r.asked ? `<small>asked by ${esc(r.asked)}</small>` : ""}</td><td>${esc(r.no)}</td>
-        <td>${E.pill(r.sysTone || "rejected", r.sys)}${r.sysNote ? `<small>${esc(r.sysNote)}</small>` : ""}</td>
-        <td>${E.pill(r.actTone, r.act)}${r.actNote ? `<small>${esc(r.actNote)}</small>` : ""}</td>
-        <td>${E.pill(r.tone, r.st)}</td></tr>`).join("")}</tbody></table></div>`;
-  }
-
   // ======================================================================
   // REQUEST menu on the customer profile
   // ======================================================================
@@ -257,6 +157,7 @@
     closure: { title: "Close Account", sub: "Blacklist · no new invoices or deliveries", from: ["active", "suspended"], to: "CLOSED", icon: "x" },
     reopen: { title: "Reopen Account", sub: "Make the closed account active again", from: ["closed"], to: "ACTIVE", icon: "check" }
   };
+  const reqTitle = (o) => STATUS_REQ[o.subject_type]?.title || "Request for Clearance";
   const pendingOf = (orders) => (orders || []).filter((o) => STATUS_REQ[o.subject_type] && o.status === "pending");
   const canRequest = () => E.canWrite("customers") || E.canWrite("orders");
 
@@ -306,31 +207,6 @@
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
   }
-  // The Customer Information Update Form: the old and the new details, the customer's signature and the Director's approval
-  function updatePage(c, r, no) {
-    const keys = Object.keys(r.changes || {}), ok = r.atOnce || r.req?.status === "approved";
-    const sign = ok ? E.approvedBy(S.session?.user?.id, S.profile?.full_name, new Date().toISOString()) : null;
-    const val = (k, v) => esc(E.showVal(["credit_limit", "opening_balance"].includes(k) && v != null ? `PHP ${peso(v)}` : ["application_date", "business_start_date"].includes(k) && v ? mdy(String(v).slice(0, 10)) : v));
-    return `${E.printHead("CUSTOMER INFORMATION UPDATE FORM", codes(c, no))}
-      <div class="cert-no"><span>Request No: <b>${esc(no)}</b></span><span>Date: <b>${esc(mdy(isoToday()))}</b></span></div>
-      <div class="uf-state ${ok ? "ok" : "wait"}">${ok ? "APPROVED — THE PROFILE SHOWS THE NEW INFORMATION" : "WAITING FOR THE DIRECTOR'S APPROVAL"}</div>
-      <div class="ol-sec">ACCOUNT</div>
-      <table class="ol-grid"><tbody>${tr2("Name of Customer", esc(fullName(r.previous)))}${tr2("Account No", esc(c.account_no || "—"))}${tr2("Account Status", esc(String(c.status || "").toUpperCase()))}</tbody></table>
-      <div class="ol-sec">UPDATED INFORMATION</div>
-      <table class="ol-grid uf-grid"><thead><tr><th>Detail</th><th>Old Information</th><th>New Information</th></tr></thead><tbody>
-        ${keys.map((k) => `<tr><td>${esc(E.fieldLabel("customers", k))}</td><td>${val(k, r.previous?.[k])}</td><td><b>${val(k, r.changes[k])}</b></td></tr>`).join("")}</tbody></table>
-      <p class="cert-body">The new information above is true and correct. Please update my account.</p>
-      <!-- 3.99.700: no Date line beside the signatures (asked by EMON HASAN) -->
-      <div class="ol-sign"><div class="ol-auth"><div class="ol-auth-name">${esc(fullName(r.previous).toUpperCase())}</div><div><div class="line"></div>Customer · Signature over Printed Name</div></div>
-        <div class="ol-auth${sign ? " has-sig" : ""}"><div class="ol-auth-name"></div>${sign ? "<div class=\"line\"></div>" + E.sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: mdy(isoToday()) } }) : `<div><div class="line"></div>Approved by</div>`}</div></div>
-      ${c.public_id ? `<div class="doc-qr"><img src="${E.qrDataUrl(verifyUrl(c.public_id))}" alt="Verification QR code"><small>Scan to check this account</small></div>` : ""}
-      <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
-  }
-  async function printUpdate(c, r) {
-    await E.loadSignatures().catch(() => {});
-    const no = r.req?.request_no || docNo("UF", c);
-    issueDoc(c, "Customer Information Update Form", no, updatePage(c, r, no), Object.keys(r.changes || {}).map((k) => E.fieldLabel("customers", k)).join(", "));
-  }
   // Print a document and write it in the customer's history
   const issueDoc = (c, title, no, page, note) => {
     E.openPreview(`${title} ${no}`, [page], { customerId: c.id });
@@ -341,8 +217,6 @@
   function customerRequest(c, ctx) {
     const wait = pendingOf(ctx.orders)[0];
     const opts = [
-      ["update", "edit", "Update Information", isAdmin() && S.mainDirector ? "Saved at once, with an Update Form"
-        : "EMON HASAN approves the change", isStaff()],
       ["balance", "wallet", "Account Balance", "Balance today, with the unpaid invoices", true],
       ...Object.entries(STATUS_REQ).filter(([, x]) => x.from.includes(c.status)).map(([k, x]) => [k, x.icon, x.title,
         wait ? `${wait.order_no} (${STATUS_REQ[wait.subject_type].title}) is waiting for EMON HASAN` : !canRequest() ? "You have no access to make this request" : `${x.sub}. ${isAdmin() ? "As EMON HASAN it is done at once." : "EMON HASAN approves it."}`,
@@ -355,9 +229,6 @@
     $("[data-x]", m.el).onclick = m.close;
     $$("[data-rq]", m.el).forEach((b) => (b.onclick = async () => {
       const k = b.dataset.rq; m.close();
-      if (k === "update") return isAdmin() && S.mainDirector && E.editCustomer // 3.99.654: one form for the Director (every detail)
-        ? E.editCustomer(c, () => V.customer(c.id), { onSaved: (r) => printUpdate(c, r) })
-        : E.correctRecord("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, () => V.customer(c.id), { onSaved: (r) => printUpdate(c, r) });
       await E.loadSignatures().catch(() => {});
       if (k === "balance") { const no = docNo("AB", c); return E.openPreview(`Account Balance ${no}`, [balancePage(c, ctx, no)], { customerId: c.id }); } // 3.97: only generated (not recorded)
       if (k === "closurecert") {
@@ -397,24 +268,23 @@
   function requestsHtml(c, orders) {
     const list = [...pendingOf(orders), ...(orders || []).filter((o) => isGate(o) && o.status === "pending")];
     if (!list.length) return "";
-    return `<div class="rq-wait">${list.map((o) => `<div class="rq-item" data-o="${o.id}"><span>${ic("clock")}</span><div><b>${esc(isGate(o) ? "Request for Clearance (Gate Pass)" : STATUS_REQ[o.subject_type].title)} · ${esc(o.order_no)}</b>
+    return `<div class="rq-wait">${list.map((o) => `<div class="rq-item" data-o="${o.id}"><span>${ic("clock")}</span><div><b>${esc(reqTitle(o))} · ${esc(o.order_no)}</b>
       <small>${esc(o.subject.replace(/^[^:]*:\s*/, ""))}${o.details ? " — " + esc(o.details) : ""} · asked by ${esc(o.created_by_name || "")} on ${esc(mdy(o.order_date))} · waiting for EMON HASAN</small></div>
       ${isAdmin() ? `<button type="button" class="btn small primary" data-ap="${o.id}">${ic("check")} Approve</button><button type="button" class="btn small danger" data-rj="${o.id}">${ic("x")} Reject</button>` : ""}</div>`).join("")}</div>`;
   }
-  function bindRequests(c, orders, ctx = {}) {
+  function bindRequests(c, orders) {
     const by = (id) => (orders || []).find((o) => o.id === id);
     $$("[data-ap]").forEach((b) => (b.onclick = async () => {
       const o = by(b.dataset.ap); if (!o) return;
-      if (isGate(o)) return decideGate(c, { ...ctx, orders }, o, "approve");
-      if (!(await E.confirmBox(`Approve <b>${esc(STATUS_REQ[o.subject_type].title)}</b> (${esc(o.order_no)})? Account <b>${esc(c.account_no)}</b> becomes <b>${esc(STATUS_REQ[o.subject_type].to)}</b>.`, { ok: "Approve" }))) return;
+      const to = STATUS_REQ[o.subject_type]?.to; // an old Request for Clearance changes nothing on the account
+      if (!(await E.confirmBox(`Approve <b>${esc(reqTitle(o))}</b> (${esc(o.order_no)})?${to ? ` Account <b>${esc(c.account_no)}</b> becomes <b>${esc(to)}</b>.` : ""}`, { ok: "Approve" }))) return;
       const { error } = await sb.rpc("review_order_letter", { p_id: o.id, p_action: "approve", p_note: null });
       if (error) return fail(error, "Could not approve");
-      toast(`Approved: account ${c.account_no} is now ${STATUS_REQ[o.subject_type].to}.`); V.customer(c.id);
+      toast(to ? `Approved: account ${c.account_no} is now ${to}.` : "Approved."); V.customer(c.id);
     }));
     $$("[data-rj]").forEach((b) => (b.onclick = async () => {
       const o = by(b.dataset.rj); if (!o) return;
-      if (isGate(o)) return decideGate(c, { ...ctx, orders }, o, "reject");
-      if (!(await E.confirmBox(`Reject <b>${esc(STATUS_REQ[o.subject_type].title)}</b> (${esc(o.order_no)})? The account stays as it is.`, { ok: "Reject", danger: true }))) return;
+      if (!(await E.confirmBox(`Reject <b>${esc(reqTitle(o))}</b> (${esc(o.order_no)})? The account stays as it is.`, { ok: "Reject", danger: true }))) return;
       const { error } = await sb.rpc("review_order_letter", { p_id: o.id, p_action: "reject", p_note: null });
       if (error) return fail(error, "Could not reject");
       toast("Rejected. The account stays as it is."); V.customer(c.id);
@@ -437,5 +307,5 @@
     $("button", el).onclick = () => E.modal(`${label} · ${fullName(c)}`, `<p class="stand-since">Business with us ${esc(sinceTxt)}</p>${analysisHtml(a)}`, "", { wide: true });
   }
 
-  Object.assign(E, { standingBadge, customerRequest, requestsHtml, bindRequests, gateHistoryHtml, gateHistoryRows, gateEventLabel });
+  Object.assign(E, { standingBadge, customerRequest, requestsHtml, bindRequests, gateEventLabel });
 })();

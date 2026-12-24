@@ -639,12 +639,12 @@
   // the account number, application number and Public ID (on printed papers and QR codes), the status (its own steps)
   // and the photo (Change Photo). A new opening balance or opening date (the application date) also updates the
   // monthly statements: after Save everything is updated at once.
-  function editCustomer(c, reload, opts = {}) {
+  function editCustomer(c, reload) {
     if (!S.mainDirector) return toast("Only EMON HASAN can edit a customer's details.", true);
     const v = (x) => esc(x ?? "");
     const day = (x) => String(x || "").slice(0, 10);
     const yes = (on, name, a, b) => `<div class="checks"><label><input type="radio" name="${name}" value="no" ${on ? "" : "checked"}> ${a}</label><label><input type="radio" name="${name}" value="yes" ${on ? "checked" : ""}> ${b}</label></div>`;
-    const m = E.modal(`Update Information — ${fullName(c)}`, `
+    const m = E.modal(`Edit Customer — ${fullName(c)}`, `
       <fieldset class="opt"><legend>Personal Details</legend><div class="fields wide">
         <label for="ecFirst">First Name *</label><input type="text" id="ecFirst" value="${v(c.first_name)}" autocomplete="off">
         <label for="ecMiddle" class="mid-row"${c.no_middle_name ? " hidden" : ""}>Middle Name</label><input type="text" id="ecMiddle" class="mid-row"${c.no_middle_name ? " hidden" : ""} autocomplete="off" value="${v(c.middle_name)}">
@@ -726,7 +726,6 @@
       const n = (data?.changed || []).length, st = data?.statements || 0;
       toast(`Saved. ${n} detail${n === 1 ? "" : "s"} changed${st ? ` and ${st} SOA${st === 1 ? "" : "s"} updated` : ""}.`);
       if (reload) await reload();
-      opts.onSaved?.({ req: null, changes, previous: c, atOnce: true }); // 3.99.654: the Update Form with the old and new details
     };
   }
 
@@ -1374,7 +1373,7 @@
     const overdue = (invs.data || []).filter(isOverdue).sort((x, y) => String(x.due_date).localeCompare(String(y.due_date)));
     const rets = [], cms = [];
     for (const m of memos.data || []) (m.is_return ? rets : cms).push(m);
-    const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, `Gate Pass (${E.gateHistoryRows ? E.gateHistoryRows(orders, ev.data || []).length : 0})`];
+    const tabs = ["Details", "Statement", `Invoices (${(invs.data || []).length})`, `Payments (${(pays.data || []).length})`, `Credit Memos (${cms.length})`, `Documents (${att.length})`, "History", `Overdue (${overdue.length})`, `Returns (${rets.length})`, ""]; // 9: no tab any more (the numbers of the others stay)
     const showOrders = isStaff() && !!E.customerOrdersOf; // 3.37: the customer's orders (tab 10)
     if (showOrders) tabs.push("Purchase Orders");
     const boss = isAdmin(); // 3.99.220: INFO only for the Director: the personal information, documents, medals history and forms
@@ -1414,12 +1413,12 @@
         ${isApprovedAccount(c) && isStaff() && !closed ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
         ${E.canWrite("customers") ? `<button type="button" class="btn${c.hide_identity ? " ok" : ""}" id="pfHide">${ic("lock")} ${c.hide_identity ? "Identity Hidden on Papers" : "Hide Identity on Papers"}</button>` : ""}
         <span class="grow"></span>
-        ${tools("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, { reload: () => V.customer(c.id), afterDelete: () => (location.hash = "customers"), noFix: isApprovedAccount(c) })}
+        ${tools("customers", c, `${c.account_no || c.application_no} ${fullName(c)}`, { reload: () => V.customer(c.id), afterDelete: () => (location.hash = "customers"), noFix: isApprovedAccount(c) && (!isStaff() || c.status === "closed") })}
       </div>
       ${isApprovedAccount(c) && isStaff() ? E.requestsHtml(c, orders) : ""}
       <div class="docgrid">${signed.length && !att.pending.some((a) => ["signed_form", "application"].includes(a.kind)) ? "" : copyCard({ key: "appcopy", title: "Customer Application Form", tag: "Upload", sub: "Signed form", ownerType: "customer", ownerId: c.id, att, kind: "signed_form", kinds: ["signed_form", "application"], canUpload: isStaff() && c.status !== "closed" })}</div>
       ${isAdmin() && ["pending", "verified"].includes(c.status) ? reviewPanel(c, signed, att.length) : ""}
-      <div class="tabs" id="pfTabs">${tabs.map((t, i) => `<button type="button" class="${i ? "" : "on"}" data-t="${i}"${i === 9 || (boss && (i === 5 || i === 6)) ? " hidden" : ""}>${esc(t)}</button>`).join("")}</div>
+      <div class="tabs" id="pfTabs">${tabs.map((t, i) => !t ? "" : `<button type="button" class="${i ? "" : "on"}" data-t="${i}"${(boss && (i === 5 || i === 6)) ? " hidden" : ""}>${esc(t)}</button>`).join("")}</div>
       <div class="tabpanes">
         <div data-p="0">${detailsTable(c, b)}</div>
         <div data-p="1" hidden id="pfSoa">${busy("Loading statements")}</div>
@@ -1429,7 +1428,6 @@
         <div data-p="5" hidden>${boss ? "" : docsHtml}</div>
         <div data-p="7" hidden>${overdue.length ? `<div class="btnrow"><button type="button" class="btn small" data-hprint="od">${ic("print")} Print</button></div>` : ""}${E.grid({ cols: OD_HIST, rows: overdue, onRow: true, empty: "No overdue invoice." })}</div>
         <div data-p="8" hidden>${rets.length ? `<div class="btnrow"><button type="button" class="btn small" data-hprint="rt">${ic("print")} Print</button></div>` : ""}${E.grid({ cols: RET_HIST, rows: rets, onRow: true, empty: "No returns." })}</div>
-        <div data-p="9" hidden>${E.gateHistoryHtml ? E.gateHistoryHtml(orders, ev.data || []) : ""}</div>
         ${showOrders ? `<div data-p="10" hidden id="pfOrders">${busy()}</div>` : ""}
         ${achAt >= 0 ? `<div data-p="${achAt}" hidden id="pfAchTab" data-cid="${esc(c.id)}">${busy()}</div>` : ""}
         ${boss ? `<div data-p="${infoAt}" hidden class="pf-info">
@@ -1490,7 +1488,6 @@
       [1, 2, 3, 4, 7, 8].forEach((i) => { $(`#pfTabs [data-t="${i}"]`)?.remove(); $(`.tabpanes [data-p="${i}"]`)?.remove(); });
       $("#pfTabs")?.insertAdjacentHTML("beforebegin", `<div class="banner info">${ic("shield")} Balance: EMON HASAN only</div>`);
     }
-    $('#pfTabs [data-t="9"]')?.remove(); $('.tabpanes [data-p="9"]')?.remove(); // 3.97: no Gate Pass tab any more
     E.keepTab("#pfTabs", "customer:" + c.id);
     if (showOrders) E.customerOrdersOf(c.id).then((rows) => {
       const el = $("#pfOrders"); if (!el || !here()) return;
@@ -1528,7 +1525,7 @@
     bindTools($("#main"));
     const gctx = { b, invs: invs.data || [], pays: pays.data || [], memos: memos.data || [], orders };
     if ($("#pfRequest")) $("#pfRequest").onclick = () => E.customerRequest(c, gctx);
-    E.bindRequests(c, orders, gctx);
+    E.bindRequests(c, orders);
     E.standingBadge($("#pfStanding"), c, gctx);
     if (c.status === "closed") blacklistTries(c.id, $(".cust-hero")); // 3.99.759
     if ($("#pfRank")) E.customerRanks().then((rk) => { // original lifetime net rank, fixed at Monday; only the Top 10 badge animates
@@ -1800,14 +1797,17 @@
   const soaNo = (iso, c, day = false) => `SOA-${String(iso).slice(0, day ? 10 : 7).replace(/-/g, "")}-${c.account_no}`;
   // Bank-statement layout: customer name left, statement and account numbers right, running balance, then
   // attached invoice and receipt copies. System-generated: no signature lines.
+  // 3.99.782: on the line above the letterhead: the UID at the left, the month of the statement in red at the right (no day)
+  const soaTop = (c, start, end) => ({ customerId: c.id, topLeft: c.uid ? `UID ${E.uidText(c.uid)}` : "",
+    topText: [...new Set([monthText(start), monthText(end)])].filter(Boolean).join(" - ").toUpperCase() });
   function soaPages(c, p, txns, images) {
     let bal = p.opening;
     const rows = txns.map((x) => { bal += x.debit - x.credit; return { ...x, bal }; });
     const deb = txns.reduce((s, x) => s + x.debit, 0), cre = txns.reduce((s, x) => s + x.credit, 0);
     const closing = p.closing ?? (p.opening + deb - cre);
     const head = `${printHead("STATEMENT OF ACCOUNT")}
-      <div class="soa-top"><div class="soa-cust"><b>${esc(fullName(c).toUpperCase())}</b></div>
-        <div class="soa-acct"><span>Statement No :</span><b>${esc(p.no || "—")}</b><span>Account No :</span><b>${esc(c.account_no)}</b>${c.uid ? `<span>UID :</span><b>${esc(E.uidText(c.uid))}</b>` : ""}
+      <div class="soa-top"><div class="soa-cust"><b>${esc(fullName(c).toUpperCase())}</b><br>ACCOUNT NO : ${esc(c.account_no)}</div>
+        <div class="soa-acct"><span>Statement No :</span><b>${esc(p.no || "—")}</b>
           <span>Period Covered :</span><b>${mdy(p.from || p.start)} - ${mdy(p.end)}</b></div></div>`;
     const page1 = `${head}
       <table class="soa-table"><thead><tr><th>DATE</th><th>REFERENCE NO.</th><th>TRANSACTION DESCRIPTION</th><th class="num">DEBIT</th><th class="num">CREDIT</th><th class="num">BALANCE</th></tr></thead>
@@ -1815,7 +1815,7 @@
         ${rows.map((x) => `<tr><td>${mdy(x.date)}</td><td>${esc(x.ref)}</td><td>${esc(x.desc)}</td><td class="num">${x.debit ? peso(x.debit) : ""}</td><td class="num">${x.credit ? peso(x.credit) : ""}</td><td class="num">${peso(x.bal)}</td></tr>`).join("")}
         <tr class="soa-end"><td>${mdy(p.end)}</td><td></td><td>ENDING BALANCE</td><td></td><td></td><td class="num">${peso(closing)}</td></tr>
         <tr class="soa-total"><td><b>TOTAL</b></td><td>${rows.length} TRANSACTION${rows.length === 1 ? "" : "S"}</td><td>${esc(copiesSummary(images))}</td><td class="num">${peso(deb)}</td><td class="num">${peso(cre)}</td><td></td></tr></tbody></table>
-      <div class="soa-due"><span>AMOUNT DUE</span><b>PHP ${peso(closing)}</b><small>${esc(closing < 0 ? `OVERPAID — ${words(-closing)}` : words(closing))}</small></div>
+      <div class="soa-due${closing > 0.004 ? " owed" : ""}"><span>AMOUNT DUE</span><b>PHP ${peso(closing)}</b><small>${esc(closing < 0 ? `OVERPAID — ${words(-closing)}` : words(closing))}</small></div>
       <div class="soa-sys">SYSTEM-GENERATED STATEMENT. NO SIGNATURE REQUIRED.</div>
       <div class="soa-thanks">THANK YOU FOR YOUR BUSINESS.</div>`;
     const pages = [page1];
@@ -1834,7 +1834,7 @@
     const invs = allInvs.filter((i) => i.invoice_date >= from && i.invoice_date <= p.end);
     const pays = txns.filter((x) => x.pay).map((x) => x.pay);
     const images = await monthCopies(invs, pays);
-    E.openPreview(`SOA ${p.no || monthText(p.start)}`, soaPages(c, { ...p, from }, txns, images), { customerId: c.id, date: p.end });
+    E.openPreview(`SOA ${p.no || monthText(p.start)}`, soaPages(c, { ...p, from }, txns, images), soaTop(c, from, p.end));
   }
 
   // One SOA a month, from the month the account was opened to this month (the first one also has the entries dated
@@ -1870,7 +1870,7 @@
     E.bindGrid(box, rows, (r) => gatePrint("soa", c.id, `SOA ${r.no || monthText(r.start)} · ${fullName(c)}`, () => printSoa(c, r, txns, invs)));
     $("#soaAll", box).onclick = () => gatePrint("soa", c.id, `All Transactions · ${fullName(c)}`, () => {
       const start = txns.length ? monthStart(txns[0].date) : monthStart(c.application_date);
-      E.openPreview(`All Transactions ${c.account_no}`, soaPages(c, { start, end: isoToday(), opening: 0, no: soaNo(isoToday(), c, true) }, within(txns, start, isoToday()), []), { customerId: c.id });
+      E.openPreview(`All Transactions ${c.account_no}`, soaPages(c, { start, end: isoToday(), opening: 0, no: soaNo(isoToday(), c, true) }, within(txns, start, isoToday()), []), soaTop(c, start, isoToday()));
     });
   }
 

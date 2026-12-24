@@ -2958,7 +2958,6 @@
     [/delivery/i, "t_local_shipping"],
     [/tracking|location/i, "t_location_on"],
     [/return/i, "t_assignment_return"],
-    [/gate pass/i, "t_door_open"],
     [/box/i, "t_inventory_2"],
     [/document|file/i, "t_folder"],
     [/private/i, "t_lock"],
@@ -3696,7 +3695,20 @@
     return div("l") + div("r");
   };
   // 10 drawing units are the line's 2.6 mm width; its length comes from the page (a page's size in CSS px: 96 to the inch)
+  // 3.99.782: on a paper that does not fill its page the lines end just under the last row, not down the empty part
+  const EDGE_SKIP = ".pg-edge, .pg-trx, .pg-num, .pg-name, .pg-web, .pg-view";
+  function endEdges(pg) {
+    const box = pg.getBoundingClientRect(), k = box.height / pg.offsetHeight || 1;
+    let end = Math.max(0, ...[...pg.children, ...$$(".eo-stamp", pg)].filter((el) => !el.matches(EDGE_SKIP)).map((el) => (el.getBoundingClientRect().bottom - box.top) / k)) + 8;
+    // the hidden name of a paper with no barcode, then the TRX ID of a page with no letterhead: they come up under the last row too
+    for (const el of $$(":scope > .pg-name.one > img.own, :scope > .pg-trx", pg).sort((a, b) => b.matches("img") - a.matches("img"))) {
+      if (!el.offsetHeight || (el.matches(".pg-trx") && !el.textContent.trim()) || end + 6 >= el.offsetTop) continue;
+      el.style.bottom = "auto"; el.style.top = `${Math.round(end + 6)}px`; end += 10 + el.offsetHeight;
+    }
+    for (const el of $$(":scope > .pg-edge", pg)) if (end > el.offsetTop && end < el.offsetTop + el.offsetHeight) { el.style.height = `${Math.round(end - el.offsetTop)}px`; el.style.bottom = "auto"; }
+  }
   function fitEdges(desk) {
+    $$(".page:not(.bare)", desk).forEach(endEdges);
     for (const el of $$(".page > .pg-edge[data-words]", desk)) {
       const k = el.classList.contains("l") ? "l" : "r", H = (el.offsetHeight * 25.4) / 96 / 0.26;
       let words; try { words = JSON.parse(el.dataset.words); } catch { continue; }
@@ -3961,7 +3973,7 @@
               const next = pg.cloneNode(false);
               if (more.children.length) next.appendChild(more);
               rest.filter((n) => !n.parentNode).forEach((n) => next.appendChild(n));
-              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
+              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-view")) next.appendChild(el.cloneNode(true)); });
               if (next.childNodes.length > fixed.length) { pg.after(next); pg = next; }
               continue;
             }
@@ -4026,7 +4038,7 @@
           if (cont) next.prepend(cont.content.cloneNode(true));
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-view")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
@@ -4268,12 +4280,12 @@
     $$(".page:not(.bare)", pv).forEach((page) => page.insertAdjacentHTML("beforeend", `<div class="pg-trx"><span class="tx"></span></div>`));
     // 3.99.758: the TRX ID stands on the lower line of the letterhead; a page without a letterhead has it at its bottom.
     // A request's own TRX ID (SQL 315) is already in its paper: it stays at the bottom too
-    let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "", verText = "";
+    let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "";
     const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
       const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
       heads.forEach((h) => { headLine(h).lastElementChild.innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
-      if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
+      if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : ""].join("");
     });
     drawTrx();
     // 3.99.768: the paper's own name hidden in fine lines (hiddenWord): little ink, fast to print. Not on the ID card and the stickers
@@ -4291,7 +4303,7 @@
       if (!heads.length) heads.push(...[page.querySelector(".ph2, .rp-brand, .ja-head, .cv3-head") || page.querySelector(".rp-title")].filter(Boolean));
       heads.forEach((h) => {
         (h.querySelector(".ja-left") || h).insertAdjacentHTML("afterbegin", headWave());
-        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${esc(paperDate)}</div>`);
+        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${opts.topLeft ? `<span>${esc(opts.topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
       });
       if (!paperName) return;
       const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);
@@ -4318,20 +4330,18 @@
         putTrx(trxSpots, m);
         drawTrx();
       })().catch(() => toast("The TRX ID cannot be made. Check the internet. If it stays, server update 317 is missing.", true)),
-      // 3.99.491: a record signed with an Digital Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
-      // page's bottom line, after the TRX ID (SQL 203; nothing shows before it, or when the record changed after signing)
+      // 3.99.782: the number of a VALID Digital Signature (SQL 203) stands only in the record of the Invoice and the Receipt and
+      // on the store reports; no small line at the bottom of the other papers (asked by EMON HASAN)
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
             if (!(data?.signed && data.state === "VALID")) return;
-            const mark = `<span class="pg-es">DIGITAL SIGNATURE <b>${esc(String(data.serial || ""))}</b></span>`; // 3.99.778: only its number, no green line
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
               if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
               // 3.99.776: on the Invoice and the Receipt a line of the record, above Verify
               const ver = page.querySelector(".sys-rec > .sr-ver");
-              if (ver) { ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`); return; }
-              if (page.closest(".pv-desk").querySelector(".sys-code")) return;
-              const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
+              if (ver) ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`);
+            });
           }, () => {})
         : null
     ]);
@@ -4364,20 +4374,33 @@
     });
     document.body.appendChild(pv);
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
-    verP.then((data) => {
-      if (!data || !(data.version > 1) || !pv.isConnected) return;
-      verText = `VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; drawTrx();
-    }, () => {});
-    // 3.99.780: the paper's barcode (PDF417) goes from the head to right under the last line of the paper, with its number; the TRX ID
-    // stays at the bottom left. What else the head box held (e.g. the boxes of an order) stays in the head.
+    // 3.99.782: the paper's barcode (PDF417) with its number and the hidden name goes from the head into the middle of the
+    // signing row (QR code or signature · barcode · EMON HASAN), or right under the last line of a paper without that row.
+    // What else the head box held (e.g. the boxes of an order) stays in the head.
     $$(".page:not(.bare)", $("#pvDesk", pv)).forEach((pg) => {
       const r = pg.querySelector(".ph2 .ph-right"), img = r?.querySelector("img.ph-bar"); if (!img) return;
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
-      const own = !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one > img"); // the hidden name goes under the barcode
-      if (own) { const wrap = own.parentNode, w = hiddenWord(paperName, 120); own.src = w.src; own.style.width = `${w.W}mm`; own.style.height = `${w.H}mm`; box.prepend(own); wrap.remove(); }
-      box.appendChild(img); (pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.768: on an A5 paper beside the SYSTEMS RECORD
+      const spot = pg.querySelector(".code-here"); // Employee Details: the barcode in the EMPLOYEE box, the hidden name alone under the last box
+      const own = !spot && !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one"), row = $$(".psig, .ol-sign", pg).pop();
+      if (own) {
+        own.remove();
+        const max = row ? 62 : 120, words = paperName.split(" "); let lines = [paperName];
+        if (hiddenWord(paperName, max).W > max && words.length > 1) { // a long name in the row: two lines
+          const long = (n) => Math.max(words.slice(0, n).join(" ").length, words.slice(n).join(" ").length);
+          const n = words.map((_, k) => k).slice(1).reduce((a, k) => (long(k) < long(a) ? k : a), 1);
+          lines = [words.slice(0, n).join(" "), words.slice(n).join(" ")];
+        }
+        const pics = lines.map((t) => hiddenWord(t, max)), H = Math.min(...pics.map((w) => w.H)); // both lines equally tall
+        pics.forEach((w) => { box.insertAdjacentHTML("afterbegin", `<img class="own" src="${w.src}" alt="" style="width:${(w.W * H) / w.H}mm;height:${H}mm">`); });
+      }
+      box.appendChild(img);
+      if (row && own) {
+        row.classList.add("has-code");
+        if (row.children.length < 2) row.prepend(document.createElement("div"));
+        row.insertBefore(box, row.lastElementChild);
+      } else (spot || pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.768: on the Invoice and the Receipt beside the record
       if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.parentNode.removeChild(r);
     });
     // 3.0: no watermark (company seal) on printed pages
