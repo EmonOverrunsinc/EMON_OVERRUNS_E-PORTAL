@@ -4265,10 +4265,13 @@
       const t = page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
       paperName = (t?.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
+      // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
+      const times = paperName ? Math.min(3, Math.floor(130 / hiddenWord(paperName).W)) : 0;
+      const own = !paperName ? "" : times > 1 ? pic(Array(times).fill(paperName).join("  "), "own") : pic(paperName, "own") + pic(paperName, "own two");
       // the second one stands over the name of who signed; a paper without a signature has it on the right
       const signed = [...page.querySelectorAll(".eo-stamp:not(.vst, .cv3 *)")].pop();
       signed?.insertAdjacentHTML("beforeend", pic("EMON OVERRUNS", "pg-word", 56));
-      page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${pic("EMON OVERRUNS")}${signed ? "" : pic("EMON OVERRUNS")}${paperName ? pic(paperName, "own") : ""}</div>`);
+      page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${pic("EMON OVERRUNS")}${signed ? "" : pic("EMON OVERRUNS")}${own}</div>`);
     });
     const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download

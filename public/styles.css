@@ -8157,9 +8157,13 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .ph2 > .ph-trx { position: absolute; right: 5mm; bottom: -1.5mm; padding: 0 1.6mm; background: #fff; font: 700 5.6pt/3mm Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #6b7a99; white-space: nowrap; }
 .page .ph2 > .ph-trx b { font: 700 6.6pt/3mm ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
 .page > .pg-trx:not(:has(.pg-es)) > .tx:empty { display: none; }
-/* 3.99.766: words hidden in fine lines: EMON OVERRUNS in two places (the second over the name of who signed), the paper's own name at the bottom */
+/* 3.99.766: words hidden in fine lines: EMON OVERRUNS in two places (the second over the name of who signed), the paper's own name repeated at the bottom */
 .page > .pg-name { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .page > .pg-name img { position: absolute; max-width: none; right: 16mm; top: 29%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page > .pg-name img:nth-child(2) { top: 65.4%; } .page > .pg-name img.own { right: auto; left: 30mm; top: 84%; }
+.page > .pg-name img:nth-child(2) { top: 65.4%; } .page > .pg-name img.own { right: auto; left: 30mm; top: 84%; } .page > .pg-name img.two { top: 88.5%; }
 .page .eo-stamp:has(> .pg-word) { position: relative; overflow: visible; }
 .page .eo-stamp > .pg-word { position: absolute; left: calc(50% - 28mm); bottom: calc(100% + .6mm); max-width: none; max-height: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 3.99.766: SYSTEMS RECORD: the data of the old sticker as small text */
+.page .sys-rec { display: grid; grid-template-columns: max-content 1fr; gap: .5mm 4mm; align-self: end; justify-self: start; width: max-content; max-width: 100%; margin: 4mm auto 2mm 3mm; text-align: left; font: 600 7pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .02em; color: #111; break-inside: avoid; }
+.page .sys-rec b { grid-column: 1 / -1; margin-bottom: .6mm; font-size: 7.6pt; letter-spacing: .1em; color: #1d4fb0; }
+.page .sys-rec > span:nth-of-type(odd) { font-weight: 400; color: #55617a; }

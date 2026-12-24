@@ -2337,6 +2337,12 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     void pic; // 3.99.235: a paper the Director issues carries the Director's stamp only
     return `<div class="inv-dir"><div class="inv-dir-sig"></div><div class="line"></div>${stampHtml(stampOf(d?.id, "EMON HASAN", "", true))}</div>`;
   }
+  // 3.99.766: SYSTEMS RECORD: what the sticker showed, as plain text on the invoice and the receipt (no sticker: EMON HASAN)
+  function sysRecord(rows, id) {
+    const all = [...rows, ["Printed", E.dateTime(new Date().toISOString())], ["Printed By", S.profile?.full_name]].filter(([, v]) => v);
+    return `<div class="sys-rec"><b>SYSTEMS RECORD</b>${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span><span data-trx="${esc(id || "")}"></span>
+      <span>Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}/verify</span></div>`;
+  }
   function invoicePage(inv, links = [], deds = [], ins = null, ord = null) {
     const bal = num(inv.balance);
     const off = deds.reduce((t, m) => t + num(m.request_amount), 0), corrected = Math.max(0, num(inv.total_amount) - off);
@@ -2358,7 +2364,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${box("Payment", `<div class="pgrid2">${cell("Payment Status", ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : ""))}${cell("Total Amount", peso(inv.total_amount))}${num(inv.amount_returned) > 0 ? cell("Returned", peso(inv.amount_returned)) : ""}${cell("Paid", peso(inv.amount_paid))}${cell("Balance", peso(bal))}</div>
         ${links.length ? `<table class="ptl"><thead><tr><th>Linked Payment (Receipt No)</th><th>Date Paid</th><th class="num">Amount Linked</th></tr></thead><tbody>
           ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}`)}
-      <div class="inv-sealsig">${invDirector()}</div>`; // 3.99.766: no sticker (EMON HASAN)
+      <div class="inv-sealsig">${sysRecord([["Invoice No", inv.invoice_no], ["Customer", fullName(inv)], ["Account No", inv.account_no]], inv.id)}${invDirector()}</div>`;
   }
 
   // ======================================================================
@@ -2509,6 +2515,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="prow3">${cell("Bank", p.bank_name)}${cell("Deposit Account", p.bank_account)}${cell("Description", "PAYMENT RECEIVED")}</div>
         <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(p.amount))}</div></div>`)}
       <p class="pdecl">${esc(C.company.name)} received the payment above. Receipt No ${esc(p.receipt_no)}.</p>
+      ${sysRecord([["Receipt No", p.receipt_no], ["Customer", fullName(c)], ["Account No", c.account_no]], p.id)}
       <div class="soa-sys">This is a system-generated receipt. No signature is required.</div>`; // 3.99.113: the note under the seal
   }
 
