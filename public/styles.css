@@ -8216,3 +8216,9 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 @media print { .g-pick { display: none; } }
 .page .lst-t { table-layout: auto; width: 100%; } .page .lst-t td { max-width: 60mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .g-sel > .g-pick { width: calc(100vw - 24px); } .g-sel > .g-pick .btn { padding-left: 9px; padding-right: 9px; font-size: 13px; } .g-sel > .g-pick b { font-size: 13px; } .g-sel > .g-pick .ic { display: none; } }
+/* 3.99.777: the Budget page */
+.bg-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; } .bg-month { display: flex; align-items: center; gap: 10px; } .bg-month b { font-size: 17px; color: #1d4fb0; }
+.bg-used { display: inline-flex; align-items: center; gap: 8px; } .bg-used i { width: 90px; height: 8px; border-radius: 99px; background: #e6ecf7; overflow: hidden; } .bg-used u { display: block; height: 100%; border-radius: inherit; background: #1d4fb0; }
+.bg-used b { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; } .bg-used.over u { background: #b3261e; } .bg-used.over b { color: #b3261e; }
+.bg-sum { margin: 14px 0 0; text-align: right; }
+.bg-avg { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-soft); }
