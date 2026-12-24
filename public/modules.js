@@ -193,10 +193,8 @@
     async function pdfPages(my) {
       const box = $("#vwPdf", body);
       try {
-        const pdfjs = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
         const data = await (await fetch(url)).arrayBuffer(); if (my !== seq) return;
-        pdfTask = pdfjs.getDocument({ data, isEvalSupported: false });
+        pdfTask = await E.openPdf(data);
         const doc = await pdfTask.promise; box.innerHTML = "";
         const w = Math.min(2400, Math.max(900, (body.clientWidth || 800) * (window.devicePixelRatio || 1) * 1.6));
         for (let n = 1; n <= Math.min(doc.numPages, 60); n++) {
@@ -1515,10 +1513,9 @@
     $$("[data-hprint]").forEach((b) => (b.onclick = () => {
       const k = b.dataset.hprint, set = { od: ["Overdue Invoices", OD_HIST, overdue], rt: ["Return History", RET_HIST, rets], cm: ["Credit Memo History", CM_HIST, cms] }[k];
       const total = k === "od" ? set[2].reduce((t, r) => t + num(r.balance), 0) : set[2].reduce((t, r) => t + num(r.request_amount), 0);
-      E.openPreview(`${set[0]} ${c.account_no || ""}`, E.listingPages({ title: set[0], range: `${esc(fullName(c))} · Account No ${esc(c.account_no || "")} · as of ${mdy(isoToday())}`, logo: true,
+      E.openPreview(`${set[0]} ${c.account_no || ""}`, E.listingPages({ title: set[0], range: `${fullName(c)} · Account No ${c.account_no || ""}`,
         cols: set[1].filter((x) => !x.html).concat(set[1].filter((x) => x.html).map((x) => ({ label: x.label, get: x.text }))), rows: set[2],
-        summary: { title: "Summary", cols: ["", "Count", k === "od" ? "Balance Overdue" : "Total Amount"], rows: [], total: ["Total:", String(set[2].length), peso(total)] },
-        criteria: `Customer: ${fullName(c)} (${c.account_no || ""})` }), { customerId: c.id });
+        summary: { title: "Summary", cols: ["", "Count", k === "od" ? "Balance Overdue" : "Total Amount"], rows: [], total: ["Total:", String(set[2].length), peso(total)] } }), { customerId: c.id });
     }));
     if (!$("#pfSoa")) { /* 3.64: no statements for this login */ }
     else if (!["pending", "verified", "rejected"].includes(c.status)) renderSoaTab(c, invs.data || [], pays.data || [], memos.data || [], orders, ev.data || []);
@@ -2540,9 +2537,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         const { data, error } = await sb.storage.from("records").download(f.storage_path);
         if (error) throw error;
         if (isPdfFile(f)) {
-          const pdfjs = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-          pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-          const task = pdfjs.getDocument({ data: await data.arrayBuffer(), isEvalSupported: false });
+          const task = await E.openPdf(await data.arrayBuffer());
           try {
             const doc = await task.promise;
             for (let n = 1; n <= doc.numPages; n++) {
@@ -3605,7 +3600,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       toast(`${E.many(done, "unused file")} deleted.`);
     };
     $("#lgFile").onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
+      if (!e.target.files[0]) return;
+      const f = await E.slimFile(e.target.files[0], "logo"); // 3.99.795: it is on every page
       const path = `Logo_${Date.now()}.${extOf(f)}`;
       const up = await sb.storage.from("branding").upload(path, f, { contentType: f.type });
       if (up.error) return fail(up.error, "Upload failed");

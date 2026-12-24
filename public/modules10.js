@@ -982,6 +982,19 @@
   }
   const foundSays = (b) => [b.product, b.brand && b.brand !== "-" ? b.brand : "", b.ctn ? `CTN ${b.ctn}` : "", b.style ? `Code ${b.style}` : "", b.qty ? `${qtyText(b.qty)} pcs` : "", b.batch].filter(Boolean).join(" · ");
   // a serial no (scanned or typed): found in the box database → added with its details; not found → not added
+  // photos of box labels: each serial no in them is added (an order, and Complete Delivery)
+  async function labelPhotos(e, found, added, reload) {
+    const files = Array.from(e.target.files); e.target.value = "";
+    if (!files.length) return;
+    const notes = [];
+    for (const f of files) {
+      try { notes.push(await found(readLabel(await E.decodeImageFile(f)).serial_no, "photo")); }
+      catch (err) { notes.push(`✖ ${f.name}: ${err.message}`); }
+    }
+    const bad = notes.filter((n) => n.startsWith("✖"));
+    if (bad.length) toast(bad.map((n) => n.slice(2)).join(" "), true); else toast(`${E.many(added(), "box")} added.`);
+    if (added()) reload();
+  }
   async function addFound(raw, how, add, rpc, boxes) {
     const ser = serialOf(raw);
     if (!ser) return "✖ No serial no in that code.";
@@ -1159,23 +1172,13 @@
       if (!data.serial_no) return `✔ Added${boxSays(data)} — no serial no: not counted as a box`;
       return `✔ Box ${data.serial_no} added${boxSays(data)} · ${vsText(o.total_boxes, nBoxes(boxes), o.status === "completed")}`;
     };
+    const here = E.stillHere();
     const found = (raw, how) => addFound(raw, how, add, null, boxes);
     bindPicker(o, boxes, add, reload); // 3.99.545
     $("#cbScan").onclick = () => E.scanDialog((text) => found(readLabel(text).serial_no, "scan"), {
       title: `Scan Boxes — ${o.order_no}`, hint: "Scan each box", keep: true,
-      onClose: () => { if (added) { toast(`${E.many(added, "box")} added.`); reload(); } } });
-    $("#cbPhoto").onchange = async (e) => {
-      const files = Array.from(e.target.files); e.target.value = "";
-      if (!files.length) return;
-      const notes = [];
-      for (const f of files) {
-        try { notes.push(await found(readLabel(await E.decodeImageFile(f)).serial_no, "photo")); }
-        catch (err) { notes.push(`✖ ${f.name}: ${err.message}`); }
-      }
-      const bad = notes.filter((n) => n.startsWith("✖"));
-      if (bad.length) toast(bad.map((n) => n.slice(2)).join(" "), true); else toast(`${E.many(added, "box")} added.`);
-      if (added) reload();
-    };
+      onClose: () => { if (added && here()) { toast(`${E.many(added, "box")} added.`); reload(); } } }); // not after the page was left
+    $("#cbPhoto").onchange = (e) => labelPhotos(e, found, () => added, reload);
     $("#cbType").onclick = () => boxForm(o, null, async (d) => { const r = await add(d, "typed"); if (r.startsWith("✖")) { toast(r.slice(2), true); return false; } toast(r.slice(2)); reload(); return true; });
     $$("[data-be]").forEach((b) => (b.onclick = () => {
       const x = boxes.find((y) => y.id === b.dataset.be);
@@ -1533,23 +1536,13 @@
       if (!data.serial_no) return `✔ Added${boxSays(data)} — no serial no: not counted as a box`;
       return `✔ Box ${data.serial_no} added${boxSays(data)} · ${vsText(d.total_boxes, nBoxes(boxes), false)}`;
     };
+    const here = E.stillHere();
     const found = (raw, how) => addFound(raw, how, add, rpc, boxes);
     bindFind("pd", d.id, (v) => found(v, "typed"), reload);
     $("#pdScan").onclick = () => E.scanDialog((text) => found(readLabel(text).serial_no, "scan"), {
       title: `Scan Boxes — ${d.order_no}`, hint: "Scan each box", keep: true,
-      onClose: () => { if (added) { toast(`${E.many(added, "box")} added.`); reload(); } } });
-    $("#pdLabel").onchange = async (e) => {
-      const files = Array.from(e.target.files); e.target.value = "";
-      if (!files.length) return;
-      const notes = [];
-      for (const f of files) {
-        try { notes.push(await found(readLabel(await E.decodeImageFile(f)).serial_no, "photo")); }
-        catch (err) { notes.push(`✖ ${f.name}: ${err.message}`); }
-      }
-      const bad = notes.filter((n) => n.startsWith("✖"));
-      if (bad.length) toast(bad.map((n) => n.slice(2)).join(" "), true); else toast(`${E.many(added, "box")} added.`);
-      if (added) reload();
-    };
+      onClose: () => { if (added && here()) { toast(`${E.many(added, "box")} added.`); reload(); } } }); // not after the page was left
+    $("#pdLabel").onchange = (e) => labelPhotos(e, found, () => added, reload);
     $("#pdType").onclick = () => boxForm({ lines }, null, async (x) => { const r = await add(x, "typed"); if (r.startsWith("✖")) { toast(r.slice(2), true); return false; } toast(r.slice(2)); reload(); return true; });
     $$("[data-pdx]").forEach((b) => (b.onclick = async () => {
       const x = boxes.find((y) => y.id === b.dataset.pdx);
