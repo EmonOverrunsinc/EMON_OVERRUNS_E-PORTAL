@@ -681,9 +681,8 @@
         if (location.hash.slice(1) !== hash) return; // another page was opened meanwhile
       }
       if (!E.paper(key)) return toast("This record has no paper to print.", true);
-      S.certNext = `<div class="cc"><div class="cc-l"><div class="cc-stamp"><b>CERTIFIED TRUE COPY</b><span>${esc(mdy(E.isoToday()))}</span></div>
-        <p>I hereby certify that this is a true copy of the original record kept in the ${esc(E.APP)}.</p></div>
-        <div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(E.stampOf?.(meId(), S.profile?.full_name || "")) || ""}</div></div>`;
+      const me = E.stampOf?.(meId(), S.profile?.full_name || "");
+      S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.APP };
       await E.paper(key)();
     } finally { btn.disabled = false; setTimeout(() => { S.certNext = ""; }, 15000); }
   }
