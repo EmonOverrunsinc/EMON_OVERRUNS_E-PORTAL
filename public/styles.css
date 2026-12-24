@@ -8164,6 +8164,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page:not(.a5l) > .sys-end, .page:not(.a5l) > .pg-fit > .sys-end { grid-template-columns: max-content 1fr 42mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
 .page .sys-end > .sys-word { grid-column: 1 / -1; justify-self: center; margin-top: 3mm; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page:not(.a5l) .sys-end .sys-code { margin-top: .5mm; }
+/* the title of the Invoice stands a little left of the edge (Emon's mark) */
+.page:not(.a5l):has(.sys-end) .ph2 .ph-title { margin-right: 27.5mm; }
 /* no fixed paper size: A5 landscape paper is filled, an A4 sheet has it on its top half */
 @page a5l { size: auto; margin: 0; }
 @media print { html:has(body.print-a5l), body.print-a5l { background: #fff !important; } .page.a5l:has(.sys-end) { min-height: 147mm; height: 147mm; overflow: hidden; } }
