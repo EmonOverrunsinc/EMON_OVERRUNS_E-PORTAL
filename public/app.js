@@ -4301,6 +4301,7 @@
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
               if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
+              if (page.closest(".pv-desk").querySelector(".sys-code")) { page.querySelector(".sys-code")?.insertAdjacentHTML("beforeend", mark); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
@@ -4344,7 +4345,7 @@
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
-      box.appendChild(img); pg.appendChild(box);
+      box.appendChild(img); (pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.766: on an A5 paper beside the SYSTEMS RECORD
       if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.parentNode.removeChild(r);
     });
     // 3.99.306: the barcode stands centred under the Director's stamp (or the last signing place) when the paper has one
