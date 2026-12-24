@@ -1382,7 +1382,7 @@
       ...history.map((r) => ({ at: r.at, what: r.action, by: r.by, note: r.note })),
       ...(invs.data || []).map((r) => ({ at: r.created_at || r.invoice_date, what: `INVOICE ${r.invoice_no} · PHP ${peso(r.total_amount)}`, by: r.created_by_name })),
       ...(pays.data || []).map((r) => ({ at: r.created_at || r.paid_date, what: `PAYMENT ${r.receipt_no} · PHP ${peso(r.amount)}`, by: r.created_by_name }))] };
-    const histHtml = `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button></div><div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
+    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button></div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
           /* 3.99.386: history is kept permanently: no delete button (SQL 168) */], rows: history }) + `</div>`;
     const docsHtml = `${filesHtml(att.map((a) => a.kind === "signed_form" ? { ...a, kind: "application" } : a), "No documents yet.")}${isStaff() && c.status !== "closed" ? `<div class="fields wide" style="margin-top:8px">${fileField("pfAdd", "Add Requirement", "multiple data-save-now")}</div>` : ""}`;
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
@@ -3444,9 +3444,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       }
       if (msg) msg.textContent = "Making the Excel file…";
       const blob = await E.xlsxBlob(sheets), day = E.isoToday();
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `EMON-OVERRUNS-Backup-${day}.xlsx`; document.body.appendChild(a); a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-      if (msg) msg.textContent = `Downloaded · ${sheets.length} sheets · ${sheets.reduce((s, x) => s + x.rows.length - 1, 0)} records${skipped.length ? ` · not included: ${skipped.join(", ")}` : ""}`;
+      const count = sheets.reduce((t, x) => t + x.rows.length - 1, 0);
+      if (!(await E.ledgerSave("Full Backup", "excel", count, [], () => E.downloadFile(`EMON-OVERRUNS-Backup-${day}.xlsx`, blob)))) { if (msg) msg.textContent = ""; btn.disabled = false; return; }
+      if (msg) msg.textContent = `Downloaded · ${sheets.length} sheets · ${count} records${skipped.length ? ` · not included: ${skipped.join(", ")}` : ""}`;
       toast("Backup downloaded successfully.");
     } catch (e) { if (msg) msg.textContent = ""; fail(e, "Could not make the backup"); }
     btn.disabled = false;

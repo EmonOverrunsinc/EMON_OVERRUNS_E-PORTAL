@@ -306,6 +306,7 @@
     const r = rq.data || { checks: {}, numbers: {}, docs: [] };
     $(".band h1") && ($(".band h1").textContent = `QC Test › ${t.qc_no}`);
     draw(t, r);
+    E.recordLock(t.id, t.status === "done" ? "Submitted: the result of this QC test cannot be changed" : "");
     if (FRESH.delete(id) && t.status === "done") openStickers(t, r);
     E.setRecords(`QC test: ${t.qc_no}`);
   };
@@ -374,7 +375,7 @@
       <section class="qcl-hero ${vd}">
         <div class="qcl-verd"><b>${esc(res.verdict || "—")}</b><span>${esc(String(res.score ?? "—"))} / 100</span></div>
         <div class="qcl-m"><h2>${esc(t.qc_no)}</h2><p>${esc([t.item, t.brand].filter(Boolean).join(" · ") || "QC TEST")}</p>
-          <div class="qcl-chips"><span class="lock">${ic("key")} SUBMITTED · LOCKED</span><span>Pass ${res.pass} · Fail ${res.fail}</span>${res.issue ? `<span>Issue Found ${esc(res.issue)}</span>` : ""}</div>
+          <div class="qcl-chips"><span class="lock">SUBMITTED</span><span>Pass ${res.pass} · Fail ${res.fail}</span>${res.issue ? `<span>Issue Found ${esc(res.issue)}</span>` : ""}</div>
           <small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>
       </section>
       <div class="qcl-grid">

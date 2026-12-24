@@ -72,7 +72,7 @@
     $("#sbBody").innerHTML = `<div class="window"><div class="wtitle">Sold Boxes</div><div class="wbody">
 
       <div class="btnrow"><input type="search" id="sbQ" placeholder="Search serial no, product, invoice, order or customer" style="flex:1;min-width:220px">
-        <button type="button" class="btn primary" id="sbCsv">${ic("download")} Download (Excel / CSV)</button></div>
+        </div>
       <div class="rec-tiles" id="sbTiles"></div><div id="sbGrid"></div></div></div>`;
     let rows = all;
     const show = () => {
@@ -80,16 +80,9 @@
       rows = q ? all.filter((r) => [r.serial_no, r.product, r.code, r.batch, r.invoice_no, r.order_no, r.customer_name].some((v) => String(v || "").toUpperCase().includes(q))) : all;
       const pcs = rows.reduce((s, r) => s + num(r.pcs), 0), tot = rows.reduce((s, r) => s + num(r.total), 0);
       $("#sbTiles").innerHTML = `<div class="rec-tile"><small>Boxes</small><b>${qtyText(rows.length)}</b></div><div class="rec-tile"><small>Pcs</small><b>${qtyText(pcs)}</b></div><div class="rec-tile ok"><small>Total</small><b>PHP ${peso(tot)}</b></div>`;
-      $("#sbGrid").innerHTML = E.grid({ cols, rows, empty: all.length ? "No sold box matches." : "No sold box yet: boxes become SOLD when their order is completed and invoiced." });
+      $("#sbGrid").innerHTML = E.grid({ cols, rows, pick: true, empty: all.length ? "No sold box matches." : "No sold box yet: boxes become SOLD when their order is completed and invoiced." });
     };
     $("#sbQ").oninput = show;
-    $("#sbCsv").onclick = () => {
-      const cell = (v) => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-      const head = ["Date", "Serial No", "Product", "Code", "Batch", "Pcs", "Price", "Total", "Invoice No", "Order No", "Customer"];
-      const lines = [head, ...rows.map((r) => [mdy(r.sold_at), r.serial_no, r.product, r.code, r.batch, num(r.pcs), num(r.price).toFixed(2), num(r.total).toFixed(2), r.invoice_no || "", r.order_no || "", r.customer_name || ""])];
-      const blob = new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Sold-Boxes-${isoToday()}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    };
     show();
   };
 
@@ -755,10 +748,12 @@
     $$("[data-trk-go]").forEach((b) => (b.onclick = () => { const t = $(`#coPfTabs [data-t="${b.dataset.trkGo}"]`); if (t) { t.click(); t.scrollIntoView({ block: "center", behavior: "smooth" }); } }));
     $$("[data-pod]").forEach((b) => (b.onclick = () => showPod(o, urls)));
     $$("[data-og]").forEach((b) => (b.onclick = () => $(b.dataset.og)?.click())); // 3.99.30: the guide presses the old button
-    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id, recId: o.id, locked: !["pending", "approved", "completed"].includes(o.status) }); };
-    $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { customerId: o.customer_id, locked: !["pending", "approved", "completed"].includes(o.status) });
+    const shut = !["pending", "approved", "completed"].includes(o.status);
+    E.recordLock(o.id, shut ? "This order can no longer be changed" : "");
+    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id, recId: o.id, locked: shut }); };
+    $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { customerId: o.customer_id, locked: shut });
     // 3.38.1: everything in one PDF: the order (with its invoice and delivery), the Delivery Sheet with the boxes, the check photos
-    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id, recId: o.id, locked: !["pending", "approved", "completed"].includes(o.status) }); };
+    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id, recId: o.id, locked: shut }); };
     bindBoxes(o, boxes, reload);
     if ((o.status === "approved" && w && !deliverNow) || canFixDelivery(o)) bindDelivery(o, boxes, urls, reload);
     E.insOrderStrip?.(o, $("#coIns")); // 3.72: insurance COVERED / EXPIRES, or Add Insurance before delivery
@@ -917,7 +912,7 @@
   }
   // 3.59: the Director verifies the boxes and locks them (no box added, changed or removed) - or unlocks them to fix
   const boxLock = (o, boxes) => o.boxes_verified_at
-    ? `<div class="banner ok co-lock">🔒 BOXES VERIFIED &amp; LOCKED by <b>${esc(o.boxes_verified_by_name || "")}</b> · ${esc(E.dateTime(o.boxes_verified_at))}${o.bill_as ? ` · <b>${o.bill_as === "order" ? "BILL AS ORDER" : "BILL AS BOXES"}</b>` : ""}${isAdmin() ? ` <button type="button" class="btn small" id="cbUnlock">Unlock</button>` : ""}</div>`
+    ? `<div class="banner ok co-lock">${E.recMark("lock", "The boxes are verified: none can be added, changed or removed")} BOXES VERIFIED by <b>${esc(o.boxes_verified_by_name || "")}</b> · ${esc(E.dateTime(o.boxes_verified_at))}${o.bill_as ? ` · <b>${o.bill_as === "order" ? "BILL AS ORDER" : "BILL AS BOXES"}</b>` : ""}${isAdmin() ? ` <button type="button" class="btn small" id="cbUnlock">Unlock</button>` : ""}</div>`
     : isAdmin() && nBoxes(boxes) ? `<div class="co-lockbar"><div><b>${qtyText(nBoxes(boxes))} BOX FOUND</b><small>Check the boxes, then lock: Bill as Order or Bill as Boxes</small></div><button type="button" class="btn ok" id="cbLock">${ic("check")} Verify &amp; Lock Boxes</button></div>` : ""; // 3.99.548
   const chargeSays = (o, boxes) => o.bill_as === "order" && o.boxes_verified_at ? `<div class="co-ok0">✅ ${esc(boxesText(nBoxes(boxes)))} · <b>BILL AS ORDER</b>: the invoice is the order — <b>PHP ${peso(o.total_amount)}</b></div>`
     : !nBoxes(boxes)
