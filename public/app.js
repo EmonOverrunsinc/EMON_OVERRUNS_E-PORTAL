@@ -4253,22 +4253,47 @@
     top.classList.add("named");
     next.forEach((p) => p.insertAdjacentHTML("beforeend", `<div class="inv-top named next"><span>${esc(no || "")}</span>${pic}<i style="width:${end.toFixed(1)}mm"></i></div>`));
   }
-  // 3.99.790: CERTIFIED TRUE COPY (EMON HASAN): the original paper as it always prints, with a red stamp, the words of the
-  // certification and an empty line for the hand signature after its last row. The Receipt has them in the empty place at the
-  // right of its record. A full sheet is made a little smaller: nothing is covered, no page is added
-  function certify(desk, html) {
-    const pg = $$(".page:not(.rc)", desk).pop(), slot = pg.matches(".a5l") && pg.querySelector(".sys-end.two");
-    (slot || pg).insertAdjacentHTML("beforeend", html);
-    const cc = pg.querySelector(".cc"); if (slot) { cc.classList.add("side"); return; }
-    if (!pg.matches(".bare")) return; // fitOnePage makes the room on the other papers
-    const css = getComputedStyle(pg), sheet = pg.getBoundingClientRect(), mm = sheet.width / (pg.matches(".letter") ? 215.9 : 210);
+  // 3.99.791: CERTIFIED TRUE COPY (EMON HASAN): the original paper as it always prints, with the red mark beside its date and, above
+  // EMON HASAN, the words of the certification and an empty line: EMON HASAN signs it by hand after printing
+  // cert = { date, name, stamp, app }
+  function certify(desk, cert) {
+    const mark = `<b class="cc-mark"><b>CERTIFIED TRUE COPY</b><small>CERTIFIED ON<br>${esc(cert.date)}</small></b>`;
+    $$(".inv-top", desk).forEach((top) => { top.classList.add("cc-top"); top.lastChild.before(document.createRange().createContextualFragment(mark)); });
+    const pg = $$(".page:not(.rc)", desk).pop(), halves = $$(".cv2-half", pg);
+    // the words, an empty line to sign by hand, and the ONE name: the EMON HASAN the paper has already, or a new one at the right
+    const words = `<p>I hereby certify that this is a true copy of the original record kept in the ${esc(cert.app)}.${/no signature (is )?required/i.test(pg.textContent) ? " The signature is for this true copy." : ""}</p><div class="cc-line"></div>`;
+    (halves.length ? halves : [pg]).forEach((part) => {
+      const own = $$(".eo-stamp:not(.vst)", part).filter((x) => x.querySelector("b")?.textContent.trim() === cert.name).pop(), sign = part.querySelector(".cvr-sign");
+      if (own) {
+        const box = own.parentElement.matches("b") ? own.parentElement.parentElement : own.parentElement;
+        box.classList.add("cc-own"); (own.parentElement === box ? own : own.parentElement).insertAdjacentHTML("beforebegin", `<div class="cc">${words}</div>`);
+        return;
+      }
+      const row = part.querySelector(".sys-end.two") || sign, html = `<div class="cc">${words}${cert.stamp}</div>`;
+      if (row) { row.insertAdjacentHTML("beforeend", html); return; }
+      // a paper without a signing row: at the right, as high as the free place there goes
+      const page = pg.getBoundingClientRect(), css = getComputedStyle(pg), right = page.right - parseFloat(css.paddingRight), left = right - page.width * 36 / 210, range = document.createRange();
+      let free = page.top;
+      $$("*", pg).forEach((el) => {
+        if (el.closest(".pg-edge, .pg-trx, .pg-name, .pg-view, .pg-num") || getComputedStyle(el).position === "absolute") return;
+        const text = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+        const boxes = el.matches("img, svg, canvas, table, .pbox") ? [el.getBoundingClientRect()] : text.map((n) => { range.selectNodeContents(n); return range.getBoundingClientRect(); });
+        boxes.forEach((r) => { if (r.right > left) free = Math.max(free, r.bottom); });
+      });
+      pg.insertAdjacentHTML("beforeend", html.replace('"cc"', '"cc at-right"'));
+      const cc = pg.lastElementChild; cc.style.marginTop = "0px";
+      cc.style.marginTop = `${Math.round(free + page.width * 4 / 210 - cc.getBoundingClientRect().top)}px`;
+    });
+    // a paper that is not divided into pages by itself (the coverage certificate, two copies on a sheet) is made smaller when it needs it
+    const mm = pg.getBoundingClientRect().width / (pg.matches(".letter") ? 215.9 : 210), css = getComputedStyle(pg), most = (pg.matches(".letter") ? 279.4 : 297) * mm;
+    if (!pg.matches(".bare") || pg.scrollHeight <= most + 2) return;
     const box = document.createElement("div"); box.className = "pg-fit";
-    [...pg.childNodes].filter((n) => n !== cc && !(n.nodeType === 1 && getComputedStyle(n).position === "absolute")).forEach((n) => box.appendChild(n)); pg.prepend(box);
-    const room = (pg.matches(".letter") ? 279.4 : 297) * mm - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - cc.offsetHeight - 8 * mm;
-    let f = Math.min(1, room / box.offsetHeight);
+    [...pg.childNodes].filter((n) => !(n.nodeType === 1 && getComputedStyle(n).position === "absolute")).forEach((n) => box.appendChild(n)); pg.prepend(box);
+    const room = most - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+    let f = Math.min(1, room / box.scrollHeight);
     for (let t = 0; t < 6; t++) {
       box.style.cssText = `width:${100 / f}%;transform:scale(${f});transform-origin:top left`;
-      const h = box.offsetHeight; box.style.marginBottom = `${-(1 - f) * h}px`;
+      const h = box.scrollHeight; box.style.marginBottom = `${-(1 - f) * h}px`;
       if (h * f <= room + 1) break;
       f = Math.min(f - 0.01, room / h);
     }
@@ -4399,6 +4424,8 @@
       if (!pv.isConnected) return;
       if (opts.cert) certify($("#pvDesk", pv), opts.cert);
       const count = paginatePaper($("#pvDesk", pv));
+      if (opts.cert) $$(".page:not(.rc)", pv).forEach((p) => { // the next pages of a long paper have the mark too
+        const m = !p.querySelector(".cc-mark") && $(".cc-mark", pv)?.cloneNode(true); if (m) { m.classList.add("alone"); p.appendChild(m); } });
       if (opts.nameTop) nameOnTop($("#pvDesk", pv), paperName, opts.secId);
       drawTrx(); // the pages just made have no letterhead
       $("#pvTotal", pv).textContent = "Total pages: " + count;

@@ -8166,12 +8166,14 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page .vd :is(dt, dd) { margin: 0; text-transform: uppercase; overflow-wrap: anywhere; } .page .vd dd { font-weight: 700; } .page .vd dd.key { text-transform: none; }
 @media print { .page.a5l:has(.vd) { min-height: 147mm; height: 147mm; overflow: hidden; } }
 /* 3.99.790: the certification on a CERTIFIED TRUE COPY: a red rubber stamp, solid red (clear on a black laser print too) */
-.page .cc { display: grid; grid-template-columns: 84mm 62mm; justify-content: space-between; align-items: end; margin: 6mm 4mm 0; break-inside: avoid; color: #111; }
-.page .cc-stamp { width: 74mm; margin: 1mm 0 3mm 2mm; padding: 1.8mm 2mm 1.6mm; border: .7mm solid #c81e1e; border-radius: 1.6mm; box-shadow: inset 0 0 0 .5mm #fff, inset 0 0 0 .8mm #c81e1e; transform: rotate(-2deg); text-align: center; color: #c81e1e; font-family: Arial, Helvetica, sans-serif; text-transform: uppercase; }
-.page .cc-stamp b { display: block; font-size: 14pt; line-height: 1.15; font-weight: 900; letter-spacing: .04em; white-space: nowrap; } .page .cc-stamp span { display: block; margin-top: .6mm; font-size: 10.5pt; line-height: 1.15; font-weight: 800; letter-spacing: .08em; }
-.page .cc p { margin: 0; font: 600 8pt/1.35 Arial, Helvetica, sans-serif; } .page .cc-sign { text-align: center; } .page .cc-line { height: .3mm; margin-bottom: 1.5mm; background: #000; }
-.page .sys-end:has(> .cc) { position: relative; } .page .cc.side { position: absolute; top: 0; right: 0; width: 42mm; display: block; margin: 0; } .page .cc.side .cc-stamp { width: 40mm; margin: .6mm auto 1.6mm; padding: 1.3mm 0 1.1mm; border-width: .5mm; } .page .cc.side .cc-stamp b { font-size: 8pt; letter-spacing: 0; } .page .cc.side .cc-stamp span { font-size: 7pt; }
-.page .cc.side p { font-size: 5.6pt; text-align: center; } .page .cc.side .cc-sign { margin-top: 8mm; }
+.page .cc { width: 40mm; margin: 0 auto; text-align: center; color: #111; break-inside: avoid; } .page .cc p { margin: 0; font: 600 5.8pt/1.35 Arial, Helvetica, sans-serif; text-transform: none; letter-spacing: 0; } .page .cc-line { height: 9mm; margin: 0 0 1mm; border-bottom: .3mm solid #000; }
+.page .cc.at-right { width: 36mm; margin: 0 0 0 auto; } .page .sys-end.two > .cc { grid-column: 3; } .page .cv2-half .cc { width: 58mm; } .page .cv2-half .cc-line { height: 6mm; margin: 0 0 .6mm; } .page .cvr-sign .eo-stamp i { height: auto; border: 0; }
+.page .cc-own > :is(.line, .dc-line, i, .inv-dir-sig, .cv3-dsig) { display: none; }
+/* the red mark on the line of the paper's date, above the letterhead: with the day it was certified, so the two dates are not mixed up */
+.page .inv-top.cc-top { display: flex; align-items: center; justify-content: space-between; } .page .cc-top > span { float: none; white-space: nowrap; }
+.page .cc-mark { display: inline-flex; align-items: center; gap: 2.5mm; flex: none; margin: 0 auto; padding: .9mm 3mm; border: .5mm solid #c81e1e; border-radius: 1mm; background: #fff; color: #c81e1e; font: 900 13pt/1 Arial, Helvetica, sans-serif; letter-spacing: .05em; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page .cc-mark b { font: inherit; } .page .cc-mark small { padding-left: 2.5mm; border-left: .25mm solid #c81e1e; font: 800 5.6pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .04em; text-align: left; } .page .cc-mark.alone { position: absolute; top: 5mm; left: 50%; transform: translateX(-50%); }
+.page .cv2-half .cc-mark { margin-right: 3mm; padding: .4mm 1.1mm; gap: 1mm; border-width: .3mm; font-size: 6.6pt; letter-spacing: .02em; } .page .cv2-half .cc-mark small { padding-left: 1mm; font-size: 3.6pt; line-height: 1.1; }
 .page .inv-top.named { display: flex; justify-content: space-between; align-items: center; } .page .inv-top.named > span { float: none; white-space: nowrap; } .page .inv-top.named > img { flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .inv-top.next { position: absolute; top: 13.5mm; left: 14mm; right: 18mm; margin: 0; }
 /* 3.99.792: the small Print button of a log and its paper: like the log of a server */
