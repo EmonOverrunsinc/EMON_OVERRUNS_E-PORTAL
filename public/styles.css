@@ -8164,6 +8164,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page:not(.a5l) > .sys-end, .page:not(.a5l) > .pg-fit > .sys-end { grid-template-columns: max-content 1fr 42mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
 .page .sys-code > .sys-word { order: 2; margin-top: 1mm; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page:not(.a5l) .sys-end .sys-code { margin-top: .5mm; }
+/* the date of the invoice in red above the letterhead; it takes no height */
+.page .inv-top { height: 5mm; margin: -6.5mm 4mm 1.5mm 0; text-align: right; font: 800 10.5pt/5mm Arial, Helvetica, sans-serif; letter-spacing: .04em; color: #c81e1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* the record as a small table: the labels of the boxes above, even rows, thin lines */
 .page:not(.a5l) .sys-end .sys-rec { max-width: 78mm; margin: 1mm 0 0 0; gap: 0; align-self: start; }
 .page:not(.a5l) .sys-end .sys-rec > span { display: flex; align-items: center; min-height: 4.1mm; padding: 0 1.6mm; border-bottom: .2mm solid #d5dff2; font-size: 7pt; line-height: 1.15; }
