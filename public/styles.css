@@ -3114,7 +3114,7 @@ body:has(.login) { background: #1d4fb0; }
 /* 3.99.25: one "Date Printed · Printed by" per page (the box at the bottom): a report's own date stamp and footer are not shown */
 .page .rp-stamp, .page .rp-foot { display: none !important; }
 /* 3.99.26: a header with a barcode AND a QR code (balance certificate, letters): both fit inside the box */
-.page .ph2 .ph-right:has(.ph-codes) { max-width: 72mm; flex: none; }
+.page .ph2 .ph-right:has(.ph-codes) { max-width: 70mm; flex: none; }
 .page .ph2 .ph-codes { gap: 2mm; align-items: center; }
 .page .ph2 .ph-codes > div { min-width: 0; }
 .page .ph2 .ph-codes .ph-bar { max-width: 42mm; height: 30px; }
@@ -3414,13 +3414,8 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 /* 3.99.103: the 1-box print: Serial No · Status · Batch No · Pcs in one line (4 equal boxes) */
 .bx1-band > div { grid-column: span 1; }
 .eos-mid { justify-content: center; padding: 1.6mm 0 3.6mm; } /* 3.99.104: the number block higher */
-/* 3.99.106: the seal on the invoice and the receipt (bottom right) and on each QC sticker (bottom, centred) */
-.doc-seal { display: flex; justify-content: flex-end; margin-top: 4mm; break-inside: avoid; }
+/* 3.99.106: the seal on each QC sticker (bottom, centred) */
 .qc-card-seal { display: flex; justify-content: center; padding: 2mm 2mm 2.5mm; border-top: 1px solid #1d4fb0; }
-/* 3.99.107: the invoice / receipt seal centred under the right signature (Prepared by), a little bigger */
-.doc-seal { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; margin: 3mm 0 2mm; }
-.doc-seal .eos { grid-column: 2; justify-self: center; width: 74mm; height: 30mm; }
-.doc-seal .eos .eos-no { font-size: 10pt; }
 /* 3.99.108: the address in small letters, never cut */
 .eos .eos-ref small, .page .eos .eos-ref small { text-transform: none; letter-spacing: .02em; font-size: 4.2pt; white-space: nowrap; }
 /* 3.99.108: the QC sticker in the security layout */
@@ -3435,12 +3430,9 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 
 .eos .eos-printed > span { display: block; line-height: 1.25; overflow: hidden; text-overflow: clip; } /* 3.99.109: the date and the name on 2 short lines */
 .eos-mid { padding-top: 1.2mm; padding-bottom: 2.6mm; }
-/* 3.99.112: a long document title (ACKNOWLEDGMENT RECEIPT) on ONE line, in the middle of its place; the receipt's seal in
-   the middle of the page (no signatures there) */
+/* 3.99.112: a long document title (ACKNOWLEDGMENT RECEIPT) on ONE line, in the middle of its place */
 .page .ph2 .ph-mid.long { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
 .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { font-size: 9.6pt; letter-spacing: .05em; white-space: nowrap; }
-.doc-seal.mid { display: flex; justify-content: center; }
-.doc-seal.mid .eos { grid-column: auto; }
 .page .ph2 .ph-mid.long { overflow: hidden; } .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { white-space: normal; font-size: 11pt; line-height: 1.15; width: 100%; text-align: center; text-wrap: balance; } /* 3.99.112: a long title on 2 centred lines, never under the barcode */
 /* ===================== 3.99.116: OUTLETS (the shops) ===================== */
 .ol-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 12px; }
@@ -3594,8 +3586,6 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 .ol-left { display: flex; justify-content: space-between; align-items: center; background: #f1f5fc; border: 1px solid #dbe4f3; border-radius: 10px; padding: 8px 12px; font-weight: 700; color: #1d4fb0; } .ol-left b { font-size: 17px; } /* 3.99.140 */
 /* 3.99.142: the invoice: the seal on the left (no customer signature), Prepared by on the right */
 .inv-sealsig { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: end; margin: 8mm 0 2mm; break-inside: avoid; font-size: 10px; text-align: center; }
-.inv-sealsig .eos { justify-self: center; width: 74mm; height: 30mm; }
-.inv-sealsig .eos .eos-no { font-size: 10pt; }
 .inv-sealsig .line { border-top: 1px solid #000; margin-bottom: 3px; }
 .page .inv-sealsig { color: var(--nv); font-size: 9.5px; letter-spacing: .02em; } .page .inv-sealsig .line { border-top-color: #1d4fb0; }
 .inv-sealsig > div:last-child { padding-bottom: 6mm; }
@@ -3604,7 +3594,7 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 .pc-staff { background: #fff; border: 1px solid var(--line, #e3e7ef); border-radius: 14px; padding: 10px 14px; max-width: 720px; }
 .pc-staff { display: grid; gap: 8px; }
 /* 3.99.143: the invoice signed like the ID card back, all black */
-.page .inv-sealsig .inv-dir { color: #000; padding-bottom: 2mm; }
+.page .inv-sealsig .inv-dir { grid-column: 2; color: #000; padding-bottom: 2mm; }
 .inv-dir-sig { height: 15mm; display: flex; align-items: flex-end; justify-content: center; }
 .inv-dir-sig img { max-height: 15mm; max-width: 80%; object-fit: contain; filter: grayscale(1) brightness(0); }
 .page .inv-sealsig .inv-dir .line { border-top: 1px solid #000; margin: 0 6mm 1.2mm; }
@@ -3866,7 +3856,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .cv3-dir > i { display: block; border-top: 1px solid #000; margin: 0 3mm 1mm; } .cv3-dir b { display: block; font-size: 10.5px; letter-spacing: .04em; } .cv3-dir small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; }
 .cv3 > .cv3-wm, .cv3 > .cv3-micro { position: absolute; z-index: 0; }
 .cv3-status.end { background: #6b7280; }
-.cv3-sign { grid-template-columns: 1.3fr .85fr 1fr; } .cv3-seal .eos { max-width: 72mm; } .cv3-seal .eos .eos-no { font-size: 8.2pt; letter-spacing: .02em; }
+.cv3-sign { grid-template-columns: 1.3fr .85fr 1fr; } .cv3-seal .eos { max-width: 70mm; } .cv3-seal .eos .eos-no { font-size: 8.2pt; letter-spacing: .02em; }
 /* 3.99.168: the picture viewer: the picture fits, zoom / rotate, a dark clean stage */
 .viewer .window { width: min(1100px, 100%); }
 .viewer-body.vw2 { background: #1f2430; place-items: center; overflow: auto; padding: 8px; touch-action: pan-x pan-y pinch-zoom; }
@@ -8111,10 +8101,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .content.has-was > .page-foot, #app:has(.content.has-was) > .statusbar { visibility: visible !important; }
 .content.was-slow::before { content: ""; position: fixed; z-index: 30; right: 14px; top: calc(var(--tb-h, 57px) + 12px); width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(29, 79, 176, .2); border-top-color: #1d4fb0; background: #fff; pointer-events: none; }
 /* ===================== 3.99.752: THE PAPERS CHECKED ONE BY ONE ===================== */
-/* the security waves in the white space above the letterhead: never over a word or an amount */
-.page > .pg-sec { background-position: center -2.6mm !important; }
-.page.a5l > .pg-sec { background-position: center -6mm !important; }
-.page.a4l > .pg-sec, .page.landscape > .pg-sec { background-position: center -4mm !important; }
+/* 3.99.768: the security waves are back at their own place, the middle of the paper (EMON HASAN); on the SIGNATURE form over the Employee part, never across the 3 signature boxes */
+.page:has(.fm-sig) > .pg-sec { background-position: center 17.5% !important; }
 /* the TRX ID line was cut at the top and the bottom of its letters */
 .page > .pg-trx { line-height: 1.4; padding-block: .3mm; margin-bottom: -.5mm; }
 /* a long title with no box beside it stands on the right, like a short one */
@@ -8149,6 +8137,32 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .ph2 > .ph-trx { position: absolute; right: 5mm; bottom: -1.5mm; padding: 0 1.6mm; background: #fff; font: 700 5.6pt/3mm Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #6b7a99; white-space: nowrap; }
 .page .ph2 > .ph-trx b { font: 700 6.6pt/3mm ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
 .page > .pg-trx:not(:has(.pg-es)) > .tx:empty { display: none; }
+/* 3.99.768: words hidden in fine lines: EMON OVERRUNS in two places (the second over the name of who signed), the paper's own name repeated at the bottom */
+.page > .pg-name { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.page > .pg-name img { position: absolute; max-width: none; right: 16mm; top: 29%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page > .pg-name img:nth-child(2) { top: 65.4%; } .page > .pg-name img.own { right: auto; left: 30mm; top: 84%; } .page > .pg-name img.two { top: 88.5%; }
+.page .eo-stamp:has(> .pg-word) { position: relative; overflow: visible; }
+.page .eo-stamp > .pg-word { position: absolute; left: calc(50% - 28mm); bottom: calc(100% + .6mm); max-width: none; max-height: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 3.99.768: SYSTEMS RECORD: the data of the old sticker as small text */
+.page .sys-rec { display: grid; grid-template-columns: max-content 1fr; gap: .5mm 4mm; align-self: end; justify-self: start; width: max-content; max-width: 100%; margin: 4mm auto 2mm 3mm; text-align: left; font: 600 7pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .02em; color: #111; break-inside: avoid; }
+.page .sys-rec b { grid-column: 1 / -1; margin-bottom: .6mm; font-size: 7.6pt; letter-spacing: .1em; color: #1d4fb0; }
+.page .sys-rec > span:nth-of-type(odd) { font-weight: 400; color: #55617a; }
+/* 3.99.768: the Invoice and the Receipt are A5 (the top half of an A4 sheet): SYSTEMS RECORD, the barcode with the signed line, then the signature, in one row */
+.page.a5l > .pg-name img.own { top: 90%; } .page.a5l:has(.sys-end.two) > .pg-name img.own { top: 88%; } .page.a5l:has(.sys-end.two) > .pg-name img.two { top: 93.4%; }
+.page.a5l:has(.sys-end) { padding: 8mm 11mm 6mm; }
+.page.a5l .sys-end { display: grid; grid-template-columns: max-content 1fr 56mm; column-gap: 4mm; align-items: end; margin: 3mm 0 0; break-inside: avoid; }
+.page.a5l .sys-end.two { grid-template-columns: max-content 1fr; }
+.page.a5l .sys-end .sys-rec { margin: 0 0 0 2mm; max-width: 70mm; }
+.page.a5l .sys-end .inv-dir { grid-column: auto; padding-bottom: 0; }
+.page .sys-code { display: grid; justify-items: center; gap: 1.6mm; min-width: 0; }
+.page.a5l .sys-end.two .sys-code { justify-items: end; }
+.page .sys-code .pg-code { display: grid; justify-items: center; gap: 1mm; }
+.page .sys-code .pg-code img { order: -1; width: 56mm; max-width: 100%; height: 10mm; object-fit: fill; image-rendering: pixelated; }
+.page .sys-code .pg-code span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
+.page .sys-code .pg-es { margin: 0; max-width: 100%; white-space: normal; text-align: center; font-size: 5.6px; }
+/* no fixed paper size: A5 landscape paper is filled, an A4 sheet has it on its top half */
+@page a5l { size: auto; margin: 0; }
+@media print { html:has(body.print-a5l), body.print-a5l { background: #fff !important; } .page.a5l:has(.sys-end) { min-height: 147mm; height: 147mm; overflow: hidden; } }
 /* 3.99.759: the blacklist check */
 .blk { display: grid; justify-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
 .blk > i { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; color: #fff; background: var(--warn); } .blk > i svg { width: 30px; height: 30px; }
