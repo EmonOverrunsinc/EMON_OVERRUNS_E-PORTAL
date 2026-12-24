@@ -764,4 +764,7 @@ test("USER AGREEMENT: one for every login, the server keeps the proof, the older
   const other = `select public.device_paper('70000000-0000-4000-8000-000000000001')`, off = "reset role; update public.company_settings set legal_version = '' where id = 1; set local role authenticated;";
   assert.throws(() => go("shop", `${off} ${other}`, {}), /Device not found/);
   assert.equal(JSON.parse(go("boss", `${off} ${other}`, {})).person.address, "12 TEST STREET");
+  // a person of a store: the address of that store
+  const shop = "reset role; with o as (insert into public.outlets (code, name, address) values ('T-9', 'TEST SHOP', '5 STORE ROAD') returning id) insert into public.outlet_staff (outlet_id, employee_id) select o.id, e.id from o, public.employees e where e.profile_id = '" + U.money + "'; set local role authenticated;";
+  assert.equal(JSON.parse(go("boss", `${off} ${shop} ${other}`, {})).person.work_address, "5 STORE ROAD");
 });

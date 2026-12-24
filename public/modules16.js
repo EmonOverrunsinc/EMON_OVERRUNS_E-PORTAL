@@ -7,7 +7,7 @@
 (() => {
   const E = window.EO;
   const V = (window.EO_VIEWS = window.EO_VIEWS || {});
-  const { sb, S, esc, $, $$, isAdmin, toast, fail, ic, busy } = E;
+  const { sb, S, C, esc, $, $$, isAdmin, toast, fail, ic, busy } = E;
 
   const ST = { approved: ["approved", "APPROVED"], pending: ["pending", "WAITING FOR APPROVAL"], blocked: ["rejected", "BLOCKED"], removed: ["closed", "REMOVED"] };
   const pill = (s) => E.pill(...(ST[s] || ST.removed));
@@ -193,9 +193,11 @@
     if (!data && !q) return fail(error, "Could not open the paper");
     const p = data?.person || { full_name: q.full_name, employee_no: q.employee_no, phone: q.data?.phone }, v = data?.device || {}, r = q || data?.request || {}, d = r.data || {}, a = data?.agreement, waits = !v.trusted || r.status === "waiting";
     const line = (k, x) => `<tr><th>${esc(k)}</th><td>${esc(String(x || "NOT GIVEN").toUpperCase())}</td></tr>`, sec = (h, rows) => `<div class="soa-sec"><h4>${h}</h4><table class="tr-tab">${rows.map(([k, x]) => line(k, x)).join("")}</table></div>`;
+    // where the person is assigned: the store with its address, or the office
+    const assigned = p.work_place && [...new Set([E.officeText(p.work_place), p.work_address || (/OFFICE/i.test(p.work_place) ? [].concat(C.company.address).join(", ") : "")].filter(Boolean))].join(", ");
     const place = (x) => [x?.place, x?.country].filter(Boolean).join(", "), l = a?.location;
     E.openPreview(`Device Registration ${p.full_name}`, [`${E.printHead("DEVICE REGISTRATION", q?.trx ? `<div class="soa-no"><small>TRX ID</small><b class="mono">${esc(q.trx)}</b></div>` : "")}
-      ${sec("Employee", data ? [["Full Name", p.full_name], ["EOID", p.employee_no], ["Position", p.position], ["Mobile", p.phone || d.phone], ["Email", p.email], ["Address", p.address], ["Date Hired", p.date_hired && E.mdy(p.date_hired)], ["Store or Office", p.work_place]]
+      ${sec("Employee", data ? [["Full Name", p.full_name], ["EOID", p.employee_no], ["Position", p.position], ["Mobile", p.phone || d.phone], ["Email", p.email], ["Address", p.address], ["Date Hired", p.date_hired && E.mdy(p.date_hired)], ["Assigned Address", assigned]]
         : [["Full Name", p.full_name], ["EOID", p.employee_no], ["Mobile", p.phone]])}
       ${sec("Device", [["Device", r.device_name || v.name], ["Brand and Model", d.model], ["Serial Number", d.serial], ["Browser", d.browser], ["Screen", d.screen], ["IP Address", r.ip || v.ip], ["Place", place(r) || place(v)],
         ...(r.asked_at ? [["Asked On", fmt(r.asked_at)], ["Reason", d.reason]] : []), ...(waits ? [["Status", "WAITING FOR REVIEW"]] : [["Added On", fmt(v.decided_at || v.first_seen)], ["Approved By", v.decided_by_name || v.how]])])}

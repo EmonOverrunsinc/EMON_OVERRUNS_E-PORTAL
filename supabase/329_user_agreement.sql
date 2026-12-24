@@ -161,7 +161,9 @@ begin
   select * into q from public.device_requests r where r.device = d.id and r.status in ('waiting', 'approved') order by r.asked_at desc limit 1;
   select * into a from public.legal_acceptances x where x.user_id = d.user_id order by x.accepted_at desc limit 1;
   return jsonb_build_object(
-    'person', private.person_card(d.user_id) - 'photo_path' || jsonb_build_object('email', (select p.email from public.profiles p where p.id = d.user_id)),
+    'person', private.person_card(d.user_id) - 'photo_path' || jsonb_build_object('email', (select p.email from public.profiles p where p.id = d.user_id),
+      'work_address', (select nullif(btrim(o.address), '') from public.employees e join public.outlet_staff s on s.employee_id = e.id join public.outlets o on o.id = s.outlet_id
+        where e.profile_id = d.user_id order by e.created_at desc, s.assigned_at desc limit 1)),
     'device', jsonb_build_object('id', d.id, 'name', d.name, 'ip', d.ip_address, 'country', d.country, 'first_seen', d.first_seen, 'trusted', d.trusted, 'how', d.how,
       'decided_at', d.decided_at, 'decided_by_name', d.decided_by_name),
     'request', case when q.id is not null then jsonb_build_object('data', q.data, 'asked_at', q.asked_at, 'status', q.status, 'ip', q.ip, 'place', q.place, 'country', q.country) end,
