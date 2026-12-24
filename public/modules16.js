@@ -186,10 +186,10 @@
   }
   function requestPaper(q) {
     const d = q.data || {}, tr = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v || "")}</td></tr>`;
-    E.openPreview(`Trusted Device Request ${q.full_name}`, [`${E.printHead("TRUSTED DEVICE REQUEST", `<div class="soa-no">${q.trx ? `<small>TRX ID</small><b class="mono">${esc(q.trx)}</b>` : ""}<small>${esc(fmt(q.asked_at))}</small></div>`)}
+    E.openPreview(`Trusted Device Request ${q.full_name}`, [`${E.printHead("TRUSTED DEVICE REQUEST", `<div class="soa-no">${q.trx ? `<small>TRX ID</small><b class="mono">${esc(q.trx)}</b>` : ""}</div>`)}
       <div class="soa-sec"><h4>Person</h4><table class="tr-tab">${tr("Full Name", q.full_name)}${q.employee_no ? tr("Employee No", q.employee_no) : ""}${tr("Phone Number", d.phone)}</table></div>
       <div class="soa-sec"><h4>Device</h4><table class="tr-tab">${tr("Device", q.device_name)}${tr("Brand and Model", d.model)}${tr("Serial Number", d.serial)}${tr("Place", [q.place, q.country].filter(Boolean).join(", "))}${tr("IP Address", q.ip)}</table></div>
-      <div class="soa-sec"><h4>Request</h4><table class="tr-tab">${tr("Reason", d.reason)}${tr("Status", "WAITING FOR REVIEW")}</table></div>
+      <div class="soa-sec"><h4>Request</h4><table class="tr-tab">${tr("Asked On", fmt(q.asked_at))}${tr("Reason", d.reason)}${tr("Status", "WAITING FOR REVIEW")}</table></div>
       <p class="tr-note">I ask EMON OVERRUNS to make this my one trusted device. It is mine, it has a screen lock, and I tell the office at once if it is lost. When this request is approved, my old trusted device is signed out.</p>
       <div class="tr-sign"><div><i></i><b>${esc(q.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div><div><i></i><b>EMON HASAN</b><small>MANAGING DIRECTOR</small></div></div>`], { date: q.asked_at, trx: q.trx || "" });
   }

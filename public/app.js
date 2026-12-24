@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.785"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.787"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.785"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.787"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1780,7 +1780,7 @@
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
     { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
-    { k: "stock", icon: "warehouse", label: "Inventory", g: "Manufacturing", main: true }, // 3.99.785
+    { k: "stock", icon: "warehouse", label: "Inventory", g: "Manufacturing", main: true }, // 3.99.787
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
     { k: "payments", icon: "wallet", label: "Payments", g: "Sales" },
@@ -3695,7 +3695,7 @@
     return div("l") + div("r");
   };
   // 10 drawing units are the line's 2.6 mm width; its length comes from the page (a page's size in CSS px: 96 to the inch)
-  // 3.99.784: on a paper that does not fill its page the lines end just under the last row, not down the empty part
+  // 3.99.782: on a paper that does not fill its page the lines end just under the last row, not down the empty part
   const EDGE_SKIP = ".pg-edge, .pg-trx, .pg-num, .pg-name, .pg-web, .pg-view";
   function endEdges(pg) {
     const box = pg.getBoundingClientRect(), k = box.height / pg.offsetHeight || 1;
@@ -4124,7 +4124,7 @@
   const recordLock = (id, why) => setRecMark(id, "lock", why || "");
   // 3.99.576: THE DIRECTOR'S SIGNING PLACE on every paper. With the signature picture printed: AUTHORIZED SIGNATURE over it
   // and the picture in one fixed size. 3.99.579: a plain line (signed by hand) has no words over it.
-  const SIGN_BLOCK = ".sig-on, .rem-sign, .vp-sign, .inv-dir, .dc-sign, .lgp-sig, .ol-auth";
+  const SIGN_BLOCK = ".sig-on, .rem-sign, .inv-dir, .dc-sign, .lgp-sig, .ol-auth";
   function signNotes(desk) {
     $$(".page:not(.bare) .eo-stamp.st-boss", desk).forEach((st) => {
       const blk = st.closest(SIGN_BLOCK) || st.parentElement;
@@ -4303,7 +4303,17 @@
       if (!heads.length) heads.push(...[page.querySelector(".ph2, .rp-brand, .ja-head, .cv3-head") || page.querySelector(".rp-title")].filter(Boolean));
       heads.forEach((h) => {
         (h.querySelector(".ja-left") || h).insertAdjacentHTML("afterbegin", headWave());
-        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${opts.topLeft ? `<span>${esc(opts.topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
+        // 3.99.786: the framed number at the right of a letterhead stands plain at the top left, on the line of the date (as UID and BOXES);
+        // what else the frame said is on the paper itself. The barcode and an empty place to write stay
+        let topLeft = opts.topLeft || "";
+        const nums = paperDate && !topLeft && !h.querySelector(".sb-heads") && h.querySelector(".ph-right .soa-no, .ph-right .sb-no, .ph-right > .mono:not(.ph-bar + .mono)");
+        const no = nums && (nums.matches(".mono") ? nums : nums.querySelector("b.mono") || nums.querySelector("b"));
+        if (no) {
+          const name = no.previousElementSibling?.matches("small") ? no.previousElementSibling.textContent.trim() : "", value = no.textContent.trim();
+          topLeft = ((/^\d/.test(value) || name === "TRX ID") && name ? `${name} ${value}` : value).toUpperCase();
+          const side = nums.closest(".ph-right"); nums.remove(); if (!side.textContent.trim() && !side.querySelector("img")) side.remove();
+        }
+        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${topLeft ? `<span>${esc(topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
       });
       if (!paperName) return;
       const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);
@@ -4330,7 +4340,7 @@
         putTrx(trxSpots, m);
         drawTrx();
       })().catch(() => toast("The TRX ID cannot be made. Check the internet. If it stays, server update 317 is missing.", true)),
-      // 3.99.784: the number of a VALID Digital Signature (SQL 203) stands only in the record of the Invoice and the Receipt and
+      // 3.99.782: the number of a VALID Digital Signature (SQL 203) stands only in the record of the Invoice and the Receipt and
       // on the store reports; no small line at the bottom of the other papers (asked by EMON HASAN)
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
@@ -4374,7 +4384,7 @@
     });
     document.body.appendChild(pv);
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
-    // 3.99.784: the paper's barcode (PDF417) with its number and the hidden name goes from the head into the middle of the
+    // 3.99.782: the paper's barcode (PDF417) with its number and the hidden name goes from the head into the middle of the
     // signing row (QR code or signature · barcode · EMON HASAN), or right under the last line of a paper without that row.
     // What else the head box held (e.g. the boxes of an order) stays in the head.
     $$(".page:not(.bare)", $("#pvDesk", pv)).forEach((pg) => {

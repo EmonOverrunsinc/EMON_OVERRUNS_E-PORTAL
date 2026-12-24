@@ -282,7 +282,7 @@
     };
   }
 
-  // ---------- INVENTORY (3.99.785, SQL 327: inventory_book), EMON HASAN only ----------
+  // ---------- INVENTORY (3.99.787, SQL 327: inventory_book), EMON HASAN only ----------
   // Where the goods are now, from the factory to the stores, and each product: what is left, what sells and how long it lasts
   const MARK = { out: ["overdue", "OUT OF STOCK"], low: ["partial", "LOW"], slow: ["pending", "NOT SELLING"], ok: ["paid", "OK"], none: ["", ""] };
   V.stock = async () => {
