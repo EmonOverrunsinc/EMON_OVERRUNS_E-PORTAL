@@ -599,7 +599,7 @@
       // ERP System name on the public page, opens the search again.
       $(".verify-hero").hidden = true;
       window.scrollTo(0, 0);
-      // Anyone can verify and view; only employees signed in to the portal get the Validated Print.
+      // Anyone can verify and view; only employees signed in to the portal get the VALIDATION.
       out.innerHTML = `<div class="vf-ok">
         <div class="vf-seal">${ic("check")}</div>
         <div class="vf-title">RECORD FOUND</div>
@@ -608,9 +608,8 @@
         <table class="vf-fields"><tbody>${(data.fields || []).map(([k, v]) => `<tr class="${/^Net (Profit|Loss)/.test(k) ? "vf-hl" : ""}"><th>${esc(k)}</th><td>${esc(E.fixDates(v))}</td></tr>`).join("")}</tbody></table>
         ${data.limited ? `<div class="vf-limited">${ic("shield")} Details: staff only</div>` : ""}
         <div class="vf-when">Checked ${esc(E.dateTime(checked.toISOString()))}</div>
-        ${inside ? `<div class="btnrow center"><button type="button" class="btn primary" id="vfPrint">${ic("print")} Validated Print</button>${isAdmin() ? `<button type="button" class="btn" id="vfCopy">${ic("shield")} Verification Copy</button>` : ""}${OPEN[data.type] ? `<button type="button" class="btn" id="vfOpen">${ic("eye")} Open Record</button>` : ""}</div>` : ""}</div>`;
-      if ($("#vfPrint")) $("#vfPrint").onclick = () => validatedPrint(data, checked);
-      if ($("#vfCopy")) $("#vfCopy").onclick = async (e) => { e.currentTarget.disabled = true; try { await validatedPrint(data, checked, true); } finally { if ($("#vfCopy")) $("#vfCopy").disabled = false; } };
+        ${inside ? `<div class="btnrow center"><button type="button" class="btn primary" id="vfPrint">${ic("print")} Validation</button>${S.mainDirector ? `<button type="button" class="btn" id="vfCopy">${ic("shield")} Certified True Copy</button>` : ""}${OPEN[data.type] ? `<button type="button" class="btn" id="vfOpen">${ic("eye")} Open Record</button>` : ""}</div>` : ""}</div>`;
+      [["#vfPrint", false], ["#vfCopy", true]].forEach(([id, cert]) => { const b = $(id); if (b) b.onclick = async () => { b.disabled = true; try { await checkedPaper(data, checked, cert); } finally { b.disabled = false; } }; });
       if ($("#vfOpen")) $("#vfOpen").onclick = async () => {
         const [table, col, route, via] = OPEN[data.type];
         const { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, data.number).maybeSingle();
@@ -628,38 +627,34 @@
     };
     if (code) run(code); else $("#vfCode").focus();
   };
-  // Validated Print (A4), typewriter style: "VERIFIED BY …", RECORD FOUND with the search result, the record's details
-  // (no amount due), then the validation number, time, the employee who printed it and a QR code to check it online
-  // (for a customer, made from the Public ID key). System-generated: no signature.
-  // 3.99.229: signed (the Director only): the VERIFICATION COPY, with the Director's signature and stamp. Papers carry
-  // stamps only; the signature is shown here (and on the ID card), when a signed copy is needed.
-  async function validatedPrint(d, when, signed = false) {
-    signed = signed && isAdmin();
-    let sg = null;
-    if (signed) { await E.loadSignatures?.(true).catch(() => {}); await E.loadSigners?.([meId()]).catch(() => {}); sg = E.approvedBy?.(meId(), S.profile?.full_name || "", when.toISOString()); }
-    const vno = "V" + when.toISOString().replace(/\D/g, "").slice(2, 14);
-    const at = E.dateTime(when.toISOString());
-    // Stored codes in plain words (cash → Cash); empty values are left out.
+  // 3.99.786: the two papers of the check, each with the QR code to check it online, the record's barcode and who made it:
+  // VALIDATION (every employee): A5 across, only the data in typewriter letters. System-generated: no signature.
+  // CERTIFIED TRUE COPY (EMON HASAN only): the record with the words of the certification, on A4 with the record's own TRX ID.
+  // Its signature line is empty: he signs it by hand after printing.
+  async function checkedPaper(d, when, certified = false) {
+    if (certified && !S.mainDirector) return;
+    const at = when.toISOString(), me = meId(), name = S.profile?.full_name || "", [table, col] = (certified && OPEN[d.type]) || [];
+    const [rec] = await Promise.all([table ? sb.from(table).select("id").eq(col, d.number).maybeSingle().then((r) => r.data, () => null) : null,
+      E.needLib("bwip").catch(() => {}), E.loadSigners?.([me])?.catch?.(() => {}), ...[400, 700].map((w) => document.fonts?.load(`${w} 10pt "Courier Prime"`).catch(() => {}))]);
+    // Stored codes in plain words (cash → Cash); empty values and the amount due are left out.
     const plain = (v) => /^[a-z][a-z ]*$/.test(String(v)) ? String(v).replace(/\b[a-z]/g, (x) => x.toUpperCase()) : String(v);
     const fields = (d.fields || []).filter(([k, v]) => v != null && !["", "—", "-"].includes(String(v).trim()) && !/^amount due/i.test(k));
     const idField = fields.find(([, v]) => String(v) === String(d.number));
-    const idLabel = d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No";
-    const who = fields.find(([k]) => ["Account Name", "Customer", "Received From", "Employee", "Name", "Applicant", "Paid To", "Account", "Company"].includes(k));
     const rest = fields.filter((f) => f !== idField);
     // the QR code checks the record again: a customer by the Public ID key, an e-bill only by its secret code
     const key = d.type === "Customer Account" ? (fields.find(([k]) => k === "Public ID") || [])[1]
       : /^(E-Bill|E-Bill Statistics|Stock-Bill Statistics)$/.test(d.type) ? (fields.find(([k]) => k === "Secret Code") || [])[1] : null;
-    const row = (k, v) => `<tr><th>${esc(k)}</th><td${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</td></tr>`;
-    const rows = rest.map(([k, v]) => row(k, E.fixDates(plain(v)))).join("");
-    const page = `<div class="vp${signed ? " vp-copy" : ""}">${E.printHead(signed ? "VERIFICATION COPY" : `VERIFIED BY ${C.company.name}`)}
-      <div class="vp-true"><span class="vp-seal">✔</span><div><b>RECORD FOUND</b><small>Search result: ${esc(d.number)}${who ? " · " + esc(who[1]) : ""}</small><small>Checked in the ${esc(E.APP)} on ${esc(at)}</small></div></div>
-      ${E.box("Record Details", `<table class="vp-fields${rest.length > 16 ? " many" : ""}"><tbody>${row("Record Type", d.type)}${row(idLabel, d.number)}${rows}
-        ${d.status && !rest.some(([k]) => /status/i.test(k)) ? row("Status", String(d.status).toUpperCase()) : ""}</tbody></table>`)}
-      ${E.box("Validation", `<div class="vp-valid"><table class="vp-fields"><tbody>${row("Validation No", vno)}${row("Validated On", at)}${row("Validated By", S.profile?.full_name || "")}</tbody></table>
-        <div class="vp-qr"><img src="${E.qrDataUrl(verifyUrl(key || d.number))}" alt="Verification QR code"><small>Scan to verify online</small></div></div>`)}
-      ${signed ? `<div class="vp-sign"><div class="vp-sig">${sg?.pic ? `<img src="${esc(sg.pic)}" alt="Signature">` : ""}</div><i></i>${E.stampHtml?.(sg?.stamp) || `<b>${esc(String(S.profile?.full_name || "").toUpperCase())}</b>`}</div>`
-        : `<div class="vp-sys">This is a system-generated document. No signature is required.</div>`}</div>`;
-    E.openPreview(`${signed ? "Verification Copy" : "Validated"} ${d.number}`, [page]);
+    const rows = [...(certified ? [] : [["Record", d.type]]), [d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No", d.number],
+      ...rest.map(([k, v]) => [k, E.fixDates(plain(v))]), ...(d.status && !rest.some(([k]) => /status/i.test(k)) ? [["Status", String(d.status).toUpperCase()]] : []),
+      [certified ? "Certification No" : "Validation No", (certified ? "C" : "V") + at.replace(/\D/g, "").slice(2, 14)], [certified ? "Certified On" : "Checked", E.dateTime(at)]];
+    const stamp = E.stampOf?.(me, name);
+    const page = `${E.printHead(certified ? "CERTIFIED TRUE COPY" : "VALIDATION", `<img src="${E.pdf417DataUrl(String(d.number))}" alt="" class="ph-bar"><div class="mono">${esc(d.number)}</div>`)}
+      ${certified ? `${E.box(d.type, `<div class="pgrid2">${rows.map(([k, v]) => E.cell(k, v)).join("")}</div>`)}
+        <p class="cc-say">I certify that this is a true copy of the record kept in the ${esc(E.APP)}.</p>`
+        : `<dl class="vd${rows.length > 26 ? " many" : ""}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`}
+      <div class="psig one"><div class="doc-qr"><img src="${E.qrDataUrl(verifyUrl(key || d.number))}" alt="Verification QR code"></div>${certified
+        ? `<div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(stamp) || ""}</div>` : E.sigCol("Validated By", { name, at, stamp })}</div>`;
+    E.openPreview(`${certified ? "Certified True Copy" : "Validation"} ${d.number}`, [page], certified ? { onePage: true, ...(rec ? { recId: rec.id } : {}) } : { size: "a5l", onePage: true, topLeft: "RECORD FOUND" });
   }
 
   // ======================================================================

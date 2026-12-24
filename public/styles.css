@@ -480,7 +480,7 @@ main h3 { margin: 14px 0 6px; color: var(--title-2); }
   font-size: 7.5px; line-height: 1.3; color: #333; text-align: right; break-inside: avoid; }
 .page > .pg-web b { font-size: 8px; color: #000; letter-spacing: .02em; }
 .page > .pg-web img { display: block; width: 13mm; height: 13mm; image-rendering: pixelated; }
-.page > .rp-foot ~ .pg-web, .page > .vp-sys ~ .pg-web { margin-top: 0; }
+.page > .rp-foot ~ .pg-web { margin-top: 0; }
 .page.a5l > .pg-web img { width: 12mm; height: 12mm; }
 /* Logo images keep their colours on white */
 img.co-logo, img.hero-logo, img.ph-logo, img.login-logo, img.drawer-logo { background: #fff; border-radius: 6px; }
@@ -835,27 +835,10 @@ table.ol-sched .num { text-align: right; }
 /* Validated print (A4): VERIFIED RECORD BY …, TRUE RECORD seal, record details, validation with QR code */
 /* Typewriter lettering for everything below the letterhead */
 .vp { flex: 1; display: flex; flex-direction: column; }
-.vp .ph-title, .vp-true, .vp .pbox, .vp-sys { font-family: "Courier New", Courier, "Liberation Mono", monospace; }
+.vp .ph-title, .vp .pbox { font-family: "Courier New", Courier, "Liberation Mono", monospace; }
 .vp .ph-title { font-size: 17px; letter-spacing: .08em; }
-.vp-true small + small { margin-top: 1px; }
-.vp-true { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 10px; padding: 10px; color: #1b5e20; border: 2px solid #1b5e20; border-radius: 8px; }
-.vp-seal { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #1b5e20; color: #fff; font-size: 22px; font-weight: bold; }
-.vp-true b { display: block; font-size: 20px; letter-spacing: .12em; }
-.vp-true small { display: block; font-size: 10px; color: #333; }
-table.vp-fields { width: 100%; border-collapse: collapse; font-size: 12px; }
-.vp-fields th { width: 36%; padding: 5px 8px; text-align: left; font-weight: normal; color: #444; border-bottom: 1px dotted #bbb; }
-.vp-fields td { padding: 5px 8px; font-weight: bold; border-bottom: 1px dotted #bbb; overflow-wrap: anywhere; }
-.vp-fields tr:last-child > * { border-bottom: 0; }
 /* a date or a record number in a printed paragraph stays on one line */
 .nw { white-space: nowrap; }
-/* a record with many details (an e-bill's statistics) stays on one page */
-table.vp-fields.many { font-size: 10.5px; }
-.vp-fields.many th, .vp-fields.many td { padding: 2.5px 8px; }
-.vp-valid { display: flex; align-items: flex-start; gap: 10px; }
-.vp-valid table { flex: 1; }
-.vp-qr { padding: 6px 10px 6px 0; text-align: center; font-size: 9px; }
-.vp-qr img { display: block; width: 32mm; height: 32mm; image-rendering: pixelated; }
-.vp-sys { margin-top: 5mm; padding-top: 8px; border-top: 1px solid #000; text-align: center; font-size: 10px; font-style: italic; }
 
 /* Messages */
 .chat-panel { position: fixed; z-index: 55; top: 0; right: 0; bottom: 0; width: min(780px, 100vw); display: flex; flex-direction: column; background: #fff; box-shadow: -12px 0 34px rgba(0,0,0,.28); transform: translateX(105%); transition: transform .38s cubic-bezier(.2,.8,.2,1); padding-top: env(safe-area-inset-top, 0px); }
@@ -1139,7 +1122,6 @@ table.rp.sb-pl tr.grand td { font-size: 14px; padding-top: 5px; }
 .ct-ref { font-size: 26px; font-weight: bold; letter-spacing: .04em; color: var(--title-2); margin: 2px 0 8px; word-break: break-all; }
 .ct-card .ct-from { font-weight: bold; }
 .ct-msg { white-space: pre-wrap; margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #f6f9fd; border: 1px solid var(--panel-line); }
-.vp-true.part { color: #8a5a00; border-color: #8a5a00; } .vp-true.part .vp-seal { background: #8a5a00; }
 
 /* ===================== 2.7: clean light theme (Apple-like) =====================
    Soft grey background, white rounded cards, frosted top bar, one blue accent, pill buttons, segmented tabs and calm
@@ -4488,13 +4470,6 @@ body.os-info-open > .band-back { display: none !important; }
 .eo-stamp.vst.bad { --ink: #b42318; }
 /* My Profile: my blue words */
 .stamp-show { padding: 10px 6px 4px; }
-/* the Director's Verification Copy: the signature on the line, the blue words under it */
-.vp-sign { margin: 5mm 0 0 auto; width: 78mm; text-align: center; padding-top: 6mm; font-family: Arial, Helvetica, sans-serif; }
-.vp-sig { min-height: 20mm; display: flex; align-items: flex-end; justify-content: center; }
-.vp-sig img { max-height: 18mm; max-width: 80%; object-fit: contain; }
-.vp-sign > i { display: block; border-top: 1px solid #1d4fb0; margin: 1.5mm 0 1.4mm; }
-.vp-sign > b { display: block; font-size: 10pt; color: #1d4fb0; letter-spacing: .04em; }
-.vp-sign small { display: block; font-size: 7pt; font-weight: 700; letter-spacing: .1em; color: #5b6b8c; margin-top: .8mm; }
 /* 3.99.230: the TRX ID PDF417 in the note box of the sales report (small, still easy to scan) */
 
 /* 3.99.231: the TRX ID box: the label, the PDF417 under it (like the other boxes) */
@@ -4542,7 +4517,6 @@ body.os-info-open > .band-back { display: none !important; }
 
 
 .psig .esig { height: 11mm; max-width: 60%; } .ol-auth.has-sig .esig { height: 11mm; }
-.vp-sig img { max-height: 13mm; max-width: 60%; }
 /* 3.99.237: ONE WORDING STYLE ON EVERY PAPER (sizes at A4): title · box heads · labels · values · table heads · cells */
 .page .ph2 .ph-title { letter-spacing: .05em; }
 .page .pbox-h, .page .soa-sec h4 { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
@@ -5257,7 +5231,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 /* 3.99.391: the mini ID card picture on the employee profile; the fee choice */
 
 /* 3.99.392: the ID card collection paper: EMPLOYEE IDENTIFICATION CARD, then COLLECTION · PHYSICAL CARD under it */
-.page .ph-mid .ph-sub { margin-top: 1.6mm; font: 800 8pt/1.2 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #8a6a10; text-align: center; }
+.page .ph-mid .ph-sub { margin-top: 1.6mm; font: 800 8pt/1.2 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #8a6a10; align-self: flex-end; }
 /* 3.99.393: frozen access banner; signatures on the collection paper */
 .idf-frozen { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; background: #fdecec; color: #8a1c1c; border: 1px solid #f2b8b8; }
 .idf-frozen b { display: block; font-size: 13px; letter-spacing: .06em; } .idf-frozen small { display: block; font-size: 12px; }
@@ -6002,14 +5976,12 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .ria-decl { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; } .ria-decl input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
 .ri-th .btn[data-riprint] { justify-self: start; margin-top: 4px; }
 /* 3.99.523: THE PROOF ON A SIGNED AGREEMENT: signature, stamp and the QR to verify; the text alone is a SPECIMEN */
-.lg-print .lg-proof { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 8px; padding: 8px 10px; border: 1px solid #c9d6ee; border-radius: 6px; text-transform: none; }
+.lg-print .lg-proof { display: grid; grid-template-columns: minmax(0, 90mm) auto; justify-content: space-between; gap: 12px; align-items: end; margin-top: 8px; padding: 8px 10px; border: 1px solid #c9d6ee; border-radius: 6px; text-transform: none; }
 .lgp-sig { display: grid; justify-items: center; text-align: center; gap: 2px; }
 .lgp-sig img { max-height: 15mm; max-width: 60mm; object-fit: contain; margin-bottom: -4mm; }
 .lgp-sig i { display: block; width: 100%; border-top: .3mm solid #1d2433; }
 .lgp-sig b { font-size: 8.4pt; color: #1d4fb0; } .lgp-sig small, .lgp-qr small { font-size: 6.8pt; color: #5b6577; letter-spacing: .03em; }
-.lgp-stamp { display: grid; place-items: center; }
 .lgp-qr { display: grid; justify-items: center; gap: 1px; } .lgp-qr img { width: 22mm; height: 22mm; }
-.ph-right .lg-spec, .lg-spec { display: block; margin-top: 3px; font-size: 8pt; color: #b3261e; letter-spacing: .06em; }
 .lg-specnote { margin: 8px 0 0; padding: 5px 8px; border: 1px dashed #b3261e; border-radius: 5px; color: #b3261e; font-size: 7.6pt; text-align: center; }
 /* 3.99.523: THE PAYSLIP AS 2 A5 COPIES ON ONE A4 (EMPLOYEE COPY · OFFICE COPY), no cut line, the collection voucher style */
 .cv2.ps2 .cv2-half { height: 148.5mm; padding: 6.5mm 10mm 5.5mm; }
@@ -6716,7 +6688,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
    printed signature, which has one fixed size (50 × 15 mm, the whole signature fitted in it) */
 .page .sn-auth { display: block; text-align: center; font: 800 6.6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: #1d4fb0; margin: 0 0 1mm; white-space: nowrap; }
 .page img.sig-fix { position: static !important; transform: none !important; width: 50mm !important; height: 15mm !important; max-width: 100% !important; max-height: none !important; object-fit: contain !important; object-position: center bottom; margin: 0 auto !important; display: block; }
-.page .vp-sig:has(.sn-auth) { flex-direction: column; align-items: center; justify-content: flex-end; }
 /* My Profile: the signature shown as it prints: AUTHORIZED SIGNATURE over it, in the same fixed shape */
 #mpSigBox .sig-show { gap: 6px; }
 #mpSigBox .sig-show .sn-auth { font: 800 11px/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: #1d4fb0; }
@@ -6839,7 +6810,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .page img.sig-fix { box-sizing: content-box !important; border-bottom: .55mm solid #1d2b4a !important; padding-bottom: .4mm !important; }
 @media print { .page img.sig-fix { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 /* 3.99.597: no AUTHORIZED SIGNATURE / VERIFIED AND SIGNED words; the hidden line takes no room under a printed signature */
-.page .vp-sign > i.nl-off { margin: 0 !important; }
 .page img.sig-fix { margin: 0 auto .5mm !important; } /* 3.99.598: the name right under the line (no gap) */
 .page .sig-fix ~ .eo-stamp, .page .sig-fix ~ * .eo-stamp { margin-top: 0 !important; }
 /* 3.99.599: the ID card back: no line under the Director's signature; the stamp in the blue of the card's words; the signature fits just over the name */
@@ -8055,7 +8025,6 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* the verification paper: full width boxes (the PIN window uses the same class name on the screen) */
 .page .vp { flex: none; display: flex; justify-items: normal; gap: 0; text-align: left; }
 .page .vp .ph2 { margin-bottom: 4mm; } .page .vp > .pbox { margin-bottom: 3mm; }
-.page .vp-qr, .page .vp-sys { text-align: center; }
 /* the section titles over a table: square at the bottom, joined to the table */
 .page .ol-sec { border-radius: 1mm 1mm 0 0; box-shadow: none; }
 /* the shop's location in full (it was cut with three dots) */
@@ -8156,7 +8125,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .pg-corr { display: inline-block; flex: none; height: 4mm; box-sizing: border-box; padding: 0 1.8mm; border-radius: 1mm; background: #b42318; color: #fff; font: 800 6pt/4mm Arial, "Liberation Sans", sans-serif; letter-spacing: .12em; white-space: nowrap; }
 .page .ph2 > .ph-trx { display: flex; align-items: center; } .page .ph-mk, .page .cvr-mk, .page .pg-mk-solo { display: flex; align-items: center; gap: 1mm; }
 .page .ph2 .ph-title:has(.ph-mk) { position: relative; } .page .ph2 .ph-mid:has(.ph-mk) { overflow: visible; }
-.page .ph-title .ph-mk { position: absolute; right: calc(100% + 4mm); top: calc(50% - 2.8mm); } .page .ph-title .ph-mk.under { position: static; justify-content: center; margin-top: 1mm; }
+.page .ph-title .ph-mk { position: absolute; right: calc(100% + 10mm); top: calc(50% - 2.8mm); } .page .ph-title .ph-mk.under { position: static; justify-content: center; margin-top: 1mm; }
 .page .cvr-mk { justify-content: center; margin-top: .8mm; } .page .qc-card-h .pg-lock { margin-left: auto; }
 .page .pg-mk-solo { position: absolute; top: 3.5mm; right: 5mm; z-index: 4; }
 .rec-mk { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: #e8effc; color: #1d4fb0; font-size: 11px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; vertical-align: middle; }
@@ -8180,3 +8149,15 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 /* 3.99.781: the Reach Customers page */
 .rc-row { width: 100%; padding-left: 8px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; } .rc-row[hidden] { display: none; } .rc-late { display: block; color: #b3261e !important; }
 .rc-l { display: block; margin-bottom: 6px; font-weight: 600; } #rcText, #rcNote { width: 100%; } .rc-ans { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 10px; }
+/* 3.99.786: the VALIDATION: the data in typewriter letters (Courier Prime, SIL Open Font License: the same on every device) */
+@font-face { font-family: "Courier Prime"; font-weight: 400; font-display: swap; src: url(vendor/fonts/courier-prime-regular.woff2) format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-weight: 700; font-display: swap; src: url(vendor/fonts/courier-prime-bold.woff2) format("woff2"); }
+.page.a5l:has(.vd) { padding: 11mm 11mm 6mm; }
+.page .vd { columns: 2; column-gap: 6mm; margin: 4mm 0 0; color: #000; font-size: 9.6pt; line-height: 1.25; }
+.page .vd, .page .vd * { font-family: "Courier Prime", "Courier New", Courier, monospace !important; }
+.page .vd > div { display: grid; grid-template-columns: 17ch minmax(0, 1fr); gap: 1.5ch; padding: .9mm 0; break-inside: avoid; }
+.page .vd :is(dt, dd) { margin: 0; text-transform: uppercase; overflow-wrap: anywhere; } .page .vd dd { font-weight: 700; } .page .vd dd.key { text-transform: none; }
+.page .vd.many { font-size: 8.5pt; } .page .vd.many > div { padding: .4mm 0; }
+@media print { .page.a5l:has(.vd) { min-height: 147mm; height: 147mm; overflow: hidden; } }
+.page .cc-say { margin: 6mm 0 0; text-align: center; font-size: 11pt; font-weight: 700; color: #000; }
+.page .has-code:has(.cc-sign) { margin-top: 8mm; } .page .cc-sign { padding-top: 20mm; text-align: center; } .page .cc-sign > .cc-line { height: .3mm; background: #000; margin-bottom: 1.5mm; }

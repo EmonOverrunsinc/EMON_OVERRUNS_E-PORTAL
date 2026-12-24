@@ -36,12 +36,11 @@
 
   // ----------------------------------------------------------------------
   // 3.15: the customer's whole record (invoices, payments, overdue, credit memos, returns, the gaps between payments, how many
-  // days the customer takes to pay). An old Request for Clearance still waiting can be approved or rejected on the profile.
+  // days the customer takes to pay).
   // ----------------------------------------------------------------------
   const GATE = "Gate Pass Clearance";
   // the trusted-customer rule (3.16): every line must be met
   const TRUST = { months: 6, activeMonths: 3, paidInvoices: 5, lastPayDays: 45, overdueDays: 30, limitPct: 150 };
-  const isGate = (o) => o.subject_type === "other" && String(o.subject || "").startsWith(GATE);
   const dayDiff = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000);
   function analyse(c, ctx) {
     const g = gateCheck(c, ctx), today = g.today;
@@ -157,7 +156,7 @@
     closure: { title: "Close Account", sub: "Blacklist · no new invoices or deliveries", from: ["active", "suspended"], to: "CLOSED", icon: "x" },
     reopen: { title: "Reopen Account", sub: "Make the closed account active again", from: ["closed"], to: "ACTIVE", icon: "check" }
   };
-  const reqTitle = (o) => STATUS_REQ[o.subject_type]?.title || "Request for Clearance";
+  const reqTitle = (o) => STATUS_REQ[o.subject_type].title;
   const pendingOf = (orders) => (orders || []).filter((o) => STATUS_REQ[o.subject_type] && o.status === "pending");
   const canRequest = () => E.canWrite("customers") || E.canWrite("orders");
 
@@ -266,7 +265,7 @@
   }
   // The requests waiting for the Director, shown on the customer profile
   function requestsHtml(c, orders) {
-    const list = [...pendingOf(orders), ...(orders || []).filter((o) => isGate(o) && o.status === "pending")];
+    const list = pendingOf(orders);
     if (!list.length) return "";
     return `<div class="rq-wait">${list.map((o) => `<div class="rq-item" data-o="${o.id}"><span>${ic("clock")}</span><div><b>${esc(reqTitle(o))} · ${esc(o.order_no)}</b>
       <small>${esc(o.subject.replace(/^[^:]*:\s*/, ""))}${o.details ? " — " + esc(o.details) : ""} · asked by ${esc(o.created_by_name || "")} on ${esc(mdy(o.order_date))} · waiting for EMON HASAN</small></div>
@@ -276,11 +275,11 @@
     const by = (id) => (orders || []).find((o) => o.id === id);
     $$("[data-ap]").forEach((b) => (b.onclick = async () => {
       const o = by(b.dataset.ap); if (!o) return;
-      const to = STATUS_REQ[o.subject_type]?.to; // an old Request for Clearance changes nothing on the account
-      if (!(await E.confirmBox(`Approve <b>${esc(reqTitle(o))}</b> (${esc(o.order_no)})?${to ? ` Account <b>${esc(c.account_no)}</b> becomes <b>${esc(to)}</b>.` : ""}`, { ok: "Approve" }))) return;
+      const to = STATUS_REQ[o.subject_type].to;
+      if (!(await E.confirmBox(`Approve <b>${esc(reqTitle(o))}</b> (${esc(o.order_no)})? Account <b>${esc(c.account_no)}</b> becomes <b>${esc(to)}</b>.`, { ok: "Approve" }))) return;
       const { error } = await sb.rpc("review_order_letter", { p_id: o.id, p_action: "approve", p_note: null });
       if (error) return fail(error, "Could not approve");
-      toast(to ? `Approved: account ${c.account_no} is now ${to}.` : "Approved."); V.customer(c.id);
+      toast(`Approved: account ${c.account_no} is now ${to}.`); V.customer(c.id);
     }));
     $$("[data-rj]").forEach((b) => (b.onclick = async () => {
       const o = by(b.dataset.rj); if (!o) return;
