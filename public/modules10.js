@@ -750,10 +750,10 @@
     $$("[data-og]").forEach((b) => (b.onclick = () => $(b.dataset.og)?.click())); // 3.99.30: the guide presses the old button
     const shut = !["pending", "approved", "completed"].includes(o.status);
     E.recordLock(o.id, shut ? "This order can no longer be changed" : "");
-    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { customerId: o.customer_id, recId: o.id, locked: shut }); };
-    $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { customerId: o.customer_id, locked: shut });
+    $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { date: o.order_date, customerId: o.customer_id, recId: o.id, locked: shut }); };
+    $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { date: o.order_date, customerId: o.customer_id, locked: shut });
     // 3.38.1: everything in one PDF: the order (with its invoice and delivery), the Delivery Sheet with the boxes, the check photos
-    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { customerId: o.customer_id, recId: o.id, locked: shut }); };
+    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { date: o.order_date, customerId: o.customer_id, recId: o.id, locked: shut }); };
     bindBoxes(o, boxes, reload);
     if ((o.status === "approved" && w && !deliverNow) || canFixDelivery(o)) bindDelivery(o, boxes, urls, reload);
     E.insOrderStrip?.(o, $("#coIns")); // 3.72: insurance COVERED / EXPIRES, or Add Insurance before delivery

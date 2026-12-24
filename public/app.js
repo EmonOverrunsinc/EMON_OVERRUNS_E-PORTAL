@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.776"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.778"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.776"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.778"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -222,6 +222,7 @@
   const verifyUrl = (code) => `${location.origin}${location.pathname}#verify/${encodeURIComponent(code)}`;
   const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const isoToday = () => isoDay(new Date());
+  const monthDay = (m) => { const [y, mo] = String(m).split("-").map(Number), end = `${y}-${String(mo).padStart(2, "0")}-${new Date(y, mo, 0).getDate()}`; return end < isoToday() ? end : isoToday(); }; // the date of a monthly paper
   // Every date shows as MONTH DD YYYY in capitals (AUGUST 01 2026, OCTOBER 09 2026); with the time: OCTOBER 09 2026
   // 3:15 PM. The parts are joined with no-break spaces, so a date is never split over two lines.
   // A saved time (2026-10-05T17:30:00+00:00) shows the day it was where the user is, not the server's UTC day.
@@ -3617,37 +3618,15 @@
     }
     return ok;
   }
-  // 3.99.192: the security band of every printed page: fine waves and two lines of EMON OVERRUNS with the document's own number
-  // (from the title: Invoice INV-202611-0001 → INV-202611-0001), small to big; nothing else
+  // the document's own number, from its title (Invoice INV-202611-0001: INV-202611-0001)
   const docId = (t) => (String(t || "").toUpperCase().match(/\b[A-Z]{1,6}(?:-[A-Z0-9]+){1,4}\b/) || [""])[0];
-  const secBand = (id, ident = "") => {
-    const waves = [0, 1, 2, 3, 4, 5].map((k) => {
-      let d = "";
-      for (let x = 0; x <= 700; x += 5) d += `${x ? " L" : "M"}${x} ${(60 + (k - 2.5) * 2.2 + Math.sin((x / 70) * 2 * Math.PI + k * 0.7) * (3.2 + k * 0.5)).toFixed(1)}`;
-      return `<path d="${d}" stroke="${k % 2 ? "#a87a22" : "#1d4fb0"}" stroke-opacity="${(0.1 + k * 0.012).toFixed(3)}" stroke-width=".55" fill="none"/>`;
-    }).join("");
-    const words = ["EMON", "OVERRUNS", "·", ...(id ? [id, "·"] : []), ...(ident ? [ident, "·"] : [])];
-    const line = (y, fill, op) => {
-      let x = 8, i = 0, out = "";
-      while (x < 690) {
-        const w = words[i++ % words.length], fs = 4.1 + (x / 700) * 0.7, tl = w.length * fs * 0.658; // 3.99.522: a little bigger (readable with a magnifier)
-        out += `<text x="${x.toFixed(1)}" y="${y}" font-family="Arial" font-weight="700" font-size="${fs.toFixed(2)}" textLength="${tl.toFixed(1)}" lengthAdjust="spacingAndGlyphs" fill="${fill}" fill-opacity="${op}">${esc(w)}</text>`;
-        x += tl + 1.8;
-      }
-      return out;
-    };
-    // 3.99.522: the band keeps only its fine waves; its microtext (it was 20 % strong: only faint dots, and it ran over the
-    // words in the middle of the paper) is now the two VISIBLE lines along the left and right edges (secEdge)
-    void line;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}</svg>`;
-    return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
-  };
-  // 3.99.776: the Invoice has the waves in its letterhead, more lines, from edge to edge of the box, under the words
+  // 3.99.776: the waves in the letterhead, more lines, from edge to edge of the box, under the words. Clear light colors, not
+  // see-through ones: a black laser printer turns a pale tint into loose dots
   const headWave = () => {
     const waves = Array.from({ length: 18 }, (_, k) => {
       let d = "";
       for (let x = 0; x <= 700; x += 7) d += `${x ? " L" : "M"}${x} ${(43 + (k - 8.5) * 3.4 + Math.sin((x / 116.7) * 2 * Math.PI + k * 0.24) * 11).toFixed(1)}`;
-      return `<path d="${d}" stroke="${k % 2 ? "#a87a22" : "#1d4fb0"}" stroke-opacity="${k % 2 ? 0.2 : 0.17}" stroke-width=".55" fill="none"/>`;
+      return `<path d="${d}" stroke="${k % 2 ? "#d9c48f" : "#a9bbe2"}" stroke-width=".45" fill="none"/>`;
     }).join("");
     return `<img class="ph-wave" alt="" aria-hidden="true" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="86" viewBox="0 0 700 86" preserveAspectRatio="none">${waves}</svg>`)}">`;
   };
@@ -3707,7 +3686,7 @@
       }
     }
   }
-  const EDGE_LOOK = { l: ["#7f98cc", "1", true], r: ["#b39a62", "1", false] }; // 3.99.668: smaller letters in a clear mid blue / mid gold (3.99.657's very light tints printed as loose dots: the words could not be read)
+  const EDGE_LOOK = { l: ["#4a69b0", "1", true], r: ["#8a6d2c", "1", false] }; // 3.99.668: smaller letters in a clear mid blue / mid gold (3.99.657's very light tints printed as loose dots: the words could not be read)
   const secEdge = (id, ident = "") => {
     const site = (siteName() || "emonoverruns.online").toUpperCase();
     const words = ["EMON OVERRUNS", ...(id ? [id] : []), ...(ident ? [ident] : []), `VERIFY AT ${site}`];
@@ -3980,7 +3959,7 @@
               const next = pg.cloneNode(false);
               if (more.children.length) next.appendChild(more);
               rest.filter((n) => !n.parentNode).forEach((n) => next.appendChild(n));
-              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
+              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
               if (next.childNodes.length > fixed.length) { pg.after(next); pg = next; }
               continue;
             }
@@ -4045,7 +4024,7 @@
           if (cont) next.prepend(cont.content.cloneNode(true));
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
@@ -4209,13 +4188,15 @@
   // 3.99.768: a word hidden in fine lines, like on a certificate: each line steps up by half a space where a letter stands.
   // Sizes in mm; drawn once for each word
   const namePics = new Map();
-  function hiddenWord(word) {
-    if (namePics.has(word)) return namePics.get(word);
-    const PX = 12, GAP = 0.5, LINES = 16, CAP = 5.8, SIDE = 5;
+  function hiddenWord(word, max = 130, CAP = 5.8) {
+    const key = `${word}|${CAP}`, MIN = max < 70 ? 2.8 : 3.4;
+    if (namePics.has(key) && (namePics.get(key).W <= max || CAP <= MIN)) return namePics.get(key);
+    const PX = 12, GAP = CAP < 5 ? 0.4 : 0.5, LINES = Math.ceil((CAP + 2.2) / GAP), SIDE = CAP < 5 ? 3 : 5; // a long name: smaller letters, the lines as strong
     const cv = document.createElement("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
     const font = `700 ${(CAP / 0.72) * PX}px Arial, Helvetica, sans-serif`, letters = [...word];
     g.font = font;
     const wide = letters.map((c) => g.measureText(c).width + 0.8 * PX), W = Math.ceil(wide.reduce((a, b) => a + b, 0) / PX + SIDE * 2), H = GAP * LINES;
+    if (W > max && CAP > MIN) return hiddenWord(word, max, +Math.max(MIN, Math.min(CAP - 0.4, (CAP * max) / W)).toFixed(1));
     cv.width = W * PX; cv.height = H * PX;
     g.font = font;
     let x = SIDE * PX;
@@ -4237,9 +4218,9 @@
       }
       all += `H${(W - end).toFixed(1)}`;
     }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><g fill="none" stroke="#1d4fb0" stroke-opacity=".15"><path stroke-width=".1" d="${all}"/><path stroke-width=".16" d="${inside}"/></g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><g fill="none" stroke="#8ea6d8"><path stroke-width=".1" d="${all}"/><path stroke="#5f7dc4" stroke-width=".2" d="${inside}"/></g></svg>`;
     const pic = { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, W, H };
-    namePics.set(word, pic);
+    namePics.set(key, pic);
     return pic;
   }
 
@@ -4255,7 +4236,6 @@
     const { landscape = false, size = "", bare = false } = opts; // bare: only the page itself (no date, no website footer, no page number)
     closePreview();
     const cls = size ? " " + size : landscape ? " landscape" : "";
-    const band = secBand(opts.secId || docId(title), dc?.public_ident || "");
     const view = viewMark(); // 3.99.522
     const edges = secEdge(opts.secId || docId(title), dc?.public_ident || ""); // 3.99.522: the microtext lines
     // 3.99.200: no "Date Printed / Printed by" line on the papers (the paper shows who PREPARED it, with the EOID)
@@ -4277,7 +4257,7 @@
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
       </div>
-      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
+      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     // 3.99.774: lower: the lower half of the A4 sheet under an A5 paper (the uploaded receipt of a payment)
     if (opts.lower) { const top = $(".page", pv); top.classList.add("has-rc"); top.insertAdjacentHTML("afterend", `<div class="page a5l bare rc">${fillCodes(opts.lower)}${view}</div>`); }
@@ -4294,29 +4274,28 @@
       if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
     drawTrx();
-    // 3.99.768: small words hidden in fine lines (hiddenWord): EMON OVERRUNS in two places and the paper's own name at the
-    // bottom. Only there: little ink, fast to print. Not on the ID card and the stickers
+    // 3.99.768: the paper's own name hidden in fine lines (hiddenWord): little ink, fast to print. Not on the ID card and the stickers
     let paperName = "";
+    const paperDate = opts.undated ? "" : mdy(opts.date || isoToday()); // a paper without its own date: the day it is made
     $$(".page", pv).forEach((page) => {
-      if (page.querySelector(".idc-face, .idc-saved, .qc-card")) return;
+      if (page.querySelector(".idc-face, .idc-saved, .qc-card") && !page.querySelector(".idcol")) return;
       const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
       paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
-      const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
+      const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w, max); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W}mm;height:${p.H}mm">`; };
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
-      // 3.99.772: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
-      // 3.99.776: the Invoice (A4 again) and the papers of a store (oneWord) too
-      // the Invoice: right under the barcode, not at the foot of the page
-      const row = opts.oneWord && !page.matches(".a5l") && page.querySelector(".sys-code");
-      if (row) page.querySelectorAll(".ph2").forEach((h) => { h.insertAdjacentHTML("afterbegin", headWave()); page.querySelector(":scope > .pg-sec")?.remove(); });
-      if (row) { if (paperName) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word")); return; }
-      if (page.matches(".a5l") || opts.oneWord) { page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
-      // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
-      const times = paperName ? Math.min(3, Math.floor(130 / hiddenWord(paperName).W)) : 0;
-      const own = !paperName ? "" : times > 1 ? pic(Array(times).fill(paperName).join("  "), "own") : pic(paperName, "own") + pic(paperName, "own two");
-      // the second one stands over the name of who signed; a paper without a signature has it on the right
-      const signed = [...page.querySelectorAll(".eo-stamp:not(.vst, .cv3 *)")].pop();
-      signed?.insertAdjacentHTML("beforeend", pic("EMON OVERRUNS", "pg-word", 56));
-      page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${pic("EMON OVERRUNS")}${signed ? "" : pic("EMON OVERRUNS")}${own}</div>`);
+      // 3.99.778: every paper like the Invoice: the waves inside its letterhead, its date in red above it, and its own name
+      // once, under its barcode (the barcode takes it along below) or at its foot
+      const heads = $$(".cvr-head", page); // two copies on one sheet: each has its own
+      if (!heads.length) heads.push(...[page.querySelector(".ph2, .rp-brand, .ja-head, .cv3-head") || page.querySelector(".rp-title")].filter(Boolean));
+      heads.forEach((h) => {
+        (h.querySelector(".ja-left") || h).insertAdjacentHTML("afterbegin", headWave());
+        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${esc(paperDate)}</div>`);
+      });
+      if (!paperName) return;
+      const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);
+      if (row) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word", page.matches(".a5l") ? 84 : 56));
+      else if (feet.length) feet.forEach((f) => f.insertAdjacentHTML("beforebegin", pic(paperName, "cvr-word", 62)));
+      else page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${pic(paperName, "own")}</div>`);
     });
     const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
@@ -4342,14 +4321,14 @@
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
             if (!(data?.signed && data.state === "VALID")) return;
-            const mark = `<span class="pg-es">✔ DIGITALLY SIGNED · VERIFIED · ${esc(String(data.serial || ""))}${data.by ? ` · ${esc(String(data.by).toUpperCase())}` : ""}</span>`;
+            const mark = `<span class="pg-es">DIGITAL SIGNATURE <b>${esc(String(data.serial || ""))}</b></span>`; // 3.99.778: only its number, no green line
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
               if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
-              // 3.99.776: on the Invoice a line of the record, above Verify
-              const ver = !page.matches(".a5l") && page.querySelector(".sys-rec > .sr-ver");
+              // 3.99.776: on the Invoice and the Receipt a line of the record, above Verify
+              const ver = page.querySelector(".sys-rec > .sr-ver");
               if (ver) { ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`); return; }
-              if (page.closest(".pv-desk").querySelector(".sys-code")) { page.querySelector(".sys-code")?.insertAdjacentHTML("beforeend", mark); return; }
+              if (page.closest(".pv-desk").querySelector(".sys-code")) return;
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
@@ -4364,8 +4343,9 @@
       signNotes($("#pvDesk", pv));
       nameLines($("#pvDesk", pv)); // 3.99.591
       fitSealLines($("#pvDesk", pv));
-      requestAnimationFrame(underStamp);
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
+      // 3.99.778: the paper's own TRX ID runs in its edge lines: a page copied into another paper carries the wrong one
+      if (trxText) $$(".page > .pg-edge[data-words]", pv).forEach((el) => { const w = edgeWords(el); if (w && !w.includes(trxText)) { w.splice(1, 0, trxText); el.dataset.words = JSON.stringify(w); } });
       if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length
       if (opts.locked && pv.isConnected) markPapers($("#pvDesk", pv), "lock"); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
@@ -4393,20 +4373,11 @@
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
+      const own = !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one > img"); // the hidden name goes under the barcode
+      if (own) { const wrap = own.parentNode, w = hiddenWord(paperName, 120); own.src = w.src; own.style.width = `${w.W}mm`; own.style.height = `${w.H}mm`; box.prepend(own); wrap.remove(); }
       box.appendChild(img); (pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.768: on an A5 paper beside the SYSTEMS RECORD
       if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.parentNode.removeChild(r);
     });
-    // 3.99.306: the barcode stands centred under the Director's stamp (or the last signing place) when the paper has one
-    const underStamp = () => $$(".page:not(.bare)", $("#pvDesk", pv)).forEach((pg) => {
-      const box = pg.querySelector(":scope > .pg-code"); if (!box) return;
-      const sigs = pg.querySelectorAll(".eo-stamp"); if (!sigs.length) return;
-      const st = pg.querySelector(".eo-stamp.st-boss") || sigs[sigs.length - 1];
-      const pr = pg.getBoundingClientRect(), sr = st.getBoundingClientRect(); if (!pr.width || !sr.width) return;
-      const k = pg.offsetWidth / pr.width, cx = (sr.left + sr.width / 2 - pr.left) * k, w = box.offsetWidth;
-      const left = Math.max(12, Math.min(pg.offsetWidth - w - 12, cx - w / 2));
-      box.style.left = left + "px"; box.style.right = "auto";
-    });
-    requestAnimationFrame(() => requestAnimationFrame(underStamp)); setTimeout(underStamp, 600);
     // 3.0: no watermark (company seal) on printed pages
     document.body.classList.toggle("print-a5l", size === "a5l");
     // 3.99.423: a Letter paper (the Collection Voucher) prints on Letter (8.5 × 11 in)
@@ -5000,7 +4971,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { gridKept, downloadFile, recMark, recordLock, xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
+  Object.assign(window.EO, { monthDay, gridKept, downloadFile, recMark, recordLock, xlsxBlob, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
