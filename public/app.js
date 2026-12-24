@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.767"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.768"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.767"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.768"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1007,7 +1007,6 @@
       el.dataset.ss = ser; el.setAttribute("aria-label", "Security sticker " + ser);
     }));
   }
-  const sealCached = (kind, ref) => sealMem.get(kind + "|" + ref) || ""; // 3.99.106: a seal no already fetched (for the page builders)
   const sealFmt = (c) => String(c || "").replace(/(\d{4})(?=\d)/g, "$1 ");
   let sealIds = 0;
   // 3.99.558: THE STICKER'S SECURITY PATTERN (the passport net): two sets of fine waves crossing (blue and gold) behind the
@@ -3565,8 +3564,8 @@
         const ph = cuts[i + 1] - cuts[i];
         const part = opaqueCut(canvas, 0, cuts[i], cw, ph);
         const k = Math.min(w / cw, h / ph);
-        // 3.99.169: every sheet is A4 (an A5 receipt sits on the top half of an A4 portrait sheet)
-        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : [210, 297]; // 3.99.423: Letter stays Letter
+        // 3.99.768: an A5 paper (the Invoice, the Receipt) is an A5 landscape page in the PDF; every other sheet is A4
+        const [sw, sh] = w > h && w === 297 ? [297, 210] : w === 215.9 ? [215.9, 279.4] : h === 148 ? [210, 148] : [210, 297]; // 3.99.423: Letter stays Letter
         if (!pdf) { pdf = new lib.jsPDF({ orientation: sw > sh ? "landscape" : "portrait", unit: "mm", format: [sw, sh], compress: true, encryption: pdfLock() }); pdf.__eoUsed = true; }
         else pdf.addPage([sw, sh], sw > sh ? "landscape" : "portrait");
         pdf.addImage(await pngBytes(part), "PNG", (w - cw * k) / 2, 0, cw * k, ph * k, undefined, "FAST");
@@ -3966,7 +3965,7 @@
               const next = pg.cloneNode(false);
               if (more.children.length) next.appendChild(more);
               rest.filter((n) => !n.parentNode).forEach((n) => next.appendChild(n));
-              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
+              fixed.forEach((el) => { pg.appendChild(el); if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true)); });
               if (next.childNodes.length > fixed.length) { pg.after(next); pg = next; }
               continue;
             }
@@ -3976,7 +3975,7 @@
           const top = sheet.top + parseFloat(css.paddingTop);
           const bottom = sheet.top + height - Math.max(34, parseFloat(css.paddingBottom)) - 20 - spare;
           const furniture = [...pg.children].filter(el => getComputedStyle(el).position === "absolute");
-          const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .doc-seal, .inv-sealsig")];
+          const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .inv-sealsig")];
           const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
           const cut = blocks.find(el => {
             if (el.closest("thead,tfoot") || furniture.some(f => f.contains(el))) return false;
@@ -4031,7 +4030,7 @@
           if (cont) next.prepend(cont.content.cloneNode(true));
           furniture.forEach(el => {
             pg.appendChild(el);
-            if (el.matches(".pg-trx,.pg-num,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
+            if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-sec,.pg-edge,.pg-web,.pg-es-solo,.pg-view")) next.appendChild(el.cloneNode(true));
           });
           pg.after(next);
           pg = next;
@@ -4172,6 +4171,43 @@
     if (window.EOApp?.print) return;
     setTimeout(() => { removeEventListener("beforeprint", began); if (!opened) show(); }, 1500);
   }
+  // 3.99.768: a word hidden in fine lines, like on a certificate: each line steps up by half a space where a letter stands.
+  // Sizes in mm; drawn once for each word
+  const namePics = new Map();
+  function hiddenWord(word) {
+    if (namePics.has(word)) return namePics.get(word);
+    const PX = 12, GAP = 0.5, LINES = 16, CAP = 5.8, SIDE = 5;
+    const cv = document.createElement("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
+    const font = `700 ${(CAP / 0.72) * PX}px Arial, Helvetica, sans-serif`, letters = [...word];
+    g.font = font;
+    const wide = letters.map((c) => g.measureText(c).width + 0.8 * PX), W = Math.ceil(wide.reduce((a, b) => a + b, 0) / PX + SIDE * 2), H = GAP * LINES;
+    cv.width = W * PX; cv.height = H * PX;
+    g.font = font;
+    let x = SIDE * PX;
+    letters.forEach((c, i) => { g.fillText(c, x, ((H + CAP) / 2) * PX); x += wide[i]; });
+    const dots = g.getImageData(0, 0, cv.width, cv.height).data;
+    let all = "", inside = "";
+    for (let n = 0; n < LINES; n++) {
+      const y = +((n + 0.75) * GAP).toFixed(2), up = +(y - GAP / 2).toFixed(2), row = Math.floor(y * PX) * cv.width, end = ((n * 7) % 5) * 0.7; // uneven ends: no box is seen
+      all += `M${end.toFixed(1)} ${y}`;
+      for (let i = 0, from = -1; i < cv.width; i++) {
+        const ink = dots[(row + i) * 4 + 3] > 127;
+        if (ink && from < 0) from = i;
+        if (!ink && from >= 0) {
+          const a = from / PX, b = i / PX, r = Math.min(0.12, (b - a) / 2), top = `${(a + r).toFixed(2)} ${up}L${(b - r).toFixed(2)} ${up}`;
+          all += `L${(a - r).toFixed(2)} ${y}L${top}L${(b + r).toFixed(2)} ${y}`;
+          inside += `M${top}`;
+          from = -1;
+        }
+      }
+      all += `H${(W - end).toFixed(1)}`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><g fill="none" stroke="#1d4fb0" stroke-opacity=".15"><path stroke-width=".1" d="${all}"/><path stroke-width=".16" d="${inside}"/></g></svg>`;
+    const pic = { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, W, H };
+    namePics.set(word, pic);
+    return pic;
+  }
+
   function openPreview(title, pages, opts = {}) {
     if (!("auto" in opts) || !opts.auto) opts = { ...opts, auto: wantedPaper() };
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
@@ -4221,6 +4257,22 @@
       if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
     drawTrx();
+    // 3.99.768: small words hidden in fine lines (hiddenWord): EMON OVERRUNS in two places and the paper's own name at the
+    // bottom. Only there: little ink, fast to print. Not on the ID card and the stickers
+    let paperName = "";
+    $$(".page", pv).forEach((page) => {
+      if (page.querySelector(".idc-face, .idc-saved, .qc-card")) return;
+      const t = page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
+      paperName = (t?.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
+      const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
+      // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
+      const times = paperName ? Math.min(3, Math.floor(130 / hiddenWord(paperName).W)) : 0;
+      const own = !paperName ? "" : times > 1 ? pic(Array(times).fill(paperName).join("  "), "own") : pic(paperName, "own") + pic(paperName, "own two");
+      // the second one stands over the name of who signed; a paper without a signature has it on the right
+      const signed = [...page.querySelectorAll(".eo-stamp:not(.vst, .cv3 *)")].pop();
+      signed?.insertAdjacentHTML("beforeend", pic("EMON OVERRUNS", "pg-word", 56));
+      page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${pic("EMON OVERRUNS")}${signed ? "" : pic("EMON OVERRUNS")}${own}</div>`);
+    });
     const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
     // written in the print log (SQL 179). 3.99.664: a MAJOR change (not only a date, reference or note) after the record
@@ -4249,6 +4301,7 @@
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
               if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
+              if (page.closest(".pv-desk").querySelector(".sys-code")) { page.querySelector(".sys-code")?.insertAdjacentHTML("beforeend", mark); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
         : null
@@ -4292,7 +4345,7 @@
       const cap = img.nextElementSibling && img.nextElementSibling.classList.contains("mono") ? img.nextElementSibling : null;
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
-      box.appendChild(img); pg.appendChild(box);
+      box.appendChild(img); (pg.querySelector(".sys-code") || pg).appendChild(box); // 3.99.768: on an A5 paper beside the SYSTEMS RECORD
       if (!r.textContent.trim() && !r.querySelector("img, canvas, svg")) r.parentNode.removeChild(r);
     });
     // 3.99.306: the barcode stands centred under the Director's stamp (or the last signing place) when the paper has one
@@ -4906,7 +4959,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {
