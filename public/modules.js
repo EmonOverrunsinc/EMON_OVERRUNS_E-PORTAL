@@ -1386,7 +1386,7 @@
       ...history.map((r) => ({ at: r.at, what: r.action, by: r.by, note: r.note })),
       ...(invs.data || []).map((r) => ({ at: r.created_at || r.invoice_date, what: `INVOICE ${r.invoice_no} · PHP ${peso(r.total_amount)}`, by: r.created_by_name })),
       ...(pays.data || []).map((r) => ({ at: r.created_at || r.paid_date, what: `PAYMENT ${r.receipt_no} · PHP ${peso(r.amount)}`, by: r.created_by_name }))] };
-    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button></div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
+    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button>${E.logBtn("cuLogPrint")}</div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
           /* 3.99.386: history is kept permanently: no delete button (SQL 168) */], rows: history }) + `</div>`;
     const docsHtml = `${filesHtml(att.map((a) => a.kind === "signed_form" ? { ...a, kind: "application" } : a), "No documents yet.")}${isStaff() && c.status !== "closed" ? `<div class="fields wide" style="margin-top:8px">${fileField("pfAdd", "Add Requirement", "multiple data-save-now")}</div>` : ""}`;
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
@@ -1606,8 +1606,8 @@
   });
   // 3.99.269: the customer's Download Log (history, invoices, payments)
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("#cuLog"); if (!b || !E._cuLog) return;
-    E.downloadLog(E._cuLog.title, E._cuLog.entries());
+    const b = e.target.closest?.("#cuLog, #cuLogPrint"); if (!b || !E._cuLog) return;
+    (b.id === "cuLog" ? E.downloadLog : E.printEntries("customer"))(E._cuLog.title, E._cuLog.entries());
   });
   function detailsTable(c, b = null) {
     const st = b ? num(b.total_settlement) : 0;

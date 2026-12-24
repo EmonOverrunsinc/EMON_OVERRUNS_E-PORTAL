@@ -242,6 +242,11 @@
       <table class="soa-t lst-t"><thead><tr>${cols.map((c) => `<th${c.num ? ` class="num"` : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.slice(i, i + per).map((r) => `<tr>${cols.map((c) => `<td${c.num ? ` class="num"` : ""}>${esc(plain(c, r))}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
     E.openPreview(`${title} ${E.isoToday()}`, pages, { landscape: true });
   }
+  // 3.99.792: the saved change as it is: field: "before" > "after"; never the value of a password, PIN or secret key
+  const SECRET = /pass(word|code)|(^|_)pin($|_)|secret|token|hash|(^|_)key($|_)/i;
+  const savedChange = (r) => { const was = r.previous || {}, now = r.changes || {}, t = (v) => (v == null ? "null" : typeof v === "string" ? `"${v}"` : JSON.stringify(v));
+    return [...new Set([...Object.keys(was), ...Object.keys(now)])].map((k) => `${k}: ${SECRET.test(k) ? "not printed" : [k in was && t(was[k]), k in now && t(now[k])].filter(Boolean).join(" > ")}`).join(", "); };
+  const nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.sale_date || d.exp_date || d.name || d.title || "";
   document.addEventListener("click", async (e) => {
     const w = e.target.closest?.(".grid-wrap[data-g]"); if (!w || !S.mainDirector) return;
     const on = w.classList.contains("g-sel"), b = e.target.closest("button");
@@ -291,10 +296,12 @@
         if (!ok()) return;
         if (r.error) { $("#crRes").innerHTML = `<div class="empty">${no319(r.error) || esc(r.error.message)}</div>`; return; }
         if (r.data?.locked) { $("#crRes").innerHTML = `<div class="empty">Not opened.</div>`; return; }
-        const gone = r.data.deleted, down = r.data.downloads, nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.sale_date || d.exp_date || d.name || d.title || "";
-        $("#crRes").innerHTML = `<h3 class="sec">Deleted records</h3><div id="lkGone">${E.grid({ cols: [{ label: "Deleted", get: (x) => E.dateTime(x.at) }, { label: "Record", get: (x) => [TABLE_NAME[x.tbl] || x.tbl.replace(/_/g, " ").toUpperCase(), nameOf(x.data)].filter(Boolean).join(" · ") },
+        const gone = r.data.deleted, down = r.data.downloads;
+        $("#crRes").innerHTML = `<div class="btnrow log-row">${E.logBtn("lkPrint")}</div><h3 class="sec">Deleted records</h3><div id="lkGone">${E.grid({ cols: [{ label: "Deleted", get: (x) => E.dateTime(x.at) }, { label: "Record", get: (x) => [TABLE_NAME[x.tbl] || x.tbl.replace(/_/g, " ").toUpperCase(), nameOf(x.data)].filter(Boolean).join(" · ") },
             { label: "By", get: (x) => x.by_name || "SYSTEM" }], rows: gone, onRow: true, empty: "Nothing was deleted." })}</div>
-          <h3 class="sec">Downloads</h3>${E.grid({ cols: [{ label: "Date / Time", get: (x) => E.dateTime(x.at) }, { label: "What", get: (x) => x.what }, { label: "File", get: (x) => x.kind.toUpperCase() }, { label: "Records", num: true, get: (x) => String(x.rows) }], rows: down, empty: "No download yet." })}`;
+          <div class="btnrow log-row">${E.logBtn("ldPrint")}</div><h3 class="sec">Downloads</h3>${E.grid({ cols: [{ label: "Date / Time", get: (x) => E.dateTime(x.at) }, { label: "What", get: (x) => x.what }, { label: "File", get: (x) => x.kind.toUpperCase() }, { label: "Records", num: true, get: (x) => String(x.rows) }], rows: down, empty: "No download yet." })}`;
+        if ($("#lkPrint")) $("#lkPrint").onclick = () => E.printLog("Deleted Records", "", gone, (x) => ({ at: x.at, by: x.by_name || "SYSTEM", area: `${x.tbl}.deleted`, say: nameOf(x.data), vals: { id: x.data.id } }));
+        if ($("#ldPrint")) $("#ldPrint").onclick = () => E.printLog("Downloads", "", down, (x) => ({ at: x.at, area: `ledger_downloads.${x.kind}`, say: x.what, vals: { rows: x.rows } }));
         E.bindGrid($("#lkGone"), gone, (x) => E.modal("Deleted Record", `<table class="grid"><tbody>${Object.entries(x.data).filter(([k, v]) => v !== null && v !== "" && !/(^|_)id$|_by$|path/.test(k)).map(([k, v]) => `<tr><td>${esc(fieldLabel(x.tbl, k))}</td><td>${esc(showVal(v))}</td></tr>`).join("")}</tbody></table>`, "", { wide: true }));
         return E.setRecords(`Deleted: ${gone.length}`);
       }
@@ -303,11 +310,12 @@
         if (!ok()) return; // another tab or page was opened meanwhile
         if (error) return fail(error, "Could not load the change log");
         const rows = data || [];
-        $("#crRes").innerHTML = E.grid({ cols: [
+        $("#crRes").innerHTML = `<div class="btnrow log-row">${E.logBtn("clPrint")}</div>` + E.grid({ cols: [
           { label: "Date / Time", get: (r) => E.stamp(new Date(r.created_at)) }, { label: "Record", get: (r) => `${TABLE_NAME[r.target_table] || r.target_table}: ${r.target_label || ""}` },
           { label: "Change", get: (r) => r.action === "file removed" ? `File removed: ${r.previous?.file || ""}` : r.action === "edited" ? `Edited: ${fieldNames(r.target_table, r.changes)}`
             : r.action === "correction approved" ? `Correction approved: ${fieldNames(r.target_table, r.changes)}${r.requested_by_name ? ` (asked by ${r.requested_by_name})` : ""}` : changeList(r.target_table, r.changes, r.previous) },
           { label: "By", get: (r) => r.actor_name || "" }, { label: "Correction No", get: (r) => r.request_no || "" }], rows, empty: "No changes yet." });
+        if ($("#clPrint")) $("#clPrint").onclick = () => E.printLog("Change Log", "", rows, (r) => ({ at: r.created_at, by: r.actor_name, area: `${r.target_table}.${String(r.action).replace(/ /g, "_")}`, say: r.target_label, vals: { change: savedChange(r), asked_by: r.requested_by_name, request_no: r.request_no } }));
         return E.setRecords(`Changes: ${rows.length}`);
       }
       // a decided correction is removed (2.2): only the ones waiting are here
