@@ -158,7 +158,7 @@
     E.setRecords(`To follow up: ${list.length}`);
   };
 
-  // ---------- THE MONTHLY BUDGET (3.99.775, SQL 325: budget_month, budget_save), EMON HASAN only ----------
+  // ---------- THE MONTHLY BUDGET (3.99.777, SQL 325: budget_month, budget_save), EMON HASAN only ----------
   // One amount a month for each cost. What is spent is counted by itself from the saved records. A new budget starts with the
   // average of the last 3 months, so there is little to type
   const BUDGET_PAGE = { salaries: "payroll", office: "officevouchers", suppliers: "billing" };

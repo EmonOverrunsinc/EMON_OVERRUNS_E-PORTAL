@@ -2169,7 +2169,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           : `<div class="empty small">No payment is linked to this invoice.</div>`}
         ${linksOn && active.length ? `<div class="lp-sum"><span>Linked to this invoice</span><b>PHP ${peso(active.reduce((s, l) => s + num(l.amount), 0))}</b>${need > 0.004 ? `<span>Still needed from a payment</span><b>PHP ${peso(need)}</b>` : ""}</div>` : ""}</div>
       ${ins && E.insBox ? E.insBox(ins) : ""}
-      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the ERP System · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await loadSignatures(); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id, recId: inv.id, size: "a5l" }); }) })}
+      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the ERP System · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await loadSignatures(); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id, recId: inv.id, oneWord: true }); }) })}
         ${copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", sub: "Upload the invoice", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form" })}</div>
       <div><b>Other Files</b>${filesHtml(att.filter((a) => a.kind !== "signed_form"), "No other files.")}</div>
       </div>
@@ -2380,10 +2380,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     return `<div class="inv-dir"><div class="inv-dir-sig"></div><div class="line"></div>${stampHtml(stampOf(d?.id, "EMON HASAN", "", true))}</div>`;
   }
   // 3.99.768: SYSTEMS RECORD: what the sticker showed, as plain text on the invoice and the receipt (no sticker: EMON HASAN)
-  function sysRecord(rows, id) {
+  function sysRecord(rows, id, head = "SYSTEMS RECORD") {
     const all = [...rows, ["Printed", E.dateTime(new Date().toISOString())], ["Printed By", S.profile?.full_name]].filter(([, v]) => v);
-    return `<div class="sys-rec"><b>SYSTEMS RECORD</b>${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span><span data-trx="${esc(id || "")}"></span>
-      <span>Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}/verify</span></div>`;
+    return `<div class="sys-rec">${head ? `<b>${head}</b>` : ""}${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span><span data-trx="${esc(id || "")}"></span>
+      <span class="sr-ver">Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}/verify</span></div>`;
   }
   function invoicePage(inv, links = [], deds = [], ins = null, ord = null) {
     const bal = num(inv.balance);
@@ -2394,7 +2394,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${deds.map((m) => `<tr><td>${esc(m.memo_no || "")}</td><td>${esc(mdy(m.approved_at || m.memo_date))}</td><td>${m.is_return ? "RETURN" : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO"}</td><td class="num">− ${peso(m.request_amount)}</td></tr>`).join("")}
         <tr><td colspan="3"><b>Corrected Invoice Amount</b></td><td class="num"><b>${peso(corrected)}</b></td></tr></tbody></table>
         <div class="pcell"><div class="pl">Corrected Amount in Words</div><div class="pv words">${esc(words(corrected))}</div></div>`) : "";
-    return `${printHead(deds.length ? "INVOICE (CORRECTED)" : "INVOICE", `<img src="${E.pdf417DataUrl("EMONINV|" + inv.invoice_no)}" alt="" class="ph-bar"><div class="mono">${esc(inv.invoice_no)}</div>`)}
+    return `${inv.invoice_date ? `<div class="inv-top">${esc(mdy(inv.invoice_date))}</div>` : ""}${printHead("INVOICE", `<img src="${E.pdf417DataUrl("EMONINV|" + inv.invoice_no)}" alt="" class="ph-bar"><div class="mono">${esc(inv.invoice_no)}</div>`)}
       ${box("Customer", `<div class="pgrid2">${cell("Customer Name", fullName(inv))}${cell("Account No", inv.account_no)}</div>`)}
       ${box("Invoice", `<div class="prow3">${cell("Invoice No", inv.invoice_no)}${cell("Invoice Date", mdy(inv.invoice_date))}${cell("Total Boxes", qtyText(inv.total_boxes))}</div>
         <div class="prow3">${cell("Total Pcs", qtyText(inv.total_pcs))}${cell("Terms of Payment", inv.payment_terms || "—")}${cell("Due Date", (mdy(inv.due_date) || "—") + "")}</div>
@@ -2406,7 +2406,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${box("Payment", `<div class="pgrid2">${cell("Payment Status", ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : ""))}${cell("Total Amount", peso(inv.total_amount))}${num(inv.amount_returned) > 0 ? cell("Returned", peso(inv.amount_returned)) : ""}${cell("Paid", peso(inv.amount_paid))}${cell("Balance", peso(bal))}</div>
         ${links.length ? `<table class="ptl"><thead><tr><th>Linked Payment (Receipt No)</th><th>Date Paid</th><th class="num">Amount Linked</th></tr></thead><tbody>
           ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}`)}
-      <div class="inv-sealsig sys-end">${sysRecord([["Invoice No", inv.invoice_no], ["Customer", fullName(inv)], ["Account No", inv.account_no]], inv.id)}<div class="sys-code"></div>${invDirector()}</div>`;
+      <div class="inv-sealsig sys-end">${sysRecord([["Invoice No", inv.invoice_no], ["Customer", fullName(inv)], ["Account No", inv.account_no]], inv.id, "")}<div class="sys-code"></div>${invDirector()}</div>`;
   }
 
   // ======================================================================

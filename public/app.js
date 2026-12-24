@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.775"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.777"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.775"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.777"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1777,7 +1777,7 @@
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
-    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.775
+    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
@@ -3643,6 +3643,15 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="120" viewBox="0 0 700 120">${waves}</svg>`;
     return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
   };
+  // 3.99.776: the Invoice has the waves in its letterhead, more lines, from edge to edge of the box, under the words
+  const headWave = () => {
+    const waves = Array.from({ length: 18 }, (_, k) => {
+      let d = "";
+      for (let x = 0; x <= 700; x += 7) d += `${x ? " L" : "M"}${x} ${(43 + (k - 8.5) * 3.4 + Math.sin((x / 116.7) * 2 * Math.PI + k * 0.24) * 11).toFixed(1)}`;
+      return `<path d="${d}" stroke="${k % 2 ? "#a87a22" : "#1d4fb0"}" stroke-opacity="${k % 2 ? 0.2 : 0.17}" stroke-width=".55" fill="none"/>`;
+    }).join("");
+    return `<img class="ph-wave" alt="" aria-hidden="true" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="86" viewBox="0 0 700 86" preserveAspectRatio="none">${waves}</svg>`)}">`;
+  };
   // 3.99.522: THE MICROTEXT LINES of every paper: down the left edge (blue, read upwards) and the right edge (gold, read
   // downwards), in the white margin where they never cover a word: EMON OVERRUNS · the paper's number ·
   // the customer's public ID · VERIFY AT the website. Tiny (about 1.1 mm), readable with a magnifier, very little ink.
@@ -4296,7 +4305,12 @@
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.772: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
-      if (page.matches(".a5l")) { page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
+      // 3.99.776: the Invoice (A4 again) and the papers of a store (oneWord) too
+      // the Invoice: right under the barcode, not at the foot of the page
+      const row = opts.oneWord && !page.matches(".a5l") && page.querySelector(".sys-code");
+      if (row) page.querySelectorAll(".ph2").forEach((h) => { h.insertAdjacentHTML("afterbegin", headWave()); page.querySelector(":scope > .pg-sec")?.remove(); });
+      if (row) { if (paperName) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word")); return; }
+      if (page.matches(".a5l") || opts.oneWord) { page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
       const times = paperName ? Math.min(3, Math.floor(130 / hiddenWord(paperName).W)) : 0;
       const own = !paperName ? "" : times > 1 ? pic(Array(times).fill(paperName).join("  "), "own") : pic(paperName, "own") + pic(paperName, "own two");
@@ -4333,6 +4347,9 @@
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
               if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
+              // 3.99.776: on the Invoice a line of the record, above Verify
+              const ver = !page.matches(".a5l") && page.querySelector(".sys-rec > .sr-ver");
+              if (ver) { ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`); return; }
               if (page.closest(".pv-desk").querySelector(".sys-code")) { page.querySelector(".sys-code")?.insertAdjacentHTML("beforeend", mark); return; }
               const f = page.querySelector(":scope > .pg-trx"); if (f) f.insertAdjacentHTML("beforeend", mark); else page.insertAdjacentHTML("beforeend", `<div class="pg-es-solo">${mark}</div>`); });
           }, () => {})
