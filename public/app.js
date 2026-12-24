@@ -4265,8 +4265,8 @@
       const t = page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
       paperName = (t?.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
-      // 3.99.770: an A5 paper is full: one line in the free space at its bottom (INVOICE  EMON OVERRUNS; the receipt only its own name), nothing over the rows
-      if (page.matches(".a5l")) { page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${pic(page.querySelector(".sys-end.two") ? paperName : `${paperName}  EMON OVERRUNS`.trim(), "own", 168)}</div>`); return; }
+      // 3.99.770: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
+      if (page.matches(".a5l")) { page.insertAdjacentHTML("beforeend", `<div class="pg-name" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
       const times = paperName ? Math.min(3, Math.floor(130 / hiddenWord(paperName).W)) : 0;
       const own = !paperName ? "" : times > 1 ? pic(Array(times).fill(paperName).join("  "), "own") : pic(paperName, "own") + pic(paperName, "own two");
