@@ -855,7 +855,7 @@ table.vp-fields.many { font-size: 10.5px; }
 .vp-valid table { flex: 1; }
 .vp-qr { padding: 6px 10px 6px 0; text-align: center; font-size: 9px; }
 .vp-qr img { display: block; width: 32mm; height: 32mm; image-rendering: pixelated; }
-.vp-sys { margin-top: auto; padding-top: 8px; border-top: 1px solid #000; text-align: center; font-size: 10px; font-style: italic; }
+.vp-sys { margin-top: 5mm; padding-top: 8px; border-top: 1px solid #000; text-align: center; font-size: 10px; font-style: italic; }
 
 /* Messages */
 .chat-panel { position: fixed; z-index: 55; top: 0; right: 0; bottom: 0; width: min(780px, 100vw); display: flex; flex-direction: column; background: #fff; box-shadow: -12px 0 34px rgba(0,0,0,.28); transform: translateX(105%); transition: transform .38s cubic-bezier(.2,.8,.2,1); padding-top: env(safe-area-inset-top, 0px); }
@@ -4514,7 +4514,7 @@ body.os-info-open > .band-back { display: none !important; }
 /* My Profile: my blue words */
 .stamp-show { padding: 10px 6px 4px; }
 /* the Director's Verification Copy: the signature on the line, the blue words under it */
-.vp-sign { margin: auto 0 0 auto; width: 78mm; text-align: center; padding-top: 6mm; font-family: Arial, Helvetica, sans-serif; }
+.vp-sign { margin: 5mm 0 0 auto; width: 78mm; text-align: center; padding-top: 6mm; font-family: Arial, Helvetica, sans-serif; }
 .vp-sig { min-height: 20mm; display: flex; align-items: flex-end; justify-content: center; }
 .vp-sig img { max-height: 18mm; max-width: 80%; object-fit: contain; }
 .vp-sign > i { display: block; border-top: 1px solid #1d4fb0; margin: 1.5mm 0 1.4mm; }
@@ -5782,10 +5782,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .s30-svg text { font: 700 8px Arial, Helvetica, sans-serif; fill: #56627a; }
 .drawer .drawer-sep { margin-top: auto; } /* 3.99.490: OTHER sits at the bottom of the menu */
 /* 3.99.490: no gold edges on the papers either: the boxes and section titles take a thin royal blue edge */
-/* 3.99.491: the DIGITALLY SIGNED · VERIFIED mark: a small green line under the TRX ID at the foot of the page */
-.page > .pg-trx:has(.pg-es) { white-space: normal; overflow: visible; }
-.page .pg-es { display: block; width: fit-content; font: 700 5.6pt/1.4 Arial, Helvetica, sans-serif; letter-spacing: .06em; color: #1d4fb0; white-space: nowrap; } .page .pg-es b { color: #111; }
-.page > .pg-es-solo { position: absolute; left: 14mm; bottom: 3.2mm; z-index: 2; } .page > .pg-es-solo .pg-es { margin: 0; }
 
 /* 3.99.492: Settings · Director Tools */
 .set-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
@@ -8085,7 +8081,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* the name and stamp stand under the words RECEIVED AND ACKNOWLEDGED BY */
 .page.dsr-page .dsr-close .dc-sign > small { text-align: center; }
 /* the verification paper: full width boxes (the PIN window uses the same class name on the screen) */
-.page .vp { display: flex; justify-items: normal; gap: 0; text-align: left; }
+.page .vp { flex: none; display: flex; justify-items: normal; gap: 0; text-align: left; }
 .page .vp .ph2 { margin-bottom: 4mm; } .page .vp > .pbox { margin-bottom: 3mm; }
 .page .vp-qr, .page .vp-sys { text-align: center; }
 /* the section titles over a table: square at the bottom, joined to the table */
@@ -8108,7 +8104,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* 3.99.758: the encrypted TRX ID on the lower line of the letterhead */
 .page .ph2 > .ph-trx { position: absolute; right: 5mm; bottom: -1.5mm; padding: 0 1.6mm; background: #fff; font: 700 5.6pt/3mm Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #6b7a99; white-space: nowrap; }
 .page .ph2 > .ph-trx b { font: 700 6.6pt/3mm ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; color: #1d4fb0; }
-.page > .pg-trx:not(:has(.pg-es)) > .tx:empty { display: none; }
+.page > .pg-trx > .tx:empty { display: none; }
 /* the paper's own name hidden in fine lines, once at the foot of a page without a barcode */
 .page > .pg-name { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .page > .pg-name.one img.own { position: absolute; left: 0; right: 0; bottom: 5mm; margin: 0 auto; max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -8134,10 +8130,15 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page :has(> .ph-wave) { position: relative; isolation: isolate; }
 .page .ph-wave { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; border-radius: 2.6mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* 3.99.780: the barcode with the paper's hidden name under it: in the middle, right under the last line of the paper (EMON HASAN) */
-.page .pg-code:not(.sys-code .pg-code) { display: flex; flex-direction: column-reverse; align-items: center; gap: 1mm; width: fit-content; margin: 4mm auto 0; break-inside: avoid; }
+.page .pg-code:not(.sys-code .pg-code) { display: flex; flex-direction: column-reverse; align-items: center; gap: 1mm; width: fit-content; margin: 4mm auto 0; break-inside: avoid; } .page .has-code > .pg-code:not(.sys-code .pg-code) { margin: 0 auto; }
 .page .pg-code:not(.sys-code .pg-code) > img { width: 58mm; height: 10mm; max-width: none; object-fit: fill; image-rendering: pixelated; }
 .page .pg-code:not(.sys-code .pg-code) > span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
 .page .pg-code:not(.sys-code .pg-code) > img.own { width: auto; height: auto; margin-top: .6mm; image-rendering: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 3.99.782: one row close under the last box: the QR code or a signature, the barcode, EMON HASAN */
+.page .has-code, .page .pbox .has-code, .page .eoa .psig.eoa-sigs.has-code { display: grid; grid-template-columns: minmax(0, 1fr) 62mm minmax(0, 1fr); gap: 3mm; align-items: end; margin-top: 4mm; }
+.page .has-code:has(.esig), .page .eoa .psig.eoa-sigs.has-code:has(.esig) { margin-top: 8mm; }
+.page .has-code > .ol-auth { width: auto; } .page .has-code > .ol-qr { justify-self: start; } .page .has-code > .doc-qr { align-self: end; }
+.page .code-here { display: grid; place-items: center; padding: 1mm; } .page .code-here > .pg-code:not(.sys-code .pg-code) { margin: 0; }
 .page:has(> .pg-name.one) { padding-bottom: 15mm; }
 /* two copies on one sheet: the date in the line of the copy's name, the hidden name beside the barcode */
 .page .cv2-half > .inv-top { position: absolute; top: 4.2mm; right: 11mm; margin: 0; height: 3mm; font-size: 8pt; line-height: 3mm; }
