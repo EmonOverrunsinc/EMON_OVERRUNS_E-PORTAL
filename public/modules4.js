@@ -57,7 +57,7 @@
       <div class="tiles" id="ivTiles">${["E-Bills", "At SHIP (Not Released)", "Total Cost (BDT)", "Balance (BDT)", "Net Balance (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
       <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newstockbill">${ic("plus")} New E-Bill</a>` : ""}</div>
       <div class="tabs" id="ivF"><button type="button" class="on" data-f="">All</button>${STATUS.map((s) => `<button type="button" data-f="${s}">${STATUS_NAME[s].toUpperCase()}</button>`).join("")}</div>
-      <div class="inv-find"><input type="search" id="ivQ" placeholder="Search by e-bill no, company, batch no, bill no, system record no or shipping company" aria-label="Search e-bills"></div>
+      <div class="inv-find"><input type="search" id="ivQ" placeholder="Search e-bill, company, batch or bill no" aria-label="Search e-bills"></div>
       <div id="ivRes">${busy()}</div>`);
     const here = E.stillHere();
     // 3.35: every e-bill (also past the 1000 rows the server sends at once), so the tiles count them all
@@ -65,7 +65,7 @@
       .select("id, bill_no, bill_date, company_name, supplier_bill_no, batch_no, shipment_no, shipment_date, total_boxes, total_qty, total_cost, release_bdt, shipping_cost, paid_bdt, status, profit, shipping_company, shipping_company_code, created_at")
       .order("created_at", { ascending: false }).order("id"));
     if (!here()) return; // another page was opened while the list loaded
-    if (error) return fail(error, "Could not load the e-bills (run the 2.1 database update)");
+    if (error) return fail(error, "Could not load the e-bills");
     const all = data || [];
     // 3.99.131: the serial range of each e-bill
     const ser = await E.allRows(() => sb.from("stock_bills").select("id, serial_from, serial_to").order("id")).then((r) => r.data || [], () => []);
@@ -190,7 +190,7 @@
         items: [["TOTAL BILL AMOUNT", 1, amt, amt]], total_boxes: boxes, batch_no: $("#sbBatch").value.trim(), shipment_date: $("#sbShipDate").value || null,
         notes: $("#sbNotes").value.trim() || null, serial_code: up($("#sbCode").value), serial_from: up($("#sbFrom").value), serial_to: up($("#sbTo").value)
       }).select("id, bill_no, total_cost").single();
-      if (err) { E.setBusy(e.target, false); return fail(err, /serial_/.test(err.message || "") ? "Run the database update 112 first" : "Could not save the e-bill"); }
+      if (err) { E.setBusy(e.target, false); return fail(err, /serial_/.test(err.message || "") ? "Server update 112 is missing" : "Could not save the e-bill"); }
       const failed = await E.uploadRecords("stock_bill", b.id, "bill", [...E.filesOf("sbFile"), ...pics]);
       toast(`E-Bill ${b.bill_no} saved — ${bdt(b.total_cost)}.${failed ? " The e-bill copy failed to upload: upload it again on the Files tab." : ""}`, failed > 0);
       location.hash = "stockbill/" + b.id;
@@ -221,26 +221,28 @@
   V.stockbill = async (id) => {
     E.shell("stockbill", "E-Bill", busy());
     const here = E.stillHere();
-    const [bq, eq, pq, vq, oq, evq] = await Promise.all([
+    const [bq, eq, pq, vq, oq, evq, rangeRow, boxCost] = await Promise.all([
       sb.from("stock_bill_totals").select("*").eq("id", id).maybeSingle(),
       sb.from("stock_bill_entries").select("*").eq("stock_bill_id", id).order("entry_date").order("created_at"),
       sb.from("stock_bill_payments").select("*").eq("stock_bill_id", id).order("pay_date").order("created_at"),
       // payment vouchers linked to the e-bill in Billing before 2.1
       sb.from("pay_vouchers").select("id, voucher_no, pay_date, amount_bdt, method, reference_no").eq("stock_bill_id", id).order("pay_date").order("voucher_no"),
       sb.from("order_letters").select("*").eq("stock_bill_id", id).order("created_at", { ascending: false }),
-      sb.from("stock_bill_events").select("*").eq("stock_bill_id", id).order("created_at", { ascending: false }).order("id", { ascending: false })
+      sb.from("stock_bill_events").select("*").eq("stock_bill_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }),
+      // 3.99.131: the serial range and the box cost
+      sb.from("stock_bills").select("serial_code, serial_from, serial_to").eq("id", id).maybeSingle().then((r) => r.data, () => null),
+      sb.from("ai_settings").select("value").eq("key", "box_cost").maybeSingle().then((r) => num(r.data?.value?.amount) || 3200, () => 3200)
     ]);
     const b = bq.data;
     if (!here()) return; // another page was opened while this one loaded
     if (!b) { $("#main").innerHTML = `<div class="empty">E-bill not found. <a href="#inventory">Back</a></div>`; return; }
     const entries = eq.data || [], pays = pq.data || [], vouchers = vq.data || [], orders = noticesOf(b, oq.data || []), events = evq.data || [];
-    const files = await billFiles(b, entries, orders.filter((o) => o.id !== "bill"), vouchers);
-    // 3.99.131: the serial range, the box cost and the net sales of the boxes of the range that are sold
-    const sb2 = (await sb.from("stock_bills").select("serial_code, serial_from, serial_to").eq("id", id).maybeSingle().then((r) => r.data, () => null)) || {};
-    const boxCost = await sb.from("ai_settings").select("value").eq("key", "box_cost").maybeSingle().then((r) => num(r.data?.value?.amount) || 3200, () => 3200);
+    const sb2 = rangeRow || {}, ranged = !!(sb2.serial_from && sb2.serial_to);
+    const [files, bx] = await Promise.all([billFiles(b, entries, orders.filter((o) => o.id !== "bill"), vouchers),
+      ranged ? E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, ctn, style, qty, batch, price, ship_date, arrival_date, sold_date, sheet_invoice, extra").gte("serial_no", sb2.serial_from).lte("serial_no", sb2.serial_to).order("serial_no")).then((r) => r.data || [], () => []) : []]);
+    // the net sales of the boxes of the range that are sold
     let autoSales = 0, autoBoxes = 0, boxRows = [];
-    if (sb2.serial_from && sb2.serial_to) {
-      const bx = await E.allRows(() => sb.from("box_stock").select("serial_no, product, brand, ctn, style, qty, batch, price, ship_date, arrival_date, sold_date, sheet_invoice, extra").gte("serial_no", sb2.serial_from).lte("serial_no", sb2.serial_to).order("serial_no")).then((r) => r.data || [], () => []);
+    if (ranged) {
       const inRange = bx.filter((x) => x.serial_no.length === sb2.serial_from.length);
       const sales = inRange.length ? await sb.from("box_sales").select("serial_no, total").in("serial_no", inRange.slice(0, 900).map((x) => x.serial_no)).then((r) => r.data || [], () => []) : [];
       const sold = new Map(); sales.forEach((x) => sold.set(x.serial_no, (sold.get(x.serial_no) || 0) + num(x.total))); // an open box has two or more sales
@@ -322,7 +324,7 @@
         <div data-p="1" hidden><div class="sb-sum">${sum4.map(([k, v, c]) => `<div class="${c || ""}"><small>${k} (BDT)</small><b>${peso(v)}</b></div>`).join("")}</div>
           <div id="sbEntries">${E.grid({ cols: entryCols, rows: entries, empty: isOpen(st) ? "No sales report" : "No sales report" })}</div></div>
         <div data-p="2" hidden><div id="sbOrders">${E.grid({ cols: [{ label: "Notice No", get: (r) => r.order_no }, { label: "Date", get: (r) => mdy(r.order_date) }, { label: "Released", get: (r) => mdy(r.release_date) },
-          { label: "Charge (BDT)", num: true, get: (r) => (r.release_bdt == null ? "" : peso(r.release_bdt)) }, { label: "Shipping (BDT)", num: true, get: (r) => (r.shipping_cost == null ? "" : peso(r.shipping_cost)) }], rows: orders, empty: "No Released Notice yet. Press Released Notice to write it." })}</div>
+          { label: "Charge (BDT)", num: true, get: (r) => (r.release_bdt == null ? "" : peso(r.release_bdt)) }, { label: "Shipping (BDT)", num: true, get: (r) => (r.shipping_cost == null ? "" : peso(r.shipping_cost)) }], rows: orders, empty: "No Released Notice yet." })}</div>
           ${orders.length ? `<div class="btnrow"><button type="button" class="btn" id="sbNoticePrint">${ic("print")} Print Released Notice</button></div>` : w && isOpen(st) ? `<div class="btnrow"><button type="button" class="btn primary" data-release>${ic("doc")} Released Notice</button></div>` : ""}</div>
         <div data-p="3" hidden><div class="due-info">Total Cost: <b>${bdt(totalCost(b))}</b> · Paid: <b>${bdt(paid)}</b> · Balance: <b>${bdt(balance)}</b></div>
           <div id="sbPays">${E.grid({ cols: payCols, rows: payRows, onRow: E.canOpen("voucher"), foot: { a: `<b class="bdt">${peso(paid)}</b>` },
@@ -339,7 +341,7 @@
             { label: "Ship Date", get: (x) => mdy(x.ship_date || b.shipment_date) }, { label: "Company", get: (x) => x.extra?.COMPANY || b.company_name || "" },
             { label: "Code", get: (x) => sb2.serial_code || (/^[A-Z]+/i.exec(x.serial_no) || [""])[0].toUpperCase() },
             { label: "Status", html: (x) => (x._sold ? E.pill("paid", "SOLD") : E.pill("pending", "IN STOCK")) }], rows: boxRows, onRow: true,
-            foot: { q: qtyText(boxRows.reduce((t, x) => t + num(x.qty), 0)) }, empty: "No box of this serial range is on the server yet (Billing › Box Sheet › Read Sheet)." })}</div></div>` : ""}
+            foot: { q: qtyText(boxRows.reduce((t, x) => t + num(x.qty), 0)) }, empty: "No box found. Read the sheet in Box Sheet first." })}</div></div>` : ""}
       </div>`;
     $$("#sbTabs button").forEach((t) => (t.onclick = () => { $$("#sbTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#sbPanes > div").forEach((p) => (p.hidden = p.dataset.p !== t.dataset.t)); }));
     E.keepTab("#sbTabs", "ebill:" + id);
@@ -380,7 +382,7 @@
     if ($("#sbUpFile")) $("#sbUpFile").onchange = async (e) => {
       const fs = Array.from(e.target.files); if (!fs.length) return;
       const here = E.stillHere(), f = await E.uploadRecords("stock_bill", id, $("#sbUpKind").value, fs);
-      toast(f ? `${f} file(s) failed to upload.` : "File uploaded.", f > 0);
+      toast(f ? `${E.many(f, "file")} failed to upload.` : "File uploaded.", f > 0);
       if (here()) reload();
     };
     E.setRecords(`E-Bill: ${b.bill_no}`);
@@ -424,7 +426,7 @@
       const btn = $("[data-ok]", m.el); btn.disabled = true;
       const { data, error } = await sb.rpc("release_stock_bill", { p_id: b.id, p_data: { release_date: g("rnDate"), price_per_box: num(g("rnPrice")), exchange_rate: num(g("rnRate")), shipping_cost: num(g("rnShip")), shipping_bill_no: g("rnBill") } });
       btn.disabled = false;
-      if (error) return fail(error, /release_stock_bill|schema cache/i.test(error.message || "") ? "Run the database update 027_ebill_release.sql first" : "Could not release the e-bill");
+      if (error) return fail(error, /release_stock_bill|schema cache/i.test(error.message || "") ? "Server update 027 is missing" : "Could not release the e-bill");
       m.close(); toast(`${b.bill_no} is RELEASED (${data.release_order_no}). The released charge and the shipping fee are added to its total cost.`); await reload();
     };
   }
@@ -515,7 +517,7 @@
       const need = type() === "fee" || type() === "penalty";
       $("#fpRcptL", m.el).textContent = need ? "Receipt No *" : "Receipt No";
       $("#fpFileL", m.el).textContent = need ? "Receipt (photo or PDF) *" : "Receipt (photo or PDF)";
-      $("#fpHint", m.el).textContent = need ? "A fee or penalty needs its receipt number and the receipt, so it can be checked." : "The receipt is optional for EOO fees.";
+      $("#fpHint", m.el).textContent = need ? "Add the receipt and its number." : "Receipt optional.";
     };
     $$("input[name=fpType]", m.el).forEach((r) => (r.onchange = mode)); mode();
     $("[data-x]", m.el).onclick = m.close;
@@ -674,7 +676,7 @@
           <tr><td>EOO Fees, Other Fees and Penalties</td><td class="num">${peso(feesOf(b))}</td></tr>
           <tr class="grand ${loss ? "loss" : "gain"}"><td>${loss ? "NET LOSS" : "NET PROFIT"}</td><td class="num">BDT ${peso(Math.abs(profit))}</td></tr></tbody></table>
         <div class="sb-formula">Net Sales ${peso(b.net_sales)} − Total Expenses ${peso(expensesOf(b))} = ${loss ? "−" : ""}${peso(Math.abs(profit))} · ${esc(words(Math.abs(profit), "TAKA"))}</div>`)}
-        ${E.box("Secret Code", `<div class="sb-secret"><b>${esc(d.secret)}</b><span>Scan the QR code at the top of this e-bill (or type the code) in Verification to check it. The e-bill and its profit or loss are shown only with this secret code. Keep this e-bill private.</span></div>`)}` : ""}`;
+        ${E.box("Secret Code", `<div class="sb-secret"><b>${esc(d.secret)}</b><span>Scan the QR code at the end of this e-bill, or type this code in Verification. Keep it private: it shows the profit or loss.</span></div>`)}` : ""}`;
     // The statement: the bill cost first, then the released charge, the shipping fee and the payments by date (charges
     // before payments on the same day), with the running balance.
     const later = [];
@@ -698,7 +700,7 @@
         cols: [{ label: "Date", get: (r) => sd(r.entry_date) }, { label: "Type", get: (r) => ENTRY[r.entry_type] || r.entry_type }, { label: "Receipt No", get: (r) => r.receipt_no || "" },
           { label: "Description", get: (r) => r.description || "" }, { label: "Added By", get: (r) => r.created_by_name || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
         foot: ["", "", "", `Net Sales ${peso(sumType("sales"))} · Fees and Penalties ${peso(sumType("eoo_fee") + sumType("fee") + sumType("penalty"))}`, "", ""] },
-      { title: "PAYMENTS (MEMOS IN THE DIRECTOR PORTAL)", rows: payRows, empty: "No payments yet.", widths: [11, 17, 25, 13, 8, 13, 13],
+      { title: "PAYMENTS", rows: payRows, empty: "No payments yet.", widths: [11, 17, 25, 13, 8, 13, 13],
         cols: [{ label: "Date", get: (r) => sd(r.date) }, { label: "Memo No", get: (r) => r.no }, { label: "Subject", get: (r) => r.what },
           { label: "Amount (PHP)", num: true, get: (r) => (r.php == null ? "" : peso(r.php)) }, { label: "Rate", num: true, get: (r) => (r.rate == null ? "" : rate(r.rate)) },
           { label: "Amount (BDT)", num: true, get: (r) => peso(r.bdt) }, { label: "Approved By", get: (r) => r.by || "" }],
@@ -707,7 +709,7 @@
         cols: [{ label: "Date / Time", get: (r) => E.dateTime(r.created_at) }, { label: "What Happened", get: (r) => cap(r.action) }, { label: "Note", get: (r) => r.note || "" }, { label: "By", get: (r) => r.actor_name || "" }] },
       { title: "UPLOADED FILES", rows: d.files, empty: "No files were uploaded.", widths: [5, 33, 15, 18, 12, 17],
         cols: [{ label: "No.", num: true, get: (r) => d.files.indexOf(r) + 1 }, { label: "File", get: (r) => r.file_name }, { label: "Kind", get: (r) => KINDS[r.kind] || cap(r.kind) },
-          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in the portal") }] }
+          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in the ERP System") }] }
     ];
     // Lines on page 1 under the boxes (a page holds about 48 lines): the header 9, the company and shipment 8, the
     // steps 3 and the account summary 10; after PAID also the profit or loss 9 and the secret code 4.

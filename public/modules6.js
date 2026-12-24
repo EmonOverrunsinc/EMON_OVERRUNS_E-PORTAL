@@ -13,7 +13,7 @@
   const V = window.EO_VIEWS;
   const canW = () => E.canWrite("eooffice");
   const notSet = (e) => /qc_tests|collection_vouchers|create_qc|save_collection|qc_open|schema cache/i.test(e?.message || "");
-  const needUpdate = `<div class="empty">Manila Office needs the database update <b>024_eo_office.sql</b>. Run it in the Supabase SQL Editor.</div>`;
+  const needUpdate = `<div class="empty">Manila Office is not ready: server update 024 is missing.</div>`;
   const monthShort = (m) => new Date(m + "-01T00:00:00").toLocaleDateString("en-US", { month: "short" }).toUpperCase();
   const thisMonth = () => isoToday().slice(0, 7);
   const prevMonth = (m, n = 1) => { const d = new Date(m + "-01T00:00:00"); d.setMonth(d.getMonth() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
@@ -124,9 +124,9 @@
       <div class="eo-mini">
         <div class="tiles">
           ${qcPage ? `<div class="tile"><span class="tile-ic">${ic("shield")}</span><div class="k">QC This Month</div><div class="v">${qNow.length}</div><small>${avgScore == null ? "No result yet" : `${passNow} pass · ${scored.length - passNow} fail · average ${avgScore} / 100`}</small></div>` : `
-          <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">This Month</div><div class="v">${peso(sum(byMonth.get(now) || []))}</div><small>${(byMonth.get(now) || []).length} voucher(s)</small></div>
+          <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">This Month</div><div class="v">${peso(sum(byMonth.get(now) || []))}</div><small>${E.many((byMonth.get(now) || []).length, "voucher")}</small></div>
           <div class="tile"><span class="tile-ic">${ic("wallet")}</span><div class="k">Last Month</div><div class="v">${peso(sum(byMonth.get(last) || []))}</div><small>${monthText(last)}</small></div>
-          ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${toCollect.length} voucher(s) · not counted until paid</small></div>` : ""}`}
+          ${toCollect.length ? `<div class="tile warn"><span class="tile-ic">${ic("clock")}</span><div class="k">To Collect</div><div class="v">${peso(sum(toCollect))}</div><small>${E.many(toCollect.length, "voucher")} · not counted until paid</small></div>` : ""}`}
         </div>
         ${qcPage ? "" : `<div class="eo-bars" aria-label="Collection by month">${six.map((x) => `<button type="button" class="eo-bar${x.m === now ? " now" : ""} ${x.total >= six.reduce((a, y) => a + y.total, 0) / 6 ? "up" : "dn"}" data-m="${x.m}" title="${esc(monthText(x.m))}: PHP ${peso(x.total)}">
           <span class="eo-fill" style="height:${Math.max(3, Math.round((x.total / top) * 100))}%"></span><small>PHP ${short(x.total)}</small><b>${monthShort(x.m)}</b></button>`).join("")}</div>`}
@@ -145,7 +145,7 @@
       if (k === "qc") {
         box.innerHTML = `<div class="btnrow">${canW() ? `<a class="btn primary" href="#newqc">${ic("plus")} New QC Test</a>` : ""}<button type="button" class="btn" id="qcPlain">${ic("print")} Print QC Test Form</button></div>
           
-          <div class="qc-find"><input type="search" id="qcFind" placeholder="Search: QC No, serial, item, brand, batch, CTN — or scan the barcode" aria-label="Search QC tests" autocomplete="off">
+          <div class="qc-find"><input type="search" id="qcFind" placeholder="QC no, serial, item, brand, batch, carton" aria-label="Search QC tests" autocomplete="off">
             <button type="button" class="btn" id="qcScan">${ic("scan")} Scan</button></div>
           <div id="qcGrid"></div>`;
         // a barcode (typed by a scanner, or the QC number) opens that QC test at once; any other words filter the list
@@ -269,7 +269,7 @@
         <div class="qc-card-row"><span>Issue Found</span><b>${res ? esc(res.issue || (res.fail ? "" : "NONE")) : ""}</b></div>
         <div class="qc-card-row"><span>Total Quantity</span><b>${res && t.qty != null ? esc(unitText(Number(t.qty), false)) : ""}</b></div>
         <div class="qc-card-row"><span>Report</span><b class="qc-res">${res ? (res.verdict === "PASS" ? "QUALIFIED" : "NOT QUALIFIED") : ""}</b></div>
-        <div class="qc-card-row"><span>Check By</span><b>${res ? esc(res.by) : ""}</b></div>
+        <div class="qc-card-row"><span>Checked By</span><b>${res ? esc(res.by) : ""}</b></div>
         <div class="qc-l-verdict${res ? " " + res.verdict.toLowerCase() : ""}">${qcStars(res)}</div></div></div>
     ${qcMicro(t)}</div>`;
   const stickerPage = (t, res, code = "") => `<div class="qc-cards qc-sticker qc-l2">${qcSticker(t, res, code)}${qcSticker(t, res, code)}</div>`;
@@ -302,7 +302,7 @@
     if (tq.error && notSet(tq.error)) { $("#main").innerHTML = needUpdate; return; }
     const t = tq.data;
     if (!t) { $("#main").innerHTML = `<div class="empty">QC test not found. <a href="#qctests">Back to QC Tests</a></div>`; return; }
-    if (rq.error && /qc_results|permission/i.test(rq.error.message || "")) { $("#main").innerHTML = `<div class="empty">QC Test needs the database update <b>025_qc_simple.sql</b>. Run it in the Supabase SQL Editor.</div>`; return; }
+    if (rq.error && /qc_results|permission/i.test(rq.error.message || "")) { $("#main").innerHTML = `<div class="empty">QC Test is not ready: server update 025 is missing.</div>`; return; }
     const r = rq.data || { checks: {}, numbers: {}, docs: [] };
     $(".band h1") && ($(".band h1").textContent = `QC Test › ${t.qc_no}`);
     draw(t, r);
@@ -388,7 +388,7 @@
         
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></section>
-      <div class="qcl-foot"><span class="qcl-note">${ic("key")} Submitted QC tests are locked: the result cannot be changed.</span>
+      <div class="qcl-foot"><span class="qcl-note">${ic("key")} Submitted · locked</span>
         <button type="button" class="btn primary" id="qcSticker">${ic("print")} Print 2 Stickers</button>${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}<a class="btn" href="#eooffice">Close</a></div>
     </div>`;
     qcDocs(t, docs, here, isAdmin(), () => {});
@@ -422,7 +422,7 @@
       ${isNew ? `` : ""}
       ${res ? `<div class="qc-banner ${res.verdict.toLowerCase()}"><b>${res.verdict}</b><span>${res.score} / 100 · Pass ${res.pass} · Fail ${res.fail}${t.qty != null ? ` · Qty ${E.qtyText(t.qty)}` : ""}${res.issue ? ` · Issue Found ${esc(res.issue)}` : ""}</span><small>Checked ${esc(mdy(res.when))}${res.by ? ` by ${esc(res.by)}` : ""}</small></div>` : ""}
       ${isNew ? "" : `<div class="pgrid2 qc-head">${E.cell("QC No", t.qc_no)}${E.cell("Date", mdy(t.created_at))}</div>`}
-      ${full ? "" : `<div class="banner warn">${ic("bell")} The goods, the Qty, the colors and the mending number need the database update 043_qc_qty.sql to be changed here. Ask EMON HASAN.</div>`}
+      ${full ? "" : `<div class="banner warn">${ic("bell")} The goods, Qty, colors and mending number cannot be changed here: server update 043 is missing.</div>`}
       <fieldset class="opt"><legend>Goods</legend><div class="fields wide">
         ${field("qcSerial", "Serial No", t.serial_no, 60)}${field("qcItem", "Item", t.item, 120, "e.g. LADIES TENTOP")}${field("qcBrand", "Brand", t.brand, 80)}
         ${field("qcBatch", "Batch", t.batch, 60)}${field("qcCtn", "CTN", t.ctn, 60, "Carton number")}</div></fieldset>
@@ -442,7 +442,7 @@
         <div class="qc-score"><label for="qcTotal">Total Score</label><input type="number" id="qcTotal" min="0" max="100" step="1" inputmode="numeric" value="${t.score ?? 100}"><span class="qc-big">/ 100</span>
           <span class="qc-verd" id="qcVerd"></span><small class="muted" id="qcHint"></small></div></fieldset>
       <fieldset class="opt"><legend>Notes</legend>
-        <textarea id="qcNotes" rows="3" maxlength="1000" placeholder="Notes about the goods or the check, e.g. DOMINANT: 50 OF WHITE" aria-label="Notes">${esc(r.remarks || "")}</textarea></fieldset>
+        <textarea id="qcNotes" rows="3" maxlength="1000" placeholder="Notes, e.g. DOMINANT: 50 OF WHITE" aria-label="Notes">${esc(r.remarks || "")}</textarea></fieldset>
       ${isNew ? "" : `<fieldset class="opt"><legend>Upload the Form</legend>
         
         <div class="qc-docs" id="qcDocs"></div>
@@ -465,7 +465,7 @@
       const s = colorSum(colorsNow()), q = $("#qcQty");
       if (s != null) q.value = String(s);
       q.readOnly = s != null || !full;
-      $("#qcQtyHint").textContent = s != null ? "Added up from the colors. It prints as TOTAL QUANTITY on the 2 stickers." : "Write the total, or add the colors above. It prints as TOTAL QUANTITY on the 2 stickers.";
+      $("#qcQtyHint").textContent = s != null ? "Total of the colors" : "Write the total, or add the colors above";
     };
     $("#qcColors").oninput = (e) => { if (e.target.classList.contains("qcQ")) e.target.value = digits(e.target.value); sumColors(); };
     $("#qcColors").onclick = (e) => {
@@ -488,7 +488,7 @@
       $("#qcTally").innerHTML = `Pass <b>${pass}</b> · Fail <b>${fail}</b>${qty ? ` · Issue Found <b>${esc(qty)}</b>` : ""}${open ? ` · Not checked <b>${open}</b>` : ""}`;
       const v = open || $("#qcTotal").value === "" ? "" : verdict($("#qcTotal").value);
       $("#qcVerd").textContent = v; $("#qcVerd").className = `qc-verd ${v.toLowerCase()}`;
-      $("#qcHint").textContent = manual ? `To pass: ${PASS_MARK} or more.` : `Suggested: 100 − 10 for each Fail. You can write another total. To pass: ${PASS_MARK} or more.`;
+      $("#qcHint").textContent = manual ? `To pass: ${PASS_MARK} or more.` : `To pass: ${PASS_MARK} or more · each Fail takes 10 off`;
     };
     $("#qcList").onchange = (e) => {
       if (e.target.type !== "radio") return;
@@ -518,13 +518,13 @@
           // the server does not have 043 yet: the QC test is made as before (without the Qty, the colors and the mending limit)
           const c = await sb.rpc("create_qc", { p_data: v.goods });
           error = c.error;
-          if (!error) { d = c.data; error = (await sb.rpc("qc_save", { p_id: d.id, p_data: result })).error; if (!error) toast("Saved without the Qty, the colors and the mending number: they need the database update 043_qc_qty.sql. Ask EMON HASAN.", true); }
+          if (!error) { d = c.data; error = (await sb.rpc("qc_save", { p_id: d.id, p_data: result })).error; if (!error) toast("Saved without the Qty, the colors and the mending number: server update 043 is missing.", true); }
         }
-        if (error) { btn.disabled = false; return fail(error, notSet(error) ? "Run the database update 025_qc_simple.sql first" : "Could not add the QC test"); }
+        if (error) { btn.disabled = false; return fail(error, notSet(error) ? "Server update 025 is missing" : "Could not add the QC test"); }
         id = d.id;
       } else {
         const { error } = await sb.rpc("qc_save", { p_id: t.id, p_data: full ? all : result });
-        if (error) { btn.disabled = false; return fail(error, /qc_save|schema cache/i.test(error.message) ? "Run the database update 025_qc_simple.sql first" : "Could not save the result"); }
+        if (error) { btn.disabled = false; return fail(error, /qc_save|schema cache/i.test(error.message) ? "Server update 025 is missing" : "Could not save the result"); }
       }
       if (!here()) return; // the person went to another page while it was saved
       toast(`${isNew ? "QC test added" : "Saved"}. Total score ${s} / 100 — ${verdict(s)}.`);
@@ -646,7 +646,7 @@
       const { data, error } = await sb.rpc("cv_employees");
       const sel = $("#cvEmp");
       if (!sel?.isConnected) return;
-      if (error) { empLoaded = false; sel.innerHTML = `<option value="">Run the database update 093_collection_voucher_key.sql first</option>`; return; }
+      if (error) { empLoaded = false; sel.innerHTML = `<option value="">Server update 093 is missing</option>`; return; }
       sel.innerHTML = `<option value="">— Choose the employee —</option>` + (data || []).map((e) => `<option value="${esc(e.id)}" data-name="${esc(e.name)}" ${e.id === v?.employee_id ? "selected" : ""}>${esc(`${e.name} · ${e.employee_no}${e.status !== "active" ? ` (${String(e.status).toUpperCase()})` : ""}`)}</option>`).join("");
     };
     const showWho = () => {
@@ -675,7 +675,7 @@
         ready = out;
         if (shownUrl) URL.revokeObjectURL(shownUrl);
         shownUrl = URL.createObjectURL(out);
-        paint(shownUrl, whole ? "Whole picture. This is the picture that will be saved." : cut === pic ? "Nothing to cut. This is the picture that will be saved." : "The empty area was cut off. This is the picture that will be saved.");
+        paint(shownUrl, whole ? "Whole picture" : cut === pic ? "Nothing to cut" : "Empty area cut off");
       })();
       return pending;
     };
@@ -731,7 +731,7 @@
         }
       }
       const { data: row, error } = await sb.rpc("save_collection", { p_id: v?.id || null, p_data: pdata });
-      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Run the database update 024_eo_office.sql first" : "Could not save the voucher"); }
+      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Server update 024 is missing" : "Could not save the voucher"); }
       await upReceipt(row.id);
       toast(v ? "Saved." : `Collection voucher ${row.cv_no} saved.`);
       location.hash = "collection/" + row.id;
@@ -764,8 +764,8 @@
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(v.cv_no)} · PHP ${peso(v.amount)} ${cvState(v)}${ver?.version > 1 ? ` <span class="pill">VERSION ${ver.version}</span>` : ""}</div><div class="wbody">
       ${waiting ? `<div class="banner warn cv-wait">${ic("clock")} <div><b>CHANGE WAITING FOR THE DIRECTOR</b> · ${esc(waiting.request_no)} · ${esc(E.dateTime(waiting.created_at))}<br>${esc(waiting.body || "")}
         ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn small ok" id="cvChgOk">${ic("check")} Approve</button><button type="button" class="btn small" id="cvChgNo">${ic("x")} Reject</button></div>` : ""}</div></div>` : ""}
-      ${overdue(v) ? `<div class="banner closed">${ic("x")} <b>CANCELLED — EXPIRED</b> · it was not paid by ${esc(mdy(v.pay_by))}, so it was cancelled automatically and <b>cannot be paid</b>. Make a new voucher if the money is still to be collected.</div>`
-        : unpaid(v) ? `<div class="banner warn">${ic("clock")} <b>UNPAID</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Not counted in the collection until the payment is received: press <b>Receive Payment</b> and scan the QR code of the printed voucher (no scan for the Customer Account).</div>`
+      ${overdue(v) ? `<div class="banner closed">${ic("x")} <b>CANCELLED — EXPIRED</b> · not paid by ${esc(mdy(v.pay_by))}. Make a new voucher to collect it.</div>`
+        : unpaid(v) ? `<div class="banner warn">${ic("clock")} <b>UNPAID</b> · issued ${esc(mdy(v.issued_on || v.cv_date))} · <b>pay before ${esc(mdy(v.pay_by))}</b>. Press <b>Receive Payment</b> and scan the printed voucher.</div>`
         : v.paid_at ? `<div class="banner ok">${ic("check")} <b>PAID</b> on ${esc(mdy(v.cv_date))}${v.received_by ? ` · received by ${esc(v.received_by)}` : ""} · recorded by ${esc(v.paid_by_name || "")} · issued ${esc(mdy(v.issued_on))}</div>` : ""}
       <div class="pgrid2 qc-head">${E.cell("Voucher No", v.cv_no)}${E.cell(unpaid(v) ? "Issued" : "Date", mdy(unpaid(v) ? v.issued_on || v.cv_date : v.cv_date))}${E.cell("Received From", v.received_from)}${E.cell(unpaid(v) ? "Amount to Collect" : "Amount", peso(v.amount), "hl")}
         ${E.cell("Method", methodText(v))}${E.cell("Reference No", v.reference_no || "")}${E.cell("Note", v.note || "")}${E.cell("Recorded By", v.created_by_name || "")}${payerOf(v) ? E.cell(...payerOf(v)) : ""}</div>
@@ -824,9 +824,9 @@
       const p = String(text || "").trim().split("|");
       if (!/^EMONCV$/i.test(p[0] || "")) return toast("That is not the QR code of a collection voucher.", true);
       if (String(p[1] || "").toUpperCase() !== String(v.cv_no).toUpperCase()) return toast(`That QR code is of voucher ${String(p[1] || "").toUpperCase()}, not ${v.cv_no}.`, true);
-      if (!p[2]) return toast("That code has no key: scan the square QR code (not the barcode). A voucher printed before has no key: print it again.", true);
+      if (!p[2]) return toast("Scan the square QR code. On an old voucher, print it again first.", true);
       const { data, error } = await sb.rpc("cv_check_key", { p_id: v.id, p_key: p[2] });
-      if (error) return fail(error, /cv_check_key|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 093_collection_voucher_key.sql first" : "Could not check the QR code");
+      if (error) return fail(error, /cv_check_key|schema cache|PGRST202/.test(error.message || "") ? "Server update 093 is missing" : "Could not check the QR code");
       if (!data) return toast("That QR code does not match this voucher. Scan the QR code of its newest print.", true);
       key = p[2]; paint(); toast("QR code verified successfully.");
     }, { title: `Scan the QR Code of ${v.cv_no}`, hint: "Point the camera at the square QR code of the printed voucher." });
@@ -848,7 +848,7 @@
       btn.disabled = true;
       const { data: row, error } = await sb.rpc("cv_receive", { p_id: v.id, p_amount: amt, p_method: $("#rpMethod", m.el).value, p_ref: $("#rpRef", m.el).value,
         p_received_by: $("#rpBy", m.el).value, p_date: $("#rpDate", m.el).value || null, p_key: needScan() ? key : null });
-      if (error) { btn.disabled = false; return fail(error, /cv_receive|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 093_collection_voucher_key.sql first" : "Could not record the payment"); }
+      if (error) { btn.disabled = false; return fail(error, /cv_receive|schema cache|PGRST202/.test(error.message || "") ? "Server update 093 is missing" : "Could not record the payment"); }
       const f = $("#rpFile", m.el).files[0];
       if (f) {
         const file = (await E.slimFile(f, "receipt").catch(() => f)) || f;
@@ -936,8 +936,8 @@
       <div class="cvr-bottom"><div class="cvr-words">${esc(E.words(v.amount, "PESOS"))}</div><div class="cvr-total"><span>TOTAL: PHP</span><b>${peso(v.amount)}</b></div></div>
       ${isCardFee(v) ? cardFeeBox(v) : ""}
       <div class="cvr-sign"><div><i></i><b>${esc(sign[1] || "")}</b><small>${sign[0]}</small></div></div>
-      <div class="cvr-foot"><div class="cvr-note">${unpaid(v) ? `Not paid yet: counted in the collection only when the payment is received. Bring this voucher when you pay: its QR code is scanned to receive the payment.` : "Payment received with thanks."}
-          System generated by the ${esc(E.APP)} · scan the barcode to check PAID / UNPAID.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div>
+      <div class="cvr-foot"><div class="cvr-note">${unpaid(v) ? `Not paid yet. Bring this voucher when you pay.` : "Payment received with thanks."}
+          Scan the barcode to check PAID / UNPAID.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div>
         <div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONCV|" + v.cv_no)}" alt="Voucher barcode"><small>${esc(v.cv_no)}</small></div></div>
     </div>`;
   }
@@ -970,7 +970,7 @@
       top: "", boxTitle: `Collection Vouchers — ${monthText(m)}`,
       thead: `<tr><th>#</th><th>Voucher No</th><th>Date</th><th>Received From</th><th>Method</th><th class="num">Amount</th></tr>`,
       rows: sorted, rowHtml: (v, i) => `<tr><td>${i + 1}</td><td>${esc(v.cv_no)}</td><td>${esc(mdy(v.cv_date))}</td><td>${esc(v.received_from)}</td><td>${esc(methodLabel(v.method))}</td><td class="num">${peso(v.amount)}</td></tr>`,
-      totalRow: `<tr class="ptl-tot"><td colspan="5">TOTAL COLLECTED · ${sorted.length} VOUCHER(S)</td><td class="num">${peso(total)}</td></tr>`,
+      totalRow: `<tr class="ptl-tot"><td colspan="5">TOTAL COLLECTED · ${sorted.length} VOUCHER${sorted.length === 1 ? "" : "S"}</td><td class="num">${peso(total)}</td></tr>`,
       bottom: `<p class="pdecl">${esc(E.words(total, "PESOS"))}</p>${E.sigs("Prepared by", "Checked by")}`,
       caps: { single: 22, first: 26, next: 32, last: 16 } });
   }

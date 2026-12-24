@@ -12,7 +12,7 @@
   const MODULES = [["customers", "1 Customer"], ["invoices", "2 Invoice"], ["payments", "3 Payment"], ["creditmemos", "4 Credit Memo"], ["purchase", "5 Lot Purchase"], ["projects", "7 Project"], ["billing", "8 Billing"], ["inventory", "10 E-Bill"], ["eooffice", "11 Manila Office"], ["money", "13 See Balances & History"], ["outlets", "14 Stores"], ["manufacturing", "15 Manufacturing"]]; // SQL 270: one Billing (was 8 and 15)
   const accessText = (role, mods) => {
     if (role === "admin") return "Everything (EMON HASAN)";
-    if (role === "coadmin") return "Every menu (Co-Admin) · no approvals, deletes or access changes";
+    if (role === "coadmin") return "Every menu · no approvals";
     const list = [...new Set((mods || []).map((m) => (m === "mbilling" ? "billing" : m)))].map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
     return role === "viewer" ? `View only — ${list}` : list;
   };
@@ -41,10 +41,10 @@
 
   const accessFields = (role, mods) => `
     <label for="emRole">Access Level</label><select id="emRole">
-      <option value="staff" ${role === "staff" ? "selected" : ""}>User — chosen menus, can add and record</option>
-      <option value="viewer" ${role === "viewer" ? "selected" : ""}>User (view only) — chosen menus, can only look</option>
-      <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin — every menu; no approvals, deletes or access changes</option>
-      <option value="admin" ${role === "admin" ? "selected" : ""}>Admin — everything, approves</option></select>
+      <option value="staff" ${role === "staff" ? "selected" : ""}>User · chosen menus</option>
+      <option value="viewer" ${role === "viewer" ? "selected" : ""}>User (view only) · chosen menus</option>
+      <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin · every menu, no approvals</option>
+      <option value="admin" ${role === "admin" ? "selected" : ""}>Admin · everything</option></select>
     <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" data-allmenus="1">All</button><button type="button" class="btn small" data-allmenus="0">None</button></div>
       <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) || (k === "billing" && mods.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
@@ -82,7 +82,7 @@
             <label for="neWork">Assigned Location</label><input type="text" id="neWork" maxlength="200" placeholder="Where the employee works, e.g. Warehouse · Pasay City" value="${val("work_location")}">
             <label for="neHrs">Duty Hours</label><input type="text" id="neHrs" placeholder="e.g. 9:00 AM - 6:00 PM" value="${val("duty_hours")}">
             ${ed ? "" : `<label for="nePhoto">Photo</label><input type="file" id="nePhoto" accept="image/*">`}
-          </div></div>${linked ? `<small class="muted">The email is the login of the linked account and stays the same.</small>` : ""}</fieldset>
+          </div></div>${linked ? `<small class="muted">The email is the login and stays the same.</small>` : ""}</fieldset>
         <fieldset class="opt"><legend>Family</legend><div class="formgrid">
           <div class="fields wide">
             <label for="neFather">Father's Name</label><input type="text" id="neFather" value="${val("father_name")}">
@@ -116,7 +116,7 @@
         ${ed ? "" : `<fieldset class="opt"><legend>Documents</legend><div class="fields wide">
           ${E.fileField("neApp", "Application Form", 'multiple accept="image/*,application/pdf"')}
           ${E.fileField("neSig", "Signature Form", 'accept="image/*,application/pdf"')}
-          <span></span><small>Documents can also be uploaded later from the employee profile.</small></div></fieldset>
+          </div></fieldset>
         <fieldset class="opt"><legend>Access</legend><div class="fields wide">${accessFields("staff", ["customers"])}</div></fieldset>`}
       </div><div class="wfoot"><a class="btn" href="#${ed ? "employee/" + x.id : "employees"}">Cancel</a><button type="submit" class="btn primary">${ed ? "Save Changes" : "Save Employee"}</button></div></form>`);
     // work experience rows (as on the paper job application; 3.29: no education)
@@ -175,8 +175,8 @@
       }
       if (ed) {
         const { error } = await sb.rpc("director_edit_employee", { p_id: x.id, p_changes: rec });
-        if (error && /middle_name/.test(error.message || "")) { E.setBusy(e.target, false); return toast("Please run the database update 233 first (Middle Name).", true); }
-        if (error) { E.setBusy(e.target, false); return fail(error, /work_location/.test(error.message || "") ? "Run the database update 092_employee_location.sql first (Assigned Location)" : /director_edit_employee/.test(error.message || "") ? "Run the database update 037_edit_employee.sql first" : "Could not save the changes"); }
+        if (error && /middle_name/.test(error.message || "")) { E.setBusy(e.target, false); return toast("Server update 233 is missing.", true); }
+        if (error) { E.setBusy(e.target, false); return fail(error, /work_location/.test(error.message || "") ? "Server update 092 is missing" : /director_edit_employee/.test(error.message || "") ? "Server update 037 is missing" : "Could not save the changes"); }
         if (cardNew) {
           // 3.99.658 (SQL 237): the card in use is cancelled first; the new card keeps its valid date
           const { error: xe } = await sb.rpc("end_employee_card", { p_card: cardNew.id, p_how: "cancelled", p_note: "DETAILS CHANGED" });
@@ -192,10 +192,10 @@
       let { data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" /* 3.25: EMON HASAN approves it next; then the ID card is generated (3.99.390) */ }).select().single();
       if (error && /middle_name/.test(error.message || "")) { delete rec.middle_name; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); }
       if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
-      if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Run the database update 035_employee_approval.sql first" : "Could not save the employee"); }
+      if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Server update 035 is missing" : "Could not save the employee"); }
       let f = await E.uploadRecords("employee", id, "application", E.filesOf("neApp"));
       f += await E.uploadRecords("employee", id, "signature", E.filesOf("neSig"));
-      toast(`Submitted ${data.employee_no}: waiting for approval. Check the details and access, then press Approve Employee to make the ID card.${f ? ` ${f} file(s) failed to upload.` : ""}`, f > 0);
+      toast(`Submitted ${data.employee_no}: waiting for approval.${f ? ` ${E.many(f, "file")} failed to upload.` : ""}`, f > 0);
       location.hash = "employee/" + id;
     };
   }
@@ -228,7 +228,7 @@
       const [k, to] = v.split(":");
       E.setBusy(e.currentTarget, true);
       const { data, error } = await sb.rpc("employee_place_set", { p_employee: em.id, p_kind: k, p_to: to || null });
-      if (error) { E.setBusy($("[data-ok]", m.el), false); return fail(error, /Unknown place|employee_place_set|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 270 first" : "Could not save"); }
+      if (error) { E.setBusy($("[data-ok]", m.el), false); return fail(error, /Unknown place|employee_place_set|PGRST202|schema cache/.test(error.message || "") ? "Server update 270 is missing" : "Could not save"); }
       E.refreshNotifications();
       m.close(); toast(k === "none" ? `${fullName(em)} has no work place now. The portal is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
     };
@@ -239,7 +239,7 @@
     const name = fullName(em);
     const [days, base, emps] = await Promise.all([sb.rpc("staff_days_list", { p_employee: em.id }), sb.from("outlet_staff").select("outlet_id, outlets(code)").eq("employee_id", em.id).limit(1),
       sb.from("employees").select("id, first_name, middle_name, last_name, employee_no, position, status").order("first_name")]);
-    if (days.error) return fail(days.error, "Run the database update 270 first");
+    if (days.error) return fail(days.error, "Server update 270 is missing");
     const shop = base.data?.[0]?.outlets?.code || "";
     const others = (emps.data || []).filter((x) => x.id !== em.id && !["closed", "suspended", "rejected", "terminated", "inactive"].includes(x.status));
     const today = E.isoToday(), next = new Date(Date.parse(today + "T00:00:00Z") + 864e5).toISOString().slice(0, 10), rows = days.data || [];
@@ -307,8 +307,8 @@
     $("#main").innerHTML = `
       ${gone ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login disabled</div>` : ""}
       ${em.status === "suspended" ? `<div class="banner warn">SUSPENDED · Login blocked until the employee is reactivated</div>` : ""}
-      ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Check the details, then press <b>Approve Employee</b>. The login opens and the ID card can be generated." : "EMON HASAN approves it."}</div>` : ""}
-      ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · the login is made when the employee first signs in with the ID card</div>` : ""}
+      ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Check the details, then press <b>Approve Employee</b>." : "EMON HASAN approves it."}</div>` : ""}
+      ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · made at the first sign in with the ID card</div>` : ""}
       <section class="ep-hero st-${esc(em.status)}">
         <div class="ep-cover"></div>
         <div class="ep-top">
@@ -341,7 +341,7 @@
         </div>
         <div data-p="pay" hidden>
           ${salaryTiles(em, st)}
-          ${bal.missing && admin ? `<div class="banner warn">Run the database update <b>063_payroll_pay_salary.sql</b> to issue payslips and pay salary.</div>` : ""}
+          ${bal.missing && admin ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : ""}
           <div class="btnrow ep-payrow"><div class="seg" id="emAcctF">${[["unpaid", "Unpaid"], ["slips", `Payslips (${slips.length})`], ["pays", `Payments (${pays.rows.length})`], ["all", "All"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
             <button type="button" class="btn" id="emStmt">${ic("print")} Salary Statement</button></div>
           <div id="emAcctU" data-pf="unpaid">${unpaidGrid(slips)}</div>
@@ -435,7 +435,7 @@
       const f = e.target.files[0]; if (!f) return;
       const path = await uploadPhoto("employee", id, f); if (!path) return;
       const { error } = await sb.rpc("set_employee_photo", { p_id: id, p_path: path });
-      if (error) return fail(error, /set_employee_photo/.test(error.message || "") ? "Run the database update 033_employee_photo.sql first" : "Could not save the photo");
+      if (error) return fail(error, /set_employee_photo/.test(error.message || "") ? "Server update 033 is missing" : "Could not save the photo");
       // the same photo in the login (Messages and the top bar), SQL 281
       if (em.profile_id) await (async () => {
         const small = await E.slimFile(f, "avatar"), to = `${em.profile_id}/Photo_${Date.now()}.${E.extOf(small)}`;
@@ -472,14 +472,14 @@
     // 3.99.458: the language of this employee's notices (SQL 190)
     if ($("#emLang")) $("#emLang").onchange = async (e) => {
       const { error } = await sb.rpc("set_employee_msg_lang", { p_employee: em.id, p_lang: e.target.value });
-      if (error) return fail(error, /set_employee_msg_lang|function|PGRST202/.test(error.message || "") ? "Run the database update 190 first" : "Could not save the language");
+      if (error) return fail(error, /set_employee_msg_lang|function|PGRST202/.test(error.message || "") ? "Server update 190 is missing" : "Could not save the language");
       toast(e.target.value === "bn" ? "Notices will come in BANGLA." : "Notices will come in ENGLISH.");
     };
     // 3.96: an ID or another document: its type goes in front of the file name (e.g. "SSS ID - photo.jpg")
     if ($("#emDoc")) $("#emDoc").onchange = async (e) => {
       const type = $("#emDocType").value, files = Array.from(e.target.files).map((f) => new File([f], `${type} - ${f.name}`, { type: f.type }));
       const here = E.stillHere(), f = await E.uploadRecords("employee", id, "requirement", files);
-      toast(f ? `${f} file(s) failed to upload.` : `${type} uploaded.`, f > 0); if (here()) V.employee(id);
+      toast(f ? `${E.many(f, "file")} failed to upload.` : `${type} uploaded.`, f > 0); if (here()) V.employee(id);
     };
     if ($("#emTerm")) $("#emTerm").onclick = () => {
       const m = E.modal(`Terminate ${fullName(em)}`, `<div class="banner closed">The employee's login will be disabled immediately. Payslips and records are kept.</div>
@@ -612,7 +612,7 @@
       <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions</div><div class="v">PHP ${peso(st.dedMonth)}</div><div class="s">This month</div></div></div>`;
   function salaryStatement(em, acct, st) {
     E.openPreview(`Salary Statement ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, E.listingPages({
-      title: "Salary Statement", range: `${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`,
+      title: "Salary Statement", range: esc(`${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`),
       cols: ACCT_COLS, rows: acct,
       summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Payslips Issued", peso(st.issued)], ["Salary Paid", peso(st.paid)]], total: ["Unpaid Salary:", peso(st.unpaid)] },
       criteria: `Employee: ${em.employee_no} · Monthly Salary: PHP ${peso(em.monthly_salary)}`
@@ -620,7 +620,7 @@
   }
   E.slipPill = slipPill; E.withBalance = withBalance; E.salaryTotals = salaryTotals; E.salaryAccount = salaryAccount; E.accountGrid = accountGrid;
   E.slipGrid = slipGrid; E.payGrid = payGrid; E.readPay = readPay; E.salaryTiles = salaryTiles;
-  const missingSql = (error, what) => fail(error, /issue_payslip|pay_salary|salary_payments|payslip_balances/.test(error.message || "") ? "Run the database update 063_payroll_pay_salary.sql first" : what);
+  const missingSql = (error, what) => fail(error, /issue_payslip|pay_salary|salary_payments|payslip_balances/.test(error.message || "") ? "Server update 063 is missing" : what);
 
   // ISSUE PAYSLIP: the employee (chosen here when it is not given), the month, earnings less deductions = NET SALARY
   async function issueDialog(em, onDone) {
@@ -720,7 +720,7 @@
   async function payDialog(pre, onDone) {
     const [emps, bal] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
       readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month"))]);
-    if (bal.missing) return toast("Please run database update 063_payroll_pay_salary.sql first.", true);
+    if (bal.missing) return toast("Server update 063 is missing.", true);
     const open = bal.rows;
     const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + num(p.balance)));
     const list = (emps.data || []).filter((e) => owe.has(e.id));
@@ -738,7 +738,7 @@
         <label for="paRef">Reference No</label><input type="text" id="paRef" maxlength="60">
         <label for="paNotes">Notes</label><input type="text" id="paNotes" maxlength="300">
       </div></div>
-      <fieldset class="opt pa-card"><legend>Verify the employee: scan the QR code on their ID card${E.isAdmin() ? " (not needed for the Director)" : " *"}</legend>
+      <fieldset class="opt pa-card"><legend>Scan the employee's ID card${E.isAdmin() ? " (not needed for the Director)" : " *"}</legend>
         <div class="btnrow"><button type="button" class="btn primary" id="paScan">${ic("scan")} Scan ID Card</button>
           <input type="text" id="paCode" placeholder="or scan with the USB scanner here" autocomplete="off" spellcheck="false" style="flex:1 1 220px"></div>
         <div id="paCard" class="pa-res muted">Not verified yet.</div></fieldset>`,
@@ -839,7 +839,7 @@
       ${legacy ? "" : `<div class="psv-paid"><span>PAID <b>PHP ${peso(p.paid)}</b></span><span>UNPAID <b>PHP ${peso(p.balance)}</b></span>${last ? `<span>LAST PAYMENT <b>${esc(last.payment_no)} · ${esc(mdy(last.pay_date))}${last.card_no ? " · ID ✔" : ""}</b></span>` : ""}</div>`}
       ${p.notes ? `<div class="psv-note">NOTES: ${esc(p.notes)}</div>` : ""}
       <div class="cvr-sign"><div class="cvr-sd"><div><i></i><b>${esc(fullName(em))}</b><small>RECEIVED BY</small></div></div><!-- 3.99.700: no DATE line (asked by EMON HASAN) --><div><i></i><b>${prep?.name ? E.stampHtml(prep) : esc(p.created_by_name || "")}</b><small>PREPARED BY</small></div></div>
-      <div class="cvr-foot"><div class="cvr-note">System generated by the ${esc(E.APP)} · scan the code to check this payslip.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div>
+      <div class="cvr-foot"><div class="cvr-note">Scan the code to check this payslip.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div>
         <div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONPS|" + p.payslip_no)}" alt="Payslip barcode"><small>${esc(p.payslip_no)}</small></div></div>
     </div>`;
   }
@@ -898,7 +898,7 @@
       const x = pays.rows.find((r) => r.id === b.dataset.spdel);
       if (!(await E.confirmBox(`Delete salary payment <b>${esc(x.payment_no)}</b> (PHP ${esc(peso(x.amount))})?<br><br>Payslip ${esc(p.payslip_no)} is unpaid again by PHP ${esc(peso(x.amount))}.`, { ok: "Delete", danger: true }))) return;
       const { error } = await sb.rpc("delete_salary_payment", { p_id: x.id });
-      if (error) return fail(error, /delete_salary_payment/.test(error.message || "") ? "Run the database updates 062 to 067 first" : "Could not delete the payment");
+      if (error) return fail(error, /delete_salary_payment/.test(error.message || "") ? "Server updates 062 to 067 are missing" : "Could not delete the payment");
       toast(`Salary payment ${x.payment_no} deleted.`); V.payslip(id);
     }));
     E.bindDocCards($("#main"), () => V.payslip(id));
@@ -944,12 +944,12 @@
       const paidMonth = payRows.reduce((t, x) => t + num(x.amount), 0) + legacyPaid.reduce((t, x) => t + num(x.net_pay), 0);
       const dedMonth = (allSlips.data || []).reduce((t, x) => t + deductionsOf(x), 0);
       const unpaid = bal.rows.reduce((t, b) => t + num(b.balance), 0);
-      $("#prTiles").innerHTML = `<div class="tile ok"><div class="k">Paid · ${esc(monthText(m))}</div><div class="v">PHP ${peso(paidMonth)}</div><div class="s">${payRows.length + legacyPaid.length} payment(s)</div></div>
+      $("#prTiles").innerHTML = `<div class="tile ok"><div class="k">Paid · ${esc(monthText(m))}</div><div class="v">PHP ${peso(paidMonth)}</div><div class="s">${E.many(payRows.length + legacyPaid.length, "payment")}</div></div>
         <div class="tile ${dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions · ${esc(monthText(m))}</div><div class="v">PHP ${peso(dedMonth)}</div><div class="s">On payslips</div></div>
         <div class="tile ${unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid</div><div class="v">PHP ${peso(unpaid)}</div><div class="s">All months</div></div>
         <div class="tile"><div class="k">Salary Payslips · ${esc(monthText(m))}</div><div class="v">${salBy.size} of ${staff.length}</div><div class="s">Employees with the month's payslip</div></div>`;
       const notIn = staff.filter((e) => !e.slip).length;
-      $("#prNote").innerHTML = missing ? (isAdmin() ? `<div class="banner warn">Run the database update <b>063_payroll_pay_salary.sql</b> to issue payslips and pay salary.</div>` : "")
+      $("#prNote").innerHTML = missing ? (isAdmin() ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : "")
         : notIn ? `<div class="banner warn">${notIn} employee${notIn === 1 ? "" : "s"}: no salary payslip for ${esc(monthText(m))} yet. Press <b>Issue Payslip</b>.</div>`
         : staff.length ? `<div class="banner ok">✔ Every employee has the salary payslip of ${esc(monthText(m))}.</div>` : "";
       // 3.99.659: the name first and the EOID next; on a phone the payslip no and the net salary stay in the payslip
@@ -1325,7 +1325,7 @@
     // approved by the Director: the project application is printed with the Director's signature
     const signed = ["approved", "completed"].includes(pr.status) && !!pr.approved_by_name;
     const printApp = () => E.openPreview(`Project ${pr.project_no}`, [`${E.printHead("PROJECT APPLICATION", `<img src="${E.pdf417DataUrl("EMONPRJ|" + pr.project_no)}" alt="" class="ph-bar"><div class="mono">${esc(pr.project_no)}</div>`)}
-      ${E.box("Project", `<div class="pgrid2">${E.cell("Project Title", pr.title, "span2")}${E.cell("Location", pr.location)}${E.cell("Start / End", `${mdy(pr.start_date) || "—"} → ${mdy(pr.end_date) || "—"}`)}${E.cell("Description", pr.description, "span2")}</div>`)}
+      ${E.box("Project", `<div class="pgrid2">${E.cell("Project Title", pr.title, "span2")}${E.cell("Location", pr.location)}${E.cell("Start / End", [mdy(pr.start_date), mdy(pr.end_date)].filter(Boolean).join(" → "))}${E.cell("Description", pr.description, "span2")}</div>`)}
       ${E.box("Project Budget", `<table class="rp"><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>
         ${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="num">${esc(qtyOf(l))}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}
         <tr class="grand"><td colspan="2" class="num">TOTAL PROJECT COST</td><td class="num">${peso(pr.total_cost)}</td></tr></tbody></table>
@@ -1346,7 +1346,7 @@
         <div><b>Project Budget</b>${E.grid({ cols: [{ label: "Description", get: (r) => r.description }, { label: "Qty", num: true, get: qtyOf }, { label: "Amount", key: "amount", num: true, get: (r) => peso(r.amount) }], rows: lines, foot: { amount: peso(pr.total_cost) } })}</div>
         ${pr.status === "pending" ? `<fieldset class="opt review"><legend>Approval</legend>
           <ol class="steps"><li><b>Check</b> the project application above (Print / Download).</li>
-          ${isAdmin() ? `<li><b>Decide:</b> no signed copy is needed — your signature is printed on the project application when you approve.<div class="fields wide"><label for="pjNote">Note</label><input type="text" id="pjNote"></div>
+          ${isAdmin() ? `<li><b>Decide:</b> your signature is printed when you approve.<div class="fields wide"><label for="pjNote">Note</label><input type="text" id="pjNote"></div>
             <div class="btnrow"><button type="button" class="btn ok" data-pa="approve">Approve Project</button><button type="button" class="btn danger" data-pa="reject">Reject</button></div></li>` : "<li>Waiting for EMON HASAN to approve.</li>"}</ol></fieldset>` : ""}
         ${pr.status === "approved" && w ? `<form class="opt" id="ppForm" novalidate style="border:1px solid var(--panel-line);background:var(--panel);padding:8px 10px"><b>Record Payment</b>
           <div class="formgrid"><div class="fields wide"><label for="ppDate">Date</label><input type="date" id="ppDate" value="${isoToday()}">
@@ -1386,7 +1386,7 @@
       title: "Project Payment Record", range: `${esc(pr.project_no)} — ${esc(pr.title)}`,
       cols: [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Received By", get: (r) => r.received_by }, { label: "Method", get: (r) => r.method || "" }, { label: "Reference No", get: (r) => r.reference_no || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
       rows: payments,
-      summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", String(payments.length) + " payment(s)", peso(pr.total_paid)]], total: ["Remaining:", "", peso(pr.remaining)] },
+      summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining:", "", peso(pr.remaining)] },
       criteria: `Project: ${pr.project_no}\nStatus: ${pr.status.toUpperCase()}\nApproved By: ${pr.approved_by_name || "-"}`
     }));
     E.setRecords(`Project: ${pr.project_no}`);
@@ -1448,7 +1448,7 @@
       if (!lastV.has(v.company_id)) lastV.set(v.company_id, v);
       if (String(v.pay_date || "").slice(0, 7) === ym) monthN.set(v.company_id, (monthN.get(v.company_id) || 0) + 1);
     }
-    if (error) return fail(error, "Could not load billing (run the 1.3 database update)");
+    if (error) return fail(error, "Could not load billing");
     const rows = data || [];
     const sum = (k) => rows.reduce((s, r) => s + num(r[k]), 0);
     const tiles = [["", rows.length], ["", "PHP " + peso(sum("total_php"))], ["ok", bdt(sum("total_bdt"))], ["ok", bdt(sum("month_bdt"))]];
@@ -1634,7 +1634,7 @@
     if (!(cos || []).length) { $("#main").innerHTML = `<div class="empty">Add a company first. <a class="btn primary" href="#newpaycompany">Add Company</a></div>`; return; }
     $("#main").innerHTML = `
       <form class="window" id="nvForm" novalidate><div class="wtitle">Payment Voucher</div><div class="wbody">
-        <div class="summary-box"><div class="fields wide"><span>Voucher No</span><b>Assigned on save (MN + date + number, e.g. MN${isoToday().replace(/-/g, "")}001)</b><span>Issued By</span><b>${esc(S.profile.full_name || "")}</b></div></div>
+        <div class="summary-box"><div class="fields wide"><span>Voucher No</span><b>Given on save</b><span>Issued By</span><b>${esc(S.profile.full_name || "")}</b></div></div>
         <fieldset class="opt"><legend>Paid To</legend><div class="fields wide">
           <label for="nvCo">Company *</label><select id="nvCo"><option value="">— Choose company —</option>${cos.map((c) => c.status === "suspended" ? `<option value="${c.id}" disabled>${esc(c.name)} (SUSPENDED)</option>` : `<option value="${c.id}" ${c.id === companyId ? "selected" : ""}>${esc(c.name)} — ${esc(CUR[curOf(c)])}</option>`).join("")}</select>
           <label for="nvAcc">Account *</label><select id="nvAcc"><option value="">— Choose the company first —</option></select></div></fieldset>
@@ -1664,7 +1664,7 @@
       if (!ok()) return;
       const list = data || [];
       sel.innerHTML = list.length ? list.map((a) => `<option value="${a.id}">${esc(a.account_name)}${a.account_number ? " · " + esc(a.account_number) : ""}${a.bank_name ? " · " + esc(a.bank_name) : ""}</option>`).join("")
-        : `<option value="">— No accounts yet: add one in the company profile —</option>`;
+        : `<option value="">— No account yet —</option>`;
     };
     // The amount fields follow the company's currency.
     const calc = () => {
@@ -1765,7 +1765,7 @@
         acc = na.id;
       }
       const { error } = await sb.rpc("set_voucher_account", { p_voucher: v.id, p_account: acc });
-      if (error) { e.target.disabled = false; return fail(error, /set_voucher_account/.test(error.message || "") ? "Run the database update 059_voucher_account.sql first" : "Could not save the account"); }
+      if (error) { e.target.disabled = false; return fail(error, /set_voucher_account/.test(error.message || "") ? "Server update 059 is missing" : "Could not save the account"); }
       m.close(); toast("Account saved successfully."); reload();
     };
   }

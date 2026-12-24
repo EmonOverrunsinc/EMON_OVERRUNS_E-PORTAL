@@ -63,7 +63,7 @@
   const bars = (rows) => { const top = Math.max(1, ...rows.map((r) => r.v)); return `<div class="an-bars">${rows.map((r) => `<div><span>${esc(r.l)}</span><i><u style="width:${r.v > 0 ? Math.max(1, (r.v / top) * 100).toFixed(1) : 0}%"></u></i><b>${r.t || php(r.v)}</b></div>`).join("")}</div>`; };
   const box = (title, sub, html, cls = "") => `<section class="box an-box ${cls}"><h3>${title}</h3><div class="in">${sub ? `<p class="an-sub">${sub}</p>` : ""}${html}</div></section>`;
 
-  // THE SAME MONEY IN BOTH PLACES? (3.99.759) A customer's payment and a collection voucher with the same customer, the same
+  // THE SAME MONEY IN BOTH PLACES? (3.99.765) A customer's payment and a collection voucher with the same customer, the same
   // amount and a date at most 3 days apart. Each record is used once, the nearest dates first. A voucher not linked to a
   // customer is compared by the name written on it. Only a list to check: nothing is changed.
   const wordsOf = (t) => String(t || "").toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -112,7 +112,7 @@
     const error = fu.error || bn.error, d = bn.data;
     if (error || !d) {
       const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
-      $("#anBody").innerHTML = `<div class="empty">${old ? "The Analysis page needs the database update <b>300</b>." : esc(error.message)}</div>`;
+      $("#anBody").innerHTML = `<div class="empty">${old ? "The Analysis page is not ready: server update 300 is missing." : esc(E.whyText(error))}</div>`;
       return;
     }
     const list = fu.data || [], months = (d.months || []).map((m) => ({ ...m, in: total(m, IN), out: total(m, OUT) }));

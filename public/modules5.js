@@ -18,7 +18,7 @@
     <span>${esc(E.words(p.total_amount, "TAKA"))}</span><span class="po-net-s">${qtyText(p.total_qty)} pcs · ${(p.items || []).length} item${(p.items || []).length === 1 ? "" : "s"} · average BDT ${peso(avg(p))} each</span></div>`;
   const qtyText = E.qtyText;
   const notSet = (e) => /purchase_orders|save_purchase_order|schema cache/i.test(e?.message || "");
-  const needUpdate = `<div class="empty">Lot Purchases need the database update <b>023_purchase_orders.sql</b>. Run it in the Supabase SQL Editor.</div>`;
+  const needUpdate = `<div class="empty">Lot Purchases are not ready: server update 023 is missing.</div>`;
 
   // ---------- list: review box, requests, approved by month, cancelled ----------
   V.purchase = async (tab, month) => {
@@ -28,7 +28,7 @@
     const { data, error } = await E.allRows(() => sb.from("purchase_orders").select("id, po_no, po_date, lot_name, total_qty, total_amount, created_by_name, created_at, status, arrived_at, pending_update, photos, approved_at")
       .order("created_at", { ascending: false }), 1000, 2000);
     if (!$("#poBody")) return;
-    if (error) { $("#poBody").innerHTML = notSet(error) ? needUpdate : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error) { $("#poBody").innerHTML = notSet(error) ? needUpdate : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const all = data || [];
     expirePhotos(all);
     const waiting = all.filter((p) => ["pending", "negotiation"].includes(p.status) || p.pending_update);
@@ -179,7 +179,7 @@
           <span>Request Created By</span><b>${esc(p?.created_by_name || S.profile?.full_name || "")}</b></div></fieldset>
         <fieldset class="opt"><legend>Items</legend><div id="poLines"></div></fieldset>
         <fieldset class="opt"><legend>Notes</legend><textarea id="poNotes" rows="3">${esc(p?.notes || "")}</textarea></fieldset>
-        ${p?.status === "negotiation" ? `<div class="banner warn">${ic("bell")} EMON OVERRUNS authority does not agree with the price. Negotiate, change the prices and submit again.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
+        ${p?.status === "negotiation" ? `<div class="banner warn">${ic("bell")} Price not agreed. Change the prices and submit again.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
       </div><div class="wfoot"><button type="button" class="btn" id="poCancel">Cancel</button><button type="submit" class="btn primary">${p ? (isAdmin() ? "Save" : "Submit Again") : "Submit Lot Purchase"}</button></div></form>`);
     const here = E.stillHere();
     const ed = linesEditor($("#poLines"), p?.items || []);
@@ -214,7 +214,7 @@
       E.setBusy(e.target, true, "Saving");
       const { data: po, error } = await sb.rpc("save_purchase_order", { p_id: p?.id || null, p_data: { lot_name: lot, po_date: $("#poDate").value || null, processing_time: $("#poProc").value.trim(),
         authorized_person: $("#poAuth").value.trim(), notes: $("#poNotes").value.trim(), items } });
-      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Run the database update 023_purchase_orders.sql first" : "Could not save the lot purchase"); }
+      if (error) { E.setBusy(e.target, false); return fail(error, notSet(error) ? "Server update 023 is missing" : "Could not save the lot purchase"); }
       const paths = [...keep];
       let lost = 0;
       for (const [i, raw] of picked.entries()) {
@@ -230,7 +230,7 @@
         const r = await sb.rpc("set_purchase_photos", { p_id: po.id, p_photos: paths });
         // 3.32: when the photos are not saved the order keeps its old photos and the new uploads are taken off again
         if (r.error) {
-          toast(/Up to 2 product photos/.test(r.error.message) ? "The photos could not be saved: more than 2 photos need the database update 042_po_photos.sql. Ask EMON HASAN."
+          toast(/Up to 2 product photos/.test(r.error.message) ? "The photos could not be saved: use up to 2 photos, or ask EMON HASAN for server update 042."
             : "The photos could not be saved: " + r.error.message, true);
           const added = paths.filter((x) => !keep.includes(x));
           if (added.length) sb.storage.from("records").remove(added).then(() => {}, () => {});
@@ -312,7 +312,7 @@
     $("#main").innerHTML = `<div class="window"><div class="wtitle">${esc(p.po_no)} · ${esc(p.lot_name)} ${stPill(p)}</div><div class="wbody">
       ${(() => { const src = p.photos?.length ? p.photos.map((x) => urls.get(x) || "") : p.print_photos || [];
         return src.length ? `<div class="po-hero n${src.length}">${src.map((u) => `<button type="button" class="pp" data-img="${esc(u)}"><img src="${esc(u)}" alt="Product photo"></button>`).join("")}</div>` : p.status === "cancelled" ? `<small class="muted">The photos were deleted when the lot purchase was cancelled.</small>` : ""; })()}
-      ${p.status === "negotiation" ? `<div class="banner warn">${ic("bell")} EMON OVERRUNS authority does not agree with that price. Please negotiate the price, then ${mine ? "press <b>Edit</b>, change the details and submit again" : "the maker edits and submits again"}.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
+      ${p.status === "negotiation" ? `<div class="banner warn">${ic("bell")} Price not agreed. ${mine ? "Press <b>Edit</b>, change the prices and submit again" : "The maker changes the prices and submits again"}.${p.director_note ? " Note: " + esc(p.director_note) : ""}</div>` : ""}
       ${p.status === "approved" ? `<div class="banner ok">${ic("check")} APPROVED by ${esc(p.approved_by_name || "")} · ${esc(E.dateTime(p.approved_at))}. Buy this lot at the approved price.</div>` : ""}
       ${p.status === "cancelled" ? `<div class="banner closed">CANCELLED by ${esc(p.cancelled_by_name || "")} · ${esc(E.dateTime(p.cancelled_at))}${p.director_note ? " — " + esc(p.director_note) : ""}</div>` : ""}
       <div class="formgrid"><div class="fields wide"><span>Lot No</span><b class="mono">${esc(p.po_no)}</b><span>Lot Name</span><b>${esc(p.lot_name)}</b><span>Date</span><span>${mdy(p.po_date)}</span>
@@ -323,12 +323,12 @@
         <tbody>${lines}</tbody><tfoot><tr><td colspan="4">TOTAL</td><td class="num">${qtyText(p.total_qty)}</td><td colspan="2" class="num">Average BDT <span id="ngAvg">${peso(avg(p))}</span></td><td class="num" id="ngTot">${peso(p.total_amount)}</td></tr></tfoot></table></div>
       ${netBox(p)}
       ${p.voices?.length ? `<div class="po-notes po-voices"><b>${ic("mic")} Voice notes (${p.voices.length})</b>${p.voices.map((v, i) => `<div class="vo-row"><b>Voice ${i + 1}</b><audio controls preload="metadata" src="${esc(vurls.get(v) || "")}"></audio></div>`).join("")}
-        <small class="muted">${isAdmin() ? "Listen before you decide. The voice notes are deleted from the server when you approve." : "They are deleted from the server when EMON HASAN approves."}</small></div>` : ""}
+        <small class="muted">Deleted after approval</small></div>` : ""}
       ${p.notes ? `<div class="po-notes"><b>Notes</b><p>${esc(p.notes)}</p></div>` : ""}
       ${p.pending_update ? `<div class="linked-pays"><div class="lp-head"><b>Update asked by ${esc(p.pending_update.by || "")} · ${esc(E.dateTime(p.update_requested_at))}</b></div>
         ${E.grid({ cols: [{ label: "Item", get: (l) => l.item }, { label: "Brand", get: (l) => l.brand || "" }, { label: "Price (BDT)", num: true, get: (l) => peso(l.price) }, { label: "Quantity", num: true, get: (l) => qtyText(l.qty) }, { label: "Total (BDT)", num: true, get: (l) => peso(l.amount) }], rows: p.pending_update.items || [] })}
         ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn ok" data-up="accept_update">${ic("check")} Approve Update</button><button type="button" class="btn danger" data-up="refuse_update">Refuse</button></div>` : ""}</div>` : ""}
-      ${isAdmin() && open ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="fields wide"><label for="poNote">Note</label><input type="text" id="poNote" placeholder="Optional; sent with a negotiation or a cancel"></div>
+      ${isAdmin() && open ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="fields wide"><label for="poNote">Note</label><input type="text" id="poNote" placeholder="Optional"></div>
         <p class="muted" style="margin:4px 0">Change prices · Negotiate</p>
         <div class="btnrow"><button type="button" class="btn ok" data-d="approve">${ic("check")} Approve</button><button type="button" class="btn" data-d="negotiate">${ic("edit")} Negotiate</button><button type="button" class="btn danger" data-d="cancel">Cancel Order</button></div></fieldset>` : ""}
       </div><div class="wfoot">
@@ -432,8 +432,8 @@
       rows, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item)}${l.note ? `<br><small>${esc(l.note)}</small>` : ""}</td><td>${esc(l.brand || "")}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.qty)}</td><td>${l.terms === "fixed" ? "FIXED" : "NEGOTIABLE"}</td><td class="num">${peso(l.amount)}</td></tr>`,
       totalRow: `<tr class="ptl-tot"><td colspan="4">TOTAL · AVERAGE PRICE BDT ${peso(avg(p))}</td><td class="num">${qtyText(p.total_qty)}</td><td></td><td class="num">${peso(p.total_amount)}</td></tr>`,
       bottom: `${netBox(p)}${p.notes ? E.box("Notes / Details", `<div class="pcell"><div class="pv" style="white-space:pre-wrap">${esc(p.notes)}</div></div>`) : ""}
-        <p class="pdecl">EMON OVERRUNS authority approved this lot — buy this lot purchase immediately at the approved price.</p>
-        <p class="po-warn"><b>Warning:</b> this approval does not mean the products must be bought only at the approved price. Depending on the market, the price of this lot can sometimes be higher or lower. This order is for this lot, and all product designs are APPROVED to buy. For a different price, the person who made the lot purchase requests an update, and the new details show here after the EOA approves it.</p>
+        <p class="pdecl">Approved by EMON OVERRUNS. Buy this lot now at the approved price.</p>
+        <p class="po-warn"><b>Note:</b> all designs of this lot are approved. The market price can go up or down: for a different price, request an update first and wait for its approval.</p>
         ${E.sigs("Request Created By: " + esc(p.created_by_name || ""), "Approved by", sign, E.signerBy(p.created_by))}`,
       caps: pics.length ? { single: 5, first: 9, next: 22, last: 11 } : { single: 11, first: 15, next: 22, last: 11 }
     });

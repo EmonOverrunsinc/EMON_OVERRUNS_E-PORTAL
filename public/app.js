@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.759"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.765"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.759"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.765"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -162,7 +162,7 @@
   const PRIZE = [0, 10000, 6000, 3000], MKEY = ["", "gold", "silver", "bronze"];
   const amt = (v) => MONEY_FMT.format(Number(v || 0));
   const achHtml = (a, kind) => {
-    if (!a) return `<div class="empty">No achievement yet. It needs the database updates <b>126</b> and <b>130</b>.</div>`;
+    if (!a) return `<div class="empty">No achievement yet.</div>`;
     const shop = kind === "outlet", list = a.medals || [];
     const pool = shop ? "" : (() => {
       const y = a.year || new Date().getFullYear(), lines = [1, 2, 3].map((k) => [k, num(a[`${MKEY[k]}_y`])]), tot = lines.reduce((s, [k, n]) => s + n * PRIZE[k], 0);
@@ -186,16 +186,16 @@
   // 3.99.204: WEEK 2 OF NOVEMBER (the week a medal is for); the Redeem button of a customer's Achieved tab
   const weekOf = (p) => { const d = new Date(`${String(p).slice(0, 10)}T00:00:00`); return `WEEK ${Math.ceil(d.getDate() / 7)} OF ${MON[d.getMonth()]}`; };
   const bindAch = (el, customerId, reload) => el?.querySelectorAll("[data-redeem]").forEach((b) => (b.onclick = async () => {
-    if (!(await confirmBox(`Redeem the medal prizes <b>PHP ${amt(b.dataset.redeem)}</b> to this customer's account? The amount is taken off the balance due (a settlement on the statement) and these medals are marked <b>CLAIMED</b>; they cannot be redeemed again.`, { title: "Redeem to Account", ok: "Redeem" }))) return;
+    if (!(await confirmBox(`Redeem the medal prizes <b>PHP ${amt(b.dataset.redeem)}</b> to this customer's account? It is taken off the balance, and the medals are marked <b>CLAIMED</b>.`, { title: "Redeem to Account", ok: "Redeem" }))) return;
     b.disabled = true;
     const { data, error } = await sb.rpc("redeem_medal_prizes", { p_customer: customerId });
-    if (error) { b.disabled = false; return fail(error, /redeem_medal|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 131 first" : "Could not redeem"); }
+    if (error) { b.disabled = false; return fail(error, /redeem_medal|schema cache|PGRST202/.test(error.message || "") ? "Server update 131 is missing" : "Could not redeem"); }
     toast(`PHP ${amt(data?.amount)} taken off the balance (${data?.order_no || ""}).`); reload?.();
   }));
   // 3.99.208: the medal rules, shown once in the customer's Info tab (not under the medals)
   const medalRules = () => `<table class="mr-tab"><thead><tr><th>Medal</th><th>Weekly minimum</th><th>Prize</th></tr></thead><tbody>
     ${[[1, "GOLD", "100,000", "10,000"], [2, "SILVER", "60,000", "6,000"], [3, "BRONZE", "25,000", "3,000"]].map(([k, n, m, p]) => `<tr><td><span class="mr-dot ${MKEY[k]}"></span>#${k} ${n}</td><td>PHP ${m}</td><td>PHP ${p}</td></tr>`).join("")}</tbody></table>
-    <p class="mr-small">Week = Monday to Sunday · saved on Monday · a redeemed prize is taken off the balance due</p>`;
+    <p class="mr-small">Week: Monday to Sunday</p>`;
   const achievements = (kind, id) => Promise.resolve().then(() => sb.rpc("sales_achievements", { p_kind: kind, p_owner: id })).then((r) => (r.error ? null : r.data)).catch(() => null);
   // 3.99.386: VIP = a customer with a credit limit of PHP 1,000,000 or more: the gold animated badge near the name (back again)
   const vipBox = (limit) => (num(limit) >= 1000000 ? `<span class="vip-box" title="VIP · credit limit PHP ${peso(limit)}">${ic("crown")}<b>VIP</b></span>` : "");
@@ -304,7 +304,7 @@
   const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
-  const eyeSet = (id) => { eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
+  const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
   const eyeOpen = () => !!eyeFor && eyeFor === S.session?.user?.id;
   const eyeCovers = () => isAdmin() && !eyeOpen() && EYE_PAGES.has(location.hash.slice(1).split("/")[0]);
   const AMOUNT = /(^|[^\d.,])-?\d[\d,]*\.\d{2}(?!\d|\.\d)/g; // an amount as peso() writes it: 1,234.00
@@ -420,7 +420,7 @@
       return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())} ${p2(h % 12 || 12)}:${p2(m.getMinutes())} ${h < 12 ? "A.M" : "P.M"}`; };
     const rows = (entries || []).filter((e) => e && e.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
-    const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${rows.length} line(s)`].join("\n");
+    const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
     downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" })); // 3.99.725: the .txt itself, opens in Notepad
   }
@@ -630,7 +630,7 @@
     [/numeric field overflow/i, "A number is too large."],
     [/jwt expired|invalid jwt|jwserror|token is expired/i, "Your session has expired. Please sign in again."],
     [/canceling statement due to statement timeout/i, "The server took too long to respond. Please try again."],
-    [/could not find the function|in the schema cache/i, "This feature needs a database update. Please contact EMON HASAN."],
+    [/could not find the function|in the schema cache/i, "Please tell EMON HASAN."],
     [/invalid login credentials/i, "The login or password is incorrect."],
     [/payload too large|exceeded the maximum allowed size|entity too large/i, "The file is too large."],
     [/\[object Object\]/, "Something went wrong. Please try again."],
@@ -647,6 +647,9 @@
     }
     return t.replace(/([^\s.!?)…])\s*$/, "$1.");
   }
+  const whyText = (e) => plainError(e?.message || e); // 3.99.756: the same plain words inside a page
+  // 3.99.756: the number with the right word: 1 file, 2 files, 3 boxes
+  const many = (n, one) => `${qtyText(n)} ${Number(n) === 1 ? one : one + (/(x|s|ch|sh)$/.test(one) ? "es" : "s")}`;
   function stackToasts() {
     let y = document.querySelector(".topbar") ? 70 : 16;
     const ts = $$(".toast"), hs = ts.map((t) => t.offsetHeight); // 3.99.569: all measured first, then placed (one layout, not one per message)
@@ -658,7 +661,7 @@
   // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active Digital Signature (the ID card
   // activated at the office) a login may view but not save (SQL 193)
   const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|^\s*not allowed\.?\s*$/i.test(String(e.message || "")));
-  const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "Your Digital Signature is not active, so you can view but not save. Your ID card must be activated at the office first.");
+  const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "You can view but not save. Activate your ID card at the office.");
   function fail(error, what) {
     if (error?.code === "AUTH_CANCELLED") return; // 3.99.635: the Director closed the Authorization
     console.error(error);
@@ -1045,7 +1048,7 @@
         <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
         <div class="eos-logo-in">${logoHtml("eos-img")}</div></div>
       <div class="eos-mid"><div class="eos-no">${esc(ser || no)}</div>
-        <div class="eos-ref">${ser ? `<span class="eos-line eos-recno">${esc(ref)}</span>` : ""}${lines.length ? lines.map((l, i) => `<span class="eos-line${i ? "" : " main"}">${esc(l)}</span>`).join("") : noRef || docNo ? "" : code ? esc(ref) : "REFERENCE NO"}<small>${esc(site.toLowerCase())}/verify</small><em class="eos-printed"><span>${esc(dateTime(new Date().toISOString()))}</span>${S.profile?.full_name ? `<span>PRINTED BY: ${esc(String(S.profile.full_name).toUpperCase())}</span>` : ""}${trx ? `<span class="eos-trx">TRX ID ${esc(String(trx).toUpperCase())}</span>` : ""}</em></div></div></div>`; // 3.99.240: and the record's TRX ID
+        <div class="eos-ref">${ser ? `<span class="eos-line eos-recno">${esc(ref)}</span>` : ""}${lines.length ? lines.map((l, i) => `<span class="eos-line${i ? "" : " main"}">${esc(l)}</span>`).join("") : noRef || docNo ? "" : code ? esc(ref) : "REFERENCE NO"}<small>${esc(site.toLowerCase())}/verify</small><em class="eos-printed"><span>${esc(dateTime(new Date().toISOString()))}</span>${S.profile?.full_name ? `<span>PRINTED BY: ${esc(String(S.profile.full_name).toUpperCase())}</span>` : ""}${trx ? `<span class="eos-trx" data-trx="${esc(trx)}" data-say="TRX ID "></span>` : ""}</em></div></div></div>`; // 3.99.240: and the record's TRX ID
   }
 
   // ---------- new versions ----------
@@ -1286,7 +1289,7 @@
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint reader, Face ID or phone PIN · no password</small>` : ""}
+      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint, Face ID or phone PIN</small>` : ""}
       <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
       <div class="lg-or"><span>or with your login and password</span></div>
       <label class="fl" for="lgId">Login</label>
@@ -1432,7 +1435,7 @@
         show("#clNew", true); return $("#clNew1").focus();
       }
       if (data.state === "account_exists") return msg("warn", `<b>You already have a portal account with your email ${esc(data.email_hint || "")}.</b> Sign in with your email and password, and ask EMON HASAN to link it to your employee profile.`);
-      const why = { no_account: "The first sign-in with the ID card needs the database update 039_card_first_password.sql. Ask EMON HASAN.", blocked: "Your login is blocked. Ask EMON HASAN.",
+      const why = { no_account: "The first sign-in with the ID card is not ready: server update 039 is missing. Ask EMON HASAN.", blocked: "Your login is blocked. Ask EMON HASAN.",
         replaced: "This ID card was replaced by a newer card. Use your new ID card.", ended: "This ID card is no longer valid.", inactive: "This ID card is not activated yet. Ask EMON HASAN.", frozen: "Your access is locked. Contact the EMON OVERRUNS Office to unfreeze.", blacklisted: "This ID card is blacklisted.",
         expired: `This ID card expired on ${esc(mdy(data.valid_until))}. Ask EMON HASAN for a new card.`, invalid: "This ID card is not valid." }[data.state] || "This ID card cannot sign in.";
       msg("err", why);
@@ -1918,6 +1921,54 @@
     const mo = new MutationObserver(free), t = setTimeout(free, 15000);
     setTimeout(() => mo.observe(main, { childList: true, subtree: true }), 0); // after the page's own "Loading" boxes
   }
+  // 3.99.756: A PAGE OPENED BEFORE SHOWS AT ONCE. Every tap used to show the grey loading boxes until the internet answered.
+  // Now a list, a store, an invoice or the dashboard that was open in the last 15 minutes comes back at once as it was left,
+  // while the new page is drawn unseen with fresh data; then the new one takes its place in one step. The old picture is
+  // only to look at: its links and its rows open, nothing else can be pressed. It is kept in the memory of this window only
+  // (never saved), for this login only, and never for personal details (customer, employee), forms or the Vault pages.
+  const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock"]);
+  const kept = new Map(); // "#page" -> { el, at, used }
+  const forgetPages = () => kept.clear();
+  const waiting = (main) => [...main.querySelectorAll(".loading, .spin")].some((x) => !x.closest("[hidden]"));
+  // a filter typed or a tab chosen: that picture comes back only with Back (the page opened new starts without it)
+  const usedPage = (e) => { const m = e.target.closest?.("#main"); if (m && (e.type !== "click" || e.target.closest(".tabs button, .seg button, .g-all"))) m.dataset.used = "1"; };
+  ["input", "change", "click"].forEach((t) => document.addEventListener(t, usedPage, { capture: true, passive: true }));
+  function keepPage(content) {
+    const h = app.dataset.page || "";
+    if (content.querySelector(":scope > .was") || !KEEP.has(h.slice(1).split("/")[0] || "dashboard")) return; // still an old picture: the one in kept stays
+    const main = content.querySelector(":scope > #main");
+    kept.delete(h);
+    if (!main?.firstElementChild || waiting(main) || main.querySelector(".hint.err")) return;
+    kept.set(h, { el: main, at: Date.now(), used: !!main.dataset.used });
+    if (kept.size > 8) kept.delete(kept.keys().next().value);
+  }
+  // puts the old picture under the new page (the new #main stays first, so the page's own code finds its own parts)
+  function showKept(content, samePage) {
+    const k = kept.get(location.hash), main = content.querySelector(":scope > #main");
+    if (!k || !main || Date.now() - k.at > 15 * 60000 || (k.used && !samePage && navDir !== "back") || !waiting(main)) return false;
+    if (!k.el.classList.contains("was")) {
+      k.el.classList.add("was");
+      k.el.setAttribute("aria-hidden", "true");
+      k.el.querySelectorAll("[id]").forEach((x) => { x.classList.add("was-" + x.id); x.removeAttribute("id"); });
+      const stop = (e) => { if (!e.target.closest?.('a[href^="#"], tr.click') || e.target.closest("button, input, select, textarea, label")) { e.preventDefault(); e.stopPropagation(); } };
+      ["click", "mousedown", "submit", "change", "input", "keydown"].forEach((t) => k.el.addEventListener(t, stop, true));
+    }
+    k.el.style.minHeight = "";
+    main.after(k.el);
+    content.classList.add("has-was");
+    let end = 0, slow = 0;
+    const mo = new MutationObserver(() => { if (!main.isConnected || !waiting(main)) done(); });
+    const done = () => {
+      mo.disconnect(); clearTimeout(end); clearTimeout(slow);
+      if (!main.isConnected) return; // another page is open by now
+      k.el.remove();
+      content.classList.remove("has-was", "was-slow");
+    };
+    mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    end = setTimeout(done, 8000);
+    slow = setTimeout(() => { if (main.isConnected) content.classList.add("was-slow"); }, 700); // slow internet: a small wheel
+    return true;
+  }
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? !!S.mainDirector : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -1935,10 +1986,12 @@
     const frame = [S.session.user.id, who, av, newBuild, items.map((m) => m.k).join(","), OTHER.filter((o) => o[2]()).map((o) => o[0]).join(",")].join("|");
     const content = $(".layout > .content", app);
     const samePage = app.dataset.page === location.hash;
+    const sameFrame = content && app.dataset.frame === frame;
+    if (sameFrame) keepPage(content); else forgetPages();
     app.dataset.page = location.hash;
     // 3.99.569: the page marks only (the page movement has no frames since 2.9): no forced layout of the new page any more
     const slideIn = (el) => { if (!el || samePage) return; el.classList.add("page-in"); el.classList.toggle("nav-back", navDir === "back"); };
-    if (content && app.dataset.frame === frame) {
+    if (sameFrame) {
       $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
       $$(".pop").forEach((p) => (p.hidden = true));
       if ($("#tbSpin")) $("#tbSpin").hidden = true;
@@ -1948,9 +2001,11 @@
       if (sb2[2]) sb2[2].textContent = "Currency: " + currency;
       const oldH = samePage ? $("#main", content)?.offsetHeight || 0 : 0;
       content.innerHTML = bandHtml + mainHtml;
-      if (oldH) holdHeight($("#main", content), oldH);
+      content.classList.remove("has-was", "was-slow");
+      const old = showKept(content, samePage);
+      if (oldH && !old) holdHeight($("#main", content), oldH);
       slideIn(content);
-      if (!samePage) window.scrollTo({ top: 0 });
+      if (!samePage) window.scrollTo({ top: (old && navDir === "back" && pageMemo.get(location.hash)?.y) || 0 });
       bindBack("#dashboard");
       refreshBadges();
       return;
@@ -2156,7 +2211,7 @@
     if (!rel?.version || !rel.url || !appNewer(rel.version, mine) || !/^https:\/\/github\.com\/EmonOverrunsinc\//.test(rel.url)) return;
     if ($(".modal.app-update")) return;
     const m = modal("New ERP System App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the ERP System app is ready</b> (this phone has ${esc(mine)}).</p>
-        <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install (if Android asks, allow installing from this source). Your sign-in stays.</p>
+        <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install.</p>
         <p class="muted small">From this version on, the app updates itself.</p></div>`,
       `<button type="button" class="btn" data-later>Later</button><button type="button" class="btn primary" data-now>${ic("download")} Update Now</button>`, { cls: "app-update" });
     $("[data-later]", m.el).onclick = m.close;
@@ -2271,7 +2326,7 @@
       }
     } catch (err) {
       if (pushUser && pushUser === meId()) toast("Background alerts are on for this device."); // connected meanwhile (the app sends its address when ready)
-      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Could not connect this device to background alerts. Please wait a few seconds and tap Enable alerts again.", true);
+      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Alerts could not be turned on. Tap Enable alerts again.", true);
     } finally { refreshAlertBars(); }
   });
   const refreshBadge = () => refreshBadges(true);
@@ -2480,7 +2535,7 @@
       try { const cap = track.getCapabilities?.() || {}; if (cap.focusMode?.includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {}); } catch (_) {} // sharp at a short distance
       d.classList.toggle("front", isFront(track)); // the front camera is shown like a mirror
       if (!det) { $("#scCapL", d).hidden = false; $("#scCapL", d).innerHTML = `${ic("camera")} Take Photo`; msg(`${hint} A long barcode (PDF417): hold closer, about 15 cm, so it fills the box, or press Take Photo.`); }
-      if (s.backFailed) { $("#scCapL", d).hidden = false; msg("The back camera did not start, so the front camera is on. Press Switch Camera to try another camera, or Open Camera."); }
+      if (s.backFailed) { $("#scCapL", d).hidden = false; msg("The front camera is on. Press Switch Camera for the back camera."); }
       cameras().then((list) => { if (live()) { cams = list; $("#scSwitch", d).hidden = cams.length < 2; } }, () => {});
       const video = $("#scVideo", d);
       if (det) {
@@ -2772,18 +2827,39 @@
   const setTrx = (id) => { trxSet = { id: UUID_RE.test(String(id || "")) ? String(id) : "", at: location.hash }; markTrx(); };
   // the TRX ID of the transaction page open now ("" on other pages)
   const trxNow = () => { const [key, arg] = location.hash.slice(1).split("/"); return !TRX_KEYS.has(key) ? "" : UUID_RE.test(arg || "") ? arg : trxSet.at === location.hash ? trxSet.id : ""; };
+  // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like 7KM4Q-X9TRB) that only the server
+  // can turn back into the record (SQL 317). docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
+  const trxKept = new Map();
+  const docTrx = async (ids) => {
+    if (!ids) { const { data, error } = await sb.rpc("doc_trx"); if (error || !data?.new) throw error || new Error("No TRX ID"); return data.new; }
+    const all = [...new Set(ids.map((x) => String(x).toLowerCase()))], ask = all.filter((x) => !trxKept.has(x));
+    if (ask.length) {
+      const { data, error } = await sb.rpc("doc_trx", { p_ids: ask });
+      if (error || !data) throw error || new Error("No TRX ID");
+      Object.entries(data).forEach(([k, v]) => trxKept.set(k, v));
+    }
+    return Object.fromEntries(all.map((x) => [x, trxKept.get(x) || ""]));
+  };
+  // an element with data-trx="record id" gets that record's TRX ID (data-say: the words before it)
+  const putTrx = (spots, m) => spots.forEach((s) => { const c = m[s.dataset.trx.toLowerCase()]; s.textContent = c ? (s.dataset.say || "") + c : ""; });
+  const fillTrx = async (root) => { const s = $$("[data-trx]", root); if (s.length) putTrx(s, await docTrx(s.map((x) => x.dataset.trx))); };
+  const TRX_CODE = /^(?:TRX\s*(?:ID)?\s*)?([2-9A-HJ-NP-Z]{5})([\s-]?)([2-9A-HJ-NP-Z]{5})$/i;
+  // the TRX ID in what was typed or scanned ("" when it is something else: ten letters in a row are a name)
+  const trxTyped = (t) => { const m = TRX_CODE.exec(String(t || "").trim()); return m && (m[2] === "-" || /^TRX/i.test(t.trim()) || /\d/.test(m[1] + m[3])) ? `${m[1]}-${m[3]}`.toUpperCase() : ""; };
   const markTrx = () => {
     const h = document.querySelector(".band h1"); if (!h) return;
     const id = trxNow();
     const el = document.querySelector(".band .trx-line");
     if (el && el.dataset.id === id) return;
     el?.remove();
-    if (id) h.insertAdjacentHTML("afterend", `<div class="trx-line" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(id.toUpperCase())}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    if (!id) return;
+    const code = trxKept.get(id.toLowerCase()) || "";
+    h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "XXXXX-XXXXX")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    if (!code) docTrx([id]).then((m) => { const l = document.querySelector(".band .trx-line"), c = m[id.toLowerCase()]; if (c && l?.dataset.id === id) { l.querySelector("b").textContent = c; l.classList.remove("trx-wait"); } }, () => {});
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".trx-copy"); if (!b) return;
-    const id = b.closest(".trx-line")?.dataset.id || "";
-    navigator.clipboard?.writeText(id.toUpperCase()).then(() => toast("TRX ID copied to the clipboard."), () => {});
+    navigator.clipboard?.writeText(b.closest(".trx-line")?.querySelector("b")?.textContent || "").then(() => toast("TRX ID copied to the clipboard."), () => {});
   });
   const markWide = () => {
     markTrx();
@@ -3523,7 +3599,7 @@
     try {
       const originals = $$("canvas", desk), copies = $$("canvas", capture);
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
-      const blob = await renderPdf(capture, { title, trx: capture.querySelector(".pg-trx")?.textContent.replace(/^TRX ID\s*/, "") || "" });
+      const blob = await renderPdf(capture, { title, trx: capture.querySelector(".ph-trx b, .pg-trx .tx b")?.textContent || "" });
       const name = (String(file || title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
       await downloadFile(name, blob); ok = true;
     } catch (e) {
@@ -3769,7 +3845,7 @@
     }
     if (!numbers.size) return;
     const { data, error } = await sb.rpc("document_people", { p_numbers: [...numbers], p_profiles: [] });
-    if (error) { toast("EOID details unavailable. Check your internet connection and database update 157.", true); return; }
+    if (error) { toast("The card details could not be loaded. Check your internet connection.", true); return; }
     const byNumber = new Map((data || []).map(row => [row.employee_no, row]));
     const localDay = stamp => new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     for (const { node, value } of nodes) {
@@ -4130,16 +4206,22 @@
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
       </div>
-      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${trx ? `<div class="pg-trx">TRX ID ${esc(trx.toUpperCase())}</div>` : ""}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
+      <div class="pv-desk" id="pvDesk">${pages.map((p, i) => (bare ? `<div class="page${cls} bare">${p}${view}</div>` : `<div class="page${cls}">${dated(p)}${p}${pages.length > 1 ? `<div class="pg-num">PAGE ${i + 1} OF ${pages.length}</div>` : ""}<div class="pg-sec" aria-hidden="true" style="background-image:${band} !important"></div>${edges}${view}</div>`)).join("")}</div>
       <div class="statusbar"><span id="pvCur">Current Page No: 1</span><span id="pvTotal">Total pages: ${pages.length}</span><span id="pvZf">Zoom Factor: 100%</span></div>`;
     gridPlaces(pv);
     // 3.99.591: a bare paper (the QC stickers) has nothing written at its bottom: no TRX ID and no page number (the rest of the sheet is used)
-    const footers = $$(".page:not(.bare)", pv).map(page => {
-      const footer = page.querySelector(":scope > .pg-trx") || document.createElement("div");
-      footer.className = "pg-trx"; page.appendChild(footer);
-      footer.textContent = trx ? "TRX ID " + trx.toUpperCase() : "";
-      return footer;
+    $$(".page:not(.bare)", pv).forEach((page) => page.insertAdjacentHTML("beforeend", `<div class="pg-trx"><span class="tx"></span></div>`));
+    // 3.99.758: the TRX ID stands on the lower line of the letterhead; a page without a letterhead has it at its bottom.
+    // A request's own TRX ID (SQL 315) is already in its paper: it stays at the bottom too
+    let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "", verText = "";
+    const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
+      const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
+      heads.forEach((h) => { (h.querySelector(":scope > .ph-trx") || h.appendChild(Object.assign(document.createElement("div"), { className: "ph-trx" }))).innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
+      const tx = page.querySelector(":scope > .pg-trx > .tx");
+      if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : "", esc(verText)].filter(Boolean).join(" · ");
     });
+    drawTrx();
+    const trxSpots = $$("[data-trx]", pv); // other records named on the paper (the activities of a day)
     // 3.99.426: a record's paper: its VERSION (2, 3 ... after a change) next to the TRX ID, and every Print / Download
     // written in the print log (SQL 179). 3.99.664: a MAJOR change (not only a date, reference or note) after the record
     // was made: a small CORRECTED mark at the top of the paper, before it can be printed (SQL 238)
@@ -4151,10 +4233,13 @@
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
       stickerSerials($("#pvDesk", pv)), // 3.99.552
-      trx ? null : sb.rpc("issue_document_trx").then(({ data, error }) => {
-        if (error || !data) { toast("Document TRX unavailable. Check your internet connection and database update 157.", true); return; }
-        footers.forEach(f => { f.textContent = "TRX ID " + String(data).toUpperCase(); });
-      }),
+      (bare && !trxSpots.length) || (trxText && !trxSpots.length) ? null : (async () => {
+        const ids = [...(UUID_RE.test(trx || "") ? [trx] : []), ...trxSpots.map((s) => s.dataset.trx)];
+        const [m, made] = await Promise.all([ids.length ? docTrx(ids) : {}, trx || bare ? "" : docTrx()]);
+        trxText = made || m[String(trx || "").toLowerCase()] || trxText;
+        putTrx(trxSpots, m);
+        drawTrx();
+      })().catch(() => toast("The TRX ID cannot be made. Check the internet. If it stays, server update 317 is missing.", true)),
       // 3.99.491: a record signed with an Digital Signature that is still VALID: a small DIGITALLY SIGNED · VERIFIED mark in every
       // page's bottom line, after the TRX ID (SQL 203; nothing shows before it, or when the record changed after signing)
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
@@ -4173,6 +4258,7 @@
     Promise.all([ready, document.fonts?.ready, ...$$("img", pv).map(im => im.decode().catch(() => {}))]).then(() => {
       if (!pv.isConnected) return;
       const count = paginatePaper($("#pvDesk", pv));
+      drawTrx(); // the pages just made have no letterhead
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
       nameLines($("#pvDesk", pv)); // 3.99.591
@@ -4197,7 +4283,7 @@
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
     verP.then((data) => {
       if (!data || !(data.version > 1) || !pv.isConnected) return;
-      footers.forEach((f) => { if (!/VERSION \d/.test(f.textContent)) f.textContent += ` · VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; });
+      verText = `VERSION ${data.version}${data.revised_at ? ` · REVISED ${mdy(data.revised_at)}` : ""}`; drawTrx();
     }, () => {});
     // 3.99.239: the paper's barcode (PDF417) goes from the head to the bottom right of the page, with its number; the TRX ID
     // stays at the bottom left. What else the head box held (e.g. the boxes of an order) stays in the head.
@@ -4374,7 +4460,7 @@
         b.disabled = true;
         const { error: e2 } = await sb.rpc("set_form_visible", { p_key: b.dataset.vis, p_visible: show });
         b.disabled = false;
-        if (e2) return fail(e2, /set_form_visible/.test(e2.message || "") ? "Run 061_form_visible.sql in Supabase first" : "Could not change the form");
+        if (e2) return fail(e2, /set_form_visible/.test(e2.message || "") ? "Server update 061 is missing" : "Could not change the form");
         toast(show ? "The form is shown to everyone again." : "The form is hidden. Only you see it now."); load();
       }));
       setRecords(`Forms: ${built.length + rows.length}`);
@@ -4439,6 +4525,7 @@
     mine.forEach((k) => addEventListener(k, halt, { passive: true }));
     const go = () => {
       if (stop || location.hash !== h || navs !== n) return halt();
+      if ($(".content.has-was")) return setTimeout(go, 50); // 3.99.751: the page itself is not in yet
       all.forEach((id) => { const b = $(`#${CSS.escape(id)} .g-all`); if (b) { all.delete(id); b.click(); } });
       const ready = document.documentElement.scrollHeight - innerHeight >= m.y - 4;
       if (ready || tries++ > 100) { window.scrollTo(0, m.y); halt(); } else setTimeout(go, 100);
@@ -4458,7 +4545,7 @@
     const [key, id] = h.slice(1).split("/");
     if (S.profile && S.profile.role !== "admin" && isStaff()) {
       if (esignMe === null) esignMe = await Promise.resolve(sb.rpc("esign_ok")).then((r) => (r.error ? true : !!r.data), () => true);
-      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Your Digital Signature is not active. Activate your ID card at the office.</span></div>`);
+      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Activate your ID card at the office.</span></div>`);
     }
     const t = ESIGN_T[key]; if (!t || !id || !isStaff()) return;
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
@@ -4466,7 +4553,7 @@
     const ok = data.state === "VALID";
     // 3.99.493: one small line, like the mark on the papers: DIGITAL SIGNATURE VERIFIED · number · who · date
     const word = ok ? "DIGITAL SIGNATURE VERIFIED" : data.state === "CHANGED" ? "DIGITAL SIGNATURE · CHANGED AFTER SIGNING" : "DIGITAL SIGNATURE · INVALID";
-    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${data.count} signature(s)`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
+    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${many(data.count, "signature")}`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
     const hero = $("#main .cust-hero, #main .os-hero, #main .ep-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
   async function route() {
@@ -4515,7 +4602,7 @@
         const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: "" });
         b.disabled = false;
         if (e2) return msg("Could not check. Try again.");
-        if (!data?.ok) return msg(/Wrong password/.test(data?.why || "") ? "Run the database update 226 first, or type your password." : data?.why || "Not confirmed.");
+        if (!data?.ok) return msg(/Wrong password/.test(data?.why || "") ? "Type your password." : data?.why || "Not confirmed.");
         ok = true; vaultUntil = Date.now() + 10 * 60 * 1000; m.close(); resolve(true);
       };
       setTimeout(() => $("#vpA", m.el)?.focus(), 60);
@@ -4599,6 +4686,7 @@
     if (!cssStarted && (S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key))) await loadFullCss();
     if (!S.session) {
       stopTimers();
+      forgetPages();
       window.EO.closeChat?.();
       $$(".chat-panel").forEach((x) => x.remove());
       if (key === "verify" && V.verify) return V.verify(arg);
@@ -4716,8 +4804,8 @@
   // another device, or the session was ended (e.g. the device was removed)
   let mySid = "";
   const kickedWhy = () => (stored(SID_KEY) && mySid && stored(SID_KEY) !== mySid
-    ? "Your account was signed in again in another tab or window, so this one was signed out. Only one sign-in at a time is allowed."
-    : "This device was signed out because your account was signed in on another device, or the session was ended. Only one device at a time is allowed. Sign in again to use the portal here.");
+    ? "Signed out: your account is open in another window."
+    : "Signed out: your account was opened on another device. Sign in again to use it here.");
   async function aliveCheck(force) {
     if (!S.session || document.hidden || (!force && Date.now() - aliveAt < 25000)) return;
     const t0 = aliveAt = Date.now();
@@ -4816,9 +4904,9 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealCached, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

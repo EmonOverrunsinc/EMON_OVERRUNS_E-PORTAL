@@ -28,25 +28,31 @@ function serve(port, csp) {
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const UID = "11111111-1111-4111-8111-111111111111";
+const EVERY_MENU = ["customers", "invoices", "payments", "creditmemos", "purchase", "projects", "billing", "inventory", "eooffice", "outlets", "manufacturing", "employees", "money"];
 const SHORT = /outlet|pay_companies|company_settings|positions|regions/; // lists that stay short in real life
 function row(table, i) {
   const day = new Date(Date.UTC(2026, 11, 1) - i * 864e5);
-  return { id: `a${String(i).padStart(7, "0")}-1111-4111-8111-111111111111`, created_at: day.toISOString(), updated_at: day.toISOString(), name: `${table} ${i}`, full_name: `Person ${i}`, first_name: "Ana", middle_name: "Mea", last_name: "Cruz", status: "active", amount: 1000 * i, total: 1500 * i, balance: 500 * i, qty: i, quantity: i, date: day.toISOString().slice(0, 10), invoice_date: day.toISOString().slice(0, 10), invoice_no: `INV-${i}`, notes: "note", position: "Staff", employee_no: `E${i}`, role: "staff", modules: [], items: [], lines: [] };
+  return { id: `a${String(i).padStart(7, "0")}-1111-4111-8111-111111111111`, created_at: day.toISOString(), updated_at: day.toISOString(), name: `${table} ${i}`, full_name: `Person ${i}`, first_name: "Ana", middle_name: "Mea", last_name: "Cruz", status: "active", amount: 1000 * i, total: 1500 * i, balance: 500 * i, qty: i, quantity: i, date: day.toISOString().slice(0, 10), invoice_date: day.toISOString().slice(0, 10), invoice_no: `INV-${i}`, notes: "note", position: "Staff", employee_no: `E${i}`, role: "staff", modules: [], items: [], lines: [],
+    account_no: `A-${i}`, public_ident: `P-${i}`, code: `SHOP-${i}`, branch: "PASAY", receipt_no: `OR-${i}`, memo_no: `CM-${i}`, order_no: `PO-${i}`, voucher_no: `MN-${i}`, slip_no: `PS-${i}`, project_no: `PR-${i}`, app_no: `AP-${i}`, card_no: `EOID-${i}`,
+    bill_no: `MF-${i}`, cv_no: `CV-${i}`, qc_no: `QC-${i}`, ins_no: `COV-${i}`, po_no: `LP-${i}`, serial_no: `A202600${i}`, sale_date: day.toISOString().slice(0, 10), exp_date: day.toISOString().slice(0, 10), paid_date: day.toISOString().slice(0, 10), kind: "rent",
+    customers: { id: UID, first_name: "Ana", middle_name: "Mea", last_name: "Cruz", account_no: `A-${i}`, status: "active" } };
 }
 
 // attack: every text of every record is a piece of HTML that starts a script (window.__hacked) if a screen forgets to clean it
 const EVIL = `"'><img src=x onerror="window.__hacked=(window.__hacked||0)+1">`;
 const evil = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" && !/^(id|status|role|modules)$|_at$|date/.test(k) ? EVIL + v : v]));
 
+// full (3.99.753): record pages show a made-up record, an employee has every menu and an active signature, the Director's
+// password check is not on this server: so the pages behind them are checked too
 // role: admin, coadmin, staff, customer, viewer, authorizer, or "" for nobody signed in (the sign in screen)
-async function openPortal({ role = "admin", rows = 0, width = 1280, height = 900, port = 8123, attack = false, before } = {}) {
+async function openPortal({ role = "admin", rows = 0, width = 1280, height = 900, port = 8123, attack = false, full = false, before } = {}) {
   const server = await serve(port, attack ? "" : CSP);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
   const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp: 4102444800, role: "authenticated", aud: "authenticated", email: "check@example.test" })}.x`;
   const user = { id: UID, aud: "authenticated", role: "authenticated", email: "check@example.test", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   const session = { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: 4102444800, user };
-  const profile = { id: UID, role, status: "active", full_name: "Check User", email: "check@example.test", modules: ["admin", "coadmin"].includes(role) ? null : ["money"], created_at: "2026-01-01T00:00:00Z" };
+  const profile = { id: UID, role, status: "active", full_name: "Check User", email: "check@example.test", modules: ["admin", "coadmin"].includes(role) ? null : full ? EVERY_MENU : ["money"], created_at: "2026-01-01T00:00:00Z" };
   await ctx.route(/supabase\.co/, (route) => {
     const u = route.request().url(), accept = route.request().headers().accept || "";
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", headers: { "content-range": "0-0/0" }, body: JSON.stringify(body) });
@@ -55,7 +61,10 @@ async function openPortal({ role = "admin", rows = 0, width = 1280, height = 900
     if (u.includes("/auth/v1/user")) return role ? json(200, user) : json(401, { message: "not signed in" });
     if (u.includes("/auth/v1/")) return role ? json(200, session) : json(400, { message: "not signed in" });
     if (u.includes("/rest/v1/profiles")) return json(200, accept.includes("vnd.pgrst.object") ? profile : [profile]);
+    if (full && u.includes("/rpc/vault_state")) return json(404, { code: "PGRST202", message: "does not exist" });
+    if (full && /rpc\/(is_main_director|esign_ok)/.test(u)) return json(200, true);
     if (u.includes("/rest/v1/rpc/")) return json(200, null);
+    if (full && (accept.includes("vnd.pgrst.object") || /[?&]id=eq\./.test(u))) { const one = row(u.replace(/\?.*/, "").split("/").pop(), 1); const got = attack ? evil(one) : one; return json(200, accept.includes("vnd.pgrst.object") ? got : [got]); }
     if (accept.includes("vnd.pgrst.object")) return json(406, { code: "PGRST116", message: "no rows" });
     const table = u.replace(/\?.*/, "").split("/").pop();
     return json(200, Array.from({ length: SHORT.test(table) ? Math.min(rows, 12) : rows }, (_, i) => (attack ? evil(row(table, i + 1)) : row(table, i + 1))));
