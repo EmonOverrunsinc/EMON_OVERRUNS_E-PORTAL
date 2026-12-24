@@ -721,3 +721,56 @@ test("Agreements: a running number for each year, never changed; the saved agree
   assert.throws(() => as("boss", "select * from private.legal_numbers"), /permission denied/);
   for (const x of ["update private.legal_numbers set n = 9", "delete from private.legal_numbers"]) assert.throws(() => as("boss", `${setup} ${x}`), /cannot be changed or deleted/);
 });
+
+test("USER AGREEMENT: one for every login, the server keeps the proof, the older agreements stay", { skip }, () => {
+  const old = `('PORTAL 4.00 · T', 'LT-20261130001-OLD1')`, ses = "50000000-0000-4000-8000-0000000000aa";
+  const setup = `reset role; update public.company_settings set legal_version = '5.00 · T' where id = 1;
+    insert into auth.users (id, email) values ('${U.money}', 'money@example.test') on conflict do nothing;
+    insert into auth.sessions (id, user_id, created_at) values ('${ses}', '${U.money}', '2026-12-25 01:02+08');
+    insert into public.legal_acceptances (user_id, full_name, role, terms_hash, accepted_at, terms_version, ref_no) select '${U.money}', 'MONEY STAFF', 'staff', repeat('a', 64), '2026-11-30'::timestamptz, * from (values ${old}) v;
+    insert into public.employees (first_name, middle_name, last_name, status, profile_id, phone, address, date_hired, position, id_number, work_location, photo_path, monthly_salary)
+      values ('Niña', 'De', 'Reyes', 'active', '${U.money}', '0917 000 1111', '12 TEST STREET', '2026-06-01', 'CASHIER', 'PASSPORT-SECRET-1', 'WAREHOUSE', 'employee/a/photo.jpg', 21000);
+    insert into public.user_devices (id, user_id, device_id, name, status, trusted) values ('70000000-0000-4000-8000-000000000001', '${U.money}', 'test-device-000001', 'TEST PHONE', 'approved', true); set local role authenticated;`;
+  const headers = JSON.stringify({ "x-client-info": "x eo-device/test-device-000001 eo-place/PH-Pasay", "cf-connecting-ip": "203.0.113.9" }), web = { session: ses, headers };
+  const go = (who, sql, o = web) => as(who, `${setup} ${sql}`, o).split("\n").filter(Boolean).pop();
+  const accept = (details, ver = "USER 5.00 · T", hash = "b".repeat(64)) => `(select to_jsonb(r) from public.accept_legal_terms('${ver}', '${hash}', 'PHONE', '${JSON.stringify(details)}', '{"status":"allowed","lat":14.5,"lng":121}', null) r)`;
+  const good = { typed_name: " nina  de reyes ", read_to_end: true, screen: "390x844", phone: "0999 FAKE" };
+  assert.equal(go("money", "select public.is_active()"), "f", "the older agreement does not open the new one");
+  assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "ANA CRUZ" })}`), /not the same as your record: NIÑA DE REYES/);
+  assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "" })}`), /Type your full name/);
+  assert.throws(() => go("money", `select ${accept({ typed_name: "NIÑA DE REYES" })}`), /to the end/);
+  assert.throws(() => go("money", `select ${accept(good, "USER 9.00 · T")}`), /Close the ERP System and open it again/);
+  assert.throws(() => go("money", `select ${accept(good, "PORTAL 5.00 · T")}`), /Close the ERP System and open it again/);
+  assert.throws(() => go("money", `select ${accept(good, undefined, "x")}`), /text of the agreement is missing/);
+  const open = "select public.legal_open() \\g /dev/null\n", r = JSON.parse(go("money", `${open} select ${accept(good)}`)), d = r.details;
+  assert.equal(JSON.parse(go("money", "select public.legal_open()")).name, "NIÑA DE REYES");
+  assert.deepEqual([r.full_name, r.ip_address, d.phone, d.address, d.date_hired, d.position, d.work_place, d.photo_path, d.typed_name, d.trusted, d.device_name, d.place],
+    ["NIÑA DE REYES", "203.0.113.9", "0917 000 1111", "12 TEST STREET", "2026-06-01", "CASHIER", "WAREHOUSE", "employee/a/photo.jpg", "NINA DE REYES", true, "TEST PHONE", "PASAY, PH"]);
+  assert.equal(new Date(d.signed_in_at).toISOString(), "2026-12-24T17:02:00.000Z"); assert.ok(d.opened_at); assert.match(d.employee_no, /^EO/);
+  assert.doesNotMatch(JSON.stringify(r), /SECRET|21000|FAKE/, "no ID number, no salary, nothing the device made up");
+  assert.equal(go("money", `${open} select ${accept(good)} \\g /dev/null\nselect public.is_active()`), "t");
+  assert.equal(go("money", `select ${accept(good)} \\g /dev/null\nselect count(*) from public.legal_acceptances where terms_version = 'PORTAL 4.00 · T' and terms_hash = repeat('a', 64)`), "1");
+  // the public check of the paper: no personal details
+  const pub = go("money", `select set_config('t.ref', ${accept(good)} ->> 'ref_no', true) \\g /dev/null\nset local role anon; select public.legal_verify(current_setting('t.ref'))`);
+  assert.equal(JSON.parse(pub).found, true); assert.doesNotMatch(pub, /0917|TEST STREET|EOID|WAREHOUSE|REYES/);
+  assert.equal(JSON.parse(go("boss", "select public.legal_open()", { headers: "" })).name, "THE BOSS", "a login without an employee record agrees with its own name");
+  assert.throws(() => as(null, "select public.legal_open()"), /permission denied/); assert.throws(() => as(null, "select public.device_paper()"), /permission denied/);
+  assert.throws(() => go("money", "select * from private.legal_opens"), /permission denied/); assert.throws(() => go("money", `select private.person_card('${U.boss}')`), /permission denied/);
+  // DEVICE REGISTRATION: the person, the agreement and the device; the own paper only (EMON HASAN: of everyone)
+  assert.throws(() => go("money", "select public.device_paper()"), /not open yet/, "no paper before the agreement");
+  const paper = JSON.parse(go("money", `select ${accept(good)} \\g /dev/null\nselect public.device_paper()`));
+  assert.deepEqual([paper.person.full_name, paper.person.phone, paper.device.name, paper.device.trusted, paper.agreement.terms_version, paper.agreement.ip], ["NIÑA DE REYES", "0917 000 1111", "TEST PHONE", true, "USER 5.00 · T", "203.0.113.9"]);
+  assert.equal(paper.person.photo_path, undefined);
+  const other = `select public.device_paper('70000000-0000-4000-8000-000000000001')`, off = "reset role; update public.company_settings set legal_version = '' where id = 1; set local role authenticated;";
+  assert.throws(() => go("shop", `${off} ${other}`, {}), /Device not found/);
+  assert.equal(JSON.parse(go("boss", `${off} ${other}`, {})).person.address, "12 TEST STREET");
+  // its number is given one time by the system, and nobody reads or changes the list
+  assert.match(paper.device.no, /^20\d{2}00001$/);
+  const no = "(public.device_paper('70000000-0000-4000-8000-000000000001') #>> '{device,no}')";
+  assert.equal(go("boss", `${off} select ${no} = ${no}`, {}), "t");
+  assert.throws(() => go("boss", "select * from private.device_reg_numbers"), /permission denied/);
+  assert.throws(() => go("boss", `${off} ${other} \\g /dev/null\nreset role; update private.device_reg_numbers set n = 9`, {}), /cannot be changed/);
+  // a person of a store: the address of that store
+  const shop = "reset role; with o as (insert into public.outlets (code, name, address) values ('T-9', 'TEST SHOP', '5 STORE ROAD') returning id) insert into public.outlet_staff (outlet_id, employee_id) select o.id, e.id from o, public.employees e where e.profile_id = '" + U.money + "'; set local role authenticated;";
+  assert.equal(JSON.parse(go("boss", `${off} ${shop} ${other}`, {})).person.work_address, "5 STORE ROAD");
+});

@@ -2360,7 +2360,7 @@ input, select, textarea { transition: border-color .2s, box-shadow .2s, backgrou
 .lg-print .lg-warn { padding: 6px 8px; }
 .lg-acc th { text-align: left; width: 34%; }
 .lg-acc td { word-break: break-all; }
-@media (max-width: 600px) { .legal-body { padding: 12px 14px; font-size: 13.5px; } .legal-foot .btnrow .btn { flex: 1; } }
+@media (max-width: 600px) { .legal-body { padding: 12px 14px; font-size: 13.5px; } .legal-foot .btnrow .btn { flex: 1; white-space: nowrap; } .legal-foot .btnrow #lgSubmit { flex: 1 0 100%; } }
 .legal-foot #lgSubmit:disabled { background: #b9c4d8; border-color: #b9c4d8; color: #fff; opacity: 1; cursor: not-allowed; }
 /* 3.69: the gate pass status on the customer profile */
 /* 3.69: VERIFIED badge and the gold VIP badge (credit limit 1,000,000 and up) */
@@ -5913,6 +5913,11 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .lg-cols:not(.lg-next) .lg-sec:first-child .lg-keys { columns: 2; column-gap: 7mm; margin: 0; }
 .lg-print.lg-cols .lg-sec h4 { font-size: 8.8pt; margin: 0 0 2px; padding: 2px 6px; background: #e4ecfa; border-radius: 3px; break-after: avoid; }
 .lg-cols ul { margin: 0; padding-left: 13px; }
+/* 3.99.793: the USER AGREEMENT: one column over the whole width, point under point; its record one item on each line */
+.lg-cols.lg-one:not(.lg-next) .lg-sec:first-child h4 { display: block; } .lg-print.lg-cols.lg-one { column-count: 1; font-size: 8pt; line-height: 1.3; } .lg-one .lg-sec { margin: 0 0 1.6mm; } .lg-print.lg-one .lg-sec h4 { font-size: 8.4pt; }
+.lg-print .lg-lines :is(th, td) { padding: .55mm 2mm; line-height: 1.25; } .lg-print .lg-lines th { width: 30%; } .lg-print .lg-lines td { width: 70%; word-break: normal; overflow-wrap: anywhere; }
+.lg-print .lg-proof.has-ph { grid-template-columns: 20mm minmax(0, 1fr) auto; } .lgp-ph { width: 20mm; height: 24mm; object-fit: cover; border-radius: 1mm; }
+.lg-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; } .lg-name input { flex: 1 1 220px; min-width: 0; text-transform: uppercase; } .lg-agree:has(input:disabled) { opacity: .55; }
 .lg-cols .lg-sec li { margin: 0 0 1.5px; }
 .lg-print .lg-acc { margin-top: 8px; }
 .lg-print .lg-acc h4 { font-size: 9pt; margin: 0 0 3px; padding: 2px 6px; background: #e4ecfa; border-radius: 3px; color: #1d4fb0; }
@@ -7985,8 +7990,8 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .dc-win { display: grid; justify-items: center; gap: 10px; text-align: center; } .dc-win p { margin: 0; } .dc-code { font: 800 42px/1.1 var(--font-mono); letter-spacing: .08em; color: #1d4fb0; } .dc-win .dc-qr { width: 200px; height: 200px; image-rendering: pixelated; border: 1px solid #e1e7f3; border-radius: 12px; }
 .dc-time { font-weight: 700; color: #33415c; } .dc-win.off :is(.dc-code, .dc-qr) { opacity: .12; } .dc-win.off .dc-time { color: #b3261e; }
 .me-dev { display: grid; gap: 10px; margin-bottom: 14px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid #e3e9f4; } .me-dev[hidden] { display: none; } .md-list { display: grid; gap: 8px; } .md-trust { border-color: #b9d8c4; background: #f4fbf6; } .md-trust > svg { color: #1e8e4e; }
-.tr-tab { width: 100%; border-collapse: collapse; font-size: 11px; } .tr-tab th { width: 32%; text-align: left; font-weight: 700; color: #33415c; } .tr-tab :is(th, td) { padding: 6px 8px; border-bottom: 1px solid #dbe3f1; } .tr-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
-.tr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 56px; text-align: center; } .tr-sign div { display: grid; gap: 2px; } .tr-sign i { border-top: 1px solid #33415c; } .tr-sign b { font-size: 11px; } .tr-sign small { font-size: 9px; color: #56627a; }
+.tr-tab { width: 100%; border-collapse: collapse; font-size: 11px; } .tr-tab th { width: 32%; text-align: left; font-weight: 700; color: #33415c; } .tr-tab :is(th, td) { padding: 3.5px 8px; border-bottom: 1px solid #dbe3f1; } .tr-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
+.tr-sign.one { grid-template-columns: 82mm; justify-content: end; margin-top: 16mm; } .tr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 56px; text-align: center; } .tr-sign div { display: grid; gap: 2px; } .tr-sign i { border-top: 1px solid #33415c; } .tr-sign b { font-size: 11px; } .tr-sign small { font-size: 9px; color: #56627a; }
 body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed request is in front of the waiting page */
 /* 3.99.747: a store's sales edit (scan the own ID card), the answer in the Requests list, and who approves what */
 .ev { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 6px 0; }
@@ -8034,7 +8039,9 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .cv3-status span > b { margin-left: .4em; }
 .cs-f.cs-w3 { grid-column: span 3; }
 /* 3.99.754: the Daily Sales Report: the VERIFIED stamp under the title, and the cash drawer box */
-.page .ph-tw > .dsr-ok { align-self: center; display: grid; justify-items: center; gap: .4mm; margin: 1.4mm 0 0; padding: .9mm 3mm; border: .5mm solid #17794a; border-radius: 1.4mm; color: #17794a; background: #fff; }
+/* 3.99.793: DAILY SALES REPORT and its VERIFIED stamp at the right edge of the letterhead, like the INVOICE */
+.page.dsr-page .ph2 .ph-tw { align-self: flex-end; align-items: flex-end; }
+.page .ph-tw > .dsr-ok { align-self: flex-end; display: grid; justify-items: center; gap: .4mm; margin: 1.4mm 0 0; padding: .9mm 3mm; border: .5mm solid #17794a; border-radius: 1.4mm; color: #17794a; background: #fff; }
 .page .dsr-ok b { display: flex; align-items: center; gap: 1mm; font: 900 9.5pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; } .page .dsr-ok svg { width: 3.6mm; height: 3.6mm; }
 .page .dsr-ok small { font: 700 5.6pt/1 Arial, Helvetica, sans-serif; letter-spacing: .1em; }
 .page.dsr-page .dsr-close .eo-stamp.vst em.st-less { color: #b42318; } .page.dsr-page .dsr-close .eo-stamp.vst em.st-sum { font-weight: 900 !important; color: #17794a; }
@@ -8169,11 +8176,10 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page .cc { width: 40mm; margin: 0 auto; text-align: center; color: #111; break-inside: avoid; } .page .cc p { margin: 0; font: 600 5.8pt/1.35 Arial, Helvetica, sans-serif; text-transform: none; letter-spacing: 0; } .page .cc-line { height: 9mm; margin: 0 0 1mm; border-bottom: .3mm solid #000; }
 .page .cc.at-right { width: 36mm; margin: 0 0 0 auto; } .page .sys-end.two > .cc { grid-column: 3; } .page .cv2-half .cc { width: 58mm; } .page .cv2-half .cc-line { height: 6mm; margin: 0 0 .6mm; } .page .cvr-sign .eo-stamp i { height: auto; border: 0; }
 .page .cc-own > :is(.line, .dc-line, i, .inv-dir-sig, .cv3-dsig) { display: none; }
-/* the red mark on the line of the paper's date, above the letterhead: with the day it was certified, so the two dates are not mixed up */
+/* the red mark on the line of the paper's date, above the letterhead: the red date beside it is the day it was certified */
 .page .inv-top.cc-top { display: flex; align-items: center; justify-content: space-between; } .page .cc-top > span { float: none; white-space: nowrap; }
-.page .cc-mark { display: inline-flex; align-items: center; gap: 2.5mm; flex: none; margin: 0 auto; padding: .9mm 3mm; border: .5mm solid #c81e1e; border-radius: 1mm; background: #fff; color: #c81e1e; font: 900 13pt/1 Arial, Helvetica, sans-serif; letter-spacing: .05em; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page .cc-mark b { font: inherit; } .page .cc-mark small { padding-left: 2.5mm; border-left: .25mm solid #c81e1e; font: 800 5.6pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .04em; text-align: left; } .page .cc-mark.alone { position: absolute; top: 5mm; left: 50%; transform: translateX(-50%); }
-.page .cv2-half .cc-mark { margin-right: 3mm; padding: .4mm 1.1mm; gap: 1mm; border-width: .3mm; font-size: 6.6pt; letter-spacing: .02em; } .page .cv2-half .cc-mark small { padding-left: 1mm; font-size: 3.6pt; line-height: 1.1; }
+.page .cc-mark { flex: none; margin: 0 auto; color: #c81e1e; font: 900 13pt/1 Arial, Helvetica, sans-serif; letter-spacing: .05em; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .page .cc-mark.alone { position: absolute; top: 6mm; left: 50%; transform: translateX(-50%); }
+.page .cv2-half .cc-mark { margin-right: 3mm; font-size: 8pt; letter-spacing: .02em; }
 .page .inv-top.named { display: flex; justify-content: space-between; align-items: center; } .page .inv-top.named > span { float: none; white-space: nowrap; } .page .inv-top.named > img { flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .inv-top.next { position: absolute; top: 13.5mm; left: 14mm; right: 18mm; margin: 0; }
 /* 3.99.792: the small Print button of a log and its paper: like the log of a server */

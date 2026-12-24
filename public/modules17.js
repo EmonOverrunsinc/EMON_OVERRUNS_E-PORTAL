@@ -1345,7 +1345,7 @@
       if (r.id) pg.querySelector(":scope > .pg-trx")?.remove(); // the single TRX ID is beside the PDF417 below the Director's stamp
       const t = ok && pg.querySelector(".ph2 .ph-mid > .ph-title, .ph2 .ph-mid > .ph-tw > .ph-title");
       if (!t) return;
-      if (!t.parentElement.matches(".ph-tw")) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = "center"; t.replaceWith(w); w.append(t); }
+      if (!t.parentElement.matches(".ph-tw")) { const w = document.createElement("span"); w.className = "ph-tw"; t.replaceWith(w); w.append(t); }
       t.insertAdjacentHTML("afterend", `<span class="dsr-ok" title="Verified by ${esc(BOSS)}"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>VERIFIED</b><small>${esc(mdy(E.isoDay(new Date(ok.decided_at))))}</small></span>`);
     });
   }

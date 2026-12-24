@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.792"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.793"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.792"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.793"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4253,20 +4253,25 @@
     top.classList.add("named");
     next.forEach((p) => p.insertAdjacentHTML("beforeend", `<div class="inv-top named next"><span>${esc(no || "")}</span>${pic}<i style="width:${end.toFixed(1)}mm"></i></div>`));
   }
-  // 3.99.791: CERTIFIED TRUE COPY (EMON HASAN): the original paper as it always prints, with the red mark beside its date and, above
+  // 3.99.793: CERTIFIED TRUE COPY (EMON HASAN): the original paper as it always prints, with the red words at the top, the day it was
+  // certified as the red date at the right (the paper's own date stays in its data, else in the certification) and, above
   // EMON HASAN, the words of the certification and an empty line: EMON HASAN signs it by hand after printing
   // cert = { date, name, stamp, app }
   function certify(desk, cert) {
-    const mark = `<b class="cc-mark"><b>CERTIFIED TRUE COPY</b><small>CERTIFIED ON<br>${esc(cert.date)}</small></b>`;
-    $$(".inv-top", desk).forEach((top) => { top.classList.add("cc-top"); top.lastChild.before(document.createRange().createContextualFragment(mark)); });
+    const mark = `<b class="cc-mark">CERTIFIED TRUE COPY</b>`; let own = "";
+    $$(".inv-top", desk).forEach((top) => {
+      const d = top.lastChild, was = d.textContent.trim(); d.remove();
+      if (was && was !== cert.date && ![was, was.replace(/^(\w{3})\w* (\d+) /, "$1-$2-")].some((x) => desk.textContent.replace(/\u2011/g, "-").toUpperCase().includes(x.toUpperCase()))) own = was;
+      top.classList.add("cc-top"); top.insertAdjacentHTML("beforeend", `${mark}${esc(cert.date)}`);
+    });
     const pg = $$(".page:not(.rc)", desk).pop(), halves = $$(".cv2-half", pg);
     // the words, an empty line to sign by hand, and the ONE name: the EMON HASAN the paper has already, or a new one at the right
-    const words = `<p>I hereby certify that this is a true copy of the original record kept in the ${esc(cert.app)}.${/no signature (is )?required/i.test(pg.textContent) ? " The signature is for this true copy." : ""}</p><div class="cc-line"></div>`;
+    const words = `<p>I hereby certify that this is a true copy of the original record kept in the ${esc(cert.app)}.${/no signature (is )?required/i.test(pg.textContent) ? " The signature is for this true copy." : ""}${own ? ` Date of the original: ${esc(own)}.` : ""}</p><div class="cc-line"></div>`;
     (halves.length ? halves : [pg]).forEach((part) => {
-      const own = $$(".eo-stamp:not(.vst)", part).filter((x) => x.querySelector("b")?.textContent.trim() === cert.name).pop(), sign = part.querySelector(".cvr-sign");
-      if (own) {
-        const box = own.parentElement.matches("b") ? own.parentElement.parentElement : own.parentElement;
-        box.classList.add("cc-own"); (own.parentElement === box ? own : own.parentElement).insertAdjacentHTML("beforebegin", `<div class="cc">${words}</div>`);
+      const has = $$(".eo-stamp:not(.vst)", part).filter((x) => x.querySelector("b")?.textContent.trim() === cert.name).pop(), sign = part.querySelector(".cvr-sign");
+      if (has) {
+        const box = has.parentElement.matches("b") ? has.parentElement.parentElement : has.parentElement;
+        box.classList.add("cc-own"); (has.parentElement === box ? has : has.parentElement).insertAdjacentHTML("beforebegin", `<div class="cc">${words}</div>`);
         return;
       }
       const row = part.querySelector(".sys-end.two") || sign, html = `<div class="cc">${words}${cert.stamp}</div>`;
@@ -4342,13 +4347,16 @@
     // 3.99.591: a bare paper (the QC stickers) has nothing written at its bottom: no TRX ID and no page number (the rest of the sheet is used)
     $$(".page:not(.bare)", pv).forEach((page) => page.insertAdjacentHTML("beforeend", `<div class="pg-trx"><span class="tx"></span></div>`));
     // 3.99.758: the TRX ID stands on the lower line of the letterhead; a page without a letterhead has it at its bottom.
-    // A request's own TRX ID (SQL 315) is already in its paper: it stays at the bottom too
+    // A TRX ID that is already on the line of the date (a request, SQL 315) is not written again at the bottom
     let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "";
     const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
       const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
-      heads.forEach((h) => { headLine(h).lastElementChild.innerHTML = `TRX ID <b>${esc(trxText)}</b>`; });
+      // opts.headNo: [name, number]: the paper's own number on the same line
+      const line = [opts.headNo?.[1] ? `${esc(opts.headNo[0])} <b>${esc(opts.headNo[1])}</b>` : "", heads.length ? `TRX ID <b>${esc(trxText)}</b>` : ""].filter(Boolean).join(" · ");
+      if (line) $$(".ph2", page).forEach((h) => { headLine(h).lastElementChild.innerHTML = line; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
-      if (tx) tx.innerHTML = [trxText && !heads.length ? `TRX ID <b>${esc(trxText)}</b>` : ""].join("");
+      const up = trxText && page.querySelector(".inv-top > span")?.textContent.includes(trxText);
+      if (tx) tx.innerHTML = [trxText && !heads.length && !up ? `TRX ID <b>${esc(trxText)}</b>` : ""].join("");
     });
     drawTrx();
     // 3.99.768: the paper's own name hidden in fine lines (hiddenWord): little ink, fast to print. Not on the ID card and the stickers
