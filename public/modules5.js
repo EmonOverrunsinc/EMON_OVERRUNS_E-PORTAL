@@ -390,7 +390,7 @@
     };
     keepPrint(p, urls);
     E.recordLock(p.id, p.status === "approved" ? "Approved: this Lot Purchase cannot be changed" : "");
-    if ($("#poPdf")) $("#poPdf").onclick = async () => { await Promise.all([E.loadSignatures(), E.loadSigners([p.created_by]), keepPrint(p, urls)]); E.openPreview(`Lot Purchase ${p.po_no}`, poPage(p, urls), { recId: p.id, locked: p.status === "approved" }); };
+    if ($("#poPdf")) $("#poPdf").onclick = async () => { await Promise.all([E.loadSignatures(), E.loadSigners([p.created_by]), keepPrint(p, urls)]); E.openPreview(`Lot Purchase ${p.po_no}`, poPage(p, urls), { date: p.po_date, recId: p.id, locked: p.status === "approved" }); };
     E.setRecords(`Lot purchase: ${p.po_no}`);
   };
 

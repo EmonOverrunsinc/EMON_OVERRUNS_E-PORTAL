@@ -182,7 +182,7 @@
           <div class="lp-sum"><span>Vouchers</span><b>${rs.length}</b><span>Total collected</span><b>PHP ${peso(sum(rs))}</b></div>`;
         E.bindGrid(box, rs, (r) => (location.hash = "collection/" + r.id));
         $("#cvBack").onclick = () => show("cv");
-        $("#cvPrintM").onclick = () => E.openPreview(`Collection ${monthText(m)}`, monthPages(m, rs));
+        $("#cvPrintM").onclick = () => E.openPreview(`Collection ${monthText(m)}`, monthPages(m, rs), { date: E.monthDay(m) });
         return;
       }
       box.innerHTML = `${canW() ? `<div class="btnrow act-tiles"><a class="btn primary" href="#newcollection">${ic("plus")} New Collection Voucher</a></div>` : ""}
@@ -292,7 +292,7 @@
         <div class="qx-sign one"><div><b>&nbsp;</b><span>Checked By · Signature</span></div></div></div>
         <div class="qx-stk"><div class="qx-stk-in"></div></div></div></div>`;
   }
-  const printBlankQc = () => E.openPreview("QC Test Form", [qcPaper()], { onePage: true });
+  const printBlankQc = () => E.openPreview("QC Test Form", [qcPaper()], { onePage: true, undated: true });
 
   V.qc = async (id) => {
     E.shell("qc", "QC Test", busy());
@@ -780,7 +780,7 @@
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
     $("#cvPdf").onclick = async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
-      E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, trx: v.id, file: v.cv_no, size: "letter" }); }; // 3.99.527: the PDF is named by the voucher no
+      E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, date: unpaid(v) ? v.issued_on || v.cv_date : v.cv_date, trx: v.id, file: v.cv_no, size: "letter" }); }; // 3.99.527: the PDF is named by the voucher no
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
     // 3.99.664: the Director approves (the change is saved now and the paper says CORRECTED) or rejects the change; the employee is told
     const decide = async (ok) => {

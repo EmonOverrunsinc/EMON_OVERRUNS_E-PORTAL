@@ -383,7 +383,7 @@
       <div class="idcol-stampbox"><div class="idcol-agree"><b>☑ I HAVE READ AND I AGREE</b><span>I, ${esc(nm)}, have read and agree to all the rules above, and I received my Employee ID card ${esc(card.card_no)} in good condition.</span></div><div class="idcol-rstamp"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>RELEASED</b><small>${esc(E.shopDate ? E.shopDate(card.collected_at || E.isoToday()) : mdy(card.collected_at || E.isoToday()).toUpperCase())}</small><i>EMON OVERRUNS OFFICE</i></div></div>
       <div class="idcol-sign"><div><div class="sl"></div><small>RECEIVED BY · SIGNATURE</small></div>
         <div><div class="sl"></div><small class="idcol-by">ISSUED BY</small><div class="idcol-boss">${boss}</div></div></div></div>`;
-    E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { trx: card.id, locked: true }); // 3.99.555: locked
+    E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { date: card.received_at || card.issued_at, trx: card.id, locked: true }); // 3.99.555: locked
   }
   // 3.99.471: ID CARD REISSUE APPLICATION; 3.99.529: the EOID CARD APPLICATION (renewal / reissue, with the employee's details,
   // Next · Next · Submit) is in modules18.js (E.cardApply); this name stays for the pages that call it
@@ -450,7 +450,7 @@
       r.kind === "new" ? null : Promise.resolve(sb.rpc("request_paper", { p_kind: "card", p_id: r.id })).catch((e) => ({ error: e }))]);
     const trx = code?.data || "", noCode = r.status === "pending" && code && !code.error && !trx;
     // 3.99.527: the PDF is named by the application no (e.g. 2026EOE12001, 3.99.565)
-    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig, trx)], { trx: trx || (noCode ? "is on the applicant's copy" : r.id), recId: r.id, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
+    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig, trx)], { trx: trx || (noCode ? "is on the applicant's copy" : r.id), recId: r.id, date: r.filed_at, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
   }
   const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
   const RN_ST = [["sub", "SUBMITTED"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]]; // 3.99.529: a renewal: the card is not on hold
