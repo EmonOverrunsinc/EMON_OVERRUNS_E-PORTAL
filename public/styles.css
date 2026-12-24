@@ -8174,3 +8174,10 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page .cc.side p { font-size: 5.6pt; text-align: center; } .page .cc.side .cc-sign { margin-top: 8mm; }
 .page .inv-top.named { display: flex; justify-content: space-between; align-items: center; } .page .inv-top.named > span { float: none; white-space: nowrap; } .page .inv-top.named > img { flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .inv-top.next { position: absolute; top: 13.5mm; left: 14mm; right: 18mm; margin: 0; }
+/* 3.99.792: the small Print button of a log and its paper: like the log of a server */
+.log-print { display: inline-flex; align-items: center; gap: 5px; flex: none; } .log-print .ic { width: 15px; height: 15px; } .ep-tools .log-print { justify-self: start; align-self: center; }
+.page.bare:has(> .slog) { padding: 9mm 8mm 6mm; }
+@media print { html:has(.slog) { background: #fff !important; } }
+.page.a4l.bare:has(> .slog) { padding: 7mm 9mm 5mm; }
+.page .slog, .page .slog * { font-family: Consolas, Menlo, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace !important; } .slog { color: #000; font-variant-ligatures: none; } .slog > div { white-space: pre; break-inside: avoid; } .slog > .slog-t { display: flex; justify-content: space-between; margin-bottom: 1.5mm; }
+.slog i { display: inline-block; font-style: normal; transform-origin: 0 50%; }

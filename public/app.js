@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.790"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.792"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.790"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.792"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4330,7 +4330,7 @@
     let paperName = "";
     const paperDate = opts.undated ? "" : mdy(opts.date || isoToday()); // a paper without its own date: the day it is made
     $$(".page", pv).forEach((page) => {
-      if (page.querySelector(".idc-face, .idc-saved, .qc-card, .vd") && !page.querySelector(".idcol")) return;
+      if (page.querySelector(".idc-face, .idc-saved, .qc-card, .vd, .slog") && !page.querySelector(".idcol")) return;
       const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
       paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w, max); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W}mm;height:${p.H}mm">`; };
@@ -4539,6 +4539,38 @@
         <div class="rp-foot"><span>${esc(APP)}</span><span>Printed ${now}</span></div>`;
     });
   }
+
+  // ---------- 3.99.792: THE PRINT BUTTON OF A LOG (EMON HASAN) ----------
+  // Like the log of a server, black on plain A4: "2026-12-25 06:15:11,258 INFO [person] table.action: words; name = value".
+  // The words and values are the saved ones. One log on one line, the letters as large as the lines allow; many long lines:
+  // the sheet is turned; a line still too long goes on below itself. Nothing is cut off.
+  const logBtn = (id) => (S.mainDirector ? `<button type="button" class="btn small log-print" id="${id}">Print ${ic("print")}</button>` : "");
+  // the saved time in Manila; a date saved without a time stays a date
+  const logTime = (t) => { if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; const d = new Date(t); return isNaN(d) ? String(t || "") : new Date(+d + 288e5).toISOString().slice(0, 23).replace("T", " ").replace(".", ","); };
+  const LOG_FONT = 'Consolas, Menlo, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace';
+  // lineOf(row): { at, warn, by, area, say, vals: { name: value } }
+  function printLog(title, sub, rows, lineOf) {
+    if (!S.mainDirector) return;
+    if (!rows.length) return toast("There is no log to print.", true);
+    const one = (t) => String(t ?? "").replace(/\s+/g, " ").trim(), has = (v) => v != null && one(v) !== "";
+    const logs = rows.map(lineOf).sort((a, b) => new Date(a.at) - new Date(b.at)).map((l) => one(`${logTime(l.at)} ${l.warn ? "WARN" : "INFO"} ${has(l.by) ? `[${one(l.by)}] ` : ""}${l.area}: ${[l.say, ...Object.entries(l.vals || {}).map(([k, v]) => (has(v) ? `${k} = ${one(v)}` : ""))].filter(has).join("; ")}`));
+    const pen = document.createElement("canvas").getContext("2d"); pen.font = `100px ${LOG_FONT}`;
+    const mmOf = (t, pt) => (pen.measureText(t).width / 100) * pt * 0.3528;
+    const fit = (land) => (pt) => { const wide = land ? 279 : 194, room = Math.floor(wide / mmOf("0", pt)); return { land, pt, wide, room, long: logs.filter((t) => t.length > room).length }; };
+    const up = [7.5, 7, 6.5, 6].map(fit(false)), turned = [7.5, 7, 6.5, 6].map(fit(true)), few = (x) => x.long <= logs.length * 0.1;
+    const p = up.find((x) => !x.long) || (few(up[3]) ? up[3] : turned.find((x) => !x.long) || turned.find(few) || turned[3]);
+    const high = +(p.pt * 0.3528 * 1.22).toFixed(2), most = Math.floor((p.land ? 189 : 272) / high);
+    const cut = (t) => { const out = []; let pad = "";
+      while (pad.length + t.length > p.room) { const n = p.room - pad.length, at = t.lastIndexOf(" ", n), k = at > n * 0.6 ? at : n; out.push(pad + t.slice(0, k)); t = t.slice(k).trimStart(); pad = "    "; }
+      return [...out, pad + t]; };
+    const pages = [[]];
+    logs.map(cut).forEach((ls) => { if (pages[pages.length - 1].length + ls.length > most && pages[pages.length - 1].length) pages.push([]); pages[pages.length - 1].push(...ls); });
+    const html = (t) => { const w = mmOf(t, p.pt); return w > p.wide + 0.5 ? `<div><i style="transform:scaleX(${(p.wide / w).toFixed(3)})">${esc(t)}</i></div>` : `<div>${esc(t)}</div>`; }; // letters wider than the others (another alphabet)
+    openPreview(`${title} ${isoToday()}`, pages.map((x, i) => `<div class="slog" style="font-size:${p.pt}pt;line-height:${high}mm"><div class="slog-t"><span>${esc([`${C.company.name} ERP SYSTEM`, title, sub, many(rows.length, "log")].filter(Boolean).join(" · "))}</span><span>${i + 1}/${pages.length}</span></div>${x.map(html).join("")}</div>`),
+      { bare: true, trx: "", auto: "print", ...(p.land ? { size: "a4l" } : {}) });
+  }
+  // the log of a customer, an employee or a company: the same lines as its Download Log
+  const printEntries = (kind) => (title, entries) => printLog("System Log", title, (entries || []).filter((e) => e && e.at), (e) => ({ at: e.at, by: e.by, area: kind, say: [e.what, e.eoid].filter(Boolean).join(" "), vals: { note: e.note } }));
 
   // ---------- Download forms ----------
   // 3.53: every form - the ERP System's own and the uploaded ones - shows as the same card. The Director hides or shows
@@ -5053,7 +5085,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {
