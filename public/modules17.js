@@ -22,7 +22,7 @@
   const KIND = { daily: "Daily Operation Cost", rent: "Monthly Rental", supplier: "Supplier Payment", bills: "Bills / Utilities", salary: "Salary", other: "Other Expense", deposit: "Bank Deposit", cashout: "Cash Out" };
   const USE = ["rent", "supplier", "bills", "salary", "other", "deposit"]; // 3.99.221: paid from the cash taken out (Net Balance)
   const missing = (e) => /outlet|does not exist|schema cache|PGRST20[25]|42P01/.test(`${e?.message || ""} ${e?.code || ""}`);
-  const needSql = `<div class="empty">The Stores need the database update <b>109</b>. Run it on the updates page, then open this page again.</div>`;
+  const needSql = `<div class="empty">Stores are not ready: server update 109 is missing.</div>`;
   const today = () => E.isoToday();
   const monthNow = () => today().slice(0, 7);
   const monthEnd = (m) => { const [y, mo] = m.split("-").map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, "0")}`; };
@@ -224,7 +224,7 @@
       if ($("#osDoorAgain")) $("#osDoorAgain").onclick = () => { say("Checking your location…"); check(); };
     };
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
-      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW needs the database update 252 and 324." : esc(error.message));
+      if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW is not ready: server updates 252 and 324 are missing." : esc(E.whyText(error)));
       pin = Array.isArray(data) ? data[0] : data;
       if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
       check(); timer = setInterval(check, 60000);
@@ -458,14 +458,15 @@
     const here = E.stillHere();
     const { data: outlets, error } = await sb.from("outlets").select("*").order("code");
     if (!here()) return;
-    if (error) { $("#olBody").innerHTML = missing(error) ? needSql : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error) { $("#olBody").innerHTML = missing(error) ? needSql : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const m = monthNow();
     let mm = { sales: [], exps: [], pays: [] }, mmOk = true;
-    try { mm = await monthMoney(outlets, m); } catch (e) { mmOk = false; console.warn(e); }
-    if (!here()) return;
     // 3.99.705: the last sales day of each shop: a shop with no sales after the end of a month is hidden as CLOSED
-    const lastSale = new Map(await Promise.all(outlets.map((o) => Promise.resolve(sb.from("outlet_sales").select("sale_date").eq("outlet_id", o.id).order("sale_date", { ascending: false }).limit(1))
-      .then((r) => [o.id, String(r.data?.[0]?.sale_date || "").slice(0, 10)], () => [o.id, ""]))));
+    // 3.99.751: asked together with the month's money, not after it (one wait less)
+    const lastDays = Promise.all(outlets.map((o) => Promise.resolve(sb.from("outlet_sales").select("sale_date").eq("outlet_id", o.id).order("sale_date", { ascending: false }).limit(1))
+      .then((r) => [o.id, String(r.data?.[0]?.sale_date || "").slice(0, 10)], () => [o.id, ""])));
+    try { mm = await monthMoney(outlets, m); } catch (e) { mmOk = false; console.warn(e); }
+    const lastSale = new Map(await lastDays);
     if (!here()) return;
     const all = outlets.map((o) => { const x = { o, ...shopMoney(o, mm) }; x.gone = goneSince(o, lastSale.get(o.id), !mmOk || mm.sales.some((s) => s.outlet_id === o.id)); return x; });
     const rows = all.filter((r) => !r.gone), gone = all.filter((r) => r.gone);
@@ -543,7 +544,7 @@
       e.target.disabled = true;
       let r = o ? await sb.from("outlets").update(row).eq("id", o.id).select().single() : await sb.from("outlets").insert(row).select().single();
       if (r.error && "map_url" in row && /map_url|schema cache|PGRST204/i.test(r.error.message || "")) { // the map needs SQL 137: the rest is saved
-        delete row.map_url; toast("The map link needs the database update 137; the rest is saved.", true);
+        delete row.map_url; toast("Saved without the map link: server update 137 is missing.", true);
         r = o ? await sb.from("outlets").update(row).eq("id", o.id).select().single() : await sb.from("outlets").insert(row).select().single();
       }
       e.target.disabled = false;
@@ -565,18 +566,25 @@
     // 3.99.619: an employee sees only the LAST 7 DAYS of the shop (no other month, no monthly statement)
     const week = !isAdmin(), since = week ? E.isoDay(new Date(Date.now() - 6 * 864e5)) : "";
     const m = !week && /^\d{4}-\d{2}$/.test(month || "") ? month : monthNow();
-    const { data: o, error } = await sb.from("outlets").select("*").eq("id", id).maybeSingle();
-    if (!here()) return;
-    if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
     const first = week ? `${since.slice(0, 7)}-01` : `${m}-01`, last = week ? today() : monthEnd(m);
-    const mine = !!S.hideMoney && !isAdmin();
-    const [st, sales, exps, soaMonths, clos, dayH, payRows, cust] = await Promise.all([
+    // everything that needs only the store's id is asked together with the store
+    const byId = Promise.all([
       sb.from("outlet_staff").select(STAFF_SEL).eq("outlet_id", id).then((r) => r.data || []),
       sb.from("outlet_sales").select("*").eq("outlet_id", id).gte("sale_date", first).lte("sale_date", last).order("sale_date", { ascending: false }).then((r) => r.data || []),
       sb.from("outlet_expenses").select("*").eq("outlet_id", id).gte("exp_date", first).lte("exp_date", last).order("exp_date", { ascending: false }).then((r) => r.data || []),
-      week ? [] : statementMonths(o, mine),
       sb.from("outlet_closures").select("*").eq("outlet_id", id).gte("day", first < today() ? first : today()).order("day").limit(120).then((r) => (r.error ? null : r.data || []), () => null),
       sb.from("outlet_day_hours").select("*").eq("outlet_id", id).eq("day", today()).maybeSingle().then((r) => (r.error ? undefined : r.data), () => undefined),
+      E.attachmentsOf("outlet", id).catch(() => []), // 3.99.119: the shop's documents
+      // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
+      sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null)]);
+    byId.catch(() => {}); // the page can close before it is read
+    const { data: o, error } = await sb.from("outlets").select("*").eq("id", id).maybeSingle();
+    if (!here()) return;
+    if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
+    const mine = !!S.hideMoney && !isAdmin();
+    const [[st, sales, exps, clos, dayH, docs, asks], soaMonths, payRows, cust] = await Promise.all([
+      byId,
+      week ? [] : statementMonths(o, mine),
       o.customer_id && !mine ? sb.from("payments_received").select("id, receipt_no, paid_date, amount, customer_id").eq("customer_id", o.customer_id).gte("paid_date", first).lte("paid_date", last).order("paid_date", { ascending: false }).then((r) => r.data || [], () => []) : [],
       o.customer_id && !mine ? sb.from("customers").select("id, first_name, middle_name, last_name, account_no").eq("id", o.customer_id).maybeSingle().then((r) => r.data, () => null) : null]);
     if (!here()) return;
@@ -590,11 +598,9 @@
     const sales7 = sales.filter((r) => inWin(r.sale_date)), exps7 = exps.filter((r) => inWin(r.exp_date)), pays7 = pays.filter((r) => inWin(r.paid_date));
     const peso = mine ? (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : E.peso;
     const ids = [...sales7.map((r) => r.id), ...exps7.map((r) => r.id)];
-    const docs = await E.attachmentsOf("outlet", id).catch(() => []); // 3.99.119: the shop's documents
-    const checks = sales7.length ? await sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sales7.map((r) => r.id)).then((r) => (r.error ? [] : r.data || []), () => []) : [];
-    // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
-    const asks = sales7.length ? await sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null) : [];
-    const files = ids.length ? ((await sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", ids).order("created_at", { ascending: false })).data || []) : [];
+    const [checks, files] = await Promise.all([
+      sales7.length ? sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sales7.map((r) => r.id)).then((r) => (r.error ? [] : r.data || []), () => []) : [],
+      ids.length ? sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", ids).order("created_at", { ascending: false }).then((r) => r.data || []) : []]);
     if (!here()) return;
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
     const hasActivity = Boolean(sales7.length || exps7.length || pays7.length);
@@ -677,11 +683,11 @@
         <div class="os-side"><div class="os-month">${week ? `<span aria-hidden="true"></span><b>${esc(period)}</b><span aria-hidden="true"></span>` : `${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}`}</div>
           ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-hours" id="osLive">${nowHtml(o)}</div>` : ""}</div>
       </section>
-      ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store is closed and opens again tomorrow.</span></div>` : ""}
+      ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store opens again tomorrow.</span></div>` : ""}
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
       <nav class="os-tiles" aria-label="Shop actions">${tiles}</nav>${door}
-      <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${cos.length} time(s)`)}${box("left", "Cash Left", drawer, week ? "Last 7 days" : "This month")}
-        <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Cash out not used yet · used ${inP} PHP ${peso(usedM)} (rent · bank · bills · account payments)</span></div></div>
+      <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${E.many(cos.length, "time")}`)}${box("left", "Cash Left", drawer, week ? "Last 7 days" : "This month")}
+        <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Used ${inP} PHP ${peso(usedM)} (rent · bank · bills · account payments)</span></div></div>
       ${mine || week || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
       <section class="os-daily" id="osDaily"><div class="os-daily-h"><b>Daily Sales · ${esc(period)}</b>${mine || week || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
       <section class="os-info rec-v2" id="osInfo" hidden><div class="os-info-head"><div class="rec-h">${storeLogo(o, "wp-logo")}<div><b>Others</b><small>${esc(o.code)}${o.name && o.name !== o.code ? ` · ${esc(o.name)}` : ""}</small></div></div><button type="button" class="btn small ico rec-x" id="osInfoClose" title="Close" aria-label="Close">${ic("x")}</button></div>
@@ -695,7 +701,7 @@
     if ($("#olLeaseBtn")) $("#olLeaseBtn").onclick = () => leaseForm(o);
     if ($("#olDocUp")) $("#olDocUp").onchange = async (e) => {
       const f = await E.uploadRecords("outlet", o.id, "other", Array.from(e.target.files || []));
-      toast(f ? `${f} file(s) could not be uploaded.` : "Document saved.", !!f); E.route();
+      toast(f ? `${E.many(f, "file")} could not be uploaded.` : "Document saved.", !!f); E.route();
     };
     E.bindFiles($("#olBody"));
     // 3.99.636: the date starts on the first day with no sales after the last one recorded (e.g. yesterday not filled yet), else today
@@ -707,7 +713,7 @@
       if (!(await E.confirmBox(`Delete <b>${esc(mdy(d))}</b>?<br><br>Its sales, daily operation cost and cash out are all deleted. This cannot be undone.`, { title: "Delete Day", ok: "Delete", danger: true }))) return;
       const { data: n, error } = await sb.rpc("outlet_day_delete", { p_outlet: o.id, p_date: d });
       if (error) return fail(error);
-      toast(`${mdy(d)} deleted (${n || 0} record(s)).`); E.route();
+      toast(`${mdy(d)} deleted (${E.many(n || 0, "record")}).`); E.route();
     }));
     $$("[data-addsale]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); saleForm(o, null, sales, prevOf, exps, b.dataset.addsale); })); // 3.99.288: a day without its sales
     $$("[data-esale]").forEach((b) => (b.onclick = () => saleForm(o, sales.find((r) => r.id === b.dataset.esale), sales, prevOf, exps, undefined, !isAdmin() && !!asks)));
@@ -793,7 +799,7 @@
     const m = E.modal(`${o.code} · ${row ? "Edit Daily Sales" : "Add Daily Sales"}`, `<div class="formgrid ol-form sales-entry-form">
         <div class="span2"><label for="osDate">Sales date</label><input id="osDate" type="date" required value="${esc(row?.sale_date || day || today())}" aria-describedby="osDateHelp">
           ${row ? "" : `<div class="os-qd" role="group" aria-label="Quick date"><button type="button" class="btn small" data-qd="0">Today</button><button type="button" class="btn small" data-qd="1">Yesterday</button></div>`}
-          <small id="osDateHelp">${row ? "Changing the sales date leaves separately recorded expenses and cash outs on their original dates." : "Choose the date the sales were made."}</small><small class="os-taken" id="osTaken" hidden></small></div>
+          <small id="osDateHelp">${row ? "Expenses and cash outs stay on their own dates." : "Choose the date the sales were made."}</small><small class="os-taken" id="osTaken" hidden></small></div>
         <p class="span2 hint err" id="osSaveError" role="alert" hidden></p>
         <div><label for="osNet">Total Net Sales *</label><input id="osNet" class="os-amt os-net" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.total) ? esc(row.total) : ""}" placeholder="0.00"></div>
         <div><label for="os_gcash">GCash</label><input id="os_gcash" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${row && num(row.gcash) ? esc(row.gcash) : ""}" placeholder="0.00"></div>
@@ -905,8 +911,8 @@
       const failed = pics.length ? await E.uploadRecords("outlet_sales", r.data.id, "sales_report", pics) : 0;
       m.close();
       E.salesSaved?.(); // 3.99.527: every other open page with a candle chart redraws (the new average)
-      const why = bad ? (bad.code === "23514" || /kind_check/.test(bad.message || "") ? "run the database update 113 on the updates page, then add them with Expense / Bill" : bad.message || "try again with Expense / Bill") : "";
-      toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${failed} photo(s) could not be uploaded.` : `Sales saved: PHP ${peso(r.data.total)}${outs.length ? ` · out PHP ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
+      const why = bad ? (bad.code === "23514" || /kind_check/.test(bad.message || "") ? "server update 113 is missing; add them later with Expense / Bill" : bad.message || "try again with Expense / Bill") : "";
+      toast(bad ? `Sales saved, but the expenses / cash out were NOT saved: ${why}.` : failed ? `Sales saved; ${E.many(failed, "photo")} could not be uploaded.` : `Sales saved: PHP ${peso(r.data.total)}${outs.length ? ` · out PHP ${peso(outs.reduce((t, x) => t + x[1], 0))}` : ""}.`, !!(bad || failed));
       const destination = `#outlet/${o.id}/${date.slice(0, 7)}`;
       const currentMonth = location.hash.split("/")[2] || monthNow();
       if (date.slice(0, 7) !== currentMonth) location.hash = destination;
@@ -968,10 +974,10 @@
       const once = !!row; // 3.99.285: a change goes through the Director's safe edit (every field)
       const r = once ? await sb.rpc("outlet_expense_edit", { p_id: row.id, p_date: data.exp_date, p_kind: data.kind, p_payee: data.payee, p_amount: data.amount, p_note: data.note })
         : row ? await sb.from("outlet_expenses").update(data).eq("id", row.id).select().single() : await sb.from("outlet_expenses").insert(data).select().single();
-      if (r.error) { e.target.disabled = false; return fail(r.error, /kind_check|23514/.test(`${r.error.code} ${r.error.message}`) ? "Bank Deposit needs the database update 135 (updates page)" : /outlet_expense_edit|PGRST202|schema cache/.test(r.error.message || "") ? "Run the database update 147 first (updates page)" : "Could not save"); }
+      if (r.error) { e.target.disabled = false; return fail(r.error, /kind_check|23514/.test(`${r.error.code} ${r.error.message}`) ? "Bank Deposit is not ready: server update 135 is missing" : /outlet_expense_edit|PGRST202|schema cache/.test(r.error.message || "") ? "Server update 147 is missing" : "Could not save"); }
       const pics = Array.from($("#oxPic", m.el).files || []);
       const failed = pics.length ? await E.uploadRecords("outlet_expense", once ? row.id : r.data.id, "receipt", pics) : 0;
-      m.close(); toast(failed ? `Saved; ${failed} photo(s) could not be uploaded.` : `${KIND[data.kind]} ${row ? "changed" : "saved"}: PHP ${peso(data.amount)}.`, !!failed); E.route();
+      m.close(); toast(failed ? `Saved; ${E.many(failed, "photo")} could not be uploaded.` : `${KIND[data.kind]} ${row ? "changed" : "saved"}: PHP ${peso(data.amount)}.`, !!failed); E.route();
     };
   }
 
@@ -1036,7 +1042,7 @@
   // The employee gets a notification each time (the server sends it: 114_staff_assign_notify.sql).
   const STAFF = { outlet: { tbl: "outlet_staff", col: "outlet_id" }, company: { tbl: "pay_company_staff", col: "company_id" } };
   const STAFF_SEL = "employee_id, employees(id, first_name, middle_name, last_name, employee_no, position, profile_id)"; // 3.99.702: + middle name
-  const need114 = (er, word) => (new RegExp(word).test((er && er.message) || "") ? "Run the database update 114 first" : null);
+  const need114 = (er, word) => (new RegExp(word).test((er && er.message) || "") ? "Server update 114 is missing" : null);
   function staffHtml(st, outlet) {
     return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, x.employees?.position].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}${outlet ? `<button type="button" class="btn small" data-stoff="${esc(x.employee_id)}">${ic("clock")} Day Off</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Change work place" aria-label="Change work place">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
       ${outlet ? `<div class="do-list" data-offs="${esc(outlet.id)}" hidden></div>` : ""}
@@ -1053,7 +1059,7 @@
       el.hidden = false;
     }, () => {}));
     $$("[data-stdel]", root).forEach((b) => (b.onclick = async () => {
-      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>The employee then has <b>no work place</b>: the portal is closed for them until you assign one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
+      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>The portal is closed for them until you assign a new one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
       const r = await sb.from(k.tbl).delete().eq(k.col, place.id).eq("employee_id", b.dataset.stdel);
       if (r.error) return fail(r.error, "Could not remove");
       toast("Removed successfully. The employee has been notified."); E.route();
@@ -1061,7 +1067,7 @@
     $$("[data-stmove]", root).forEach((b) => (b.onclick = () => E.placeDialog(st.find((x) => x.employee_id === b.dataset.stmove)?.employees, () => E.route())));
     $$("[data-strole]", root).forEach((b) => (b.onclick = async () => { // 3.99.326: a company's AUTHORIZER or EMPLOYEE (SQL 152)
       const { error } = await sb.rpc("company_staff_role", { p_company: place.id, p_employee: b.dataset.strole, p_role: b.dataset.to });
-      if (error) return fail(error, /company_staff_role|PGRST202|schema cache/.test(error.message || "") ? "Run the database update 152 first" : "Could not change");
+      if (error) return fail(error, /company_staff_role|PGRST202|schema cache/.test(error.message || "") ? "Server update 152 is missing" : "Could not change");
       toast(b.dataset.to === "authorizer" ? "Now an AUTHORIZER of the company." : "Now an EMPLOYEE of the company."); E.route();
     }));
   }
@@ -1071,7 +1077,7 @@
     const list = (data || []).filter((x) => !have.includes(x.id) && !["closed", "suspended", "rejected", "terminated"].includes(x.status));
     if (!list.length) return toast("No eligible employees are available.");
     const m = E.modal(`${place.label} · Assign Employee`, `<label for="oaEmp">Employee</label><select id="oaEmp">${list.map((x) => `<option value="${esc(x.id)}">${esc(empName(x))}${x.employee_no ? ` · ${esc(x.employee_no)}` : ""}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>
-      <small class="muted">This becomes the employee’s workplace and replaces their previous assignment.</small>`,
+      <small class="muted">Replaces the old work place.</small>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="oaSave">${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = () => m.close();
     $("#oaSave", m.el).onclick = async (e) => {
@@ -1166,18 +1172,18 @@
   // left, who recorded it, and the signatures. Report No DSR-<shop>-<date>.
   // 3.99.196: NON-WORKING DAYS (SQL 128): the days ahead (approved, waiting, not approved) and a calendar to ask for new ones
   function nwdForm(o, clos, m) {
-    if (clos === null) { toast("Please run database update 128 first (Non-Working Days).", true); return; }
+    if (clos === null) { toast("Server update 128 is missing.", true); return; }
     const t = today(), up = clos.filter((c) => c.day >= t);
     const ST = { approved: ["paid", "APPROVED"], pending: ["pending", "WAITING"], rejected: ["overdue", "NOT APPROVED"] };
     const rows = up.map((c) => `<div class="nwd-row"><div><b>${esc(mdy(c.day))}</b><small>${esc([c.reason, c.requested_by_name ? `asked by ${c.requested_by_name}` : ""].filter(Boolean).join(" · "))}</small></div>${E.pill(ST[c.status][0], ST[c.status][1])}
       <span class="nwd-act">${isAdmin() && c.status === "pending" ? `<button type="button" class="btn small ok" data-nok="${esc(c.id)}">Approve</button><button type="button" class="btn small" data-nno="${esc(c.id)}">Refuse</button>` : ""}${isAdmin() || (c.status === "pending" && c.requested_by === E.meId()) ? `<button type="button" class="btn small danger" data-ndel="${esc(c.id)}" aria-label="Take back" title="Take back">${ic("x")}</button>` : ""}</span></div>`).join("");
     const md = E.modal(`${o.code} · Non-Working Days`, `
       <div class="nwd-list">${rows || `<div class="empty">No non-working day ahead.</div>`}</div>
-      <div class="formgrid ol-form nwd-form"><div class="span2 ol-sub">Ask for non-working day(s)</div>
+      <div class="formgrid ol-form nwd-form"><div class="span2 ol-sub">Ask for Non-Working Days</div>
         <div><label for="nwdFrom">From *</label><input type="date" id="nwdFrom" min="${t}" value="${t}"></div>
         <div><label for="nwdTo">To</label><input type="date" id="nwdTo" min="${t}" value="${t}"></div>
         <div class="span2"><label for="nwdWhy">Reason</label><input id="nwdWhy" maxlength="300" placeholder="Holiday, inventory, repair …"></div>
-        <p class="span2 muted" style="margin:0">${isAdmin() ? "Your days are approved at once; the shop's employees are notified." : "EMON HASAN approves the days. On an approved day the store is CLOSED and opens again the next day."}</p></div>`,
+        <p class="span2 muted" style="margin:0">${isAdmin() ? "Approved at once. The employees are told." : "EMON HASAN approves the days."}</p></div>`,
       `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" id="nwdGo">${ic("check")} Submit</button>`);
     const el = md.el, reload = () => { md.close(); V.outlet(o.id, m); };
     el.querySelector("[data-x]").onclick = md.close;
@@ -1191,7 +1197,7 @@
       btn.disabled = true;
       const { data, error } = await sb.rpc("outlet_closure_request", { p_outlet: o.id, p_days: days, p_reason: el.querySelector("#nwdWhy").value });
       if (error) { btn.disabled = false; return fail(error, "Could not submit"); }
-      toast(data ? (isAdmin() ? `${data} non-working day(s) saved.` : `${data} day(s) sent for approval.`) : "These days were already asked.");
+      toast(data ? (isAdmin() ? `${E.many(data, "non-working day")} saved.` : `${E.many(data, "day")} sent for approval.`) : "These days were already asked.");
       reload();
     };
     el.querySelectorAll("[data-nok],[data-nno]").forEach((b) => (b.onclick = async () => {
@@ -1351,12 +1357,12 @@
     E.customerPicker($("#saPick", m.el), { statuses: ["active"], onPick: (c) => { cust = c; $("#saSet", m.el).disabled = !c; } });
     $("#saSet", m.el).onclick = async (e) => {
       if (!cust) return;
-      if (!(await E.confirmBox(`Make <b>${esc(E.fullName(cust))}</b> (${esc(cust.account_no || "")}) the Store Account of <b>${esc(o.code)}</b>?<br><br>It is locked for good: nobody can change it later.`, { title: "Save and Lock", ok: "Save and Lock" }))) return;
+      if (!(await E.confirmBox(`Make <b>${esc(E.fullName(cust))}</b> (${esc(cust.account_no || "")}) the Store Account of <b>${esc(o.code)}</b>?<br><br>It can never be changed.`, { title: "Save and Lock", ok: "Save and Lock" }))) return;
       // 3.99.647: the Director's password or passkey first
       if (!E.directorAuth || !(await E.directorAuth(`Lock the Store Account of ${o.code}`))) return;
       E.setBusy(e.target, true, "Saving");
       const { error } = await sb.rpc("shop_account_set", { p_outlet: o.id, p_customer: cust.id });
-      if (error) { E.setBusy(e.target, false); return toast(/shop_account_set|PGRST202|schema cache/i.test(error.message || "") ? "Please run the database update 235 first (Choose Store Account)." : error.message || "Could not save.", true); }
+      if (error) { E.setBusy(e.target, false); return toast(/shop_account_set|PGRST202|schema cache/i.test(error.message || "") ? "Server update 235 is missing." : error.message || "Could not save.", true); }
       m.close(); toast(`${E.fullName(cust)} is now the Store Account of ${o.code} (locked).`); o.customer_id = cust.id; E.route();
     };
   }
@@ -1368,7 +1374,7 @@
     const here = E.stillHere();
     const { data, error } = await sb.rpc("sales_check_list");
     if (!here()) return;
-    if (error || !data) { $("#scBody").innerHTML = !error || /sales_check|PGRST202/i.test(`${error.code} ${error.message}`) ? `<div class="empty">Verify Sales needs the database update <b>314</b>.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error || !data) { $("#scBody").innerHTML = !error || /sales_check|PGRST202/i.test(`${error.code} ${error.message}`) ? `<div class="empty">Verify Sales is not ready: server update 314 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const wait = data.waiting || [], done = data.done || [], P = (v) => `PHP ${peso(v)}`;
     const line = (k, v, cls = "") => `<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
     const card = (r) => `<article class="sc-card" data-id="${esc(r.id)}">
@@ -1385,7 +1391,7 @@
       ${wait.length ? `<div class="sc-top"><div><small>${wait.length} report${wait.length === 1 ? "" : "s"} waiting</small><b>${P(sum(wait, "total"))}</b></div>${wait.length > 1 ? `<button type="button" class="btn sc-ok" id="scAll">${ic("check")} VERIFY ALL</button>` : ""}</div><div class="sc-cards">${wait.map(card).join("")}</div>`
         : `<div class="empty">Nothing to verify. The next request comes ${late ? "tomorrow" : "today"} at 11:30 PM.</div>`}
       <section class="box"><h3>Last 31 Days</h3><div class="in" id="scDone"></div></section>
-      <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message here and an email.${esc(mailText)}</span></p>`;
+      <p class="sc-mail">${ic("mail")} <span>No answer after 1 hour: you get a message and an email.${esc(mailText)}</span></p>`;
     $("#scDone").innerHTML = E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b><br><small>${esc(mdy(r.day))}</small>` }, { label: "Sales (PHP)", num: true, get: (r) => peso(r.total) },
       { label: "Status", html: (r) => `${checkPill(r)}${r.reason ? `<br><small>${esc(r.reason)}</small>` : ""}` }], rows: done, onRow: true, empty: "No answers yet." });
     E.bindGrid($("#scDone"), done, (r) => (location.hash = `outlet/${r.outlet_id}/${r.day.slice(0, 7)}`));
@@ -1414,7 +1420,7 @@
   };
 
   // ---------- 3.99.740: STORE STOCK (311): last count + invoiced to the Store Account - returned - sold = pcs now ----------
-  const NEED311 = `<div class="empty">Store stock needs the database update <b>311</b>.</div>`;
+  const NEED311 = `<div class="empty">Store stock is not ready: server update 311 is missing.</div>`;
   const no311 = (e) => /store_stock|store_count|PGRST202/i.test(`${e?.code} ${e?.message}`);
   const pcsText = (n) => `${pcs(n)} pc${Math.abs(num(n)) === 1 ? "" : "s"}`;
   const diffPill = (d) => (d == null ? "" : num(d) === 0 ? E.pill("paid", "MATCHED") : num(d) < 0 ? E.pill("overdue", `SHORT ${pcs(-d)}`) : E.pill("partial", `OVER ${pcs(d)}`));
@@ -1426,7 +1432,7 @@
     const here = E.stillHere();
     const { data, error } = await sb.rpc("store_stock");
     if (!here()) return;
-    if (error || !data) { $("#skBody").innerHTML = !error || no311(error) ? NEED311 : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error || !data) { $("#skBody").innerHTML = !error || no311(error) ? NEED311 : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const ids = data.map((r) => r.customer_id).filter(Boolean);
     const bal = ids.length ? await sb.from("customer_balances").select("customer_id, balance_due").in("customer_id", ids) : { data: [] };
     if (!here()) return;
@@ -1461,7 +1467,7 @@
     const list = async () => {
       const { data, error } = await sb.rpc("store_counts_of", { p_outlet: o.id }), el = $("#skList", m.el);
       if (!el) return;
-      if (error || !data) { el.innerHTML = !error || no311(error) ? NEED311 : `<div class="empty">${esc(error.message)}</div>`; return; }
+      if (error || !data) { el.innerHTML = !error || no311(error) ? NEED311 : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
       el.innerHTML = data.map((c) => `<div class="ol-li"><div class="ol-li-m"><b>${pcsText(c.pcs)}</b><small>${esc(mdy(c.day))} · ${esc(c.by || "")}${c.system != null ? ` · system ${pcs(c.system)}` : ""}${c.note ? ` · ${esc(c.note)}` : ""}</small></div>${c.system != null ? diffPill(num(c.pcs) - num(c.system)) : ""}${isAdmin() ? `<button type="button" class="btn small" data-skundo="${esc(c.id)}">Take Back</button>` : ""}</div>`).join("") || empty("No count yet. The first count is the start of the stock.");
       $$("[data-skundo]", el).forEach((b) => (b.onclick = async () => {
         const c = data.find((x) => x.id === b.dataset.skundo);
@@ -1520,7 +1526,7 @@
       ${sec("Payments", pays.length, pays.map((r) => li(`#payment/${esc(r.id)}`, r.receipt_no, esc(mdy(r.paid_date)), r.amount, "in")).join(""), "No payment yet.")}
       ${sec("All Invoices", invs.length, invs.slice(0, 30).map((r) => li(`#invoice/${esc(r.id)}`, r.invoice_no, `${esc(mdy(r.invoice_date))}${num(r.balance) > 0.004 ? ` · balance PHP ${peso(r.balance)}` : " · PAID"}`, r.total_amount)).join(""), "No invoice yet.")}`;
     if (blank) { // 3.99.646: still the empty account the system made: the Director can choose another, once
-      el.insertAdjacentHTML("afterbegin", `<div class="sa-choose">${ic("lock")}<span>Not locked yet. Use this account, or choose your own. After a record is added, or after you choose, it is locked.</span><button type="button" class="btn small primary" data-sachoose>${ic("user")} Choose My Own Account</button></div>`);
+      el.insertAdjacentHTML("afterbegin", `<div class="sa-choose">${ic("lock")}<span>Not locked yet. Use this account or choose your own.</span><button type="button" class="btn small primary" data-sachoose>${ic("user")} Choose My Own Account</button></div>`);
       $("[data-sachoose]", el).onclick = () => { m.close(); chooseStoreAccount(o); };
     }
     $$("a", el).forEach((x) => x.addEventListener("click", () => m.close()));

@@ -263,7 +263,7 @@
       return true;
     }).catch(err => {
       const missingBucket = /bucket not found/i.test(err.message || "");
-      toast(missingBucket ? "ID card PDF storage is not set up. Run supabase/eoid_original_pdfs.sql, then reopen the dashboard." : "ID card PDF pending: " + (err.message || "Storage unavailable") + ". Reopen the dashboard to retry.", true);
+      toast(missingBucket ? "The ID card PDF was not saved: its storage is not set up." : "The ID card PDF is not saved yet. Open the dashboard again to retry.", true);
       return false;
     }).finally(() => pendingSaves.delete(key));
     pendingSaves.set(key, job);
@@ -468,18 +468,18 @@
     if (!isAdmin() || !el) return;
     if (em.approval_status === "pending") { el.innerHTML = `<div class="empty">Approve the employee first.</div>`; return; }
     el.innerHTML = busy("Loading the ID card");
-    const [cards, prof] = await Promise.all([sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: false }),
-      em.profile_id ? sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle() : Promise.resolve({ data: null })]);
-    if (cards.error) { el.innerHTML = `<div class="hint err">The ID cards could not be loaded. ${/employee_cards/.test(cards.error.message || "") ? "Run the database update <b>032_employee_id.sql</b> first." : esc(cards.error.message)}</div>`; return; }
+    const [cards, prof, ri, pin] = await Promise.all([sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: false }),
+      em.profile_id ? sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle() : { data: null },
+      sb.from("card_reissue_requests").select("*").eq("employee_id", em.id).order("filed_at", { ascending: false }).limit(1).then((r) => (r.data || [])[0] || null, () => null), pinStateOf(em.id)]);
+    if (cards.error) { el.innerHTML = `<div class="hint err">The ID cards could not be loaded. ${/employee_cards/.test(cards.error.message || "") ? "Server update 032 is missing." : esc(E.whyText(cards.error))}</div>`; return; }
     const list = cards.data || [], card = list.find((c) => c.status === "active"), at = stepOf(card);
-    const ri = await sb.from("card_reissue_requests").select("*").eq("employee_id", em.id).order("filed_at", { ascending: false }).limit(1).then((r) => (r.data || [])[0] || null, () => null);
     const riOpen = ri && ri.status === "pending", riApproved = ri && ri.status === "approved";
     // 3.99.658 (SQL 237): one card at a time: a card in use is CANCELLED first; the new card after a cancel keeps its valid date
     const real = list.filter((c) => c.ended_note !== "MADE BY MISTAKE · UNDONE"), prevCard = real[0];
     const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()) || prevCard?.status === "cancelled");
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
-    const [d, pin] = await Promise.all([card ? cardData(em, card) : null, pinStateOf(em.id)]); // 3.99.577: no ID card fee
+    const d = card ? await cardData(em, card) : null; // 3.99.577: no ID card fee
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
     // 3.99.529: RENEWAL opens 1 month before the valid until date; an approved renewal opens Generate New ID (the card works till then)
@@ -559,13 +559,13 @@
     if ($("#idfUndo", el)) $("#idfUndo", el).onclick = async () => {
       if (!(await E.confirmBox(`Undo new card <b>${esc(card.card_no)}</b>? The earlier card comes back <b>ACTIVE</b>.`, { title: "Undo New ID", ok: "Undo" }))) return;
       const { data: r, error } = await sb.rpc("restore_previous_card", { p_employee: em.id });
-      if (error) return fail(error, /restore_previous_card|function|PGRST202/.test(error.message || "") ? "Run the database update 195 first" : "Could not undo");
+      if (error) return fail(error, /restore_previous_card|function|PGRST202/.test(error.message || "") ? "Server update 195 is missing" : "Could not undo");
       toast(`Card ${r.card_no} is ACTIVE again.`); again();
     };
     const step = async (rpc, args, okText, ask) => {
       if (ask && !(await E.confirmBox(ask, { title: "ID Card" }))) return;
       const { error } = await sb.rpc(rpc, args);
-      if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 170 first" : "Could not save this step");
+      if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Server update 170 is missing" : "Could not save this step");
       toast(okText); again();
     };
     // 3.99.577: the ID card is free: no fee is taken (SQL 220)
@@ -581,7 +581,7 @@
       if (!(await E.confirmBox(`The office received printed card <b>${esc(card.card_no)}</b>?<br><br>From now on the card cannot change. New data needs a new card.<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`, { title: "Received Office", ok: "Received" }))) return;
       try { await storeIssuedCard(em.id, true); } catch (e) { return fail(e, "Could not save the card file"); }
       const a = await sb.rpc("card_arrived", { p_card: card.id });
-      if (a.error) return fail(a.error, /function|schema cache|PGRST202/.test(a.error.message || "") ? "Run the database update 170 first" : "Could not save this step");
+      if (a.error) return fail(a.error, /function|schema cache|PGRST202/.test(a.error.message || "") ? "Server update 170 is missing" : "Could not save this step");
       step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`);
     };
     if ($("#idfReceived", el)) $("#idfReceived", el).onclick = () => step("card_received_office", { p_card: card.id }, `Received. ${esc(fullName(em))} is told to collect the card at the office.`,
@@ -610,7 +610,7 @@
         if (!/^EMONID\|EOID-/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
         if (code.split("|")[1]?.toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
         const { error } = await sb.rpc("activate_employee_card", { p_card: card.id, p_fee: card.fee_method ? null : "auto", p_code: code });
-        if (error) return fail(error, /p_code|function|PGRST202/.test(error.message || "") ? "Run the database update 190 first" : "Could not activate the card");
+        if (error) return fail(error, /p_code|function|PGRST202/.test(error.message || "") ? "Server update 190 is missing" : "Could not activate the card");
         toast(`Card ${card.card_no} matched and is ACTIVE.`); again();
       });
     };
@@ -642,7 +642,7 @@
     if ($("#idcBlock", el)) $("#idcBlock", el).onclick = async () => {
       if (!(await E.confirmBox(`Block ID card <b>${esc(card.card_no)}</b> of <b>${esc(fullName(em))}</b>?<br><br>It stops signing in at once and shows <b>BLOCKED</b> when scanned. Then press <b>Generate New ID</b> for a new card.`, { title: "Block Card", ok: "Block Card", danger: true }))) return;
       const { error } = await sb.rpc("block_employee_card", { p_card: card.id });
-      if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 111 first" : "Could not block the card");
+      if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Server update 111 is missing" : "Could not block the card");
       toast(`Card ${card.card_no} blocked.`); again();
     };
     // 3.99.393: freeze (all on hold, no sign-in), unfreeze, blacklist, cancel (SQL 172)
@@ -653,7 +653,7 @@
       $("[data-x]", m.el).onclick = () => { done = true; m.close(); resolve(null); };
       $("#idcWhyOk", m.el).onclick = () => { done = true; const v = $("#idcWhy", m.el).value.trim(); m.close(); resolve(v || ""); };
     });
-    const run = async (rpc, args, okText) => { const { error } = await sb.rpc(rpc, args); if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 172 first" : "Could not save"); toast(okText); reload ? reload() : again(); };
+    const run = async (rpc, args, okText) => { const { error } = await sb.rpc(rpc, args); if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Server update 172 is missing" : "Could not save"); toast(okText); reload ? reload() : again(); };
     if ($("#idcFreeze", el)) $("#idcFreeze", el).onclick = async () => { const n = await why("Freeze Access", `Freeze <b>${esc(fullName(em))}</b>?<br><br>Everything is put on hold: the ID card stops and the employee is signed out and cannot sign in, until you press Unfreeze.`, "Freeze"); if (n === null) return; run("freeze_employee", { p_employee: em.id, p_note: n }, `${fullName(em)} is frozen.`); };
     if ($("#idcUnfreeze", el)) $("#idcUnfreeze", el).onclick = async () => { if (!(await E.confirmBox(`Unfreeze <b>${esc(fullName(em))}</b>? The employee can sign in again.`, { title: "Unfreeze Access", ok: "Unfreeze" }))) return; run("unfreeze_employee", { p_employee: em.id }, `${fullName(em)} is unfrozen.`); };
     if ($("#idcBlack", el)) $("#idcBlack", el).onclick = async () => { const n = await why("Blacklist Card", `Blacklist card <b>${esc(card.card_no)}</b>? It can never be used again.`, "Blacklist"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "blacklisted", p_note: n }, `Card ${card.card_no} blacklisted.`); };
@@ -822,8 +822,8 @@
         $("#daOk", m.el).disabled = true; say("Checking…");
         const { data, error } = await sb.rpc("director_authorize", { p_code: me ? "" : code, p_pin: pin });
         $("#daOk", m.el).disabled = false;
-        if (error) { say(""); return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 208 first" : "Could not check the authorization"); }
-        if (!data?.ok) { say(fp === true && /Wrong password/.test(data?.why || "") ? "Run the database update 226 first, or type your password." : data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
+        if (error) { say(""); return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Server update 208 is missing" : "Could not check the authorization"); }
+        if (!data?.ok) { say(fp === true && /Wrong password/.test(data?.why || "") ? "Type your password." : data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
         if (me) E.vaultOpened?.(); // the same PIN: Settings stays open for 10 minutes too
         // 3.99.512: AUTHORIZED with the person's name, then the window closes
         $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span><em class="mono" id="daEoid">${esc(data.card_no || "")}</em></div>`;
@@ -840,7 +840,7 @@
   // ---------- a scanned card (anyone): who it belongs to and whether it is valid ----------
   async function cardCheck(code) {
     const { data, error } = await sb.rpc("check_employee_card", { p_code: code });
-    if (error) return { html: `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(error.message)}</div></div>` };
+    if (error) return { html: `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(E.whyText(error))}</div></div>` };
     if (!data?.found) return { html: `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NOT A VALID ID CARD</div><div class="vf-sub">This card is not an ${esc(C.company.name)} employee ID card. It may be fake or damaged.</div></div>` };
     const ok = data.state === "VALID";
     // 3.99.586: ANTI-FORGERY: a staff member checking a card sees the holder's PHOTO from the records (a copied QR on a

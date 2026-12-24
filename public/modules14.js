@@ -14,7 +14,7 @@
   const ST = { unpaid: ["pending", "WAITING FOR PAYMENT"], review: ["pending", "PAYMENT IN REVIEW"], rejected: ["rejected", "PAYMENT NOT ACCEPTED"], cancelled: ["rejected", "CANCELLED"] };
   const canW = () => isAdmin() || E.canWrite("eooffice");
   const notSet = (e) => /order_insurance|ins_box_price|does not exist|schema cache|PGRST20|42P01|42703/.test(String(e?.message || "") + (e?.code || ""));
-  const needUpdate = `<div class="empty">Coverage needs the database update 3.72 (077_insurance.sql). Ask EMON HASAN to run it.</div>`;
+  const needUpdate = `<div class="empty">Coverage is not ready: server update 077 is missing.</div>`;
 
   async function settings() {
     const { data } = await sb.from("company_settings").select("*").eq("id", 1).maybeSingle();
@@ -64,7 +64,7 @@
       rs.data.forEach((r) => { r._inv = invNo.get(r.order_id) || ""; r._prem = r.invoice_id ? no.get(r.invoice_id) || "" : ""; });
     }
     if (!here() || !$("#insBody")) return;
-    if (rs.error) { $("#insBody").innerHTML = notSet(rs.error) ? needUpdate : `<div class="empty">${esc(rs.error.message)}</div>`; return; }
+    if (rs.error) { $("#insBody").innerHTML = notSet(rs.error) ? needUpdate : `<div class="empty">${esc(E.whyText(rs.error))}</div>`; return; }
     const rows = (rs.data || []).map((i) => ({ ...i, _s: stateOf(i) })).sort((x, y) => x._s.rank - y._s.rank || String(x._s.rank === 0 ? x.valid_until || "9999" : "").localeCompare(String(y._s.rank === 0 ? y.valid_until || "9999" : "")) || String(y.created_at).localeCompare(String(x.created_at)));
     const n = (k) => rows.filter((r) => r._s.k === k).length;
     const collected = rows.filter((r) => r.status === "active").reduce((t, r) => t + num(r.amount), 0);
@@ -149,7 +149,7 @@
     await expireUnpaid();
     const { data: i, error } = await sb.from("order_insurance").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
-    if (error) { $("#main").innerHTML = notSet(error) ? needUpdate : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error) { $("#main").innerHTML = notSet(error) ? needUpdate : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     if (!i) { $("#main").innerHTML = `<div class="empty">Coverage not found. <a href="#insurance">Back to Coverage</a></div>`; return; }
     const [o, s, cv, inv, proof] = await Promise.all([
       sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)").eq("id", i.order_id).maybeSingle().then((r) => r.data),
@@ -163,9 +163,9 @@
     $(".band h1") && ($(".band h1").textContent = `Coverage › ${i.ins_no}`);
     const payBox = ["unpaid", "rejected"].includes(i.status) && canW() ? `<fieldset class="opt ins-pay"><legend>Payment</legend>
         ${i.status === "rejected" ? `<div class="banner warn"><b>Payment not accepted</b>${i.review_note ? `: ${esc(i.review_note)}` : ""}. Submit the right proof again.</div>` : ""}
-        ${i.pay_by && i.status === "unpaid" ? `<div class="banner warn ins-payby">${ic("clock")} <b>PAY BY ${esc(mdy(i.pay_by))}</b> — not paid within 3 days, this coverage is <b>CANCELLED automatically</b>.</div>` : ""}
-        <div class="ins-choice"><div><b>1 · PAY NOW</b><small>QR code + payment slip below → a collection voucher is issued</small></div>
-          <div><b>2 · ADD TO ACCOUNT</b><small>an UNPAID voucher of PHP ${peso(i.amount)} is issued (no invoice): the customer pays within 1 month (cash or transfer); the coverage is issued now</small>
+        ${i.pay_by && i.status === "unpaid" ? `<div class="banner warn ins-payby">${ic("clock")} <b>PAY BY ${esc(mdy(i.pay_by))}</b> · after that it is <b>CANCELLED</b></div>` : ""}
+        <div class="ins-choice"><div><b>1 · PAY NOW</b><small>Pay by QR code, then upload the slip</small></div>
+          <div><b>2 · ADD TO ACCOUNT</b><small>Covered now · PHP ${peso(i.amount)} to pay within 1 month</small>
           <button type="button" class="btn" id="ipAcct">${ic("doc")} Add to Customer Account</button></div></div>
         <div class="ins-paygrid"><div class="ins-qr"><button type="button" class="ins-qr-btn" id="ipQrBig" aria-label="Show the QR code big"><img src="${esc(q)}" alt="EMON OVERRUNS payment QR code"></button>
           <div class="btnrow center"><button type="button" class="btn small" id="ipQrZoom">${ic("eye")} Big QR</button><a class="btn small" href="${esc(q)}" download="EMON-OVERRUNS-InstaPay-QR.png">${ic("download")} Save QR</a></div>
@@ -181,7 +181,7 @@
           <div class="btnrow"><button type="button" class="btn danger" id="ipNo">${ic("x")} Reject</button><button type="button" class="btn ok" id="ipOk">${ic("check")} Payment Received · Issue Coverage</button></div>` : i.status === "review" ? `<div class="banner info">Waiting for EMON HASAN to check the payment.</div>` : ""}</fieldset>` : "";
     $("#main").innerHTML = `${E.eoTabs("insurance")}<div class="insx">
       <div class="ins-head ${st.k}"><div class="ins-seal">${ic("shield")}</div><div><small>${esc(i.ins_no)} · ORDER ${esc(i.order_no || "")}</small><b>${esc(st.label)}</b>
-        <span>${esc(i.customer_name || "")} · ${E.qtyText(i.boxes)} box(es) · premium PHP ${peso(i.amount)}</span></div>${i.status === "active" ? (cv?.status === "unpaid" ? `<span class="ins-paidchip unpaid">${ic("clock")} STATUS: UNPAID · PAY BEFORE ${esc(mdy(cv.pay_by))}</span>` : `<span class="ins-paidchip">${ic("check")} STATUS: PAID</span>`) : ""}</div>
+        <span>${esc(i.customer_name || "")} · ${E.many(i.boxes, "box")} · premium PHP ${peso(i.amount)}</span></div>${i.status === "active" ? (cv?.status === "unpaid" ? `<span class="ins-paidchip unpaid">${ic("clock")} STATUS: UNPAID · PAY BEFORE ${esc(mdy(cv.pay_by))}</span>` : `<span class="ins-paidchip">${ic("check")} STATUS: PAID</span>`) : ""}</div>
       ${i.status === "active" ? `<div class="btnrow"><button type="button" class="btn primary" id="ipCert">${ic("download")} Coverage Certificate (PDF)</button>${cv ? `<a class="btn${cv.status === "unpaid" ? " primary" : ""}" href="#collection/${cv.id}">${ic("doc")} Collection Voucher ${esc(cv.cv_no)}${cv.status === "unpaid" ? " · UNPAID" : ""}</a>` : ""}${prem ? `<a class="btn" href="#invoice/${prem.id}">${ic("doc")} Premium Invoice ${esc(prem.invoice_no)} (billed to the account)</a>` : ""}</div>` : ""}
       ${prem && isAdmin() ? `<div class="banner info">${ic("doc")} This coverage was billed by <b>invoice ${esc(prem.invoice_no)}</b> (the old way). Change it to an <b>unpaid voucher</b>: the invoice is removed from the customer's account (only when nothing was paid on it). <button type="button" class="btn small primary" id="ipMove">Change to Unpaid Voucher</button></div>` : ""}
       <fieldset class="opt"><legend>Order</legend><div class="pgrid2 qc-head">
@@ -191,7 +191,7 @@
         ${o ? E.cell("Boxes (order now)", E.qtyText(o.total_boxes)) + (o.status === "completed" ? "" : E.cell("Order Amount now", peso(o.total_amount))) : ""}</div></fieldset>
       <fieldset class="opt"><legend>Coverage Charge (fixed)</legend>${calcHtml(i.boxes, i.order_amount, i.box_price, i.rate_pct)}<p class="muted">${esc(E.words(i.amount, "PESOS"))}</p>
         <div class="ins-due"><small>PAYMENT DUE WITH THIS COVERAGE</small><b>${esc(dueSum(o?.payment_terms))}</b><span>counted from the invoice date · benefits expire 15 days after the delivery</span></div>
-        ${o && (num(o.total_amount) !== num(i.order_amount) || num(o.total_boxes) !== num(i.boxes)) ? `<div class="banner info">Order changed: ${E.qtyText(o.total_boxes)} box(es) · PHP ${peso(o.total_amount)} · charge fixed PHP ${peso(i.amount)}</div>` : ""}</fieldset>
+        ${o && (num(o.total_amount) !== num(i.order_amount) || num(o.total_boxes) !== num(i.boxes)) ? `<div class="banner info">Order changed: ${E.many(o.total_boxes, "box")} · PHP ${peso(o.total_amount)} · charge fixed PHP ${peso(i.amount)}</div>` : ""}</fieldset>
       ${payBox}${proofBox}
       <fieldset class="opt"><legend>Benefits and Terms</legend>${benefitsHtml(i)}</fieldset>
       <div class="btnrow">${isAdmin() && i.status !== "active" && i.status !== "cancelled" ? `<button type="button" class="btn danger" id="ipCancel">${ic("trash")} Cancel</button>` : ""}<a class="btn" href="#insurance">Back</a></div></div>`;
@@ -204,15 +204,15 @@
       if (!(await E.confirmBox(`Change coverage <b>${esc(i.ins_no)}</b> to an <b>unpaid voucher</b>?<br><br>Invoice <b>${esc(prem.invoice_no)}</b> (PHP ${esc(peso(i.amount))}) is <b>removed</b> from ${esc(i.customer_name || "the customer")}'s account and an unpaid voucher is issued (pay before 1 month after the invoice date).`, { title: "Change to Unpaid Voucher", ok: "Change", danger: true }))) return;
       btn.disabled = true;
       const { data: r, error } = await sb.rpc("ins_move_to_voucher", { p_id: i.id });
-      if (error) { btn.disabled = false; return fail(error, /ins_move_to_voucher|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 091_coverage_voucher.sql first" : "Could not change it"); }
+      if (error) { btn.disabled = false; return fail(error, /ins_move_to_voucher|schema cache|PGRST202/.test(error.message || "") ? "Server update 091 is missing" : "Could not change it"); }
       toast(`Coverage ${r.ins_no}: unpaid voucher ${r.pay_ref}. The invoice is removed.`); insPage(i.id);
     };
     if ($("#ipAcct")) $("#ipAcct").onclick = async (e) => { // 3.77: ADD TO ACCOUNT: an invoice of the premium; issued now
       const btn = e.currentTarget;
-      if (!(await E.confirmBox(`Add the coverage <b>PHP ${esc(peso(i.amount))}</b> of <b>${esc(i.ins_no)}</b> to <b>${esc(i.customer_name || "the customer")}</b>'s account?<br><br>An <b>UNPAID voucher</b> is issued (no invoice): the customer pays within <b>1 month</b>. It is counted when the payment is received. The coverage is issued now.`, { title: "Add to Customer Account", ok: "Add to Account" }))) return;
+      if (!(await E.confirmBox(`Add the coverage <b>PHP ${esc(peso(i.amount))}</b> of <b>${esc(i.ins_no)}</b> to <b>${esc(i.customer_name || "the customer")}</b>'s account?<br><br>The coverage starts now. The customer pays its voucher within <b>1 month</b>.`, { title: "Add to Customer Account", ok: "Add to Account" }))) return;
       btn.disabled = true;
       const { data: r, error } = await sb.rpc("ins_bill_account", { p_id: i.id });
-      if (error) { btn.disabled = false; return fail(error, /ins_bill_account|schema cache|PGRST202/.test(error.message || "") ? "Run the database update 091_coverage_voucher.sql first" : "Could not add it to the account"); }
+      if (error) { btn.disabled = false; return fail(error, /ins_bill_account|schema cache|PGRST202/.test(error.message || "") ? "Server update 091 is missing" : "Could not add it to the account"); }
       toast(`Coverage ${r.ins_no} issued · unpaid voucher ${r.pay_ref}${r.pay_by ? ` (pay before ${mdy(r.pay_by)})` : ""}.`); insPage(i.id);
     };
     if ($("#ipSend")) $("#ipSend").onclick = async (e) => {
@@ -389,7 +389,7 @@
       const boxes = ls.reduce((t, l) => t + num(l.boxes), 0), value = ls.reduce((t, l) => t + (num(l.amount) || num(l.qty) * num(l.price)), 0);
       const c = calc(boxes, value, s.ins_box_price, s.ins_rate_pct);
       $("#coInsAmt").textContent = `PHP ${peso(c.total)}`;
-      $("#coInsCalc").textContent = `${E.qtyText(boxes)} box(es) × PHP ${peso(s.ins_box_price)} + ${num(s.ins_rate_pct)}% of PHP ${peso(value)}`;
+      $("#coInsCalc").textContent = `${E.many(boxes, "box")} × PHP ${peso(s.ins_box_price)} + ${num(s.ins_rate_pct)}% of PHP ${peso(value)}`;
     };
     update();
     const form = el.closest("form"); ["input", "change", "click"].forEach((ev) => form?.addEventListener(ev, () => setTimeout(update, 0)));

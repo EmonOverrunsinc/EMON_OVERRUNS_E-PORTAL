@@ -72,7 +72,7 @@
     const error = fu.error || bn.error, d = bn.data;
     if (error || !d) {
       const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
-      $("#anBody").innerHTML = `<div class="empty">${old ? "The Analysis page needs the database update <b>300</b>." : esc(error.message)}</div>`;
+      $("#anBody").innerHTML = `<div class="empty">${old ? "The Analysis page is not ready: server update 300 is missing." : esc(E.whyText(error))}</div>`;
       return;
     }
     const list = fu.data || [], months = (d.months || []).map((m) => ({ ...m, in: total(m, IN), out: total(m, OUT) }));

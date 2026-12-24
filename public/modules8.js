@@ -252,9 +252,9 @@
   const php2 = (n) => `PHP ${peso(n)}`;
   // the status requests: what it is called, who it is for, and what the account becomes
   const STATUS_REQ = {
-    suspension: { title: "Restrict Account", sub: "Restrict (suspend) this account: no new invoices until the restriction is lifted", from: ["active"], to: "SUSPENDED (RESTRICTED)", icon: "shield" },
-    reactivation: { title: "Lift Restriction", sub: "Make the restricted account active again", from: ["suspended"], to: "ACTIVE", icon: "check" },
-    closure: { title: "Close Account", sub: "Close this account (blacklist): no new invoices or deliveries", from: ["active", "suspended"], to: "CLOSED", icon: "x" },
+    suspension: { title: "Restrict Account", sub: "No new invoices until lifted", from: ["active"], to: "SUSPENDED (RESTRICTED)", icon: "shield" },
+    reactivation: { title: "Lift Restriction", sub: "Active again", from: ["suspended"], to: "ACTIVE", icon: "check" },
+    closure: { title: "Close Account", sub: "Blacklist · no new invoices or deliveries", from: ["active", "suspended"], to: "CLOSED", icon: "x" },
     reopen: { title: "Reopen Account", sub: "Make the closed account active again", from: ["closed"], to: "ACTIVE", icon: "check" }
   };
   const pendingOf = (orders) => (orders || []).filter((o) => STATUS_REQ[o.subject_type] && o.status === "pending");
@@ -341,9 +341,9 @@
   function customerRequest(c, ctx) {
     const wait = pendingOf(ctx.orders)[0];
     const opts = [
-      ["update", "edit", "Update Information", isAdmin() && S.mainDirector ? "Change the customer's details. Saved at once; the Update Form prints with the old and new details."
-        : "Change the customer's details. The Update Form prints with the old and new details; EMON HASAN approves the change.", isStaff()],
-      ["balance", "wallet", "Account Balance", "The total outstanding balance as of today, with the unpaid invoices", true],
+      ["update", "edit", "Update Information", isAdmin() && S.mainDirector ? "Saved at once, with an Update Form"
+        : "EMON HASAN approves the change", isStaff()],
+      ["balance", "wallet", "Account Balance", "Balance today, with the unpaid invoices", true],
       ...Object.entries(STATUS_REQ).filter(([, x]) => x.from.includes(c.status)).map(([k, x]) => [k, x.icon, x.title,
         wait ? `${wait.order_no} (${STATUS_REQ[wait.subject_type].title}) is waiting for EMON HASAN` : !canRequest() ? "You have no access to make this request" : `${x.sub}. ${isAdmin() ? "As EMON HASAN it is done at once." : "EMON HASAN approves it."}`,
         !wait && canRequest()]),
@@ -375,7 +375,7 @@
         <span>Becomes</span><b>${esc(x.to)}</b><span>Balance Due</span><b class="${bal < 0 ? "neg" : ""}">PHP ${peso(bal)}</b></div></div>
       <div class="fields wide" style="margin-top:10px"><label for="rqWhy">Reason *</label><input type="text" id="rqWhy" maxlength="200" placeholder="${kind === "suspension" ? "e.g. overdue invoices not paid" : kind === "closure" ? "e.g. customer asked to close the account" : "e.g. balance settled"}">
         <label for="rqNote">Note</label><textarea id="rqNote" rows="2" maxlength="600" placeholder="Optional"></textarea></div>
-      <p class="muted" style="margin:8px 0 0">${isAdmin() ? "As EMON HASAN, the account changes as soon as you send it." : "EMON HASAN is told and approves or rejects it on this profile."}</p>`,
+      <p class="muted" style="margin:8px 0 0">${isAdmin() ? "The account changes as soon as you send it." : "EMON HASAN approves it."}</p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("send")} ${isAdmin() ? `${esc(x.title)} Now` : "Send Request"}</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {

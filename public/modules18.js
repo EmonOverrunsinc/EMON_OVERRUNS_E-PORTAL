@@ -465,7 +465,7 @@
       $("#caNote", el).placeholder = k === "renewal" ? "Anything the Director should know (optional)" : "What happened (when, where)";
       $("#caRs", el).innerHTML = k === "renewal"
         ? `<div class="cap-rn"><span class="cap-ki">${ic("clock")}</span><div><b>EOID CARD ${esc(look.card_no || "")}</b><small>VALID UNTIL ${esc(mdy(look.valid_until).toUpperCase())} · ${esc(daysText(look.days_left))}</small>
-            <p>Your card keeps working until the new card is ready. The new card is made after the Director approves.</p></div></div>`
+            <p>Your card works until the new card is ready.</p></div></div>`
         : `<div class="ria-reasons" role="radiogroup" aria-label="Reason">${CA_REASONS.map(([r, i]) => `<label class="ria-r"><input type="radio" name="caReason" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>
           <p class="ri-warn">${ic("lock")} <span>After you submit, the current card is <b>ON HOLD</b> until the Director decides.</span></p>`;
       $$("input[name=caReason]", el).forEach((x) => (x.onchange = paint));
@@ -521,7 +521,7 @@
       $("#caFind", el).disabled = true;
       const { data, error } = await sb.rpc("reissue_lookup", { p_eoid: e1, p_name: n1 });
       $("#caFind", el).disabled = false;
-      if (error) return fail(error, /reissue_lookup|function|PGRST202/.test(error.message || "") ? "Run the database update 212 first" : "Could not verify");
+      if (error) return fail(error, /reissue_lookup|function|PGRST202/.test(error.message || "") ? "Server update 212 is missing" : "Could not verify");
       look = data?.found ? { ...data, eoid: e1, nm: n1 } : null; base = null; k = "";
       $("#caFound", el).innerHTML = !look ? `<div class="ri-res bad">${ic("x")} Not found. The EOID and the name must match.</div>`
         : `<div class="ri-res ${look.pending ? "bad" : "ok"}">${ic(look.pending ? "clock" : "check")}<div><b>${esc(look.name)}</b><span>${esc(look.employee_no || "")} · ${esc(String(look.position || "").toUpperCase())}</span>
@@ -543,7 +543,7 @@
       const ch = changes();
       const { data, error } = await sb.rpc("card_apply", { p_eoid: look.eoid, p_name: look.nm, p_kind: k, p_reason: k === "renewal" ? null : reason(),
         p_details: $("#caNote", el).value.trim(), p_changes: Object.keys(ch).length ? ch : null });
-      if (error) { btn.disabled = false; return fail(error, /card_apply|function|PGRST202/.test(error.message || "") ? "Run the database update 212 first" : "Could not submit"); }
+      if (error) { btn.disabled = false; return fail(error, /card_apply|function|PGRST202/.test(error.message || "") ? "Server update 212 is missing" : "Could not submit"); }
       m.close(); after?.();
       const { data: row } = await sb.from("card_reissue_requests").select("*").eq("ref_no", data.ref_no).maybeSingle().then((r) => r, () => ({ data: null }));
       E.appSubmitted?.(data.ref_no, row, k);
@@ -584,7 +584,7 @@
         const { trx, ...data } = typed;
         const [res] = await Promise.all([sb.rpc("request_verify", { p_kind: r.kind, p_id: r.id, p_trx: trx, p_data: data }), new Promise((ok) => setTimeout(ok, 900))]);
         if (!m.el.isConnected) return;
-        if (res.error) { form(); return no315(res.error) ? toast("Please run the database update 315 first.", true) : fail(res.error, "Could not verify"); }
+        if (res.error) { form(); return no315(res.error) ? toast("Server update 315 is missing.", true) : fail(res.error, "Could not verify"); }
         if (res.data?.gone) { toast(res.data.why, true); done = true; m.close(); return after?.(); }
         if (!res.data?.ok) return form(res.data?.why || "Not matched.", !!res.data?.locked);
         matched(res.data.details || []);
@@ -606,7 +606,7 @@
         if (btn) btn.disabled = true;
         const { data, error } = await sb.rpc("request_decide", { p_kind: r.kind, p_id: r.id, p_action: act, p_note: note });
         if (btn) btn.disabled = false;
-        if (error) return no315(error) ? toast("Please run the database update 315 first.", true) : fail(error, "Not saved");
+        if (error) return no315(error) ? toast("Server update 315 is missing.", true) : fail(error, "Not saved");
         if (!data?.ok && !data?.gone) { toast(data?.why || "Not saved.", true); return data?.verify ? form() : null; }
         toast(data.gone ? data.why : act === "approve" ? "Approved." : "Rejected.", !!data.gone);
         done = true; m.close(); E.todoItems?.(true); E.refreshNotifications?.(); after?.();
@@ -633,7 +633,7 @@
     const here = E.stillHere();
     const { data, error } = await sb.rpc("request_list");
     if (!here()) return;
-    if (error || !Array.isArray(data)) { $("#rqRes").innerHTML = !error || no315(error) ? `<div class="empty">Requests needs the database update <b>315</b>.</div>` : `<div class="empty">${esc(error.message)}</div>`; return; }
+    if (error || !Array.isArray(data)) { $("#rqRes").innerHTML = !error || no315(error) ? `<div class="empty">Requests is not ready: server update 315 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const wait = (r) => r.status === "waiting", when = (r) => String(r.at || "");
     const all = data.sort((a, b) => wait(b) - wait(a) || when(b).localeCompare(when(a)));
     const st = (r) => (wait(r) ? E.pill("pending", "WAITING FOR REVIEW") : r.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("approved", r.status === "done" ? "DONE" : "APPROVED"));
