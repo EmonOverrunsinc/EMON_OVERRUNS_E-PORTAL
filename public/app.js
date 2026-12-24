@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.782"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.784"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.782"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.784"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3694,7 +3694,7 @@
     return div("l") + div("r");
   };
   // 10 drawing units are the line's 2.6 mm width; its length comes from the page (a page's size in CSS px: 96 to the inch)
-  // 3.99.782: on a paper that does not fill its page the lines end just under the last row, not down the empty part
+  // 3.99.784: on a paper that does not fill its page the lines end just under the last row, not down the empty part
   const EDGE_SKIP = ".pg-edge, .pg-trx, .pg-num, .pg-name, .pg-web, .pg-view";
   function endEdges(pg) {
     const box = pg.getBoundingClientRect(), k = box.height / pg.offsetHeight || 1;
@@ -4329,7 +4329,7 @@
         putTrx(trxSpots, m);
         drawTrx();
       })().catch(() => toast("The TRX ID cannot be made. Check the internet. If it stays, server update 317 is missing.", true)),
-      // 3.99.782: the number of a VALID Digital Signature (SQL 203) stands only in the record of the Invoice and the Receipt and
+      // 3.99.784: the number of a VALID Digital Signature (SQL 203) stands only in the record of the Invoice and the Receipt and
       // on the store reports; no small line at the bottom of the other papers (asked by EMON HASAN)
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(opts.recId || trx || "")) && !bare
         ? Promise.resolve(sb.rpc("esign_check", { p_id: String(opts.recId || trx) })).then(({ data }) => {
@@ -4373,7 +4373,7 @@
     });
     document.body.appendChild(pv);
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
-    // 3.99.782: the paper's barcode (PDF417) with its number and the hidden name goes from the head into the middle of the
+    // 3.99.784: the paper's barcode (PDF417) with its number and the hidden name goes from the head into the middle of the
     // signing row (QR code or signature · barcode · EMON HASAN), or right under the last line of a paper without that row.
     // What else the head box held (e.g. the boxes of an order) stays in the head.
     $$(".page:not(.bare)", $("#pvDesk", pv)).forEach((pg) => {

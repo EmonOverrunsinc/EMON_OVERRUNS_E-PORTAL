@@ -2173,7 +2173,6 @@ input, select, textarea, input.otp, .vf-form input, .vf-form input::placeholder 
 .co-done { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--panel-line); }
 .co-done small { flex: 1 1 260px; color: var(--ink-soft); }
 /* the printed order: the number of boxes big under the barcode; the Delivery Sheet's empty lines and its footer */
-.co-bigbox { margin-top: 4px; padding: 3px 10px; border: 2px solid #000; font: 700 15px/1.2 var(--font-arial); text-align: center; letter-spacing: .04em; }
 .cs-empty td { height: 21px; }
 .cs-foot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; border-top: 1px solid #000; border-left: 1px solid #000; }
 .cs-f { min-height: 34px; padding: 3px 6px; border-right: 1px solid #000; border-bottom: 1px solid #000; }
@@ -6624,8 +6623,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 
 .page .ph.ph2 { position: relative; }
 /* 3.99.556: the order paper's BOXES box: one clean blue box (no black box inside it) */
-.page .ph2 .ph-right:has(.co-bigbox) { border: .35mm solid #1d4fb0; padding: 2mm 4mm; display: grid; place-items: center; }
-.page .ph2 .ph-right .co-bigbox { margin: 0; padding: 0; border: 0; color: #1d4fb0; font: 800 14pt/1.1 Arial, "Helvetica Neue", "Liberation Sans", sans-serif; letter-spacing: .06em; white-space: nowrap; }
 /* 3.99.558: the card back: the old security sticker again, filling its area (the full height of the place, with the ghost photo) */
 .idc-bsec.fit { gap: 2mm; }
 .idc-bsec.fit .idc-miniseal { width: 34.1mm; height: 14.85mm; }
@@ -8116,7 +8113,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .pgrid-code { grid-template-columns: 27mm minmax(0, 1fr) 50mm; border-bottom: 1px solid var(--doc-line); }
 .page .pgrid-code > .pphoto { position: relative; border-right: 1px solid var(--doc-line); min-height: 0; } .page .pgrid-code > .pphoto > img { position: absolute; inset: 0; max-height: none; }
 .page .pgrid-code > .pgrid2 { align-content: stretch; } .page .pgrid-code > .pgrid2 > :is(.g-w, .g-l:nth-last-child(2), .g-r):last-child, .page .pgrid-code > .pgrid2 > .g-l:nth-last-child(2) { border-bottom: 0; }
-.page .code-here { display: grid; place-items: center; border-left: 1px solid var(--doc-line); }
+.page .code-side { display: grid; grid-template-rows: 1fr auto; border-left: 1px solid var(--doc-line); } .page .code-side > .pgrid2 { border-top: 1px solid var(--doc-line); text-align: center; } .page .code-side > .pgrid2 > * { border-bottom: 0; }
+.page .code-here { display: grid; place-items: center; }
 .page .code-here > .pg-code:not(.sys-code .pg-code) > img { width: 44mm; height: 14mm; } .page .code-here > .pg-code:not(.sys-code .pg-code) { margin: 0; }
 .page:has(> .pg-name.one) { padding-bottom: 15mm; }
 /* two copies on one sheet: the date in the line of the copy's name, the hidden name beside the barcode */
