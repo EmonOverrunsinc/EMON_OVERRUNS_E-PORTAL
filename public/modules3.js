@@ -543,6 +543,11 @@
         const lt = await E.legalVerify(t);
         if (lt) { if ($("#vfResult")) { $(".verify-hero").hidden = true; window.scrollTo(0, 0); $("#vfResult").innerHTML = lt; } return; }
       }
+      // 3.99.789: the running number of a signed agreement (SQL 328)
+      if (E.legalVerify && /^20\d{7}$/.test(t)) {
+        const lt = await E.legalVerify(t);
+        if (lt) { if ($("#vfResult")) $("#vfResult").innerHTML = lt; return; }
+      }
       // 3.95: a collection voucher (its barcode, its QR code or its number): a few details and PAID / UNPAID; the key in
       // its QR code never goes into the address
       if (/^EMONCV\|/i.test(t)) t = (t.split("|")[1] || "").toUpperCase();

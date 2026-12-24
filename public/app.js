@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.788"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.789"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.788"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.789"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4240,6 +4240,19 @@
     return pic;
   }
 
+  // 3.99.789: the agreements: the hidden name on the line of the date, and on the next pages at the same place with the
+  // number at the left (EMON HASAN); done after the pages are made
+  function nameOnTop(desk, word, no) {
+    const [first, ...next] = $$(".page", desk), top = first?.querySelector(".inv-top"); if (!top || !word) return;
+    const full = top.getBoundingClientRect().width, mm = 178, left = top.querySelector("span"), date = document.createRange();
+    date.selectNode(top.lastChild);
+    const wide = (x) => (x ? (x.getBoundingClientRect().width / full) * mm : 0), end = wide(date);
+    const w = hiddenWord(word, Math.min(90, mm - wide(left) - end - 8)), pic = `<img src="${w.src}" alt="" style="width:${w.W}mm;height:${w.H}mm">`;
+    if (!left) top.insertAdjacentHTML("afterbegin", "<span></span>");
+    top.querySelector("span").insertAdjacentHTML("afterend", pic);
+    top.classList.add("named");
+    next.forEach((p) => p.insertAdjacentHTML("beforeend", `<div class="inv-top named next"><span>${esc(no || "")}</span>${pic}<i style="width:${end.toFixed(1)}mm"></i></div>`));
+  }
   function openPreview(title, pages, opts = {}) {
     if (!("auto" in opts) || !opts.auto) opts = { ...opts, auto: wantedPaper() };
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
@@ -4317,7 +4330,7 @@
         }
         if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${topLeft ? `<span>${esc(topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
       });
-      if (!paperName) return;
+      if (!paperName || opts.nameTop) return;
       const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);
       if (row) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word", page.matches(".a5l") ? 84 : 56));
       else if (feet.length) feet.forEach((f) => f.insertAdjacentHTML("beforebegin", pic(paperName, "cvr-word", 62)));
@@ -4362,6 +4375,7 @@
     Promise.all([ready, document.fonts?.ready, ...$$("img", pv).map(im => im.decode().catch(() => {}))]).then(() => {
       if (!pv.isConnected) return;
       const count = paginatePaper($("#pvDesk", pv));
+      if (opts.nameTop) nameOnTop($("#pvDesk", pv), paperName, opts.secId);
       drawTrx(); // the pages just made have no letterhead
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
