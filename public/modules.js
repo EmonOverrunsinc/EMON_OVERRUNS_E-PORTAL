@@ -3520,7 +3520,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "GPS") : ""}</div></div>
+        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>

@@ -223,7 +223,7 @@
     // 3.99.619: a company does not hire employees: only the offices and the shops
     const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Work Place · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
+    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
       `<button type="button" class="btn" data-off>${ic("clock")} Day Off</button><span class="grow"></span><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-off]", m.el).onclick = () => { m.close(); dayOffDialog(em, done); };
@@ -305,7 +305,7 @@
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
-    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Information"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
+    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Private Details"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
     const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
@@ -353,11 +353,11 @@
           <div id="emPays" data-pf="pays" hidden>${payGrid(pays.rows, slips, "No salary paid yet.")}</div>
           <div id="emAcctA" data-pf="all" hidden>${accountGrid(acct)}</div></div>
         ${main ? `<div data-p="info" hidden>
-          <div class="emp-priv-h">${ic("lock")} <b>Information</b> · only EMON HASAN can see this</div>
-          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>GPS</b></a>
+          <div class="emp-priv-h">${ic("lock")} <b>Private Details</b> · only EMON HASAN can see this</div>
+          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Locations</b></a>
             <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
-            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login Record</b></button>` : ""}
-            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button>${E.logBtn("emLogPrint")}</div>
+            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login History</b></button>` : ""}
+            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Download Log</b></button>${E.logBtn("emLogPrint")}</div>
           <div id="emAgreeBox"></div>
           ${admin ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
             approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}

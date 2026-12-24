@@ -115,7 +115,7 @@
 
   // 3.99.529: EMPLOYEES HAS ITS OWN MENU (no longer inside Manila Office): Employees (the dashboard and every employee),
   // Payroll, Job Applications, Positions and ID Cards (every EOID card and the card applications waiting for the Director)
-  const EMP_TABS = [["employees", "t_group", "Employees"], ["payroll", "t_account_balance_wallet", "Payroll"], ["cardapps", "t_description", "Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
+  const EMP_TABS = [["employees", "t_group", "Employees"], ["payroll", "t_account_balance_wallet", "Payroll"], ["cardapps", "t_description", "Card Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
     ["idcards", "t_id_card", "ID Cards", () => isAdmin()],
     ["printreqs", "print", "Print Requests", () => isAdmin()]]; // 3.99.733: from the Download Log, which is gone
   // 3.99.659: the sections as icon tiles in one row
@@ -301,7 +301,7 @@
   V.cardapps = async () => {
     if (!isAdmin()) { location.hash = "employees"; return; }
     let f = "all";
-    E.shell("cardapps", "EOID Card Applications", `${empTabs("cardapps")}<section id="caWait">${busy()}</section>
+    E.shell("cardapps", "Card Applications", `${empTabs("cardapps")}<section id="caWait">${busy()}</section>
       <section class="emd-bar ca-bar"><div class="seg" id="caF" role="group" aria-label="Show">${[["all", "All"], ["NEW", "New"], ["RENEWAL", "Renewal"], ["REISSUE", "Reissue"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
         <input type="search" id="caQ" placeholder="Search name, ref no, card no" aria-label="Search applications"></section><div id="caRes">${busy()}</div>`);
     const here = E.stillHere();

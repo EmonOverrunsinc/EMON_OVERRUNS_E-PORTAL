@@ -401,7 +401,7 @@
   // 3.99.792: the login record on paper, as it is saved; without the keys of the device and of the login
   E.printLogins = (rows, sub) => E.printLog("Login Record", sub, rows, (x) => ({ at: x.at, warn: x.suspicious, by: x.person || "unknown login", area: `login_log.${x.event}`, say: x.note, vals: { device: x.device_name, place: [x.place, x.country].filter(Boolean).join(", "), ip: x.ip } }));
   E.loginRecord = (userId, name) => {
-    const m = E.modal(`Login Record${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div><div class="btnrow log-row">${E.logBtn("lrPrint")}</div>
+    const m = E.modal(`Login History${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div><div class="btnrow log-row">${E.logBtn("lrPrint")}</div>
       <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change or delete this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
     let rows = [], bad = false, run = 0;
     const load = async (more) => {
@@ -428,7 +428,7 @@
   async function drawWatch(here, again) {
     const { data, error } = await sb.rpc("login_watch");
     if (error || !data || !here()) return;
-    $("#laWatch").innerHTML = `<div class="btnrow"><button type="button" class="btn" id="laLog">${ic("lock")} Login Record</button></div>
+    $("#laWatch").innerHTML = `<div class="btnrow"><button type="button" class="btn" id="laLog">${ic("lock")} Login History</button></div>
       ${(data.blocks || []).map((b) => `<div class="la-wait lr-block">${ic("x")}<span><b>BLOCKED</b> ${esc(b.why)}<small>${[b.person || "UNKNOWN LOGIN", b.device, b.place, b.ip && `IP ${b.ip}`, `until ${fmt(b.until)}`].filter(Boolean).map(esc).join(" · ")}</small></span>
         <button type="button" class="btn small" data-open="${esc(b.id)}">Open</button></div>`).join("")}
       ${(data.outside || []).map((o) => `<div class="la-wait lr-block">${ic("x")}<span><b>SIGNED IN OUTSIDE THE PORTAL</b> ${esc(o.person || "")}<small>${esc(fmt(o.at))}${o.ip ? ` · IP ${esc(o.ip)}` : ""} · it saw no records. Change this person's password.</small></span></div>`).join("")}`;
@@ -509,7 +509,7 @@
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${d.trusted ? `${E.pill("approved", "TRUSTED")} ` : ""}${d.waits_for ? E.pill("pending", d.waits_for === "person" ? "WAITS FOR THE TRUSTED DEVICE" : "NEEDS A PRINTED REQUEST") : pill(d.status)}${!d.trusted && d.expires_at && d.status === "approved" ? ` · until ${esc(E.mdy(String(d.expires_at).slice(0, 10)))}` : ""} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
           ${d.trusted && S.mainDirector ? `<button type="button" class="btn small ico" data-reg="${esc(d.id)}" title="Print the registration" aria-label="Print the registration">${ic("print")}</button>` : ""}${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
-        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login Record</button></div>
+        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login History</button></div>
         <small class="muted">One trusted device for each person.</small></fieldset>` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
         <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
