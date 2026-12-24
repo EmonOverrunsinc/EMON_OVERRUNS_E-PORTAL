@@ -55,3 +55,16 @@ test("gate pass: an additional charge is paid before a later invoice, as on the 
   assert.deepEqual([...paidOn([{ ...orders[0], applied_at: "2026-03-10T04:00:00Z" }])], ["2026-03-15", "2026-03-15"], "a charge of the same day comes after the invoice");
   assert.deepEqual([...paidOn([{ ...orders[0], status: "pending" }])], ["2026-03-15", "2026-03-15"]);
 });
+
+test("analysis: a payment also saved as a collection voucher is found once, others are left alone", () => {
+  const twice = loadPortal(["modules20.js"], { extra: { "modules20.js": "E._twice = paidTwice;" } }).E._twice;
+  const who = { first_name: "ANA", middle_name: "MEA", last_name: "CRUZ" };
+  const p = (id, date, amount, customer_id = "c1", customers = who) => ({ id, paid_date: date, amount, customer_id, customers });
+  const v = (id, date, amount, customer_id = null, received_from = "") => ({ id, cv_date: date, amount, customer_id, received_from });
+  const ids = (vs, ps) => twice(vs, ps).map((x) => `${x.v.id}-${x.p.id}`).sort().join(" ");
+  assert.equal(ids([v("v1", "2026-12-01", "500.00", "c1")], [p("p1", "2026-12-01", 500)]), "v1-p1");
+  assert.equal(ids([v("v1", "2026-12-01", 500, "c1")], [p("p1", "2026-12-04", 500), p("p2", "2026-12-02", 500)]), "v1-p2", "the nearest date, one record once");
+  assert.equal(ids([v("v1", "2026-12-01", 500, "c1")], [p("p1", "2026-12-05", 500), p("p2", "2026-12-01", 501), p("p3", "2026-12-01", 500, "c2")]), "", "too late, another amount, another customer");
+  assert.equal(ids([v("v1", "2026-11-30", 500, null, "Ana M. Cruz")], [p("p1", "2026-12-01", 500)]), "v1-p1", "by the name written, also over a month's end");
+  assert.equal(ids([v("v1", "2026-12-01", 500, null, "ANA REYES"), v("v2", "2026-12-01", 500, null, "")], [p("p1", "2026-12-01", 500)]), "");
+});
