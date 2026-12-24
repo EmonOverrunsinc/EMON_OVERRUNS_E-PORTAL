@@ -8150,16 +8150,18 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* 3.99.768: the Invoice and the Receipt are A5 (the top half of an A4 sheet): SYSTEMS RECORD, the barcode with the signed line, who signed, in one row */
 .page > .pg-name.one img.own { left: 0; right: 0; margin: 0 auto; top: auto; bottom: 12mm; } .page.a5l > .pg-name.one img.own { bottom: 7mm; }
 .page.a5l:has(.sys-end) { padding: 8mm 11mm 6mm; }
-.page.a5l .sys-end { display: grid; grid-template-columns: max-content 1fr 50mm; column-gap: 4mm; align-items: end; margin: 3mm 0 0; break-inside: avoid; }
-.page.a5l .sys-end .sys-rec { margin: 0 0 0 2mm; max-width: 70mm; }
+.page .sys-end { display: grid; grid-template-columns: max-content 1fr 50mm; column-gap: 4mm; align-items: end; margin: 3mm 0 0; break-inside: avoid; }
+.page .sys-end .sys-rec { margin: 0 0 0 2mm; max-width: 70mm; }
 /* 3.99.772: in the middle: the barcode and the signed line; on the right: free space for the signature, then the name */
-.page.a5l .sys-end .sys-code { grid-column: 2; align-self: start; margin-top: 3mm; }
-.page.a5l .sys-end .inv-dir { grid-column: 3; padding: 0; } .page.a5l .sys-end .inv-dir .line { display: none; }
+.page .sys-end .sys-code { grid-column: 2; align-self: start; margin-top: 3mm; }
+.page .sys-end .inv-dir { grid-column: 3; padding: 0; } .page .sys-end .inv-dir .line { display: none; }
 .page .sys-code { display: grid; justify-items: center; gap: 1.6mm; min-width: 0; }
 .page .sys-code .pg-code { display: grid; justify-items: center; gap: 1mm; }
 .page .sys-code .pg-code img { order: -1; width: 56mm; max-width: 100%; height: 10mm; object-fit: fill; image-rendering: pixelated; }
 .page .sys-code .pg-code span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
 .page .sys-code .pg-es { margin: 0; max-width: 100%; white-space: normal; text-align: center; font-size: 5.6px; }
+/* 3.99.776: the Invoice is A4 again: this row stands at the foot of the page, over the hidden name */
+.page:not(.a5l) > .sys-end, .page:not(.a5l) > .pg-fit > .sys-end { grid-template-columns: max-content 1fr 42mm; column-gap: 2mm; margin: auto 0 0; padding: 5mm 0 12mm; }
 /* no fixed paper size: A5 landscape paper is filled, an A4 sheet has it on its top half */
 @page a5l { size: auto; margin: 0; }
 @media print { html:has(body.print-a5l), body.print-a5l { background: #fff !important; } .page.a5l:has(.sys-end) { min-height: 147mm; height: 147mm; overflow: hidden; } }

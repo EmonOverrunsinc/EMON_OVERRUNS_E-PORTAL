@@ -4295,7 +4295,7 @@
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w), k = Math.min(1, max / p.W); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W * k}mm;height:${p.H * k}mm">`; };
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.772: an A5 paper is full: only its own name, once, in the free space at its bottom, nothing over the rows
-      // 3.99.776: the papers of a store (oneWord) too
+      // 3.99.776: the Invoice (A4 again) and the papers of a store (oneWord) too
       if (page.matches(".a5l") || opts.oneWord) { page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${paperName ? pic(paperName, "own") : ""}</div>`); return; }
       // the paper's own name repeated: INVOICE INVOICE INVOICE in one row, a long name in two rows
       const times = paperName ? Math.min(3, Math.floor(130 / hiddenWord(paperName).W)) : 0;
