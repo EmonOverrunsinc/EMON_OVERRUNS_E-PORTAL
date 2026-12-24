@@ -704,3 +704,20 @@ test("Inventory: EMON HASAN only; factory, boxes and stores from the records, an
   assert.ok(d.factory.receive >= 0 && d.stores.stores >= 0);
   for (const who of ["money", "shop", "waiting", null]) assert.throws(() => as(who, "select public.inventory_book()"), /Not allowed|permission denied/);
 });
+
+test("Agreements: a running number for each year, never changed; the saved agreement stays as it is", { skip }, () => {
+  const add = (n, at, who, role) => `('60000000-0000-4000-8000-00000000000${n}', 'LT-2026010100${n}-ABC${n}', '${U[who]}', '${who.toUpperCase()} NAME HERE', '${role}', 'PORTAL T${n}', repeat('a', 64), '${at}')`;
+  const setup = `reset role; insert into public.legal_acceptances (id, ref_no, user_id, full_name, role, terms_version, terms_hash, accepted_at) values
+    ${add(1, "2026-05-01", "money", "staff")}, ${add(2, "2026-12-31 15:59+00", "boss", "admin")}, ${add(3, "2026-12-31 16:01+00", "shop", "staff")}; `;
+  const ids = "array(select ('60000000-0000-4000-8000-00000000000' || g)::uuid from generate_series(1, 3) g)";
+  const last = (who, sql, role = "authenticated") => JSON.parse(as(who, `${setup} set local role ${role}; ${sql}`).split("\n").filter(Boolean).pop());
+  const nos = (who) => Object.values(last(who, `select public.legal_no(${ids})`)).sort();
+  assert.deepEqual(nos("money"), ["202600001"]);
+  assert.deepEqual(nos("shop"), ["202700001"], "a new year in Manila starts at 1");
+  assert.deepEqual([last("boss", "select public.legal_find('202600002')").no, last("money", "select public.legal_find('202600001')").name], ["202600002", "MONEY N. H."]);
+  assert.deepEqual(last(null, "select public.legal_find('202600001')", "anon"), { found: false, scan: true }, "numbers in a row tell a visitor nothing");
+  assert.equal(last(null, "select public.legal_verify('LT-20260101001-ABC1')", "anon").no, "202600001");
+  assert.throws(() => as(null, "select public.legal_no('{}')"), /permission denied/);
+  assert.throws(() => as("boss", "select * from private.legal_numbers"), /permission denied/);
+  for (const x of ["update private.legal_numbers set n = 9", "delete from private.legal_numbers"]) assert.throws(() => as("boss", `${setup} ${x}`), /cannot be changed or deleted/);
+});

@@ -153,13 +153,21 @@
   // 3.99.523: THE PROOF THAT THE PERSON AGREED (pr = proofOf(acc)): the record of the server, the check that this printed text
   // is the very text agreed (SHA-256), the person's signature with the date, and a QR anyone can scan to see
   // the acceptance on the server (SQL 210). The text alone (no person) is printed as a SPECIMEN, never as an acceptance.
+  // 3.99.789: the number shown is the running one of the system (202600001, SQL 328); the QR code keeps the LT- number of the
+  // record, which nobody can guess. Without SQL 328 the LT- number is shown as before
+  const noOf = (acc) => acc?.no || acc?.ref_no || "";
+  const withNo = async (rows) => {
+    const ids = rows.filter((r) => r?.id && !r.no).map((r) => r.id);
+    const m = ids.length ? await sb.rpc("legal_no", { p_ids: ids }).then((r) => r.data, () => null) : null;
+    rows.forEach((r) => { if (r && m?.[r.id]) r.no = m[r.id]; });
+  };
   function pages(acc, t = "portal", pr = null) {
     if (acc) t = typeOf(acc.terms_version);
-    const head = E.printHead(TYPES[t], acc ? `<div class="mono">${esc(acc.ref_no || "")}</div>` : `<div class="mono">${esc("SPECIMEN · NOT SIGNED · " + VER(t))}</div>`);
+    const head = E.printHead(TYPES[t], acc ? `<div class="mono">${esc(noOf(acc))}</div>` : `<div class="mono">SPECIMEN · NOT SIGNED</div>`);
     const secs = sectionsFor(t, !!pr?.old);
     const d = acc?.details || {};
     const accBox = acc ? `<div class="lg-print"><section class="lg-sec lg-acc"><h4>AGREEMENT RECORD</h4><table class="ol-grid"><tbody>
-        ${[["Acceptance No", acc.ref_no], ["Agreement", TYPES[t]], ["Version", acc.terms_version], ["Name", acc.full_name], ["Role", acc.role === "admin" ? "Managing Director (full access)" : acc.role === "staff" ? "Employee (staff)" : acc.role],
+        ${[["Acceptance No", noOf(acc)], ["Agreement", TYPES[t]], ["Version", acc.terms_version], ["Name", acc.full_name], ["Role", acc.role === "admin" ? "Managing Director (full access)" : acc.role === "staff" ? "Employee (staff)" : acc.role],
           ["Email", acc.email || d.email], ["Username", d.username], ["Employee No", d.employee_no], ["Position", d.position], ["Account No", d.account_no], ["Application No", d.application_no],
           ["Business Name", d.business_name], ["Phone", d.phone], ["Public ID", d.public_id], ["Login ID", d.login_id || acc.user_id], ["Customer ID", d.customer_id || acc.customer_id],
           ["Agreed On (Date and Time)", `${E.dateTime(acc.accepted_at)} (Philippine time)`], ["Agreed", "YES — \"I have read all and I agree\" ticked and submitted"],
@@ -173,8 +181,8 @@
       </tbody></table>
       <p class="pdecl">THIS RECORD WAS MADE BY THE EMON OVERRUNS ERP SYSTEM SERVER WHEN THE PERSON ABOVE PRESSED SUBMIT. IT CANNOT BE CHANGED OR DELETED. IT IS AN ELECTRONIC DOCUMENT AND AN ELECTRONIC SIGNATURE UNDER REPUBLIC ACT NO. 8792.</p>
       <div class="lg-proof"><div class="lgp-sig">${pr?.pic ? `<img src="${esc(pr.pic)}" alt="Signature">` : ""}<i></i><b>${esc(String(acc.full_name || "").toUpperCase())}</b><small>SIGNED ELECTRONICALLY · ${esc(E.dateTime(acc.accepted_at))}</small></div>
-        <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(acc.ref_no || "")}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
-      : `<p class="lg-specnote">SPECIMEN: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE DIGITAL SIGNATURE AND A QR TO VERIFY.</p>`;
+        <div class="lgp-qr"><img src="${E.qrDataUrl("EMONLT|" + acc.ref_no)}" alt="Verify QR"><small class="mono">${esc(noOf(acc))}</small><small>SCAN TO VERIFY</small></div></div></section></div>`
+      : `<p class="lg-specnote">SPECIMEN OF ${esc(VER(t))}: THE TEXT ONLY, NOT AN ACCEPTANCE. EACH PERSON'S SIGNED COPY CARRIES THE AGREEMENT RECORD (NAME, DATE AND TIME, IP ADDRESS, DEVICE, LOCATION, TEXT FINGERPRINT), THE DIGITAL SIGNATURE AND A QR TO VERIFY.</p>`;
     // 3.99.523: ONE PAGE WHEN IT FITS: the terms in two columns, the summary across the top; never a half empty page
     // (before, every page held only two parts); a long one goes on to the next page by itself
     return [`${head}<div class="lg-print lg-cols">${secs.map(([h, b]) => `<section class="lg-sec"><h4>${esc(h)}</h4>${b}</section>`).join("")}</div>${accBox}`];
@@ -189,16 +197,22 @@
     const old = !!h0 && h0 === acc.terms_hash;
     return { match: old || (!!h && h === acc.terms_hash), old, pic };
   }
-  const printTerms = async (acc, t = "portal") => E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${acc.ref_no} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t, await proofOf(acc)), { locked: !!acc });
+  const printTerms = async (acc, t = "portal") => {
+    const [proof] = await Promise.all([proofOf(acc), withNo([acc])]);
+    E.openPreview(acc ? `${TYPES[typeOf(acc.terms_version)]} ${noOf(acc)} ${acc.full_name || ""}` : `${TYPES[t]} ${REL}`, pages(acc, t, proof), { locked: !!acc, secId: noOf(acc), nameTop: true });
+  };
   // 3.99.523: the Verification page: an LT- acceptance no (or the QR of a signed agreement): found or not, few details (SQL 210)
+  // 3.99.789: a running number typed by hand (SQL 328): the staff see the agreement; everyone else is asked to scan the QR code
   async function legalVerify(code) {
-    const { data, error } = await sb.rpc("legal_verify", { p_ref: code }).then((r) => r, (e) => ({ error: e }));
-    if (error) return null;
+    const typed = /^\d+$/.test(code);
+    const { data, error } = await sb.rpc(typed ? "legal_find" : "legal_verify", typed ? { p_no: code } : { p_ref: code }).then((r) => r, (e) => ({ error: e }));
+    if (error || (typed && !data?.found && !data?.scan)) return null; // not an agreement: searched as any other number
+    if (data?.scan) return `<div class="vf-bad"><div class="vf-seal">${ic("qr")}</div><div class="vf-title">SCAN THE QR CODE</div><div class="vf-sub">To check an agreement, scan the QR code on its paper.</div></div>`;
     if (!data?.found) return `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NOT FOUND</div><div class="vf-sub">No agreement was accepted with the no <b>${esc(String(code).toUpperCase())}</b>. The paper may be a copy: contact us.</div></div>`;
     const t = typeOf(data.terms_version);
     return `<div class="vf-ok vf-cv"><div class="vf-seal">${ic("check")}</div><div class="vf-title">AGREED</div>
       <div class="vf-sub"><b>${esc(NAME(t))} · ACCEPTED ON ${esc(E.dateTime(data.accepted_at))}</b></div>
-      <table class="vf-fields"><tbody><tr><th>Acceptance No</th><td>${esc(data.ref_no)}</td></tr><tr><th>Agreement</th><td>${esc(NAME(t))}</td></tr>
+      <table class="vf-fields"><tbody><tr><th>Acceptance No</th><td>${esc(noOf(data))}</td></tr><tr><th>Agreement</th><td>${esc(NAME(t))}</td></tr>
         <tr><th>Version</th><td>${esc(data.terms_version)}</td></tr><tr><th>Accepted By</th><td>${esc(data.name || "")}</td></tr>
         <tr><th>Accepted On</th><td>${esc(E.dateTime(data.accepted_at))}</td></tr><tr><th>Text Fingerprint</th><td class="mono">${esc(data.hash)}…</td></tr></tbody></table>
       <small class="vf-checked">Kept on the server for good · cannot be changed or deleted · checked ${esc(E.dateTime(new Date().toISOString()))} · ${esc(E.APP)}</small></div>`;
@@ -300,7 +314,7 @@
         const r = await opts.onSubmit(await sha256(plain(t)), device(), extra);
         if (!r?.ok) { ready(); return toast(r?.error || "Could not record your agreement.", true); }
         ov.classList.add("out"); setTimeout(() => ov.remove(), 220);
-        toast(`Thank you. Your agreement ${r.ref_no || ""} is recorded. Your account is VERIFIED.`);
+        toast(`Thank you. Your agreement is recorded. Your account is VERIFIED.`);
         return opts.after?.(r);
       }
       const base = { p_version: VER(t), p_hash: await sha256(plain(t)), p_device: device() };
@@ -308,7 +322,8 @@
       if (error && /function|schema cache|PGRST202/i.test(error.message + (error.code || ""))) ({ data, error } = await sb.rpc("accept_legal_terms", base)); // the server has not 076 yet
       if (error) { ready(); return fail(error, "Could not record your agreement"); }
       ov.classList.add("out"); setTimeout(() => { ov.remove(); E.route(); }, 220); // the next agreement, if there is one; else the portal opens
-      toast(`Thank you. Your ${TYPES[t]} ${data?.ref_no || ""} is recorded.`);
+      if (data) await withNo([data]);
+      toast(`Thank you. Your ${TYPES[t]} ${noOf(data)} is recorded.`);
     };
   }
 
@@ -324,13 +339,15 @@
       isAdmin() ? sb.from("legal_rejections").select("terms_version, rejected_at").eq("user_id", pid).order("rejected_at", { ascending: false }).limit(20).then((r) => r, () => ({ data: [] })) : { data: [] }]);
     if (!el.isConnected) return;
     if (acc.error) { el.innerHTML = `<div class="empty">The agreements could not be loaded.</div>`; return; }
+    await withNo(acc.data);
+    if (!el.isConnected) return;
     const of = (list, t) => (list || []).find((r) => r.terms_version === VER(t));
     const types = needsOf(em);
     el.innerHTML = `<div class="lgx-docs">${types.map((t) => {
       const mine = of(acc.data, t), no = mine ? null : of(rej.data, t);
       return `<article class="lgx-doc"><span class="lgx-doc-ic">${ic(t === "portal" ? "shield" : "handshake")}</span>
         <div class="lgx-doc-m"><b>${esc(TYPES[t])}</b><small>${esc(FOR[t])} · Version ${esc(REL)}</small>
-          ${mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(mine.ref_no || "")}</span>` : `<span class="lgx-no">${ic(no ? "x" : "clock")} ${no ? `Rejected ${esc(mdy(no.rejected_at))}` : "Not agreed yet"}</span>`}</div>
+          ${mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(noOf(mine))}</span>` : `<span class="lgx-no">${ic(no ? "x" : "clock")} ${no ? `Rejected ${esc(mdy(no.rejected_at))}` : "Not agreed yet"}</span>`}</div>
         <div class="lgx-doc-t"><button type="button" class="btn small" data-read="${t}" title="Read" aria-label="Read ${esc(TYPES[t])}">${ic("eye")}</button>
           <button type="button" class="btn small" data-pr="${t}" title="Print" aria-label="Print ${esc(TYPES[t])}">${ic("print")}</button></div></article>`; }).join("")}</div>`;
     $$("[data-read]", el).forEach((b) => (b.onclick = () => showTerms(b.dataset.read)));
