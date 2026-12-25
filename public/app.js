@@ -1240,7 +1240,7 @@
     if (!isNo(t)) return t;
     const [, l, d] = /^([A-Z]+)(\d+)$/.exec(b);
     if (NO_YEAR.test(l) && /^20\d{6,}$/.test(d)) return `${l}-${d.slice(0, 4)}-${d.slice(4)}`;
-    if (NO_MONTH.test(l) && /^20\d\d(0[1-9]|1[0-2])\d{4,}$/.test(d)) return `${l}-${d.slice(0, 6)}-${d.slice(6)}`;
+    if (NO_MONTH.test(l) && /^20\d\d(0[1-9]|1[0-2])\d{3,}$/.test(d)) return `${l}-${d.slice(0, 6)}-${d.slice(6)}`;
     if (l === "A" && /^20\d{9,}$/.test(d)) return `A-${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
     if (/^(BD|MN)$/.test(l) && /^20\d{9,}$/.test(d)) return l + d;
     return t;

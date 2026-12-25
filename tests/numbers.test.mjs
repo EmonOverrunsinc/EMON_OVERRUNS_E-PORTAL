@@ -13,7 +13,7 @@ test("an EOID is the same with, without or with other dashes", () => {
 });
 
 test("the other numbers get the dashes they are saved with, and a right one stays", () => {
-  for (const no of ["INV-202610-0001", "PO-202611-0002", "OR-202610-0001", "CV-202612-0012", "INS-202612-0003", "QC-2026-0044", "A-2026-1004-001", "BD20261004001", "LT-20261225001-0A1F", "SHOP-1-20261119", "DSR-SHOP1-20261119"]) {
+  for (const no of ["INV-202610-0001", "PO-202611-0002", "OR-202610-0001", "CV-202612-0012", "CV-202612-012", "INS-202612-0003", "QC-2026-0044", "A-2026-1004-001", "BD20261004001", "LT-20261225001-0A1F", "SHOP-1-20261119", "DSR-SHOP1-20261119"]) {
     assert.equal(recNo(no), no); assert.equal(recNo(no.replace(/-/g, "").toLowerCase()), no);
   }
 });
