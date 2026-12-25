@@ -77,7 +77,7 @@
     let rows = all;
     const show = () => {
       const q = $("#sbQ").value.trim().toUpperCase();
-      rows = q ? all.filter((r) => [r.serial_no, r.product, r.code, r.batch, r.invoice_no, r.order_no, r.customer_name].some((v) => String(v || "").toUpperCase().includes(q))) : all;
+      rows = q ? all.filter((r) => [r.serial_no, r.product, r.code, r.batch, r.invoice_no, r.order_no, r.customer_name].some((v) => E.finds([v], q))) : all;
       const pcs = rows.reduce((s, r) => s + num(r.pcs), 0), tot = rows.reduce((s, r) => s + num(r.total), 0);
       $("#sbTiles").innerHTML = `<div class="rec-tile"><small>Boxes</small><b>${qtyText(rows.length)}</b></div><div class="rec-tile"><small>Pcs</small><b>${qtyText(pcs)}</b></div><div class="rec-tile ok"><small>Total</small><b>PHP ${peso(tot)}</b></div>`;
       $("#sbGrid").innerHTML = E.grid({ cols, rows, pick: true, empty: all.length ? "No sold box matches." : "No sold box yet: boxes become SOLD when their order is completed and invoiced." });
@@ -515,7 +515,7 @@
     const m = E.modal(`Delivery By · ${o.order_no}`, `<input type="search" class="asg-q" placeholder="Search name or EOID" aria-label="Search employees">
       <div class="asg-list">${(ppl || []).map(row).join("") || `<div class="empty">No active employees.</div>`}</div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
-    $(".asg-q", m.el).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$(".asg-row", m.el).forEach((r) => (r.hidden = q && !r.textContent.toLowerCase().includes(q))); };
+    $(".asg-q", m.el).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$(".asg-row", m.el).forEach((r) => (r.hidden = !E.finds([r.textContent], q))); };
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
       E.setBusy(e.currentTarget, true);

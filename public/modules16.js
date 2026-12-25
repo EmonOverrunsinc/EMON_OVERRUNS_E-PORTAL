@@ -477,7 +477,7 @@
     };
     const draw = () => {
       const q = $("#laQ").value.trim().toLowerCase();
-      const list = people.filter((x) => !q || [nameOf(x), x.p?.email, x.p?.username, x.emp?.employee_no, x.emp?.position].some((t) => String(t || "").toLowerCase().includes(q)));
+      const list = people.filter((x) => E.finds([nameOf(x), x.p?.email, x.p?.username, x.emp?.employee_no, x.emp?.position], q));
       $("#laRes").innerHTML = list.length ? `<div class="dv-list">${list.map((x) => row(x, people.indexOf(x))).join("")}</div>` : `<div class="empty">No one matches.</div>`;
       $$("#laRes .dv-card").forEach((c) => { const go = () => person(people[+c.dataset.i], free, again); c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
       $$("#laRes [data-dq]").forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.dq, again)));
