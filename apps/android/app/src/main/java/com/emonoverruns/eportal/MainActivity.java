@@ -24,7 +24,9 @@ import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Gravity;
+import android.view.Display;
 import android.view.View;
+import android.view.WindowManager;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.view.ViewGroup;
@@ -122,6 +124,7 @@ public class MainActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         setContentView(root);
+        fastScreen();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -188,13 +191,32 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); nfc.resume(); if (updater != null) updater.check(false); }
+    protected void onResume() { super.onResume(); fastScreen(); web.onResume(); nfc.resume(); if (updater != null) updater.check(false); }
 
     @Override
     protected void onPause() { nfc.pause(); web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     @Override
     protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+    // 3.11: the highest refresh rate of the screen (90, 120 or 144 pictures a second) at the size it uses now. Many phones
+    // keep an app at 60 when it does not ask. The phone's own setting and its battery saver still decide.
+    private void fastScreen() {
+        try {
+            Display screen = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+            if (screen == null) return;
+            Display.Mode now = screen.getMode(), best = now;
+            for (Display.Mode m : screen.getSupportedModes()) {
+                if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate() + 0.5f) best = m;
+            }
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            if (lp.preferredDisplayModeId != best.getModeId()) {
+                lp.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(lp);
+            }
+            if (Build.VERSION.SDK_INT >= 35) web.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+        } catch (RuntimeException e) { /* the screen stays at the rate the phone gives */ }
+    }
 
     // ---------- the phone's own Back button ----------
     // 3.6: Android 16 no longer calls onBackPressed() for apps built for it (targetSdk 36), so Back closed the app.

@@ -2913,8 +2913,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="cx-ticks"><div><small>Defect</small>${ticks(DEFECT, m.defect_category, (k, v) => (m.defect_detail ? `${v}: ${m.defect_detail}`.toUpperCase() : v))}</div>
         <div><small>Customer Request</small>${ticks(ACTION, m.requested_action, (k, v) => (k === "discount" && m.rate > 0 ? `${v} ${peso(m.rate)} PHP` : v))}
           ${set ? `<small class="cx-sub">Settle By</small>${ticks(SETTLE, set, (k, v) => v)}` : ""}</div></div>
-      <div class="cx-amt"><div><small>Credit Amount (PHP)</small><b>${esc(peso(m.request_amount))}</b>${m.rate > 0 ? `<span>${esc(`${m.qty} × ${peso(m.rate)}`)}</span>` : ""}</div>
-        <div><small>Amount in Words</small><span class="words">${esc(words(m.request_amount))}</span>
+      <div class="cx-amt"><div class="cx-a"><small>Credit Amount (PHP)</small><b>${esc(peso(m.request_amount))}</b>${m.rate > 0 ? `<span>${esc(`${m.qty} × ${peso(m.rate)}`)}</span>` : ""}</div>
+        <div class="cx-a"><small>Amount in Words</small><span class="words">${esc(words(m.request_amount))}</span>
           ${set ? `<span class="cx-how">${offBalance(m) ? "Taken off the customer's balance (account credit)." : `Given back to the customer by ${esc(SETTLE[set].toLowerCase())}; the balance does not change.`}</span>` : ""}</div></div>
       ${cxSec("Warehouse Check", "Office use only")}${cxKv([["Assigned By", m.assigned_by], ["Status", (m.factory_status || "").toUpperCase()], ["Inspection Notes", m.inspection_notes, "wide"]])}
       ${sigs("Customer Signature", "Approval Signature", sign)}`;

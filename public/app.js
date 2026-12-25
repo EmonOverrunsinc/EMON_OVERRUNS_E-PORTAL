@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.814"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.815"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.814"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.815"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -340,6 +340,24 @@
       if ((n.nodeType === 1 ? n : n.parentElement)?.closest("#main, .modal")) coverAmounts(n);
       else if (n.nodeType === 1) n.querySelectorAll("#main, .modal").forEach(coverAmounts);
     }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  // 3.99.815: MARKS IN PLACE OF :has(). A details box without any input is .ro, the row of a sold box is .bx-sold-row. The
+  // styles asked this with :has() for every child, so one small change anywhere made the browser style the whole page again.
+  const markBox = (f) => f.classList.toggle("ro", !f.querySelector("input, select, textarea"));
+  function markIn(n) {
+    if (n.matches(".fields")) markBox(n);
+    n.querySelectorAll(".fields").forEach(markBox);
+    (n.matches(".home-hero") ? [n] : n.querySelectorAll("#main > .home-hero")).forEach((h) => h.parentElement.classList.add("home-pg"));
+    n.querySelectorAll("#fbGrid .pill.bx-sold").forEach((p) => p.closest("tr")?.classList.add("bx-sold-row"));
+  }
+  new MutationObserver((ms) => {
+    const seen = new Set();
+    for (const m of ms) {
+      const f = m.target.closest?.(".fields");
+      if (f) seen.add(f);
+      for (const n of m.addedNodes) if (n.nodeType === 1 && n.isConnected) { markIn(n); if (n.closest("#fbGrid")) markIn(n.closest("#fbGrid").parentElement); }
+    }
+    seen.forEach(markBox);
   }).observe(document.documentElement, { childList: true, subtree: true });
   const eyeInner = () => `${ic("eye")}<span>${eyeOpen() ? "Hide Amounts" : "Show Amounts"}</span>`;
   const eyeBtn = (key) => (isAdmin() && EYE_PAGES.has(key) ? `<button type="button" class="btn small amt-eye${eyeOpen() ? "" : " shut"}" id="amtEye" aria-label="${eyeOpen() ? "Hide" : "Show"} amounts">${eyeInner()}</button>` : "");
@@ -2124,6 +2142,9 @@
     slow = setTimeout(() => { if (main.isConnected) content.classList.add("was-slow"); }, 700); // slow internet: a small wheel
     return true;
   }
+  // 3.99.815: false while the page stands at the top (asking the browser for it lays out the whole new page at once)
+  let scrolled = false;
+  window.addEventListener("scroll", () => { scrolled = window.scrollY > 0; }, { passive: true });
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? !!S.mainDirector : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -2160,7 +2181,8 @@
       const old = showKept(content, samePage);
       if (oldH && !old) holdHeight($("#main", content), oldH);
       slideIn(content);
-      if (!samePage) window.scrollTo({ top: (old && navDir === "back" && pageMemo.get(location.hash)?.y) || 0 });
+      const top = (old && navDir === "back" && pageMemo.get(location.hash)?.y) || 0;
+      if (!samePage && (top || scrolled)) window.scrollTo({ top });
       bindBack("#dashboard");
       refreshBadges();
       return;
@@ -2916,8 +2938,12 @@
   }
   // 3.91.1: the blocks of details of one page (one under the other on an iPad) get the same label width, so all the
   // values start on one straight line (each block sized its labels by its own longest one)
+  // 3.99.815: only when its words or its width changed (it ran after every change on the page, with a new layout each time)
+  const fitFor = new WeakMap();
+  const sameFit = (el, key) => { const k = `${document.fonts?.status}|${key}`; if (fitFor.get(el) === k) return true; fitFor.set(el, k); return false; };
   const alignFields = () => $$(".formgrid").forEach((g) => {
     const fs = [...g.children].filter((x) => x.classList.contains("fields"));
+    if (fs.length && sameFit(g, `${g.clientWidth}|${fs.map((f) => f.textContent.length + (f.hidden ? "h" : "") + f.children.length)}`)) return;
     if (g.style.getPropertyValue("--lab")) g.style.removeProperty("--lab");
     if (fs.length < 2) return;
     const tracks = fs.map((f) => getComputedStyle(f).gridTemplateColumns.split(" ")).filter((t) => t.length === 2);
@@ -2938,6 +2964,8 @@
   const fitBoxes = () => {
     const bs = $$("#main .idbox > b, #main .rec-tile > b");
     if (!bs.length) return;
+    const main = $("#main");
+    if (sameFit(main, `${main.clientWidth}|${bs.length}|${bs.map((b) => b.textContent + (b.offsetParent ? "" : "h")).join("|")}`)) return;
     bs.forEach((b) => { b.parentElement.classList.remove("ib-wide"); b.style.fontSize = ""; b.style.whiteSpace = "nowrap"; });
     const over = bs.map((b) => [b, b.clientWidth, b.scrollWidth]).filter(([, room, sw]) => room && sw > room + 0.5).map(([b, room, sw]) => [b, room, sw, parseFloat(getComputedStyle(b).fontSize)]);
     over.forEach(([b, room, sw, fs]) => { b.style.fontSize = Math.max(12, Math.floor(fs * (room / sw) * 10) / 10 - 0.2) + "px"; });
@@ -2950,6 +2978,7 @@
   };
   // 3.99.207: a profile name fits ONE line (smaller writing, down to 15 px); only a very long name goes on 2 lines
   const fitNames = () => $$("#main .cust-hero .ch-name h2").forEach((h) => {
+    if (sameFit(h, `${h.parentElement.clientWidth}|${h.textContent}`)) return;
     h.style.fontSize = ""; h.style.whiteSpace = "nowrap";
     if (!shrink(h, 15)) h.style.whiteSpace = "normal";
   });
@@ -2961,12 +2990,18 @@
     const tw = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.nodeValue.includes("-") && !t.parentElement?.closest(".nw, script, style, textarea, select, option, svg, [contenteditable]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
     const todo = [];
     while (tw.nextNode()) todo.push(tw.currentNode);
+    // 3.99.815: all the reading first, then all the writing (one by one, the browser laid out the page again at every code)
+    const work = [];
     for (const t of todo) {
-      const txt = t.nodeValue, parts = [];
-      let at = 0, m;
+      const parts = [];
+      let m;
       CODE_RE.lastIndex = 0;
-      while ((m = CODE_RE.exec(txt))) { if (m[0].length > 28) continue; parts.push([m.index, m[0]]); }
-      if (!parts.length) continue;
+      while ((m = CODE_RE.exec(t.nodeValue))) { if (m[0].length > 28) continue; parts.push([m.index, m[0]]); }
+      if (parts.length) work.push([t, parts, /flex|grid/.test(getComputedStyle(t.parentElement).display)]);
+    }
+    for (const [t, parts, boxes] of work) {
+      const txt = t.nodeValue;
+      let at = 0;
       const frag = document.createDocumentFragment();
       for (const [i, code] of parts) {
         if (i > at) frag.append(txt.slice(at, i));
@@ -2975,7 +3010,7 @@
       }
       if (at < txt.length) frag.append(txt.slice(at));
       // 3.99.720: in a row of boxes (flex) every piece would become its own box with a gap: the whole text stays in one
-      if (parts.length && frag.childNodes.length > 1 && /flex|grid/.test(getComputedStyle(t.parentElement).display)) { const one = document.createElement("span"); one.append(frag); t.replaceWith(one); continue; }
+      if (boxes && frag.childNodes.length > 1) { const one = document.createElement("span"); one.append(frag); t.replaceWith(one); continue; }
       t.replaceWith(frag);
     }
   });
@@ -4860,6 +4895,7 @@
     // the list may still be loading: wait until the page is long enough (up to 10 seconds; the person's own scroll or
     // press ends it), open the lists that were on Show All, then go back to where it was
     let tries = 0, stop = false;
+    if (!m.y && !m.all.length) return; // it was left at the top: nothing to go back to
     const all = new Set(m.all), n = navs, mine = ["wheel", "touchstart", "pointerdown", "keydown"];
     const halt = () => { stop = true; mine.forEach((k) => removeEventListener(k, halt)); };
     mine.forEach((k) => addEventListener(k, halt, { passive: true }));
