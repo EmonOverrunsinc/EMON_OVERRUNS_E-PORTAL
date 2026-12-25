@@ -452,3 +452,65 @@ test("333: a new app replaces the old one only when it is confirmed; EMON HASAN 
   assert.equal(J("dan", "device_hold()", m).otp, false);
   assert.deepEqual(events("dan").filter((e) => e.startsWith("otp_")), ["otp_on", "otp_on:REPLACED THE OLD APP", "otp_off:BY EMON HASAN"]);
 });
+
+// ---------- SQL 338: the passcode after the ID card ----------
+let CARD = "", PASS = "805213";
+const card = (d, fn = "state", code = PASS, o = {}) => JSON.parse(ask(null, `select to_jsonb(public.${fn === "state" ? `card_passcode_state('${CARD}')` : `card_passcode('${CARD}', '${code}', 'TEST PHONE')`})`, { d, ...o }));
+const calm = () => db("delete from private.rate_hits; delete from private.login_blocks; set session_replication_role = replica; delete from public.login_log where event in ('wrong_password','blocked')");
+
+test("338: the passcode is made on an open device with the password; an easy one is refused; nobody reads it", { skip }, () => {
+  calm();
+  db(`set session_replication_role = replica; update auth.users set email_confirmed_at = now() where id = '${U.dan}';
+    insert into public.employees (id, employee_no, first_name, last_name, email, status, profile_id, date_of_birth) values ('60000000-0000-4000-8000-000000000001', 'EOID-2026-0901', 'DAN', 'LIM', 'dan@example.test', 'active', '${U.dan}', '1990-07-24');
+    insert into public.employee_cards (id, employee_id, card_no, valid_until, activated_at) values ('60000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000001', 'EOID-2026-0901', current_date + 90, now());
+    insert into private.employee_card_keys (card_id, secret) values ('60000000-0000-4000-8000-000000000002', '${"AB".repeat(20)}') on conflict (card_id) do update set secret = excluded.secret;`);
+  CARD = `EMONID|EOID-2026-0901|${"AB".repeat(20)}`;
+  const t = fresh("dan"), n = fresh("pc-new"); signIn("dan", t); signIn("dan", n);
+  assert.deepEqual(J("dan", "passcode_state()", t), { on: false });
+  assert.equal(card("dan"), "none");
+  for (const f of ["passcode_state()", `passcode_set('${PASS}', 'Right-pass-1')`, "passcode_remove()"]) assert.throws(() => J("dan", f, n), /Not allowed|Open this device first/, f);
+  for (const c of ["111111", "123456", "654321", "890123", "121212", "123123", "072490", "240790", "900724"]) assert.equal(J("dan", `passcode_set('${c}', 'Right-pass-1')`, t).weak, true, c);
+  assert.match(J("dan", "passcode_set('12a456', 'Right-pass-1')", t).why, /6 numbers/);
+  assert.match(J("dan", `passcode_set('${PASS}', 'wrong')`, t).why, /Wrong password/);
+  assert.equal(J("dan", `passcode_set('${PASS}', 'Right-pass-1')`, t).ok, true);
+  assert.equal(J("dan", "passcode_state()", t).on, true);
+  assert.throws(() => db("set role authenticated; select hash from private.login_passcodes"), /permission denied/);
+  assert.throws(() => ask("dan", `select private.passcode_session('${U.dan}')`, t), /permission denied/);
+  assert.throws(() => ask(null, `select private.passcode_session('${U.dan}')`, n), /permission denied/);
+});
+
+test("338: the card and the passcode sign in only on a device that is open for this person", { skip }, () => {
+  calm();
+  assert.equal(card("dan"), "ready");
+  const r = card("dan", "go");
+  assert.equal(r.ok, true); assert.match(r.token, /^[a-z2-7]{12}$/);
+  assert.equal(db(`select s.aal || ' ' || a.authentication_method || ' ' || r.revoked || ' ' || r.user_id from auth.refresh_tokens r join auth.sessions s on s.id = r.session_id join auth.mfa_amr_claims a on a.session_id = s.id where r.token = '${r.token}'`), `aal1 password false ${U.dan}`);
+  // a new device, another person's device, one that ended or is held: the password, also with the right passcode
+  const no = (d) => { assert.equal(card(d), "new_device", d); assert.deepEqual(card(d, "go"), { ok: false, password: true }, d); };
+  no("pc-new"); no("pc-never"); no("ben");
+  const row = (v) => db(`set session_replication_role = replica; update public.user_devices set ${v} where user_id = '${U.dan}' and device_id = '${dev("dan")}'`);
+  calm(); row("expires_at = now() - interval '1 day'"); no("dan"); row("expires_at = null, held = 'X'"); no("dan"); row("held = null");
+  // a card that ended, and a wrong code of the card
+  db("set session_replication_role = replica; update public.employee_cards set status = 'blacklisted' where card_no = 'EOID-2026-0901'");
+  assert.equal(card("dan"), "none"); assert.equal(card("dan", "go").token, undefined);
+  db("set session_replication_role = replica; update public.employee_cards set status = 'active' where card_no = 'EOID-2026-0901'");
+  const good = CARD; CARD = good.replace(/AB$/, "AC"); assert.equal(card("dan"), "none"); assert.equal(card("dan", "go").ok, false); CARD = good;
+});
+
+test("338: 3 wrong passcodes stop the device, 10 in a row remove the passcode, a right one starts the count again", { skip }, () => {
+  calm(); db("update private.login_passcodes set tries = 0");
+  const bad = () => card("dan", "go", "999990");
+  assert.equal(bad().left, 2); assert.equal(bad().left, 1); assert.equal(bad().blocked, true);
+  assert.equal(card("dan", "go").blocked, true); // the right one too
+  calm(); assert.equal(card("dan", "go").ok, true);
+  assert.equal(db("select tries from private.login_passcodes"), "0");
+  for (let i = 0; i < 10; i++) { calm(); assert.equal(bad().ok, false); }
+  calm(); assert.equal(card("dan"), "none");
+  assert.equal(events("dan").at(-1), "passcode_off:10 WRONG PASSCODES");
+  assert.equal(db(`select count(*) from public.notifications where user_id = '${U.dan}' and title = 'PASSCODE REMOVED'`), "1");
+  // made again and removed by the person; the update can run again
+  const t = fresh("dan"); J("dan", `passcode_set('${PASS}', 'Right-pass-1')`, t);
+  assert.match(db(readFileSync(new URL("338_passcode.sql", SUPA), "utf8")).split("\n").pop(), /^338 OK/);
+  assert.equal(card("dan"), "ready");
+  ask("dan", "select public.passcode_remove()", t); assert.equal(card("dan"), "none");
+});
