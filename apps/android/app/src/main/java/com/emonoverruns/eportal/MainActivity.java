@@ -13,6 +13,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
+import android.nfc.NfcAdapter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -67,7 +68,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * EMON OVERRUNS ERP SYSTEM for Android 3.0: the live ERP System in the app's own browser (Android WebView), not in Chrome.
+ * EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE for Android 3.0: the live BMS in the app's own browser (Android WebView), not in Chrome.
  * No address bar, a loading circle while a page opens, PRINT opens the Android print window at once, DOWNLOAD saves the
  * file in Downloads at once, and uploads, the camera, the microphone and the location work inside the app.
  */
@@ -92,6 +93,7 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private String pageScript = "";
+    private Nfc nfc; // 3.8: NFC Scan
     private Updater updater; // 3.3: the app updates itself (not inside a chat bubble)
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -143,6 +145,10 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
+        // 3.8: the answer of the chip goes only to the portal's own page
+        nfc = new Nfc(this, (json) -> ui.post(() -> {
+            if (SITE.equals(origin)) web.evaluateJavascript("window.__eoNfc && window.__eoNfc(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")", null);
+        }));
         web.addJavascriptInterface(new Bridge(), "EOAndroid");
         pageScript = readAsset("portal.js");
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -166,7 +172,13 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri link = intent.getData();
-        if (link != null && SITE.equals(originOf(link.toString()))) web.loadUrl(link.toString());
+        if (link == null || !SITE.equals(originOf(link.toString()))) return;
+        // 3.8: an ID card held on the phone while the app is open: only the Sign In page uses it, the open page stays
+        if (NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
+            if (SITE.equals(origin)) web.evaluateJavascript("window.__eoCard && window.__eoCard(" + jsString(link.toString()) + ")", null);
+            return;
+        }
+        web.loadUrl(link.toString());
     }
 
     @Override
@@ -176,10 +188,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); if (updater != null) updater.check(false); }
+    protected void onResume() { super.onResume(); web.onResume(); nfc.resume(); if (updater != null) updater.check(false); }
 
     @Override
-    protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+    protected void onPause() { nfc.pause(); web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     @Override
     protected void onDestroy() { web.destroy(); super.onDestroy(); }
@@ -257,7 +269,7 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         box.addView(t);
         TextView d = new TextView(this);
-        d.setText("Check the Wi-Fi or mobile data. The ERP System opens again by itself.");
+        d.setText("Check the Wi-Fi or mobile data. The BMS opens again by itself.");
         d.setTextSize(14);
         d.setTextColor(Color.parseColor("#5B667D"));
         d.setGravity(Gravity.CENTER);
@@ -286,7 +298,7 @@ public class MainActivity extends Activity {
         loader.animate().alpha(0f).setDuration(250).withEndAction(() -> loader.setVisibility(View.GONE)).start();
     }
 
-    // ---------- pages: the ERP System and its files stay in the app; other sites open outside ----------
+    // ---------- pages: the BMS and its files stay in the app; other sites open outside ----------
     private static String originOf(String u) {
         try { Uri x = Uri.parse(u); return x.getScheme() + "://" + x.getHost() + (x.getPort() > 0 ? ":" + x.getPort() : ""); }
         catch (Exception e) { return ""; }
@@ -326,7 +338,7 @@ public class MainActivity extends Activity {
             origin = originOf(url);
             if (SITE.equals(origin)) {
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) v.evaluateJavascript(pageScript, null);
-                // the files server of the ERP System (uploads open from its signed links)
+                // the files server of the BMS (uploads open from its signed links)
                 v.evaluateJavascript("(window.EMON_CONFIG && window.EMON_CONFIG.supabaseUrl) || ''", (res) -> {
                     String o = originOf(res == null ? "" : res.replace("\"", ""));
                     if (o.matches("https://[a-z0-9]{10,40}\\.supabase\\.co")) filesOrigin = o;
@@ -365,7 +377,7 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // the camera (scanning codes) and the microphone (voice notes), for the ERP System only
+        // the camera (scanning codes) and the microphone (voice notes), for the BMS only
         @Override
         public void onPermissionRequest(PermissionRequest r) {
             if (!SITE.equals(originOf(r.getOrigin().toString()))) { r.deny(); return; }
@@ -572,13 +584,13 @@ public class MainActivity extends Activity {
         return nm == null || nm.areNotificationsEnabled() ? "granted" : "denied";
     }
 
-    // ---------- what the ERP System page can ask the app (only from the ERP System itself) ----------
+    // ---------- what the BMS page can ask the app (only from the BMS itself) ----------
     private class Bridge {
         @JavascriptInterface
         public void print(String title) {
             if (!SITE.equals(origin)) return;
             ui.post(() -> {
-                String job = safeName(title == null || title.trim().isEmpty() ? "ERP System" : title.trim());
+                String job = safeName(title == null || title.trim().isEmpty() ? "BMS" : title.trim());
                 PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                 PrintAttributes a = new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                         .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
@@ -594,7 +606,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.6"; }
+        public String version() { return "3.10"; }
+
+        // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
+        @JavascriptInterface
+        public String nfcState() { return nfc.state(); }
+
+        @JavascriptInterface
+        public void nfcStart(String link) {
+            if (!SITE.equals(origin) || !(link == null || link.isEmpty() || link.startsWith(SITE + "/#card/"))) return;
+            ui.post(() -> nfc.start(link));
+        }
+
+        @JavascriptInterface
+        public void nfcStop() { if (SITE.equals(origin)) ui.post(() -> nfc.stop()); }
 
         // 3.4: one sign-in for the whole app (main window, chat bubble, Reply in the alert): see Session
         @JavascriptInterface

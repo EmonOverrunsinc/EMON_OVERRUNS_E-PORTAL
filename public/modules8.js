@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — the customer's standing (3.18) and Request menu (3.10).
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — the customer's standing (3.18) and Request menu (3.10).
    STANDING: the whole record of an account (balance, overdue, limit, how it pays): TRUSTED, REGULAR or NEW.
    REQUEST (on the customer profile): Account Balance and the account status requests: Restrict (suspend), Lift Restriction,
    Close and Reopen. A status request waits for the Director, who approves or rejects it on the same profile (the Director's

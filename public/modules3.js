@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — job applicant portal, Verification (public),
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — job applicant portal, Verification (public),
    Messages (chat), Corrections, and the Edit / Delete (Director) tools used on every record
    (saved records are never edited; only the Director deletes, permanently). */
 (function () {
@@ -485,7 +485,7 @@
           : `${ic("x")} NOT THE SAME: ${esc(peso(typed))} is not the amount on record. The paper may have been changed. Do not accept it, and <a href="#contact">contact us</a>.`);
       };
     };
-    // 3.99.806: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
+    // 3.99.812: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
     // card shows the employee, a box what is in it; an invoice, a receipt and a certificate open as their record
     const showPaper = async (d) => {
       if (["invoice", "receipt", "coverage"].includes(d.kind)) { check._paper = true; try { await check(d.ref); } finally { check._paper = false; } return; }
@@ -534,6 +534,7 @@
         if (hit?.paper) return showPaper(hit.paper); // SQL 332: an ID card, a box, a QC test
         if (hit?.found) { t = String(hit.no); E.vfTrx = short; }
       }
+      t = E.recNo(t); // 3.99.809: typed with or without its dashes
       // 3.21: an employee ID card is checked by its full code; only the card no shows (the code never goes into the address)
       if (/^EMONID\|/i.test(t) && E.cardCheck) {
         $("#vfCode").value = (t.split("|")[1] || "").toUpperCase();
@@ -586,11 +587,17 @@
       // 3.72: an insurance certificate (INS-…) or an order with coverage (OR-…)
       const insHtml = await E.insVerify?.($("#vfCode").value);
       if (insHtml) { if ($("#vfResult")) { $(".verify-hero").hidden = true; $("#vfResult").innerHTML = insHtml; certButton(); } return; }
-      const shown = $("#vfCode").value;
+      let shown = $("#vfCode").value;
       if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + shown) history.replaceState(null, "", "#verify/" + encodeURIComponent(shown));
       // 3.99.403: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is checked by its record's number
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(t)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: t })).then((r) => r, () => ({ data: null })); if (old) t = old; }
-      const [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
+      let [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
+      // 3.99.809: not found as typed: the other ways the same number is saved, and the employee of an EOID (staff only)
+      if (!error && !data?.found) for (const no of [...E.noForms(t), ...(inside ? await E.eoidEmployees(t) : []).filter((x) => E.bareNo(E.eoidNo(x)) === E.bareNo(t))]) {
+        const r = await sb.rpc("verify_record", { p_code: no }).then((x) => x, () => ({}));
+        if (r.error) break;
+        if (r.data?.found) { data = r.data; if (!/^EOID/.test(E.bareNo(t))) { shown = no; if ($("#vfCode")) $("#vfCode").value = no; } break; }
+      }
       const out = $("#vfResult"); if (!out) return;
       if (error) { out.innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(E.whyText(error))}</div></div>`; return; }
       if (!data?.found) {
@@ -604,7 +611,7 @@
       const checked = new Date();
       if (E.vfTrx) setTimeout(() => { const o2 = $("#vfResult"); if (o2 && !o2.querySelector(".vf-trx")) o2.insertAdjacentHTML("afterbegin", `<div class="vf-trx">${ic("check")} TRX ID <b class="mono">${esc(E.vfTrx)}</b> · ${esc(shown)}</div>`); }, 0);
       // A found record shows on its own (no search box above it). Verification in the menu, or the
-      // ERP System name on the public page, opens the search again.
+      // BMS name on the public page, opens the search again.
       $(".verify-hero").hidden = true;
       window.scrollTo(0, 0);
       // Anyone can verify and view; only employees signed in to the portal get the VALIDATION.
@@ -636,7 +643,7 @@
     };
     if (code) run(code); else $("#vfCode").focus();
   };
-  // 3.99.806: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
+  // 3.99.812: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
   // office, never the home address) and start of work. A card that is not valid shows no person.
   const fieldsTable = (rows) => `<table class="vf-fields"><tbody>${rows.filter(([, v]) => v != null && v !== "").map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`;
   // the photo is asked for as a visitor, so everyone sees the same page (a login may not open employee files)
@@ -921,8 +928,8 @@
         <span class="cp-av">${avatarOf(c)}<i class="dot ${E.online(c.last_seen_at) ? "on" : ""}"></i></span>
         <span class="cp-who"><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small>${esc(c.job_position || "")} · ${E.online(c.last_seen_at) ? `<span class="on-txt">Active now</span>` : "Offline"}</small></span>
         ${c.unread ? `<span class="badge">${c.unread}</span>` : c.last_at ? `<small class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">${esc(chatWhen(c.last_at))}</small>` : ""}</button>`).join("");
-    const portal = !q || "emon overruns erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""}" data-c="__portal">
-        <span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span><span class="cp-who"><b>EMON OVERRUNS ERP SYSTEM<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Notifications</small></span>
+    const portal = !q || "emon overruns bms business management software erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""}" data-c="__portal">
+        <span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span><span class="cp-who"><b>EMON OVERRUNS BMS<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Notifications</small></span>
         ${CH.sysUnread ? `<span class="badge">${CH.sysUnread}</span>` : ""}</button>` : "";
     const html = portal + (people ? `<div class="cp-sec">PEOPLE</div>${people}` : "") || '<div class="empty small">No matching contacts.</div>'; // 3.99.428
     if (html === box.renderedContacts) return;
@@ -930,14 +937,14 @@
     box.innerHTML = html;
     $$(".cp-contact", box).forEach((b) => (b.onclick = () => openConversation(b.dataset.c)));
   }
-  // 3.99.291: every notification also comes as a message from EMON OVERRUNS ERP SYSTEM (read only; press Open to go there)
+  // 3.99.291: every notification also comes as a message from EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE (read only; press Open to go there)
   async function openPortalChat() {
     const p = $(".chat-panel"); if (!p) return;
     CH.other = "__portal"; CH.msgs = []; CH.sysLast = "";
     p.classList.add("in-conv");
     renderContacts();
     $(".cp-conv", p).innerHTML = `<div class="cv-head"><span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span>
-        <div><b>EMON OVERRUNS ERP SYSTEM<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Portal notifications</small></div></div>
+        <div><b>EMON OVERRUNS BMS<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Portal notifications</small></div></div>
       <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the portal can post in this conversation.</div>`;
     await loadPortalChat();
     // 3.99.428: no Mark read button: opening this chat marks its notifications read (the new ones stay marked a moment)
@@ -1140,12 +1147,12 @@
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   async function startVoice() {
     if (REC.mr || REC.starting || CH.busy) return;
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the ERP System app.", true);
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the BMS app.", true);
     const other = CH.other;
     REC.starting = true;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for the ERP System (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
+    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for the BMS (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
     finally { REC.starting = false; }
     const form = $("#cvForm");
     if (!form || CH.other !== other) { stream.getTracks().forEach((t) => t.stop()); return; }

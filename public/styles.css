@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM: desktop-accounting look (AutoCount style):
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE: desktop-accounting look (AutoCount style):
    steel-blue window chrome, green module band, grey option panels, ruled report paper. */
 :root {
   --chrome-1: #dfe9f5;
@@ -1437,7 +1437,7 @@ button.qa { border: 0; font-family: inherit; text-align: left; cursor: pointer; 
 .page .psig .line { border-top: 1px solid #111; }
 .page .pdecl { font-style: italic; color: #222; }
 .page table.soa-table th { background: #1f1f1f; color: #fff; border-color: #1f1f1f; letter-spacing: .06em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-/* official foot line: issued through the ERP System, website QR on the right */
+/* official foot line: issued through the BMS, website QR on the right */
 .page > .pg-web { align-self: stretch; justify-content: flex-end; border-top: 1px solid #111; padding-top: 2mm; }
 
 /* 2.7: a new version is offered in the profile menu; a dot on the profile button shows it */
@@ -2089,6 +2089,22 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .cl-read.bad { background: #fdecea; color: #a1281e; }
 #clMsg { margin: 2px 0 6px; }
 #clMsg .btnrow { margin-top: 8px; }
+/* the passcode: 6 dots and the number keys (sign in and My Profile) */
+.pc-title { display: block; text-align: center; color: #1d4fb0; font-size: 17px; }
+.pc-title.bad { color: #c62828; }
+.pc-pad { display: grid; justify-items: center; gap: 16px; padding: 14px 0 4px; }
+.pc-dots { display: flex; gap: 14px; }
+.pc-dots i { width: 15px; height: 15px; box-sizing: border-box; border: 2px solid #1d4fb0; border-radius: 50%; }
+.pc-dots i.on { background: #1d4fb0; }
+.pc-dots.bad { animation: pc-no .35s; } .pc-dots.bad i { border-color: #c62828; }
+@keyframes pc-no { 25%, 75% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
+.pc-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(280px, 100%); }
+.pc-keys button { display: grid; place-items: center; height: 56px; border: 1px solid #d5dff1; border-radius: 14px; background: #f4f7fd; color: #16386f; font: 700 24px/1 var(--font-arial); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pc-keys button:active { background: #1d4fb0; color: #fff; transform: scale(.96); }
+.pc-keys button svg { width: 24px; height: 24px; }
+.pc-pad.busy { opacity: .55; pointer-events: none; }
+.pc-win { display: grid; } .pc-win .vp-msg { text-align: center; }
+@media (max-height: 620px) { .pc-keys button { height: 46px; } .pc-pad { gap: 12px; padding-top: 10px; } }
 
 /* 3.23: section headings inside a page (Payroll) */
 .sec-h { font-size: 14px; margin: 14px 0 6px; color: var(--ink, #1d2b22); }
@@ -2733,11 +2749,11 @@ a.todo-chip { background: #fff7e0; border-color: #f2d27a; }
 /* the sign in: navy background, the card with a gold top */
 .login { background: radial-gradient(1200px 600px at 50% -10%, #2a5fc9 0%, #1d4fb0 35%, #1d4fb0 100%); }
 .login-card { border-top: 4px solid #f2b705; }
-.login .brand small { color: #a87b00; }
+.login .brand small { color: #a87b00; font-size: 10.5px; letter-spacing: .03em; } /* 3.99.810: the long name on one line */
 .login-below small, .login-below small a { color: #dbe6ff; }
 .login-below .verify-link .ic { color: #1d4fb0; }
 .legal-head { border-bottom: 3px solid #f2b705; }
-/* the dashboard in the theme: navy greeting, a gold ERP SYSTEM tag and edge, the shortcuts navy and royal blue with gold icons */
+/* the dashboard in the theme: navy greeting, a gold BMS tag and edge, the shortcuts navy and royal blue with gold icons */
 .home-hero h2 { color: #1d4fb0; }
 
 .todo { box-shadow: var(--shadow-1), inset 4px 0 0 #f2b705; }
@@ -3243,9 +3259,6 @@ body:has(.login) { background: #1d4fb0; }
 .page .bx1-band b, .page .bxp-sum.money b, .page .bxp-sum.money .amt b { font-size: 11pt; }
 .page .bx1-band small, .page .bxp-sum.money small { font-size: 6pt; }
 /* 3.99.75: passkeys */
-.pk-btn { width: 100%; margin-top: 8px; background: #fff; color: #1d4fb0; border: 1.5px solid #1d4fb0; }
-.pk-btn .ic { width: 18px; height: 18px; }
-.pk-say { display: block; text-align: center; color: #6b7487; font-size: 12px; margin-top: 4px; }
 .pk-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #dfe5ef; border-radius: 10px; padding: 8px 12px; }
 .pk-row small { display: block; color: #6b7487; font-size: 12px; }
@@ -4503,13 +4516,13 @@ body.os-info-open > .band-back { display: none !important; }
 .hist-fit th:nth-child(1), .hist-fit td:nth-child(1) { width: 27%; }
 /* 3.99.263: the Director's stamp in red ink on every paper */
 .eo-stamp.st-boss { --ink: #c0262d; }
-/* 3.99.265: "EMON OVERRUNS ERP SYSTEM" as one clean line (no box around ERP SYSTEM); the title badge a little smaller */
+/* 3.99.265: "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE" as one clean line (no box around BMS); the title badge a little smaller */
 
 .welcome .tbadge { font-size: 11px; padding: 2px 8px; } .welcome .tbadge .ic { width: 13px; height: 13px; }
 
 /* 3.99.266: the credit limit box a little lower, clear of the tags (iPad and phone) */
 
-/* 3.99.269: EMON OVERRUNS ERP SYSTEM in one colour; the Download Log button */
+/* 3.99.269: EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE in one colour; the Download Log button */
 
 .log-row { justify-content: flex-end; margin: 0 0 8px; }
 
@@ -4544,14 +4557,14 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.287: space between the date and the action in History; no "2 × ₱ 10,000.00" in the prize pool */
 .hist-fit td:nth-child(1) { padding-right: 14px !important; }
 .pp-row .pp-x { display: none; } .pp-row { grid-template-columns: 34px minmax(0, 1fr) auto; }
-/* 3.99.291: the ERP SYSTEM chat in the Messenger (every notification) */
+/* 3.99.291: the BMS chat in the Messenger (every notification) */
 .cp-contact.cp-sys { border-bottom: 1px solid var(--line, #e3e8f2); }
 .cp-sys .cp-av img, .cv-head .cp-av img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; background: #fff; }
 .cv-note .cv-text b { color: var(--navy, #1d4fb0); }
 .cv-note.new { border-left: 3px solid var(--gold, #f2b705); }
 .cv-note .cv-open { margin: 4px 0 0; }
 .cv-sys-foot { justify-content: center; gap: 6px; color: var(--muted, #6b7487); font-size: 12.5px; padding: 10px; }
-/* 3.99.292: EMON OVERRUNS ERP SYSTEM in one line, one style */
+/* 3.99.292: EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE in one line, one style */
 
 .cp-sys .cp-who b { white-space: nowrap; font-size: 11.5px; letter-spacing: -.01em; overflow: visible; text-overflow: clip; }
 .cp-sys .cp-who { overflow: visible; min-width: 0; } .cp-sys .cp-who .vbadge { margin-left: 3px; }
@@ -4671,7 +4684,7 @@ body.os-info-open > .band-back { display: none !important; }
 .band-back span { display: none !important; }
 .band-back svg { width: 20px !important; height: 20px !important; margin: 0 !important; }
 body:has(.chat-panel.open) .band-back { display: none !important; }
-/* 3.99.316: the ERP SYSTEM chat: full-width cards, title + text, a small Open link and the time on one line */
+/* 3.99.316: the BMS chat: full-width cards, title + text, a small Open link and the time on one line */
 .cv-note { max-width: 100% !important; width: 100%; box-sizing: border-box; padding: 10px 12px !important; }
 .cv-note .cv-text { font-size: 13.5px; line-height: 1.45; }
 .cv-note .cv-text b { display: block; margin-bottom: 2px; font-size: 13.5px; }
@@ -4698,7 +4711,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 #main .cust-hero > .ch-band-closed b { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 #main .cust-hero > .ch-band-closed span { font: 700 10px/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; opacity: .95; }
 /* 3.99.323: the Public ID in one line on the QR card (iPad / computer); the label under the QR, not over it */
-/* 3.99.324: unread stands out, read is quiet (notifications and the ERP SYSTEM chat) */
+/* 3.99.324: unread stands out, read is quiet (notifications and the BMS chat) */
 .mail-item { border-left: 3px solid transparent; }
 .mail-item.unread { background: #e8f1ff !important; border-left-color: #1d4ed8; }
 .mail-item.unread b { color: #1d4fb0; font-weight: 800; }
@@ -4729,7 +4742,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .cv-msg .cv-del svg { width: 13px; height: 13px; }
 .cv-msg .cv-img img { max-width: 220px; max-height: 260px; border-radius: 10px; display: block; }
 .cv-day { font-size: 11px; }
-/* 3.99.326: company roles; ERP SYSTEM chat buttons */
+/* 3.99.326: company roles; BMS chat buttons */
 .st-role { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; font-size: 9.5px; letter-spacing: .06em; background: #eef2f7; color: #5b6b8c; vertical-align: middle; }
 .st-role.auth { background: #fff3cd; color: #8a6400; }
 .cv-head { position: relative; } 
@@ -5643,7 +5656,35 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.505: Sign In · passkey, ID card, or EOID */
 .lg-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; color: var(--muted, #6b778c); font-size: 12.5px; }
 .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--line, #d9e1ef); }
-#lgScanId { margin-top: 8px; }
+
+/* 3.99.803: Sign In · the login first, the other ways as small icons, and all of it on one phone screen */
+.lg-ways { display: flex; justify-content: center; gap: 10px; margin-top: 4px; }
+.lg-way { flex: 0 1 96px; display: grid; justify-items: center; gap: 5px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--ink, #1d1d1f); font: inherit; cursor: pointer; }
+.lg-way b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lg-wic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #e8eefb; color: #1d4fb0; transition: background .15s; }
+.lg-wic .ic { width: 26px; height: 26px; }
+.lg-way:hover .lg-wic { background: #d5e0f8; }
+.lg-way:focus-visible { outline: 2px solid #1d4fb0; outline-offset: 2px; }
+#clStep .btn.big, #clNew .btn.big { width: 100%; margin-top: 10px; }
+.lb-row .verify-link { font-weight: 600; }
+.lb-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.login .login-below { padding-bottom: env(safe-area-inset-bottom, 0); }
+@media (max-width: 480px) {
+  .login { padding: 14px 16px 16px; gap: 12px; min-height: 100dvh; }
+  .login-card .login-form { padding: 12px 16px 14px; gap: 6px; }
+  .login-form .login-links { margin-top: 0; }
+  .login-form .lg-or { margin-top: 2px; }
+  .login-below .verify-link { padding: 9px 14px; font-size: 13.5px; }
+}
+.nfc-view { display: grid; place-items: center; padding: 26px 0 20px; }
+.nfc-ic { position: relative; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
+.nfc-ic .ic { width: 48px; height: 48px; }
+.nfc-ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid #1d4fb0; animation: nfcWave 1.6s ease-out infinite; }
+.nfc-off .nfc-ic { background: #8a94a8; }
+.nfc-off .nfc-ic::after { display: none; }
+.nfc-modal .scan-msg.bad { color: #b42318; font-weight: 600; }
+@keyframes nfcWave { from { transform: scale(1); opacity: .7; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nfc-ic::after { animation: none; opacity: .3; } }
 
 /* 3.99.506: ID card · what is needed, each with its Upload button */
 .idf-need li { display: flex; align-items: center; gap: 8px; min-height: 40px; }
@@ -7354,7 +7395,7 @@ html { touch-action: pan-x pan-y; }
 .page .fm-ret .fm-rt tbody td { height: 6.4mm; padding-top: 0; padding-bottom: 0; vertical-align: middle; }
 .page .fm-ret .fm-rt tfoot td { height: 7mm; }
 .page .fm-ret .fm-rem { height: 15mm; }
-/* 3.99.672: the menu's ERP SYSTEM version stays on one line (a wider number like 672 broke it onto 2 lines and moved the menu) */
+/* 3.99.672: the menu's BMS version stays on one line (a wider number like 672 broke it onto 2 lines and moved the menu) */
 .drawer-head > div { min-width: 0; }
 .drawer-head small { display: block; white-space: nowrap; letter-spacing: 0; font-size: 9.5px; }
 /* 3.99.673: CORRECTED right under the paper's title, lined up with its right end */
@@ -7908,7 +7949,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* 3.99.776: the Invoice is A4 again: this row stands right under the last box */
 .page .sys-end { grid-template-columns: max-content 1fr 38mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
 .page .sys-code > .sys-word { order: 2; align-self: end; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page .sys-end .sys-code { margin-top: .5mm; align-self: stretch; grid-template-rows: auto 1fr; }
+/* 3.99.807: the barcode close above the hidden name, both at the foot of the row, in line with EMON HASAN: under the last box it was too high (EMON HASAN) */
+.page .sys-end .sys-code { margin-top: 1mm; align-self: end; gap: 2.6mm; }
 .page :has(> .ph-wave) { position: relative; z-index: 0; } /* z-index: the downloaded PDF keeps the waves too */
 .page .ph-wave { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; border-radius: 2.6mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* 3.99.780: the barcode with the paper's hidden name under it: in the middle, right under the last line of the paper (EMON HASAN) */
@@ -8034,8 +8076,35 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .otp.otp-rec { letter-spacing: .1em; text-transform: uppercase; } .otp.otp-rec::placeholder { opacity: .45; }
 #main .me-tile#mpOtp[hidden] { display: none; } #mpOtp .pin-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .dev-or[hidden] { display: none; } .vp-pw::placeholder { font: 500 16px/1.4 var(--font-arial); letter-spacing: normal; }
+/* 3.99.806 (SQL 337): the TEMPORARY EMPLOYEE ID (a card valid 3 months): the same card in orange */
+.idc-face.temp :is(.idc-pos span, .idc-foot, .idc-bhead) { background: #b23c00; }
+.idc-face.temp .idc-qrtxt b.idc-scan, .idc-face.temp .idc-note b { color: #b23c00; }
+.idc-face.temp .idc-co small { color: #fff !important; }
+.idc-vbox .idc-vrow small span { display: inline; }
+/* the window of a new card: type, months, the bill and the card as it will look */
+.cch-t { margin: 0 0 12px; } .cch { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 20px; align-items: start; }
+.cch-form { display: grid; gap: 14px; min-width: 0; } .cch fieldset { min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.cch legend { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 800; color: #1d4fb0; background: none; }
+.cch-r { display: grid; gap: 8px; } .cch-r.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cch-r.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cch-o { position: relative; display: block; margin: 0; cursor: pointer; } .cch-o input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cch-o > span { display: grid; align-content: center; gap: 2px; height: 100%; min-height: 62px; padding: 9px 10px; border: 1.5px solid #d5dff2; border-radius: 12px; background: #fff; }
+.cch-o b { font-size: 14px; line-height: 1.2; color: #0f2a5c; } .cch-o small { font-size: 11.5px; line-height: 1.25; color: #55657a; } .cch-o em { font-style: normal; font-size: 12px; font-weight: 700; color: #1d4fb0; }
+.cch-o input:checked + span { border-color: #1d4fb0; background: #eef4ff; box-shadow: inset 0 0 0 1px #1d4fb0; } .cch-o input:focus-visible + span { outline: 3px solid #f2b705; outline-offset: 2px; }
+.cch-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; padding: 12px 14px; border: 1px solid #d5dff2; border-radius: 12px; background: #f7f9fe; font-size: 13.5px; }
+.cch-bill b { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; } .cch-bill .t { padding-top: 6px; border-top: 1px solid #cfdaf0; font-size: 16px; font-weight: 800; color: #0f2a5c; } .cch-bill small { grid-column: 1 / -1; color: #55657a; }
+.cch-see { display: grid; justify-items: center; gap: 4px; text-align: center; } .cch-see > b { color: #0f2a5c; } .cch-see > small { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #55657a; } .cch-see > small .ic { width: 13px; height: 13px; fill: currentColor; }
+.cch-card { width: 54mm; height: 86mm; margin-bottom: 6px; }
+@media (max-width: 720px) { .cch { grid-template-columns: minmax(0, 1fr); } .cch-r.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cch-r.three { grid-template-columns: minmax(0, 1fr); } .cch-r.three .cch-o > span { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; } .cch-r.three .cch-o em { grid-column: 2; grid-row: 1 / 3; align-self: center; } }
+.cf-lines { max-width: 420px; margin: 10px 0; }
+/* the A5 bill and COLLECTION RECEIPT of an ID card */
+.page .cf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; align-items: stretch; } .page .cf-two > .pbox { margin: 0 0 3mm; }
+.page .cf-who { display: grid; grid-template-columns: 1fr 1fr; } .page .cf-who > .pcell:first-child, .page .cf-who > .cf-st { grid-column: 1 / -1; }
+.page .cf-st.ok .pv { color: #17794a; font-weight: 800; } .page .cf-st.no .pv { color: #b42318; font-weight: 800; }
+.page .cf-tbl { width: 100%; } .page .cf-tbl tfoot td { font-weight: 800; color: #1d4fb0; }
+.page .cf-qr { display: flex; justify-content: space-evenly; padding: 1.5mm; text-align: center; } .page .cf-qr img { display: block; width: 21mm; height: 21mm; margin: 0 auto; } .page .cf-qr small { font: 700 5.6pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .06em; }
+.page .cf-legal { margin-top: 2mm; padding-top: 1.2mm; border-top: .2mm solid #9db1d8; text-align: center; font: 400 6pt/1.35 Arial, Helvetica, sans-serif; color: #222; } .page .cf-legal b { display: block; font-size: 7pt; letter-spacing: .05em; color: #111; }
 
-/* 3.99.806: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
+/* 3.99.812: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
 .page .bxcards > .bxtrx { grid-column: 3; grid-row: 1 / span 3; align-self: start; } .page .bxtrx .sys-rec, .page .cv3-trx .sys-rec { margin: 0; gap: .4mm 3mm; max-width: 100%; }
 .page .cv3-trx .sys-rec > span, .page .bxtrx .sys-rec > span { overflow-wrap: anywhere; }
 .qc-l-trx { flex: none; padding: 2mm 2mm 0; text-align: center; color: #1b2433; } .qc-l-trx b { display: block; font: 700 10.5px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; } .qc-l-trx small { display: block; font-size: 6px; font-weight: 700; letter-spacing: .06em; color: #55617a; }

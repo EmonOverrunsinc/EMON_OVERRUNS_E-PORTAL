@@ -1,6 +1,6 @@
 # Setup and operations guide
 
-How the ERP System is hosted, how to set it up on a new server, and how to release a new version. For an overview of the
+How the BMS is hosted, how to set it up on a new server, and how to release a new version. For an overview of the
 project, see the [README](../README.md).
 
 ## The server
@@ -21,10 +21,10 @@ Cloudflare links it on the pull request. Note that preview builds use the live d
 
 ## First-time setup
 
-Follow these steps once, in order, to run the ERP System on a new Supabase project.
+Follow these steps once, in order, to run the BMS on a new Supabase project.
 
 1. **Database**: in a new, empty Supabase project open **SQL Editor**:
-   1. paste all of `supabase/NEW_SERVER_SETUP.sql` and press Run, once. It ends with **ERP SYSTEM SERVER READY** (the
+   1. paste all of `supabase/NEW_SERVER_SETUP.sql` and press Run, once. It ends with **BMS SERVER READY** (the
       tables, security rules, numbering, audit trail, storage buckets and schedules up to update 161);
    2. then run every numbered file after it, one at a time in number order: `164_fix_deleted_users.sql`,
       `165_sales_record_no.sql` … up to `248_phone_alert_address_fix.sql`. Run each only after the one before it worked;
@@ -67,7 +67,7 @@ Follow these steps once, in order, to run the ERP System on a new Supabase proje
 ## Database scripts
 
 `supabase/` holds one numbered SQL file per database update, from `portal_init.sql` and
-`002_customers_invoices_payments.sql` up to `335_short_trx.sql` (3.99.802). There is no migration tool: each file
+`002_customers_invoices_payments.sql` up to `338_passcode.sql` (3.99.811). There is no migration tool: each file
 is pasted into the Supabase **SQL Editor** and run by hand, in number order. Each file says at the top what it changes
 and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240). The other files are:
 - `NEW_SERVER_SETUP.sql`: every file from `portal_init.sql` to `161_restore_customer_rank_weekly_winner.sql` in one

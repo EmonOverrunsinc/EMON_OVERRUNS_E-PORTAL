@@ -1,15 +1,15 @@
-/* EMON OVERRUNS ERP SYSTEM — single-page app on Supabase (version 1.1).
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — single-page app on Supabase (version 1.1).
    Core: shared helpers, barcodes, sign-in (email or username, email codes), top bar, animated slide menu, router.
    Business screens live in modules.js to modules4.js and register themselves in window.EO_VIEWS. */
 (function () {
   "use strict";
 
   const C = window.EMON_CONFIG;
-  const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.806"; // shown in the menu (3.79: kept with BUILD)
+  const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
+  const VERSION = "3.99.812"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.806"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.812"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -421,7 +421,7 @@
       return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())} ${p2(h % 12 || 12)}:${p2(m.getMinutes())} ${h < 12 ? "A.M" : "P.M"}`; };
     const rows = (entries || []).filter((e) => e && e.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
-    const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
+    const text = [`${APP} · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
     window.EO.ledgerSave(`Log · ${title}`, "txt", rows.length, [], () => downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }))); // 3.99.725: the .txt itself, opens in Notepad
   }
@@ -530,6 +530,8 @@
     factory: '<path d="M140-80q-24.75 0-42.37-17.63Q80-115.25 80-140v-381q0-18.38 10-33.69Q100-570 117-577l201-85q15-6 28.5 2.25T360-635v35l159-64q15-6 28 3.07 13 9.06 13 24.93v76h320v420q0 24.75-17.62 42.37Q844.75-80 820-80H140Zm0-60h680v-359.8H500V-592l-200 80v-79l-160 71v380Zm310-100h60v-160h-60v160Zm-160 0h60v-160h-60v160Zm320 0h60v-160h-60v160Zm270-320H700l37-294q2-11 10.03-18.5 8.02-7.5 18.97-7.5h48q10.95 0 18.97 7.5Q841-865 843-854l37 294Z"/>',
     warehouse: '<path d="M480-776 140-640v460h120v-260q0-24.75 17.63-42.38Q295.25-500 320-500h320q24.75 0 42.38 17.62Q700-464.75 700-440v260h120v-460L480-776ZM80-180v-459q0-18.85 10.5-33.92Q101-688 118-695l340-136q11-5 22-5t22 5l340 136q17 7 27.5 22.08Q880-657.85 880-639v459q0 24.75-17.62 42.37Q844.75-120 820-120H640v-320H320v320H140q-24.75 0-42.37-17.63Q80-155.25 80-180Zm290 60v-60h60v60h-60Zm80-120v-60h60v60h-60Zm80 120v-60h60v60h-60ZM320-500h320-320Z"/>',
     search: '<path d="M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z"/>',
+    fingerprint: '<path d="M481-779q108 0 203.5 46T843-601q3 5 2.5 8t-3.5 6q-3 3-7.5 3t-8.5-5q-59-82-150.5-126T481-759q-103 0-193 44.5T138-589q-4 5-7.5 6t-7.5-1q-4-2-4-6.5t2-8.5q62-86 157-133t203-47Zm0 96q136 0 233.5 90T812-371q0 46-34 78t-82 32q-49 0-84-32t-35-78q0-39-28.5-65T481-462q-39 0-68 26t-29 65q0 104 63 173.5T604-100q6 2 7.5 5t.5 7q-1 5-4 7t-8 0q-103-26-169.5-103T364-371q0-47 34.5-79t82.5-32q48 0 82.5 32t34.5 79q0 38 29.5 64t68.5 26q38 0 66.5-26t28.5-64q0-123-91.5-206T481-660q-127 0-218.5 83T171-371q0 24 5.5 62.5T200-221q2 5 0 7.5t-5 4.5q-4 2-8.5 1t-6.5-6q-13-38-20.5-77.5T152-371q0-129 98-220.5T481-683Zm0-197q65 0 127.5 16T728-819q5 2 5.5 6t-1.5 7q-2 3-5.5 5t-8.5 0q-55-27-115-42.5T481-859q-62 0-121 14.5T247-801q-5 2-7.5.5T235-805q-2-2-2-6t3-6q57-31 119.5-47T481-880Zm0 298q92 0 158.5 61T706-371q0 5-2.5 7.5T696-361q-5 0-8-2.5t-3-7.5q0-81-60.5-136T481-562q-83 0-142.5 55T279-371q0 85 29.5 145T396-106q4 4 3.5 7.5T396-92q-2 2-6.5 3.5T381-92q-58-60-90.5-126T258-371q0-89 65.5-150T481-582Zm-1 200q5 0 7.5 3t2.5 8q0 81 59.5 133.5T687-185q8 0 19-1t24-3q5-1 8 1.5t4 5.5q1 4-.5 7t-6.5 4q-18 5-31.5 5.5t-16.5.5q-88 0-152.5-58.5T470-371q0-5 2.5-8t7.5-3Z"/>',
+    nfc: '<path d="M690-240q12.75 0 21.38-8.63Q720-257.25 720-270v-420q0-12.75-8.62-21.38Q702.75-720 690-720H510q-26 0-43 17t-17 43v128q-15 8.56-22.5 21.78T420-480q0 26 17 43t43 17q26 0 43-17t17-43q0-17.35-8-30.18Q524-523 510-532v-128h150v360H300v-360h83q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.62Q240-702.75 240-690v420q0 12.75 8.63 21.37Q257.25-240 270-240h420ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z"/>',
     scan: '<path d="M109.82-707Q97-707 88.5-715.63 80-724.25 80-737v-113q0-12.75 8.63-21.38Q97.25-880 110-880h113q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-83v83q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63ZM110-80q-12.75 0-21.37-8.63Q80-97.25 80-110v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v83h83q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q235.75-80 223-80H110Zm627 0q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h83v-83q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113q0 12.75-8.62 21.37Q862.75-80 850-80H737Zm91.5-635.63Q820-724.25 820-737v-83h-83q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h113q12.75 0 21.38 8.62Q880-862.75 880-850v113q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM708-188v-63h63v63h-63Zm0-126v-63h63v63h-63Zm-63 63v-63h63v63h-63Zm-63 63v-63h63v63h-63Zm-63-63v-63h63v63h-63Zm126-126v-63h63v63h-63Zm-63 63v-63h63v63h-63Zm-63-63v-63h63v63h-63Zm30-143q-12.75 0-21.37-8.63Q519-537.25 519-550v-192q0-12.75 8.63-21.38Q536.25-772 549-772h192q12.75 0 21.38 8.62Q771-754.75 771-742v192q0 12.75-8.62 21.37Q753.75-520 741-520H549ZM218-188q-12.75 0-21.37-8.63Q188-205.25 188-218v-192q0-12.75 8.63-21.38Q205.25-440 218-440h192q12.75 0 21.38 8.62Q440-422.75 440-410v192q0 12.75-8.62 21.37Q422.75-188 410-188H218Zm0-332q-12.75 0-21.37-8.63Q188-537.25 188-550v-192q0-12.75 8.63-21.38Q205.25-772 218-772h192q12.75 0 21.38 8.62Q440-754.75 440-742v192q0 12.75-8.62 21.37Q422.75-520 410-520H218Zm20 282h152v-152H238v152Zm0-332h152v-152H238v152Zm331 0h152v-152H569v152Z"/>',
     qr: '<path d="M120-540v-270q0-12.75 8.63-21.38Q137.25-840 150-840h270q12.75 0 21.38 8.62Q450-822.75 450-810v270q0 12.75-8.62 21.37Q432.75-510 420-510H150q-12.75 0-21.37-8.63Q120-527.25 120-540Zm60-30h210v-210H180v210Zm-60 420v-270q0-12.75 8.63-21.38Q137.25-450 150-450h270q12.75 0 21.38 8.62Q450-432.75 450-420v270q0 12.75-8.62 21.37Q432.75-120 420-120H150q-12.75 0-21.37-8.63Q120-137.25 120-150Zm60-30h210v-210H180v210Zm330-360v-270q0-12.75 8.63-21.38Q527.25-840 540-840h270q12.75 0 21.38 8.62Q840-822.75 840-810v270q0 12.75-8.62 21.37Q822.75-510 810-510H540q-12.75 0-21.37-8.63Q510-527.25 510-540Zm60-30h210v-210H570v210Zm188 450v-82h82v82h-82ZM510-367v-83h82v83h-82Zm82 82v-82h83v82h-83Zm-82 83v-83h82v83h-82Zm82 82v-82h83v82h-83Zm83-82v-83h83v83h-83Zm0-165v-83h83v83h-83Zm83 82v-82h82v82h-82Z"/>',
     bell: '<path d="M190-200q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h50v-304q0-84 49.5-150.5T420-798v-22q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820v22q81 17 130.5 83.5T720-564v304h50q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H190Zm290-302Zm0 422q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80ZM300-260h360v-304q0-75-52.5-127.5T480-744q-75 0-127.5 52.5T300-564v304Z"/>',
@@ -549,6 +551,7 @@
     edit: '<path d="M180-180h44l472-471-44-44-472 471v44Zm-30 60q-13 0-21.5-8.5T120-150v-73q0-12 5-23.5t13-19.5l557-556q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L266-138q-8 8-19.5 13t-23.5 5h-73Zm629-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"/>',
     trash: '<path d="M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm438-630H261v570h438v-570ZM418.5-274.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM261-750v570-570Z"/>',
     x: '<path d="M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z"/>',
+    backspace: '<path d="M336-180 80-480l256-300h544v600H336Zm28-60h456v-480H364L160-480l204 240Zm106-110-40-40 90-90-90-90 40-40 90 90 90-90 40 40-90 90 90 90-40 40-90-90-90 90Z"/>',
     back: '<path d="m406-481 177 177q9 9 8.5 21t-9.5 21q-9 9-21.5 9t-21.5-9L341-460q-5-5-7-10t-2-11q0-6 2-11t7-10l199-199q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L406-481Z"/>',
     next: '<path d="M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z"/>',
     user: '<path d="M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z"/>',
@@ -1109,10 +1112,10 @@
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
         </div>
-        <div class="login-below"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us — send us a message</a><a href="#verify" class="verify-link">${ic("shield")} Verify a record — no sign-in needed</a><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(APP)} · Version ${VERSION}</small></div>
+        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(C.company.name)} BMS · Version ${VERSION}</small></div>
       </div>`;
   }
-  const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>ERP SYSTEM</small></div></div>`;
+  const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>BUSINESS MANAGEMENT SOFTWARE</small></div></div>`;
   const pwField = (id, label, auto) => `<label class="fl" for="${id}">${label}</label>
     <div class="pw"><input type="password" id="${id}" autocomplete="${auto}" minlength="${auto === "new-password" ? 8 : 6}" required><button type="button" class="pw-eye" data-eye="${id}" aria-label="Show password">${ic("eye")}</button></div>`;
   // SQL 290: a new password: 8 characters or more and not one of the first a robot tries ("" = good)
@@ -1148,6 +1151,44 @@
     }
     tick();
   }
+  // 3.99.809: THE DASHES OF A NUMBER ARE OPTIONAL (asked by EMON HASAN): EOID20260006, eoid 2026 0006 and EOID-2026-0006 are
+  // the same number at Sign In, in every search and in Verification. tests/numbers.test.mjs
+  // <numbers>
+  const bareNo = (v) => String(v || "").toUpperCase().replace(/[\s-]/g, "");
+  // letters, then 5 digits or more; with a space after the letters only when a year follows ("ANA 0917…" is a name and a phone no)
+  const isNo = (v) => /^\s*[A-Z]{1,6}(\s*-[\s-]*|\s+(?=20)|(?=\d))\d[\d\s-]*$/i.test(v || "") && /\d{5}$/.test(bareNo(v));
+  const NO_YEAR = /^(EOID|PRJ|CR|QC|RI|RES|SB|SSB|EOE|ORDER)$/, NO_MONTH = /^(INV|PAY|CV|INS|PO|OR|CO|CHG|BR|LOT|PP|PS|RN|SE|SP)$/;
+  // a typed number the way it is saved, with its dashes; anything else (a name, an email, a QR text) stays as it was typed
+  function recNo(v) {
+    const t = String(v || "").trim(), b = bareNo(t);
+    const lt = /^LT(\d{11,})([0-9A-F]{4})$/.exec(b); if (lt && /^LT[\s\dA-F-]+$/i.test(t)) return `LT-${lt[1]}-${lt[2]}`;
+    const shop = /^(DSR)?SHOP(\d+)(20\d{6})$/.exec(b); if (shop && isNo(t.replace(/^\s*DSR[\s-]*/i, ""))) return `${shop[1] ? "DSR-" : ""}SHOP${shop[1] ? "" : "-"}${shop[2]}-${shop[3]}`;
+    if (!isNo(t)) return t;
+    const [, l, d] = /^([A-Z]+)(\d+)$/.exec(b);
+    if (NO_YEAR.test(l) && /^20\d{6,}$/.test(d)) return `${l}-${d.slice(0, 4)}-${d.slice(4)}`;
+    if (NO_MONTH.test(l) && /^20\d\d(0[1-9]|1[0-2])\d{3,}$/.test(d)) return `${l}-${d.slice(0, 6)}-${d.slice(6)}`;
+    if (l === "A" && /^20\d{9,}$/.test(d)) return `A-${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
+    if (/^(BD|MN)$/.test(l) && /^20\d{9,}$/.test(d)) return l + d;
+    return t;
+  }
+  // the other ways the same number may be saved (EO- and account numbers have more than one form)
+  function noForms(v) {
+    if (!isNo(v)) return [];
+    const [, l, d] = /^([A-Z]+)(\d+)$/.exec(bareNo(v)), y = d.slice(0, 4), y20 = /^20\d{6,}$/.test(d);
+    if (y20 && NO_YEAR.test(l)) return []; // an EOID has one form
+    return [...new Set([`${l}-${d}`, ...(y20 ? [`${l}-${y}-${d.slice(4)}`] : []), ...(y20 && d.length > 8 ? [`${l}-${y}-${d.slice(4, 6)}-${d.slice(6)}`, `${l}-${d.slice(0, 6)}-${d.slice(6)}`] : []), l + d])]
+      .filter((x) => x !== String(v).trim().toUpperCase());
+  }
+  // does one of these texts have what was typed? A number matches with or without its dashes
+  function finds(texts, typed) {
+    const q = String(typed || "").trim().toUpperCase(), b = bareNo(q), number = /\d/.test(b) && b.length >= 4 && /^[A-Z]*\d+$/.test(b);
+    if (!q || texts.join(" ").toUpperCase().includes(q)) return true;
+    return texts.some((x) => { const e = eoidNo(x); return e.includes(q) || (number && (bareNo(x).includes(b) || bareNo(e).includes(b))); });
+  }
+  // the same number for an ilike search on the server: % where a dash may be (the answer is checked again with finds)
+  const likeNo = (v) => { const m = isNo(v) && /^([A-Z]+)(\d+)$/.exec(bareNo(v)); if (!m) return v; const [, l, d] = m;
+    return `${l}%${/^20\d{4,}$/.test(d) ? [d.slice(0, 4), d.slice(4, 6), d.slice(6, 8), d.slice(8)].filter(Boolean).join("%") : d}`; };
+  // </numbers>
 
   // 3.99.75: passkeys: what this device can do, and the words for a passkey problem
   const PK_OK = () => !!(window.PublicKeyCredential && navigator.credentials && sb.auth.signInWithPasskey);
@@ -1222,6 +1263,7 @@
   // stopped: the words to show, or "" (also when the server does not answer or has no SQL 320 yet).
   const stoppedFor = (d) => (d?.blocked ? `Too many wrong passwords. Sign in is stopped here for ${d.minutes} minute${d.minutes === 1 ? "" : "s"}. Use your Face ID or fingerprint, or ask EMON HASAN.` : "");
   const askGuard = async (fn, args) => { await window.EO.placeReady; const r = await Promise.race([sb.rpc(fn, args), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null); return r?.data || null; };
+  const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
   const loginStopped = async (login) => stoppedFor(await askGuard("login_state", { p_login: login }));
   const triesLeft = (d) => (d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "");
   async function wrongPassword(login) {
@@ -1248,25 +1290,30 @@
     };
   }
 
+  const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${ic(icon)}</span><b>${label}</b></button>`;
   function renderLogin(mode = "signin", preset = "") {
     // 3.99.505: no Create Account: a login is made from the employee ID card
+    // 3.99.803: the login and password come first; the fingerprint, the ID card (QR) and the NFC chip are small icons below
     // 3.99.505: SIGN IN with the PASSKEY, the employee ID CARD, or the EOID and password (no username, no Create Account):
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint, Face ID or phone PIN</small>` : ""}
-      <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
-      <div class="lg-or"><span>or with your login and password</span></div>
       <label class="fl" for="lgId">Login</label>
       <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-0001" value="${esc(preset)}" required>
       ${pwField("lgPass", "Password", "current-password")}
-      <button class="btn${PK_OK() ? "" : " primary"} big" type="submit">Sign In</button>
+      <button class="btn primary big" type="submit">Sign In</button>
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot password?</button></div>
+      <div class="lg-or"><span>or sign in with</span></div>
+      <div class="lg-ways">
+        ${PK_OK() ? wayBtn("lgPasskey", "fingerprint", "Fingerprint", "Sign in with your fingerprint, Face ID or phone PIN") : ""}
+        ${wayBtn("lgScanId", "scan", "ID Card", "Sign in with the QR code of your ID card")}
+        ${nfcKind() ? wayBtn("lgNfc", "nfc", "NFC Scan", "Sign in with the chip of your ID card") : ""}
+      </div>
     </form>`);
     bindEyes();
     if (kickNote) showKick();
     if (linkError) {
-      $("#lgForm .lg-or").insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
+      $("#lgForm .brand").insertAdjacentHTML("afterend", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
       linkError = "";
     }
     $(preset ? "#lgPass" : "#lgId").focus();
@@ -1275,12 +1322,12 @@
       const pkBtn = $("#lgPasskey"), pkIdle = pkBtn.innerHTML;
       // 3.99.86: while the passkey window is open the button says so and waits (pressing again starts nothing new)
       const pkWait = async (p) => {
-        pkBtn.innerHTML = `<span class="spin sm"></span> Waiting for your passkey…`;
+        pkBtn.innerHTML = `<span class="lg-wic"><span class="spin sm"></span></span><b>Waiting…</b>`;
         // 3.99.169: say where the passkey window is (on a computer it can open behind the browser)
         const desk = window.EOApp?.windows || !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
         lgSay("info", desk ? "<b>A passkey window is open.</b> Use your PIN, fingerprint or phone in the <b>Windows Security</b> window (it can be behind this window)." : "<b>A passkey window is open.</b> Use Face ID, your fingerprint or your PIN.");
         const ok = await p;
-        if (ok && pkBtn.isConnected) { pkBtn.innerHTML = `<span class="spin sm"></span> Opening the portal…`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
+        if (ok && pkBtn.isConnected) { pkBtn.innerHTML = `<span class="lg-wic"><span class="spin sm"></span></span><b>Opening…</b>`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
         if (!ok && pkBtn.isConnected) { pkBtn.innerHTML = pkIdle; if ($("#lgProblem")?.classList.contains("info") && /passkey window is open/.test($("#lgProblem").textContent)) $("#lgProblem").remove(); }
       };
       // 3.99.95: no passkey used (none on this device, the window closed): a short grey line, the password form stays
@@ -1297,6 +1344,7 @@
       if (/EO[0-9A-F]{40}/i.test(v)) return toast("Customers cannot sign in. Only employees sign in, with their ID card.", true); // 3.99.640
       toast("This QR code is not an EMON OVERRUNS employee ID card.", true);
     }, { title: "Scan Your ID", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
+    if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code) => renderCardLogin(code));
     // 3.99.11: Sign In says why it did not work in a box that stays under the button (and that it worked)
     const lgSay = (cls, html) => {
       $("#lgProblem")?.remove();
@@ -1309,13 +1357,12 @@
     $("#lgForm").onsubmit = async (e) => {
       e.preventDefault();
       $("#lgProblem")?.remove();
-      const form = e.target, id = $("#lgId").value.trim(), password = $("#lgPass").value;
+      const form = e.target, id = recNo($("#lgId").value), password = $("#lgPass").value;
       if (!id) fieldErr("lgId", "Type your login.");
       if (!password) fieldErr("lgPass", "Type your password.");
       if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
       if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-0001."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-0001. It is on your ID card."); }
       setBusy(form, true, "Signing in");
-      const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
       let email = id.toLowerCase();
       if (!id.includes("@")) {
@@ -1374,6 +1421,104 @@
   // 3.28: then the password of the portal account linked to the employee profile and Sign In (no PIN).
   // 3.30: the first scan (no login yet) makes the password right there: no email, no code; after that scan + password.
   const CARD_CODE = /^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i;
+  // 3.99.803: NFC SCAN. The chip of the ID card holds the same private code as the QR code on its back, as a link of the
+  // portal, so an iPhone (which has no NFC for web pages) opens it by itself. The chip only says WHO is signing in: the
+  // passcode or the password is asked after it, as after the QR code, so a copied chip opens nothing.
+  const CARD_LINK = "https://www.emonoverruns.online/#card/";
+  const cardLink = (code) => { const [, no, key] = code.toUpperCase().split("|"); return `${CARD_LINK}${no}.${key}`; };
+  function chipCode(text) { // the card code in what a chip holds ("" = not our card)
+    const t = String(text || "").trim(), m = /#card\/(EOID-\d{4}-\d{4,})\.([0-9A-F]{40})$/i.exec(t);
+    return m ? `EMONID|${m[1]}|${m[2]}`.toUpperCase() : CARD_CODE.test(t) ? t.toUpperCase() : "";
+  }
+  // how this device reads a chip: app (the Android app 3.8), oldapp, web (Chrome on Android), iphone (by itself), other
+  // (another Android browser), "" = none (computers, iPad)
+  function nfcKind() {
+    if (window.EOAndroid) return window.EOAndroid.nfcState ? (window.EOAndroid.nfcState() === "none" ? "" : "app") : "oldapp";
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return "iphone";
+    return !/Android/.test(ua) ? "" : "NDEFReader" in window ? "web" : "other";
+  }
+  // One NFC window for both: scan (onCode gets the card code) and write (the chip of a new card gets its code)
+  function nfcWindow({ title, hint, write = "", onText, onDone }) {
+    const kind = nfcKind(), stopper = new AbortController();
+    let done = false;
+    const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${ic("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
+      `<button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
+    $("[data-close]", m.el).onclick = m.close;
+    const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
+    const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
+    const read = (t) => { if (done) return; const why = onText(t, ok); if (why) msg(why, true); };
+    const NOT_READ = "The card was not read. Hold it still on the back of the phone, for 2 seconds.";
+    if (kind === "app") {
+      window.__eoNfc = (r) => (r?.on ? msg(hint) : r?.off ? msg("NFC is off. Turn it on in the phone's settings, then come back here.", true) : r?.written ? ok(onDone) : r?.error ? msg(write ? `The chip was not written. ${r.error}` : NOT_READ, true) : read(r?.text));
+      window.EOAndroid.nfcStart(write);
+    } else if (kind === "web") {
+      const why = (e) => (e?.name === "NotAllowedError" ? "NFC is not allowed. Allow NFC for this website in Chrome, then try again."
+        : e?.name === "NotSupportedError" ? "This phone has no NFC. Use the QR code of the ID card."
+        : e?.name === "NotReadableError" ? "NFC is off. Turn it on in the phone's settings, then try again."
+        : write ? "The chip was not written. Hold the card still on the back of the phone, and try again." : NOT_READ);
+      const nfc = new window.NDEFReader(), fail = (e) => { if (!done && e?.name !== "AbortError") msg(why(e), true); };
+      if (write) nfc.write({ records: [{ recordType: "url", data: write }] }, { signal: stopper.signal }).then(() => ok(onDone), fail);
+      else {
+        nfc.onreadingerror = () => fail();
+        nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "");
+        nfc.scan({ signal: stopper.signal }).catch(fail);
+      }
+    } else {
+      msg({ oldapp: "Please update the app first: NFC Scan needs version 3.8 of the Android app.",
+        iphone: write ? "An iPhone cannot write the chip. Use an Android phone." : "Hold the ID card at the top of the iPhone, then press the notice that shows. Your sign-in opens by itself.",
+        other: "This browser cannot read NFC. Open the portal in the Android app or in Chrome." }[kind] || "This device has no NFC. Use an Android phone.", kind !== "iphone" || !!write);
+    }
+  }
+  const nfcScan = (onCode) => nfcWindow({ title: "NFC Scan", hint: "Hold your ID card on the back of the phone.",
+    onText: (t, ok) => { const code = chipCode(t); if (!code) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; ok(() => onCode(code)); return ""; } });
+  // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
+  const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
+  // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
+  window.__eoCard = (link) => { if (!S.session && chipCode(link)) location.hash = link.split("#")[1]; };
+
+  // 3.99.811: THE PASSCODE (SQL 338): 6 dots and our own number keys. Every press beeps, and shakes the phone a little (an
+  // iPhone gives a web page no vibration). full(code) is called at the 6th number. The numbers of a keyboard work too.
+  function keyBeep(bad) {
+    try { navigator.vibrate?.(bad ? [90, 60, 90] : 30); } catch (_) { /* no vibration here */ }
+    try {
+      beepAudio = beepAudio || new (window.AudioContext || window.webkitAudioContext)();
+      if (beepAudio.state === "suspended") beepAudio.resume();
+      const o = beepAudio.createOscillator(), g = beepAudio.createGain(), at = beepAudio.currentTime + 0.005, long = bad ? 0.35 : 0.08;
+      o.type = bad ? "square" : "sine"; o.frequency.value = bad ? 220 : 1200; o.connect(g); g.connect(beepAudio.destination);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(bad ? 0.08 : 0.25, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + long);
+      o.start(at); o.stop(at + long + 0.02);
+    } catch (_) { /* no sound on this device */ }
+  }
+  function passPad(box, full) {
+    let v = "", busy = false;
+    const key = (k) => `<button type="button" data-k="${k}">${k}</button>`;
+    box.innerHTML = `<div class="pc-dots" role="status">${"<i></i>".repeat(6)}</div>
+      <div class="pc-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join("")}<span></span>${key(0)}<button type="button" data-k="del" aria-label="Delete the last number">${ic("backspace")}</button></div>`;
+    const dots = $(".pc-dots", box), paint = () => { $$("i", dots).forEach((d, i) => d.classList.toggle("on", i < v.length)); dots.setAttribute("aria-label", `${v.length} of 6 numbers`); };
+    const press = async (k) => {
+      if (busy || (k !== "del" && v.length > 5)) return;
+      keyBeep(); dots.classList.remove("bad");
+      v = k === "del" ? v.slice(0, -1) : v + k; paint();
+      if (v.length < 6) return;
+      busy = true; box.classList.add("busy");
+      const right = await full(v);
+      busy = false; box.classList.remove("busy"); v = "";
+      if (!box.isConnected) return;
+      paint();
+      if (right === false) { keyBeep(true); dots.classList.add("bad"); }
+    };
+    box.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); };
+    const typed = (e) => {
+      if (!box.isConnected) return document.removeEventListener("keydown", typed);
+      if (box.closest("[hidden]") || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.("input, textarea")) return;
+      if (/^\d$/.test(e.key) || e.key === "Backspace") { e.preventDefault(); press(e.key === "Backspace" ? "del" : e.key); }
+    };
+    document.addEventListener("keydown", typed);
+    paint();
+  }
+
+  let passcodeIn = false; // a passcode sign in comes as TOKEN_REFRESHED: it is still a new sign in (onAuthStateChange)
   function renderCardLogin(scanned = "") {
     authFrame("Sign In with ID Card", `<form class="wbody login-form" id="clForm" novalidate>
       ${brandBlock()}
@@ -1381,6 +1526,10 @@
         <button type="button" class="btn big primary" id="clCam">${ic("camera")} Scan My ID Card</button>
         <div class="cl-read" id="clRead" hidden></div>
         <div id="clMsg" hidden></div>
+      </div>
+      <div id="clCode" hidden>
+        <b class="pc-title" id="clPcT" role="status">Enter Your Passcode</b>
+        <div class="pc-pad" id="clPad"></div>
       </div>
       <div id="clStep" hidden>
         ${pwField("clPass", "Password", "current-password")}
@@ -1391,25 +1540,50 @@
         ${pwField("clNew2", "Confirm Password", "new-password")}
         <button class="btn primary big" type="submit">Save Password and Sign In</button>
       </div>
-      <div class="login-links"><button type="button" class="linkbtn" id="clBack">Back to Sign In</button></div>
+      <div class="login-links"><button type="button" class="linkbtn" id="clUsePw" hidden>Use Password</button><button type="button" class="linkbtn" id="clBack">Back to Sign In</button></div>
     </form>`);
     bindEyes();
     let st = null;
     const show = (sel, on) => ($(sel).hidden = !on);
     const msg = (cls, html) => { const m = $("#clMsg"); m.className = "hint small " + cls; m.innerHTML = html; m.hidden = !html; };
-    const reset = () => { st = null; show("#clRead", false); show("#clStep", false); show("#clNew", false); msg("", ""); };
+    const showPad = (on) => { show("#clCode", on); show("#clUsePw", on); padSay(on ? "Enter Your Passcode" : ""); if (on) passPad($("#clPad"), passcode); else $("#clPad").innerHTML = ""; };
+    const padSay = (t, bad) => { $("#clPcT").textContent = t; $("#clPcT").classList.toggle("bad", !!bad); };
+    const reset = () => { st = null; show("#clRead", false); show("#clCam", true); showPad(false); show("#clStep", false); show("#clNew", false); msg("", ""); };
+    const askPassword = (why) => { show("#clCam", true); showPad(false); msg(why ? "warn" : "", esc(why)); show("#clStep", true); $("#clPass").focus(); };
+    // the 6 numbers: the server checks them with the card and this device and gives a one-time key for the sign in
+    const passcode = async (code) => {
+      const { data, error } = await within(30000, sb.rpc("card_passcode", { p_card: st.code, p_code: code, p_name: thisDevice() }), { error: { message: "No answer" } });
+      if (!$("#clPad")) return true;
+      if (error) { padSay(/too many/i.test(error.message) ? "Too many tries. Wait 1 minute, then try again." : "The server did not answer. Check your internet, then try again.", true); return false; }
+      if (data.ok) {
+        passcodeIn = true;
+        const { error: inErr } = await within(30000, sb.auth.refreshSession({ refresh_token: data.token }), { error: { message: "No answer" } });
+        passcodeIn = false;
+        if (!inErr) return true; // the auth listener opens the portal
+        console.error(inErr.message);
+        askPassword("The passcode is right, but the sign in did not open. Use your password.");
+        return false;
+      }
+      if (data.password) { askPassword("Sign in with your password."); return false; }
+      const stop = stoppedFor(data);
+      if (stop) { showPad(false); msg("err", esc(stop.replace("passwords", "passcodes"))); } else padSay(`Wrong passcode.${triesLeft(data)}`, true);
+      return false;
+    };
     const take = async (t) => {
       const v = String(t || "").trim();
       reset();
       if (!CARD_CODE.test(v)) { return toast("This is not an EMON OVERRUNS employee ID card. Scan the QR code on the back of your ID card.", true); }
       const r = $("#clRead"); r.hidden = false; r.innerHTML = `<span class="spin sm"></span> Reading the ID card…`;
-      const { data, error } = await sb.rpc("card_state", { p_code: v });
+      await window.EO.placeReady;
+      const [{ data, error }, pc] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v })]);
+      if (!r.isConnected) return;
       if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check your internet connection and try again.", true); }
       st = { ...data, code: v };
       const no = esc(v.split("|")[1].toUpperCase()), who = data.name ? ` · ${esc(data.name)}` : "";
       r.innerHTML = `${ic("check")} ID card ${no}${who}`;
       r.classList.toggle("bad", !data.email && data.state !== "set_password");
-      if (data.email) { show("#clStep", true); return $("#clPass").focus(); } // the card is good: the password, with the keyboard
+      if (data.email && pc === "ready") { show("#clCam", false); return showPad(true); }
+      if (data.email) { askPassword(pc === "new_device" ? "This device is new for your login. Sign in with your password." : ""); return; } // the card is good: the password, with the keyboard
       if (data.state === "set_password") {
         msg("ok", `<b>Welcome${data.name ? ", " + esc(data.name) : ""}!</b> This is your first sign-in: make your password. Next time, scan your ID card and type this password.`);
         show("#clNew", true); return $("#clNew1").focus();
@@ -1422,6 +1596,7 @@
       if (data.state === "invalid") r.hidden = true;
     };
     $("#clBack").onclick = () => renderLogin("signin");
+    $("#clUsePw").onclick = () => askPassword("");
     $("#clCam").onclick = () => scanDialog(take, { title: "Scan Your ID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false }); // 3.25: live scan only
     if (scanned) take(scanned); // 3.90: already scanned on Sign In
     $("#clForm").onsubmit = async (e) => {
@@ -1616,7 +1791,7 @@
     if (lock?.frozen) {
       authFrame("Access Locked", `<div class="wbody login-form">${brandBlock()}
         <div class="banner closed">${ic("lock")} YOUR ACCESS IS LOCKED</div>
-        <p>Your access to the ${esc(C.company.name)} ERP System and your ID card are on hold.</p>
+        <p>Your access to the ${esc(C.company.name)} BMS and your ID card are on hold.</p>
         <p><b>Contact the EMON OVERRUNS Office to unfreeze.</b></p>
         <button class="btn big" id="dsOut">Sign Out</button></div>`);
       $("#dsOut").onclick = signOut; return;
@@ -1636,7 +1811,7 @@
   }
 
   // Simple page frame (company header + slim bar) for applicants and the public verification page.
-  // home: where the ERP System name links to (the public Verification page links back to its search).
+  // home: where the BMS name links to (the public Verification page links back to its search).
   function miniShell(title, body, { home } = {}) {
     const signed = !!S.session;
     closePreview();
@@ -1742,7 +1917,7 @@
   // 2.4: a signed-in person asks the Director to delete their account. The request arrives in Contact Messages; the
   // Director then deletes the account on Login Accounts. Gives the reference number, or null.
   async function requestDeletion(position) {
-    if (!(await confirmBox("Ask EMON HASAN to <b>delete your ERP System account</b>? When it is deleted you cannot sign in any more, and this cannot be undone.", { title: "Delete My Account", ok: "Send Request", danger: true }))) return null;
+    if (!(await confirmBox("Ask EMON HASAN to <b>delete your BMS account</b>? When it is deleted you cannot sign in any more, and this cannot be undone.", { title: "Delete My Account", ok: "Send Request", danger: true }))) return null;
     const email = S.session.user.email;
     const msg = `ACCOUNT DELETION REQUEST (signed in)\nAccount email: ${email}${S.profile?.username ? `\nUsername: @${S.profile.username}` : ""}\nPosition: ${personTitle(S.profile?.role, position)}`;
     const { data, error } = await sb.rpc("submit_contact_message", { p_name: S.profile?.full_name || email, p_reply_via: "email", p_reply_to: email, p_message: msg });
@@ -1958,7 +2133,7 @@
     const who = S.profile.full_name || S.session.user.email;
     const currency = ["inventory", "newstockbill", "stockbill", "ebill"].includes(key) ? "BDT" : "PHP";
     // 3.36: no "?" on any page; the dashboard has no title (its greeting stands in its place)
-    const over = (MENU.find((m) => m.k === cur) || {}).label || `${C.company.name} ERP System`; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
+    const over = (MENU.find((m) => m.k === cur) || {}).label || `${C.company.name} BMS`; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
     const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${eyeBtn(key)}${TRX_KEYS.has(key) ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
     const mainHtml = `<main id="main">${body}</main>${pageFoot()}`; // 3.99.213: no Hint boxes
     // 2.7.2: moving between pages keeps the top bar and the side menu in place (no flash); only the page itself is
@@ -2021,7 +2196,7 @@
       </div>
       <div class="layout">
         <nav class="drawer" id="drawer" aria-label="Main menu">
-          <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>ERP SYSTEM v${VERSION}</small></div>
+          <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>BMS v${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
           ${main}
           <div class="drawer-sep" style="--i:${items.length}">Other</div>
@@ -2158,7 +2333,7 @@
       const chat = /^chat\/([0-9a-f-]{36})$/i.exec(n.link || ""); if (chat && window.EO.openChat) window.EO.openChat(chat[1]); else if (n.link) location.hash = n.link; };
     el.onclick = (e) => { if (e.target.closest(".pa-x")) { el.remove(); return; } go(); };
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
-    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS ERP SYSTEM", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
+    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS BMS", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
   // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
   // when GitHub has a newer signed app (release android-v<version> with its .apk), a window offers it every time the
@@ -2190,7 +2365,7 @@
     }
     if (!rel?.version || !rel.url || !appNewer(rel.version, mine) || !/^https:\/\/github\.com\/EmonOverrunsinc\//.test(rel.url)) return;
     if ($(".modal.app-update")) return;
-    const m = modal("New ERP System App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the ERP System app is ready</b> (this phone has ${esc(mine)}).</p>
+    const m = modal("New BMS App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the BMS app is ready</b> (this phone has ${esc(mine)}).</p>
         <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install.</p>
         <p class="muted small">From this version on, the app updates itself.</p></div>`,
       `<button type="button" class="btn" data-later>Later</button><button type="button" class="btn primary" data-now>${ic("download")} Update Now</button>`, { cls: "app-update" });
@@ -2207,7 +2382,7 @@
   const askNotify = () => !appPush() ? Notification.requestPermission() : new Promise((done) => {
     const t = setTimeout(() => done(window.EOAndroid.pushState()), 60000);
     window.__eoPush = (st) => { clearTimeout(t); done(st); }; window.EOAndroid.askPush(); });
-  // 3.99.687: an Android phone gets its alerts only from the ERP System app (no Chrome alerts): the portal in a phone browser
+  // 3.99.687: an Android phone gets its alerts only from the BMS app (no Chrome alerts): the portal in a phone browser
   // does not ask, and a browser alert address saved before is removed
   const androidWeb = () => !appPush() && !window.EOAndroid && /Android/i.test(navigator.userAgent);
   const supportsPush = () => appPush() ? window.EOAndroid.pushState() !== "off" : !androidWeb() && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
@@ -2223,7 +2398,7 @@
     let message, action;
     if (!supportsPush()) {
       const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      if (androidWeb()) return ""; // alerts come from the ERP System app
+      if (androidWeb()) return ""; // alerts come from the BMS app
       message = appPush() ? "Phone alerts are not set up yet. EMON HASAN finishes the setup." : apple ? "For background alerts, add the portal to your Home Screen, then open it there." : "For background alerts, open the portal in a browser that supports push notifications.";
     } else if (notifyPerm() === "denied") {
       message = "To receive alerts, allow notifications for this portal in your device or browser settings.";
@@ -2250,7 +2425,7 @@
       if (!token) window.EOAndroid.pushRetry?.(); // app 3.2: asks Firebase again
       for (let i = 0; !token && i < 40; i++) { await new Promise((ok) => setTimeout(ok, 500)); token = window.EOAndroid.pushToken(); }
       // 3.99.696: the reason from the app (3.2) when Firebase gave no address
-      if (!token) { const why = String(window.EOAndroid.pushError?.() || ""); throw new Error(why ? `Firebase gave this phone no alert address (${why}).` : window.EOAndroid.pushError ? "Firebase gave this phone no alert address yet." : "The phone alert address is not ready. Update the ERP System app to 3.2."); }
+      if (!token) { const why = String(window.EOAndroid.pushError?.() || ""); throw new Error(why ? `Firebase gave this phone no alert address (${why}).` : window.EOAndroid.pushError ? "Firebase gave this phone no alert address yet." : "The phone alert address is not ready. Update the BMS app to 3.2."); }
       const saved = await sb.rpc("push_subscribe", { p_endpoint: "fcm:" + token });
       if (saved.error) throw new Error("The database did not save this phone (" + (saved.error.message || saved.error.code || "error") + ").");
       if (meId() === user) pushUser = user;
@@ -2327,10 +2502,10 @@
     await refreshNotifications();
   }
 
-  // 3.99.226: who sent a notification: the ERP System (✔) or a person (the Director ✔ in gold)
+  // 3.99.226: who sent a notification: the BMS (✔) or a person (the Director ✔ in gold)
   const noteFrom = (n) => {
     const sys = !n.sender_name || n.sender_role === "system", boss = n.sender_role === "admin";
-    return `<span class="mail-from${sys ? " sys" : ""}">${sys ? "EMON OVERRUNS ERP SYSTEM" : boss ? bossName(n.sender_name, "admin") : esc(n.sender_name)}${sys || boss ? ` <i class="vf" title="Verified">${ic("check")}</i>` : ""}${boss ? ` ${titleHtml("admin", S.profile?.role === "admin" ? S.position : "")}` : ""}</span>`;
+    return `<span class="mail-from${sys ? " sys" : ""}">${sys ? "EMON OVERRUNS BMS" : boss ? bossName(n.sender_name, "admin") : esc(n.sender_name)}${sys || boss ? ` <i class="vf" title="Verified">${ic("check")}</i>` : ""}${boss ? ` ${titleHtml("admin", S.profile?.role === "admin" ? S.position : "")}` : ""}</span>`;
   };
   const declineLabels = { device: "Block", closure: "Refuse", customer: "Cancel Order", purchase: "Cancel" };
   const savedNote = (n) => /^\d+$/.test(String(n.id));
@@ -3006,7 +3181,7 @@
     }
   }
 
-  // ---------- scanning (the ERP System app for Windows) ----------
+  // ---------- scanning (the BMS app for Windows) ----------
   // In the Windows app every document upload gets a Scan button: it opens the Windows scanner window, where the scanner
   // of the computer (an HP printer and others) is chosen and Scan is pressed (2.2). A circle shows the scan, with
   // Cancel; when the page is in, the circle turns green with ✔. Where the upload saves at once (a signed copy, Files, a requirement on a profile …) the page is
@@ -3567,7 +3742,7 @@
     }
     if (!pdf) throw new Error("there is no page");
     pdf.setProperties({ title: String(meta.title || document.title || C.company.name), subject: meta.trx ? `TRX ID ${String(meta.trx).toUpperCase()}` : `${C.company.name} official document`,
-      author: C.company.name, creator: `${C.company.name} ERP SYSTEM`, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
+      author: C.company.name, creator: APP, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
     return pdf.output("blob");
   }
   async function savePdf(pv, desk, title, btn, file = "", pop = null) { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
@@ -3774,6 +3949,8 @@
     (data || []).forEach((r) => { if (r.employee_no) eoidKnown.set(String(r.employee_no).toUpperCase(), r.card_no || ""); });
     nums.forEach((x) => { if (!eoidKnown.has(x)) eoidKnown.set(x, ""); });
   };
+  // 3.99.809: the employee numbers behind an EOID (typed with or without its dashes, or only its first part)
+  const eoidEmployees = async (t) => { const b = bareNo(t); if (!/^EOID\d+$/.test(b)) return []; await eoidsReady(); return [...eoidKnown].filter(([, c]) => bareNo(c).startsWith(b)).map(([n]) => n); };
   // every employee's EOID, once per sign-in (a new card: eoidsReady(true))
   function eoidsReady(again = false) {
     if (!S.session) return Promise.resolve();
@@ -4550,19 +4727,19 @@
     const pages = [[]];
     logs.map(cut).forEach((ls) => { if (pages[pages.length - 1].length + ls.length > most && pages[pages.length - 1].length) pages.push([]); pages[pages.length - 1].push(...ls); });
     const html = (t) => { const w = mmOf(t, p.pt); return w > p.wide + 0.5 ? `<div><i style="transform:scaleX(${(p.wide / w).toFixed(3)})">${esc(t)}</i></div>` : `<div>${esc(t)}</div>`; }; // letters wider than the others (another alphabet)
-    openPreview(`${title} ${isoToday()}`, pages.map((x, i) => `<div class="slog" style="font-size:${p.pt}pt;line-height:${high}mm"><div class="slog-t"><span>${esc([`${C.company.name} ERP SYSTEM`, title, sub, many(rows.length, "log")].filter(Boolean).join(" · "))}</span><span>${i + 1}/${pages.length}</span></div>${x.map(html).join("")}</div>`),
+    openPreview(`${title} ${isoToday()}`, pages.map((x, i) => `<div class="slog" style="font-size:${p.pt}pt;line-height:${high}mm"><div class="slog-t"><span>${esc([APP, title, sub, many(rows.length, "log")].filter(Boolean).join(" · "))}</span><span>${i + 1}/${pages.length}</span></div>${x.map(html).join("")}</div>`),
       { bare: true, trx: "", auto: "print", ...(p.land ? { size: "a4l" } : {}) });
   }
   // the log of a customer, an employee or a company: the same lines as its Download Log
   const printEntries = (kind) => (title, entries) => printLog("System Log", title, (entries || []).filter((e) => e && e.at), (e) => ({ at: e.at, by: e.by, area: kind, say: [e.what, e.eoid].filter(Boolean).join(" "), vals: { note: e.note } }));
 
   // ---------- Download forms ----------
-  // 3.53: every form - the ERP System's own and the uploaded ones - shows as the same card. The Director hides or shows
+  // 3.53: every form - the BMS's own and the uploaded ones - shows as the same card. The Director hides or shows
   // each one; a hidden form is seen only by the Director (061_form_visible.sql).
   async function viewForms() {
     const admin = isAdmin();
     const BUILT = [
-      { key: "sigform", title: "SIGNATURE FORM", note: "Employee signs 3 times · for the ERP System and EOID card · A4", // 3.99.671
+      { key: "sigform", title: "SIGNATURE FORM", note: "Employee signs 3 times · for the BMS and EOID card · A4", // 3.99.671
         act: paperBtns("fmSgPrint"), run: () => window.EO.printSignatureForm2() },
       { key: "retform", title: "RETURN RECORD FORM", note: "Returned boxes and items · fill by hand · A4",
         act: paperBtns("fmRtPrint"), run: () => window.EO.printReturnForm2() },
@@ -4595,7 +4772,7 @@
       const rows = f.data || [];
       const built = BUILT.filter((x) => admin || !hidden.has(x.key));
       const cats = [...new Set(rows.map((r) => r.category || "General"))];
-      $("#fmList").innerHTML = (box("Forms of the ERP System", built.map((x) => card(x.key, x.title, x.note, x.act, hidden.has(x.key))))
+      $("#fmList").innerHTML = (box("Forms of the BMS", built.map((x) => card(x.key, x.title, x.note, x.act, hidden.has(x.key))))
         + cats.map((c) => box(`${c} Forms`, rows.filter((r) => (r.category || "General") === c).map((r) => card(r.id, r.title,
           `${esc(r.file_name)} · ${Number(r.downloads || 0).toLocaleString("en-US")} download${r.downloads === 1 ? "" : "s"} · Uploaded ${esc(mdy(r.created_at))}`,
           `<button type="button" class="btn primary" data-dl="${r.id}">${ic("download")} Download</button>${admin ? `<button type="button" class="btn danger" data-rm="${r.id}">${ic("trash")} Remove</button>` : ""}`,
@@ -4840,6 +5017,17 @@
     closePreview();
     $$(".pop").forEach((p) => (p.hidden = true));
     const [rawKey, id, extra] = (location.hash.slice(1) || "dashboard").split("/");
+    // 3.99.803: the link in the chip of an ID card: the private code leaves the address bar at once
+    if (rawKey === "card") {
+      const code = chipCode(location.hash);
+      history.replaceState(null, "", location.pathname + "#dashboard");
+      if (!S.session) {
+        stopTimers();
+        if (!cssStarted) await loadFullCss();
+        if (code) return renderCardLogin(code);
+      }
+      return routePage();
+    }
     if (ALIAS[rawKey]) { location.replace("#" + ALIAS[rawKey]); return; }
     const key = rawKey || "dashboard";
     let arg = id;
@@ -4944,7 +5132,7 @@
     return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, ["request_decide", "blacklist_decide"].includes(name) ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
-  function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
+  function showKick() { if (!kickNote) return; $("#lgForm .brand")?.insertAdjacentHTML("afterend", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
   let kickNote = "", aliveAt = 0;
   // called when this device is let in (after the device check and the agreements); a reload while it waits for approval
   // keeps the pending sign out
@@ -4978,7 +5166,7 @@
     if (error.name === "AuthSessionMissingError" || error.code === "session_not_found" || /session.*(not found|does not exist)/i.test(error.message || "")) {
       kickNote = kickedWhy();
       if (stored(SID_KEY)) await signOutRaw({ scope: "local" }).catch(() => {});
-      setTimeout(() => { if ($("#lgForm .lg-or") && !$("#lgKick")) showKick(); }, 300); // the Sign In page may be open already
+      setTimeout(() => { if ($("#lgForm .brand") && !$("#lgKick")) showKick(); }, 300); // the Sign In page may be open already
     }
   }
   setInterval(() => aliveCheck(false), 30000);
@@ -4994,7 +5182,7 @@
       // a NEW sign in (nobody was signed in here, or another login): the other devices are signed out once this one is let
       // in. A check of the password or the fingerprint while already signed in is not a new sign in. A new device waiting
       // for approval does not sign out the approved one: EMON HASAN approves his own new device from it.
-      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && sid !== had && (!S.session || changedUser)) { kickNote = ""; kickSet(session.user.id); }
+      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY" || passcodeIn) && sid !== had && (!S.session || changedUser)) { kickNote = ""; kickSet(session.user.id); }
     }
     S.session = session;
     if (!session) eyeSet(""); // 3.99.723: signed out: the amounts are hidden again
@@ -5067,8 +5255,8 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
-    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
+    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot

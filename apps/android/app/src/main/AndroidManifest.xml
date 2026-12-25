@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- EMON OVERRUNS ERP SYSTEM for Android 3.0: the live ERP System in the app's own browser (Android WebView), not in
+<!-- EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE for Android 3.0: the live BMS in the app's own browser (Android WebView), not in
      Chrome: no address bar, a loading circle, direct print, direct download, uploads, camera and location. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -14,6 +14,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 3.3: the app installs its own updates (Android asks the person once) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 3.8: NFC Scan: the chip of the employee ID card -->
+    <uses-permission android:name="android.permission.NFC" />
+    <!-- 3.10: the number keys of the passcode shake the phone a little (navigator.vibrate) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -47,13 +53,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- ERP System links (for example a verification link) open in the app -->
+            <!-- BMS links (for example a verification link) open in the app -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="www.emonoverruns.online" />
+            </intent-filter>
+            <!-- 3.8: an ID card held on the phone opens its sign-in in the app -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" android:host="www.emonoverruns.online" />
             </intent-filter>
         </activity>
 

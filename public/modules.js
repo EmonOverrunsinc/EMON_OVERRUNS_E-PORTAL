@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — business modules:
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — business modules:
    Dashboard, 1 Customer (profile, statement of account), 2 Invoice, 3 Payment, 4 Credit Memo,
    global search, My Profile and Company Logo. Uses helpers shared by app.js through window.EO. */
 (function () {
@@ -540,15 +540,15 @@
       list.innerHTML = busy("Searching");
       // 2.9: every typed word (its first 2-3 letters are enough) must start a word of the name, account no, business
       // or phone; first-name matches come first, then last-name matches, then the rest
-      const words2 = t.toLowerCase().split(/\s+/).filter(Boolean);
-      const w = words2.slice().sort((a, b) => b.length - a.length)[0];
+      const words2 = E.isNo(t) ? [t] : t.toLowerCase().split(/\s+/).filter(Boolean);
+      const w = E.likeNo(words2.slice().sort((a, b) => b.length - a.length)[0]);
       let qq = sb.from("customers").select("*").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%`).limit(60);
       if (statuses) qq = qq.in("status", statuses);
       const { data } = await qq;
       if (cleanQ(q.value) !== t) return; // newer typing is already searching
       const starts = (txt, x) => String(txt || "").toLowerCase().split(/[\s\-.,/]+/).some((y) => y.startsWith(x));
       const rank = (c) => (starts(c.first_name, words2[0]) ? 0 : starts(c.last_name, words2[0]) ? 1 : 2);
-      const rows = (data || []).filter((c) => words2.every((x) => starts(`${fullName(c)} ${c.business_name || ""}`, x) || String(c.account_no || "").toLowerCase().includes(x) || String(c.phone || "").includes(x)))
+      const rows = (data || []).filter((c) => words2.every((x) => starts(`${fullName(c)} ${c.business_name || ""}`, x) || E.finds([c.account_no, c.phone], x)))
         .sort((a, b) => rank(a) - rank(b) || fullName(a).localeCompare(fullName(b))).slice(0, 20);
       list.innerHTML = rows.length ? rows.map((c, i) => `<button type="button" data-i="${i}"><b class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</b> <span class="mono">${esc(c.account_no)}</span> ${pill(c.status)}</button>`).join("")
         : `<div class="empty">No ${statuses ? statuses.join(" / ") + " " : ""}customer matches.</div>`;
@@ -1070,15 +1070,15 @@
       const t = cleanQ($("#cuQ").value), st = "";
       let q = sb.from("customers").select("*").order("created_at", { ascending: false }).limit(1000);
       if (st) q = q.eq("status", st);
-      if (t) { const w = t.split(/\s+/)[0]; q = q.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%`); }
+      if (t) { const w = E.isNo(t) ? E.likeNo(t) : t.split(/\s+/)[0]; q = q.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%`); }
       const [{ data, error }, bal, rk, shops] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks(), E.shopAccounts()]);
       if (!ok()) return;
       if (error) return fail(error, "Could not load customers");
       const bm = new Map((bal.data || []).map((b) => [b.customer_id, b]));
-      const ws = t.toLowerCase().split(/\s+/).filter(Boolean);
+      const ws = E.isNo(t) ? [t] : t.toLowerCase().split(/\s+/).filter(Boolean);
       const onlyShops = $("#cuShops")?.getAttribute("aria-pressed") === "true"; // 3.99.642: the shops' own accounts
       const rows = (data || []).map((c) => ({ ...c, _shop: shops.get(c.id) || null }))
-        .filter((c) => (!onlyShops || c._shop) && ws.every((x) => `${fullName(c)} ${c.account_no || ""} ${c.business_name || ""} ${c.phone || ""} ${c.public_id} ${c.public_ident || ""} ${c._shop?.code || ""}`.toLowerCase().includes(x)))
+        .filter((c) => (!onlyShops || c._shop) && ws.every((x) => E.finds([fullName(c), c.account_no, c.business_name, c.phone, c.public_id, c.public_ident, c._shop?.code], x)))
         .map((c) => ({ ...c, due: num(bm.get(c.id)?.balance_due) }));
       // 3.99.159: in the order of the account no (its date and running number: AB-202606001 first)
       const acctNo = (c) => Number(String(c.account_no || "").replace(/\D/g, "")) || 9e12;
@@ -1273,7 +1273,7 @@
     E.openPreview(`Application ${c.application_no}`, [applicationPage(c, null, reqs)], { customerId: c.id, date: c.created_at });
   }
 
-  // 3.80 Customer Details: the approved account's record, made by the ERP System; no signatures (they are on the application form)
+  // 3.80 Customer Details: the approved account's record, made by the BMS; no signatures (they are on the application form)
   async function detailsPage(c, att, reqs) {
     // 3.99.454: the FIRST PURCHASE: the customer's first invoice (its date and number), found by the system
     const [ev, firstR] = await Promise.all([sb.from("customer_events").select("action, actor_name, created_at").eq("customer_id", c.id).in("action", ["approve"]).order("created_at", { ascending: false }),
@@ -1299,7 +1299,7 @@
         ${cell("Facebook Name", c.facebook_name || "")}${cell("Additional Facebook", c.has_extra_facebook ? c.extra_facebook_name || "YES" : "NO")}
         ${cell("Facebook Account Link", c.facebook_link || "", "span2")}</div>`)}
       ${box("Approval Record", `<div class="pgrid2">${cell("Approved By", String(aprBy).toUpperCase())}${cell("Approval Date", mdy(apr?.created_at || c.reviewed_at))}
-        ${cell("ERP System Record Date", mdy(c.created_at))}${cell("Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file")}</div>`)}
+        ${cell("BMS Record Date", mdy(c.created_at))}${cell("Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file")}</div>`)}
       ${box("Requirements Submitted", `<div class="pv preq">${reqs.length ? reqs.map((r) => `<div><span class="ok-mark">✔</span> ${esc(r.file_name)}</div>`).join("") : "None uploaded"}</div>`)}
       <div class="ja-appr">( APPROVED )${aprBy ? ` by ${esc(String(aprBy).toUpperCase())}` : ""} · ${esc(E.dateTime(apr?.created_at || c.reviewed_at))}</div>
       <div class="rp-foot"><span>System generated by the ${esc(E.APP)} · no signature needed · scan the QR code to check it</span><span>${esc(no)}</span></div>`;
@@ -1384,7 +1384,7 @@
       ...history.map((r) => ({ at: r.at, what: r.action, by: r.by, note: r.note })),
       ...(invs.data || []).map((r) => ({ at: r.created_at || r.invoice_date, what: `INVOICE ${r.invoice_no} · PHP ${peso(r.total_amount)}`, by: r.created_by_name })),
       ...(pays.data || []).map((r) => ({ at: r.created_at || r.paid_date, what: `PAYMENT ${r.receipt_no} · PHP ${peso(r.amount)}`, by: r.created_by_name }))] };
-    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button>${E.logBtn("cuLogPrint")}</div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
+    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button>${E.logBtn("cuLogPrint")}</div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} BMS <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
           /* 3.99.386: history is kept permanently: no delete button (SQL 168) */], rows: history }) + `</div>`;
     const docsHtml = `${filesHtml(att.map((a) => a.kind === "signed_form" ? { ...a, kind: "application" } : a), "No documents yet.")}${isStaff() && c.status !== "closed" ? `<div class="fields wide" style="margin-top:8px">${fileField("pfAdd", "Add Requirement", "multiple data-save-now")}</div>` : ""}`;
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
@@ -2172,7 +2172,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           : `<div class="empty small">No payment is linked to this invoice.</div>`}
         ${linksOn && active.length ? `<div class="lp-sum"><span>Linked to this invoice</span><b>PHP ${peso(active.reduce((s, l) => s + num(l.amount), 0))}</b>${need > 0.004 ? `<span>Still needed from a payment</span><b>PHP ${peso(need)}</b>` : ""}</div>` : ""}</div>
       ${ins && E.insBox ? E.insBox(ins) : ""}
-      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the ERP System · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await loadSignatures(); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id, recId: inv.id, date: inv.invoice_date }); }) })}
+      <div class="docgrid">${docCard({ key: "inv", title: `Invoice ${inv.invoice_no}`, tag: "System Generated", sub: `Made by the BMS · PHP ${peso(inv.total_amount)} · ${mdy(inv.invoice_date)}${deds.length ? ` · CORRECTED: PHP ${peso(num(inv.total_amount) - deds.reduce((t, m) => t + num(m.request_amount), 0))}` : ""}`, ownerType: "invoice", ownerId: inv.id, att, kind: "__system", canUpload: false, print: () => gatePrint("invoice", inv.id, `Invoice ${inv.invoice_no}`, async () => { await loadSignatures(); E.openPreview(`Invoice ${inv.invoice_no}`, [invoicePage(inv, active, deds, ins, ord)], { customerId: inv.customer_id, recId: inv.id, date: inv.invoice_date }); }) })}
         ${(att.pending || []).some((a) => a.kind === "signed_form") ? copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form", canUpload: false }) : ""}</div>
       <div><b>Other Files</b>${filesHtml(att, "No other files.")}</div>
       </div>
@@ -2276,7 +2276,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       });
       if ($("#rtFind", m.el)) $("#rtFind", m.el).oninput = () => {
         const q = $("#rtFind", m.el).value.trim().toUpperCase();
-        $$("#rtSrc .rt3-row", m.el).forEach((r) => (r.hidden = !!q && !r.dataset.q.includes(q)));
+        $$("#rtSrc .rt3-row", m.el).forEach((r) => (r.hidden = !E.finds([r.dataset.q], q)));
         sum();
       };
       if ($("#rtAll", m.el)) $("#rtAll", m.el).onclick = () => {
@@ -2710,9 +2710,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (!q) return toast("Please type the invoice no.", true);
       $("#rbRes", m.el).innerHTML = busy();
       const { data, error } = await sb.from("invoice_balances").select("*")
-        .ilike("invoice_no", `%${q}%`).order("invoice_date", { ascending: false }).limit(10);
+        .ilike("invoice_no", `%${E.likeNo(q)}%`).order("invoice_date", { ascending: false }).limit(10);
       if (error) { $("#rbRes", m.el).innerHTML = ""; return fail(error, "Could not find the invoice"); }
-      const rows = data || [], exact = rows.find((r) => String(r.invoice_no || "").toUpperCase() === q);
+      const rows = (data || []).filter((r) => E.finds([r.invoice_no], q)), exact = rows.find((r) => E.bareNo(r.invoice_no) === E.bareNo(q));
       if (exact) return go(exact);
       $("#rbRes", m.el).innerHTML = rows.length ? rows.map((r, i) => `<button type="button" class="rb-pick" data-i="${i}"><b>${esc(r.invoice_no)}</b><span>${esc(fullName(r) || r.customer_name || "")}</span>
           <small>${mdy(r.invoice_date)} · PHP ${peso(r.total_amount)}</small></button>`).join("") : `<div class="empty small">No invoice found for "${esc(q)}".</div>`;
@@ -3071,7 +3071,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       // 3.99.59: the print like the screen: cards, with security marks against copies (fine wave lines in the background,
       // microtext lines with the serial no, the PDF417)
       $("#fbPrint").onclick = async () => {
-        const trx = await sb.rpc("box_trx", { p_serial: r.serial_no }).then((x) => x.data || "", () => ""); // 3.99.806: SQL 332
+        const trx = await sb.rpc("box_trx", { p_serial: r.serial_no }).then((x) => x.data || "", () => ""); // 3.99.812: SQL 332
         const money = r.price ? [["Price", peso(r.price)], [sold1 ? "Amount Sold" : "Amount", peso(r.amount || r.price * num(r.qty))]]
           : []; // 3.99.62: the suggested price is only a card (a guide, no amount counted)
         const cards = det.filter(([k]) => !["Pcs", "Price", "Amount", "Batch No", "Suggested Price"].includes(k)); // 3.99.103
@@ -3148,40 +3148,44 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
   // 3.99.720: the first records for the words typed so far (the list under the search bar): few columns, no amounts
   E.quickFind = async (q) => {
-    const t = cleanQ(q), w = t.split(/\s+/)[0]; if (!w || w.length < 2) return [];
-    const H = E.hasModule, ws = t.toLowerCase().split(/\s+/);
+    const t = cleanQ(q), one = E.isNo(t), w = one ? E.likeNo(t) : t.split(/\s+/)[0]; if (!w || w.length < 2) return [];
+    const H = E.hasModule, ws = one ? [t] : t.toLowerCase().split(/\s+/), ems = H("employees") ? await E.eoidEmployees(t) : [];
     const nm = (c) => (c ? String(fullName(c)).toUpperCase() : "");
     const get = (on, table, cols, cond, map, more = (x) => x) => (on ? Promise.resolve(more(sb.from(table).select(cols).or(cond)).limit(12)).then((r) => (r.data || []).map(map), () => []) : []);
     const like = (...cols) => cols.map((c) => `${c}.ilike.%${w}%`).join(",");
     const got = await Promise.all([
       get(H("customers"), "customers", "id, first_name, middle_name, last_name, account_no, business_name, phone, public_ident", like("first_name", "last_name", "account_no", "public_ident", "business_name", "phone"),
         (r) => ({ kind: "Customer", icon: "user", title: nm(r), sub: [r.account_no, r.business_name].filter(Boolean).join(" · "), all: `${r.phone || ""} ${r.public_ident || ""}`, href: "customer/" + r.id }), (x) => x.neq("status", "closed")),
-      get(H("invoices"), "customer_invoices", "id, invoice_no, invoice_date, customers(first_name, middle_name, last_name)", like("invoice_no", "po_number"),
-        (r) => ({ kind: "Invoice", icon: "doc", title: r.invoice_no, sub: [nm(r.customers), mdy(r.invoice_date)].filter(Boolean).join(" · "), any: 1, href: "invoice/" + r.id }), (x) => x.order("invoice_date", { ascending: false })),
+      get(H("invoices"), "customer_invoices", "id, invoice_no, po_number, invoice_date, customers(first_name, middle_name, last_name)", like("invoice_no", "po_number"),
+        (r) => ({ kind: "Invoice", all: r.po_number || "", icon: "doc", title: r.invoice_no, sub: [nm(r.customers), mdy(r.invoice_date)].filter(Boolean).join(" · "), any: !one, href: "invoice/" + r.id }), (x) => x.order("invoice_date", { ascending: false })),
       get(H("payments"), "payments_received", "id, receipt_no, paid_date, reference_no, customers(first_name, middle_name, last_name)", like("receipt_no", "reference_no"),
-        (r) => ({ kind: "Payment", icon: "wallet", title: r.receipt_no, sub: [nm(r.customers), mdy(r.paid_date)].filter(Boolean).join(" · "), any: 1, href: "payment/" + r.id }), (x) => x.order("paid_date", { ascending: false })),
-      get(H("employees"), "employees", "id, first_name, middle_name, last_name, employee_no, position", like("first_name", "last_name", "employee_no"),
+        (r) => ({ kind: "Payment", icon: "wallet", title: r.receipt_no, sub: [nm(r.customers), mdy(r.paid_date)].filter(Boolean).join(" · "), all: r.reference_no || "", any: !one, href: "payment/" + r.id }), (x) => x.order("paid_date", { ascending: false })),
+      get(H("employees"), "employees", "id, first_name, middle_name, last_name, employee_no, position", like("first_name", "last_name", "employee_no") + (ems.length ? `,employee_no.in.(${ems.slice(0, 12).join(",")})` : ""),
         (r) => ({ kind: "Employee", icon: "users", title: nm(r), sub: [r.employee_no, r.position].filter(Boolean).join(" · "), href: "employee/" + r.id })),
       get(E.canOpen?.("custorder"), "customer_orders", "id, order_no, order_date, customers(first_name, middle_name, last_name)", like("order_no"),
-        (r) => ({ kind: "Order", icon: "box", title: r.order_no, sub: [nm(r.customers), mdy(r.order_date)].filter(Boolean).join(" · "), any: 1, href: "custorder/" + r.id }), (x) => x.order("order_date", { ascending: false })),
+        (r) => ({ kind: "Order", icon: "box", title: r.order_no, sub: [nm(r.customers), mdy(r.order_date)].filter(Boolean).join(" · "), any: !one, href: "custorder/" + r.id }), (x) => x.order("order_date", { ascending: false })),
       get(H("outlets"), "outlets", "id, name, code", like("name", "code"), (r) => ({ kind: "Store", icon: "building", title: r.name || r.code, sub: r.code || "", href: "outlet/" + r.id }))
     ]);
     // every word typed must be in the record; at most 4 of a kind and 9 in all
-    return got.map((l) => l.filter((r) => r.title && (r.any || ws.every((x) => `${r.title} ${r.sub} ${r.all || ""}`.toLowerCase().includes(x)))).slice(0, 4)).flat().slice(0, 9);
+    return got.map((l) => l.filter((r) => r.title && (r.any || ws.every((x) => E.finds([r.title, ...r.sub.split(" · "), r.all], x)))).slice(0, 4)).flat().slice(0, 9);
   };
-  const findRecords = (w) => {
+  const findRecords = async (t) => {
+    const one = E.isNo(t), w = one ? E.likeNo(t) : t.split(/\s+/)[0];
     const H = E.hasModule, none = Promise.resolve({ data: [] });
-    return Promise.all([
+    const ems = H("employees") ? await E.eoidEmployees(t) : []; // 3.99.797: an EOID finds its employee
+    const got = await Promise.all([
       H("customers") ? sb.from("customers").select("*").neq("status", "closed").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%`).limit(100) : none,
       H("invoices") ? sb.from("invoice_balances").select("*").neq("customer_status", "closed").or(`invoice_no.ilike.%${w}%,po_number.ilike.%${w}%`).limit(50) : none,
       H("payments") ? sb.from("payments_received").select("*, customers(first_name,middle_name,last_name,account_no,status)").or(`receipt_no.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(50) : none,
       H("billing") ? sb.from("pay_vouchers").select("*, pay_companies(name)").or(`voucher_no.ilike.%${w}%,reference_no.ilike.%${w}%,purpose.ilike.%${w}%`).limit(30) : none,
-      H("employees") ? sb.from("employees").select("*").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,employee_no.ilike.%${w}%,email.ilike.%${w}%`).limit(30) : none,
+      H("employees") ? sb.from("employees").select("*").or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,employee_no.ilike.%${w}%,email.ilike.%${w}%${ems.length ? `,employee_no.in.(${ems.slice(0, 30).join(",")})` : ""}`).limit(30) : none,
       isStaff() && H("eooffice") ? sb.from("qc_tests").select("*").or(`qc_no.ilike.%${w}%,serial_no.ilike.%${w}%,item.ilike.%${w}%,brand.ilike.%${w}%,batch.ilike.%${w}%`).limit(30) : none,
       isStaff() && H("eooffice") ? sb.from("collection_vouchers").select("*").or(`cv_no.ilike.%${w}%,received_from.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(30) : none,
       H("customers") ? sb.from("customers").select("id, application_no, application_date, first_name, middle_name, last_name, account_no, status, created_at").ilike("application_no", `%${w}%`).limit(30) : none, // 3.99.294: applications by number
       H("employees") ? sb.from("job_applications").select("id, application_no, full_name, position_title, company_name, status, created_at, approved_at, approval_no, employee_id").or(`application_no.ilike.%${w}%,full_name.ilike.%${w}%`).limit(30) : none
     ]);
+    // a number: only the records that really have it (with or without its dashes)
+    return one ? got.map((r) => ({ ...r, data: (r.data || []).filter((x) => E.finds(Object.values(x).filter((v) => typeof v === "string"), t)) })) : got;
   };
   V.find = async (q) => {
     const t = cleanQ(q);
@@ -3191,7 +3195,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const done = () => { const sp = $("#tbSpin"); if (sp) sp.hidden = true; };
     if (!t) { done(); $("#fdRes").innerHTML = `<div class="empty">Type something in the search bar.</div>`; return; }
     const sp = $("#tbSpin"); if (sp) sp.hidden = false;
-    const w = t.split(/\s+/)[0];
     const H = E.hasModule;
     if (/^EMONQCK?\|/i.test(t) && (await E.openScanned(t)) !== false) { done(); return; }
     if ((/^(NOTICE|NTC)-/i.test(t) || /^EO\d{11,}$/i.test(t)) && isStaff()) { // 3.99.687: a NOTICE ref no shows when, who and to which customer it was sent (SQL 242)
@@ -3204,10 +3207,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (short) {
       const { data: f } = await Promise.resolve(sb.rpc("trx_find", { p_code: short })).then((r) => r, () => ({ data: null })); if (!here()) return;
       const hit = f?.id ? await findTrx(f.id) : ""; if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; }
-      if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.806: a box, an ID card, a QC test (SQL 332)
+      if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.812: a box, an ID card, a QC test (SQL 332)
     }
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
-    const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a purchase order no opens that order
+    const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(E.recNo(t)); // 3.99.545: a purchase order no opens that order
     if (om && E.canOpen?.("custorder")) {
       const { data: o } = await Promise.resolve(sb.from("customer_orders").select("id").in("order_no", ["PO-", "OR-", "CO-"].map((p) => p + om[1])).limit(1).maybeSingle()).then((r) => r, () => ({ data: null }));
       if (!here()) return;
@@ -3217,7 +3220,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // 3.99.416: a paper's code in any form (CLN-4827-26001, cln482726001) or its number alone (26001) finds the papers first (SQL 178)
     const dcP = isStaff() && /\d/.test(t) && t.length <= 20 ? Promise.resolve(sb.rpc("doc_code_search", { p_q: t })).then((r) => (r.error ? [] : r.data || []), () => []) : Promise.resolve([]);
     // 3.99.720: all the lists are asked for at the same time as the paper codes and the boxes (they were asked one after another)
-    const recP = findRecords(w);
+    const recP = findRecords(t);
     const dcFirst = await dcP;
     // 3.99.545: ONE paper found by its code or number: open it (no list); the Back button goes to the page before the search
     if (findAll !== t && dcFirst.length === 1) { const k = DOC_KIND[dcFirst[0].kind]; if (k && here()) { done(); location.replace("#" + (k[1].endsWith("/") ? k[1] + dcFirst[0].record_id : k[1])); return; } }
@@ -3227,8 +3230,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const [ca, ja] = [r7, r8].map((x) => x || { data: [] });
     if (!here()) return; // another search or page came after this one
     done();
-    const ws = t.toLowerCase().split(/\s+/);
-    const custs = (cs.data || []).filter((c) => ws.every((x) => `${fullName(c)} ${c.account_no || ""} ${c.public_id} ${c.public_ident || ""} ${c.business_name || ""} ${c.phone || ""}`.toLowerCase().includes(x.replace(/\*/g, "")) || String(c.public_ident || "").toLowerCase().includes(x)));
+    const ws = E.isNo(t) ? [t] : t.toLowerCase().split(/\s+/);
+    const custs = (cs.data || []).filter((c) => ws.every((x) => E.finds([fullName(c), c.account_no, c.public_id, c.public_ident, c.business_name, c.phone], x)));
     const pays = (py.data || []).filter((p) => p.customers?.status !== "closed");
     const sections = [];
     const dcs = await dcP;
@@ -3252,10 +3255,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       { label: "Amount", num: true, get: (r) => peso(r.amount) }], (r) => "collection/" + r.id]);
     // 3.99.545: the search is one record's exact number (invoice, receipt, voucher, account, employee, QC, application no):
     // open that record straight away (no list)
-    const T = t.toUpperCase(), eq = (v) => v != null && String(v).trim().toUpperCase() === T;
+    const T = E.bareNo(t), eq = (v) => v != null && E.bareNo(v) === T;
     const exact = [...(iv.data || []).filter((r) => eq(r.invoice_no)).map((r) => "invoice/" + r.id), ...pays.filter((r) => eq(r.receipt_no)).map((r) => "payment/" + r.id),
       ...(vo.data || []).filter((r) => eq(r.voucher_no)).map((r) => "voucher/" + r.id), ...custs.filter((r) => eq(r.account_no) || eq(r.public_ident)).map((r) => "customer/" + r.id),
-      ...(em.data || []).filter((r) => eq(r.employee_no)).map((r) => "employee/" + r.id), ...(qc.data || []).filter((r) => eq(r.qc_no)).map((r) => "qc/" + r.id),
+      ...(em.data || []).filter((r) => eq(r.employee_no) || eq(E.eoidNo(r.employee_no))).map((r) => "employee/" + r.id), ...(qc.data || []).filter((r) => eq(r.qc_no)).map((r) => "qc/" + r.id),
       ...(cv.data || []).filter((r) => eq(r.cv_no)).map((r) => "collection/" + r.id), ...apps.filter((r) => eq(r.no)).map((r) => r.link)];
     if (new Set(exact).size === 1) { location.replace("#" + exact[0]); return; }
     const total = sections.reduce((s, x) => s + x[1].length, 0);
@@ -3274,18 +3277,18 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   const SIG_STATUS = { approved: "APPROVED", pending: "WAITING FOR THE DIRECTOR'S APPROVAL", rejected: "NOT APPROVED" };
   const sigPill = (st) => pill(st === "approved" ? "approved" : st === "rejected" ? "rejected" : "pending", st === "pending" ? "WAITING FOR APPROVAL" : SIG_STATUS[st] || "");
   // 3.99.671: the blank forms in the portal's paper design (Download Forms), filled in by hand
-  // SIGNATURE: the employee signs 3 times; the office chooses one for the ERP System and the EOID card
+  // SIGNATURE: the employee signs 3 times; the office chooses one for the BMS and the EOID card
   const fmBlank = (rows) => `<div class="pgrid2 fm-blank">${rows.map(([k, c]) => cell(k, "", c || "")).join("")}</div>`;
   const fmBoss = (word = "") => `<div class="fm-boss"><div class="fm-bx"></div><b>EMON HASAN</b>${word ? `<small>${esc(word)}</small>` : ""}</div>`;
   function signatureForm2() {
-    return `<div class="fm2 fm-sig">${printHead("SIGNATURE").replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="fm-sub">FOR THE ERP SYSTEM AND EOID CARD</div>')}
+    return `<div class="fm2 fm-sig">${printHead("SIGNATURE").replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="fm-sub">FOR THE BMS AND EOID CARD</div>')}
       ${box("Employee", fmBlank([["Full Name"], ["EOID No"], ["Position"], ["Store / Office"]]))}
-      ${box("Signature", `<p class="fm-note">Sign <b>3 times</b>, the same way you sign every document. The office chooses the clearest one and keeps it as <b>your signature in the ${esc(E.APP)} and on your EOID card</b>.</p>
+      ${box("Signature", `<p class="fm-note">Sign <b>3 times</b>, the same way you sign every document. The office keeps the clearest one for <b>the BMS and your EOID card</b>.</p>
         <div class="fm-sigs"><div></div><div></div><div></div></div>`)}
       ${box("My Agreement", `<div class="fm-agree"><p>I, the employee named above, agree that:</p><ol>
         <li>The 3 signatures above are <b>my own true signature</b>.</li>
-        <li>${esc(C.company.name)} may scan them and <b>use my signature in the ${esc(E.APP)} and on my EOID card</b>.</li>
-        <li><b>My signature in the ERP SYSTEM is valid as my handwritten signature.</b> Every document, record and ID card that carries it is signed by me and binds me, the same as a paper I signed by hand (Electronic Commerce Act, RA 8792).</li>
+        <li>${esc(C.company.name)} may scan them and <b>use my signature in the ${esc(E.APP)} (BMS) and on my EOID card</b>.</li>
+        <li><b>My signature in the BMS is valid as my handwritten signature.</b> Every document, record and ID card that carries it is signed by me and binds me, the same as a paper I signed by hand (Electronic Commerce Act, RA 8792).</li>
         <li>Every <b>Submit, Save or Approve</b> I do with my login is also my signature. <b>I will not deny it.</b></li>
         <li>My signature is kept safe and used <b>only for company work</b> (Data Privacy Act, RA 10173). If my signature changes, I will fill in a new form.</li></ol>
         <div class="fm-ok"><i></i>I HAVE READ THIS FORM AND I AGREE</div><div class="fm-sl"><div class="line"></div>Employee's signature over printed name</div></div>`)}
@@ -3385,6 +3388,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
+        <section class="me-tile" id="mpCode" hidden></section>
         <section class="me-tile" id="mpOtp" hidden></section>
       </div>
       <div class="me-grid me-two"><div id="mpPk" hidden></div></div>
@@ -3402,7 +3406,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <h3>My Payslips</h3><div id="mpSlips">${E.slipGrid(slips, "No payslips yet.")}</div>
         <h3>My Salary Payments</h3><div id="mpPays">${E.payGrid(myPays.rows, slips, "No salary paid yet.")}</div>` : ""}
       ${isAdmin() ? "" : `<fieldset class="opt" id="mpDelBox"><legend>Delete My Account</legend>
-        <p>Ask EMON HASAN to delete your ERP System account. Your login, name, photo, signature and messages are deleted.
+        <p>Ask EMON HASAN to delete your BMS account. Your login, name, photo, signature and messages are deleted.
           Business records the law requires us to keep (such as invoices, receipts and payslips) stay, shown as <b>Deleted User</b>.
           <a href="/delete-account" target="_blank" rel="noopener">More about deleting an account</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
         <div class="btnrow"><button type="button" class="btn danger" id="mpDel">${ic("trash")} Request Account Deletion</button></div>
@@ -3413,7 +3417,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
-    E.otpBox?.();
+    E.otpBox?.(); E.passcodeBox?.();
     E.agreementsBox?.($("#mpAgr"), { profile_id: S.profile.id, role: S.profile.role });
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
     if ($("#mpDel")) $("#mpDel").onclick = async () => {
@@ -3614,9 +3618,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
   };
   // shared with modules2.js and modules3.js
-  Object.assign(E, { sysRecord,
+  Object.assign(E, {
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
-    docCard, bindDocCards, paper, forgetPaper, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxSec, cxKv, uuid, idBox,
+    docCard, bindDocCards, paper, forgetPaper, customerPicker, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)

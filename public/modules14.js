@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — 3.72: EO-OFFICE COVERAGE (ORDER COVERAGE).
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — 3.72: EO-OFFICE COVERAGE (ORDER COVERAGE).
    Added BEFORE delivery by the order number: premium = boxes x PHP 50 + 0.5% of the order value (EMON HASAN sets both).
    Pay by EMON HASAN's QR code (the amount under it) → upload the proof of payment → EMON HASAN approves → the coverage is
    issued (certificate PDF with EMON HASAN's signature) and a collection voucher is made by itself. Valid until 15 days
@@ -85,7 +85,7 @@
     if (isAdmin()) bindSettings(s);
     if (!canW()) return;
     const find = async () => {
-      const no = $("#insNo").value.trim().toUpperCase().replace(/^.*\|/, "");
+      const no = E.recNo($("#insNo").value.trim().toUpperCase().replace(/^.*\|/, ""));
       if (!no) return toast("Please type or scan the order number.", true);
       $("#insOrder").innerHTML = busy("Finding the order");
       const { data: o } = await sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)").eq("order_no", no).maybeSingle();
@@ -267,7 +267,7 @@
       <li>Damage, loss or theft after delivery; opened boxes; items already sold; change of mind; any claim after the expiry date.</li></ol>
     <h4>CLAIMS AND PREMIUM</h4><ol>
       <li>To claim, contact the office of ${esc(C.company.name)} with the certificate no and the box serial nos before the expiry date.</li>
-      <li>The premium is not refundable once the coverage is issued. This coverage is a service of ${esc(C.company.name)} under the Customer Agreement accepted in the ERP System.</li></ol></div>`;
+      <li>The premium is not refundable once the coverage is issued. This coverage is a service of ${esc(C.company.name)} under the Customer Agreement accepted in the BMS.</li></ol></div>`;
 
   // ---------- the certificate (PDF) ----------
   // 3.73.4: VERIFIED BY and ISSUED BY the person who checked the slip and approved it, with the signature (an old coverage

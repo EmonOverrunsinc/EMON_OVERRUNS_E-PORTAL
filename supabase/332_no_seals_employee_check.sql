@@ -1,4 +1,4 @@
--- (portal version 3.99.806)
+-- (portal version 3.99.812)
 -- =====================================================================
 -- 332: NO SEALS ANY MORE, THE TRX ID IS THE CHECK (asked by EMON HASAN). Safe to run again. No record is changed or deleted.
 -- 1. Verification (emonoverruns.online/verify), open to anyone: the EOID (or the TRX ID, or the sticker of a card printed
@@ -71,7 +71,7 @@ begin
   if public.seal_check_digit(left(c, 15)) <> right(c, 1)::int then return jsonb_build_object('found', false, 'reason', 'check'); end if;
   select * into s from public.security_seals where code = c;
   if not found then return jsonb_build_object('found', false, 'reason', 'none'); end if;
-  return private.paper_info(s.kind, s.ref) || jsonb_build_object('serial', s.serial, 'issued_at', s.issued_at); -- (the pages before 3.99.806 show these two)
+  return private.paper_info(s.kind, s.ref) || jsonb_build_object('serial', s.serial, 'issued_at', s.issued_at); -- (the pages before 3.99.812 show these two)
 end $$;
 revoke all on function public.seal_verify(text) from public;
 grant execute on function public.seal_verify(text) to anon, authenticated;

@@ -1,1 +1,1 @@
-• The app keeps its data on this phone only: nothing is copied to a Google account or to a new phone
+• Passcode: after your ID card is scanned, type 6 numbers in place of your password. Every press beeps and vibrates. Set it in My Profile

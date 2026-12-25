@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — EMPLOYEE LOCATION, MAP POINTS and PRIVATE FILES (3.99.540). Settings (the Director, behind the
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — EMPLOYEE LOCATION, MAP POINTS and PRIVATE FILES (3.99.540). Settings (the Director, behind the
    login password). Needs the database update 211 (place_pins, attendance_month, location_address_set).
    * #tracking            every employee: the work place and TODAY in working hours (AT WORK / NOT IN AREA / OFF DUTY), a map of all the work places
    * #tracking/<id>       one employee: the work place and its full address, the map (locked: zoom in / out only), the last
@@ -215,7 +215,7 @@
     const tmOf = (r, at) => timeAt(at);
     const draw = () => {
       const q = up($("#tkQ").value.trim());
-      const list = rows.filter((r) => !q || up([fullName(r.e), r.e.employee_no, r.pl?.name, r.pl?.code, r.pt?.ip_address].join(" ")).includes(q));
+      const list = rows.filter((r) => E.finds([fullName(r.e), r.e.employee_no, r.pl?.name, r.pl?.code, r.pt?.ip_address], q));
       $("#tkList").innerHTML = list.length ? `<div class="trk-cards">${list.map((r) => `<a class="trk-card" href="#tracking/${esc(r.e.id)}">
           <span class="trk-ph">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : esc(initials(fullName(r.e)))}</span>
           <span class="trk-cb"><b>${esc(up(fullName(r.e)))}</b><small>${esc(r.e.employee_no || "")}${r.e.position ? ` · ${esc(up(r.e.position))}` : ""}</small>
@@ -551,7 +551,7 @@
     const people = [...who.values()].filter((w) => w.files.length).sort((a, b) => a.name.localeCompare(b.name));
     const draw = () => {
       const q = up($("#pfQ").value.trim());
-      const list = people.filter((w) => (!f || w.type === f) && (!q || up([w.name, w.no, ...w.files.map((x) => `${x.file_name} ${KINDS[x.kind] || x.kind}`)].join(" ")).includes(q)));
+      const list = people.filter((w) => (!f || w.type === f) && E.finds([w.name, w.no, ...w.files.map((x) => `${x.file_name} ${KINDS[x.kind] || x.kind}`)], q));
       const n = list.reduce((s, w) => s + w.files.length, 0);
       $("#pfList").innerHTML = list.length ? `<div class="pf-count">${list.length} PEOPLE · ${n} FILES</div><div class="pf-list">${list.map((w, wi) => `<article class="pf-card"><div class="pf-h"><span class="pf-t ${w.type}">${OWN[w.type]}</span><div><b>${esc(w.name)}</b><small>${esc(w.no)}</small></div><em>${w.files.length}</em></div>
           <ul>${w.files.map((x, xi) => `<li><span class="pf-k">${esc(KINDS[x.kind] || up(x.kind))}</span><span class="pf-n">${esc(x.file_name || "")}</span>${x.created_at ? `<small>${esc(mdy(String(x.created_at).slice(0, 10)))}</small>` : "<small></small>"}<button type="button" class="btn small" data-v="${wi}:${xi}">${ic("eye")} View</button></li>`).join("")}</ul></article>`).join("")}</div>`

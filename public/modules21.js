@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — MANUFACTURING (3.99.738, needs the database update 310).
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — MANUFACTURING (3.99.738, needs the database update 310).
    The work of MODINA FASHION on every lot, in one line: BUY (the approved lot purchase) > RECEIVED in the warehouse >
    COMPLETED > BOXED > SHIPPED (with its e-bill). Each step is typed once, in pcs and boxes; the server refuses more pcs
    than the step before has.

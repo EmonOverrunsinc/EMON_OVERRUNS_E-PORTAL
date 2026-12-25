@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
    The device a login uses is registered automatically (the first device, and every device already in use for the first
    days after the update). A sign in on a NEW device waits on "NEW DEVICE - WAITING FOR APPROVAL" until EMON HASAN approves
    it on Settings > Login & Access (EMON HASAN's own new device: from his other device). The server gives a login's data only
@@ -19,7 +19,7 @@
     const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const os = ipad ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android Phone" : "Android Tablet")
       : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux PC" : "Device";
-    const br = window.EOApp || window.EOAndroid ? "ERP System App" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome"
+    const br = window.EOApp || window.EOAndroid ? "BMS App" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome"
       : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
     let app = false;
     try { app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { /* old browser */ }
@@ -393,6 +393,44 @@
     if ($("#moCodes")) $("#moCodes").onclick = async () => { const r = await withPassword("New Recovery Codes", "Your old recovery codes stop working.", "Make New Codes", (p) => sb.rpc("otp_codes", { p_pin: p })); if (r) codesWin(r.codes); };
     if ($("#moOff")) $("#moOff").onclick = async () => { if (await withPassword("Remove Authenticator App", "A suspicious login then asks for your Face ID or an email code only.", "Remove", (p) => sb.rpc("otp_remove", { p_pin: p }))) { toast("Authenticator app removed."); otpBox(); } };
   }
+  // ---------- SQL 338: MY PROFILE > PASSCODE (6 numbers, asked after the ID card is scanned) ----------
+  const easy = (c) => /^(\d)\1{5}$|^(\d\d)\2\2$|^(\d{3})\3$/.test(c) || "01234567890123".includes(c) || "98765432109876".includes(c);
+  function passcodeSet(say = "") {
+    let first = "";
+    const m = E.modal("Passcode", `<div class="pc-win"><b class="pc-title" id="pcT">Choose 6 Numbers</b><div class="pc-pad" id="pcPad"></div><div class="vp-msg" id="pcMsg" role="status">${esc(say)}</div></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button>`, { cls: "vp-modal" });
+    const step = (t, why) => { $("#pcT", m.el).textContent = t; $("#pcMsg", m.el).textContent = why; };
+    $("[data-x]", m.el).onclick = () => m.close();
+    E.passPad($("#pcPad", m.el), async (c) => {
+      if (!first) {
+        if (easy(c)) { step("Choose 6 Numbers", "This passcode is too easy to guess. Choose another one."); return false; }
+        first = c; step("Type It Again", ""); return true;
+      }
+      if (c !== first) { first = ""; step("Choose 6 Numbers", "The two passcodes were not the same. Start again."); return false; }
+      m.close();
+      const r = await withPassword("Save Passcode", "Enter your <b>login password</b>.", "Save", async (p) => { const a = await sb.rpc("passcode_set", { p_code: c, p_pin: p }); return a.data?.weak ? { data: { ...a.data, ok: true } } : a; });
+      if (r?.weak) passcodeSet(r.why);
+      else if (r) { toast("Passcode saved."); passcodeBox(); }
+      return true;
+    });
+  }
+  async function passcodeBox() {
+    const box = $("#mpCode"); if (!box) return;
+    const { data, error } = await sb.rpc("passcode_state");
+    if (!box.isConnected) return;
+    box.hidden = !!error || !data; // before SQL 338
+    if (box.hidden) return;
+    box.innerHTML = `<span class="pin-ic">${ic("lock")}</span><div class="pin-m"><b>Passcode ${data.on ? E.pill("approved", "ON") : E.pill("closed", "OFF")}</b>
+        <small>${data.on ? `Set ${esc(fmt(data.since))} · asked after your ID card is scanned.` : "6 numbers, asked after your ID card is scanned, in place of your password."}</small></div>
+      <div class="pin-act"><button type="button" class="btn ${data.on ? "" : "primary"}" id="pcNew">${ic("key")} ${data.on ? "Change" : "Set Passcode"}</button>${data.on ? `<button type="button" class="btn danger" id="pcOff">${ic("trash")} Remove</button>` : ""}</div>`;
+    $("#pcNew").onclick = () => passcodeSet();
+    if ($("#pcOff")) $("#pcOff").onclick = async () => {
+      if (!(await E.confirmBox("Remove your passcode? Your password is then asked after your ID card is scanned.", { ok: "Remove", danger: true }))) return;
+      const r = await sb.rpc("passcode_remove");
+      if (r.error) return fail(r.error, "Could not remove it");
+      toast("Passcode removed."); passcodeBox();
+    };
+  }
   const pill2 = (s) => E.pill(...(DS[s] || ["closed", "REMOVED"]));
 
   function show(d) {
@@ -408,9 +446,9 @@
         <div class="dev-ic ${blocked || d.error ? "bad" : ""}">${ic(blocked ? "x" : d.error ? "globe" : "device")}</div>
         <div class="dev-name"><small>THIS DEVICE</small><b>${esc(d.name || deviceName())}</b></div>
         ${d.error ? `<p>${esc(d.error)}</p><p>Check the internet connection and press <b>Check Again</b>.</p>`
-          : blocked ? `<p>${stopped ? `This device was stopped: <b>${esc(reason(stopped))}</b>.` : "EMON HASAN blocked this device."} It cannot open the ERP System. Use your approved device, or ask EMON HASAN.</p>`
+          : blocked ? `<p>${stopped ? `This device was stopped: <b>${esc(reason(stopped))}</b>.` : "EMON HASAN blocked this device."} It cannot open the BMS. Use your approved device, or ask EMON HASAN.</p>`
           : old ? `<p>Your new trusted device was approved, so this one is signed out.</p><p>To use this device again, sign out and sign in here. Your trusted device opens it.</p>`
-          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. Confirm it is you to open the ERP System.</p><p>Not you? Sign out, then change your password.</p>`
+          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. Confirm it is you to open the BMS.</p><p>Not you? Sign out, then change your password.</p>`
           : open322 ? `<p>${hold.how === "EXPIRED AFTER 1 MONTH" ? "The month of this device has ended. " : ""}We asked your trusted device <b>${esc(ask.trusted)}</b>. Press <b>YES</b> there. Then type its code here, or scan its QR code.</p><div class="dev-confirm" id="dvAsk"></div>`
           : need322 ? (ask.request ? `<p>Your request is <b>WAITING FOR REVIEW</b>. Give the printed paper to EMON HASAN.</p>` : `<p>You have <b>no trusted device</b>. Ask for one with a printed request.</p>`)
           : `<p>You signed in on a <b>new device</b>. It must be approved first.</p>
@@ -473,7 +511,7 @@
     ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dayT">
       <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dayT">${off ? "DAY OFF TODAY" : "NO WORK PLACE"}</b><small>${esc(E.APP)}</small></div></div>
       <div class="dev-body"><div class="dev-ic">${ic(off ? "clock" : "building")}</div>
-        <p>${off ? "You do not work today. The ERP System opens again on your next work day." : "You have no work place now. The ERP System opens when EMON HASAN assigns you to one."}</p>
+        <p>${off ? "You do not work today. The BMS opens again on your next work day." : "You have no work place now. The BMS opens when EMON HASAN assigns you to one."}</p>
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small></div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dayOut">${ic("out")} Sign Out</button><button type="button" class="btn primary" id="dayAgain">${ic("check")} Check Again</button></div></div></div>`;
     document.body.appendChild(ov);
@@ -494,7 +532,7 @@
   // only read here: the server lets nobody change or delete it, and there is no download.
   const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED",
     device_asked: "ASKED THE TRUSTED DEVICE", device_yes: "SAID YES TO A NEW DEVICE", device_no: "SAID NO TO A NEW DEVICE", device_code_wrong: "WRONG DEVICE CODE", trust_asked: "TRUSTED DEVICE REQUEST", trusted: "TRUSTED DEVICE",
-    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES" };
+    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES", passcode_on: "PASSCODE SAVED", passcode_off: "PASSCODE REMOVED" };
   E.loginEvents = EV;
   const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
   const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
@@ -579,7 +617,7 @@
     };
     const draw = () => {
       const q = $("#laQ").value.trim().toLowerCase();
-      const list = people.filter((x) => !q || [nameOf(x), x.p?.email, x.p?.username, x.emp?.employee_no, x.emp?.position].some((t) => String(t || "").toLowerCase().includes(q)));
+      const list = people.filter((x) => E.finds([nameOf(x), x.p?.email, x.p?.username, x.emp?.employee_no, x.emp?.position], q));
       $("#laRes").innerHTML = list.length ? `<div class="dv-list">${list.map((x) => row(x, people.indexOf(x))).join("")}</div>` : `<div class="empty">No one matches.</div>`;
       $$("#laRes .dv-card").forEach((c) => { const go = () => person(people[+c.dataset.i], free, again); c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
       $$("#laRes [data-dq]").forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.dq, again)));
@@ -590,7 +628,7 @@
     if (one) person(one, free, again);
   };
   async function decide(btn, id, action, after) {
-    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the ERP System until you approve it." : "Remove this device? It is signed out and must be opened again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
+    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the BMS until you approve it." : "Remove this device? It is signed out and must be opened again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
     btn.disabled = true;
     const { error } = await sb.rpc("device_decide", { p_id: id, p_action: action });
     btn.disabled = false;
@@ -695,5 +733,5 @@
   setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
-  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, otpBox });
+  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, otpBox, passcodeBox });
 })();

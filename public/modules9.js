@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — 3.21 Employee ID Card.
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — 3.21 Employee ID Card.
    The card is 54 × 86 mm (3.99.605), front and back. Copy-resistant printing: fine-line guilloche waves, a security
    rosette behind the photo, microtext lines, a ghost photo and a dot background
    that may show COPY on a photocopy. The front carries a PDF417 barcode of the employee no (it opens Verify a Record).
@@ -65,8 +65,11 @@
       ${front ? rosette(27, 32.8, 15.5, 2.3, 9, 14, "#7fa2e0") + rosette(27, 32.8, 11.2, 1.3, 13, 10, "#d9a441", 0.05) : rosette(27, 43, 20, 2, 11, 12, "#9fbbe9")}
       ${edgeWave("#c9a227")}
     </svg>`;
-  const band = (k) => `<svg class="idc-bandbg" viewBox="0 0 ${W} 15" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="bd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4fb0"/><stop offset=".6" stop-color="#1d4fb0"/><stop offset="1" stop-color="#2f6fd6"/></linearGradient></defs>
+  // 3.99.806 (SQL 337): a card valid 3 months is the TEMPORARY EMPLOYEE ID (orange); every other card keeps the blue design.
+  // Cards made before the card types have no type: blue
+  const isTemp = (card) => !!card?.card_type && Number(card.valid_months) === 3;
+  const band = (k, a = "#1d4fb0", b = "#2f6fd6") => `<svg class="idc-bandbg" viewBox="0 0 ${W} 15" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="bd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
       <rect width="${W}" height="15" fill="url(#bd${k})"/>
       <g opacity=".22">${waves("#ffffff", 1, 14, 8, 0.9, 11, 0.8, 0.06)}</g></svg>`;
 
@@ -122,11 +125,12 @@
   const val = (v) => (v ? esc(v) : "&nbsp;");
   // d: { em, card, photo, holderSig, dirSig, blood, appNo, qr }  (qr: a picture; empty on the screen)
   // 3.99.559: EMPLOYEE IDENTIFICATION CARD spread to the exact width of the company name (first letter to last letter)
-  const SUB_FIT = `<small class="fit" aria-label="EMPLOYEE IDENTIFICATION CARD">${[..."EMPLOYEE IDENTIFICATION CARD"].map((c) => (c === " " ? `<i class="sp"></i>` : `<i>${c}</i>`)).join("")}</small>`;
+  const subFit = (t) => `<small class="fit" aria-label="${t}">${[...t].map((c) => (c === " " ? `<i class="sp"></i>` : `<i>${c}</i>`)).join("")}</small>`;
+  const TEMP_BAND = ["#b23c00", "#d9540b"];
   function front(d) {
-    const k = ++uid, name = fullName(d.em).toUpperCase();
-    return `<div class="idc-face idc-front">${bg(k, true)}
-      <div class="idc-top">${band(k)}${E.logoHtml("idc-logo")}<div class="idc-co"><b>${esc(C.company.name)}</b>${SUB_FIT}</div></div>
+    const k = ++uid, name = fullName(d.em).toUpperCase(), temp = isTemp(d.card);
+    return `<div class="idc-face idc-front${temp ? " temp" : ""}">${bg(k, true)}
+      <div class="idc-top">${band(k, ...(temp ? TEMP_BAND : []))}${E.logoHtml("idc-logo")}<div class="idc-co"><b>${esc(C.company.name)}</b>${subFit(temp ? "TEMPORARY EMPLOYEE ID" : "EMPLOYEE IDENTIFICATION CARD")}</div></div>
       <div class="idc-gold"></div>
       ${photoFrame(k, [C.company.name, d.card?.card_no || d.em.employee_no])}
       <div class="idc-photo">${d.photo ? `<img class="idc-pic" src="${esc(d.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
@@ -140,7 +144,7 @@
       <div class="idc-foot">${FOOT}<b>${esc(d.card.card_no)}</b></div>
     </div>`;
   }
-  // 3.99.806: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
+  // 3.99.812: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
   // name, the position, the TRX ID (the check) and the digital signature no of who approved the card
   function backRecord(d) {
     const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");
@@ -151,8 +155,8 @@
   function back(d) {
     const k = ++uid, em = d.em, site = String(C.company.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
     const row = (l, v, cls = "") => `<div class="idc-er ${cls}"><small>${l}</small><b>${val(v)}</b></div>`;
-    return `<div class="idc-face idc-back">${bg(k, false)}
-      <div class="idc-bhead">${band(k)}<span>IN CASE OF EMERGENCY, PLEASE NOTIFY</span></div><div class="idc-gold b"></div>
+    return `<div class="idc-face idc-back${isTemp(d.card) ? " temp" : ""}">${bg(k, false)}
+      <div class="idc-bhead">${band(k, ...(isTemp(d.card) ? TEMP_BAND : []))}<span>IN CASE OF EMERGENCY, PLEASE NOTIFY</span></div><div class="idc-gold b"></div>
       <div class="idc-emg">${row("NAME", em.emergency_name)}${row("CONTACT NO", em.emergency_phone)}${row("ADDRESS", em.emergency_address, "two")}</div>
       <div class="idc-qrrow"><div class="idc-qr">${d.qr ? `<img src="${esc(d.qr)}" alt="QR code">` : `<span>${ic("key")}<br>QR CODE<br>ON THE<br>PRINTED CARD</span>`}</div>
         <div class="idc-qrtxt"><b class="idc-scan">SCAN TO SIGN IN</b>
@@ -459,6 +463,55 @@
         : `<ol class="ri-steps" style="grid-template-columns:repeat(${L.length},minmax(0,1fr))">${L.map(([, l], i) => `<li class="${i < k ? "done" : i === k ? "now" : ""}"><i>${i < k ? ic("check") : i + 1}</i><b>${l}</b></li>`).join("")}</ol>`}
       ${em && E.cardChanges ? E.cardChanges(r, em) : ""}</div>`;
   }
+  // ---------- 3.99.806 (SQL 337): the card type, how long it is valid, and the bill ----------
+  const TYPES = { nfc: ["NFC Card", "With a chip"], pvc: ["PVC Card", "Hard plastic"], laminated: ["Laminated Card", "Paper, laminated"] };
+  const MONTHS = { 3: "3 Months", 6: "6 Months", 12: "1 Year", 24: "2 Years" };
+  const plusMonths = (n) => { const [y, m, d] = E.isoToday().split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); if (t.getUTCDate() !== d) t.setUTCDate(0); return t.toISOString().slice(0, 10); };
+  const canWriteChip = () => ["app", "web"].includes(E.nfcKind?.());
+  // The window of every new card. It resolves to { type, months } or null; the prices come from the server
+  async function cardChoice(em, { title = "Generate New ID", text = "", first = false, lastType = "" } = {}) {
+    const [{ data: P, error }, photo] = await Promise.all([sb.rpc("card_prices"), em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.needLib("bwip").catch(() => {})]);
+    if (error || !P) { fail(error || new Error("no prices"), /card_prices|PGRST202/.test(error?.message || "") ? "Server update 337 is missing" : "Could not load the ID card prices"); return null; }
+    const pick = { type: TYPES[lastType] ? lastType : "pvc", months: first ? 3 : 12 };
+    const opt = (name, value, label, small, price) => `<label class="cch-o"><input type="radio" name="${name}" value="${value}"${String(pick[name]) === String(value) ? " checked" : ""}><span><b>${label}</b>${small ? `<small>${small}</small>` : ""}<em>PHP ${E.peso(price)}</em></span></label>`;
+    return new Promise((done) => {
+      let out = null;
+      const m = E.modal(title, `${text ? `<p class="cch-t">${text}</p>` : ""}<div class="cch"><div class="cch-form">
+          <fieldset><legend>Card Type</legend><div class="cch-r three">${Object.entries(TYPES).map(([k, [l, s]]) => opt("type", k, l, s, P.type[k])).join("")}</div></fieldset>
+          <fieldset><legend>Valid For</legend><div class="cch-r four">${Object.entries(MONTHS).map(([k, l]) => opt("months", k, l, "", P.valid[k])).join("")}</div></fieldset>
+          <div class="cch-bill" id="cchBill" aria-live="polite"></div></div>
+        <div class="cch-see"><div class="cch-card" id="cchCard"></div><b id="cchName"></b><small>${ic("lock")} The design is set by the months</small></div></div>`,
+        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="cchGo"></button>`, { wide: true, cls: "cch-m", onClose: () => done(out) });
+      const paint = () => {
+        const lines = [[TYPES[pick.type][0], P.type[pick.type]], [`Validity ${MONTHS[pick.months]}`, P.valid[pick.months]], ["ID Fee", P.id_fee], ["System Development Fee", P.system_fee]];
+        const until = plusMonths(pick.months), total = lines.reduce((t, [, a]) => t + Number(a), 0);
+        $("#cchBill", m.el).innerHTML = `${lines.map(([l, a]) => `<span>${esc(l)}</span><b>${E.peso(a)}</b>`).join("")}<span class="t">Total</span><b class="t">PHP ${E.peso(total)}</b><small>Valid until ${esc(mdy(until))}</small>`;
+        $("#cchCard", m.el).innerHTML = front({ em, photo, card: { card_no: "EOID-NEW", valid_until: until, card_type: pick.type, valid_months: pick.months } });
+        $("#cchName", m.el).textContent = pick.months === 3 ? "Temporary Employee ID" : "Employee ID Card";
+        $("#cchGo", m.el).innerHTML = `${ic("plus")} Generate · PHP ${E.peso(total)}`;
+      };
+      m.el.querySelectorAll(".cch input").forEach((i) => (i.onchange = () => { pick[i.name] = i.name === "months" ? Number(i.value) : i.value; paint(); }));
+      $("[data-x]", m.el).onclick = () => m.close();
+      $("#cchGo", m.el).onclick = () => { out = { ...pick }; m.close(); };
+      paint();
+    });
+  }
+  // the blank card gets its chip now (before the printing there is no QR code to scan)
+  async function writeNewChip(card) {
+    const { data: code, error } = await sb.rpc("employee_card_code", { p_card: card.id });
+    if (error || !code) return fail(error || new Error("no code"), "Could not read the card code");
+    E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. Print ${card.card_no} on this same card.`));
+  }
+  // after a new card is made: its bill, and the chip of an NFC card
+  function cardMade(card) {
+    const nfc = card.card_type === "nfc", can = canWriteChip();
+    const m = E.modal("ID Card Generated", `<div class="ria-done"><span class="ria-done-ic">${ic("check")}</span><small>${esc((TYPES[card.card_type] || [""])[0].toUpperCase())} · ${esc((MONTHS[card.valid_months] || "").toUpperCase())}</small><b class="mono">${esc(card.card_no)}</b>
+        <p>The bill is ready. Next: Send to Printing.${nfc ? `<br>${can ? "Hold a new NFC card on this phone to write its chip." : "To write the chip, open this ID card on an Android phone and press <b>Write NFC Chip</b>."}` : ""}</p></div>`,
+      `<button type="button" class="btn" data-x>Close</button><a class="btn" id="cmBill" href="#collection/${esc(card.fee_cv_id || "")}">${ic("print")} Open Bill</a>${nfc && can ? `<button type="button" class="btn primary" id="cmNfc">${ic("nfc")} Write NFC Chip</button>` : ""}`, { cls: "ria-done-m" });
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#cmBill", m.el).onclick = () => m.close();
+    if ($("#cmNfc", m.el)) $("#cmNfc", m.el).onclick = () => { m.close(); writeNewChip(card); };
+  }
   async function idCardTab(em, el, reload) {
     if (!isAdmin() || !el) return;
     if (em.approval_status === "pending") { el.innerHTML = `<div class="empty">Approve the employee first.</div>`; return; }
@@ -474,7 +527,8 @@
     const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()) || prevCard?.status === "cancelled");
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
-    const d = card ? await cardData(em, card) : null; // 3.99.577: no ID card fee
+    const [d, bill] = await Promise.all([card ? cardData(em, card) : null, // 3.99.806: and the card's bill (SQL 337)
+      card?.fee_cv_id && card.card_type ? sb.from("collection_vouchers").select("id, cv_no, amount, status, pay_by, cv_date").eq("id", card.fee_cv_id).maybeSingle().then((r) => r.data, () => null) : null]);
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
     // 3.99.529: RENEWAL opens 1 month before the valid until date; an approved renewal opens Generate New ID (the card works till then)
@@ -524,10 +578,15 @@
             const tone = expired ? "bad" : left != null && left <= 30 ? "due" : "ok";
             return `<div class="idc-vbox ${tone}"><div class="idc-vrow"><span><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b></span>${pill}</div>
               <div class="idc-vrow"><span><small>VALID UNTIL</small><b>${esc(mdy(card.valid_until))}</b></span><em>${left == null ? "" : left < 0 ? `Expired ${-left} day${left === -1 ? "" : "s"} ago` : left === 0 ? "Ends today" : `${left} day${left === 1 ? "" : "s"} left`}</em></div>
+              ${card.card_type ? `<div class="idc-vrow"><span><small>CARD TYPE</small><b>${esc((TYPES[card.card_type] || [card.card_type])[0])}</b></span>${isTemp(card) ? `<span class="pill pending">TEMPORARY</span>` : ""}</div>` : ""}
+              ${bill ? (() => { const paid = bill.status === "paid", late = !paid && bill.pay_by && bill.pay_by < E.isoToday();
+                return `<div class="idc-vrow"><span><small><a href="#collection/${esc(bill.id)}">${paid ? "RECEIPT" : "BILL"} ${esc(bill.cv_no)}</a></small><b>PHP ${E.peso(bill.amount)}</b></span><span class="pill ${paid ? "approved" : late ? "rejected" : "pending"}">${paid ? `PAID ${esc(mdy(bill.cv_date))}` : late ? "BILL EXPIRED" : "UNPAID"}</span></div>
+              ${late ? `<button type="button" class="btn small" id="idcBill">${ic("clock")} Open the Bill for 30 More Days</button>` : ""}`; })() : ""}
               <div class="icl-bar"><i style="width:${pct}%"></i></div>
               <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(String(card.issued_at).slice(0, 10)))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
+            ${card && (!card.card_type || card.card_type === "nfc") && canWriteChip() ? act("idcNfc", "Write NFC Chip", "nfc") : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn primary" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
             ${renewOpen && !(at === "active" || at === "old") ? act("riRenew", "Renew", "clock") : ""}
@@ -537,7 +596,7 @@
             ${card ? `<button type="button" class="btn danger" id="idcBlack">${ic("x")} Blacklist Card</button>` : ""}
           </div>
         </div></div>
-      ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
+      ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Type", get: (r) => (TYPES[r.card_type] || [""])[0] }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
         { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
     const again = () => idCardTab(em, el, reload);
@@ -609,6 +668,18 @@
         toast(`Card ${card.card_no} matched and is ACTIVE.`); again();
       });
     };
+    // 3.99.803: the chip of the card in hand: scan its QR code, then hold the card on the phone; the chip gets the same code
+    if ($("#idcBill", el)) $("#idcBill", el).onclick = async () => {
+      const { data: till, error } = await sb.rpc("card_bill_extend", { p_card: card.id });
+      if (error) return fail(error, "Could not open the bill again");
+      toast(`Bill ${bill.cv_no} can be paid until ${mdy(till)}.`); again();
+    };
+    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => (["generated", "waiting_print"].includes(at) ? writeNewChip(card) : E.scanDialog((t) => {
+      const code = String(t || "").trim();
+      if (!/^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
+      if (code.split("|")[1].toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
+      E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. It works with NFC Scan now.`));
+    }, { title: "Scan the ID Card", hint: `First scan the QR code on the back of card ${card.card_no}.`, photo: false }));
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;
@@ -653,33 +724,17 @@
     if ($("#idcUnfreeze", el)) $("#idcUnfreeze", el).onclick = async () => { if (!(await E.confirmBox(`Unfreeze <b>${esc(fullName(em))}</b>? The employee can sign in again.`, { title: "Unfreeze Access", ok: "Unfreeze" }))) return; run("unfreeze_employee", { p_employee: em.id }, `${fullName(em)} is unfrozen.`); };
     if ($("#idcBlack", el)) $("#idcBlack", el).onclick = async () => { const n = await why("Blacklist Card", `Blacklist card <b>${esc(card.card_no)}</b>? It can never be used again.`, "Blacklist"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "blacklisted", p_note: n }, `Card ${card.card_no} blacklisted.`); };
     if ($("#idcCancel", el)) $("#idcCancel", el).onclick = async () => {
-      const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops working at once.<br><br>Then press <b>Generate New ID</b>: the new card keeps the same Valid Until (<b>${esc(mdy(card.valid_until))}</b>).`, "Cancel Card");
+      const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops working at once.<br><br>Then press <b>Generate New ID</b> and choose the type and months of the new card.`, "Cancel Card");
       if (n === null || !(await E.directorAuth?.(`Cancel card ${card.card_no}`))) return;
       run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled. Now generate the new ID card.`);
     };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
       if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
-      // 3.99.658: the valid date is automatic and locked (SQL 237): the first card 3 months; after a cancel the same valid date;
-      // after an expired card or an approved renewal 1 year
-      const today = E.isoToday(), renewal = riApproved && ri.kind === "renewal";
-      const plus = (n) => { const [y, m, d] = today.split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); if (t.getUTCDate() !== d) t.setUTCDate(0); return t.toISOString().slice(0, 10); };
-      const keep = !!prevCard && prevCard.valid_until >= today && !renewal;
-      const until = !prevCard ? plus(3) : keep ? prevCard.valid_until : plus(12);
-      // 3.99.660: short: the head and the end date only
-      const vHead = !prevCard ? "Valid 3 months" : keep ? "Same valid date" : "Valid 1 year";
-      const vSub = `Until ${mdy(until)}`;
-      const go = await new Promise((done) => {
-        let ok = false;
-        const md = E.modal("Generate New ID", `<p style="margin-top:0">${card ? `Generate a new ID card for <b>${esc(fullName(em))}</b>? Card <b>${esc(card.card_no)}</b> has expired.` : `Generate the ID card for <b>${esc(fullName(em))}</b>?`} The card shows the employee's details as they are now.</p>
-          <div class="idc-valid">${ic("t_calendar_month")}<div><b>${esc(vHead)}</b><small>${esc(vSub)}</small></div></div>`,
-          `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="idcGo">${ic("plus")} Generate New ID</button>`, { onClose: () => { if (!ok) done(false); } });
-        $("[data-x]", md.el).onclick = () => md.close();
-        $("#idcGo", md.el).onclick = () => { ok = true; md.close(); done(true); };
-      });
-      if (!go) return;
-      const { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id });
-      if (error) return fail(error, "Could not generate the ID card");
-      toast(`ID card ${data.card_no} generated. Next: Send to Printing.`); E.eoidsReady?.(true); again(); // 3.99.553: the new EOID
+      const pick = await cardChoice(em, { first: !prevCard, lastType: prevCard?.card_type || "", text: `${card ? `Card <b>${esc(card.card_no)}</b> has expired. ` : ""}New card for <b>${esc(fullName(em))}</b>, with the details as they are now.` });
+      if (!pick) return;
+      const { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id, p_months: pick.months, p_type: pick.type });
+      if (error) return fail(error, /p_type|PGRST202/.test(error.message || "") ? "Server update 337 is missing" : "Could not generate the ID card");
+      E.eoidsReady?.(true); again(); cardMade(data); // 3.99.553: the new EOID
     };
   }
 
@@ -856,5 +911,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { cardChoice, appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();
