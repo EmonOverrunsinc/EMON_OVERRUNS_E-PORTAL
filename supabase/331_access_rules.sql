@@ -1,6 +1,6 @@
 -- =====================================================================
--- 331: ACCESS RULES MADE STRICTER (3.99.794). Paste all of it in Supabase > SQL Editor > New query and press Run.
--- Safe to run again. Run it BEFORE the 3.99.794 pages go live; the pages used today keep working after it.
+-- 331: ACCESS RULES MADE STRICTER (3.99.796). Paste all of it in Supabase > SQL Editor > New query and press Run.
+-- Safe to run again. Run it BEFORE the 3.99.796 pages go live; the pages used today keep working after it.
 -- 1. A login opens only the menus that are written on it. A login with no list written gets its list now (it keeps
 --    what it opens today, and its name is in the result).
 -- 2. Sign in with the EOID: the server checks the login and the password together (login_check).
@@ -127,7 +127,7 @@ end $$;
 revoke execute on function public.login_check(text, text, text) from public, authenticated;
 grant execute on function public.login_check(text, text, text) to anon;
 
--- the older way of the pages before 3.99.794: it ends by itself one day after the first sign-in with the new pages
+-- the older way of the pages before 3.99.796: it ends by itself one day after the first sign-in with the new pages
 create or replace function public.login_email(p_login text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare v text := upper(trim(coalesce(p_login, '')));

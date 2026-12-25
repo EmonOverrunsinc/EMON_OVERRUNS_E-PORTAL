@@ -46,7 +46,7 @@
       <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin · every menu, no approvals</option>
       <option value="admin" ${role === "admin" ? "selected" : ""}>Admin · everything</option></select>
     <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" data-allmenus="1">All</button><button type="button" class="btn small" data-allmenus="0">None</button></div>
-      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) || (k === "billing" && mods.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
+      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods?.includes(k) || (k === "billing" && mods?.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
   document.addEventListener("click", (e) => { // Menu Access: All / None
     const b = e.target.closest?.("[data-allmenus]"); if (b) $$("input[name=emMod]").forEach((x) => (x.checked = b.dataset.allmenus === "1"));
@@ -620,10 +620,10 @@
       <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions</div><div class="v">PHP ${peso(st.dedMonth)}</div><div class="s">This month</div></div></div>`;
   function salaryStatement(em, acct, st) {
     E.openPreview(`Salary Statement ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, E.listingPages({
-      title: "Salary Statement", range: esc(`${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`),
+      title: "Salary Statement", range: `${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`,
       cols: ACCT_COLS, rows: acct,
       summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Payslips Issued", peso(st.issued)], ["Salary Paid", peso(st.paid)]], total: ["Unpaid Salary:", peso(st.unpaid)] },
-      criteria: `Employee: ${em.employee_no} · Monthly Salary: PHP ${peso(em.monthly_salary)}`
+      details: [["Monthly Salary", `PHP ${peso(em.monthly_salary)}`]]
     }));
   }
   E.slipPill = slipPill; E.withBalance = withBalance; E.salaryTotals = salaryTotals; E.salaryAccount = salaryAccount; E.accountGrid = accountGrid;
@@ -984,8 +984,7 @@
         cols: [{ label: "Payslip No", get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", num: true, get: (r) => peso(r.paid) },
           { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
-        rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] },
-        criteria: `Month: ${monthText(m)}`
+        rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] }
       }));
     };
     load();
@@ -1391,11 +1390,11 @@
       toast(`Payment ${p.payment_no} saved. Remaining: PHP ${peso(num(pr.remaining) - amt)}${f ? ". The receipt failed to upload." : ""}`, f > 0); V.project(id);
     };
     $("#pjStmt").onclick = () => E.openPreview(`Project Payment Record ${pr.project_no}`, E.listingPages({
-      title: "Project Payment Record", range: `${esc(pr.project_no)} — ${esc(pr.title)}`,
+      title: "Project Payment Record", range: `${pr.project_no} · ${pr.title}`,
       cols: [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Received By", get: (r) => r.received_by }, { label: "Method", get: (r) => r.method || "" }, { label: "Reference No", get: (r) => r.reference_no || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
       rows: payments,
       summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining:", "", peso(pr.remaining)] },
-      criteria: `Project: ${pr.project_no}\nStatus: ${pr.status.toUpperCase()}\nApproved By: ${pr.approved_by_name || "-"}`
+      details: [["Status", pr.status.toUpperCase()], ["Approved By", pr.approved_by_name || "—"]]
     }));
     E.setRecords(`Project: ${pr.project_no}`);
   };
@@ -1622,7 +1621,7 @@
     const byMonth = new Map(); rows.forEach((v) => { const t = byMonth.get(ym(v.pay_date)) || [0, 0, 0]; t[0]++; t[1] += num(v.amount_php); t[2] += num(v.amount_bdt); byMonth.set(ym(v.pay_date), t); });
     const pick = (php, tk) => [...(showPhp(cur) ? [peso(php)] : []), ...(showBdt(cur) ? [peso(tk)] : [])];
     E.openPreview(`Payment Record ${c.name}`, E.listingPages({
-      title: "Payment Record", range: `${esc(c.name)} — ${esc(range)}`,
+      title: "Payment Record", range: `${c.name} · ${range}`,
       cols: [{ label: "Voucher No", get: (r) => r.voucher_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Account", get: (r) => r.pay_accounts ? `${r.pay_accounts.account_name} ${r.pay_accounts.account_number || ""}` : "" },
         ...(showPhp(cur) ? [{ label: "PHP", num: true, get: (r) => money(r.amount_php) }] : []), ...(cur === "BOTH" ? [{ label: "Rate", num: true, get: (r) => rateText(r.exchange_rate) }] : []),
         ...(showBdt(cur) ? [{ label: "BDT", num: true, html: (r) => `<b>${money(r.amount_bdt)}</b>` }] : [])],
@@ -1630,7 +1629,7 @@
       summary: { title: "Monthly Totals", cols: ["Month", "Vouchers", ...(showPhp(cur) ? ["PHP"] : []), ...(showBdt(cur) ? ["BDT"] : [])],
         rows: [...byMonth].map(([m, t]) => [monthText(m + "-01"), String(t[0]), ...pick(t[1], t[2])]),
         total: ["Total:", String(rows.length), ...pick(rows.reduce((s, v) => s + num(v.amount_php), 0), rows.reduce((s, v) => s + num(v.amount_bdt), 0))] },
-      criteria: `Company: ${c.name}\nCurrency: ${CUR[cur]}\nRange: ${range}`, logo: true
+      details: [["Currency", CUR[cur]]]
     }));
   }
 

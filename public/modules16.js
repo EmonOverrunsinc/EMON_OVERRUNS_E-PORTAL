@@ -504,7 +504,7 @@
       ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · made at the first sign in</div>`}
       ${self ? `<p class="muted">This is your own login: full access.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
         ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
-        ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}</div></fieldset>`}
+        ${emp ? E.accessFields(emp.role, emp.modules || []) : E.accessFields(role, p.status === "active" ? p.modules : p.modules || [])}</div></fieldset>`}
       <div id="laReq"></div>
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${d.trusted ? `${E.pill("approved", "TRUSTED")} ` : ""}${d.waits_for ? E.pill("pending", d.waits_for === "person" ? "WAITS FOR THE TRUSTED DEVICE" : "NEEDS A PRINTED REQUEST") : pill(d.status)}${!d.trusted && d.expires_at && d.status === "approved" ? ` · until ${esc(E.mdy(String(d.expires_at).slice(0, 10)))}` : ""} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
@@ -545,11 +545,11 @@
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
       const q = await saveReq();
       if (q.error || self) { E.setBusy(btn, false); if (q.error) return fail(q.error, "Could not save"); toast("Saved successfully."); return done(); }
+      const acc = E.readAccess();
       let r;
       if (emp) {
-        const acc = E.readAccess();
         r = await sb.rpc("set_employee_access", { p_id: emp.id, p_role: acc.role, p_modules: acc.modules, p_status: canStatus ? (active ? "active" : "inactive") : null });
-      } else r = await sb.from("profiles").update({ role: $("#laRole", m.el).value, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
+      } else r = await sb.from("profiles").update({ role: acc.role, modules: acc.modules, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
       if (r.error) { E.setBusy(btn, false); return fail(r.error, "Could not save"); }
       toast("Saved successfully."); done();
     });
@@ -587,5 +587,5 @@
   setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
-  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, loginAccess: true });
+  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox });
 })();

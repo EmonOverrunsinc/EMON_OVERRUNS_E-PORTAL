@@ -725,9 +725,7 @@
   // 3.99.607: the saved card-size file in the preview: the two sides as two real cards (54 x 86 mm), so Print and Download
   // give the card size too. null: an old A4 file (shown as before).
   async function savedSides(file) {
-    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+    const task = await E.openPdf(await file.arrayBuffer());
     try {
       const doc = await task.promise, pics = (await sideCanvases(doc, 1276)) || (await a4Sides(doc)); // 600 dpi
       return pics ? pics.map((c) => { const u = c.toDataURL("image/png"); c.width = c.height = 0; return u; }) : null;
@@ -769,9 +767,7 @@
   }
   // 3.99.391: the saved card PDF as a PNG of the two card sides (no white page, no crop marks, no TRX line)
   async function pagePng(file) {
-    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+    const task = await E.openPdf(await file.arrayBuffer());
     try {
       const doc = await task.promise, both = await sidesPng(doc, 2480); if (both) return both;
       const page = await doc.getPage(1), base = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2480 / base.width });

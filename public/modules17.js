@@ -1499,7 +1499,6 @@
   async function shopAccount(o) {
     const m = E.modal(`${o.code} · Store Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
     $("[data-x]", m.el).onclick = () => m.close();
-    window.addEventListener("hashchange", () => m.close(), { once: true }); // the window goes with the page (the phone's Back)
     const el = $(".sa-body", m.el), cid = o.customer_id;
     if (!cid) {
       el.innerHTML = `<div class="sa-none">${ic("user")}<b>This store has no Store Account yet.</b><small>${isAdmin() ? "Choose the customer account of this store. After you save, it is locked." : "The Director chooses it."}</small>

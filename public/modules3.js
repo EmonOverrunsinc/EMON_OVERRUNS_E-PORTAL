@@ -7,23 +7,6 @@
   const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, meId, pill, toast, fail, ic, busy, num } = E;
   const V = window.EO_VIEWS;
 
-  // Large phone photos are resized before upload (max 1600 px, JPEG).
-  async function shrinkImage(file, max = 1600, quality = 0.85) {
-    if (!/^image\/(jpeg|png|webp|bmp)$/i.test(file.type) || file.size < 400 * 1024) return file;
-    try {
-      const url = URL.createObjectURL(file);
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      URL.revokeObjectURL(url);
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      const g = c.getContext("2d");
-      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(img, 0, 0, c.width, c.height);
-      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", quality));
-      return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-    } catch (_) { return file; }
-  }
   async function signedMap(paths) {
     const list = [...new Set(paths.filter(Boolean))];
     if (!list.length) return new Map();
@@ -408,7 +391,7 @@
   };
   // The photo is added once, right after submitting (or later from the status page if that upload failed).
   async function addApplicationPhoto(app, file) {
-    const f = await shrinkImage(file, 900);
+    const f = await E.slimFile(file, "avatar");
     const path = `job_application/${app.id}/Photo_${Date.now()}.${E.extOf(f)}`;
     const up = await sb.storage.from("records").upload(path, f, { contentType: f.type });
     if (up.error) return false;
@@ -1096,7 +1079,7 @@
       let rec = { recipient_id: other, body: body || null };
       if (file) {
         if (file.size > 25 * 1024 * 1024) { return toast("This file is too big. Files up to 25 MB can be sent.", true); }
-        const f = /^audio\//.test(file.type) ? file : await shrinkImage(file);
+        const f = /^audio\//.test(file.type) ? file : await E.slimFile(file, "photo");
         const path = `chat/${E.uuid()}/${f.name.replace(/[^\w.\-]+/g, "_")}`;
         const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "application/octet-stream" });
         if (up.error) { return fail(up.error, "Could not send the file"); }
