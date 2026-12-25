@@ -3303,84 +3303,19 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 .bx1-seal { display: flex; align-items: center; justify-content: flex-end; gap: 4mm; margin: 4mm 0 2mm; }
 /* 3.99.93: the SECURITY SEAL (our own design): dark navy and gold, a rosette of fine gold lines, an iridescent strip
    with microtext, visible microtext lines, a hidden VOID pattern, the unique seal no, the reference no and a QR code */
-/* 3.99.95: the seal LIGHT and clean: ivory with fine navy and gold rosette lines, a gold frame, navy words, microtext */
-.eos { position: relative; display: grid; grid-template-columns: 15mm 1fr; align-items: center; gap: 2mm; width: 62mm; height: 27mm; padding: 0 2.2mm; border-radius: 2mm; overflow: hidden; flex: none;
-  color: #1d4fb0; font-family: Arial, Helvetica, sans-serif; border: .35mm solid #b8901e; background-color: #fffdf6;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='22'%3E%3Ctext x='3' y='15' font-family='Arial' font-size='11' font-weight='700' fill='%2312306b' opacity='.05'%3ECOPY%3C/text%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke-width='.3'%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%280 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%2815 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%2830 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%2845 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%2860 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%2875 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%2890 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%28105 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%28120 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%28135 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%28150 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%28165 30 30%29'/%3E%3Ccircle cx='30' cy='30' r='28' stroke='%23b8901e' opacity='.3'/%3E%3C/g%3E%3C/svg%3E"), repeating-linear-gradient(45deg, rgba(29, 79, 176,.05) 0 .12mm, transparent .12mm .55mm);
-  background-size: 11mm 5.5mm, 15mm 15mm, auto; box-shadow: inset 0 0 0 .7mm #fffdf6, inset 0 0 0 .9mm rgba(184,144,30,.75); }
-.eos, .eos * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.eos-logo { width: 15mm; height: 15mm; border-radius: 50%; background: #fff; overflow: hidden; display: grid; place-items: center; box-shadow: 0 0 0 .4mm #b8901e, 0 0 0 .8mm rgba(29, 79, 176,.18); }
-.eos-logo .eos-img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 1.3mm; box-sizing: border-box; border-radius: 50%; background: #fff; font: 800 10pt/15mm Arial, sans-serif; text-align: center; color: #1d4fb0; }
-.eos-mid { min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 1.4mm 0; }
-.eos-micro { font: 600 3.2pt/1.1 Arial, sans-serif; letter-spacing: .04em; color: #1d4fb0; white-space: nowrap; overflow: hidden; opacity: .9; }
-.eos-no { background: #fff; color: #1d4fb0; border-radius: .9mm; border: .3mm solid #1d4fb0; text-align: center; font: 700 10pt/1 "Courier New", ui-monospace, monospace; letter-spacing: .05em; padding: 1.1mm .5mm; white-space: nowrap; overflow: hidden; }
-.eos-ref { font-size: 5.4pt; font-weight: 700; letter-spacing: .1em; color: #8a6a12; text-align: center; white-space: nowrap; overflow: hidden; line-height: 1.3; }
-.eos-ref small { display: block; font-size: 3.8pt; letter-spacing: .06em; color: #33415c; font-weight: 600; }
-.eos.sm { width: 60mm; height: 26mm; }
-.eos.sm .eos-no { font-size: 9.2pt; letter-spacing: .03em; }
 /* 3.99.96: the seal: more microtext (a ring round the logo, the four edges), whole words only */
-.eos { grid-template-columns: 17mm 1fr; padding: 0 3.4mm; gap: 2.4mm; }
-.eos-logo { position: relative; width: 17mm; height: 17mm; border-radius: 50%; box-shadow: 0 0 0 .3mm rgba(29, 79, 176,.18); background: none; }
-.eos-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .eos-logo-in { position: absolute; inset: 14%; border-radius: 50%; overflow: hidden; background: #fff; display: grid; place-items: center; }
-.eos-logo-in .eos-img { display: block; width: 100%; height: 100%; object-fit: contain; padding: .6mm; box-sizing: border-box; background: #fff; font: 800 9pt/11mm Arial, sans-serif; text-align: center; color: #1d4fb0; }
-.eos-mid { justify-content: center; gap: 1.6mm; padding: 3mm 0; }
-.eos-micro { position: absolute; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1.4mm; overflow: hidden;
-  font: 600 3pt/3.6pt Arial, sans-serif; letter-spacing: .03em; color: #1d4fb0; opacity: .9; white-space: nowrap; }
-.eos-micro span:nth-child(3n+3) { color: #8a6a12; }
-.eos-micro.t, .eos-micro.b { left: 2.4mm; right: 2.4mm; height: 3.6pt; }
-.eos-micro.t { top: 1.1mm; } .eos-micro.b { bottom: 1.1mm; }
-.eos-micro.l, .eos-micro.r { top: 3mm; bottom: 3mm; width: 3.6pt; writing-mode: vertical-rl; }
-.eos-micro.l { left: 1.05mm; transform: rotate(180deg); } .eos-micro.r { right: 1.05mm; }
-.eos.sm .eos-no { font-size: 9.2pt; }
-.eos .eos-micro > span { font: 600 3pt/3.6pt Arial, Helvetica, sans-serif; letter-spacing: .03em; margin: 0; padding: 0; display: inline; }
-.eos .eos-no { font-size: 9.4pt; letter-spacing: .02em; } .eos.sm .eos-no { font-size: 8.6pt; }
-.eos { padding: 0 4mm; }
-.eos .eos-micro > span { font-size: 2.7pt; line-height: 3.3pt; }
-.eos-micro { column-gap: 1mm; }
-.eos-micro.t, .eos-micro.b { left: 3mm; right: 3mm; height: 3.3pt; } .eos-micro.t { top: 1.55mm; } .eos-micro.b { bottom: 1.55mm; }
-.eos-micro.l, .eos-micro.r { top: 3.4mm; bottom: 3.4mm; width: 3.3pt; } .eos-micro.l { left: 1.5mm; } .eos-micro.r { right: 1.5mm; }
-.eos .eos-no { font-size: 8.8pt; } .eos.sm .eos-no { font-size: 8.8pt; }
-/* 3.99.97: the 1-box print: the seal moves up into the empty places of the last row of cards (beside them) */
-.bxcards:has(.bxseal-cell) { align-items: start; }
-.bxcards > .bxseal-cell, .bxsec .bxcards > .bxseal-cell, .page .bxcards > .bxseal-cell { border: 0; padding: 0; background: none; display: flex; justify-content: flex-end; }
-.bxcards > .bxseal-cell, .bxsec .bxcards > .bxseal-cell, .page .bxcards > .bxseal-cell { justify-content: center; }
-.page .bxcards .eos-ref, .bxcards .eos-ref { font-size: 5.4pt; font-weight: 700; letter-spacing: .1em; color: #8a6a12; line-height: 1.3; }
-.page .bxcards .eos-ref small, .bxcards .eos-ref small { display: block; font-size: 3.8pt; letter-spacing: .06em; color: #33415c; font-weight: 600; text-transform: none; margin: 0; }
-.page .bxcards .eos .eos-micro > span { font-size: 2.7pt; line-height: 3.3pt; }
-/* 3.99.97: the seal in the RIGHT column at the top (over 3 rows); the cards fill the left 2 columns, then the rows below */
-.bxcards > .bxseal-cell, .bxsec .bxcards > .bxseal-cell, .page .bxcards > .bxseal-cell { grid-column: 3; grid-row: 1 / span 3; align-self: center; justify-content: center; }
-.bxseal-cell .eos { width: 100%; max-width: 62mm; grid-template-columns: 14mm 1fr; gap: 1.8mm; padding: 0 3.4mm; }
-.bxseal-cell .eos-logo { width: 14mm; height: 14mm; }
-.bxseal-cell .eos .eos-no { font-size: 8.2pt; }
 /* 3.99.98: the Coverage Certificate: the seal at the bottom beside the invoice no and the signature (the order no barcode out) */
-/* 3.99.99: the certificate seal without a title: as tall as a title + a box, so it lines up with both */
-/* 3.99.100: the seal's microtext never peeks out cut (a phone enlarges very small words: no enlarging, and the hidden
-   2nd row far away) */
-.eos { -webkit-text-size-adjust: none; text-size-adjust: none; }
-.eos-micro { row-gap: 20pt; }
-.eos-micro span:nth-child(3n+3) { color: inherit; }
-.eos .eos-no, .page .eos .eos-no { display: flex; align-items: center; justify-content: center; height: 6.4mm; padding: 0 .6mm; line-height: 1; box-sizing: border-box; } /* 3.99.100: the number in the middle of its box */
-.eos .eos-logo { box-shadow: none; } /* 3.99.101: no grey halo round the logo ring */
+/* 3.99.99: the certificate seal without a title: as tall as a title + a box, so it lines up with both */ /* 3.99.101: no grey halo round the logo ring */
 /* 3.99.103: the 1-box print: Serial No · Status · Batch No · Pcs in one line (4 equal boxes) */
-.bx1-band > div { grid-column: span 1; }
-.eos-mid { justify-content: center; padding: 1.6mm 0 3.6mm; } /* 3.99.104: the number block higher */
-/* 3.99.106: the seal on each QC sticker (bottom, centred) */
-.qc-card-seal { display: flex; justify-content: center; padding: 2mm 2mm 2.5mm; border-top: 1px solid #1d4fb0; }
-/* 3.99.108: the address in small letters, never cut */
-.eos .eos-ref small, .page .eos .eos-ref small { text-transform: none; letter-spacing: .02em; font-size: 4.2pt; white-space: nowrap; }
+.bx1-band > div { grid-column: span 1; } /* 3.99.104: the number block higher */
 /* 3.99.108: the QC sticker in the security layout */
 .qc-card.qc-sec { background-color: #fffdf6; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='22'%3E%3Ctext x='3' y='15' font-family='Arial' font-size='11' font-weight='700' fill='%2312306b' opacity='.05'%3ECOPY%3C/text%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke-width='.3'%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%280 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%2815 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%2830 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%2845 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%2860 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%2875 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%2890 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%28105 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%28120 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%28135 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%23b8901e' opacity='.22' transform='rotate%28150 30 30%29'/%3E%3Cellipse cx='30' cy='30' rx='28' ry='9' stroke='%2312306b' opacity='.22' transform='rotate%28165 30 30%29'/%3E%3Ccircle cx='30' cy='30' r='28' stroke='%23b8901e' opacity='.3'/%3E%3C/g%3E%3C/svg%3E"), repeating-linear-gradient(45deg, rgba(29, 79, 176,.05) 0 .12mm, transparent .12mm .55mm); background-size: 11mm 5.5mm, 15mm 15mm, auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-text-size-adjust: none; text-size-adjust: none; }
 .qc-sec .qc-card-h, .qc-sec .qc-card-code, .qc-sec .qc-card-row { background-color: rgba(255, 255, 255, .82); }
 .qc-micro { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1.2mm; row-gap: 20pt; height: 3.4pt; overflow: hidden; margin: .8mm 2mm; color: #1d4fb0; }
 .qc-micro span { font: 600 2.7pt/3.4pt Arial, Helvetica, sans-serif; letter-spacing: .03em; white-space: nowrap; }
 .qc-micro span:nth-child(3n+2) { color: #8a6a12; }
-.eos-micro > span, .qc-micro > span { flex: none; } /* 3.99.108: a word never squeezes (so it is never cut): it moves out of sight whole */
-/* 3.99.109: the date printed and who printed it go INSIDE the seal (no separate date box on a page with a seal) */
-.eos .eos-ref .eos-printed, .page .eos .eos-ref .eos-printed { display: block; font-style: normal; font-size: 3.6pt; font-weight: 700; letter-spacing: .02em; color: #33415c; text-transform: none; white-space: nowrap; margin-top: .3mm; }
-
-.eos .eos-printed > span { display: block; line-height: 1.25; overflow: hidden; text-overflow: clip; } /* 3.99.109: the date and the name on 2 short lines */
-.eos-mid { padding-top: 1.2mm; padding-bottom: 2.6mm; }
+.qc-micro > span { flex: none; } /* 3.99.108: a word never squeezes (so it is never cut): it moves out of sight whole */
 /* 3.99.112: a long document title (ACKNOWLEDGMENT RECEIPT) on ONE line, in the middle of its place */
 .page .ph2 .ph-mid.long { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
 .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { font-size: 9.6pt; letter-spacing: .05em; white-space: nowrap; }
@@ -3468,24 +3403,12 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 .idc-note { top: 59.8mm; }
 .idc-bsec { position: absolute; left: 3mm; right: 3mm; top: 66.2mm; height: 14.9mm; display: flex; align-items: center; justify-content: center; gap: 2.4mm; }
 .idc-ghost.b2 { position: relative; right: auto; top: auto; flex: none; width: 8mm; height: 9.8mm; }
-.idc-miniseal { width: 34.1mm; height: 14.85mm; flex: none; position: relative; }
-.idc-miniseal .eos { position: absolute; left: 0; top: 0; width: 62mm; height: 27mm; transform: scale(.55); transform-origin: 0 0; }
-.idc-miniseal .eos .eos-printed { display: none; }
 .idc-qrrow { top: 29.2mm; }
 .idc-qr { width: 17.6mm; height: 17.6mm; }
 .idc-sign { top: 47.6mm; }
 .idc-sigpic { height: 6mm; } .idc-sigpic img { max-height: 5.8mm; }
 .idc-note { top: 60.6mm; }
-.idc-miniseal .eos .eos-ref .eos-printed { display: none; }
 .idc-sign small.idc-dtitle { font-size: 1.75mm; font-weight: 800; letter-spacing: .15mm; color: #a87a22; margin-top: .2mm; } /* 3.99.124 */
-/* 3.99.125: the ID card's mini seal smaller, without the card no line */
-.idc-miniseal { width: 28.5mm; height: 12.4mm; }
-.idc-miniseal .eos { transform: scale(.46); }
-/* 3.99.126: the ID card sticker carries the employee: name, employee no and position */
-.eos .eos-ref .eos-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 5pt; letter-spacing: .04em; color: #33415c; line-height: 1.25; }
-.eos .eos-ref .eos-line.main { font-size: 7pt; font-weight: 800; color: #1d4fb0; letter-spacing: .06em; }
-.idc-miniseal .eos .eos-mid { gap: .8mm; }
-.idc-miniseal .eos .eos-mid { gap: .5mm; padding-top: 1.4mm; padding-bottom: 1.6mm; } .idc-miniseal .eos .eos-ref .eos-line { font-size: 4.6pt; line-height: 1.2; } .idc-miniseal .eos .eos-ref .eos-line.main { font-size: 6.6pt; } .idc-miniseal .eos .eos-ref small { font-size: 3.8pt; }
 /* 3.99.129: no "Record 1 of N" and no "Swipe sideways" line under a list (the count "N record(s)" stays) */
 .grid-foot > span:first-child { display: none; }
 .grid-foot { justify-content: flex-end; }
@@ -3801,13 +3724,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .cv3-due { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; padding-top: 1.2mm; border-top: 1px solid #eef1f6; } .cv3-due small { font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; color: #6b7487; } .cv3-due b { font-size: 11.5px; color: #1d4fb0; }
 .cv3-stmt { padding: 2.4mm 3.4mm; border-left: 3px solid #c9a227; background: rgba(255, 255, 255, .7); } .cv3-stmt p { margin: 0 0 1mm; font-size: 9.6px; line-height: 1.5; } .cv3-stmt b { color: #1d4fb0; } .cv3-place { color: #4b5563; font-size: 8.8px !important; }
 .cv3-sign { margin-top: auto; display: grid; grid-template-columns: 1.15fr .9fr 1fr; gap: 4mm; align-items: end; }
-.cv3-seal .eos { width: 100%; max-width: 64mm; height: 27mm; }
 .cv3-inv { text-align: center; } .cv3-inv img { display: block; margin: 0 auto 1mm; height: 10mm; max-width: 52mm; } .cv3-inv small { display: block; font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; color: #6b7487; } .cv3-inv b { font-size: 10.5px; color: #1d4fb0; }
 .cv3-dir { text-align: center; color: #000; } .cv3-dsig { height: 13mm; display: flex; align-items: flex-end; justify-content: center; } .cv3-dsig img { max-height: 13mm; max-width: 90%; object-fit: contain; filter: grayscale(1) brightness(0); }
 .cv3-dir > i { display: block; border-top: 1px solid #000; margin: 0 3mm 1mm; } .cv3-dir b { display: block; font-size: 10.5px; letter-spacing: .04em; } .cv3-dir small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; }
 .cv3 > .cv3-wm, .cv3 > .cv3-micro { position: absolute; z-index: 0; }
 .cv3-status.end { background: #6b7280; }
-.cv3-sign { grid-template-columns: 1.3fr .85fr 1fr; } .cv3-seal .eos { max-width: 70mm; } .cv3-seal .eos .eos-no { font-size: 8.2pt; letter-spacing: .02em; }
+.cv3-sign { grid-template-columns: 1.3fr .85fr 1fr; }
 /* 3.99.168: the picture viewer: the picture fits, zoom / rotate, a dark clean stage */
 .viewer .window { width: min(1100px, 100%); }
 .viewer-body.vw2 { background: #1f2430; place-items: center; overflow: auto; padding: 8px; touch-action: pan-x pan-y pinch-zoom; }
@@ -4517,10 +4439,6 @@ body.os-info-open > .band-back { display: none !important; }
 .page .pv, .page .soa-info b { font-size: 11.5px; font-weight: 600; }
 .page table th, .page .soa-t th { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .page table td, .page .soa-t td { font-size: 10.5px; }
-
-/* 3.99.239: the paper's PDF417 at the bottom right (its number beside it); the TRX ID at the bottom left; the page no in the middle */
-.eos .eos-printed > span.eos-trx { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0; white-space: nowrap; }
-.idc-miniseal .eos .eos-printed { display: block; } .idc-miniseal .eos .eos-printed > span:not(.eos-trx) { display: none; }
 /* 3.99.240: the ID card: the company stamp in clean blue ink (front and back); the Director's name, position and EOID as
    blue words; the holder's signature smaller; the barcode without a white box */
 
@@ -5298,41 +5216,13 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
   #main .pcell .pl, #main div.pl { font-size: 10.5px !important; }
 }
 @media (max-width: 760px) { #main .co-months button { min-height: 38px; } }
-/* 3.99.412: every security seal sticker in the THEME colours: blue frame, gold line, white ground; the number in a blue box
-   with white figures and a gold edge; the logo ring gold and blue (invoices, coverage, boxes, ID cards …) */
-.eos { border-color: #1d4fb0 !important; background-color: #fff !important; color: #1d4fb0 !important;
-  box-shadow: inset 0 0 0 .7mm #fff, inset 0 0 0 .95mm #f2b705 !important; }
-.eos .eos-logo { box-shadow: 0 0 0 .45mm #f2b705, 0 0 0 .85mm #1d4fb0 !important; }
-.eos .eos-ring circle { stroke: #f2b705 !important; }
-.eos .eos-ring text { fill: #1d4fb0 !important; }
-.eos .eos-no, .page .eos .eos-no { background: #1d4fb0 !important; color: #fff !important; border: .35mm solid #f2b705 !important; }
-.eos .eos-micro, .eos .eos-micro span { color: #1d4fb0 !important; }
-.eos .eos-ref, .eos .eos-ref .eos-line.main { color: #1d4fb0 !important; }
-.eos .eos-ref small, .eos .eos-ref .eos-line, .eos .eos-ref .eos-printed { color: #3b4f7d !important; }
 /* 3.99.413: the QC sticker in the THEME colours: white ground, a blue frame with a gold line, blue header band text,
    blue microtext with gold words, the seal area white */
 .qc-card.qc-sec { background-color: #fff !important; border: .5mm solid #1d4fb0 !important; box-shadow: inset 0 0 0 .5mm #fff, inset 0 0 0 .8mm #f2b705; }
 .qc-sec .qc-card-h { border-bottom: .5mm solid #f2b705 !important; }
 .qc-sec .qc-card-h b { color: #1d4fb0 !important; }
 .qc-sec .qc-card-row, .qc-sec .qc-card-code { border-color: #c9d4e8 !important; }
-.qc-sec .qc-card-seal { border-top: .5mm solid #1d4fb0 !important; background: #fff; }
-.qc-micro { color: #1d4fb0 !important; } .qc-micro span:nth-child(3n+2) { color: #b8901e !important; }
-/* 3.99.422: THE SECURITY SEAL REDESIGNED (theme): a blue head band (EMON OVERRUNS in white, SECURITY SEAL · ORIGINAL in
-   gold, a gold line under it), a white middle with the logo ring and the blue number box, a thin gold foot band with the
-   security microtext; no side text */
-.eos { padding-top: 4.4mm !important; padding-bottom: 3mm !important; align-items: center; }
-.eos .eos-head { position: absolute; left: 0; right: 0; top: 0; height: 3.9mm; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 3mm; background: #1d4fb0; border-bottom: .45mm solid #f2b705; z-index: 1; box-sizing: border-box; }
-.eos .eos-head b { color: #fff; font: 900 5.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; white-space: nowrap; }
-.eos .eos-head i { color: #f2b705; font: 800 4.4pt/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; font-style: normal; white-space: nowrap; }
-.eos .eos-micro.t, .eos .eos-micro.l, .eos .eos-micro.r { display: none !important; }
-.eos .eos-micro.b { left: 0 !important; right: 0 !important; bottom: 0 !important; height: 2.6mm !important; padding: 0 3mm; box-sizing: border-box;
-  background: #f2b705; display: flex; align-items: center; overflow: hidden; z-index: 1; }
-.eos .eos-micro.b span { color: #1d4fb0 !important; font-size: 2.8pt !important; line-height: 2.6mm !important; font-weight: 800; }
-.eos .eos-mid { padding: .6mm 0 .4mm !important; justify-content: center !important; gap: .7mm; }
-.eos .eos-no, .page .eos .eos-no { height: 6mm; border-radius: 1.2mm; }
-.eos .eos-logo { margin-top: .2mm; }
-.eos .eos-head i { position: relative; top: .3mm; } /* 3.99.422: same line as the company name */
+.qc-micro { color: #1d4fb0 !important; } .qc-micro span:nth-child(3n+2) { color: #b8901e !important; } /* 3.99.422: same line as the company name */
 /* 3.99.423: LETTER PAPER (8.5 × 11 in) for the Collection Voucher only: the page, the 2 copies (customer / office) of
    half a Letter sheet each, the PDF and the print are all Letter; every other paper stays A4 */
 .page.letter { width: 215.9mm; min-height: 279.4mm; page: letter; }
@@ -5447,17 +5337,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page:has(> .mr) > :not(.mr) { display: none !important; }
 /* 3.99.433: the shop reports in the portal theme (blue, gold), less wording, a logo in the head, a colour key on the charts */
 .mr { color: #1d4fb0; } .mr h3, .mr h4 { color: #1d4fb0; }
-/* 3.99.433: THE SEAL STICKER LAYOUT FIXED: no gold inner line (no white strip at the sides: the blue head and the gold foot
-   frame it), a smaller logo ring that never touches the foot band, and the words fit above the foot band (at most 2 lines) */
-.eos { box-shadow: none !important; grid-template-columns: 15.5mm 1fr !important; gap: 2.6mm !important; padding-left: 3mm !important; padding-right: 3mm !important; padding-bottom: 3.2mm !important; }
-.eos .eos-logo { width: 15mm !important; height: 15mm !important; margin: 0 !important; align-self: center; }
-.eos .eos-mid { gap: .5mm !important; padding: 0 !important; min-width: 0; }
-.eos .eos-no, .page .eos .eos-no { height: 5.4mm !important; font-size: 8.4pt !important; }
-.eos .eos-ref .eos-line.main { font-size: 6pt !important; line-height: 1.15 !important; }
-.eos .eos-ref .eos-line { font-size: 4.6pt !important; line-height: 1.2 !important; }
-.eos .eos-ref small, .page .eos .eos-ref small { font-size: 3.9pt !important; line-height: 1.2; }
-.eos .eos-ref .eos-printed, .page .eos .eos-ref .eos-printed { font-size: 3.3pt !important; margin-top: .3mm !important; }
-.eos .eos-printed > span { line-height: 1.15 !important; }
 /* ===== 3.99.434: CANDLE CHARTS on the dashboards (green on / above the average, red below, gold dashed average) and SPACE
    between the dashboard sections ===== */
 .cdl { margin: 14px 0 4px; padding: 14px 14px 10px; border: 1px solid #e3e9f4; border-radius: 14px; background: #fff; }
@@ -5545,7 +5424,6 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .rem-t { margin: 4mm 0; } .page .rem-t tfoot td { font-weight: 800; border-top: .5mm solid #1d4fb0; }
 /* 3.99.444: ROYAL BLUE everywhere (no dark navy); the sticker head has the ID card's royal band with its white waves; the
    ID card line under the header is plain gold (no rainbow); the card text keeps its size on a phone / iPad */
-.eos .eos-head { background: #1d4fb0 url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 15%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23134299%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%231d4fb0%22/%3E%3Cstop offset=%221%22 stop-color=%22%232f6fd6%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22200%22 height=%2215%22 fill=%22url%28%23g%29%22/%3E%3Cg opacity=%22.22%22%3E%3Cpath d=%22M0 3 Q5 1.4 10 3 Q15 4.6 20 3 Q25 1.4 30 3 Q35 4.6 40 3 Q45 1.4 50 3 Q55 4.6 60 3 Q65 1.4 70 3 Q75 4.6 80 3 Q85 1.4 90 3 Q95 4.6 100 3 Q105 1.4 110 3 Q115 4.6 120 3 Q125 1.4 130 3 Q135 4.6 140 3 Q145 1.4 150 3 Q155 4.6 160 3 Q165 1.4 170 3 Q175 4.6 180 3 Q185 1.4 190 3 Q195 4.6 200 3%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3Cpath d=%22M0 6 Q5 4.4 10 6 Q15 7.6 20 6 Q25 4.4 30 6 Q35 7.6 40 6 Q45 4.4 50 6 Q55 7.6 60 6 Q65 4.4 70 6 Q75 7.6 80 6 Q85 4.4 90 6 Q95 7.6 100 6 Q105 4.4 110 6 Q115 7.6 120 6 Q125 4.4 130 6 Q135 7.6 140 6 Q145 4.4 150 6 Q155 7.6 160 6 Q165 4.4 170 6 Q175 7.6 180 6 Q185 4.4 190 6 Q195 7.6 200 6%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3Cpath d=%22M0 9 Q5 7.4 10 9 Q15 10.6 20 9 Q25 7.4 30 9 Q35 10.6 40 9 Q45 7.4 50 9 Q55 10.6 60 9 Q65 7.4 70 9 Q75 10.6 80 9 Q85 7.4 90 9 Q95 10.6 100 9 Q105 7.4 110 9 Q115 10.6 120 9 Q125 7.4 130 9 Q135 10.6 140 9 Q145 7.4 150 9 Q155 10.6 160 9 Q165 7.4 170 9 Q175 10.6 180 9 Q185 7.4 190 9 Q195 10.6 200 9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3Cpath d=%22M0 12 Q5 10.4 10 12 Q15 13.6 20 12 Q25 10.4 30 12 Q35 13.6 40 12 Q45 10.4 50 12 Q55 13.6 60 12 Q65 10.4 70 12 Q75 13.6 80 12 Q85 10.4 90 12 Q95 13.6 100 12 Q105 10.4 110 12 Q115 13.6 120 12 Q125 10.4 130 12 Q135 13.6 140 12 Q145 10.4 150 12 Q155 13.6 160 12 Q165 10.4 170 12 Q175 13.6 180 12 Q185 10.4 190 12 Q195 13.6 200 12%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%22.35%22/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat !important; }
 .idc-gold, .idc-gold.b { background: linear-gradient(90deg, #b8860b, #f2b705 20%, #ffe08a 50%, #f2b705 80%, #b8860b) !important; box-shadow: none !important; }
 .idc-face, .idc-pair, .idc-face * { -webkit-text-size-adjust: none; text-size-adjust: none; }
 /* 3.99.445: the card number in the ID card side table stays on one line on a phone */
@@ -5605,8 +5483,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 /* 3.99.454: PAPER HEADER: the title sits in the middle of the head box, the gold line a clear gap under the letters */
 .page .ph2 .ph-mid { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
 .page .ph2 .ph-title, .page .ph2 .ph-mid.long .ph-title, .page .ph2:has(.ph-right) .ph-mid.long .ph-title { text-decoration: none !important; display: inline-block; width: auto; align-self: flex-end; line-height: 1.2 !important; padding-bottom: 1.4mm !important; border-bottom: .7mm solid var(--gd, #e2b33c); }
-.page .ph2:has(.ph-right) .ph-mid .ph-title, .page .ph2 .ph-mid.long .ph-title { align-self: center; }
-.eos .eos-logo { background: #fff; border-radius: 50%; } /* 3.99.454: no see-through gap at the ring edge */
+.page .ph2:has(.ph-right) .ph-mid .ph-title, .page .ph2 .ph-mid.long .ph-title { align-self: center; } /* 3.99.454: no see-through gap at the ring edge */
 /* 3.99.454: Payment Reminder: NOTICE NO in the head box; one PREPARED BY with the stamp; the Director's stamp a stronger red */
 .page .rem-no b.mono { font-size: 8pt; letter-spacing: .02em; white-space: nowrap; }
 .page .rem-sign { width: 70mm; margin: 10mm 0 0; display: grid; justify-items: center; gap: 1mm; }
@@ -6627,18 +6504,11 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.556: the order paper's BOXES box: one clean blue box (no black box inside it) */
 /* 3.99.558: the card back: the old security sticker again, filling its area (the full height of the place, with the ghost photo) */
 .idc-bsec.fit { gap: 2mm; }
-.idc-bsec.fit .idc-miniseal { width: 34.1mm; height: 14.85mm; }
-.idc-bsec.fit .idc-miniseal .eos { transform: scale(.55); }
-.idc-bsec.fit .idc-ghost.b2 { width: 9.4mm; height: 11.6mm; }
-.idc-bsec.fit .idc-miniseal .eos { border-radius: 0; } /* the card's sticker: square corners */
+.idc-bsec.fit .idc-ghost.b2 { width: 9.4mm; height: 11.6mm; } /* the card's sticker: square corners */
 /* 3.99.562: the card back's note is always 2 lines (Property ... return it. / Verify this card ...): it never wraps, so
    "it." never drops to a line of its own and the Verify line is never under the sticker */
 .idc-back .idc-note { font-size: 1.2mm; white-space: nowrap; }
 /* 3.99.563: the foot microtext (the name and the office address) fits the blue foot whole */
-/* 3.99.558: the sticker's security pattern (the passport net and one COPY row) under the sticker's text and boxes; the old
-   tiled COPY and rosette background is gone */
-.eos { z-index: 0; background-image: none !important; }
-.eos .eos-pat { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 /* 3.99.558: the ID card: the logo in a real GOLD RING (a border: a shadow does not show on the saved card / PDF), and the
    gold line touching the blue header (no thin gap between them), front and back */
 .idc-face .idc-logo { box-sizing: border-box; width: 10.6mm; height: 10.6mm; border: .6mm solid #e0a800; box-shadow: none !important; padding: .55mm; background: #fff; }
@@ -6656,9 +6526,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.565: the card foot: the office address on 2 lines, big and white (it reads on the printed card) */
 .idc-foot .idc-addr { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: .2mm; color: #fff; font: 800 1.3mm/1.05 Arial, Helvetica, sans-serif; letter-spacing: .03mm; white-space: nowrap; }
 .idc-foot .idc-addr > span { display: block; }
-/* 3.99.565: the card sticker's gold strip: bigger whole words (EMON OVERRUNS · the card no) that read on the printed card */
-.idc-bsec.fit .eos .eos-micro.b { height: 3.2mm !important; }
-.idc-bsec.fit .eos .eos-micro.b span { font-size: 6.2pt !important; line-height: 3.2mm !important; }
 /* 3.99.565: EVERY PAPER'S LOGO IN A GOLD RING, like the ID card's top logo (white circle, even gold ring) */
 .page .ph2 .ph-logo-ring { box-sizing: border-box; border: .75mm solid #e0a800 !important; }
 .page .ja-left .ph-logo, .page .cvr-logo, .page .cv3-co img, .page .qc-card-logo {
@@ -6666,18 +6533,10 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .page .qc-card-logo, .psv .cvr-logo { border-width: .5mm; padding: .5mm; }
 /* 3.99.565: the foot address on ONE line (no OFFICE word), as big as fits beside the number */
 .idc-foot .idc-addr { font-size: 1.15mm; letter-spacing: 0; gap: 0; }
-.idc-foot b { font-size: 1.5mm; }
-.idc-bsec.fit .eos .eos-micro.b { justify-content: flex-end; } /* 3.99.565: the digital signature no on the right */
+.idc-foot b { font-size: 1.5mm; } /* 3.99.565: the digital signature no on the right */
 /* 3.99.565: NO GAP on the card sticker: the blue top band and the gold strip run right to the edge (the border is drawn on
    top of them, so no pale line shows at the corners), and the sticker sits on the blue foot band (no white gap under it) */
-.idc-bsec.fit .idc-miniseal .eos { border: 0 !important; box-sizing: border-box; }
-.idc-bsec.fit .idc-miniseal .eos::after { content: ""; position: absolute; inset: 0; border: .4mm solid #1d4fb0; z-index: 3; pointer-events: none; }
 .idc-back .idc-bsec.fit { top: 65.7mm; } /* 3.99.568: a little space above the foot band, the same as above the sticker */
-/* 3.99.566: the card sticker's gold strip: the date of issue on the left, the digital signature no on the right */
-.idc-bsec.fit .eos .eos-micro.b { justify-content: space-between; }
-.idc-bsec.fit .eos .eos-micro.b > span:only-child { margin-left: auto; }
-.idc-bsec.fit .eos .eos-micro.b { padding-bottom: 0; align-items: center; } /* the whole gold strip shows: the words in its middle */
-.idc-bsec.fit .eos .eos-micro.b span { line-height: 1 !important; }
 
 /* 3.99.567: A PAPER MADE SMALLER TO FIT ONE PAGE PRINTS ON ONE PAGE. On screen and in the PDF it is scaled; the browser's
    print breaks pages by the size before the scale, so the last part (the signing) went to page 2. The print zooms it instead. */
@@ -6686,8 +6545,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.572: CARD WORDS CLEAR AFTER PRINT. Very small heavy bold letters fill in with ink on paper (the photo frame words were
    0.7 mm bold): the frame words are 0.8 mm plain letters, and the smallest dark lines of the back sticker are not bold. */
 .idc-pwords span { font-size: 8mm; font-weight: 400; }
-.idc-bsec.fit .eos .eos-ref .eos-line:not(.main), .idc-bsec.fit .eos .eos-ref small { font-weight: 400 !important; }
-.idc-bsec.fit .eos .eos-ref small { font-size: 4.4pt !important; }
 
 /* 3.99.573: no pink boxes on a printed paper: the faint stripe pattern of the total boxes is left out of the print (some PDF
    viewers drew it pink); the boxes keep their own light blue colour */
@@ -6764,8 +6621,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 /* 3.99.585: the card back's sticker a little bigger: it fills the row from the left to the right margin (3 mm each side) */
 .idc-back .idc-note { top: 59.7mm; }
 .idc-back .idc-bsec.fit { top: 64.6mm; height: 16mm; }
-.idc-bsec.fit .idc-miniseal { width: 36.6mm; height: 15.94mm; }
-.idc-bsec.fit .idc-miniseal .eos { transform: scale(.59); }
 /* 3.99.586: the ID card check: the photo on record and the "must match" line */
 .vf-photo { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 4px auto 10px; }
 .vf-photo img { width: 112px; height: 136px; object-fit: cover; border-radius: 8px; border: 2px solid #1d4fb0; background: #fff; }
@@ -6795,8 +6650,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .qc-l .qc-card-code { height: 13mm; flex: none; border-bottom: .3mm solid #c9d4e8; padding: .6mm 1mm 0; }
 .qc-l .qc-card-code .ph-bar { height: 8.4mm; max-width: 100%; }
 .qc-l .qc-card-code .mono { font-size: 7px; line-height: 1.2; }
-.qc-l .qc-card-seal { flex: 1; min-height: 0; padding: 0; border-top: 0 !important; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff; }
-.qc-l .qc-card-seal .eos { flex: none; transform: scale(.58); transform-origin: center; margin: -5.7mm -13mm; }
 .qc-l-right { display: flex; flex-direction: column; min-width: 0; }
 .qc-l .qc-card-row { height: 5.6mm; flex: none; padding: 0 2mm; gap: 1.5mm; border-bottom: .3mm solid #c9d4e8; }
 .qc-l .qc-card-row > span { font-size: 6.4px; }
@@ -6830,7 +6683,6 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 @media (max-width: 560px) { .qc-row.pf { grid-template-columns: 24px 1fr auto; } .qc-row.pf .qc-iss { grid-column: 2 / -1; grid-row: 2; } .qc-row.pf .qc-iss .qc-num { flex: 1; width: auto; } }
 .qx-t th.qx-q small { font-size: 7px; font-weight: 600; letter-spacing: .04em; }
 /* 3.99.591: the QC sticker: the security seal up under the barcode; under it a line to sign by hand */
-.qc-l .qc-card-seal { flex: none; align-items: flex-start; padding-top: .8mm; }
 .qc-l-sign { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 3mm 1.6mm; }
 .qc-l-sign i { display: block; border-top: .3mm solid #1d2b4a; }
 .qc-l-sign small { margin-top: .6mm; text-align: center; font: 700 5.5px/1 Arial, sans-serif; letter-spacing: .14em; color: #6b7a99; }
@@ -8251,3 +8103,10 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page .cf-tbl { width: 100%; } .page .cf-tbl tfoot td { font-weight: 800; color: #1d4fb0; }
 .page .cf-qr { display: flex; justify-content: space-evenly; padding: 1.5mm; text-align: center; } .page .cf-qr img { display: block; width: 21mm; height: 21mm; margin: 0 auto; } .page .cf-qr small { font: 700 5.6pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .06em; }
 .page .cf-legal { margin-top: 2mm; padding-top: 1.2mm; border-top: .2mm solid #9db1d8; text-align: center; font: 400 6pt/1.35 Arial, Helvetica, sans-serif; color: #222; } .page .cf-legal b { display: block; font-size: 7pt; letter-spacing: .05em; color: #111; }
+
+/* 3.99.814: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
+.page .bxcards > .bxtrx { grid-column: 3; grid-row: 1 / span 3; align-self: start; } .page .bxtrx .sys-rec, .page .cv3-trx .sys-rec { margin: 0; gap: .4mm 3mm; max-width: 100%; }
+.page .cv3-trx .sys-rec > span, .page .bxtrx .sys-rec > span { overflow-wrap: anywhere; }
+.qc-l-trx { flex: none; padding: 2mm 2mm 0; text-align: center; color: #1b2433; } .qc-l-trx b { display: block; font: 700 10.5px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; } .qc-l-trx small { display: block; font-size: 6px; font-weight: 700; letter-spacing: .06em; color: #55617a; }
+.idc-rec { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35mm 1.6mm; align-items: baseline; flex: 1; min-width: 0; text-align: left; }
+.idc-rec small { font: 700 1.25mm/1.3 Arial, Helvetica, sans-serif; letter-spacing: .04em; color: #1d4fb0; } .idc-rec b { font: 700 1.75mm/1.3 Arial, Helvetica, sans-serif; color: #111; overflow-wrap: anywhere; }

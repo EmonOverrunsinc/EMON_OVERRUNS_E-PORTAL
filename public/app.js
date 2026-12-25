@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.813"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.814"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.813"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.814"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1026,81 +1026,6 @@
   const logoHtml = (cls = "co-logo") => S.logoUrl
     ? `<img class="${cls}" src="${esc(S.logoUrl === DEFAULT_LOGO && smallLogos.has(cls) ? UI_LOGO : S.logoUrl)}" alt="${esc(C.company.name)} logo">`
     : `<span class="${cls} co-logo-fallback" aria-hidden="true">EO</span>`;
-
-  // 3.99.93: the SECURITY SEAL of a printed record (our own design): dark navy and gold, a rosette of fine lines, an
-  // iridescent strip, visible microtext, a hidden VOID pattern, the UNIQUE seal no (16 digits, made once per record by the
-  // server) with a QR code to verify it, and the record's reference no. Without a seal no (SQL 104 not run) it shows the ref.
-  const sealMem = new Map();
-  // 3.99.552: THE STICKER NO: every sticker shows its own SYSTEM SERIAL NO (2026-000001), made by the database the first
-  // time it is printed and locked (SQL 216: no one can change it); the record's no stays as a small line on the sticker
-  const serialMem = new Map();
-  const dateMem = new Map(); // 3.99.566: the date the sticker was first made (SQL 219)
-  async function sealCode(kind, ref) {
-    const k = kind + "|" + ref;
-    if (!sealMem.has(k)) {
-      let { data, error } = await sb.rpc("seal_serial", { p_kind: kind, p_ref: ref }).then((r) => r, (e) => ({ error: e }));
-      if (!error && data?.code) { sealMem.set(k, String(data.code)); if (data.serial) serialMem.set(k, String(data.serial)); if (data.issued_at) dateMem.set(k, String(data.issued_at)); return sealMem.get(k); }
-      ({ data, error } = await sb.rpc("seal_issue", { p_kind: kind, p_ref: ref }).then((r) => r, (e) => ({ error: e }))); // before SQL 216
-      if (error) { console.warn("seal:", error.message); return ""; }
-      sealMem.set(k, String(data || ""));
-    }
-    return sealMem.get(k);
-  }
-  const sealSerial = (kind, ref) => serialMem.get(kind + "|" + ref) || "";
-  const sealDate = (kind, ref) => dateMem.get(kind + "|" + ref) || "";
-  // a sticker drawn before its no was fetched: the sticker no goes in when the paper opens
-  async function stickerSerials(root) {
-    if (!S.session) return;
-    await Promise.all($$(".eos[data-sk][data-sr]:not([data-ss])", root).map(async (el) => {
-      const { sk, sr } = el.dataset;
-      await sealCode(sk, sr); const ser = sealSerial(sk, sr); if (!ser || !el.isConnected) return;
-      const no = el.querySelector(".eos-no"); if (no) no.textContent = ser;
-      const box = el.querySelector(".eos-ref"); if (box && !box.querySelector(".eos-recno")) box.insertAdjacentHTML("afterbegin", `<span class="eos-line eos-recno">${esc(sr)}</span>`);
-      el.dataset.ss = ser; el.setAttribute("aria-label", "Security sticker " + ser);
-    }));
-  }
-  const sealFmt = (c) => String(c || "").replace(/(\d{4})(?=\d)/g, "$1 ");
-  let sealIds = 0;
-  // 3.99.558: THE STICKER'S SECURITY PATTERN (the passport net): two sets of fine waves crossing (blue and gold) behind the
-  // sticker's text, and one light row COPY · COPY · COPY. Made once; the same on every sticker (papers and the ID card).
-  // the sticker's security pattern; vw: the sticker's width in tenths of a mm (62mm = 620), end: where the 3 COPY words end,
-  // words: false for no COPY (3.99.560: the wide sticker of the ID card back is drawn at its own width, without COPY)
-  const eosPats = new Map();
-  const eosPat = (vw = 620, end = vw - 65, words = true) => {
-    const key = `${vw}:${end}:${words}`;
-    if (!eosPats.has(key)) {
-      let net = "";
-      for (let i = 0; i < 26; i++) for (const ph of [0, Math.PI]) {
-        let d = "";
-        for (let x = 0; x <= vw; x += 6) d += `${x ? "L" : "M"}${x},${(-10 + i * 11.5 + Math.sin(x / 22 + ph) * 6).toFixed(1)}`;
-        net += `<path d="${d}" stroke="${ph ? "#b8901e" : "#1d4fb0"}"/>`;
-      }
-      const copy = !words ? "" : [0, 1, 2].map((i) => `<text x="${Math.round(265 + (i * (end - 265)) / 2)}" y="232" text-anchor="middle">COPY</text>`).join("");
-      eosPats.set(key, `<svg class="eos-pat" viewBox="0 0 ${vw} 270" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke-width=".45" opacity=".26">${net}</g>
-      ${copy ? `<g fill="#1d4fb0" opacity=".14" font-family="Arial Black, Arial, sans-serif" font-size="30" font-weight="900">${copy}</g>` : ""}</svg>`);
-    }
-    return eosPats.get(key);
-  };
-  function secSeal(ref, { code = "", cls = "", doc = "", noRef = false, lines = [], paper = true, by = "", trx = "", kind = "", wide = 0, copy = false, micro = null } = {}) { // micro: the words of the bottom line, once (3.99.565: the ID card: the digital signature no of who approved) // 3.99.564: no COPY words on any sticker (copy: true brings them back)
-    // 3.99.240: every sticker carries its own number (invoice no, card no, serial no, QC no …): big, in the ring and the
-    // microtext; by: the EOID of who issued or approved it, written in the microtext and the ring
-    const docNo = !!(paper && ref && !noRef);
-    if (docNo) lines = lines.filter((l, i) => !(i === 0 && l === ref));
-    lines = lines.filter((l) => String(l).trim() && String(l).trim().toUpperCase() !== String(ref).trim().toUpperCase()).slice(0, 2); // 3.99.433: the number is in its box already; at most 2 lines
-    const site = siteName() || "emonoverruns.online", no = code && !docNo ? sealFmt(code) : ref, id = "eosr" + ++sealIds;
-    const ser = kind && ref ? sealSerial(kind, ref) : ""; // 3.99.552: the sticker no (the record no: a small line)
-    // a microtext line of whole words: the words that do not fit go to a hidden 2nd line (never cut in the middle)
-    const line = (k, n = 6) => `<div class="eos-micro ${k}">${(k === "b" && micro ? [micro] : Array.from({ length: n }, () => (k === "l" || k === "r" ? [C.company.name] : [C.company.name, no, ...(by ? [by] : [])]))).flat().map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; // 3.99.108: the short side edges carry only the name (never cut)
-    const ring = esc(by ? `${C.company.name} · ${no} · ${by} · ` : `${C.company.name} · ${no} · ${C.company.name} · `); // 3.99.105: EMON OVERRUNS and the seal no (the address stays the small line)
-    return `<div class="eos ${cls}" role="img" aria-label="Security sticker ${esc(ser || no)}"${kind && ref ? ` data-sk="${esc(kind)}" data-sr="${esc(ref)}"${ser ? ` data-ss="${esc(ser)}"` : ""}` : ""}>
-      ${eosPat(wide || 620, (wide || 620) - 65, copy)}<div class="eos-head"><b>${esc(C.company.name)}</b></div>${line("b", 8)}
-      <div class="eos-logo"><svg class="eos-ring" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="${id}" d="M50,50 m-40.4,0 a40.4,40.4 0 1,1 80.8,0 a40.4,40.4 0 1,1 -80.8,0"/></defs>
-        <circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#b8901e" stroke-width=".8"/>
-        <text font-family="Arial, sans-serif" font-size="7.6" font-weight="700" fill="#1d4fb0"><textPath href="#${id}" textLength="252" lengthAdjust="spacing">${ring}</textPath></text></svg>
-        <div class="eos-logo-in">${logoHtml("eos-img")}</div></div>
-      <div class="eos-mid"><div class="eos-no">${esc(ser || no)}</div>
-        <div class="eos-ref">${ser ? `<span class="eos-line eos-recno">${esc(ref)}</span>` : ""}${lines.length ? lines.map((l, i) => `<span class="eos-line${i ? "" : " main"}">${esc(l)}</span>`).join("") : noRef || docNo ? "" : code ? esc(ref) : "REFERENCE NO"}<small>${esc(site.toLowerCase())}/verify</small><em class="eos-printed"><span>${esc(dateTime(new Date().toISOString()))}</span>${S.profile?.full_name ? `<span>PRINTED BY: ${esc(String(S.profile.full_name).toUpperCase())}</span>` : ""}${trx ? `<span class="eos-trx" data-trx="${esc(trx)}" data-say="TRX ID "></span>` : ""}</em></div></div></div>`; // 3.99.240: and the record's TRX ID
-  }
 
   // ---------- new versions ----------
   // version.json (never kept in the browser) names the version on the server. When it is not the version of this page,
@@ -4387,14 +4312,6 @@
       line.classList.add("nl-off"); st.classList.add("nl");
     });
   }
-  // 3.99.577: a long name on a security sticker (the ID card back, the papers) is made smaller to fit, never cut with "…"
-  function fitSealLines(root) {
-    $$(".eos .eos-line", root).forEach((el) => {
-      if (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1) return;
-      const fs = parseFloat(getComputedStyle(el).fontSize); let f = fs;
-      while (el.scrollWidth > el.clientWidth + 1 && f > fs * .55) { f -= fs * .04; el.style.setProperty("font-size", f.toFixed(2) + "px", "important"); el.style.setProperty("letter-spacing", "0", "important"); }
-    });
-  }
   // 3.99.720: PRINT PRINTS: a button with the printer opens the print window at once, a button with the download arrow saves the
   // PDF at once, and only View (the eye) shows the paper first. The last button pressed says what is wanted; data-paper
   // ("print", "pdf" or "view") says it in the button itself, and data-press presses the paper's own button for it.
@@ -4635,7 +4552,6 @@
       verP.then((d) => { if (d?.corrected_at && pv.isConnected) markPapers($("#pvDesk", pv), "fix"); }),
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
-      stickerSerials($("#pvDesk", pv)), // 3.99.552
       (bare && !trxSpots.length) || (trxText && !trxSpots.length) ? null : (async () => {
         const ids = [...(UUID_RE.test(trx || "") ? [trx] : []), ...trxSpots.map((s) => s.dataset.trx)];
         const [m, made] = await Promise.all([ids.length ? docTrx(ids) : {}, trx || bare ? "" : docTrx()]);
@@ -4671,7 +4587,6 @@
       $("#pvTotal", pv).textContent = "Total pages: " + count;
       signNotes($("#pvDesk", pv));
       nameLines($("#pvDesk", pv)); // 3.99.591
-      fitSealLines($("#pvDesk", pv));
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
       // 3.99.778: the paper's own TRX ID runs in its edge lines: a page copied into another paper carries the wrong one
       if (trxText) $$(".page > .pg-edge[data-words]", pv).forEach((el) => { const w = edgeWords(el); if (w && !w.includes(trxText)) { w.splice(1, 0, trxText); el.dataset.words = JSON.stringify(w); } });
@@ -5342,7 +5257,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

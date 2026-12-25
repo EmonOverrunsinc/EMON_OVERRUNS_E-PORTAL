@@ -141,18 +141,15 @@
         <div><small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b></div></div>
       <div class="idc-bar"><img src="${esc(E.pdf417DataUrl(String(d.card?.card_no || E.eoidNo(d.em.employee_no) || d.em.employee_no).toUpperCase()))}" alt="PDF417 barcode"></div>
       <div class="idc-hsig">${d.holderSig ? `<img src="${esc(d.holderSig)}" alt="">` : ""}<i></i><small>HOLDER'S SIGNATURE</small></div>
-      <div class="idc-foot">${FOOT}<b>${esc(d.serial || d.card.card_no)}</b></div>
+      <div class="idc-foot">${FOOT}<b>${esc(d.card.card_no)}</b></div>
     </div>`;
   }
-  // 3.99.558: the card back carries the SAME security sticker as the papers again (the old template), at its old small size
-  // (3.99.563: back to it, after 3.99.560-562 made it wider): the ghost photo with the EOID beside it; square corners, no COPY
-  function oldSticker(d) {
-    const em = d.em, ref = d.card.card_no; // 3.99.565: the holder's EOID (not the UID); the gold strip: only the digital signature no (EOES) of who approved
-    const by = E.eoidNo?.(E.eoidOf?.(d.card.issued_by) || E.eoidOf?.(E.directorId?.("EMON HASAN"))) || "";
-    // 3.99.566: the gold strip: the DATE THE STICKER WAS ISSUED (left; the card's issue date before SQL 219) and the digital signature no (right)
-    const at = d.stickerAt || d.card.issued_at, issued = at ? `ISSUED ${mdy(at).toUpperCase().replace(/^([A-Z]{3})[A-Z]*/, "$1")}` : "";
+  // 3.99.814: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
+  // name, the position, the TRX ID (the check) and the digital signature no of who approved the card
+  function backRecord(d) {
+    const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");
     return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
-      <div class="idc-miniseal">${E.secSeal ? E.secSeal(ref, { code: d.seal || "", trx: d.card.id || "", by, copy: false, micro: [issued, d.esign || ""].filter(Boolean), lines: [fullName(em).toUpperCase(), (em.position || "EMPLOYEE").toUpperCase()] }) : ""}</div>`;
+      <div class="idc-rec">${line("NAME", fullName(d.em).toUpperCase())}${line("POSITION", (d.em.position || "EMPLOYEE").toUpperCase())}<small>TRX ID</small><b data-trx="${esc(d.card.id || "")}"></b>${line("SIGNATURE ID", d.esign)}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
@@ -168,8 +165,8 @@
       <div class="idc-sign"><div class="idc-sigpic">${d.dirSig ? `<img src="${esc(d.dirSig)}" alt="">` : ""}</div><i></i>
         ${E.stampHtml ? E.stampHtml(E.stampOf ? eoidStamp(E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true)) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
-      <div class="idc-bsec fit">${oldSticker(d)}</div>
-      <div class="idc-foot">${FOOT}<b>${esc(d.serial || d.card.card_no)}</b></div>
+      <div class="idc-bsec fit">${backRecord(d)}</div>
+      <div class="idc-foot">${FOOT}<b>${esc(d.card.card_no)}</b></div>
     </div>`;
   }
   // The print: front and back side by side, dotted lines to cut. 3.99.522: at the top of the A4 paper, no corner marks
@@ -217,7 +214,7 @@
 
   // ---------- the Director's ID Card tab on the employee profile ----------
   // relayout (3.99.550): a final card file made again in the NEW LAYOUT, with the same card data (card no, issued, valid until,
-  // the QR code and the seal: both stay the same, so the printed card keeps working)
+  // the QR code: it stays the same, so the printed card keeps working)
   async function storeIssuedCard(employeeId, fresh = false, relayout = false) {
     const { data: employee, error: empError } = await sb.from("employees").select("*").eq("id", employeeId).single();
     if (empError) throw empError;
@@ -236,18 +233,17 @@
     if (error || !code) throw error || new Error("Card code unavailable");
     const qr = E.qrDataUrl(code);
     if (!qr) throw new Error("Card QR unavailable");
-    const [seal] = await Promise.all([E.sealCode("idcard", card.card_no), E.eoidsReady?.()]); // 3.99.553: and the EOIDs (the stamp)
+    await E.eoidsReady?.(); // 3.99.553: the EOIDs (the stamp)
     const desk = document.createElement("div");
     desk.className = "pv-desk";
     desk.style.cssText = "position:fixed;top:0;left:-320mm;width:210mm;pointer-events:none";
     desk.setAttribute("aria-hidden", "true");
-    desk.innerHTML = `<div class="page bare">${sheet({ ...data, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr })}</div>`; // 3.99.511: no TRX ID on the ID card
-    await E.fillTrx(desk).catch(() => {}); // 3.99.758: the encrypted one on its security sticker
+    desk.innerHTML = `<div class="page bare">${sheet({ ...data, qr })}</div>`; // 3.99.511: no TRX ID on the ID card
+    await E.fillTrx(desk).catch(() => {}); // 3.99.758: the short one on its back
     document.body.appendChild(desk);
     try {
       await E.documentCards(desk, card.issued_at);
       await Promise.all(Array.from(desk.querySelectorAll("img[src]"), image => image.decode()));
-      E.fitSealLines?.(desk); // 3.99.577: a long name on the sticker fits
       const file = await E.renderPdf(desk);
       const { error: uploadError } = await bucket.upload(path, file, { contentType: "application/pdf", upsert: saved });
       if (uploadError && String(uploadError.statusCode) !== "409" && uploadError.error !== "Duplicate") throw uploadError;
@@ -275,12 +271,12 @@
   }
 
   // 3.99.550: THE NEW CARD LAYOUT for the cards already released: a saved card file older than this layout is made again by
-  // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the seal, the Director
+  // itself (the Director on the portal), with all its data kept: the EOID card no, the dates, the QR code, the Director
   // 3.99.577: every card made again once more (the latest employee data, the Director's new signature, no fee); and from now
   // on a card file older than the Director's signature (a new signature uploaded) is made again by itself too
   // 3.99.606: SAVED ID CARDS ARE LOCKED (FINAL): no automatic remake when the portal opens or when a card is opened
   // 3.99.611: THE DIRECTOR'S CURRENT SIGNATURE ON ALL ID CARDS: every active card saved before SIGN_AT is made ONE more time
-  // (the same card no, QR, dates and seal; card size 54 x 86 mm), quietly with no message, then it is locked again
+  // (the same card no, QR and dates; card size 54 x 86 mm), quietly with no message, then it is locked again
   // 3.99.612: A NEW SIGNATURE UPLOADED BY THE DIRECTOR goes on all active cards by itself: a card file older than the
   // signature (its upload time is in its file name, Signature_<time>.png) is made once more, quietly, then locked again
   const SIGN_AT = Date.parse("2026-12-12T07:00:00Z");
@@ -360,8 +356,7 @@
   }
   // the paper the employee signs when the card is handed over: all the card data, a coded QR, front and back
   async function collectionRecord(em, card, d) {
-    const seal = E.sealCode ? await E.sealCode("idcard", card.card_no).catch(() => "") : "";
-    const qr = E.qrDataUrl(`EMONIDC|${card.card_no}|${seal || card.id.replace(/-/g, "").slice(0, 16).toUpperCase()}`);
+    const qr = E.qrDataUrl(`EMONIDC|${card.card_no}|${card.id.replace(/-/g, "").slice(0, 16).toUpperCase()}`);
     const nm = fullName(em).toUpperCase(), cell = (k, v, mono) => `<th>${k}</th><td${mono ? ' class="mono"' : ""}>${esc(v || "—")}</td>`,
       pairRows = (cs) => { const r = []; for (let i = 0; i < cs.length; i += 2) r.push(`<tr>${cs[i]}${cs[i + 1] || "<th></th><td></td>"}</tr>`); return r.join(""); }; // 3.99.400: label | value | label | value, lined up
     // 3.99.393: the application, the fee receipt and the card's step
@@ -695,8 +690,8 @@
       // made again in the background). From ARRIVED OFFICE on: the saved card file itself, exactly as it is (final).
       const title = `${fullName(em).toUpperCase()} ${card.card_no}`; // 3.99.275: the file is named NAME EOID
       if (["generated", "waiting_print"].includes(at)) {
-        const [seal] = await Promise.all([E.sealCode ? E.sealCode("idcard", card.card_no) : "", E.eoidsReady?.()]); // 3.99.123: the card's unique seal no
-        E.openPreview(title, [sheet({ ...d, seal, serial: E.sealSerial?.("idcard", card.card_no) || "", stickerAt: E.sealDate?.("idcard", card.card_no) || "", qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
+        await E.eoidsReady?.();
+        E.openPreview(title, [sheet({ ...d, qr: E.qrDataUrl(res.code) })], { bare: true, trx: "", locked: true });
         storeIssuedCard(em.id, true).catch(() => {});
       } else {
         const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");

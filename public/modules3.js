@@ -485,6 +485,15 @@
           : `${ic("x")} NOT THE SAME: ${esc(peso(typed))} is not the amount on record. The paper may have been changed. Do not accept it, and <a href="#contact">contact us</a>.`);
       };
     };
+    // 3.99.814: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
+    // card shows the employee, a box what is in it; an invoice, a receipt and a certificate open as their record
+    const showPaper = async (d) => {
+      if (["invoice", "receipt", "coverage"].includes(d.kind)) { check._paper = true; try { await check(d.ref); } finally { check._paper = false; } return; }
+      const html = d.kind === "idcard" ? await cardHolder(d) : `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">RECORD FOUND</div><div class="vf-sub">VERIFIED BY ${esc(C.company.name)}</div>
+        ${fieldsTable([[{ box: "Box Serial No", qc: "QC Test" }[d.kind] || "Record", d.ref], ["Product", d.product], ["Brand", d.brand], ["Batch No", d.batch], ["Pcs", d.pcs]])}</div>`;
+      const out = $("#vfResult"); if (!out) return;
+      $(".verify-hero").hidden = true; window.scrollTo(0, 0); out.innerHTML = html;
+    };
     const check = async (raw) => {
       let t = String(raw || "").trim();
       if (!t) return toast("Type a record number or scan its code.", true);
@@ -522,6 +531,7 @@
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
           return;
         }
+        if (hit?.paper) return showPaper(hit.paper); // SQL 332: an ID card, a box, a QC test
         if (hit?.found) { t = String(hit.no); E.vfTrx = short; }
       }
       t = E.recNo(t); // 3.99.809: typed with or without its dashes
@@ -559,25 +569,18 @@
         if (cv) { if ($("#vfResult")) { $(".verify-hero").hidden = true; window.scrollTo(0, 0); $("#vfResult").innerHTML = cv; certButton(); } return; }
       }
       $("#vfCode").value = t.replace(/^.*#verify\//i, "");
-      // 3.99.93: a SECURITY SEAL no (16 digits): genuine or not, and what it belongs to
+      // 3.99.93: the 16 digits of a security sticker: what it belongs to
       const sealNo = $("#vfCode").value.replace(/[\s-]/g, "");
       if (/^\d{16}$/.test(sealNo)) {
-        $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the seal")}</div>`;
+        $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Searching the records")}</div>`;
         const { data: sv, error: se } = await sb.rpc("seal_verify", { p_code: sealNo }).then((r) => r, (e) => ({ error: e }));
         const out = $("#vfResult"); if (!out) return;
         if (se || !sv?.found) {
-          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">${se ? "CANNOT CHECK RIGHT NOW" : "NOT A GENUINE SEAL"}</div>
-            <div class="vf-sub">${se ? "Please try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits on the seal and try again." : "No EMON OVERRUNS seal has this number. The paper may be a copy: contact us."}</div></div>`;
+          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">${se ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div>
+            <div class="vf-sub">${se ? "Please try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the ${esc(E.APP)}. The paper may be a copy: contact us.`}</div></div>`;
           return;
         }
-        $(".verify-hero").hidden = true; window.scrollTo(0, 0);
-        const box = sv.kind === "box";
-        const KIND = { box: "Box Serial No", coverage: "Coverage Certificate", qc: "QC Test", invoice: "Invoice", receipt: "Acknowledgment Receipt", idcard: "Employee ID Card" };
-        const rows = [...(sv.serial ? [["Sticker No", sv.serial]] : []), ["Seal No", E.sealFmt(sealNo)], [KIND[sv.kind] || "Record", sv.ref], ["Seal Issued", E.dateTime(sv.issued_at)], // 3.99.552: the sticker no
-          ...(box ? [["Product", sv.product], ["Brand", sv.brand], ["Batch No", sv.batch], ["Pcs", sv.pcs]] : [])].filter(([, v]) => v != null && v !== "");
-        out.innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE SEAL</div><div class="vf-sub">ISSUED BY ${esc(C.company.name)}</div>
-          <table class="vf-fields"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
-          ${box || sv.kind === "qc" || sv.kind === "idcard" ? "" : `<div class="btnrow center"><a class="btn primary" href="#verify/${encodeURIComponent(sv.ref)}">${ic("shield")} Check the ${sv.kind === "coverage" ? "Certificate" : "Record"}</a></div>`}</div>`;
+        await showPaper(sv);
         return;
       }
       $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Searching the records")}</div>`;
@@ -598,8 +601,9 @@
       const out = $("#vfResult"); if (!out) return;
       if (error) { out.innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(E.whyText(error))}</div></div>`; return; }
       if (!data?.found) {
-        const sealOf = await sb.rpc("seal_by_ref", { p_ref: shown }).then((r) => r.data, () => null); // 3.99.240
-        if (sealOf && !check._seal) { check._seal = true; try { await check(sealOf); } finally { check._seal = false; } return; }
+        // an EOID, a QC no, or the number of a sticker printed before (SQL 332)
+        const paper = check._paper ? null : await sb.rpc("paper_check", { p_no: shown }).then((r) => r.data, () => null);
+        if (paper?.found) return showPaper(paper);
         out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NO RECORD FOUND</div>
           <div class="vf-sub">“${esc(shown)}” is not a record in the ${esc(E.APP)}. Check the number and try again.</div></div>`;
         return;
@@ -639,6 +643,28 @@
     };
     if (code) run(code); else $("#vfCode").focus();
   };
+  // 3.99.814: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
+  // office, never the home address) and start of work. A card that is not valid shows no person.
+  const fieldsTable = (rows) => `<table class="vf-fields"><tbody>${rows.filter(([, v]) => v != null && v !== "").map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`;
+  // the photo is asked for as a visitor, so everyone sees the same page (a login may not open employee files)
+  async function visitorPhoto(path) {
+    try {
+      const r = await fetch(`${C.supabaseUrl}/storage/v1/object/sign/records/${path.split("/").map(encodeURIComponent).join("/")}`, { method: "POST",
+        headers: { apikey: C.supabaseKey, authorization: `Bearer ${C.supabaseKey}`, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 600 }) });
+      const u = r.ok ? (await r.json()).signedURL : "";
+      return u ? `${C.supabaseUrl}/storage/v1${u}` : "";
+    } catch (_) { return ""; }
+  }
+  async function cardHolder({ ref, person: p }) {
+    const eoid = ["EOID", ref];
+    if (p && p.state !== "VALID") return `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">ID CARD ${esc(p.state)}</div>
+      <div class="vf-sub">Do not accept this card, and contact us.</div>${fieldsTable([eoid])}</div>`;
+    const photo = p?.photo ? await visitorPhoto(p.photo) : "";
+    const place = p && [...new Set([E.officeText(p.work_place), p.work_address || (!p.work_place || /OFFICE/i.test(p.work_place) ? [].concat(C.company.address).join(", ") : "")].filter(Boolean))].join(", ").toUpperCase();
+    return `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">EMPLOYEE</div><div class="vf-sub">VERIFIED BY ${esc(C.company.name)}</div>
+      ${photo ? `<div class="vf-photo"><img src="${esc(photo)}" alt="Photo of the employee"></div>` : ""}
+      ${fieldsTable(p ? [["Name", p.name], ["Position", String(p.position || "").toUpperCase()], eoid, ["Assigned Address", place === "NO WORK PLACE" ? "" : place], ["Start of Work", p.start_work && mdy(p.start_work)]] : [eoid])}</div>`;
+  }
   // 3.99.786: the two papers of the check:
   // VALIDATION (every employee): A5 across, 3.99.788: nothing on it but the data in typewriter letters (asked by EMON HASAN).
   // Its TRX ID is a new one for each print: it says when it was made.

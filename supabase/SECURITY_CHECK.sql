@@ -28,13 +28,13 @@ with t as (
   select 6, case when count(*) filter (where proname not in ('app_push_config','card_passcode','card_passcode_state','card_set_password','card_state','check_employee_card','co_paper_folder','cv_verify','daily_report','delivery_add_box',
       'delivery_car','delivery_complete','delivery_find_box','delivery_order','delivery_photos','delivery_plate','delivery_remove_box','delivery_save',
       'doc_code_old','document_trx_date','legal_find','legal_verify','login_check','login_email','login_failed','login_state','mail_result',
-      'monthly_awards','seal_by_ref','seal_verify','space_report','submit_contact_message','take_mail','trx_find','username_available','verify_amount',
+      'id_photo_open','monthly_awards','paper_check','seal_by_ref','seal_verify','space_report','submit_contact_message','take_mail','trx_find','username_available','verify_amount',
       'verify_dsr','verify_insurance','verify_record','verify_trx')) = 0
     then 'OK     visitors can run only the public functions (sign-in, ID card, delivery paper with its secret code, verify, contact us)'
     else 'CHECK  other functions a visitor can run: ' || string_agg(proname, ', ') filter (where proname not in ('app_push_config','card_passcode','card_passcode_state','card_set_password','card_state','check_employee_card','co_paper_folder','cv_verify','daily_report','delivery_add_box',
       'delivery_car','delivery_complete','delivery_find_box','delivery_order','delivery_photos','delivery_plate','delivery_remove_box','delivery_save',
       'doc_code_old','document_trx_date','legal_find','legal_verify','login_check','login_email','login_failed','login_state','mail_result',
-      'monthly_awards','seal_by_ref','seal_verify','space_report','submit_contact_message','take_mail','trx_find','username_available','verify_amount',
+      'id_photo_open','monthly_awards','paper_check','seal_by_ref','seal_verify','space_report','submit_contact_message','take_mail','trx_find','username_available','verify_amount',
       'verify_dsr','verify_insurance','verify_record','verify_trx')) end
   from pg_proc p where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('anon', p.oid, 'execute') and p.prorettype <> 'event_trigger'::regtype
   union all
