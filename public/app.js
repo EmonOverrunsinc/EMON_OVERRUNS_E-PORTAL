@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.810"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.811"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.810"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.811"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -551,6 +551,7 @@
     edit: '<path d="M180-180h44l472-471-44-44-472 471v44Zm-30 60q-13 0-21.5-8.5T120-150v-73q0-12 5-23.5t13-19.5l557-556q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L266-138q-8 8-19.5 13t-23.5 5h-73Zm629-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"/>',
     trash: '<path d="M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm438-630H261v570h438v-570ZM418.5-274.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM261-750v570-570Z"/>',
     x: '<path d="M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z"/>',
+    backspace: '<path d="M336-180 80-480l256-300h544v600H336Zm28-60h456v-480H364L160-480l204 240Zm106-110-40-40 90-90-90-90 40-40 90 90 90-90 40 40-90 90 90 90-40 40-90-90-90 90Z"/>',
     back: '<path d="m406-481 177 177q9 9 8.5 21t-9.5 21q-9 9-21.5 9t-21.5-9L341-460q-5-5-7-10t-2-11q0-6 2-11t7-10l199-199q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L406-481Z"/>',
     next: '<path d="M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z"/>',
     user: '<path d="M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z"/>',
@@ -1337,6 +1338,7 @@
   // stopped: the words to show, or "" (also when the server does not answer or has no SQL 320 yet).
   const stoppedFor = (d) => (d?.blocked ? `Too many wrong passwords. Sign in is stopped here for ${d.minutes} minute${d.minutes === 1 ? "" : "s"}. Use your Face ID or fingerprint, or ask EMON HASAN.` : "");
   const askGuard = async (fn, args) => { await window.EO.placeReady; const r = await Promise.race([sb.rpc(fn, args), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null); return r?.data || null; };
+  const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
   const loginStopped = async (login) => stoppedFor(await askGuard("login_state", { p_login: login }));
   const triesLeft = (d) => (d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "");
   async function wrongPassword(login) {
@@ -1436,7 +1438,6 @@
       if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
       if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-0001."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-0001. It is on your ID card."); }
       setBusy(form, true, "Signing in");
-      const within = (ms, work, late) => Promise.race([work, new Promise((r) => setTimeout(() => r(late), ms))]);
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
       let email = id.toLowerCase();
       if (!id.includes("@")) {
@@ -1497,7 +1498,7 @@
   const CARD_CODE = /^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i;
   // 3.99.803: NFC SCAN. The chip of the ID card holds the same private code as the QR code on its back, as a link of the
   // portal, so an iPhone (which has no NFC for web pages) opens it by itself. The chip only says WHO is signing in: the
-  // password is asked after it, as after the QR code, so a copied chip opens nothing.
+  // passcode or the password is asked after it, as after the QR code, so a copied chip opens nothing.
   const CARD_LINK = "https://www.emonoverruns.online/#card/";
   const cardLink = (code) => { const [, no, key] = code.toUpperCase().split("|"); return `${CARD_LINK}${no}.${key}`; };
   function chipCode(text) { // the card code in what a chip holds ("" = not our card)
@@ -1551,6 +1552,48 @@
   // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
   window.__eoCard = (link) => { if (!S.session && chipCode(link)) location.hash = link.split("#")[1]; };
 
+  // 3.99.811: THE PASSCODE (SQL 338): 6 dots and our own number keys. Every press beeps, and shakes the phone a little (an
+  // iPhone gives a web page no vibration). full(code) is called at the 6th number. The numbers of a keyboard work too.
+  function keyBeep(bad) {
+    try { navigator.vibrate?.(bad ? [90, 60, 90] : 30); } catch (_) { /* no vibration here */ }
+    try {
+      beepAudio = beepAudio || new (window.AudioContext || window.webkitAudioContext)();
+      if (beepAudio.state === "suspended") beepAudio.resume();
+      const o = beepAudio.createOscillator(), g = beepAudio.createGain(), at = beepAudio.currentTime + 0.005, long = bad ? 0.35 : 0.08;
+      o.type = bad ? "square" : "sine"; o.frequency.value = bad ? 220 : 1200; o.connect(g); g.connect(beepAudio.destination);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(bad ? 0.08 : 0.25, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + long);
+      o.start(at); o.stop(at + long + 0.02);
+    } catch (_) { /* no sound on this device */ }
+  }
+  function passPad(box, full) {
+    let v = "", busy = false;
+    const key = (k) => `<button type="button" data-k="${k}">${k}</button>`;
+    box.innerHTML = `<div class="pc-dots" role="status">${"<i></i>".repeat(6)}</div>
+      <div class="pc-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join("")}<span></span>${key(0)}<button type="button" data-k="del" aria-label="Delete the last number">${ic("backspace")}</button></div>`;
+    const dots = $(".pc-dots", box), paint = () => { $$("i", dots).forEach((d, i) => d.classList.toggle("on", i < v.length)); dots.setAttribute("aria-label", `${v.length} of 6 numbers`); };
+    const press = async (k) => {
+      if (busy || (k !== "del" && v.length > 5)) return;
+      keyBeep(); dots.classList.remove("bad");
+      v = k === "del" ? v.slice(0, -1) : v + k; paint();
+      if (v.length < 6) return;
+      busy = true; box.classList.add("busy");
+      const right = await full(v);
+      busy = false; box.classList.remove("busy"); v = "";
+      if (!box.isConnected) return;
+      paint();
+      if (right === false) { keyBeep(true); dots.classList.add("bad"); }
+    };
+    box.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); };
+    const typed = (e) => {
+      if (!box.isConnected) return document.removeEventListener("keydown", typed);
+      if (box.closest("[hidden]") || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.("input, textarea")) return;
+      if (/^\d$/.test(e.key) || e.key === "Backspace") { e.preventDefault(); press(e.key === "Backspace" ? "del" : e.key); }
+    };
+    document.addEventListener("keydown", typed);
+    paint();
+  }
+
+  let passcodeIn = false; // a passcode sign in comes as TOKEN_REFRESHED: it is still a new sign in (onAuthStateChange)
   function renderCardLogin(scanned = "") {
     authFrame("Sign In with ID Card", `<form class="wbody login-form" id="clForm" novalidate>
       ${brandBlock()}
@@ -1558,6 +1601,10 @@
         <button type="button" class="btn big primary" id="clCam">${ic("camera")} Scan My ID Card</button>
         <div class="cl-read" id="clRead" hidden></div>
         <div id="clMsg" hidden></div>
+      </div>
+      <div id="clCode" hidden>
+        <b class="pc-title" id="clPcT" role="status">Enter Your Passcode</b>
+        <div class="pc-pad" id="clPad"></div>
       </div>
       <div id="clStep" hidden>
         ${pwField("clPass", "Password", "current-password")}
@@ -1568,25 +1615,50 @@
         ${pwField("clNew2", "Confirm Password", "new-password")}
         <button class="btn primary big" type="submit">Save Password and Sign In</button>
       </div>
-      <div class="login-links"><button type="button" class="linkbtn" id="clBack">Back to Sign In</button></div>
+      <div class="login-links"><button type="button" class="linkbtn" id="clUsePw" hidden>Use Password</button><button type="button" class="linkbtn" id="clBack">Back to Sign In</button></div>
     </form>`);
     bindEyes();
     let st = null;
     const show = (sel, on) => ($(sel).hidden = !on);
     const msg = (cls, html) => { const m = $("#clMsg"); m.className = "hint small " + cls; m.innerHTML = html; m.hidden = !html; };
-    const reset = () => { st = null; show("#clRead", false); show("#clStep", false); show("#clNew", false); msg("", ""); };
+    const showPad = (on) => { show("#clCode", on); show("#clUsePw", on); padSay(on ? "Enter Your Passcode" : ""); if (on) passPad($("#clPad"), passcode); else $("#clPad").innerHTML = ""; };
+    const padSay = (t, bad) => { $("#clPcT").textContent = t; $("#clPcT").classList.toggle("bad", !!bad); };
+    const reset = () => { st = null; show("#clRead", false); show("#clCam", true); showPad(false); show("#clStep", false); show("#clNew", false); msg("", ""); };
+    const askPassword = (why) => { show("#clCam", true); showPad(false); msg(why ? "warn" : "", esc(why)); show("#clStep", true); $("#clPass").focus(); };
+    // the 6 numbers: the server checks them with the card and this device and gives a one-time key for the sign in
+    const passcode = async (code) => {
+      const { data, error } = await within(30000, sb.rpc("card_passcode", { p_card: st.code, p_code: code, p_name: thisDevice() }), { error: { message: "No answer" } });
+      if (!$("#clPad")) return true;
+      if (error) { padSay(/too many/i.test(error.message) ? "Too many tries. Wait 1 minute, then try again." : "The server did not answer. Check your internet, then try again.", true); return false; }
+      if (data.ok) {
+        passcodeIn = true;
+        const { error: inErr } = await within(30000, sb.auth.refreshSession({ refresh_token: data.token }), { error: { message: "No answer" } });
+        passcodeIn = false;
+        if (!inErr) return true; // the auth listener opens the portal
+        console.error(inErr.message);
+        askPassword("The passcode is right, but the sign in did not open. Use your password.");
+        return false;
+      }
+      if (data.password) { askPassword("Sign in with your password."); return false; }
+      const stop = stoppedFor(data);
+      if (stop) { showPad(false); msg("err", esc(stop.replace("passwords", "passcodes"))); } else padSay(`Wrong passcode.${triesLeft(data)}`, true);
+      return false;
+    };
     const take = async (t) => {
       const v = String(t || "").trim();
       reset();
       if (!CARD_CODE.test(v)) { return toast("This is not an EMON OVERRUNS employee ID card. Scan the QR code on the back of your ID card.", true); }
       const r = $("#clRead"); r.hidden = false; r.innerHTML = `<span class="spin sm"></span> Reading the ID card…`;
-      const { data, error } = await sb.rpc("card_state", { p_code: v });
+      await window.EO.placeReady;
+      const [{ data, error }, pc] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v })]);
+      if (!r.isConnected) return;
       if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check your internet connection and try again.", true); }
       st = { ...data, code: v };
       const no = esc(v.split("|")[1].toUpperCase()), who = data.name ? ` · ${esc(data.name)}` : "";
       r.innerHTML = `${ic("check")} ID card ${no}${who}`;
       r.classList.toggle("bad", !data.email && data.state !== "set_password");
-      if (data.email) { show("#clStep", true); return $("#clPass").focus(); } // the card is good: the password, with the keyboard
+      if (data.email && pc === "ready") { show("#clCam", false); return showPad(true); }
+      if (data.email) { askPassword(pc === "new_device" ? "This device is new for your login. Sign in with your password." : ""); return; } // the card is good: the password, with the keyboard
       if (data.state === "set_password") {
         msg("ok", `<b>Welcome${data.name ? ", " + esc(data.name) : ""}!</b> This is your first sign-in: make your password. Next time, scan your ID card and type this password.`);
         show("#clNew", true); return $("#clNew1").focus();
@@ -1599,6 +1671,7 @@
       if (data.state === "invalid") r.hidden = true;
     };
     $("#clBack").onclick = () => renderLogin("signin");
+    $("#clUsePw").onclick = () => askPassword("");
     $("#clCam").onclick = () => scanDialog(take, { title: "Scan Your ID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false }); // 3.25: live scan only
     if (scanned) take(scanned); // 3.90: already scanned on Sign In
     $("#clForm").onsubmit = async (e) => {
@@ -5194,7 +5267,7 @@
       // a NEW sign in (nobody was signed in here, or another login): the other devices are signed out once this one is let
       // in. A check of the password or the fingerprint while already signed in is not a new sign in. A new device waiting
       // for approval does not sign out the approved one: EMON HASAN approves his own new device from it.
-      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") && sid !== had && (!S.session || changedUser)) { kickNote = ""; kickSet(session.user.id); }
+      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY" || passcodeIn) && sid !== had && (!S.session || changedUser)) { kickNote = ""; kickSet(session.user.id); }
     }
     S.session = session;
     if (!session) eyeSet(""); // 3.99.723: signed out: the amounts are hidden again
@@ -5268,7 +5341,7 @@
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
-    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
+    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot

@@ -2089,6 +2089,22 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .cl-read.bad { background: #fdecea; color: #a1281e; }
 #clMsg { margin: 2px 0 6px; }
 #clMsg .btnrow { margin-top: 8px; }
+/* the passcode: 6 dots and the number keys (sign in and My Profile) */
+.pc-title { display: block; text-align: center; color: #1d4fb0; font-size: 17px; }
+.pc-title.bad { color: #c62828; }
+.pc-pad { display: grid; justify-items: center; gap: 16px; padding: 14px 0 4px; }
+.pc-dots { display: flex; gap: 14px; }
+.pc-dots i { width: 15px; height: 15px; box-sizing: border-box; border: 2px solid #1d4fb0; border-radius: 50%; }
+.pc-dots i.on { background: #1d4fb0; }
+.pc-dots.bad { animation: pc-no .35s; } .pc-dots.bad i { border-color: #c62828; }
+@keyframes pc-no { 25%, 75% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
+.pc-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(280px, 100%); }
+.pc-keys button { display: grid; place-items: center; height: 56px; border: 1px solid #d5dff1; border-radius: 14px; background: #f4f7fd; color: #16386f; font: 700 24px/1 var(--font-arial); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pc-keys button:active { background: #1d4fb0; color: #fff; transform: scale(.96); }
+.pc-keys button svg { width: 24px; height: 24px; }
+.pc-pad.busy { opacity: .55; pointer-events: none; }
+.pc-win { display: grid; } .pc-win .vp-msg { text-align: center; }
+@media (max-height: 620px) { .pc-keys button { height: 46px; } .pc-pad { gap: 12px; padding-top: 10px; } }
 
 /* 3.23: section headings inside a page (Payroll) */
 .sec-h { font-size: 14px; margin: 14px 0 6px; color: var(--ink, #1d2b22); }

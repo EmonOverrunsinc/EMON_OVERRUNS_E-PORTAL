@@ -393,6 +393,44 @@
     if ($("#moCodes")) $("#moCodes").onclick = async () => { const r = await withPassword("New Recovery Codes", "Your old recovery codes stop working.", "Make New Codes", (p) => sb.rpc("otp_codes", { p_pin: p })); if (r) codesWin(r.codes); };
     if ($("#moOff")) $("#moOff").onclick = async () => { if (await withPassword("Remove Authenticator App", "A suspicious login then asks for your Face ID or an email code only.", "Remove", (p) => sb.rpc("otp_remove", { p_pin: p }))) { toast("Authenticator app removed."); otpBox(); } };
   }
+  // ---------- SQL 338: MY PROFILE > PASSCODE (6 numbers, asked after the ID card is scanned) ----------
+  const easy = (c) => /^(\d)\1{5}$|^(\d\d)\2\2$|^(\d{3})\3$/.test(c) || "01234567890123".includes(c) || "98765432109876".includes(c);
+  function passcodeSet(say = "") {
+    let first = "";
+    const m = E.modal("Passcode", `<div class="pc-win"><b class="pc-title" id="pcT">Choose 6 Numbers</b><div class="pc-pad" id="pcPad"></div><div class="vp-msg" id="pcMsg" role="status">${esc(say)}</div></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button>`, { cls: "vp-modal" });
+    const step = (t, why) => { $("#pcT", m.el).textContent = t; $("#pcMsg", m.el).textContent = why; };
+    $("[data-x]", m.el).onclick = () => m.close();
+    E.passPad($("#pcPad", m.el), async (c) => {
+      if (!first) {
+        if (easy(c)) { step("Choose 6 Numbers", "This passcode is too easy to guess. Choose another one."); return false; }
+        first = c; step("Type It Again", ""); return true;
+      }
+      if (c !== first) { first = ""; step("Choose 6 Numbers", "The two passcodes were not the same. Start again."); return false; }
+      m.close();
+      const r = await withPassword("Save Passcode", "Enter your <b>login password</b>.", "Save", async (p) => { const a = await sb.rpc("passcode_set", { p_code: c, p_pin: p }); return a.data?.weak ? { data: { ...a.data, ok: true } } : a; });
+      if (r?.weak) passcodeSet(r.why);
+      else if (r) { toast("Passcode saved."); passcodeBox(); }
+      return true;
+    });
+  }
+  async function passcodeBox() {
+    const box = $("#mpCode"); if (!box) return;
+    const { data, error } = await sb.rpc("passcode_state");
+    if (!box.isConnected) return;
+    box.hidden = !!error || !data; // before SQL 338
+    if (box.hidden) return;
+    box.innerHTML = `<span class="pin-ic">${ic("lock")}</span><div class="pin-m"><b>Passcode ${data.on ? E.pill("approved", "ON") : E.pill("closed", "OFF")}</b>
+        <small>${data.on ? `Set ${esc(fmt(data.since))} · asked after your ID card is scanned.` : "6 numbers, asked after your ID card is scanned, in place of your password."}</small></div>
+      <div class="pin-act"><button type="button" class="btn ${data.on ? "" : "primary"}" id="pcNew">${ic("key")} ${data.on ? "Change" : "Set Passcode"}</button>${data.on ? `<button type="button" class="btn danger" id="pcOff">${ic("trash")} Remove</button>` : ""}</div>`;
+    $("#pcNew").onclick = () => passcodeSet();
+    if ($("#pcOff")) $("#pcOff").onclick = async () => {
+      if (!(await E.confirmBox("Remove your passcode? Your password is then asked after your ID card is scanned.", { ok: "Remove", danger: true }))) return;
+      const r = await sb.rpc("passcode_remove");
+      if (r.error) return fail(r.error, "Could not remove it");
+      toast("Passcode removed."); passcodeBox();
+    };
+  }
   const pill2 = (s) => E.pill(...(DS[s] || ["closed", "REMOVED"]));
 
   function show(d) {
@@ -494,7 +532,7 @@
   // only read here: the server lets nobody change or delete it, and there is no download.
   const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED",
     device_asked: "ASKED THE TRUSTED DEVICE", device_yes: "SAID YES TO A NEW DEVICE", device_no: "SAID NO TO A NEW DEVICE", device_code_wrong: "WRONG DEVICE CODE", trust_asked: "TRUSTED DEVICE REQUEST", trusted: "TRUSTED DEVICE",
-    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES" };
+    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES", passcode_on: "PASSCODE SAVED", passcode_off: "PASSCODE REMOVED" };
   E.loginEvents = EV;
   const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
   const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
@@ -695,5 +733,5 @@
   setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
-  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, otpBox });
+  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, otpBox, passcodeBox });
 })();

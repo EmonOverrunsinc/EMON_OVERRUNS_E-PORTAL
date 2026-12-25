@@ -17,6 +17,8 @@
 
     <!-- 3.8: NFC Scan: the chip of the employee ID card -->
     <uses-permission android:name="android.permission.NFC" />
+    <!-- 3.10: the number keys of the passcode shake the phone a little (navigator.vibrate) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
