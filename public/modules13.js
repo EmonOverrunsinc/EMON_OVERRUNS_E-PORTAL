@@ -301,7 +301,8 @@
   // ---------- the popup after signing in ----------
   let checking = null, warm = null;
   // 3.99.522: the agreements of this login are asked for together with the device check (one wait less when the portal opens)
-  const askAgreed = (p) => syncVersion().then(() => sb.from("legal_acceptances").select("terms_version").eq("user_id", p.id).in("terms_version", needsOf(p).map(VER)));
+  // 3.99.799: the server says first if this login may go on: it has agreed, or the agreement is not asked for now (SQL 334)
+  const askAgreed = async (p) => (await sb.rpc("legal_ok").then((r) => r.data === true, () => false)) ? { ok: true } : syncVersion().then(() => sb.from("legal_acceptances").select("terms_version").eq("user_id", p.id).in("terms_version", needsOf(p).map(VER)));
   const legalWarm = () => { if (S.profile && S.legalOk !== S.profile.id) warm = { id: S.profile.id, at: Date.now(), q: askAgreed(S.profile) }; };
   // 3.70: true when this login has agreed to everything it needs; false while an agreement is waiting (the portal is not
   // drawn behind it: nothing can be used until they agree; Reject signs them out)
@@ -313,9 +314,9 @@
     checking = (async () => {
       const early = warm && warm.id === S.profile.id && Date.now() - warm.at < 60000 ? warm.q : null;
       warm = null;
-      await syncVersion();
+      const { ok, data, error } = await (early || askAgreed(S.profile));
+      if (ok) { S.legalOk = S.profile.id; return true; }
       const needs = needsOf(S.profile);
-      const { data, error } = await (early || askAgreed(S.profile));
       if (error) { if (/legal_acceptances|does not exist|schema cache|42P01|PGRST20/.test(error.message + (error.code || ""))) { S.legalOk = S.profile.id; return true; } return false; } // the server has not 073 yet
       const have = new Set((data || []).map((r) => r.terms_version));
       let missing = needs.filter((t) => !have.has(VER(t)));
@@ -423,8 +424,9 @@
     const pid = em?.profile_id;
     if (!pid) { el.innerHTML = `<div class="muted">No login yet, so no agreement was signed.</div>`; return; }
     await syncVersion();
-    const [acc, rej] = await Promise.all([sb.from("legal_acceptances").select("*").eq("user_id", pid).order("accepted_at", { ascending: false }),
-      isAdmin() ? sb.from("legal_rejections").select("terms_version, rejected_at").eq("user_id", pid).order("rejected_at", { ascending: false }).limit(20).then((r) => r, () => ({ data: [] })) : { data: [] }]);
+    const [acc, rej, set] = await Promise.all([sb.from("legal_acceptances").select("*").eq("user_id", pid).order("accepted_at", { ascending: false }),
+      isAdmin() ? sb.from("legal_rejections").select("terms_version, rejected_at").eq("user_id", pid).order("rejected_at", { ascending: false }).limit(20).then((r) => r, () => ({ data: [] })) : { data: [] },
+      sb.from("company_settings").select("legal_paused").eq("id", 1).maybeSingle().then((r) => r, () => ({}))]);
     if (!el.isConnected) return;
     if (acc.error) { el.innerHTML = `<div class="empty">The agreements could not be loaded.</div>`; return; }
     await withNo(acc.data);
@@ -435,7 +437,7 @@
       const mine = of(acc.data, t), no = mine ? null : of(rej.data, t);
       return `<article class="lgx-doc"><span class="lgx-doc-ic">${ic(t === "employee" ? "handshake" : "shield")}</span>
         <div class="lgx-doc-m"><b>${esc(TYPES[t])}</b><small>${esc(FOR[t])} · Version ${esc(REL)}</small>
-          ${mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(noOf(mine))}</span>` : `<span class="lgx-no">${ic(no ? "x" : "clock")} ${no ? `Rejected ${esc(mdy(no.rejected_at))}` : "Not agreed yet"}</span>`}</div>
+          ${mine ? `<span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(mine.accepted_at))} · ${esc(noOf(mine))}</span>` : `<span class="lgx-no">${ic(no ? "x" : "clock")} ${no ? `Rejected ${esc(mdy(no.rejected_at))}` : set.data?.legal_paused ? "Not needed now" : "Not agreed yet"}</span>`}</div>
         <div class="lgx-doc-t"><button type="button" class="btn small" data-read="${t}" title="Read" aria-label="Read ${esc(TYPES[t])}">${ic("eye")}</button>
           <button type="button" class="btn small" data-pr="${t}" title="Print" aria-label="Print ${esc(TYPES[t])}">${ic("print")}</button></div></article>`; }).join("")}${before.map((r, i) => `<article class="lgx-doc"><span class="lgx-doc-ic">${ic("clock")}</span>
         <div class="lgx-doc-m"><b>${esc(NAME(typeOf(r.terms_version)))}</b><small>Before · Version ${esc(String(r.terms_version).replace(/^\S+ /, ""))}</small><span class="lgx-ok">${ic("check")} Agreed ${esc(mdy(r.accepted_at))} · ${esc(noOf(r))}</span></div>
