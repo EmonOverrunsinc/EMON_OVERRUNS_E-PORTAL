@@ -81,7 +81,7 @@
     const show = () => {
       const q = $("#ivQ").value.trim().toLowerCase();
       const rows = all.filter((r) => (!f || STATUS[stepOf(r.status)] === f)
-        && (!q || [r.bill_no, r.company_name, r.batch_no, r.shipment_no, r.supplier_bill_no, r.shipping_company, r.shipping_company_code].join(" ").toLowerCase().includes(q)));
+        && E.finds([r.bill_no, r.company_name, r.batch_no, r.shipment_no, r.supplier_bill_no, r.shipping_company, r.shipping_company_code], q));
       $("#ivRes").innerHTML = E.grid({ cols: LIST_COLS, rows, onRow: true, foot: { cost: `<b class="bdt">${peso(rows.reduce((s, r) => s + totalCost(r), 0))}</b>`,
         bal: peso(rows.reduce((s, r) => s + totalCost(r) - num(r.paid_bdt), 0)) },
         empty: all.length ? "No e-bills match." : w ? "No e-bills yet. Press New E-Bill." : "No e-bills yet." });

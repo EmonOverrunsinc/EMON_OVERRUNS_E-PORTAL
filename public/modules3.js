@@ -524,6 +524,7 @@
         }
         if (hit?.found) { t = String(hit.no); E.vfTrx = short; }
       }
+      t = E.recNo(t); // 3.99.809: typed with or without its dashes
       // 3.21: an employee ID card is checked by its full code; only the card no shows (the code never goes into the address)
       if (/^EMONID\|/i.test(t) && E.cardCheck) {
         $("#vfCode").value = (t.split("|")[1] || "").toUpperCase();
@@ -583,11 +584,17 @@
       // 3.72: an insurance certificate (INS-…) or an order with coverage (OR-…)
       const insHtml = await E.insVerify?.($("#vfCode").value);
       if (insHtml) { if ($("#vfResult")) { $(".verify-hero").hidden = true; $("#vfResult").innerHTML = insHtml; certButton(); } return; }
-      const shown = $("#vfCode").value;
+      let shown = $("#vfCode").value;
       if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + shown) history.replaceState(null, "", "#verify/" + encodeURIComponent(shown));
       // 3.99.403: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is checked by its record's number
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(t)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: t })).then((r) => r, () => ({ data: null })); if (old) t = old; }
-      const [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
+      let [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
+      // 3.99.809: not found as typed: the other ways the same number is saved, and the employee of an EOID (staff only)
+      if (!error && !data?.found) for (const no of [...E.noForms(t), ...(inside ? await E.eoidEmployees(t) : []).filter((x) => E.bareNo(E.eoidNo(x)) === E.bareNo(t))]) {
+        const r = await sb.rpc("verify_record", { p_code: no }).then((x) => x, () => ({}));
+        if (r.error) break;
+        if (r.data?.found) { data = r.data; if (!/^EOID/.test(E.bareNo(t))) { shown = no; if ($("#vfCode")) $("#vfCode").value = no; } break; }
+      }
       const out = $("#vfResult"); if (!out) return;
       if (error) { out.innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(E.whyText(error))}</div></div>`; return; }
       if (!data?.found) {

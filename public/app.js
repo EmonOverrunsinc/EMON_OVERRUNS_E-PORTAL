@@ -1225,6 +1225,44 @@
     }
     tick();
   }
+  // 3.99.809: THE DASHES OF A NUMBER ARE OPTIONAL (asked by EMON HASAN): EOID20260006, eoid 2026 0006 and EOID-2026-0006 are
+  // the same number at Sign In, in every search and in Verification. tests/numbers.test.mjs
+  // <numbers>
+  const bareNo = (v) => String(v || "").toUpperCase().replace(/[\s-]/g, "");
+  // letters, then 5 digits or more; with a space after the letters only when a year follows ("ANA 0917…" is a name and a phone no)
+  const isNo = (v) => /^\s*[A-Z]{1,6}(\s*-[\s-]*|\s+(?=20)|(?=\d))\d[\d\s-]*$/i.test(v || "") && /\d{5}$/.test(bareNo(v));
+  const NO_YEAR = /^(EOID|PRJ|CR|QC|RI|RES|SB|SSB|EOE|ORDER)$/, NO_MONTH = /^(INV|PAY|CV|INS|PO|OR|CO|CHG|BR|LOT|PP|PS|RN|SE|SP)$/;
+  // a typed number the way it is saved, with its dashes; anything else (a name, an email, a QR text) stays as it was typed
+  function recNo(v) {
+    const t = String(v || "").trim(), b = bareNo(t);
+    const lt = /^LT(\d{11,})([0-9A-F]{4})$/.exec(b); if (lt && /^LT[\s\dA-F-]+$/i.test(t)) return `LT-${lt[1]}-${lt[2]}`;
+    const shop = /^(DSR)?SHOP(\d+)(20\d{6})$/.exec(b); if (shop && isNo(t.replace(/^\s*DSR[\s-]*/i, ""))) return `${shop[1] ? "DSR-" : ""}SHOP${shop[1] ? "" : "-"}${shop[2]}-${shop[3]}`;
+    if (!isNo(t)) return t;
+    const [, l, d] = /^([A-Z]+)(\d+)$/.exec(b);
+    if (NO_YEAR.test(l) && /^20\d{6,}$/.test(d)) return `${l}-${d.slice(0, 4)}-${d.slice(4)}`;
+    if (NO_MONTH.test(l) && /^20\d\d(0[1-9]|1[0-2])\d{3,}$/.test(d)) return `${l}-${d.slice(0, 6)}-${d.slice(6)}`;
+    if (l === "A" && /^20\d{9,}$/.test(d)) return `A-${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
+    if (/^(BD|MN)$/.test(l) && /^20\d{9,}$/.test(d)) return l + d;
+    return t;
+  }
+  // the other ways the same number may be saved (EO- and account numbers have more than one form)
+  function noForms(v) {
+    if (!isNo(v)) return [];
+    const [, l, d] = /^([A-Z]+)(\d+)$/.exec(bareNo(v)), y = d.slice(0, 4), y20 = /^20\d{6,}$/.test(d);
+    if (y20 && NO_YEAR.test(l)) return []; // an EOID has one form
+    return [...new Set([`${l}-${d}`, ...(y20 ? [`${l}-${y}-${d.slice(4)}`] : []), ...(y20 && d.length > 8 ? [`${l}-${y}-${d.slice(4, 6)}-${d.slice(6)}`, `${l}-${d.slice(0, 6)}-${d.slice(6)}`] : []), l + d])]
+      .filter((x) => x !== String(v).trim().toUpperCase());
+  }
+  // does one of these texts have what was typed? A number matches with or without its dashes
+  function finds(texts, typed) {
+    const q = String(typed || "").trim().toUpperCase(), b = bareNo(q), number = /\d/.test(b) && b.length >= 4 && /^[A-Z]*\d+$/.test(b);
+    if (!q || texts.join(" ").toUpperCase().includes(q)) return true;
+    return texts.some((x) => { const e = eoidNo(x); return e.includes(q) || (number && (bareNo(x).includes(b) || bareNo(e).includes(b))); });
+  }
+  // the same number for an ilike search on the server: % where a dash may be (the answer is checked again with finds)
+  const likeNo = (v) => { const m = isNo(v) && /^([A-Z]+)(\d+)$/.exec(bareNo(v)); if (!m) return v; const [, l, d] = m;
+    return `${l}%${/^20\d{4,}$/.test(d) ? [d.slice(0, 4), d.slice(4, 6), d.slice(6, 8), d.slice(8)].filter(Boolean).join("%") : d}`; };
+  // </numbers>
 
   // 3.99.75: passkeys: what this device can do, and the words for a passkey problem
   const PK_OK = () => !!(window.PublicKeyCredential && navigator.credentials && sb.auth.signInWithPasskey);
@@ -1392,7 +1430,7 @@
     $("#lgForm").onsubmit = async (e) => {
       e.preventDefault();
       $("#lgProblem")?.remove();
-      const form = e.target, id = $("#lgId").value.trim(), password = $("#lgPass").value;
+      const form = e.target, id = recNo($("#lgId").value), password = $("#lgPass").value;
       if (!id) fieldErr("lgId", "Type your login.");
       if (!password) fieldErr("lgPass", "Type your password.");
       if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
@@ -3913,6 +3951,8 @@
     (data || []).forEach((r) => { if (r.employee_no) eoidKnown.set(String(r.employee_no).toUpperCase(), r.card_no || ""); });
     nums.forEach((x) => { if (!eoidKnown.has(x)) eoidKnown.set(x, ""); });
   };
+  // 3.99.809: the employee numbers behind an EOID (typed with or without its dashes, or only its first part)
+  const eoidEmployees = async (t) => { const b = bareNo(t); if (!/^EOID\d+$/.test(b)) return []; await eoidsReady(); return [...eoidKnown].filter(([, c]) => bareNo(c).startsWith(b)).map(([n]) => n); };
   // every employee's EOID, once per sign-in (a new card: eoidsReady(true))
   function eoidsReady(again = false) {
     if (!S.session) return Promise.resolve();
@@ -5227,7 +5267,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),

@@ -157,7 +157,7 @@
           const w = norm($("#qcFind").value);
           if (w === lastW) return;
           lastW = w;
-          shown = w ? tests.filter((r, i) => hay[i].some((x) => x.includes(w))) : tests;
+          shown = w ? tests.filter((r, i) => E.finds(hay[i], w)) : tests;
           $("#qcGrid").innerHTML = E.grid({ cols: qcCols, rows: shown, onRow: true, empty: w ? "No QC test matches that." : "No QC tests yet." });
           E.bindGrid($("#qcGrid"), shown, (r) => (location.hash = "qc/" + r.id));
         };

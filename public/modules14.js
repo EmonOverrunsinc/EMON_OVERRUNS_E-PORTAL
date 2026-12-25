@@ -85,7 +85,7 @@
     if (isAdmin()) bindSettings(s);
     if (!canW()) return;
     const find = async () => {
-      const no = $("#insNo").value.trim().toUpperCase().replace(/^.*\|/, "");
+      const no = E.recNo($("#insNo").value.trim().toUpperCase().replace(/^.*\|/, ""));
       if (!no) return toast("Please type or scan the order number.", true);
       $("#insOrder").innerHTML = busy("Finding the order");
       const { data: o } = await sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)").eq("order_no", no).maybeSingle();
