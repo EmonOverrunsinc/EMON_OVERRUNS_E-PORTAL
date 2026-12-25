@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a new feature or an improvement for the ERP System
+about: Suggest a new feature or an improvement for the BMS
 title: "[Feature] "
 labels: enhancement
 assignees: ''

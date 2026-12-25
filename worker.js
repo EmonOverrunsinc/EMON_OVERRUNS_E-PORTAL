@@ -1,6 +1,6 @@
 // 3.99.335: the website (static files of public/) + /api/push: sends a WEB PUSH alert to the phones / computers of a
 // person when a notification is saved (the database calls this; see supabase/154_web_push.sql). The push has no
-// content (no encryption needed): the phone shows "EMON OVERRUNS ERP SYSTEM · You have a new notification".
+// content (no encryption needed): the phone shows "EMON OVERRUNS BMS · You have a new notification".
 // Only the push services of the browsers are called; the VAPID key comes with the call from the database.
 // 3.99.679: the Android app (3.1) gets its alerts through Firebase Cloud Messaging: the database sends the app's alert
 // addresses (tokens) and the Firebase service account; the alert shows the notification's title and text.
@@ -93,7 +93,7 @@ async function push(request) {
 
 // 3.99.744: ONE EMAIL TO THE DIRECTOR (supabase/314_sales_check.sql). The call carries only a secret key; who gets the email
 // and its words come from the database, once for each key, so nobody can send an email through this address.
-const MAIL_FROM = { email: "erp@emonoverruns.online", name: "EMON OVERRUNS ERP SYSTEM" };
+const MAIL_FROM = { email: "erp@emonoverruns.online", name: "EMON OVERRUNS BMS" };
 const rpc = (name, args) => fetch(`${SB}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: JSON.stringify(args) });
 async function mail(request, env) {
   if (Number(request.headers.get("content-length") || 0) > 1024) return json({ error: "too big" }, 413);

@@ -1,4 +1,4 @@
-# Backs up the ERP System every night (9:00 PM Manila time) and keeps each backup for 30 days as a download on the run
+# Backs up the BMS every night (9:00 PM Manila time) and keeps each backup for 30 days as a download on the run
 # (Actions › Daily backup › a run › Artifacts › EMON-backup-<date>).
 #
 # What is inside, for each night:

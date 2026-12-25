@@ -69,5 +69,5 @@ jobs:
           cat dist/windows-update.json
           gh release create "$TAG" "dist/$FILE" dist/windows-update.json \
             --target "$GITHUB_SHA" --latest \
-            --title "ERP System for Windows $VERSION" \
-            --notes "EMON OVERRUNS ERP SYSTEM for Windows $VERSION. Download $FILE and open it to install. Installed apps (1.6.0 and newer) update themselves."
+            --title "BMS for Windows $VERSION" \
+            --notes "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE for Windows $VERSION. Download $FILE and open it to install. Installed apps (1.6.0 and newer) update themselves."

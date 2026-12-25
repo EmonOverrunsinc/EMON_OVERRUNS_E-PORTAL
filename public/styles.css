@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM: desktop-accounting look (AutoCount style):
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE: desktop-accounting look (AutoCount style):
    steel-blue window chrome, green module band, grey option panels, ruled report paper. */
 :root {
   --chrome-1: #dfe9f5;
@@ -1437,7 +1437,7 @@ button.qa { border: 0; font-family: inherit; text-align: left; cursor: pointer; 
 .page .psig .line { border-top: 1px solid #111; }
 .page .pdecl { font-style: italic; color: #222; }
 .page table.soa-table th { background: #1f1f1f; color: #fff; border-color: #1f1f1f; letter-spacing: .06em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-/* official foot line: issued through the ERP System, website QR on the right */
+/* official foot line: issued through the BMS, website QR on the right */
 .page > .pg-web { align-self: stretch; justify-content: flex-end; border-top: 1px solid #111; padding-top: 2mm; }
 
 /* 2.7: a new version is offered in the profile menu; a dot on the profile button shows it */
@@ -2733,11 +2733,11 @@ a.todo-chip { background: #fff7e0; border-color: #f2d27a; }
 /* the sign in: navy background, the card with a gold top */
 .login { background: radial-gradient(1200px 600px at 50% -10%, #2a5fc9 0%, #1d4fb0 35%, #1d4fb0 100%); }
 .login-card { border-top: 4px solid #f2b705; }
-.login .brand small { color: #a87b00; }
+.login .brand small { color: #a87b00; font-size: 10.5px; letter-spacing: .03em; } /* 3.99.810: the long name on one line */
 .login-below small, .login-below small a { color: #dbe6ff; }
 .login-below .verify-link .ic { color: #1d4fb0; }
 .legal-head { border-bottom: 3px solid #f2b705; }
-/* the dashboard in the theme: navy greeting, a gold ERP SYSTEM tag and edge, the shortcuts navy and royal blue with gold icons */
+/* the dashboard in the theme: navy greeting, a gold BMS tag and edge, the shortcuts navy and royal blue with gold icons */
 .home-hero h2 { color: #1d4fb0; }
 
 .todo { box-shadow: var(--shadow-1), inset 4px 0 0 #f2b705; }
@@ -4582,13 +4582,13 @@ body.os-info-open > .band-back { display: none !important; }
 .hist-fit th:nth-child(1), .hist-fit td:nth-child(1) { width: 27%; }
 /* 3.99.263: the Director's stamp in red ink on every paper */
 .eo-stamp.st-boss { --ink: #c0262d; }
-/* 3.99.265: "EMON OVERRUNS ERP SYSTEM" as one clean line (no box around ERP SYSTEM); the title badge a little smaller */
+/* 3.99.265: "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE" as one clean line (no box around BMS); the title badge a little smaller */
 
 .welcome .tbadge { font-size: 11px; padding: 2px 8px; } .welcome .tbadge .ic { width: 13px; height: 13px; }
 
 /* 3.99.266: the credit limit box a little lower, clear of the tags (iPad and phone) */
 
-/* 3.99.269: EMON OVERRUNS ERP SYSTEM in one colour; the Download Log button */
+/* 3.99.269: EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE in one colour; the Download Log button */
 
 .log-row { justify-content: flex-end; margin: 0 0 8px; }
 
@@ -4623,14 +4623,14 @@ body.os-info-open > .band-back { display: none !important; }
 /* 3.99.287: space between the date and the action in History; no "2 × ₱ 10,000.00" in the prize pool */
 .hist-fit td:nth-child(1) { padding-right: 14px !important; }
 .pp-row .pp-x { display: none; } .pp-row { grid-template-columns: 34px minmax(0, 1fr) auto; }
-/* 3.99.291: the ERP SYSTEM chat in the Messenger (every notification) */
+/* 3.99.291: the BMS chat in the Messenger (every notification) */
 .cp-contact.cp-sys { border-bottom: 1px solid var(--line, #e3e8f2); }
 .cp-sys .cp-av img, .cv-head .cp-av img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; background: #fff; }
 .cv-note .cv-text b { color: var(--navy, #1d4fb0); }
 .cv-note.new { border-left: 3px solid var(--gold, #f2b705); }
 .cv-note .cv-open { margin: 4px 0 0; }
 .cv-sys-foot { justify-content: center; gap: 6px; color: var(--muted, #6b7487); font-size: 12.5px; padding: 10px; }
-/* 3.99.292: EMON OVERRUNS ERP SYSTEM in one line, one style */
+/* 3.99.292: EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE in one line, one style */
 
 .cp-sys .cp-who b { white-space: nowrap; font-size: 11.5px; letter-spacing: -.01em; overflow: visible; text-overflow: clip; }
 .cp-sys .cp-who { overflow: visible; min-width: 0; } .cp-sys .cp-who .vbadge { margin-left: 3px; }
@@ -4750,7 +4750,7 @@ body.os-info-open > .band-back { display: none !important; }
 .band-back span { display: none !important; }
 .band-back svg { width: 20px !important; height: 20px !important; margin: 0 !important; }
 body:has(.chat-panel.open) .band-back { display: none !important; }
-/* 3.99.316: the ERP SYSTEM chat: full-width cards, title + text, a small Open link and the time on one line */
+/* 3.99.316: the BMS chat: full-width cards, title + text, a small Open link and the time on one line */
 .cv-note { max-width: 100% !important; width: 100%; box-sizing: border-box; padding: 10px 12px !important; }
 .cv-note .cv-text { font-size: 13.5px; line-height: 1.45; }
 .cv-note .cv-text b { display: block; margin-bottom: 2px; font-size: 13.5px; }
@@ -4777,7 +4777,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 #main .cust-hero > .ch-band-closed b { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 #main .cust-hero > .ch-band-closed span { font: 700 10px/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; opacity: .95; }
 /* 3.99.323: the Public ID in one line on the QR card (iPad / computer); the label under the QR, not over it */
-/* 3.99.324: unread stands out, read is quiet (notifications and the ERP SYSTEM chat) */
+/* 3.99.324: unread stands out, read is quiet (notifications and the BMS chat) */
 .mail-item { border-left: 3px solid transparent; }
 .mail-item.unread { background: #e8f1ff !important; border-left-color: #1d4ed8; }
 .mail-item.unread b { color: #1d4fb0; font-weight: 800; }
@@ -4808,7 +4808,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .cv-msg .cv-del svg { width: 13px; height: 13px; }
 .cv-msg .cv-img img { max-width: 220px; max-height: 260px; border-radius: 10px; display: block; }
 .cv-day { font-size: 11px; }
-/* 3.99.326: company roles; ERP SYSTEM chat buttons */
+/* 3.99.326: company roles; BMS chat buttons */
 .st-role { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; font-size: 9.5px; letter-spacing: .06em; background: #eef2f7; color: #5b6b8c; vertical-align: middle; }
 .st-role.auth { background: #fff3cd; color: #8a6400; }
 .cv-head { position: relative; } 
@@ -7527,7 +7527,7 @@ html { touch-action: pan-x pan-y; }
 .page .fm-ret .fm-rt tbody td { height: 6.4mm; padding-top: 0; padding-bottom: 0; vertical-align: middle; }
 .page .fm-ret .fm-rt tfoot td { height: 7mm; }
 .page .fm-ret .fm-rem { height: 15mm; }
-/* 3.99.672: the menu's ERP SYSTEM version stays on one line (a wider number like 672 broke it onto 2 lines and moved the menu) */
+/* 3.99.672: the menu's BMS version stays on one line (a wider number like 672 broke it onto 2 lines and moved the menu) */
 .drawer-head > div { min-width: 0; }
 .drawer-head small { display: block; white-space: nowrap; letter-spacing: 0; font-size: 9.5px; }
 /* 3.99.673: CORRECTED right under the paper's title, lined up with its right end */

@@ -1,15 +1,15 @@
-/* EMON OVERRUNS ERP SYSTEM — single-page app on Supabase (version 1.1).
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — single-page app on Supabase (version 1.1).
    Core: shared helpers, barcodes, sign-in (email or username, email codes), top bar, animated slide menu, router.
    Business screens live in modules.js to modules4.js and register themselves in window.EO_VIEWS. */
 (function () {
   "use strict";
 
   const C = window.EMON_CONFIG;
-  const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.809"; // shown in the menu (3.79: kept with BUILD)
+  const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
+  const VERSION = "3.99.810"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.809"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.810"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -421,7 +421,7 @@
       return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())} ${p2(h % 12 || 12)}:${p2(m.getMinutes())} ${h < 12 ? "A.M" : "P.M"}`; };
     const rows = (entries || []).filter((e) => e && e.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
-    const text = [`${C.company.name} ERP SYSTEM · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
+    const text = [`${APP} · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
     const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
     window.EO.ledgerSave(`Log · ${title}`, "txt", rows.length, [], () => downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }))); // 3.99.725: the .txt itself, opens in Notepad
   }
@@ -1186,10 +1186,10 @@
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
         </div>
-        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(APP)} · Version ${VERSION}</small></div>
+        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(C.company.name)} BMS · Version ${VERSION}</small></div>
       </div>`;
   }
-  const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>ERP SYSTEM</small></div></div>`;
+  const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>BUSINESS MANAGEMENT SOFTWARE</small></div></div>`;
   const pwField = (id, label, auto) => `<label class="fl" for="${id}">${label}</label>
     <div class="pw"><input type="password" id="${id}" autocomplete="${auto}" minlength="${auto === "new-password" ? 8 : 6}" required><button type="button" class="pw-eye" data-eye="${id}" aria-label="Show password">${ic("eye")}</button></div>`;
   // SQL 290: a new password: 8 characters or more and not one of the first a robot tries ("" = good)
@@ -1793,7 +1793,7 @@
     if (lock?.frozen) {
       authFrame("Access Locked", `<div class="wbody login-form">${brandBlock()}
         <div class="banner closed">${ic("lock")} YOUR ACCESS IS LOCKED</div>
-        <p>Your access to the ${esc(C.company.name)} ERP System and your ID card are on hold.</p>
+        <p>Your access to the ${esc(C.company.name)} BMS and your ID card are on hold.</p>
         <p><b>Contact the EMON OVERRUNS Office to unfreeze.</b></p>
         <button class="btn big" id="dsOut">Sign Out</button></div>`);
       $("#dsOut").onclick = signOut; return;
@@ -1813,7 +1813,7 @@
   }
 
   // Simple page frame (company header + slim bar) for applicants and the public verification page.
-  // home: where the ERP System name links to (the public Verification page links back to its search).
+  // home: where the BMS name links to (the public Verification page links back to its search).
   function miniShell(title, body, { home } = {}) {
     const signed = !!S.session;
     closePreview();
@@ -1919,7 +1919,7 @@
   // 2.4: a signed-in person asks the Director to delete their account. The request arrives in Contact Messages; the
   // Director then deletes the account on Login Accounts. Gives the reference number, or null.
   async function requestDeletion(position) {
-    if (!(await confirmBox("Ask EMON HASAN to <b>delete your ERP System account</b>? When it is deleted you cannot sign in any more, and this cannot be undone.", { title: "Delete My Account", ok: "Send Request", danger: true }))) return null;
+    if (!(await confirmBox("Ask EMON HASAN to <b>delete your BMS account</b>? When it is deleted you cannot sign in any more, and this cannot be undone.", { title: "Delete My Account", ok: "Send Request", danger: true }))) return null;
     const email = S.session.user.email;
     const msg = `ACCOUNT DELETION REQUEST (signed in)\nAccount email: ${email}${S.profile?.username ? `\nUsername: @${S.profile.username}` : ""}\nPosition: ${personTitle(S.profile?.role, position)}`;
     const { data, error } = await sb.rpc("submit_contact_message", { p_name: S.profile?.full_name || email, p_reply_via: "email", p_reply_to: email, p_message: msg });
@@ -2135,7 +2135,7 @@
     const who = S.profile.full_name || S.session.user.email;
     const currency = ["inventory", "newstockbill", "stockbill", "ebill"].includes(key) ? "BDT" : "PHP";
     // 3.36: no "?" on any page; the dashboard has no title (its greeting stands in its place)
-    const over = (MENU.find((m) => m.k === cur) || {}).label || `${C.company.name} ERP System`; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
+    const over = (MENU.find((m) => m.k === cur) || {}).label || `${C.company.name} BMS`; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
     const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${eyeBtn(key)}${TRX_KEYS.has(key) ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
     const mainHtml = `<main id="main">${body}</main>${pageFoot()}`; // 3.99.213: no Hint boxes
     // 2.7.2: moving between pages keeps the top bar and the side menu in place (no flash); only the page itself is
@@ -2198,7 +2198,7 @@
       </div>
       <div class="layout">
         <nav class="drawer" id="drawer" aria-label="Main menu">
-          <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>ERP SYSTEM v${VERSION}</small></div>
+          <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>BMS v${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
           ${main}
           <div class="drawer-sep" style="--i:${items.length}">Other</div>
@@ -2335,7 +2335,7 @@
       const chat = /^chat\/([0-9a-f-]{36})$/i.exec(n.link || ""); if (chat && window.EO.openChat) window.EO.openChat(chat[1]); else if (n.link) location.hash = n.link; };
     el.onclick = (e) => { if (e.target.closest(".pa-x")) { el.remove(); return; } go(); };
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
-    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS ERP SYSTEM", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
+    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS BMS", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
   // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
   // when GitHub has a newer signed app (release android-v<version> with its .apk), a window offers it every time the
@@ -2367,7 +2367,7 @@
     }
     if (!rel?.version || !rel.url || !appNewer(rel.version, mine) || !/^https:\/\/github\.com\/EmonOverrunsinc\//.test(rel.url)) return;
     if ($(".modal.app-update")) return;
-    const m = modal("New ERP System App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the ERP System app is ready</b> (this phone has ${esc(mine)}).</p>
+    const m = modal("New BMS App", `<div class="confirm-msg"><p><b>Version ${esc(rel.version)} of the BMS app is ready</b> (this phone has ${esc(mine)}).</p>
         <p>Tap <b>Update Now</b>: the phone downloads it${rel.mb ? ` (about ${rel.mb} MB)` : ""} and shows <b>Install</b>. Tap Install.</p>
         <p class="muted small">From this version on, the app updates itself.</p></div>`,
       `<button type="button" class="btn" data-later>Later</button><button type="button" class="btn primary" data-now>${ic("download")} Update Now</button>`, { cls: "app-update" });
@@ -2384,7 +2384,7 @@
   const askNotify = () => !appPush() ? Notification.requestPermission() : new Promise((done) => {
     const t = setTimeout(() => done(window.EOAndroid.pushState()), 60000);
     window.__eoPush = (st) => { clearTimeout(t); done(st); }; window.EOAndroid.askPush(); });
-  // 3.99.687: an Android phone gets its alerts only from the ERP System app (no Chrome alerts): the portal in a phone browser
+  // 3.99.687: an Android phone gets its alerts only from the BMS app (no Chrome alerts): the portal in a phone browser
   // does not ask, and a browser alert address saved before is removed
   const androidWeb = () => !appPush() && !window.EOAndroid && /Android/i.test(navigator.userAgent);
   const supportsPush = () => appPush() ? window.EOAndroid.pushState() !== "off" : !androidWeb() && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
@@ -2400,7 +2400,7 @@
     let message, action;
     if (!supportsPush()) {
       const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      if (androidWeb()) return ""; // alerts come from the ERP System app
+      if (androidWeb()) return ""; // alerts come from the BMS app
       message = appPush() ? "Phone alerts are not set up yet. EMON HASAN finishes the setup." : apple ? "For background alerts, add the portal to your Home Screen, then open it there." : "For background alerts, open the portal in a browser that supports push notifications.";
     } else if (notifyPerm() === "denied") {
       message = "To receive alerts, allow notifications for this portal in your device or browser settings.";
@@ -2427,7 +2427,7 @@
       if (!token) window.EOAndroid.pushRetry?.(); // app 3.2: asks Firebase again
       for (let i = 0; !token && i < 40; i++) { await new Promise((ok) => setTimeout(ok, 500)); token = window.EOAndroid.pushToken(); }
       // 3.99.696: the reason from the app (3.2) when Firebase gave no address
-      if (!token) { const why = String(window.EOAndroid.pushError?.() || ""); throw new Error(why ? `Firebase gave this phone no alert address (${why}).` : window.EOAndroid.pushError ? "Firebase gave this phone no alert address yet." : "The phone alert address is not ready. Update the ERP System app to 3.2."); }
+      if (!token) { const why = String(window.EOAndroid.pushError?.() || ""); throw new Error(why ? `Firebase gave this phone no alert address (${why}).` : window.EOAndroid.pushError ? "Firebase gave this phone no alert address yet." : "The phone alert address is not ready. Update the BMS app to 3.2."); }
       const saved = await sb.rpc("push_subscribe", { p_endpoint: "fcm:" + token });
       if (saved.error) throw new Error("The database did not save this phone (" + (saved.error.message || saved.error.code || "error") + ").");
       if (meId() === user) pushUser = user;
@@ -2504,10 +2504,10 @@
     await refreshNotifications();
   }
 
-  // 3.99.226: who sent a notification: the ERP System (✔) or a person (the Director ✔ in gold)
+  // 3.99.226: who sent a notification: the BMS (✔) or a person (the Director ✔ in gold)
   const noteFrom = (n) => {
     const sys = !n.sender_name || n.sender_role === "system", boss = n.sender_role === "admin";
-    return `<span class="mail-from${sys ? " sys" : ""}">${sys ? "EMON OVERRUNS ERP SYSTEM" : boss ? bossName(n.sender_name, "admin") : esc(n.sender_name)}${sys || boss ? ` <i class="vf" title="Verified">${ic("check")}</i>` : ""}${boss ? ` ${titleHtml("admin", S.profile?.role === "admin" ? S.position : "")}` : ""}</span>`;
+    return `<span class="mail-from${sys ? " sys" : ""}">${sys ? "EMON OVERRUNS BMS" : boss ? bossName(n.sender_name, "admin") : esc(n.sender_name)}${sys || boss ? ` <i class="vf" title="Verified">${ic("check")}</i>` : ""}${boss ? ` ${titleHtml("admin", S.profile?.role === "admin" ? S.position : "")}` : ""}</span>`;
   };
   const declineLabels = { device: "Block", closure: "Refuse", customer: "Cancel Order", purchase: "Cancel" };
   const savedNote = (n) => /^\d+$/.test(String(n.id));
@@ -3183,7 +3183,7 @@
     }
   }
 
-  // ---------- scanning (the ERP System app for Windows) ----------
+  // ---------- scanning (the BMS app for Windows) ----------
   // In the Windows app every document upload gets a Scan button: it opens the Windows scanner window, where the scanner
   // of the computer (an HP printer and others) is chosen and Scan is pressed (2.2). A circle shows the scan, with
   // Cancel; when the page is in, the circle turns green with ✔. Where the upload saves at once (a signed copy, Files, a requirement on a profile …) the page is
@@ -3744,7 +3744,7 @@
     }
     if (!pdf) throw new Error("there is no page");
     pdf.setProperties({ title: String(meta.title || document.title || C.company.name), subject: meta.trx ? `TRX ID ${String(meta.trx).toUpperCase()}` : `${C.company.name} official document`,
-      author: C.company.name, creator: `${C.company.name} ERP SYSTEM`, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
+      author: C.company.name, creator: APP, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
     return pdf.output("blob");
   }
   async function savePdf(pv, desk, title, btn, file = "", pop = null) { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
@@ -4739,19 +4739,19 @@
     const pages = [[]];
     logs.map(cut).forEach((ls) => { if (pages[pages.length - 1].length + ls.length > most && pages[pages.length - 1].length) pages.push([]); pages[pages.length - 1].push(...ls); });
     const html = (t) => { const w = mmOf(t, p.pt); return w > p.wide + 0.5 ? `<div><i style="transform:scaleX(${(p.wide / w).toFixed(3)})">${esc(t)}</i></div>` : `<div>${esc(t)}</div>`; }; // letters wider than the others (another alphabet)
-    openPreview(`${title} ${isoToday()}`, pages.map((x, i) => `<div class="slog" style="font-size:${p.pt}pt;line-height:${high}mm"><div class="slog-t"><span>${esc([`${C.company.name} ERP SYSTEM`, title, sub, many(rows.length, "log")].filter(Boolean).join(" · "))}</span><span>${i + 1}/${pages.length}</span></div>${x.map(html).join("")}</div>`),
+    openPreview(`${title} ${isoToday()}`, pages.map((x, i) => `<div class="slog" style="font-size:${p.pt}pt;line-height:${high}mm"><div class="slog-t"><span>${esc([APP, title, sub, many(rows.length, "log")].filter(Boolean).join(" · "))}</span><span>${i + 1}/${pages.length}</span></div>${x.map(html).join("")}</div>`),
       { bare: true, trx: "", auto: "print", ...(p.land ? { size: "a4l" } : {}) });
   }
   // the log of a customer, an employee or a company: the same lines as its Download Log
   const printEntries = (kind) => (title, entries) => printLog("System Log", title, (entries || []).filter((e) => e && e.at), (e) => ({ at: e.at, by: e.by, area: kind, say: [e.what, e.eoid].filter(Boolean).join(" "), vals: { note: e.note } }));
 
   // ---------- Download forms ----------
-  // 3.53: every form - the ERP System's own and the uploaded ones - shows as the same card. The Director hides or shows
+  // 3.53: every form - the BMS's own and the uploaded ones - shows as the same card. The Director hides or shows
   // each one; a hidden form is seen only by the Director (061_form_visible.sql).
   async function viewForms() {
     const admin = isAdmin();
     const BUILT = [
-      { key: "sigform", title: "SIGNATURE FORM", note: "Employee signs 3 times · for the ERP System and EOID card · A4", // 3.99.671
+      { key: "sigform", title: "SIGNATURE FORM", note: "Employee signs 3 times · for the BMS and EOID card · A4", // 3.99.671
         act: paperBtns("fmSgPrint"), run: () => window.EO.printSignatureForm2() },
       { key: "retform", title: "RETURN RECORD FORM", note: "Returned boxes and items · fill by hand · A4",
         act: paperBtns("fmRtPrint"), run: () => window.EO.printReturnForm2() },
@@ -4784,7 +4784,7 @@
       const rows = f.data || [];
       const built = BUILT.filter((x) => admin || !hidden.has(x.key));
       const cats = [...new Set(rows.map((r) => r.category || "General"))];
-      $("#fmList").innerHTML = (box("Forms of the ERP System", built.map((x) => card(x.key, x.title, x.note, x.act, hidden.has(x.key))))
+      $("#fmList").innerHTML = (box("Forms of the BMS", built.map((x) => card(x.key, x.title, x.note, x.act, hidden.has(x.key))))
         + cats.map((c) => box(`${c} Forms`, rows.filter((r) => (r.category || "General") === c).map((r) => card(r.id, r.title,
           `${esc(r.file_name)} · ${Number(r.downloads || 0).toLocaleString("en-US")} download${r.downloads === 1 ? "" : "s"} · Uploaded ${esc(mdy(r.created_at))}`,
           `<button type="button" class="btn primary" data-dl="${r.id}">${ic("download")} Download</button>${admin ? `<button type="button" class="btn danger" data-rm="${r.id}">${ic("trash")} Remove</button>` : ""}`,

@@ -1,13 +1,13 @@
 # Security policy
 
-This policy covers the EMON OVERRUNS ERP SYSTEM at [www.emonoverruns.online](https://www.emonoverruns.online) and its
+This policy covers the EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE at [www.emonoverruns.online](https://www.emonoverruns.online) and its
 Android and Windows apps.
 
 ## Supported versions
 
 | Product | Supported |
 |---|---|
-| ERP System (web) | Latest version only. Open portals update themselves. |
+| BMS (web) | Latest version only. Open portals update themselves. |
 | Android app | Latest release only |
 | Windows app | Latest release only. Installed apps update themselves. |
 

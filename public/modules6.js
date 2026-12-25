@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — EO-Office (3.1, QC Test made simple in 3.3, Pass / Fail in 3.8, plain stickers in 3.9): QC Test and Collection Voucher.
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — EO-Office (3.1, QC Test made simple in 3.3, Pass / Fail in 3.8, plain stickers in 3.9): QC Test and Collection Voucher.
    QC TEST (3.33): the plain QC TEST form (no barcode, no number) is printed from Download Forms and filled in on paper. Then Add QC Test
    takes every detail at once: the goods, the Qty by color (added up to the Qty), Pass or Fail for each of the 10 checks (pieces for a Fail
    when wanted; the mending limit, e.g. 60 PCS or 35%), the total score (suggested as 100 minus 10 for each Fail; 80 passes) and notes.
