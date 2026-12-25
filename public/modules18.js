@@ -569,7 +569,7 @@
       const typed = {};
       const form = (why = "", locked = false) => {
         draw(`${why ? `<p class="rq-bad" role="alert">${ic("x")} ${esc(why)}</p>` : `<p class="rq-hint">Take the signed paper and type what is printed on it.</p>`}
-          <label for="rqTrx">TRX ID<input id="rqTrx" class="mono" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" value="${esc(typed.trx || "")}"></label>
+          <label for="rqTrx">TRX ID<input id="rqTrx" class="mono" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="E97359865" value="${esc(typed.trx || "")}"></label>
           ${(r.ask || []).map((a) => `<label for="rq_${esc(a.key)}">${esc(a.label)}<input id="rq_${esc(a.key)}" data-k="${esc(a.key)}" type="text" maxlength="120" autocomplete="off" value="${esc(typed[a.key] || "")}"></label>`).join("")}`,
         `<button type="button" class="btn danger" data-no>${ic("x")} Reject</button><span class="grow"></span><button type="button" class="btn primary" data-go${locked ? " disabled" : ""}>${ic("shield")} Verify</button>`);
         $("[data-no]", foot).onclick = reject; $("[data-go]", foot).onclick = verify;

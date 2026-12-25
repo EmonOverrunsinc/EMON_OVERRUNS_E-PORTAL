@@ -513,7 +513,11 @@
       const short = trx ? "" : E.trxTyped(t);
       if (short) {
         $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the TRX ID")}</div>`;
-        const { data: hit } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        const { data: hit, error: te } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        if (/too many/i.test(te?.message || "")) { // the paper may be right: it is not said to be wrong
+          if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(te.message)}</div></div>`;
+          return;
+        }
         if (hit?.found && !hit.no) {
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
           return;

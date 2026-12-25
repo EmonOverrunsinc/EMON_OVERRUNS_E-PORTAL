@@ -311,7 +311,7 @@ test("322: a new trusted device: the printed request, and only the check of the 
   const n = fresh("cat-new"), b = fresh("boss"); signIn("cat", n);
   assert.throws(() => J("cat", `device_request('{"model":"X"}')`, n), /Fill in the brand/);
   const r = J("cat", `device_request(${data})`, n);
-  assert.match(r.trx, /^[2-9A-Z]{5}-[2-9A-Z]{5}$/); assert.equal(r.status, "waiting");
+  assert.match(r.trx, /^E(?!20)\d{8}$/); assert.equal(r.status, "waiting");
   assert.equal(J("cat", "device_ask()", n).request.trx, r.trx); // printed again from the waiting page
   const list = ask("boss", "select public.request_list()", b), row = JSON.parse(list).find((x) => x.id === r.id);
   assert.equal(row.person, "CAT LIM"); assert.equal(row.printed, true);

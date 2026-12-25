@@ -1,5 +1,5 @@
 -- =====================================================================
--- 333: AUTHENTICATOR APP (3.99.800). Paste all of it in Supabase > SQL Editor > New query and press Run.
+-- 333: AUTHENTICATOR APP (3.99.802). Paste all of it in Supabase > SQL Editor > New query and press Run.
 -- Safe to run again. Run it after 331. The pages used today keep working after it.
 -- EMON HASAN's rules (2026-12-25): each person links an authenticator app (Google Authenticator, Microsoft Authenticator ...)
 -- from My Profile. Its 6-digit code is NOT asked at every login: only when a login is stopped (new country, hidden network)
