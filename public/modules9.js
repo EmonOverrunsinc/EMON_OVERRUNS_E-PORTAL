@@ -694,7 +694,7 @@
     if (!el?.isConnected || el.querySelector(".es-box")) return;
     const { data, error } = await Promise.resolve(sb.rpc("my_esign")).then((r) => r, () => ({ error: true }));
     if (error || !el.isConnected) return;
-    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Digital Signature</b>
+    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Signature ID</b>
       ${data?.serial ? `<small class="mono">${esc(data.serial)} · valid until ${esc(mdy(data.valid_until))} · ${Number(data.signed || 0)} records signed</small>` : `<small>Issued when your ID card is activated.</small>`}
       <span class="pill ${data?.active ? "approved" : "pending"}">${data?.active ? "ACTIVE" : "NOT ACTIVE · VIEW ONLY"}</span></div></section>`);
   }

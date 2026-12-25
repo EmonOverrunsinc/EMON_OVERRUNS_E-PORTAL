@@ -434,7 +434,7 @@ test("Requests: Approve only after the printed paper matches, with the password;
   const decide = (act = "approve", pin = "Secret-1") => `select public.request_decide('card', '${R}', '${act}', null, '${pin}') `;
   const quiet = "\\g /dev/null\n", status = `; select status from public.card_reissue_requests where id = '${R}'`;
   const last = (sql, who = "boss") => as(who, setup + sql).split("\n").pop(), J = (...a) => JSON.parse(last(...a));
-  assert.match(last(`${print} select current_setting('test.trx')`), /^[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
+  assert.match(last(`${print} select current_setting('test.trx')`), /^E(?!20)\d{8}$/);
   assert.equal(last(`${print}${me("shop")} select public.request_paper('card', '${R}') = current_setting('test.trx')`), "t", "printed again: the same TRX ID");
   assert.equal(last(`${me("boss")} select coalesce(public.request_paper('card', '${R}'), 'none')`), "none", "the Director does not get it");
   assert.equal(last(`${me("money")} select coalesce(public.request_paper('card', '${R}'), 'none')`), "none");
@@ -547,7 +547,7 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   const out = as("boss", `select public.doc_trx(array[${inv}]) = public.doc_trx(array[${inv}, null]) as same;
     select value from jsonb_each_text(public.doc_trx(array[${inv}]))`).split("\n");
   assert.equal(out[0], "t", "the same TRX ID on every print");
-  assert.match(out[1], /^[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
+  assert.match(out[1], /^E(?!20)\d{8}$/);
   const make = `reset role; insert into private.trx_codes (code, kind, record_id, revision) select 'ABCDE23456', 'doc', id, '2026-01-01+00' from public.customer_invoices where invoice_no = 'INV-202601-0001';
     insert into private.trx_codes (code, kind, record_id, revision) values ('SECRET2345', 'device', gen_random_uuid(), now()); `;
   const find = (who, code) => JSON.parse(as(who, `${make} set local role ${who ? "authenticated" : "anon"}; select public.trx_find('${code}')`).split("\n").pop());
@@ -559,6 +559,16 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   const list = JSON.parse(as("money", "select public.trx_find(public.doc_trx() ->> 'new')"));
   assert.ok(list.found && list.issued && !list.no, "a list: when it was printed");
   for (const who of [null, "waiting"]) assert.throws(() => as(who, "select public.doc_trx()"), /permission denied|Active account/);
+  // SQL 335: a paper printed before keeps its old TRX ID, the record printed again has a new one; both open it
+  const both = as("boss", `${make} set local role authenticated; select public.trx_find('ABCDE-23456') ->> 'no', public.trx_find(public.doc_trx(array[${inv}]) ->> ${inv}::text) ->> 'no'`).split("\n").pop();
+  assert.equal(both, "INV-202601-0001|INV-202601-0001");
+  const many = as("boss", "reset role; select count(distinct c), bool_and(c ~ '^E[0-9]{8}$' and c !~ '^.20') from (select private.trx_code('doc', gen_random_uuid(), now()) c from generate_series(1, 5000)) x").split("\n").pop();
+  assert.equal(many, "5000|t");
+  // 10 wrong ones: a visitor waits, also with a right one; the staff does not
+  const tries = (who, n) => as(who, `${make} set local role ${who ? "authenticated" : "anon"}; select public.trx_find('E1234567' || (i % 10)) from generate_series(1, ${n}) i \\g /dev/null\nselect public.trx_find('ABCDE-23456') ->> 'no'`, { headers: who ? "" : '{"cf-connecting-ip": "203.0.113.7"}' }).split("\n").pop();
+  assert.equal(tries(null, 9), "INV-202601-0001");
+  for (const who of [null, "waiting"]) assert.throws(() => tries(who, 10), /Too many wrong TRX IDs/);
+  assert.equal(tries("money", 25), "INV-202601-0001");
 });
 
 test("Blacklist check: a match is stopped by the server, saved and linked; it opens once after the Director approves", { skip }, () => {
