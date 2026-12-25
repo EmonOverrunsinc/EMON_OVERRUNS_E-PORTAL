@@ -1,4 +1,4 @@
-// The dashes of a number are optional (public/app.js, 3.99.804): sign in, the searches and Verification.
+// The dashes of a number are optional (public/app.js, 3.99.808): sign in, the searches and Verification.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

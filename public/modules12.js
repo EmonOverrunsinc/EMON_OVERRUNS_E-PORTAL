@@ -254,7 +254,7 @@
     let page = 0, q = "", st = "", batch = "", mode = "batches", book = true; // book: SQL 312 is there
     const KEYS = Object.keys(BOX_STATE), LEDGER = { prepared: "prepared", shipped: "shipped", stock: "stock", order: "on_order", sold: "sold" };
     const no312 = (e) => /box_book|box_batch_book|schema cache|PGRST20|42P01/.test(`${e?.code || ""} ${e?.message || ""}`);
-    const words = () => E.likeNo(q.replace(/[%_,()\\"]/g, " ").trim()); // 3.99.804: a number with or without its dashes
+    const words = () => E.likeNo(q.replace(/[%_,()\\"]/g, " ").trim()); // 3.99.808: a number with or without its dashes
     const pages = (total) => {
       const last = Math.max(0, Math.ceil(total / PAGE) - 1);
       $("#bxPages").innerHTML = last ? `<button type="button" class="btn small" id="bxPrev" ${page ? "" : "disabled"}>${ic("back")} Previous</button><span class="muted">Page ${page + 1} of ${last + 1}</span><button type="button" class="btn small" id="bxNext" ${page < last ? "" : "disabled"}>Next ${ic("next")}</button>` : "";
