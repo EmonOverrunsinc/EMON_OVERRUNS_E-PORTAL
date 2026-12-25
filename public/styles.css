@@ -5103,23 +5103,26 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .page.dsr-page .dsr-close .eo-stamp.vst.bad { --ink: #b42318; background: #fdf3f2; }
 .page.dsr-page .dsr-close .dc-sign { display: grid; justify-items: center; gap: 1mm; text-align: center; min-width: 0; }
 .page.dsr-page .dsr-close .dc-sign > small { justify-self: stretch; text-align: left; font: 700 6.5px/1 Arial, sans-serif; letter-spacing: .12em; color: #6b7a99; }
-.page.dsr-page .dsr-close .dc-line { justify-self: stretch; height: 12mm; border-bottom: .3mm solid #1d2b4a; }
+.page.dsr-page .dsr-close .dc-line { display: grid; place-items: center; justify-self: stretch; height: 12mm; border-bottom: .3mm solid #1d2b4a; }
 .page.dsr-page .dsr-close .dc-verify { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4mm;
   padding: 2mm 3mm; border: .25mm solid #dbe2ef; border-radius: 1.4mm; background: #fbfcfe; }
 .page.dsr-page .dsr-close .dc-verify img { height: 10mm; width: 56mm; object-fit: fill; image-rendering: pixelated; display: block; }
 .page.dsr-page .dsr-close .dc-verify > div { display: grid; gap: .6mm; min-width: 0; }
 .page.dsr-page .dsr-close .dc-verify .dc-r { text-align: right; }
-.page.dsr-page .dsr-close .dc-verify small { font: 700 5.5px/1 Arial, sans-serif; letter-spacing: .12em; color: #6b7a99; }
-.page.dsr-page .dsr-close .dc-verify b { font: 700 6.5px/1.25 ui-monospace, Menlo, Consolas, monospace; color: #1d4fb0; overflow-wrap: anywhere; }
+.page.dsr-page .dsr-close .dc-verify small { font: 700 7.5px/1 Arial, sans-serif; letter-spacing: .08em; color: #6b7a99; }
+.page.dsr-page .dsr-close .dc-verify b { font: 700 10px/1.25 Arial, Helvetica, sans-serif; color: #1d4fb0; overflow-wrap: anywhere; }
 .pv-title { overflow-wrap: normal; word-break: normal; }
 /* 3.99.375: system wording on the close and the activities; stamp lines in colour */
-.page.dsr-page .dsr-acts .soa-t th, .page.dsr-page .dsr-acts .soa-t td,
 .page.dsr-page .dsr-ack, .page.dsr-page .dsr-ack p, .page.dsr-page .dsr-ack b, .page.dsr-page .dsr-ack strong {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace !important; text-transform: uppercase; letter-spacing: .02em; }
-.page.dsr-page .dsr-acts .soa-t td { font-size: 7.4px; font-weight: 600; color: #22304d; }
+  font-family: Arial, Helvetica, sans-serif !important; text-transform: uppercase; letter-spacing: 0; }
+/* 3.99.801: six columns with the full record ID on one line, in the letters of the rest of the paper: the small typewriter letters looked cut on the print */
+.page.dsr-page .dsr-acts .soa-t td { width: 1%; padding-inline: 4px; font: 600 8.4px/1.2 Arial, Helvetica, sans-serif; letter-spacing: 0; white-space: nowrap; color: #111; }
+.page.dsr-page .dsr-acts .soa-t th { padding-inline: 4px; } .page.dsr-page .dsr-acts .soa-t td:is(:first-child, :nth-child(5)) { width: auto; white-space: normal; }
+.page.dsr-page .dsr-acts .soa-t .dsr-trx { font-size: 8.4px !important; }
+.page .dc-line > .dsr-hand { max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page.dsr-page .dsr-ack { padding: 1.6mm 2.2mm !important; }
-.page.dsr-page .dsr-ack p { font-size: 6.8px !important; line-height: 1.45 !important; color: #22304d; }
-.page.dsr-page .dsr-ack > b { font-size: 7px !important; }
+.page.dsr-page .dsr-ack p { font-size: 7.9px !important; line-height: 1.45 !important; color: #22304d; }
+.page.dsr-page .dsr-ack > b { font-size: 8.4px !important; }
 /* 3.99.375: ranking tabs */
 .rk-tabs { display: flex; gap: 6px; margin: 0 0 10px; padding: 4px; background: #eef2f7; border-radius: 12px; }
 .rk-tabs button { flex: 1; border: 0; background: none; padding: 8px 6px; border-radius: 9px; font-weight: 700; color: #42506b; cursor: pointer; }
@@ -8049,18 +8052,18 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .sys-code { display: grid; justify-items: center; gap: 1.6mm; min-width: 0; }
 .page .sys-code .pg-code { display: grid; justify-items: center; gap: 1mm; }
 .page .sys-code .pg-code img { order: -1; width: 56mm; max-width: 100%; height: 10mm; object-fit: fill; image-rendering: pixelated; }
-.page .sys-code .pg-code span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
+.page .sys-code .pg-code span { font: 700 9px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
 /* 3.99.776: the Invoice is A4 again: this row stands right under the last box */
-.page .sys-end { grid-template-columns: max-content 1fr 42mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
-.page .sys-code > .sys-word { order: 2; margin-top: 1mm; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page .sys-end .sys-code { margin-top: .5mm; }
+.page .sys-end { grid-template-columns: max-content 1fr 38mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
+.page .sys-code > .sys-word { order: 2; align-self: end; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page .sys-end .sys-code { margin-top: .5mm; align-self: stretch; grid-template-rows: auto 1fr; }
 .page :has(> .ph-wave) { position: relative; z-index: 0; } /* z-index: the downloaded PDF keeps the waves too */
 .page .ph-wave { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; border-radius: 2.6mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* 3.99.780: the barcode with the paper's hidden name under it: in the middle, right under the last line of the paper (EMON HASAN) */
 .page .pg-code:not(.sys-code .pg-code) { display: flex; flex-direction: column-reverse; align-items: center; gap: 1mm; width: fit-content; margin: 4mm auto 0; break-inside: avoid; } .page .has-code > .pg-code:not(.sys-code .pg-code) { margin: 0 auto; }
 .page .pg-code:not(.sys-code .pg-code) > img { width: 58mm; height: 10mm; max-width: none; object-fit: fill; image-rendering: pixelated; }
-.page .pg-code:not(.sys-code .pg-code) > span { font: 700 7.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
-.page .pg-code:not(.sys-code .pg-code) > img.own { width: auto; height: auto; margin-top: .6mm; image-rendering: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page .pg-code:not(.sys-code .pg-code) > span { font: 700 9px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: #2a3550; }
+.page .pg-code:not(.sys-code .pg-code) > img.own { width: auto; height: auto; margin-top: 2.6mm; image-rendering: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page .inv-top > span { float: left; color: var(--nv); }
 /* 3.99.782: one row close under the last box: the QR code or a signature, the barcode, EMON HASAN */
 .page .has-code, .page .pbox .has-code, .page .eoa .psig.eoa-sigs.has-code { display: grid; grid-template-columns: minmax(0, 1fr) 62mm minmax(0, 1fr); gap: 3mm; align-items: end; margin-top: 4mm; }
@@ -8081,9 +8084,10 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* the date of the paper in red above the letterhead; it takes no height */
 .page .inv-top { height: 5mm; margin: -6.5mm 4mm 1.5mm 0; text-align: right; font: 800 10.5pt/5mm Arial, Helvetica, sans-serif; letter-spacing: .04em; color: #c81e1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* the record as a small table: the labels of the boxes above, even rows, thin lines */
-.page .sys-end .sys-rec { max-width: 78mm; margin: 1mm 0 0 0; gap: 0; align-self: start; }
-.page .sys-end .sys-rec > span { display: flex; align-items: center; min-height: 4.1mm; padding: 0 1.6mm; border-bottom: .2mm solid #d5dff2; font-size: 7pt; line-height: 1.15; }
-.page .sys-end .sys-rec > span:nth-of-type(odd) { padding-right: 4mm; font-size: 5.4pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #1d4fb0; }
+/* 3.99.801: names and values one size, the size of the values in the boxes above: smaller letters looked cut on the print (EMON HASAN) */
+.page .sys-end .sys-rec { max-width: 88mm; margin: 1mm 0 0 0; gap: 0; align-self: start; }
+.page .sys-end .sys-rec > span { display: flex; align-items: center; min-height: 4.6mm; padding: 0 1.6mm; border-bottom: .2mm solid #d5dff2; font-size: 11.5px; line-height: 1.15; letter-spacing: 0; }
+.page .sys-end .sys-rec > span:nth-of-type(odd) { padding-right: 3mm; font-weight: 700; text-transform: uppercase; color: #1d4fb0; }
 .page .sys-end .sys-rec > span:nth-last-of-type(-n+2) { border-bottom: 0; }
 /* no fixed paper size: A5 landscape paper is filled, an A4 sheet has it on its top half */
 @page a5l { size: auto; margin: 0; }
@@ -8171,3 +8175,10 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .slog i { display: inline-block; font-style: normal; transform-origin: 0 50%; }
 /* 3.99.795: while a page loads, its footer waits below the screen (it no longer jumps down when the records arrive) */
 #main:has(.loading.sk) { min-height: 100vh; }
+/* SQL 333: the authenticator app: My Profile (link, recovery codes) and the stopped login */
+.otp-win { display: grid; justify-items: center; gap: 12px; text-align: center; } .otp-win p { margin: 0; } .otp-win .dc-qr { width: 200px; height: 200px; image-rendering: pixelated; border: 1px solid #e1e7f3; border-radius: 12px; }
+.otp-win form { display: grid; gap: 8px; width: min(320px, 100%); } .otp-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: min(320px, 100%); text-align: left; } .otp-key small { grid-column: 1 / -1; color: #5a6b8c; } .otp-key b { overflow-wrap: anywhere; color: #1d4fb0; }
+.otp-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(320px, 100%); margin: 0; padding: 0; list-style: none; } .otp-codes li { padding: 9px 4px; border-radius: 10px; background: #eef3fc; color: #1d4fb0; font: 700 16px/1.2 var(--font-mono); letter-spacing: .04em; user-select: all; }
+.otp.otp-rec { letter-spacing: .1em; text-transform: uppercase; } .otp.otp-rec::placeholder { opacity: .45; }
+#main .me-tile#mpOtp[hidden] { display: none; } #mpOtp .pin-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.dev-or[hidden] { display: none; } .vp-pw::placeholder { font: 500 16px/1.4 var(--font-arial); letter-spacing: normal; }

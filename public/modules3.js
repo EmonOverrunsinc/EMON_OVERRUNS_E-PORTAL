@@ -513,14 +513,18 @@
       const short = trx ? "" : E.trxTyped(t);
       if (short) {
         $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the TRX ID")}</div>`;
-        const { data: hit } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        const { data: hit, error: te } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        if (/too many/i.test(te?.message || "")) { // the paper may be right: it is not said to be wrong
+          if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(te.message)}</div></div>`;
+          return;
+        }
         if (hit?.found && !hit.no) {
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
           return;
         }
         if (hit?.found) { t = String(hit.no); E.vfTrx = short; }
       }
-      t = E.recNo(t); // 3.99.797: typed with or without its dashes
+      t = E.recNo(t); // 3.99.804: typed with or without its dashes
       // 3.21: an employee ID card is checked by its full code; only the card no shows (the code never goes into the address)
       if (/^EMONID\|/i.test(t) && E.cardCheck) {
         $("#vfCode").value = (t.split("|")[1] || "").toUpperCase();
@@ -585,7 +589,7 @@
       // 3.99.403: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is checked by its record's number
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(t)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: t })).then((r) => r, () => ({ data: null })); if (old) t = old; }
       let [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
-      // 3.99.797: not found as typed: the other ways the same number is saved, and the employee of an EOID (staff only)
+      // 3.99.804: not found as typed: the other ways the same number is saved, and the employee of an EOID (staff only)
       if (!error && !data?.found) for (const no of [...E.noForms(t), ...(inside ? await E.eoidEmployees(t) : []).filter((x) => E.bareNo(E.eoidNo(x)) === E.bareNo(t))]) {
         const r = await sb.rpc("verify_record", { p_code: no }).then((x) => x, () => ({}));
         if (r.error) break;
@@ -767,7 +771,7 @@
   }
   V.contacts = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("contacts", "Inbox", `
+    E.shell("contacts", "Website Messages", `
       <div class="tabs" id="ctF"><button type="button" class="on" data-f="new">New</button><button type="button" data-f="replied">Replied</button><button type="button" data-f="">All</button></div>
       <div id="ctRes">${busy()}</div>`);
     const fresh = E.loadGuard();

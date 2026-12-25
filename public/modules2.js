@@ -13,8 +13,7 @@
   const accessText = (role, mods) => {
     if (role === "admin") return "Everything (EMON HASAN)";
     if (role === "coadmin") return "Every menu · no approvals";
-    if (!mods) return role === "viewer" ? "View only — every menu" : "Every menu"; // no list saved: the server opens every menu
-    const list = [...new Set(mods.map((m) => (m === "mbilling" ? "billing" : m)))].map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
+    const list = [...new Set((mods || []).map((m) => (m === "mbilling" ? "billing" : m)))].map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
     return role === "viewer" ? `View only — ${list}` : list;
   };
   async function uploadPhoto(folder, id, raw) {
@@ -40,7 +39,6 @@
   const EXP_COLS = ["Company", "Position", "From", "To"];
   const expRow = (r = {}) => `<tr><td><input type="text" class="x1" value="${esc(r.company || "")}"></td><td><input type="text" class="x2" value="${esc(r.position || "")}"></td><td><input type="text" class="x3" value="${esc(r.from || "")}" placeholder="2022"></td><td><input type="text" class="x4" value="${esc(r.to || "")}" placeholder="2024"></td><td><button type="button" class="btn danger" aria-label="Remove row">✕</button></td></tr>`;
 
-  // mods null: no list was saved for this login, so every menu is open: every box is ticked
   const accessFields = (role, mods) => `
     <label for="emRole">Access Level</label><select id="emRole">
       <option value="staff" ${role === "staff" ? "selected" : ""}>User · chosen menus</option>
@@ -48,7 +46,7 @@
       <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin · every menu, no approvals</option>
       <option value="admin" ${role === "admin" ? "selected" : ""}>Admin · everything</option></select>
     <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" data-allmenus="1">All</button><button type="button" class="btn small" data-allmenus="0">None</button></div>
-      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${!mods || mods.includes(k) || (k === "billing" && mods.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
+      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods?.includes(k) || (k === "billing" && mods?.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
   document.addEventListener("click", (e) => { // Menu Access: All / None
     const b = e.target.closest?.("[data-allmenus]"); if (b) $$("input[name=emMod]").forEach((x) => (x.checked = b.dataset.allmenus === "1"));
@@ -225,7 +223,7 @@
     // 3.99.619: a company does not hire employees: only the offices and the shops
     const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Work Place · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
+    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
       `<button type="button" class="btn" data-off>${ic("clock")} Day Off</button><span class="grow"></span><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-off]", m.el).onclick = () => { m.close(); dayOffDialog(em, done); };
@@ -307,7 +305,7 @@
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
-    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Information"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
+    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Private Details"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
     const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
@@ -355,11 +353,11 @@
           <div id="emPays" data-pf="pays" hidden>${payGrid(pays.rows, slips, "No salary paid yet.")}</div>
           <div id="emAcctA" data-pf="all" hidden>${accountGrid(acct)}</div></div>
         ${main ? `<div data-p="info" hidden>
-          <div class="emp-priv-h">${ic("lock")} <b>Information</b> · only EMON HASAN can see this</div>
-          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>GPS</b></a>
+          <div class="emp-priv-h">${ic("lock")} <b>Private Details</b> · only EMON HASAN can see this</div>
+          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Locations</b></a>
             <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
-            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login Record</b></button>` : ""}
-            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button>${E.logBtn("emLogPrint")}</div>
+            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login History</b></button>` : ""}
+            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Download Log</b></button>${E.logBtn("emLogPrint")}</div>
           <div id="emAgreeBox"></div>
           ${admin ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
             approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}

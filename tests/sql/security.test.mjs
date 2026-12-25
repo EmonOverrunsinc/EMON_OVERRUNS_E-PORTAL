@@ -434,7 +434,7 @@ test("Requests: Approve only after the printed paper matches, with the password;
   const decide = (act = "approve", pin = "Secret-1") => `select public.request_decide('card', '${R}', '${act}', null, '${pin}') `;
   const quiet = "\\g /dev/null\n", status = `; select status from public.card_reissue_requests where id = '${R}'`;
   const last = (sql, who = "boss") => as(who, setup + sql).split("\n").pop(), J = (...a) => JSON.parse(last(...a));
-  assert.match(last(`${print} select current_setting('test.trx')`), /^[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
+  assert.match(last(`${print} select current_setting('test.trx')`), /^E(?!20)\d{8}$/);
   assert.equal(last(`${print}${me("shop")} select public.request_paper('card', '${R}') = current_setting('test.trx')`), "t", "printed again: the same TRX ID");
   assert.equal(last(`${me("boss")} select coalesce(public.request_paper('card', '${R}'), 'none')`), "none", "the Director does not get it");
   assert.equal(last(`${me("money")} select coalesce(public.request_paper('card', '${R}'), 'none')`), "none");
@@ -547,7 +547,7 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   const out = as("boss", `select public.doc_trx(array[${inv}]) = public.doc_trx(array[${inv}, null]) as same;
     select value from jsonb_each_text(public.doc_trx(array[${inv}]))`).split("\n");
   assert.equal(out[0], "t", "the same TRX ID on every print");
-  assert.match(out[1], /^[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
+  assert.match(out[1], /^E(?!20)\d{8}$/);
   const make = `reset role; insert into private.trx_codes (code, kind, record_id, revision) select 'ABCDE23456', 'doc', id, '2026-01-01+00' from public.customer_invoices where invoice_no = 'INV-202601-0001';
     insert into private.trx_codes (code, kind, record_id, revision) values ('SECRET2345', 'device', gen_random_uuid(), now()); `;
   const find = (who, code) => JSON.parse(as(who, `${make} set local role ${who ? "authenticated" : "anon"}; select public.trx_find('${code}')`).split("\n").pop());
@@ -559,6 +559,16 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   const list = JSON.parse(as("money", "select public.trx_find(public.doc_trx() ->> 'new')"));
   assert.ok(list.found && list.issued && !list.no, "a list: when it was printed");
   for (const who of [null, "waiting"]) assert.throws(() => as(who, "select public.doc_trx()"), /permission denied|Active account/);
+  // SQL 335: a paper printed before keeps its old TRX ID, the record printed again has a new one; both open it
+  const both = as("boss", `${make} set local role authenticated; select public.trx_find('ABCDE-23456') ->> 'no', public.trx_find(public.doc_trx(array[${inv}]) ->> ${inv}::text) ->> 'no'`).split("\n").pop();
+  assert.equal(both, "INV-202601-0001|INV-202601-0001");
+  const many = as("boss", "reset role; select count(distinct c), bool_and(c ~ '^E[0-9]{8}$' and c !~ '^.20') from (select private.trx_code('doc', gen_random_uuid(), now()) c from generate_series(1, 5000)) x").split("\n").pop();
+  assert.equal(many, "5000|t");
+  // 10 wrong ones: a visitor waits, also with a right one; the staff does not
+  const tries = (who, n) => as(who, `${make} set local role ${who ? "authenticated" : "anon"}; select public.trx_find('E1234567' || (i % 10)) from generate_series(1, ${n}) i \\g /dev/null\nselect public.trx_find('ABCDE-23456') ->> 'no'`, { headers: who ? "" : '{"cf-connecting-ip": "203.0.113.7"}' }).split("\n").pop();
+  assert.equal(tries(null, 9), "INV-202601-0001");
+  for (const who of [null, "waiting"]) assert.throws(() => tries(who, 10), /Too many wrong TRX IDs/);
+  assert.equal(tries("money", 25), "INV-202601-0001");
 });
 
 test("Blacklist check: a match is stopped by the server, saved and linked; it opens once after the Director approves", { skip }, () => {
@@ -724,7 +734,7 @@ test("Agreements: a running number for each year, never changed; the saved agree
 
 test("USER AGREEMENT: one for every login, the server keeps the proof, the older agreements stay", { skip }, () => {
   const old = `('PORTAL 4.00 · T', 'LT-20261130001-OLD1')`, ses = "50000000-0000-4000-8000-0000000000aa";
-  const setup = `reset role; update public.company_settings set legal_version = '5.00 · T' where id = 1;
+  const setup = `reset role; update public.company_settings set legal_version = '5.00 · T', legal_paused = false where id = 1;
     insert into auth.users (id, email) values ('${U.money}', 'money@example.test') on conflict do nothing;
     insert into auth.sessions (id, user_id, created_at) values ('${ses}', '${U.money}', '2026-12-25 01:02+08');
     insert into public.legal_acceptances (user_id, full_name, role, terms_hash, accepted_at, terms_version, ref_no) select '${U.money}', 'MONEY STAFF', 'staff', repeat('a', 64), '2026-11-30'::timestamptz, * from (values ${old}) v;
@@ -736,6 +746,7 @@ test("USER AGREEMENT: one for every login, the server keeps the proof, the older
   const accept = (details, ver = "USER 5.00 · T", hash = "b".repeat(64)) => `(select to_jsonb(r) from public.accept_legal_terms('${ver}', '${hash}', 'PHONE', '${JSON.stringify(details)}', '{"status":"allowed","lat":14.5,"lng":121}', null) r)`;
   const good = { typed_name: " nina  de reyes ", read_to_end: true, screen: "390x844", phone: "0999 FAKE" };
   assert.equal(go("money", "select public.is_active()"), "f", "the older agreement does not open the new one");
+  assert.equal(go("money", "reset role; update public.company_settings set legal_paused = true where id = 1; set local role authenticated; select public.is_active()"), "t", "SQL 334: nobody is asked while it is paused");
   assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "ANA CRUZ" })}`), /not the same as your record: NIÑA DE REYES/);
   assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "" })}`), /Type your full name/);
   assert.throws(() => go("money", `select ${accept({ typed_name: "NIÑA DE REYES" })}`), /to the end/);
@@ -773,4 +784,56 @@ test("USER AGREEMENT: one for every login, the server keeps the proof, the older
   // a person of a store: the address of that store
   const shop = "reset role; with o as (insert into public.outlets (code, name, address) values ('T-9', 'TEST SHOP', '5 STORE ROAD') returning id) insert into public.outlet_staff (outlet_id, employee_id) select o.id, e.id from o, public.employees e where e.profile_id = '" + U.money + "'; set local role authenticated;";
   assert.equal(JSON.parse(go("boss", `${off} ${shop} ${other}`, {})).person.work_address, "5 STORE ROAD");
+});
+
+test("SQL 331: a login opens only the menus on its list, and only the kinds of files that belong to them", { skip }, () => {
+  const mods = (list, sql) => as("shop", `reset role; update public.profiles set modules = ${list} where id = '${U.shop}'; set local role authenticated; ${sql}`);
+  const all = "select concat_ws(',', public.has_module('customers'), public.can_write('payments') or (public.has_module('payments') and not public.esign_ok()), public.can_write_store(), public.sees_money(), public.has_module('outlets'))";
+  assert.equal(mods("null", all), "f,f,f,f,f"); assert.equal(mods("'{}'", all), "f,f,f,f,f");
+  assert.equal(mods("'{outlets}'", all), "f,f,t,f,t"); assert.equal(mods("'{customers,payments,money}'", all), "t,t,f,t,f");
+  assert.equal(as("boss", all), "t,t,t,t,t");
+  // a new login without an employee record starts with no menu
+  assert.equal(as(null, "reset role; insert into auth.users (id, email) values ('10000000-0000-4000-8000-0000000000aa', 'x@example.test'); select role || status || modules::text from public.profiles where id = '10000000-0000-4000-8000-0000000000aa'"), "viewerpending{}");
+  const kinds = "select concat_ws(',', public.can_see_kind('insurance'), public.can_see_kind('something new'), public.can_see_kind(null), public.can_see_kind('chat'), public.can_see_kind('outlet'))";
+  assert.equal(as("shop", kinds), "f,f,f,t,t"); assert.equal(mods("'{eooffice}'", kinds), "t,f,f,t,f"); assert.equal(as("boss", kinds), "t,t,t,t,t");
+  // every folder the portal saves files in is on the list
+  const js = readdirSync(new URL("../../public/", import.meta.url)).filter((f) => /^(app|modules\d*)\.js$/.test(f)).map((f) => readFileSync(new URL("../../public/" + f, import.meta.url), "utf8")).join("\n");
+  const sql = readFileSync(new URL("331_access_rules.sql", SUPA), "utf8"), named = new Set([...sql.matchAll(/when '([a-z_]+)' then/g)].map((m) => m[1]));
+  for (const [, k] of js.matchAll(/`([a-z_]+)\/\$\{[^`]*\}?[^`]*\.\$\{E?\.?extOf/g)) assert.ok(named.has(k), `files in ${k}/ have no rule`);
+  // the balance of a customer
+  const due = `select public.account_due('${CUST}') ->> 'balance_due'`;
+  assert.equal(as("shop", due), ""); assert.equal(Number(as("money", due)), 5000);
+  // the log of the Verify page and the old document tables
+  const logs = "reset role; alter table public.verification_log alter column document_id drop not null; insert into public.verification_log (action) values ('verified'); set local role authenticated; select count(*) > 0 from public.verification_log";
+  assert.equal(as("money", logs), "f"); assert.equal(as("boss", logs), "t");
+});
+
+test("SQL 331: the EOID and the password are checked together; nothing is told when one of them is wrong", { skip }, () => {
+  const setup = `reset role; insert into auth.users (id, email, encrypted_password) values ('${U.money}', 'money@example.test', extensions.crypt('Right-Pass-1', extensions.gen_salt('bf', 4))) on conflict (id) do update set email = excluded.email, encrypted_password = excluded.encrypted_password;
+    select set_config('eo.allow_change', 'on', true) \\g /dev/null
+    update public.employees set profile_id = '${U.money}' where id = '${EMP}'; update public.profiles set modules = '{payments}' where id = '${U.money}'; set local role anon; `;
+  const web = (n, dev = "try-device-0000001") => ({ headers: JSON.stringify({ "x-client-info": `x eo-device/${dev}`, "cf-connecting-ip": `203.0.113.${n}` }) });
+  const check = (id, pw) => `select public.login_check('${id}', '${pw}', 'TEST PHONE')`, go = (sql, o = web(50)) => as(null, setup + sql, o);
+  assert.deepEqual(JSON.parse(go(check("eoid-2026-0001", "Right-Pass-1"))), { ok: true, email: "money@example.test" });
+  const bad = JSON.parse(go(check("EOID-2026-0001", "wrong"))), none = JSON.parse(go(check("EOID-2026-9999", "Right-Pass-1")));
+  assert.deepEqual(bad, { ok: false, left: 2, blocked: false }); assert.deepEqual(none, bad, "an EOID that does not exist gets the same answer");
+  for (const id of ["money@example.test", "MONEY", "", "EOID-2026-0001'' or ''1"]) assert.deepEqual(JSON.parse(go(check(id, "Right-Pass-1"))), { ok: false });
+  // the third wrong password stops the device; the right one is then refused too
+  const wrong = `${check("EOID-2026-0001", "wrong")} \\g /dev/null\n`;
+  const after = JSON.parse(go(wrong.repeat(3) + check("EOID-2026-0001", "Right-Pass-1")));
+  assert.equal(after.ok, false); assert.equal(after.blocked, true); assert.equal(after.email, undefined);
+  // many places at once: the login waits, the person's own approved device goes on
+  const many = `reset role; insert into public.login_log (user_id, person, event, suspicious, device_id, ip) select '${U.money}', 'X', 'wrong_password', true, 'bot-device-00000' || g, '198.51.100.' || g from generate_series(1, 10) g; `;
+  const own = `insert into public.user_devices (user_id, device_id, status, name) values ('${U.money}', 'own-device-0000001', 'approved', 'OWN'); set local role anon; `;
+  assert.equal(JSON.parse(go(many + own + check("EOID-2026-0001", "Right-Pass-1"))).blocked, true);
+  assert.equal(JSON.parse(go(many + own + check("EOID-2026-0001", "Right-Pass-1"), web(51, "own-device-0000001"))).ok, true);
+  // the wrong try is on the person's record, without the password
+  const log = go(`${wrong}reset role; select event || ' ' || user_id || ' ' || (l::text ~ 'wrong[^_]') from public.login_log l order by at desc limit 1`);
+  assert.equal(log, `wrong_password ${U.money} false`);
+  assert.throws(() => as("money", check("EOID-2026-0001", "x")), /permission denied/);
+  // the older way ends one day after the first sign-in with the new one
+  const old = "select public.login_email('EOID-2026-0001')";
+  assert.equal(go(old), "money@example.test");
+  assert.equal(go(`reset role; insert into private.switches values ('login_check', now() - interval '2 days'); set local role anon; ${old}`), "");
+  assert.equal(go(`${check("EOID-2026-0001", "Right-Pass-1")} \\g /dev/null\n${old}`), "money@example.test");
 });
