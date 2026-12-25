@@ -5132,7 +5132,8 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .page.dsr-page .dsr-acts .soa-t td { width: 1%; padding-inline: 4px; font: 600 8.4px/1.2 Arial, Helvetica, sans-serif; letter-spacing: 0; white-space: nowrap; color: #111; }
 .page.dsr-page .dsr-acts .soa-t th { padding-inline: 4px; } .page.dsr-page .dsr-acts .soa-t td:is(:first-child, :nth-child(5)) { width: auto; white-space: normal; }
 .page.dsr-page .dsr-acts .soa-t .dsr-trx { font-size: 8.4px !important; }
-.page .dc-line > .dsr-hand { max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page .pn-ok { display: flex; justify-content: flex-end; margin: 4mm 6mm 0 0; break-inside: avoid; }
+.page :is(.dc-line, .pn-ok) > .dsr-hand { max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page.dsr-page .dsr-ack { padding: 1.6mm 2.2mm !important; }
 .page.dsr-page .dsr-ack p { font-size: 7.9px !important; line-height: 1.45 !important; color: #22304d; }
 .page.dsr-page .dsr-ack > b { font-size: 8.4px !important; }

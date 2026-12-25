@@ -1096,7 +1096,7 @@
   // Expenses: the rent (the monthly rent, or what was paid if more), salaries, bills, daily operation and other costs of
   // the month (not supplier payments, cash out or bank deposits). This month: the days up to today. Only the days with a
   // sales report are shown and counted.
-  function monthReports(o, m, sales, exps) {
+  async function monthReports(o, m, sales, exps) {
     const [yy, mm] = m.split("-").map(Number), dim = new Date(yy, mm, 0).getDate();
     const isNow = m === monthNow(), N = isNow ? Math.min(dim, Number(today().slice(8, 10))) : dim;
     const monName = new Date(yy, mm - 1, 1).toLocaleDateString("en-US", { month: "long" }), mon = monName.slice(0, 3);
@@ -1154,7 +1154,8 @@
     const page1 = `<div class="soa-doc pn-doc">${head("SALES REPORT")}${info}
       ${figs([["Total sales", P(total)], ["Average per day", P(avg)], ["Highest day", P(hi), daysOf(hi)], ["Lowest day", P(lo), daysOf(lo)]])}
       ${sec("Daily Sales", `${above} of ${nRec} days on or above the average`, chart())}
-      ${sec("Sales by Day", "PHP", cols2(sTable))}</div>`;
+      ${sec("Sales by Day", "PHP", cols2(sTable))}
+      ${(await monthVerified(sales.filter((r) => r.sale_date.startsWith(m)))) ? `<div class="pn-ok">${verifiedMark()}</div>` : ""}</div>`;
     const plRows = [["Sales", total, "b"], [`Less: Cost of goods sold (${pct}, estimated)`, -Tcogs], ["Gross profit", Tgp, "sub"], ...expRows.map(([n, v]) => [n, -v, "in"]), ["Total operating expenses", -Tcost, "sub"], [Tnet < -0.004 ? "NET LOSS" : "NET PROFIT", Tnet, "net"]];
     const pTable = (idx, last) => `<table class="pn-t"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross profit</th><th class="r">Net</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r">${A(daySales[i])}</td><td class="r">${A(gp[i])}</td><td class="r ${net[i] < -0.004 ? "neg" : "pos"}">${A(net[i])}</td></tr>`).join("")}</tbody>${last ? `<tfoot><tr><td>TOTAL</td><td class="r">${A(total)}</td><td class="r">${A(Tgp)}</td><td class="r">${A(Tnet)}</td></tr></tfoot>` : ""}</table>`;
     const rentNote = rentPaid > rentSet + 0.004 ? `the rent paid, PHP ${A(rentPaid)}` : rentSet > 0 ? `the monthly rent, PHP ${A(rentSet)}${rentPaid + 0.004 < rentSet ? ` (PHP ${A(rentPaid)} paid so far)` : ""}` : "";
@@ -1225,11 +1226,23 @@
   };
   const loadBoss = async (more = []) => { await E.loadSignatures?.().catch(() => {}); const id = E.directorId?.(BOSS); await E.loadSigners?.([id, ...more].filter(Boolean)).catch(() => {}); return id; };
   const dsrNo = (o, d) => `${String(o.code || "").toUpperCase()}-${String(d || "").replace(/-/g, "")}`; // 3.99.375: SHOP-1-20261119 (SQL 165)
+  // 3.99.813: VERIFIED in the light fine lines of the papers' hidden names, on every sales report (EMON HASAN signs over it).
+  // A month is VERIFIED when he verified each of its reports; the days before Verify Sales began (314) were never asked and
+  // count as they do in the office's books, but a month with no verified report has no mark
+  const verifiedMark = () => { const v = E.hiddenWord("VERIFIED", 62); return `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">`; };
+  async function monthVerified(sales) {
+    if (!sales.length) return false;
+    const [c, first] = await Promise.all([sb.from("sales_checks").select("sale_id, status").in("sale_id", sales.map((r) => r.id)),
+      sb.from("sales_checks").select("requested_at").order("requested_at").limit(1)]).catch(() => [{ error: true }, {}]);
+    if (c.error || first.error || !first.data?.length) return false;
+    const ok = new Set((c.data || []).filter((x) => x.status === "verified").map((x) => x.sale_id)), asked = new Set((c.data || []).map((x) => x.sale_id)), start = E.isoDay(new Date(first.data[0].requested_at));
+    return ok.size > 0 && sales.every((r) => ok.has(r.id) || (!asked.has(r.id) && r.sale_date < start));
+  }
   // Report sign-off: keep the report PDF417 in the header and repeat it below the Director's stamp.
   // The lower verification block reads vertically: sales record number, PDF417, then TRX ID.
   const dsrSign = (bossId, when, stamp = "", reportCode = "", trx = "", received = {}, verified = false) => {
     // 3.99.801: a verified report: VERIFIED in the light fine lines of the paper's hidden name, where EMON HASAN signs by hand over it
-    const v = verified && E.hiddenWord("VERIFIED", 62), mark = v ? `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">` : "";
+    const mark = verified ? verifiedMark() : "";
     const boss = E.stampHtml?.(bossStamp(bossId)) || `<b>${esc(BOSS)}</b>`;
     const ack = received.total ? `<div class="dsr-ack"><b>ACKNOWLEDGMENT OF RECEIPT</b><p>I acknowledge and confirm that I received <strong>Cash PHP ${esc(received.cash)}</strong> and <strong>GCash PHP ${esc(received.gcash)}</strong>, for a total amount of <strong class="ack-total">PHP ${esc(received.total)}</strong>, for this sales report dated <strong>${esc(when)}</strong>.</p></div>` : "";
     // 3.99.374: one clean close: the acknowledgment; the cash plate | the signing line and the Director's stamp; then
@@ -1593,7 +1606,7 @@
       [...(d.pays || [])].sort((a, b) => (a.paid_date < b.paid_date ? -1 : 1)).map((r) => `<tr><td class="mono">${esc(r.receipt_no || "")}</td><td>${esc(sdate(r.paid_date))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="2">TOTAL ACCOUNT PAYMENTS</td><td class="num">${P(d.paid)}</td></tr>`);
     // the signatures
-    blocks.push(dsrSign(bossId, mdy(isoNow()))); // no Store Responsible signature; the tiles show the sums
+    blocks.push(dsrSign(bossId, mdy(isoNow()), "", "", "", {}, await monthVerified(d.sales))); // no Store Responsible signature; the tiles show the sums
     const html = [`<div class="soa-doc">${blocks.join("")}</div>`];
     // 3.99.752: the first print after opening the portal: the preview waited for the barcode maker, so the shop's logo, the
     // short rows and the signature place below were missed (company logo, 4 pages in place of 3)
