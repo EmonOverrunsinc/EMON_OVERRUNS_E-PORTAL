@@ -2383,9 +2383,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     return `<div class="inv-dir"><div class="inv-dir-sig"></div><div class="line"></div>${stampHtml(stampOf(d?.id, "EMON HASAN", "", true))}</div>`;
   }
   // 3.99.768: SYSTEMS RECORD: what the sticker showed, as plain text on the invoice and the receipt (no sticker: EMON HASAN)
-  function sysRecord(rows, id) {
+  function sysRecord(rows, id, code = "") { // code: a TRX ID that is known already
     const all = [...rows, ["Printed", E.dateTime(new Date().toISOString())], ["Printed By", S.profile?.full_name]].filter(([, v]) => v);
-    return `<div class="sys-rec">${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span><span data-trx="${esc(id || "")}"></span>
+    return `<div class="sys-rec">${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span>${code ? `<span>${esc(code)}</span>` : `<span data-trx="${esc(id || "")}"></span>`}
       <span class="sr-ver">Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}/verify</span></div>`;
   }
   function invoicePage(inv, links = [], deds = [], ins = null, ord = null) {
@@ -2990,7 +2990,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       return { ...b, st, open: op?.is_open ? op : null, order: o, sale: sl, price, amount: op ? num(sl?.total) : st === "sold" ? num(sl?.total) || price * num(b.qty) : 0,
         invoice: sl?.invoice_no || b.sheet_invoice || "", soldOn: sl?.sold_at ? String(sl.sold_at).slice(0, 10) : b.sold_date || "" };
     });
-    const LBL = { prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
+    const LBL = { ...BX?.label, prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
     const stPill = (k) => (BX ? BX.pill(k) : pill(k, LBL[k]));
     const sum = (list, f) => list.reduce((s, r) => s + num(f(r)), 0);
     const of = (k) => rows.filter((r) => r.st === k);
@@ -3071,7 +3071,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       // 3.99.59: the print like the screen: cards, with security marks against copies (fine wave lines in the background,
       // microtext lines with the serial no, the PDF417)
       $("#fbPrint").onclick = async () => {
-        const code = await E.sealCode("box", r.serial_no); // 3.99.93: the box's unique seal no
+        const trx = await sb.rpc("box_trx", { p_serial: r.serial_no }).then((x) => x.data || "", () => ""); // 3.99.798: SQL 332
         const money = r.price ? [["Price", peso(r.price)], [sold1 ? "Amount Sold" : "Amount", peso(r.amount || r.price * num(r.qty))]]
           : []; // 3.99.62: the suggested price is only a card (a guide, no amount counted)
         const cards = det.filter(([k]) => !["Pcs", "Price", "Amount", "Batch No", "Suggested Price"].includes(k)); // 3.99.103
@@ -3082,7 +3082,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           <div class="bx1-band bxp1-${r.st}"><div><small>Serial No</small><b>${esc(r.serial_no)}</b></div><div><small>Status</small><b>${r.open ? "OPEN BOX" : LBL[r.st]}</b></div><div><small>Batch No</small><b>${esc(r.batch || "—")}</b></div><div><small>Pcs</small><b>${qtyText(r.qty)}</b></div></div>
           ${money.length ? `<div class="bxp-sum money"><div><small>${esc(money[0][0])}</small><b>${money[0][1]}</b></div><div class="amt${sold1 ? "" : " sug"}"><small>${esc(money[1][0])}</small><b>${money[1][1]}</b></div></div>` : ""}
           ${E.box("Tracking", track)}
-          <div class="bxcards"><div class="bxseal-cell">${E.secSeal(r.serial_no, { kind: "box", code, trx: r.id || "" })}</div>
+          <div class="bxcards"><div class="bxtrx">${sysRecord([["Serial No", r.serial_no]], "", trx)}</div>
             ${cards.map(([k, v, n]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b>${n ? `<em>${esc(n)}</em>` : ""}</div>`).join("")}</div>
           <div class="bxsec-micro">${esc(micro)}</div></div>`], { bare: true }); // 3.99.72: no Date Printed box, no page number
       };
@@ -3204,6 +3204,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (short) {
       const { data: f } = await Promise.resolve(sb.rpc("trx_find", { p_code: short })).then((r) => r, () => ({ data: null })); if (!here()) return;
       const hit = f?.id ? await findTrx(f.id) : ""; if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; }
+      if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.798: a box, an ID card, a QC test (SQL 332)
     }
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
     const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(t); // 3.99.545: a purchase order no opens that order
@@ -3611,7 +3612,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
   };
   // shared with modules2.js and modules3.js
-  Object.assign(E, {
+  Object.assign(E, { sysRecord,
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, paper, forgetPaper, customerPicker, getCustomer, fullName, printHead, box, cell, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer

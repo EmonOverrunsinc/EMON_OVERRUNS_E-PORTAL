@@ -25,12 +25,12 @@ with t as (
   from pg_proc p where pronamespace = 'public'::regnamespace and prosecdef
     and not exists (select 1 from unnest(coalesce(proconfig, '{}')) c where c like 'search_path=%')
   union all
-  select 6, case when count(*) filter (where proname not in ('card_set_password','card_state','check_employee_card','co_paper_folder',
+  select 6, case when count(*) filter (where proname not in ('card_set_password','card_state','check_employee_card','co_paper_folder','id_photo_open','paper_check','seal_verify','trx_find',
       'delivery_add_box','delivery_complete','delivery_find_box','delivery_order','delivery_photos','delivery_remove_box','delivery_save',
       'login_email','submit_contact_message','username_available','verify_record')) = 0
     then 'OK     visitors can run only the public functions (sign-in, ID card, delivery paper with its secret code, verify, contact us)'
     else 'CHECK  other functions a visitor can run: ' || string_agg(proname, ', ') filter (where proname not in ('card_set_password','card_state',
-      'check_employee_card','co_paper_folder','delivery_add_box','delivery_complete','delivery_find_box','delivery_order','delivery_photos',
+      'check_employee_card','co_paper_folder','id_photo_open','paper_check','seal_verify','trx_find','delivery_add_box','delivery_complete','delivery_find_box','delivery_order','delivery_photos',
       'delivery_remove_box','delivery_save','login_email','submit_contact_message','username_available','verify_record')) end
   from pg_proc p where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('anon', p.oid, 'execute') and p.prorettype <> 'event_trigger'::regtype
   union all

@@ -120,7 +120,7 @@ test("Verify: the amount check says only match or no match", { skip }, () => {
 
 test("Verify: a robot is stopped after 30 tries a minute", { skip }, () => {
   const many = (fn, n) => as(null, `select count(coalesce(public.${fn}::text, '-')) from generate_series(1, ${n})`, { headers: '{"cf-connecting-ip":"203.0.113.9"}' });
-  for (const fn of ["verify_record('X-1')", "cv_verify('CV-202601-001')", "verify_insurance('INS-1')", "seal_by_ref('INV-1')", "legal_verify('LT-20260101001-ABCD')"]) {
+  for (const fn of ["verify_record('X-1')", "cv_verify('CV-202601-001')", "verify_insurance('INS-1')", "seal_by_ref('INV-1')", "paper_check('X-1')", "legal_verify('LT-20260101001-ABCD')"]) {
     assert.equal(many(fn, 30), "30", fn);
     assert.throws(() => many(fn, 31), /Too many tries/, fn);
   }
@@ -551,7 +551,7 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   const make = `reset role; insert into private.trx_codes (code, kind, record_id, revision) select 'ABCDE23456', 'doc', id, '2026-01-01+00' from public.customer_invoices where invoice_no = 'INV-202601-0001';
     insert into private.trx_codes (code, kind, record_id, revision) values ('SECRET2345', 'device', gen_random_uuid(), now()); `;
   const find = (who, code) => JSON.parse(as(who, `${make} set local role ${who ? "authenticated" : "anon"}; select public.trx_find('${code}')`).split("\n").pop());
-  assert.deepEqual(find(null, "abcde-23456"), { id: null, no: "INV-202601-0001", found: true, issued: null });
+  assert.deepEqual(find(null, "abcde-23456"), { id: null, no: "INV-202601-0001", found: true, issued: null, paper: null });
   assert.equal(find("waiting", "ABCDE-23456").id, null);
   assert.match(find("money", "ABCDE 23456").id, /^[0-9a-f-]{36}$/);
   assert.deepEqual(find("boss", "SECRE-T2345"), { found: false }, "a request's secret TRX ID is never found here");
@@ -559,6 +559,37 @@ test("Encrypted TRX ID: one for each record, found by anyone with the paper, the
   const list = JSON.parse(as("money", "select public.trx_find(public.doc_trx() ->> 'new')"));
   assert.ok(list.found && list.issued && !list.no, "a list: when it was printed");
   for (const who of [null, "waiting"]) assert.throws(() => as(who, "select public.doc_trx()"), /permission denied|Active account/);
+});
+
+test("Verification of an ID card: photo, name, position, place and start for anyone, only while the card is valid; no list of photos", { skip }, () => {
+  const CARD = "c3000000-0000-4000-8000-000000000001", PIC = `employee/${EMP}/photo_1.jpg`;
+  const make = (more = "") => `reset role; set local session_replication_role = replica;
+    update public.employees set middle_name = 'Dela', position = 'Store Manager', date_hired = '2025-03-01', address = 'HOME ADDRESS 5', phone = '0917', work_location = 'REGIONAL OFFICE MANILA', photo_path = '${PIC}' where id = '${EMP}';
+    insert into public.employee_cards (id, employee_id, card_no, valid_until, activated_at) values ('${CARD}', '${EMP}', 'EOID-2026-0077', current_date + 30, now());
+    insert into public.security_seals (code, kind, ref, serial) values ('2577295327642521', 'idcard', 'EOID-2026-0077', '2026-000777');
+    insert into public.box_stock (serial_no, product, brand, qty, batch) values ('ZZ20260001', 'SHIRT', 'B', 12, 'ZZ');
+    insert into private.trx_codes (code, kind, record_id, revision) values ('CARDX23456', 'doc', '${CARD}', '2026-01-01+00'), ('BXXXX23456', 'doc', md5('box|ZZ20260001')::uuid, '2026-01-01+00');
+    insert into storage.objects (bucket_id, name) values ('records', '${PIC}'), ('records', 'employee/${EMP}/id_front.jpg'); ${more};
+    set local session_replication_role = origin; set local role anon; `;
+  const get = (q, more) => JSON.parse(as(null, `${make(more)} select ${q}`).split("\n").pop());
+  const card = get("public.paper_check('eoid-2026-0077')");
+  assert.deepEqual(card, { found: true, kind: "idcard", ref: "EOID-2026-0077", person: { state: "VALID", name: "BEN DELA REYES", position: "Store Manager", work_place: "REGIONAL OFFICE MANILA", start_work: "2025-03-01", photo: PIC } });
+  assert.deepEqual(get("public.paper_check('2026-000777')"), card, "the sticker no of a card printed before");
+  assert.deepEqual(get("public.trx_find('CARDX-23456')").paper, card, "its TRX ID");
+  assert.equal(get("public.trx_find('BXXXX-23456')").paper.pcs, 12, "a box by its TRX ID");
+  assert.equal(get("public.paper_check('ZZ20260001')").found, false, "a visitor cannot count the boxes by their serial no");
+  const files = (more, op = "storage.object.sign") => as(null, `${make(more)} set local storage.operation = '${op}'; select name from storage.objects`).split("\n").pop();
+  assert.equal(files(), PIC, "only the photo of the card, no other file of the employee");
+  assert.notEqual(files("", "storage.object.list"), PIC, "no list");
+  for (const [more, state] of [["update public.employee_cards set status = 'blocked' where id = '" + CARD + "'", "BLOCKED"], ["update public.employee_cards set valid_until = current_date - 3 where id = '" + CARD + "'", "EXPIRED"],
+    ["update public.employees set status = 'terminated' where id = '" + EMP + "'", "NOT VALID"], ["update public.employee_cards set activated_at = null where id = '" + CARD + "'", "NOT ACTIVATED"]]) {
+    assert.deepEqual(get("public.paper_check('EOID-2026-0077')", more).person, { state }, "no name and no photo: " + state);
+    assert.notEqual(files(more), PIC, state);
+  }
+  const many = (n) => as(null, `${make()} select count(*) from generate_series(1, ${n}) g where (public.paper_check('EOID-2026-0077') ->> 'found')::boolean`, { headers: '{"cf-connecting-ip":"9.9.9.9"}' });
+  assert.throws(() => many(11), /Too many tries/);
+  assert.throws(() => as(null, "select public.box_trx('ZZ20260001')"), /permission denied/);
+  assert.match(as("boss", `${make().replace("set local role anon", "set local role authenticated")} select public.box_trx('ZZ20260001') || (public.trx_find('BXXXX-23456') ->> 'no')`).split("\n").pop(), /^BXXXX-23456ZZ20260001$/);
 });
 
 test("Blacklist check: a match is stopped by the server, saved and linked; it opens once after the Director approves", { skip }, () => {
