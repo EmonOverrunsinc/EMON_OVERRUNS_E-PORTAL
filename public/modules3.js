@@ -485,7 +485,7 @@
           : `${ic("x")} NOT THE SAME: ${esc(peso(typed))} is not the amount on record. The paper may have been changed. Do not accept it, and <a href="#contact">contact us</a>.`);
       };
     };
-    // 3.99.802: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
+    // 3.99.806: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
     // card shows the employee, a box what is in it; an invoice, a receipt and a certificate open as their record
     const showPaper = async (d) => {
       if (["invoice", "receipt", "coverage"].includes(d.kind)) { check._paper = true; try { await check(d.ref); } finally { check._paper = false; } return; }
@@ -522,7 +522,11 @@
       const short = trx ? "" : E.trxTyped(t);
       if (short) {
         $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the TRX ID")}</div>`;
-        const { data: hit } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        const { data: hit, error: te } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        if (/too many/i.test(te?.message || "")) { // the paper may be right: it is not said to be wrong
+          if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(te.message)}</div></div>`;
+          return;
+        }
         if (hit?.found && !hit.no) {
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
           return;
@@ -632,7 +636,7 @@
     };
     if (code) run(code); else $("#vfCode").focus();
   };
-  // 3.99.802: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
+  // 3.99.806: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
   // office, never the home address) and start of work. A card that is not valid shows no person.
   const fieldsTable = (rows) => `<table class="vf-fields"><tbody>${rows.filter(([, v]) => v != null && v !== "").map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`;
   // the photo is asked for as a visitor, so everyone sees the same page (a login may not open employee files)
@@ -786,7 +790,7 @@
   }
   V.contacts = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("contacts", "Inbox", `
+    E.shell("contacts", "Website Messages", `
       <div class="tabs" id="ctF"><button type="button" class="on" data-f="new">New</button><button type="button" data-f="replied">Replied</button><button type="button" data-f="">All</button></div>
       <div id="ctRes">${busy()}</div>`);
     const fresh = E.loadGuard();

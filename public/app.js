@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.802"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.806"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.802"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.806"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1083,7 +1083,7 @@
     S.mainDirector = md === true; S.position = (data && emp?.position) || "";
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
     // 3.63: a staff login sees amounts only with "13 See Balances & History"; the screen carries the login's name (against screenshots)
-    S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && Array.isArray(data.modules) && !data.modules.includes("money");
+    S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && !data.modules?.includes("money");
     S.hideMoneyBase = S.hideMoney;
     staffMark(data);
   }
@@ -1147,15 +1147,6 @@
       btn.textContent = `${label} (${n--}s)`;
     }
     tick();
-  }
-  // Email or username → the email the account signs in with.
-  async function loginEmail(id) {
-    const v = String(id || "").trim();
-    if (!v) return "";
-    if (v.includes("@")) return v.toLowerCase();
-    const { data, error } = await sb.rpc("login_email", { p_login: v });
-    if (error) { console.error(error); return ""; }
-    return data || "";
   }
 
   // 3.99.75: passkeys: what this device can do, and the words for a passkey problem
@@ -1232,9 +1223,10 @@
   const stoppedFor = (d) => (d?.blocked ? `Too many wrong passwords. Sign in is stopped here for ${d.minutes} minute${d.minutes === 1 ? "" : "s"}. Use your Face ID or fingerprint, or ask EMON HASAN.` : "");
   const askGuard = async (fn, args) => { await window.EO.placeReady; const r = await Promise.race([sb.rpc(fn, args), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null); return r?.data || null; };
   const loginStopped = async (login) => stoppedFor(await askGuard("login_state", { p_login: login }));
+  const triesLeft = (d) => (d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "");
   async function wrongPassword(login) {
     const d = await askGuard("login_failed", { p_login: login, p_name: thisDevice() });
-    return { stopped: stoppedFor(d), left: d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "" };
+    return { stopped: stoppedFor(d), left: triesLeft(d) };
   }
   const thisDevice = () => window.EO.deviceName?.() || "";
   // Face ID / fingerprint just added on this approved device: the server lets it confirm a stopped login later
@@ -1327,10 +1319,25 @@
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
       let email = id.toLowerCase();
       if (!id.includes("@")) {
-        const { data, error } = await within(30000, sb.rpc("login_email", { p_login: id }), { error: late });
-        if (error) { setBusy(form, false); console.error(error); return lgFail("The server did not answer. Check your internet, then press Sign In again.", `${error.message || ""}${error.status ? ` (HTTP ${error.status})` : ""}`); }
-        if (!data) { setBusy(form, false); fieldErr("lgId", "No account has this login."); $("#lgId").focus(); return lgFail(`No account uses the login “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
-        email = data;
+        // 3.99.796: the server checks the EOID and the password together (SQL 331) and counts a wrong try itself
+        await window.EO.placeReady;
+        let { data, error } = await within(30000, sb.rpc("login_check", { p_login: id, p_password: password, p_name: thisDevice() }), { error: late });
+        if (error?.code === "PGRST202") { // a server without SQL 331 yet
+          ({ data, error } = await within(30000, sb.rpc("login_email", { p_login: id }), { error: late }));
+          data = { ok: !!data, email: data };
+        }
+        if (error) {
+          setBusy(form, false); console.error(error.message);
+          return /too many/i.test(error.message || "") ? lgFail("Too many tries. Wait 1 minute, then sign in again.") : lgFail("The server did not answer. Check your internet, then press Sign In again.", `${error.message || ""}${error.status ? ` (HTTP ${error.status})` : ""}`);
+        }
+        if (!data?.ok) {
+          setBusy(form, false); $("#lgPass").value = "";
+          const stopped = stoppedFor(data);
+          if (stopped) return lgFail(stopped, "", true);
+          fieldErr("lgPass", "Wrong EOID or password."); $("#lgPass").focus();
+          return lgFail(`Wrong EOID or password.${triesLeft(data)} The first time, sign in with your ID card.`);
+        }
+        email = data.email;
       }
       const stop = await loginStopped(id);
       if (stop) { setBusy(form, false); $("#lgPass").value = ""; return lgFail(stop, "", true); }
@@ -1353,7 +1360,7 @@
         const w = await wrongPassword(id);
         if (!form.isConnected) return;
         if (w.stopped) return lgFail(w.stopped, "", true);
-        return lgFail((id.includes("@") ? `Wrong password, or no account uses ${email}.` : `Wrong password for “${id.toUpperCase()}”.`) + `${w.left} Check Caps Lock, or press “Forgot password?”.`);
+        return lgFail(`Wrong login or password.${w.left} Check Caps Lock, or press “Forgot password?”.`);
       }
       const why = timedOut(error) ? "The server did not answer. Check your internet, then press Sign In again."
         : error.status === 429 || /rate limit|too many|security purposes/i.test(m) ? "Too many tries. Wait 5 minutes, then sign in again."
@@ -1504,9 +1511,9 @@
   function renderForgot(preset = "") {
     authFrame("Forgot Password", `<form class="wbody login-form" id="fgForm" novalidate>
       ${brandBlock()}
-      <p>Enter your email or username. We will email you a code to set a new password.</p>
+      <p>Enter the email of your login. We will email you a code to set a new password.</p>
       <label class="fl" for="fgId">Email</label>
-      <input type="text" id="fgId" autocapitalize="none" spellcheck="false" value="${esc(preset)}" required>
+      <input type="email" id="fgId" autocapitalize="none" autocomplete="email" spellcheck="false" value="${esc(preset.includes("@") ? preset : "")}" required>
       <button class="btn primary big" type="submit">Send Code</button>
       <div class="login-links"><button type="button" class="linkbtn" id="fgBack">Back to Sign In</button></div>
     </form>`);
@@ -1514,11 +1521,9 @@
     $("#fgBack").onclick = () => renderLogin("signin", $("#fgId").value.trim());
     $("#fgForm").onsubmit = async (e) => {
       e.preventDefault();
-      const id = $("#fgId").value.trim();
-      if (!id) return toast("Please enter your email or username.", true);
+      const email = $("#fgId").value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address.", true);
       setBusy(e.target, true, "Sending");
-      const email = await loginEmail(id);
-      if (!email) { setBusy(e.target, false); return toast(`No account uses the username “${id}”.`, true); }
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect() });
       setBusy(e.target, false);
       if (error) return fail(error, "Could not send the code");
@@ -1782,12 +1787,12 @@
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
     custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
   };
-  // Admins see everything; NULL modules = all (older accounts).
+  // Admins see everything; everyone else opens the menus on their own list (3.99.796: no list = no menu).
   // 3.31: Employees, Payroll and Job Applications come with EO-Office (there is no Employee (HR) access any more)
   // SQL 270: one Billing for the one office: the old "Manila Billing" access opens it too; an employee who replaces another
   // today has the stores for that day
   const hasModule = (m) => { const mine = S.profile?.modules;
-    return !m || isAdmin() || isCoAdmin() || !mine || mine.includes(m === "employees" ? "eooffice" : m) || (m === "billing" && mine.includes("mbilling")) || (m === "outlets" && !!S.workday?.cover); };
+    return !m || isAdmin() || isCoAdmin() || !!mine && (mine.includes(m === "employees" ? "eooffice" : m) || (m === "billing" && mine.includes("mbilling")) || (m === "outlets" && !!S.workday?.cover)); };
   // 3.96: the statements of account only for those who see the money history (EMON HASAN, or "13 See Balances & History")
   const canOpen = (key) => { if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
   // Staff may add records in the sections they can open; viewers only look.
@@ -1796,7 +1801,7 @@
     ["verify", "Verification", () => true, "shield"],
     ["requests", "Requests", () => isAdmin() || !!S.requestKinds?.length, "check"], // 3.99.745: every request in one list; 3.99.747: an employee sees the own area
     ["changes", "Corrections", () => isAdmin(), "edit"],
-    ["contacts", "Inbox", () => isAdmin(), "mail"],
+    ["contacts", "Website Messages", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
@@ -2806,8 +2811,8 @@
   const setTrx = (id) => { trxSet = { id: UUID_RE.test(String(id || "")) ? String(id) : "", at: location.hash }; markTrx(); };
   // the TRX ID of the transaction page open now ("" on other pages)
   const trxNow = () => { const [key, arg] = location.hash.slice(1).split("/"); return !TRX_KEYS.has(key) ? "" : UUID_RE.test(arg || "") ? arg : trxSet.at === location.hash ? trxSet.id : ""; };
-  // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like 7KM4Q-X9TRB) that only the server
-  // can turn back into the record (SQL 317). docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
+  // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like E97359865, before SQL 335
+  // like 7KM4Q-X9TRB) that only the server can turn back into the record. docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
   const trxKept = new Map();
   const docTrx = async (ids) => {
     if (!ids) { const { data, error } = await sb.rpc("doc_trx"); if (error || !data?.new) throw error || new Error("No TRX ID"); return data.new; }
@@ -2823,8 +2828,9 @@
   const putTrx = (spots, m) => spots.forEach((s) => { const c = m[s.dataset.trx.toLowerCase()]; s.textContent = c ? (s.dataset.say || "") + c : ""; });
   const fillTrx = async (root) => { const s = $$("[data-trx]", root); if (s.length) putTrx(s, await docTrx(s.map((x) => x.dataset.trx))); };
   const TRX_CODE = /^(?:TRX\s*(?:ID)?\s*)?([2-9A-HJ-NP-Z]{5})([\s-]?)([2-9A-HJ-NP-Z]{5})$/i;
+  const TRX_NEW = /^(?:TRX\s*(?:ID)?\s*)?(E)[\s-]?(?!2\s?0)(\d{4})[\s-]?(\d{4})$/i; // never 20 after the E: a box serial no (E20260667)
   // the TRX ID in what was typed or scanned ("" when it is something else: ten letters in a row are a name)
-  const trxTyped = (t) => { const m = TRX_CODE.exec(String(t || "").trim()); return m && (m[2] === "-" || /^TRX/i.test(t.trim()) || /\d/.test(m[1] + m[3])) ? `${m[1]}-${m[3]}`.toUpperCase() : ""; };
+  const trxTyped = (t) => { const s = TRX_NEW.exec(String(t || "").trim()); if (s) return (s[1] + s[2] + s[3]).toUpperCase(); const m = TRX_CODE.exec(String(t || "").trim()); return m && (m[2] === "-" || /^TRX/i.test(t.trim()) || /\d/.test(m[1] + m[3])) ? `${m[1]}-${m[3]}`.toUpperCase() : ""; };
   const markTrx = () => {
     const h = document.querySelector(".band h1"); if (!h) return;
     const id = trxNow();
@@ -2833,7 +2839,7 @@
     el?.remove();
     if (!id) return;
     const code = trxKept.get(id.toLowerCase()) || "";
-    h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "XXXXX-XXXXX")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "E00000000")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
     drawRecMarks();
     Promise.resolve(sb.rpc("doc_version", { p_id: id })).then(({ data }) => setRecMark(id, "fix", !!data?.corrected_at), () => {});
     if (!code) docTrx([id]).then((m) => { const l = document.querySelector(".band .trx-line"), c = m[id.toLowerCase()]; if (c && l?.dataset.id === id) { l.querySelector("b").textContent = c; l.classList.remove("trx-wait"); } }, () => {});
@@ -4383,10 +4389,10 @@
             if (!(data?.signed && data.state === "VALID")) return;
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
-              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
+              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">SIGNATURE ID ${esc(String(data.serial || ""))}</span>`); return; }
               // 3.99.776: on the Invoice and the Receipt a line of the record, above Verify
               const ver = page.querySelector(".sys-rec > .sr-ver");
-              if (ver) ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`);
+              if (ver) ver.insertAdjacentHTML("beforebegin", `<span>Signature ID</span><span>${esc(String(data.serial || ""))}</span>`);
             });
           }, () => {})
         : null
@@ -4708,8 +4714,8 @@
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
     if (error || !data?.signed || (location.hash || "") !== h || $("#esSig")) return;
     const ok = data.state === "VALID";
-    // 3.99.493: one small line, like the mark on the papers: DIGITAL SIGNATURE VERIFIED · number · who · date
-    const word = ok ? "DIGITAL SIGNATURE VERIFIED" : data.state === "CHANGED" ? "DIGITAL SIGNATURE · CHANGED AFTER SIGNING" : "DIGITAL SIGNATURE · INVALID";
+    // 3.99.493: one small line, like the mark on the papers: SIGNATURE ID VERIFIED · number · who · date
+    const word = ok ? "SIGNATURE ID VERIFIED" : data.state === "CHANGED" ? "SIGNATURE ID · CHANGED AFTER SIGNING" : "SIGNATURE ID · INVALID";
     const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${many(data.count, "signature")}`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
     const hero = $("#main .cust-hero, #main .os-hero, #main .ep-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
@@ -5061,7 +5067,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),

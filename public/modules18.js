@@ -115,7 +115,7 @@
 
   // 3.99.529: EMPLOYEES HAS ITS OWN MENU (no longer inside Manila Office): Employees (the dashboard and every employee),
   // Payroll, Job Applications, Positions and ID Cards (every EOID card and the card applications waiting for the Director)
-  const EMP_TABS = [["employees", "t_group", "Employees"], ["payroll", "t_account_balance_wallet", "Payroll"], ["cardapps", "t_description", "Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
+  const EMP_TABS = [["employees", "t_group", "Employees"], ["payroll", "t_account_balance_wallet", "Payroll"], ["cardapps", "t_description", "Card Applications", () => isAdmin()], // 3.99.543: the EOID card applications · 3.99.542: no Job Applications / Positions tabs (the pages stay: the Dashboard links a waiting application)
     ["idcards", "t_id_card", "ID Cards", () => isAdmin()],
     ["printreqs", "print", "Print Requests", () => isAdmin()]]; // 3.99.733: from the Download Log, which is gone
   // 3.99.659: the sections as icon tiles in one row
@@ -301,7 +301,7 @@
   V.cardapps = async () => {
     if (!isAdmin()) { location.hash = "employees"; return; }
     let f = "all";
-    E.shell("cardapps", "EOID Card Applications", `${empTabs("cardapps")}<section id="caWait">${busy()}</section>
+    E.shell("cardapps", "Card Applications", `${empTabs("cardapps")}<section id="caWait">${busy()}</section>
       <section class="emd-bar ca-bar"><div class="seg" id="caF" role="group" aria-label="Show">${[["all", "All"], ["NEW", "New"], ["RENEWAL", "Renewal"], ["REISSUE", "Reissue"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
         <input type="search" id="caQ" placeholder="Search name, ref no, card no" aria-label="Search applications"></section><div id="caRes">${busy()}</div>`);
     const here = E.stillHere();
@@ -569,7 +569,7 @@
       const typed = {};
       const form = (why = "", locked = false) => {
         draw(`${why ? `<p class="rq-bad" role="alert">${ic("x")} ${esc(why)}</p>` : `<p class="rq-hint">Take the signed paper and type what is printed on it.</p>`}
-          <label for="rqTrx">TRX ID<input id="rqTrx" class="mono" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" value="${esc(typed.trx || "")}"></label>
+          <label for="rqTrx">TRX ID<input id="rqTrx" class="mono" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="E97359865" value="${esc(typed.trx || "")}"></label>
           ${(r.ask || []).map((a) => `<label for="rq_${esc(a.key)}">${esc(a.label)}<input id="rq_${esc(a.key)}" data-k="${esc(a.key)}" type="text" maxlength="120" autocomplete="off" value="${esc(typed[a.key] || "")}"></label>`).join("")}`,
         `<button type="button" class="btn danger" data-no>${ic("x")} Reject</button><span class="grow"></span><button type="button" class="btn primary" data-go${locked ? " disabled" : ""}>${ic("shield")} Verify</button>`);
         $("[data-no]", foot).onclick = reject; $("[data-go]", foot).onclick = verify;

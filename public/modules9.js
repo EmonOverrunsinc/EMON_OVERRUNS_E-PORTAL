@@ -140,7 +140,7 @@
       <div class="idc-foot">${FOOT}<b>${esc(d.card.card_no)}</b></div>
     </div>`;
   }
-  // 3.99.802: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
+  // 3.99.806: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
   // name, the position, the TRX ID (the check) and the digital signature no of who approved the card
   function backRecord(d) {
     const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");
@@ -689,7 +689,7 @@
     if (!el?.isConnected || el.querySelector(".es-box")) return;
     const { data, error } = await Promise.resolve(sb.rpc("my_esign")).then((r) => r, () => ({ error: true }));
     if (error || !el.isConnected) return;
-    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Digital Signature</b>
+    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Signature ID</b>
       ${data?.serial ? `<small class="mono">${esc(data.serial)} · valid until ${esc(mdy(data.valid_until))} · ${Number(data.signed || 0)} records signed</small>` : `<small>Issued when your ID card is activated.</small>`}
       <span class="pill ${data?.active ? "approved" : "pending"}">${data?.active ? "ACTIVE" : "NOT ACTIVE · VIEW ONLY"}</span></div></section>`);
   }

@@ -44,7 +44,7 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["purchase", "Lot Purchases", "purchase"], ["billing", "Billing", "billing"], ["inventory", "E-Bills", "inventory"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Collection Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["purchase", "Lot Purchases", "purchase"], ["billing", "Billing", "billing"], ["inventory", "E-Bills", "inventory"]]
     .filter((x) => E.hasModule(x[2]) && (!["eooffice", "purchase"].includes(x[2]) || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
@@ -247,7 +247,7 @@
   // 3.99.108: the sticker in the security layout: microtext lines "EMON OVERRUNS · QC TEST RESULT · QC no" (whole words)
   const qcMicro = (t) => `<div class="qc-micro">${Array.from({ length: 5 }, () => [C.company.name, "QUALITY REPORT", t.qc_no]).flat().map((w) => `<span>${esc(w)}</span>`).join("")}</div>`;
   // The 2 stickers on plain paper: nothing else on the page (no heading, no footer, no date).
-  // 3.99.802: no security seal on it (asked by EMON HASAN): its TRX ID is the check
+  // 3.99.806: no security seal on it (asked by EMON HASAN): its TRX ID is the check
   // 3.99.588: THE STICKER IN A NEW LANDSCAPE LAYOUT, 86 x 54 mm (the size of the box on the QC Test Form): one goes on the box of
   // the goods, the other in the box on the form. Left: the barcode with the QC no and the TRX ID; right: the details and
   // the result; the microtext lines along its top and bottom
