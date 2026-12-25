@@ -8175,3 +8175,10 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .slog i { display: inline-block; font-style: normal; transform-origin: 0 50%; }
 /* 3.99.795: while a page loads, its footer waits below the screen (it no longer jumps down when the records arrive) */
 #main:has(.loading.sk) { min-height: 100vh; }
+/* SQL 333: the authenticator app: My Profile (link, recovery codes) and the stopped login */
+.otp-win { display: grid; justify-items: center; gap: 12px; text-align: center; } .otp-win p { margin: 0; } .otp-win .dc-qr { width: 200px; height: 200px; image-rendering: pixelated; border: 1px solid #e1e7f3; border-radius: 12px; }
+.otp-win form { display: grid; gap: 8px; width: min(320px, 100%); } .otp-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: min(320px, 100%); text-align: left; } .otp-key small { grid-column: 1 / -1; color: #5a6b8c; } .otp-key b { overflow-wrap: anywhere; color: #1d4fb0; }
+.otp-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(320px, 100%); margin: 0; padding: 0; list-style: none; } .otp-codes li { padding: 9px 4px; border-radius: 10px; background: #eef3fc; color: #1d4fb0; font: 700 16px/1.2 var(--font-mono); letter-spacing: .04em; user-select: all; }
+.otp.otp-rec { letter-spacing: .1em; text-transform: uppercase; } .otp.otp-rec::placeholder { opacity: .45; }
+#main .me-tile#mpOtp[hidden] { display: none; } #mpOtp .pin-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.dev-or[hidden] { display: none; } .vp-pw::placeholder { font: 500 16px/1.4 var(--font-arial); letter-spacing: normal; }

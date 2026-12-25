@@ -3384,6 +3384,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
+        <section class="me-tile" id="mpOtp" hidden></section>
       </div>
       <div class="me-grid me-two"><div id="mpPk" hidden></div></div>
       <h3 class="me-h" id="mpDevH" hidden>${ic("device")} My Devices</h3><div class="me-dev" id="mpDev" hidden></div>
@@ -3411,6 +3412,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
+    E.otpBox?.();
     E.agreementsBox?.($("#mpAgr"), { profile_id: S.profile.id, role: S.profile.role });
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
     if ($("#mpDel")) $("#mpDel").onclick = async () => {
@@ -3515,7 +3517,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "GPS") : ""}</div></div>
+        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
