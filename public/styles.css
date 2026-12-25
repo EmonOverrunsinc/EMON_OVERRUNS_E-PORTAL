@@ -8024,7 +8024,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 /* 3.99.795: while a page loads, its footer waits below the screen (it no longer jumps down when the records arrive) */
 #main:has(.loading.sk) { min-height: 100vh; }
 
-/* 3.99.798: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
+/* 3.99.802: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
 .page .bxcards > .bxtrx { grid-column: 3; grid-row: 1 / span 3; align-self: start; } .page .bxtrx .sys-rec, .page .cv3-trx .sys-rec { margin: 0; gap: .4mm 3mm; max-width: 100%; }
 .page .cv3-trx .sys-rec > span, .page .bxtrx .sys-rec > span { overflow-wrap: anywhere; }
 .qc-l-trx { flex: none; padding: 2mm 2mm 0; text-align: center; color: #1b2433; } .qc-l-trx b { display: block; font: 700 10.5px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; } .qc-l-trx small { display: block; font-size: 6px; font-weight: 700; letter-spacing: .06em; color: #55617a; }

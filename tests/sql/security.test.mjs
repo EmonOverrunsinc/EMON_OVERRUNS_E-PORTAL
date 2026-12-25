@@ -755,7 +755,7 @@ test("Agreements: a running number for each year, never changed; the saved agree
 
 test("USER AGREEMENT: one for every login, the server keeps the proof, the older agreements stay", { skip }, () => {
   const old = `('PORTAL 4.00 · T', 'LT-20261130001-OLD1')`, ses = "50000000-0000-4000-8000-0000000000aa";
-  const setup = `reset role; update public.company_settings set legal_version = '5.00 · T' where id = 1;
+  const setup = `reset role; update public.company_settings set legal_version = '5.00 · T', legal_paused = false where id = 1;
     insert into auth.users (id, email) values ('${U.money}', 'money@example.test') on conflict do nothing;
     insert into auth.sessions (id, user_id, created_at) values ('${ses}', '${U.money}', '2026-12-25 01:02+08');
     insert into public.legal_acceptances (user_id, full_name, role, terms_hash, accepted_at, terms_version, ref_no) select '${U.money}', 'MONEY STAFF', 'staff', repeat('a', 64), '2026-11-30'::timestamptz, * from (values ${old}) v;
@@ -767,6 +767,7 @@ test("USER AGREEMENT: one for every login, the server keeps the proof, the older
   const accept = (details, ver = "USER 5.00 · T", hash = "b".repeat(64)) => `(select to_jsonb(r) from public.accept_legal_terms('${ver}', '${hash}', 'PHONE', '${JSON.stringify(details)}', '{"status":"allowed","lat":14.5,"lng":121}', null) r)`;
   const good = { typed_name: " nina  de reyes ", read_to_end: true, screen: "390x844", phone: "0999 FAKE" };
   assert.equal(go("money", "select public.is_active()"), "f", "the older agreement does not open the new one");
+  assert.equal(go("money", "reset role; update public.company_settings set legal_paused = true where id = 1; set local role authenticated; select public.is_active()"), "t", "SQL 334: nobody is asked while it is paused");
   assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "ANA CRUZ" })}`), /not the same as your record: NIÑA DE REYES/);
   assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "" })}`), /Type your full name/);
   assert.throws(() => go("money", `select ${accept({ typed_name: "NIÑA DE REYES" })}`), /to the end/);

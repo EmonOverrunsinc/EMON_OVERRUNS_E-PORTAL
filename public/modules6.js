@@ -247,7 +247,7 @@
   // 3.99.108: the sticker in the security layout: microtext lines "EMON OVERRUNS · QC TEST RESULT · QC no" (whole words)
   const qcMicro = (t) => `<div class="qc-micro">${Array.from({ length: 5 }, () => [C.company.name, "QUALITY REPORT", t.qc_no]).flat().map((w) => `<span>${esc(w)}</span>`).join("")}</div>`;
   // The 2 stickers on plain paper: nothing else on the page (no heading, no footer, no date).
-  // 3.99.798: no security seal on it (asked by EMON HASAN): its TRX ID is the check
+  // 3.99.802: no security seal on it (asked by EMON HASAN): its TRX ID is the check
   // 3.99.588: THE STICKER IN A NEW LANDSCAPE LAYOUT, 86 x 54 mm (the size of the box on the QC Test Form): one goes on the box of
   // the goods, the other in the box on the form. Left: the barcode with the QC no and the TRX ID; right: the details and
   // the result; the microtext lines along its top and bottom
