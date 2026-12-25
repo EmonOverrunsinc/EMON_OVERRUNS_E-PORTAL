@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.799"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.801"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.799"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.801"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2881,8 +2881,8 @@
   const setTrx = (id) => { trxSet = { id: UUID_RE.test(String(id || "")) ? String(id) : "", at: location.hash }; markTrx(); };
   // the TRX ID of the transaction page open now ("" on other pages)
   const trxNow = () => { const [key, arg] = location.hash.slice(1).split("/"); return !TRX_KEYS.has(key) ? "" : UUID_RE.test(arg || "") ? arg : trxSet.at === location.hash ? trxSet.id : ""; };
-  // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like 7KM4Q-X9TRB) that only the server
-  // can turn back into the record (SQL 317). docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
+  // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like E97359865, before SQL 335
+  // like 7KM4Q-X9TRB) that only the server can turn back into the record. docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
   const trxKept = new Map();
   const docTrx = async (ids) => {
     if (!ids) { const { data, error } = await sb.rpc("doc_trx"); if (error || !data?.new) throw error || new Error("No TRX ID"); return data.new; }
@@ -2898,8 +2898,9 @@
   const putTrx = (spots, m) => spots.forEach((s) => { const c = m[s.dataset.trx.toLowerCase()]; s.textContent = c ? (s.dataset.say || "") + c : ""; });
   const fillTrx = async (root) => { const s = $$("[data-trx]", root); if (s.length) putTrx(s, await docTrx(s.map((x) => x.dataset.trx))); };
   const TRX_CODE = /^(?:TRX\s*(?:ID)?\s*)?([2-9A-HJ-NP-Z]{5})([\s-]?)([2-9A-HJ-NP-Z]{5})$/i;
+  const TRX_NEW = /^(?:TRX\s*(?:ID)?\s*)?(E)[\s-]?(?!2\s?0)(\d{4})[\s-]?(\d{4})$/i; // never 20 after the E: a box serial no (E20260667)
   // the TRX ID in what was typed or scanned ("" when it is something else: ten letters in a row are a name)
-  const trxTyped = (t) => { const m = TRX_CODE.exec(String(t || "").trim()); return m && (m[2] === "-" || /^TRX/i.test(t.trim()) || /\d/.test(m[1] + m[3])) ? `${m[1]}-${m[3]}`.toUpperCase() : ""; };
+  const trxTyped = (t) => { const s = TRX_NEW.exec(String(t || "").trim()); if (s) return (s[1] + s[2] + s[3]).toUpperCase(); const m = TRX_CODE.exec(String(t || "").trim()); return m && (m[2] === "-" || /^TRX/i.test(t.trim()) || /\d/.test(m[1] + m[3])) ? `${m[1]}-${m[3]}`.toUpperCase() : ""; };
   const markTrx = () => {
     const h = document.querySelector(".band h1"); if (!h) return;
     const id = trxNow();
@@ -2908,7 +2909,7 @@
     el?.remove();
     if (!id) return;
     const code = trxKept.get(id.toLowerCase()) || "";
-    h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "XXXXX-XXXXX")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
+    h.insertAdjacentHTML("afterend", `<div class="trx-line${code ? "" : " trx-wait"}" data-id="${esc(id)}"><span class="trx-pill"><small>TRX ID</small><b class="mono">${esc(code || "E00000000")}</b><button type="button" class="trx-copy" aria-label="Copy the TRX ID">${ic("copy")}</button></span></div>`);
     drawRecMarks();
     Promise.resolve(sb.rpc("doc_version", { p_id: id })).then(({ data }) => setRecMark(id, "fix", !!data?.corrected_at), () => {});
     if (!code) docTrx([id]).then((m) => { const l = document.querySelector(".band .trx-line"), c = m[id.toLowerCase()]; if (c && l?.dataset.id === id) { l.querySelector("b").textContent = c; l.classList.remove("trx-wait"); } }, () => {});
@@ -5146,7 +5147,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
