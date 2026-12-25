@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.808"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.809"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.808"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.809"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1225,7 +1225,7 @@
     }
     tick();
   }
-  // 3.99.808: THE DASHES OF A NUMBER ARE OPTIONAL (asked by EMON HASAN): EOID20260006, eoid 2026 0006 and EOID-2026-0006 are
+  // 3.99.809: THE DASHES OF A NUMBER ARE OPTIONAL (asked by EMON HASAN): EOID20260006, eoid 2026 0006 and EOID-2026-0006 are
   // the same number at Sign In, in every search and in Verification. tests/numbers.test.mjs
   // <numbers>
   const bareNo = (v) => String(v || "").toUpperCase().replace(/[\s-]/g, "");
@@ -3951,7 +3951,7 @@
     (data || []).forEach((r) => { if (r.employee_no) eoidKnown.set(String(r.employee_no).toUpperCase(), r.card_no || ""); });
     nums.forEach((x) => { if (!eoidKnown.has(x)) eoidKnown.set(x, ""); });
   };
-  // 3.99.808: the employee numbers behind an EOID (typed with or without its dashes, or only its first part)
+  // 3.99.809: the employee numbers behind an EOID (typed with or without its dashes, or only its first part)
   const eoidEmployees = async (t) => { const b = bareNo(t); if (!/^EOID\d+$/.test(b)) return []; await eoidsReady(); return [...eoidKnown].filter(([, c]) => bareNo(c).startsWith(b)).map(([n]) => n); };
   // every employee's EOID, once per sign-in (a new card: eoidsReady(true))
   function eoidsReady(again = false) {
