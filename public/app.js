@@ -4468,10 +4468,10 @@
             if (!(data?.signed && data.state === "VALID")) return;
             $$(".page", pv).forEach((page) => {
               // 3.99.754: on the sales reports of a store only a tiny line under the Director's name (EMON HASAN)
-              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">DIGITAL SIGNATURE ${esc(String(data.serial || ""))}</span>`); return; }
+              if (page.matches(".dsr-page")) { page.querySelector(".dsr-close .dc-sign")?.insertAdjacentHTML("beforeend", `<span class="dc-es">SIGNATURE ID ${esc(String(data.serial || ""))}</span>`); return; }
               // 3.99.776: on the Invoice and the Receipt a line of the record, above Verify
               const ver = page.querySelector(".sys-rec > .sr-ver");
-              if (ver) ver.insertAdjacentHTML("beforebegin", `<span>Digital Signature</span><span>${esc(String(data.serial || ""))}</span>`);
+              if (ver) ver.insertAdjacentHTML("beforebegin", `<span>Signature ID</span><span>${esc(String(data.serial || ""))}</span>`);
             });
           }, () => {})
         : null
@@ -4794,8 +4794,8 @@
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
     if (error || !data?.signed || (location.hash || "") !== h || $("#esSig")) return;
     const ok = data.state === "VALID";
-    // 3.99.493: one small line, like the mark on the papers: DIGITAL SIGNATURE VERIFIED · number · who · date
-    const word = ok ? "DIGITAL SIGNATURE VERIFIED" : data.state === "CHANGED" ? "DIGITAL SIGNATURE · CHANGED AFTER SIGNING" : "DIGITAL SIGNATURE · INVALID";
+    // 3.99.493: one small line, like the mark on the papers: SIGNATURE ID VERIFIED · number · who · date
+    const word = ok ? "SIGNATURE ID VERIFIED" : data.state === "CHANGED" ? "SIGNATURE ID · CHANGED AFTER SIGNING" : "SIGNATURE ID · INVALID";
     const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${many(data.count, "signature")}`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
     const hero = $("#main .cust-hero, #main .os-hero, #main .ep-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
