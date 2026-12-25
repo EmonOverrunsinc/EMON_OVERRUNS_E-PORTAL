@@ -3279,7 +3279,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   function signatureForm2() {
     return `<div class="fm2 fm-sig">${printHead("SIGNATURE").replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="fm-sub">FOR THE BMS AND EOID CARD</div>')}
       ${box("Employee", fmBlank([["Full Name"], ["EOID No"], ["Position"], ["Store / Office"]]))}
-      ${box("Signature", `<p class="fm-note">Sign <b>3 times</b>, the same way you sign every document. The office chooses the clearest one and keeps it as <b>your signature in the ${esc(E.APP)} and on your EOID card</b>.</p>
+      ${box("Signature", `<p class="fm-note">Sign <b>3 times</b>, the same way you sign every document. The office keeps the clearest one for <b>the BMS and your EOID card</b>.</p>
         <div class="fm-sigs"><div></div><div></div><div></div></div>`)}
       ${box("My Agreement", `<div class="fm-agree"><p>I, the employee named above, agree that:</p><ol>
         <li>The 3 signatures above are <b>my own true signature</b>.</li>
