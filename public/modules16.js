@@ -501,7 +501,7 @@
     ${who ? `<span class="lr-who">${esc(x.person || "UNKNOWN LOGIN")}</span>` : ""}${x.note ? `<span>${esc(x.note)}</span>` : ""}
     <small>${[x.device_name, [x.place, x.country].filter(Boolean).join(", "), x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small></a>`;
   // 3.99.792: the login record on paper, as it is saved; without the keys of the device and of the login
-  E.printLogins = (rows, sub) => E.printLog("Login Record", sub, rows, (x) => ({ at: x.at, warn: x.suspicious, by: x.person || "unknown login", area: `login_log.${x.event}`, say: x.note, vals: { device: x.device_name, place: [x.place, x.country].filter(Boolean).join(", "), ip: x.ip } }));
+  E.printLogins = (rows, sub) => E.printLog("Login History", sub, rows, (x) => ({ at: x.at, warn: x.suspicious, by: x.person || "unknown login", area: `login_log.${x.event}`, say: x.note, vals: { device: x.device_name, place: [x.place, x.country].filter(Boolean).join(", "), ip: x.ip } }));
   E.loginRecord = (userId, name) => {
     const m = E.modal(`Login History${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div><div class="btnrow log-row">${E.logBtn("lrPrint")}</div>
       <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change or delete this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });

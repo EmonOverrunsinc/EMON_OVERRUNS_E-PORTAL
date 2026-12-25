@@ -281,7 +281,7 @@
     if (error) { $("#tkdList").innerHTML = /place_checks|does not exist|schema cache|PGRST205/i.test(`${error.message} ${error.code}`) ? `<div class="empty">Server update 270 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const rows = data || [], at = (r) => new Date(r.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
     E.setRecords?.(`Presses: ${rows.length}`);
-    $("#tkdPrint").onclick = () => E.printLog("Open / Close Log", mdy(day), rows, (r) => ({ at: r.at, by: r.person_name, area: `place_checks.${r.action}`, say: r.place_name, vals: { lat: r.lat, lng: r.lng, accuracy_m: r.accuracy_m, distance_m: r.distance_m } }));
+    $("#tkdPrint").onclick = () => E.printLog("Opening Times", mdy(day), rows, (r) => ({ at: r.at, by: r.person_name, area: `place_checks.${r.action}`, say: r.place_name, vals: { lat: r.lat, lng: r.lng, accuracy_m: r.accuracy_m, distance_m: r.distance_m } }));
     $("#tkdList").innerHTML = rows.length ? `<div class="tkd-list">${rows.map((r, i) => `<button type="button" class="tkd-row ${r.action}" data-i="${i}"><span class="tkd-n">${i + 1}</span>
         <span class="tkd-m"><b>${esc(r.person_name)}</b><small>${esc(up(r.place_name))}${r.distance_m != null ? ` · ${esc(String(r.distance_m))} m from its point` : ""}</small><em data-ad="${i}">Finding the address…</em></span>
         <span class="tkd-t"><b>${esc(at(r))}</b><small>${r.action === "open" ? "OPEN" : "CLOSED"}</small></span></button>`).join("")}</div>`
