@@ -5,7 +5,7 @@
 <br>
 
 [![Website](https://img.shields.io/badge/Website-emonoverruns.online-1d4fb0?style=for-the-badge)](https://www.emonoverruns.online)
-[![Version](https://img.shields.io/badge/ERP_System-3.99.803-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
+[![Version](https://img.shields.io/badge/ERP_System-3.99.807-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
 
 [![Android](https://img.shields.io/badge/Android-3.8-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.8)
 [![Windows](https://img.shields.io/badge/Windows-1.9.2-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2)
@@ -98,7 +98,7 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Download |
 |---|---|---|
-| 🌐 Web | 3.99.803 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
+| 🌐 Web | 3.99.807 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
 | 🤖 Android | 3.8 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.8) |
 | 🪟 Windows 11 | 1.9.2 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.2) (updates itself) |
 | 🐧 Ubuntu | 1.0.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.0.1) |

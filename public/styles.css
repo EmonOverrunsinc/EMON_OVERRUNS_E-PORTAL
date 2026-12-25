@@ -8081,7 +8081,8 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 /* 3.99.776: the Invoice is A4 again: this row stands right under the last box */
 .page .sys-end { grid-template-columns: max-content 1fr 38mm; column-gap: 2mm; margin: 0 0 2mm; padding: 0; }
 .page .sys-code > .sys-word { order: 2; align-self: end; max-width: none; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page .sys-end .sys-code { margin-top: .5mm; align-self: stretch; grid-template-rows: auto 1fr; }
+/* 3.99.807: the barcode close above the hidden name, both at the foot of the row, in line with EMON HASAN: under the last box it was too high (EMON HASAN) */
+.page .sys-end .sys-code { margin-top: 1mm; align-self: end; gap: 2.6mm; }
 .page :has(> .ph-wave) { position: relative; z-index: 0; } /* z-index: the downloaded PDF keeps the waves too */
 .page .ph-wave { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; border-radius: 2.6mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* 3.99.780: the barcode with the paper's hidden name under it: in the middle, right under the last line of the paper (EMON HASAN) */
