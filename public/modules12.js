@@ -207,7 +207,7 @@
         ${b.order_no && !b.shared ? `<div><small>Purchase Order</small><a href="#custorder/${esc(b.order_id)}" data-go>${esc(b.order_no)}</a></div>` : ""}${b.invoice_no && !b.shared ? `<div><small>Invoice</small><b>${esc(b.invoice_no)}</b></div>` : ""}
         ${b.ship_date ? `<div><small>Date of Ship</small><b>${esc(mdy(b.ship_date))}</b></div>` : ""}${b.release_date ? `<div><small>Released Date</small><b>${esc(mdy(b.release_date))}</b></div>` : ""}${b.company ? `<div><small>Company</small><b>${esc(b.company)}</b></div>` : ""}${b.company_code ? `<div><small>Code</small><b>${esc(b.company_code)}</b></div>` : ""}${b.area ? `<div><small>Area</small><b>${esc(b.area)}</b></div>` : ""}</div>` : ""}${b?.shared ? `<div id="bxShares">${busy()}</div>` : ""}<div class="formgrid"><div class="fields wide">
         <label for="bxSer">Serial No *</label><input type="text" id="bxSer" maxlength="60" autocomplete="off" value="${v("serial_no")}" placeholder="e.g. U20261240" ${b ? "disabled" : ""}>
-        <label for="bxPlace">Work Place</label><input type="text" id="bxPlace" maxlength="80" list="bxPlaces" autocomplete="off" value="${v("work_place")}" placeholder="Choose or type, e.g. SHOP-1"><datalist id="bxPlaces">${list.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <label for="bxPlace">Workplace</label><input type="text" id="bxPlace" maxlength="80" list="bxPlaces" autocomplete="off" value="${v("work_place")}" placeholder="Choose or type, e.g. SHOP-1"><datalist id="bxPlaces">${list.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
         <label for="bxProd">Product</label><input type="text" id="bxProd" maxlength="120" value="${v("product")}">
         <label for="bxBrand">Brand</label><input type="text" id="bxBrand" maxlength="80" value="${v("brand")}">
         <label for="bxQty">Qty (pcs)</label><input type="number" id="bxQty" min="0" step="1" inputmode="numeric" value="${b ? num(b.qty) : ""}"></div>
@@ -242,7 +242,7 @@
 
   V.boxsheet = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("boxsheet", "Billing › Box Sheet", `
+    E.shell("boxsheet", "Box Sheet", `
       <div class="bxs-top"><label class="emd-q">${ic("search")}<input type="search" id="bxQ" placeholder="Record no, serial no, product, batch" aria-label="Search boxes" autocomplete="off"></label>
         <button type="button" class="btn primary" id="bxAdd">${ic("plus")} Add Box</button></div>
       <div class="banner warn" id="bxWarn" hidden></div>
@@ -314,7 +314,7 @@
         { label: "Status", html: (r) => (r.is_open ? E.openBoxPill(r.pcs_left) : E.boxStatus.pill(r._st)) }, ...(book ? [{ label: "Purchase Order", get: (r) => r.order_no || r.invoice_no || "—" }] : []),
         { label: "Product", get: (r) => [r.product, r.brand && r.brand !== "-" ? r.brand : ""].filter(Boolean).join(" · ") }, { label: "CTN", get: (r) => r.ctn || "" },
         { label: "Style", get: (r) => r.style || "" }, { label: "Qty", num: true, get: (r) => qtyText(r.qty) }, ...(batch ? [] : [{ label: "Batch", get: (r) => r.batch || "" }]),
-        { label: "Work Place", get: (r) => r.work_place || "—" }, { label: "Price", num: true, get: (r) => (num(r.price) ? peso(r.price) : "") }],
+        { label: "Workplace", get: (r) => r.work_place || "—" }, { label: "Price", num: true, get: (r) => (num(r.price) ? peso(r.price) : "") }],
         rows, onRow: true, limit: 0, empty: w || st || batch ? "No box matches." : "No boxes yet. Press Add Box, or read your Google Sheet below." });
       E.bindGrid($("#bxRes"), rows, (r) => boxDialog(r, load));
       pages(total); E.setRecords(`Boxes: ${qtyText(total)}`);

@@ -1,6 +1,7 @@
 // The login protection (SQL 320) on a copy of the whole database: what blocks a login, what must never block one, and the
 // confirm step. Needs DATABASE_URL (see README.md); without it these tests are skipped.
 import { test, before } from "node:test";
+import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
@@ -359,4 +360,95 @@ test("322: a trusted device stopped in a new country stays the trusted one after
   assert.throws(() => J("cat", "device_code()", o), /Only your trusted device/);
   assert.equal(confirm("cat", { ...o, amr: [{ method: "otp", timestamp: now() + 1 }] }), "approved");
   assert.equal(devRow("cat-new", "trusted || coalesce(expires_at::text, '')"), "true");
+});
+
+// ---------- SQL 333: the authenticator app ----------
+const otpNow = (key, step = 0) => { // what the app on the phone shows: made here, not with the server's own function
+  const bits = [...key].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const n = Buffer.alloc(8); n.writeBigInt64BE(BigInt(Math.floor(Date.now() / 30000) + step));
+  const h = createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))).update(n).digest(), o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0");
+};
+const freeOtp = () => db("update private.login_otp set last_step = 0, tries = 0, locked_until = null; set session_replication_role = replica; delete from public.login_log where event = 'not_confirmed'");
+const danRow = (d, col) => db(`select ${col} from public.user_devices where user_id = '${U.dan}' and device_id = '${dev(d)}'`);
+let KEY, CODES;
+
+test("333: the app is linked only on an open device, with the password, and after its first right code", { skip }, () => {
+  U.dan = "40000000-0000-4000-8000-000000000001";
+  db(`set session_replication_role = replica; insert into auth.users (id, email) values ('${U.dan}', 'dan@example.test');
+    insert into public.profiles (id, email, username, full_name, role, status) values ('${U.dan}', 'dan@example.test', 'dan', 'DAN LIM', 'staff', 'active');
+    insert into private.login_mails values ('${U.dan}', 'dan@example.test'); insert into private.login_places (user_id, country) values ('${U.dan}', 'PH') on conflict do nothing;`);
+  // the real password check again (a test above put its own in its place)
+  db(readFileSync(new URL("226_fingerprint_authorize.sql", SUPA), "utf8").match(/create or replace function private\.vault_check[\s\S]*?\nend \$\$;/)[0]);
+  assert.match(db(readFileSync(new URL("333_authenticator_app.sql", SUPA), "utf8")), /333 OK/); // a second run (320 was run again above)
+  db(`update auth.users set encrypted_password = extensions.crypt('Right-pass-1', extensions.gen_salt('bf', 4))`);
+  const t = fresh("dan"), n = fresh("otp-n1"); signIn("dan", t); signIn("dan", n);
+  assert.deepEqual(J("dan", "otp_state()", t), { on: false });
+  for (const f of ["otp_state()", "otp_start('Right-pass-1')", "otp_link('123456')", "otp_codes('Right-pass-1')", "otp_remove('Right-pass-1')"]) assert.throws(() => J("dan", f, n), /Not allowed|Open this device first/, f);
+  assert.match(J("dan", "otp_start('wrong')", t).why, /Wrong password/);
+  const s = J("dan", "otp_start('Right-pass-1')", t); KEY = s.key;
+  assert.match(KEY, /^[A-Z2-7]{32}$/); assert.ok(s.uri.startsWith("otpauth://totp/EMON%20OVERRUNS:") && s.uri.includes(`secret=${KEY}`));
+  assert.equal(J("dan", "device_hold()", n).otp, false); // not before the first right code
+  assert.match(J("dan", `device_otp('${otpNow(KEY)}')`, n).error, /No authenticator app/);
+  assert.equal(J("dan", `otp_link('${otpNow(KEY, 40)}')`, t).ok, false);
+  CODES = J("dan", `otp_link('${otpNow(KEY)}')`, t).codes;
+  assert.equal(new Set(CODES).size, 8); assert.match(CODES[0], /^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
+  assert.equal(J("dan", "otp_state()", t).codes, 8);
+  assert.throws(() => db("set role authenticated; select secret from private.login_otp"), /permission denied/);
+  assert.throws(() => ask(null, "select public.device_otp('123456')", n), /permission denied/);
+});
+
+test("333: a new device and a stopped login open with the code, one time; a normal login is never asked", { skip }, () => {
+  const t = fresh("dan"), n = fresh("otp-n1"); freeOtp();
+  assert.equal(signIn("dan", t), "approved"); // the daily device: no code
+  assert.equal(J("dan", "device_hold()", n).otp, true);
+  const c = otpNow(KEY);
+  assert.equal(J("dan", `device_otp('${c}')`, n).status, "approved");
+  assert.equal(ask("dan", "select public.device_ok()", n), "t");
+  assert.equal(danRow("otp-n1", "how || ' ' || trusted || ' ' || (expires_at::date - current_date between 27 and 32)"), "CONFIRMED: AUTHENTICATOR APP false true");
+  const m = fresh("otp-n2"); signIn("dan", m);
+  assert.match(J("dan", `device_otp('${c}')`, m).error, /Wrong code/); // used one time
+  const abroad = { ...fresh("otp-n1"), ip: "192.0.2.77", place: "RU-Moscow" };
+  assert.equal(signIn("dan", abroad), "pending"); freeOtp();
+  assert.equal(J("dan", "device_hold()", abroad).self, true);
+  assert.equal(J("dan", `device_otp('${otpNow(KEY)}')`, abroad).status, "approved");
+  // a recovery code: small letters too, one time
+  assert.equal(J("dan", `device_otp('${CODES[0].toLowerCase()}')`, m).status, "approved");
+  assert.equal(J("dan", "otp_state()", t).codes, 7);
+  const o = fresh("otp-n3"); signIn("dan", o);
+  assert.match(J("dan", `device_otp('${CODES[0]}')`, o).error, /Wrong code/);
+  // the code of one person opens nothing for another
+  const b = fresh("otp-ben"); signIn("ben", b);
+  assert.match(J("ben", `device_otp('${otpNow(KEY)}')`, b).error, /No authenticator app/);
+});
+
+test("333: 3 wrong tries close one device to codes, 5 on any devices lock the codes for 1 hour, and a blocked device stays blocked", { skip }, () => {
+  freeOtp(); db(`delete from public.notifications where title = 'WRONG LOGIN CODES'`);
+  const a = fresh("otp-n3"), b = fresh("otp-n4"), c = fresh("otp-n5"); signIn("dan", b); signIn("dan", c);
+  const r = [1, 2, 3].map(() => J("dan", "device_otp('ABCDEFGHJK')", a));
+  assert.equal(r[2].face, true);
+  assert.match(J("dan", `device_otp('${otpNow(KEY)}')`, a).error, /3 tries failed/); // also the right code
+  J("dan", "device_otp('ABCDEFGHJK')", b);
+  assert.match(J("dan", "device_otp('ABCDEFGHJK')", b).error, /Locked after 5 wrong codes/);
+  assert.match(J("dan", `device_otp('${otpNow(KEY)}')`, c).error, /Locked after 5 wrong codes/); // a fresh device does not help
+  assert.equal(db("select count(*) from public.notifications where title = 'WRONG LOGIN CODES'"), "2");
+  freeOtp(); db(`update public.user_devices set status = 'blocked' where device_id = '${dev("otp-n5")}'`);
+  assert.throws(() => J("dan", `device_otp('${otpNow(KEY)}')`, c), /must approve/);
+});
+
+test("333: a new app replaces the old one only when it is confirmed; EMON HASAN removes a lost one, others cannot", { skip }, () => {
+  freeOtp(); const t = fresh("dan"), n = fresh("otp-n6"); signIn("dan", n);
+  const k2 = J("dan", "otp_start('Right-pass-1')", t).key, u = U.dan;
+  assert.equal(J("dan", `device_otp('${otpNow(KEY)}')`, n).status, "approved"); // the old one still works
+  assert.equal(J("dan", `otp_link('${otpNow(k2)}')`, t).ok, true);
+  const m = fresh("otp-n7"); signIn("dan", m);
+  assert.match(J("dan", `device_otp('${CODES[1]}')`, m).error, /Wrong code/); // old recovery codes are gone
+  assert.throws(() => J("ben", `otp_remove('Right-pass-1', '${u}')`, fresh("ben")), /Only EMON HASAN/);
+  assert.throws(() => J("ben", `otp_state('${u}')`, fresh("ben")), /Not allowed/);
+  db(`set session_replication_role = replica; update public.user_devices set status = 'approved', held = null, expires_at = null where device_id = '${dev("boss")}'`);
+  assert.equal(J("boss", `otp_state('${u}')`, fresh("boss")).on, true);
+  assert.match(J("boss", `otp_remove('nope', '${u}')`, fresh("boss")).why, /Wrong password/);
+  assert.equal(J("boss", `otp_remove('Right-pass-1', '${u}')`, fresh("boss")).ok, true);
+  assert.equal(J("dan", "device_hold()", m).otp, false);
+  assert.deepEqual(events("dan").filter((e) => e.startsWith("otp_")), ["otp_on", "otp_on:REPLACED THE OLD APP", "otp_off:BY EMON HASAN"]);
 });

@@ -183,7 +183,7 @@
   };
   const chip = (c) => `<span class="trk-chip ${c.k}">${c.k === "ok" ? ic("check") : ""}${esc(c.t)}</span>`;
 
-  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "GPS"], ["tracking/logins", "lock", "Login History"], ["tracking/day", "clock", "Open / Close"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
+  const nav = (on) => `<nav class="subnav reg-nav trk-nav" aria-label="Location sections">${[["tracking", "pin", "Locations"], ["tracking/logins", "lock", "Login History"], ["tracking/day", "clock", "Opening Times"], ["tracking/map", "building", "Mark Places"], ["privatefiles", "lock", "Private Files"]]
     .map(([k, i, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}">${ic(i)} ${l}</a>`).join("")}<a href="#settings" class="trk-back">${ic("gear")} Settings</a></nav>`;
 
   V.tracking = async (arg, extra) => {
@@ -199,7 +199,7 @@
   // EVERY EMPLOYEE: the map of all the places with each employee's last location, then a card per employee
   // ======================================================================
   async function people() {
-    E.shell("settings", "GPS", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
+    E.shell("settings", "Locations", `${nav("tracking")}<section class="box trk-box"><div class="trk-map trk-home" id="tkMap"></div><div class="trk-places" id="tkPlaces"></div><div class="trk-maptools"><button type="button" class="btn small" id="tkMe">${ic("pin")} My Location</button><span class="muted" id="tkMeTxt"></span></div></section>
       <div class="trk-search"><span>${ic("search")}</span><input type="search" id="tkQ" placeholder="Search employee, place, IP" aria-label="Search employees"></div><div id="tkList">${busy()}</div>`);
     const here = E.stillHere();
     let P; try { P = await places(); } catch (er) { if (!here()) return; $("#tkList").innerHTML = need211(er) ? SQL211 : `<div class="empty">${esc(er.message || er)}</div>`; $("#tkMap").parentNode.hidden = true; return; }
@@ -266,7 +266,7 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day || "") || day > now) day = now;
     const step = (n) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
     const word = day === now ? "TODAY" : step(1) === now ? "YESTERDAY" : new Date(day + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long" }).toUpperCase();
-    E.shell("settings", "GPS", `${nav(page)}
+    E.shell("settings", "Locations", `${nav(page)}
       <div class="tkd-nav"><a class="btn" href="#${page}/${step(-1)}" aria-label="The day before">${ic("back")}</a>
         <label class="tkd-day"><small>${esc(word)}</small><b>${esc(mdy(day))}</b><input type="date" id="tkdDay" value="${day}" max="${now}" aria-label="Choose the day"></label>
         <a class="btn${day === now ? " off" : ""}" ${day === now ? 'aria-disabled="true"' : `href="#${page}/${step(1)}"`} aria-label="The next day">${ic("next")}</a></div>${more}
@@ -281,7 +281,7 @@
     if (error) { $("#tkdList").innerHTML = /place_checks|does not exist|schema cache|PGRST205/i.test(`${error.message} ${error.code}`) ? `<div class="empty">Server update 270 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const rows = data || [], at = (r) => new Date(r.at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
     E.setRecords?.(`Presses: ${rows.length}`);
-    $("#tkdPrint").onclick = () => E.printLog("Open / Close Log", mdy(day), rows, (r) => ({ at: r.at, by: r.person_name, area: `place_checks.${r.action}`, say: r.place_name, vals: { lat: r.lat, lng: r.lng, accuracy_m: r.accuracy_m, distance_m: r.distance_m } }));
+    $("#tkdPrint").onclick = () => E.printLog("Opening Times", mdy(day), rows, (r) => ({ at: r.at, by: r.person_name, area: `place_checks.${r.action}`, say: r.place_name, vals: { lat: r.lat, lng: r.lng, accuracy_m: r.accuracy_m, distance_m: r.distance_m } }));
     $("#tkdList").innerHTML = rows.length ? `<div class="tkd-list">${rows.map((r, i) => `<button type="button" class="tkd-row ${r.action}" data-i="${i}"><span class="tkd-n">${i + 1}</span>
         <span class="tkd-m"><b>${esc(r.person_name)}</b><small>${esc(up(r.place_name))}${r.distance_m != null ? ` · ${esc(String(r.distance_m))} m from its point` : ""}</small><em data-ad="${i}">Finding the address…</em></span>
         <span class="tkd-t"><b>${esc(at(r))}</b><small>${r.action === "open" ? "OPEN" : "CLOSED"}</small></span></button>`).join("")}</div>`
@@ -391,7 +391,7 @@
   // ONE EMPLOYEE: work place, map, last location, location log (3.99.545: no attendance)
   // ======================================================================
   async function person(id) {
-    E.shell("settings", "GPS", `${nav("")}<div id="tpBody">${busy()}</div>`);
+    E.shell("settings", "Locations", `${nav("")}<div id="tpBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: e } = await sb.from("employees").select("*").eq("id", id).maybeSingle().then((r) => r, () => ({ data: null }));
     if (!here()) return;
@@ -413,7 +413,7 @@
         <div><h2>${esc(name)}</h2><small>${esc(e.employee_no || "")}${e.position ? ` · ${esc(up(e.position))}` : ""}</small><div class="trk-row">${chip(c)}${c.hrs ? `<em>WORKING HOURS ${esc(c.hrs)}</em>` : ""}</div></div>
         <a class="btn small" href="#employee/${esc(e.id)}">${ic("user")} Open Employee</a></section>
       <div class="trk-grid">
-        <section class="box trk-wp"><h3>${ic("building")} Work Place</h3>
+        <section class="box trk-wp"><h3>${ic("building")} Workplace</h3>
           ${pl ? `${E.placeBadge(pl, "lg")}<div class="trk-line"><small>FULL ADDRESS</small><b id="tpWpAddr">${esc(up(pin?.address || pl.address || "")) || "—"}</b></div><div id="tpWpParts"></div>
             ${pin ? "" : `<div class="trk-warn">${ic("pin")} This place is not marked on the map yet. <a href="#tracking/map">Mark it</a></div>`}`
             : `<div class="muted">No work place set. Set it on the employee's page.</div>`}</section>

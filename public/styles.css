@@ -3243,9 +3243,6 @@ body:has(.login) { background: #1d4fb0; }
 .page .bx1-band b, .page .bxp-sum.money b, .page .bxp-sum.money .amt b { font-size: 11pt; }
 .page .bx1-band small, .page .bxp-sum.money small { font-size: 6pt; }
 /* 3.99.75: passkeys */
-.pk-btn { width: 100%; margin-top: 8px; background: #fff; color: #1d4fb0; border: 1.5px solid #1d4fb0; }
-.pk-btn .ic { width: 18px; height: 18px; }
-.pk-say { display: block; text-align: center; color: #6b7487; font-size: 12px; margin-top: 4px; }
 .pk-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #dfe5ef; border-radius: 10px; padding: 8px 12px; }
 .pk-row small { display: block; color: #6b7487; font-size: 12px; }
@@ -5766,7 +5763,35 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 /* 3.99.505: Sign In · passkey, ID card, or EOID */
 .lg-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; color: var(--muted, #6b778c); font-size: 12.5px; }
 .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--line, #d9e1ef); }
-#lgScanId { margin-top: 8px; }
+
+/* 3.99.803: Sign In · the login first, the other ways as small icons, and all of it on one phone screen */
+.lg-ways { display: flex; justify-content: center; gap: 10px; margin-top: 4px; }
+.lg-way { flex: 0 1 96px; display: grid; justify-items: center; gap: 5px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--ink, #1d1d1f); font: inherit; cursor: pointer; }
+.lg-way b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lg-wic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #e8eefb; color: #1d4fb0; transition: background .15s; }
+.lg-wic .ic { width: 26px; height: 26px; }
+.lg-way:hover .lg-wic { background: #d5e0f8; }
+.lg-way:focus-visible { outline: 2px solid #1d4fb0; outline-offset: 2px; }
+#clStep .btn.big, #clNew .btn.big { width: 100%; margin-top: 10px; }
+.lb-row .verify-link { font-weight: 600; }
+.lb-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.login .login-below { padding-bottom: env(safe-area-inset-bottom, 0); }
+@media (max-width: 480px) {
+  .login { padding: 14px 16px 16px; gap: 12px; min-height: 100dvh; }
+  .login-card .login-form { padding: 12px 16px 14px; gap: 6px; }
+  .login-form .login-links { margin-top: 0; }
+  .login-form .lg-or { margin-top: 2px; }
+  .login-below .verify-link { padding: 9px 14px; font-size: 13.5px; }
+}
+.nfc-view { display: grid; place-items: center; padding: 26px 0 20px; }
+.nfc-ic { position: relative; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
+.nfc-ic .ic { width: 48px; height: 48px; }
+.nfc-ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid #1d4fb0; animation: nfcWave 1.6s ease-out infinite; }
+.nfc-off .nfc-ic { background: #8a94a8; }
+.nfc-off .nfc-ic::after { display: none; }
+.nfc-modal .scan-msg.bad { color: #b42318; font-weight: 600; }
+@keyframes nfcWave { from { transform: scale(1); opacity: .7; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nfc-ic::after { animation: none; opacity: .3; } }
 
 /* 3.99.506: ID card · what is needed, each with its Upload button */
 .idf-need li { display: flex; align-items: center; gap: 8px; min-height: 40px; }
@@ -8175,3 +8200,10 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .slog i { display: inline-block; font-style: normal; transform-origin: 0 50%; }
 /* 3.99.795: while a page loads, its footer waits below the screen (it no longer jumps down when the records arrive) */
 #main:has(.loading.sk) { min-height: 100vh; }
+/* SQL 333: the authenticator app: My Profile (link, recovery codes) and the stopped login */
+.otp-win { display: grid; justify-items: center; gap: 12px; text-align: center; } .otp-win p { margin: 0; } .otp-win .dc-qr { width: 200px; height: 200px; image-rendering: pixelated; border: 1px solid #e1e7f3; border-radius: 12px; }
+.otp-win form { display: grid; gap: 8px; width: min(320px, 100%); } .otp-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: min(320px, 100%); text-align: left; } .otp-key small { grid-column: 1 / -1; color: #5a6b8c; } .otp-key b { overflow-wrap: anywhere; color: #1d4fb0; }
+.otp-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(320px, 100%); margin: 0; padding: 0; list-style: none; } .otp-codes li { padding: 9px 4px; border-radius: 10px; background: #eef3fc; color: #1d4fb0; font: 700 16px/1.2 var(--font-mono); letter-spacing: .04em; user-select: all; }
+.otp.otp-rec { letter-spacing: .1em; text-transform: uppercase; } .otp.otp-rec::placeholder { opacity: .45; }
+#main .me-tile#mpOtp[hidden] { display: none; } #mpOtp .pin-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.dev-or[hidden] { display: none; } .vp-pw::placeholder { font: 500 16px/1.4 var(--font-arial); letter-spacing: normal; }

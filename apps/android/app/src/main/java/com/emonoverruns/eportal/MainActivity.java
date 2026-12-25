@@ -13,6 +13,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
+import android.nfc.NfcAdapter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -92,6 +93,7 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private String pageScript = "";
+    private Nfc nfc; // 3.8: NFC Scan
     private Updater updater; // 3.3: the app updates itself (not inside a chat bubble)
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -143,6 +145,10 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
+        // 3.8: the answer of the chip goes only to the portal's own page
+        nfc = new Nfc(this, (json) -> ui.post(() -> {
+            if (SITE.equals(origin)) web.evaluateJavascript("window.__eoNfc && window.__eoNfc(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")", null);
+        }));
         web.addJavascriptInterface(new Bridge(), "EOAndroid");
         pageScript = readAsset("portal.js");
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -166,7 +172,13 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri link = intent.getData();
-        if (link != null && SITE.equals(originOf(link.toString()))) web.loadUrl(link.toString());
+        if (link == null || !SITE.equals(originOf(link.toString()))) return;
+        // 3.8: an ID card held on the phone while the app is open: only the Sign In page uses it, the open page stays
+        if (NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
+            if (SITE.equals(origin)) web.evaluateJavascript("window.__eoCard && window.__eoCard(" + jsString(link.toString()) + ")", null);
+            return;
+        }
+        web.loadUrl(link.toString());
     }
 
     @Override
@@ -176,10 +188,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); if (updater != null) updater.check(false); }
+    protected void onResume() { super.onResume(); web.onResume(); nfc.resume(); if (updater != null) updater.check(false); }
 
     @Override
-    protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+    protected void onPause() { nfc.pause(); web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     @Override
     protected void onDestroy() { web.destroy(); super.onDestroy(); }
@@ -594,7 +606,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.6"; }
+        public String version() { return "3.8"; }
+
+        // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
+        @JavascriptInterface
+        public String nfcState() { return nfc.state(); }
+
+        @JavascriptInterface
+        public void nfcStart(String link) {
+            if (!SITE.equals(origin) || !(link == null || link.isEmpty() || link.startsWith(SITE + "/#card/"))) return;
+            ui.post(() -> nfc.start(link));
+        }
+
+        @JavascriptInterface
+        public void nfcStop() { if (SITE.equals(origin)) ui.post(() -> nfc.stop()); }
 
         // 3.4: one sign-in for the whole app (main window, chat bubble, Reply in the alert): see Session
         @JavascriptInterface

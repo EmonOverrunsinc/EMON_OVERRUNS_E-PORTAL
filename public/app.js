@@ -530,6 +530,8 @@
     factory: '<path d="M140-80q-24.75 0-42.37-17.63Q80-115.25 80-140v-381q0-18.38 10-33.69Q100-570 117-577l201-85q15-6 28.5 2.25T360-635v35l159-64q15-6 28 3.07 13 9.06 13 24.93v76h320v420q0 24.75-17.62 42.37Q844.75-80 820-80H140Zm0-60h680v-359.8H500V-592l-200 80v-79l-160 71v380Zm310-100h60v-160h-60v160Zm-160 0h60v-160h-60v160Zm320 0h60v-160h-60v160Zm270-320H700l37-294q2-11 10.03-18.5 8.02-7.5 18.97-7.5h48q10.95 0 18.97 7.5Q841-865 843-854l37 294Z"/>',
     warehouse: '<path d="M480-776 140-640v460h120v-260q0-24.75 17.63-42.38Q295.25-500 320-500h320q24.75 0 42.38 17.62Q700-464.75 700-440v260h120v-460L480-776ZM80-180v-459q0-18.85 10.5-33.92Q101-688 118-695l340-136q11-5 22-5t22 5l340 136q17 7 27.5 22.08Q880-657.85 880-639v459q0 24.75-17.62 42.37Q844.75-120 820-120H640v-320H320v320H140q-24.75 0-42.37-17.63Q80-155.25 80-180Zm290 60v-60h60v60h-60Zm80-120v-60h60v60h-60Zm80 120v-60h60v60h-60ZM320-500h320-320Z"/>',
     search: '<path d="M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z"/>',
+    fingerprint: '<path d="M481-779q108 0 203.5 46T843-601q3 5 2.5 8t-3.5 6q-3 3-7.5 3t-8.5-5q-59-82-150.5-126T481-759q-103 0-193 44.5T138-589q-4 5-7.5 6t-7.5-1q-4-2-4-6.5t2-8.5q62-86 157-133t203-47Zm0 96q136 0 233.5 90T812-371q0 46-34 78t-82 32q-49 0-84-32t-35-78q0-39-28.5-65T481-462q-39 0-68 26t-29 65q0 104 63 173.5T604-100q6 2 7.5 5t.5 7q-1 5-4 7t-8 0q-103-26-169.5-103T364-371q0-47 34.5-79t82.5-32q48 0 82.5 32t34.5 79q0 38 29.5 64t68.5 26q38 0 66.5-26t28.5-64q0-123-91.5-206T481-660q-127 0-218.5 83T171-371q0 24 5.5 62.5T200-221q2 5 0 7.5t-5 4.5q-4 2-8.5 1t-6.5-6q-13-38-20.5-77.5T152-371q0-129 98-220.5T481-683Zm0-197q65 0 127.5 16T728-819q5 2 5.5 6t-1.5 7q-2 3-5.5 5t-8.5 0q-55-27-115-42.5T481-859q-62 0-121 14.5T247-801q-5 2-7.5.5T235-805q-2-2-2-6t3-6q57-31 119.5-47T481-880Zm0 298q92 0 158.5 61T706-371q0 5-2.5 7.5T696-361q-5 0-8-2.5t-3-7.5q0-81-60.5-136T481-562q-83 0-142.5 55T279-371q0 85 29.5 145T396-106q4 4 3.5 7.5T396-92q-2 2-6.5 3.5T381-92q-58-60-90.5-126T258-371q0-89 65.5-150T481-582Zm-1 200q5 0 7.5 3t2.5 8q0 81 59.5 133.5T687-185q8 0 19-1t24-3q5-1 8 1.5t4 5.5q1 4-.5 7t-6.5 4q-18 5-31.5 5.5t-16.5.5q-88 0-152.5-58.5T470-371q0-5 2.5-8t7.5-3Z"/>',
+    nfc: '<path d="M690-240q12.75 0 21.38-8.63Q720-257.25 720-270v-420q0-12.75-8.62-21.38Q702.75-720 690-720H510q-26 0-43 17t-17 43v128q-15 8.56-22.5 21.78T420-480q0 26 17 43t43 17q26 0 43-17t17-43q0-17.35-8-30.18Q524-523 510-532v-128h150v360H300v-360h83q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.62Q240-702.75 240-690v420q0 12.75 8.63 21.37Q257.25-240 270-240h420ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z"/>',
     scan: '<path d="M109.82-707Q97-707 88.5-715.63 80-724.25 80-737v-113q0-12.75 8.63-21.38Q97.25-880 110-880h113q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-83v83q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63ZM110-80q-12.75 0-21.37-8.63Q80-97.25 80-110v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v83h83q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q235.75-80 223-80H110Zm627 0q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h83v-83q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113q0 12.75-8.62 21.37Q862.75-80 850-80H737Zm91.5-635.63Q820-724.25 820-737v-83h-83q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h113q12.75 0 21.38 8.62Q880-862.75 880-850v113q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM708-188v-63h63v63h-63Zm0-126v-63h63v63h-63Zm-63 63v-63h63v63h-63Zm-63 63v-63h63v63h-63Zm-63-63v-63h63v63h-63Zm126-126v-63h63v63h-63Zm-63 63v-63h63v63h-63Zm-63-63v-63h63v63h-63Zm30-143q-12.75 0-21.37-8.63Q519-537.25 519-550v-192q0-12.75 8.63-21.38Q536.25-772 549-772h192q12.75 0 21.38 8.62Q771-754.75 771-742v192q0 12.75-8.62 21.37Q753.75-520 741-520H549ZM218-188q-12.75 0-21.37-8.63Q188-205.25 188-218v-192q0-12.75 8.63-21.38Q205.25-440 218-440h192q12.75 0 21.38 8.62Q440-422.75 440-410v192q0 12.75-8.62 21.37Q422.75-188 410-188H218Zm0-332q-12.75 0-21.37-8.63Q188-537.25 188-550v-192q0-12.75 8.63-21.38Q205.25-772 218-772h192q12.75 0 21.38 8.62Q440-754.75 440-742v192q0 12.75-8.62 21.37Q422.75-520 410-520H218Zm20 282h152v-152H238v152Zm0-332h152v-152H238v152Zm331 0h152v-152H569v152Z"/>',
     qr: '<path d="M120-540v-270q0-12.75 8.63-21.38Q137.25-840 150-840h270q12.75 0 21.38 8.62Q450-822.75 450-810v270q0 12.75-8.62 21.37Q432.75-510 420-510H150q-12.75 0-21.37-8.63Q120-527.25 120-540Zm60-30h210v-210H180v210Zm-60 420v-270q0-12.75 8.63-21.38Q137.25-450 150-450h270q12.75 0 21.38 8.62Q450-432.75 450-420v270q0 12.75-8.62 21.37Q432.75-120 420-120H150q-12.75 0-21.37-8.63Q120-137.25 120-150Zm60-30h210v-210H180v210Zm330-360v-270q0-12.75 8.63-21.38Q527.25-840 540-840h270q12.75 0 21.38 8.62Q840-822.75 840-810v270q0 12.75-8.62 21.37Q822.75-510 810-510H540q-12.75 0-21.37-8.63Q510-527.25 510-540Zm60-30h210v-210H570v210Zm188 450v-82h82v82h-82ZM510-367v-83h82v83h-82Zm82 82v-82h83v82h-83Zm-82 83v-83h82v83h-82Zm82 82v-82h83v82h-83Zm83-82v-83h83v83h-83Zm0-165v-83h83v83h-83Zm83 82v-82h82v82h-82Z"/>',
     bell: '<path d="M190-200q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h50v-304q0-84 49.5-150.5T420-798v-22q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820v22q81 17 130.5 83.5T720-564v304h50q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H190Zm290-302Zm0 422q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80ZM300-260h360v-304q0-75-52.5-127.5T480-744q-75 0-127.5 52.5T300-564v304Z"/>',
@@ -1158,7 +1160,7 @@
     S.mainDirector = md === true; S.position = (data && emp?.position) || "";
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
     // 3.63: a staff login sees amounts only with "13 See Balances & History"; the screen carries the login's name (against screenshots)
-    S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && Array.isArray(data.modules) && !data.modules.includes("money");
+    S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && !data.modules?.includes("money");
     S.hideMoneyBase = S.hideMoney;
     staffMark(data);
   }
@@ -1184,7 +1186,7 @@
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
         </div>
-        <div class="login-below"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us — send us a message</a><a href="#verify" class="verify-link">${ic("shield")} Verify a record — no sign-in needed</a><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(C.company.name)} BMS · Version ${VERSION}</small></div>
+        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(C.company.name)} BMS · Version ${VERSION}</small></div>
       </div>`;
   }
   const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(C.company.name)}</b><small>BUSINESS MANAGEMENT SOFTWARE</small></div></div>`;
@@ -1222,15 +1224,6 @@
       btn.textContent = `${label} (${n--}s)`;
     }
     tick();
-  }
-  // Email or username → the email the account signs in with.
-  async function loginEmail(id) {
-    const v = String(id || "").trim();
-    if (!v) return "";
-    if (v.includes("@")) return v.toLowerCase();
-    const { data, error } = await sb.rpc("login_email", { p_login: v });
-    if (error) { console.error(error); return ""; }
-    return data || "";
   }
 
   // 3.99.75: passkeys: what this device can do, and the words for a passkey problem
@@ -1307,9 +1300,10 @@
   const stoppedFor = (d) => (d?.blocked ? `Too many wrong passwords. Sign in is stopped here for ${d.minutes} minute${d.minutes === 1 ? "" : "s"}. Use your Face ID or fingerprint, or ask EMON HASAN.` : "");
   const askGuard = async (fn, args) => { await window.EO.placeReady; const r = await Promise.race([sb.rpc(fn, args), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null); return r?.data || null; };
   const loginStopped = async (login) => stoppedFor(await askGuard("login_state", { p_login: login }));
+  const triesLeft = (d) => (d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "");
   async function wrongPassword(login) {
     const d = await askGuard("login_failed", { p_login: login, p_name: thisDevice() });
-    return { stopped: stoppedFor(d), left: d?.left ? ` ${d.left} ${d.left === 1 ? "try" : "tries"} left.` : "" };
+    return { stopped: stoppedFor(d), left: triesLeft(d) };
   }
   const thisDevice = () => window.EO.deviceName?.() || "";
   // Face ID / fingerprint just added on this approved device: the server lets it confirm a stopped login later
@@ -1331,25 +1325,30 @@
     };
   }
 
+  const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${ic(icon)}</span><b>${label}</b></button>`;
   function renderLogin(mode = "signin", preset = "") {
     // 3.99.505: no Create Account: a login is made from the employee ID card
+    // 3.99.803: the login and password come first; the fingerprint, the ID card (QR) and the NFC chip are small icons below
     // 3.99.505: SIGN IN with the PASSKEY, the employee ID CARD, or the EOID and password (no username, no Create Account):
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      ${PK_OK() ? `<button type="button" class="btn primary big pk-btn" id="lgPasskey">${ic("key")} Sign In with Fingerprint</button><small class="pk-say">Fingerprint, Face ID or phone PIN</small>` : ""}
-      <button type="button" class="btn big" id="lgScanId">${ic("scan")} Sign In with ID Card</button>
-      <div class="lg-or"><span>or with your login and password</span></div>
       <label class="fl" for="lgId">Login</label>
       <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-0001" value="${esc(preset)}" required>
       ${pwField("lgPass", "Password", "current-password")}
-      <button class="btn${PK_OK() ? "" : " primary"} big" type="submit">Sign In</button>
+      <button class="btn primary big" type="submit">Sign In</button>
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot password?</button></div>
+      <div class="lg-or"><span>or sign in with</span></div>
+      <div class="lg-ways">
+        ${PK_OK() ? wayBtn("lgPasskey", "fingerprint", "Fingerprint", "Sign in with your fingerprint, Face ID or phone PIN") : ""}
+        ${wayBtn("lgScanId", "scan", "ID Card", "Sign in with the QR code of your ID card")}
+        ${nfcKind() ? wayBtn("lgNfc", "nfc", "NFC Scan", "Sign in with the chip of your ID card") : ""}
+      </div>
     </form>`);
     bindEyes();
     if (kickNote) showKick();
     if (linkError) {
-      $("#lgForm .lg-or").insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
+      $("#lgForm .brand").insertAdjacentHTML("afterend", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
       linkError = "";
     }
     $(preset ? "#lgPass" : "#lgId").focus();
@@ -1358,12 +1357,12 @@
       const pkBtn = $("#lgPasskey"), pkIdle = pkBtn.innerHTML;
       // 3.99.86: while the passkey window is open the button says so and waits (pressing again starts nothing new)
       const pkWait = async (p) => {
-        pkBtn.innerHTML = `<span class="spin sm"></span> Waiting for your passkey…`;
+        pkBtn.innerHTML = `<span class="lg-wic"><span class="spin sm"></span></span><b>Waiting…</b>`;
         // 3.99.169: say where the passkey window is (on a computer it can open behind the browser)
         const desk = window.EOApp?.windows || !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
         lgSay("info", desk ? "<b>A passkey window is open.</b> Use your PIN, fingerprint or phone in the <b>Windows Security</b> window (it can be behind this window)." : "<b>A passkey window is open.</b> Use Face ID, your fingerprint or your PIN.");
         const ok = await p;
-        if (ok && pkBtn.isConnected) { pkBtn.innerHTML = `<span class="spin sm"></span> Opening the portal…`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
+        if (ok && pkBtn.isConnected) { pkBtn.innerHTML = `<span class="lg-wic"><span class="spin sm"></span></span><b>Opening…</b>`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
         if (!ok && pkBtn.isConnected) { pkBtn.innerHTML = pkIdle; if ($("#lgProblem")?.classList.contains("info") && /passkey window is open/.test($("#lgProblem").textContent)) $("#lgProblem").remove(); }
       };
       // 3.99.95: no passkey used (none on this device, the window closed): a short grey line, the password form stays
@@ -1380,6 +1379,7 @@
       if (/EO[0-9A-F]{40}/i.test(v)) return toast("Customers cannot sign in. Only employees sign in, with their ID card.", true); // 3.99.640
       toast("This QR code is not an EMON OVERRUNS employee ID card.", true);
     }, { title: "Scan Your ID", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
+    if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code) => renderCardLogin(code));
     // 3.99.11: Sign In says why it did not work in a box that stays under the button (and that it worked)
     const lgSay = (cls, html) => {
       $("#lgProblem")?.remove();
@@ -1402,10 +1402,25 @@
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
       let email = id.toLowerCase();
       if (!id.includes("@")) {
-        const { data, error } = await within(30000, sb.rpc("login_email", { p_login: id }), { error: late });
-        if (error) { setBusy(form, false); console.error(error); return lgFail("The server did not answer. Check your internet, then press Sign In again.", `${error.message || ""}${error.status ? ` (HTTP ${error.status})` : ""}`); }
-        if (!data) { setBusy(form, false); fieldErr("lgId", "No account has this login."); $("#lgId").focus(); return lgFail(`No account uses the login “${id.toUpperCase()}”. The first time, sign in with your ID card.`); }
-        email = data;
+        // 3.99.796: the server checks the EOID and the password together (SQL 331) and counts a wrong try itself
+        await window.EO.placeReady;
+        let { data, error } = await within(30000, sb.rpc("login_check", { p_login: id, p_password: password, p_name: thisDevice() }), { error: late });
+        if (error?.code === "PGRST202") { // a server without SQL 331 yet
+          ({ data, error } = await within(30000, sb.rpc("login_email", { p_login: id }), { error: late }));
+          data = { ok: !!data, email: data };
+        }
+        if (error) {
+          setBusy(form, false); console.error(error.message);
+          return /too many/i.test(error.message || "") ? lgFail("Too many tries. Wait 1 minute, then sign in again.") : lgFail("The server did not answer. Check your internet, then press Sign In again.", `${error.message || ""}${error.status ? ` (HTTP ${error.status})` : ""}`);
+        }
+        if (!data?.ok) {
+          setBusy(form, false); $("#lgPass").value = "";
+          const stopped = stoppedFor(data);
+          if (stopped) return lgFail(stopped, "", true);
+          fieldErr("lgPass", "Wrong EOID or password."); $("#lgPass").focus();
+          return lgFail(`Wrong EOID or password.${triesLeft(data)} The first time, sign in with your ID card.`);
+        }
+        email = data.email;
       }
       const stop = await loginStopped(id);
       if (stop) { setBusy(form, false); $("#lgPass").value = ""; return lgFail(stop, "", true); }
@@ -1428,7 +1443,7 @@
         const w = await wrongPassword(id);
         if (!form.isConnected) return;
         if (w.stopped) return lgFail(w.stopped, "", true);
-        return lgFail((id.includes("@") ? `Wrong password, or no account uses ${email}.` : `Wrong password for “${id.toUpperCase()}”.`) + `${w.left} Check Caps Lock, or press “Forgot password?”.`);
+        return lgFail(`Wrong login or password.${w.left} Check Caps Lock, or press “Forgot password?”.`);
       }
       const why = timedOut(error) ? "The server did not answer. Check your internet, then press Sign In again."
         : error.status === 429 || /rate limit|too many|security purposes/i.test(m) ? "Too many tries. Wait 5 minutes, then sign in again."
@@ -1442,6 +1457,62 @@
   // 3.28: then the password of the portal account linked to the employee profile and Sign In (no PIN).
   // 3.30: the first scan (no login yet) makes the password right there: no email, no code; after that scan + password.
   const CARD_CODE = /^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i;
+  // 3.99.803: NFC SCAN. The chip of the ID card holds the same private code as the QR code on its back, as a link of the
+  // portal, so an iPhone (which has no NFC for web pages) opens it by itself. The chip only says WHO is signing in: the
+  // password is asked after it, as after the QR code, so a copied chip opens nothing.
+  const CARD_LINK = "https://www.emonoverruns.online/#card/";
+  const cardLink = (code) => { const [, no, key] = code.toUpperCase().split("|"); return `${CARD_LINK}${no}.${key}`; };
+  function chipCode(text) { // the card code in what a chip holds ("" = not our card)
+    const t = String(text || "").trim(), m = /#card\/(EOID-\d{4}-\d{4,})\.([0-9A-F]{40})$/i.exec(t);
+    return m ? `EMONID|${m[1]}|${m[2]}`.toUpperCase() : CARD_CODE.test(t) ? t.toUpperCase() : "";
+  }
+  // how this device reads a chip: app (the Android app 3.8), oldapp, web (Chrome on Android), iphone (by itself), other
+  // (another Android browser), "" = none (computers, iPad)
+  function nfcKind() {
+    if (window.EOAndroid) return window.EOAndroid.nfcState ? (window.EOAndroid.nfcState() === "none" ? "" : "app") : "oldapp";
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return "iphone";
+    return !/Android/.test(ua) ? "" : "NDEFReader" in window ? "web" : "other";
+  }
+  // One NFC window for both: scan (onCode gets the card code) and write (the chip of a new card gets its code)
+  function nfcWindow({ title, hint, write = "", onText, onDone }) {
+    const kind = nfcKind(), stopper = new AbortController();
+    let done = false;
+    const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${ic("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
+      `<button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
+    $("[data-close]", m.el).onclick = m.close;
+    const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
+    const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
+    const read = (t) => { if (done) return; const why = onText(t, ok); if (why) msg(why, true); };
+    const NOT_READ = "The card was not read. Hold it still on the back of the phone, for 2 seconds.";
+    if (kind === "app") {
+      window.__eoNfc = (r) => (r?.on ? msg(hint) : r?.off ? msg("NFC is off. Turn it on in the phone's settings, then come back here.", true) : r?.written ? ok(onDone) : r?.error ? msg(write ? `The chip was not written. ${r.error}` : NOT_READ, true) : read(r?.text));
+      window.EOAndroid.nfcStart(write);
+    } else if (kind === "web") {
+      const why = (e) => (e?.name === "NotAllowedError" ? "NFC is not allowed. Allow NFC for this website in Chrome, then try again."
+        : e?.name === "NotSupportedError" ? "This phone has no NFC. Use the QR code of the ID card."
+        : e?.name === "NotReadableError" ? "NFC is off. Turn it on in the phone's settings, then try again."
+        : write ? "The chip was not written. Hold the card still on the back of the phone, and try again." : NOT_READ);
+      const nfc = new window.NDEFReader(), fail = (e) => { if (!done && e?.name !== "AbortError") msg(why(e), true); };
+      if (write) nfc.write({ records: [{ recordType: "url", data: write }] }, { signal: stopper.signal }).then(() => ok(onDone), fail);
+      else {
+        nfc.onreadingerror = () => fail();
+        nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "");
+        nfc.scan({ signal: stopper.signal }).catch(fail);
+      }
+    } else {
+      msg({ oldapp: "Please update the app first: NFC Scan needs version 3.8 of the Android app.",
+        iphone: write ? "An iPhone cannot write the chip. Use an Android phone." : "Hold the ID card at the top of the iPhone, then press the notice that shows. Your sign-in opens by itself.",
+        other: "This browser cannot read NFC. Open the portal in the Android app or in Chrome." }[kind] || "This device has no NFC. Use an Android phone.", kind !== "iphone" || !!write);
+    }
+  }
+  const nfcScan = (onCode) => nfcWindow({ title: "NFC Scan", hint: "Hold your ID card on the back of the phone.",
+    onText: (t, ok) => { const code = chipCode(t); if (!code) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; ok(() => onCode(code)); return ""; } });
+  // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
+  const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
+  // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
+  window.__eoCard = (link) => { if (!S.session && chipCode(link)) location.hash = link.split("#")[1]; };
+
   function renderCardLogin(scanned = "") {
     authFrame("Sign In with ID Card", `<form class="wbody login-form" id="clForm" novalidate>
       ${brandBlock()}
@@ -1579,9 +1650,9 @@
   function renderForgot(preset = "") {
     authFrame("Forgot Password", `<form class="wbody login-form" id="fgForm" novalidate>
       ${brandBlock()}
-      <p>Enter your email or username. We will email you a code to set a new password.</p>
+      <p>Enter the email of your login. We will email you a code to set a new password.</p>
       <label class="fl" for="fgId">Email</label>
-      <input type="text" id="fgId" autocapitalize="none" spellcheck="false" value="${esc(preset)}" required>
+      <input type="email" id="fgId" autocapitalize="none" autocomplete="email" spellcheck="false" value="${esc(preset.includes("@") ? preset : "")}" required>
       <button class="btn primary big" type="submit">Send Code</button>
       <div class="login-links"><button type="button" class="linkbtn" id="fgBack">Back to Sign In</button></div>
     </form>`);
@@ -1589,11 +1660,9 @@
     $("#fgBack").onclick = () => renderLogin("signin", $("#fgId").value.trim());
     $("#fgForm").onsubmit = async (e) => {
       e.preventDefault();
-      const id = $("#fgId").value.trim();
-      if (!id) return toast("Please enter your email or username.", true);
+      const email = $("#fgId").value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address.", true);
       setBusy(e.target, true, "Sending");
-      const email = await loginEmail(id);
-      if (!email) { setBusy(e.target, false); return toast(`No account uses the username “${id}”.`, true); }
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect() });
       setBusy(e.target, false);
       if (error) return fail(error, "Could not send the code");
@@ -1857,12 +1926,12 @@
     purchase: "purchase", newpurchase: "purchase", po: "purchase", editpo: "purchase", // 3.31: its own menu access
     custorders: "eooffice", soldboxes: "eooffice", boxlist: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: ["eooffice", "customers"], insurance: "eooffice" // 3.37; 3.72 insurance: Purchase Order (an order opens from the customer's profile too)
   };
-  // Admins see everything; NULL modules = all (older accounts).
+  // Admins see everything; everyone else opens the menus on their own list (3.99.796: no list = no menu).
   // 3.31: Employees, Payroll and Job Applications come with EO-Office (there is no Employee (HR) access any more)
   // SQL 270: one Billing for the one office: the old "Manila Billing" access opens it too; an employee who replaces another
   // today has the stores for that day
   const hasModule = (m) => { const mine = S.profile?.modules;
-    return !m || isAdmin() || isCoAdmin() || !mine || mine.includes(m === "employees" ? "eooffice" : m) || (m === "billing" && mine.includes("mbilling")) || (m === "outlets" && !!S.workday?.cover); };
+    return !m || isAdmin() || isCoAdmin() || !!mine && (mine.includes(m === "employees" ? "eooffice" : m) || (m === "billing" && mine.includes("mbilling")) || (m === "outlets" && !!S.workday?.cover)); };
   // 3.96: the statements of account only for those who see the money history (EMON HASAN, or "13 See Balances & History")
   const canOpen = (key) => { if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
   // Staff may add records in the sections they can open; viewers only look.
@@ -1871,7 +1940,7 @@
     ["verify", "Verification", () => true, "shield"],
     ["requests", "Requests", () => isAdmin() || !!S.requestKinds?.length, "check"], // 3.99.745: every request in one list; 3.99.747: an employee sees the own area
     ["changes", "Corrections", () => isAdmin(), "edit"],
-    ["contacts", "Inbox", () => isAdmin(), "mail"],
+    ["contacts", "Website Messages", () => isAdmin(), "mail"],
     ["forms", "Forms", () => true, "download"],
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
@@ -4920,6 +4989,17 @@
     closePreview();
     $$(".pop").forEach((p) => (p.hidden = true));
     const [rawKey, id, extra] = (location.hash.slice(1) || "dashboard").split("/");
+    // 3.99.803: the link in the chip of an ID card: the private code leaves the address bar at once
+    if (rawKey === "card") {
+      const code = chipCode(location.hash);
+      history.replaceState(null, "", location.pathname + "#dashboard");
+      if (!S.session) {
+        stopTimers();
+        if (!cssStarted) await loadFullCss();
+        if (code) return renderCardLogin(code);
+      }
+      return routePage();
+    }
     if (ALIAS[rawKey]) { location.replace("#" + ALIAS[rawKey]); return; }
     const key = rawKey || "dashboard";
     let arg = id;
@@ -5024,7 +5104,7 @@
     return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, ["request_decide", "blacklist_decide"].includes(name) ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
-  function showKick() { if (!kickNote) return; $("#lgForm .lg-or")?.insertAdjacentHTML("beforebegin", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
+  function showKick() { if (!kickNote) return; $("#lgForm .brand")?.insertAdjacentHTML("afterend", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
   let kickNote = "", aliveAt = 0;
   // called when this device is let in (after the device check and the agreements); a reload while it waits for approval
   // keeps the pending sign out
@@ -5058,7 +5138,7 @@
     if (error.name === "AuthSessionMissingError" || error.code === "session_not_found" || /session.*(not found|does not exist)/i.test(error.message || "")) {
       kickNote = kickedWhy();
       if (stored(SID_KEY)) await signOutRaw({ scope: "local" }).catch(() => {});
-      setTimeout(() => { if ($("#lgForm .lg-or") && !$("#lgKick")) showKick(); }, 300); // the Sign In page may be open already
+      setTimeout(() => { if ($("#lgForm .brand") && !$("#lgKick")) showKick(); }, 300); // the Sign In page may be open already
     }
   }
   setInterval(() => aliveCheck(false), 30000);
@@ -5148,7 +5228,7 @@
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
-    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
+    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot

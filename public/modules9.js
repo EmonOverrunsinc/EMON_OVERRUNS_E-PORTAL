@@ -533,6 +533,7 @@
               <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(String(card.issued_at).slice(0, 10)))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
+            ${card && isAdmin() && ["app", "web"].includes(E.nfcKind?.()) ? act("idcNfc", "Write NFC Chip", "nfc") : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn primary" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
             ${renewOpen && !(at === "active" || at === "old") ? act("riRenew", "Renew", "clock") : ""}
@@ -614,6 +615,13 @@
         toast(`Card ${card.card_no} matched and is ACTIVE.`); again();
       });
     };
+    // 3.99.803: the chip of the card in hand: scan its QR code, then hold the card on the phone; the chip gets the same code
+    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => E.scanDialog((t) => {
+      const code = String(t || "").trim();
+      if (!/^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
+      if (code.split("|")[1].toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
+      E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. It works with NFC Scan now.`));
+    }, { title: "Scan the ID Card", hint: `First scan the QR code on the back of card ${card.card_no}.`, photo: false });
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;

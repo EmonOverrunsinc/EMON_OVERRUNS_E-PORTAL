@@ -67,7 +67,7 @@ Follow these steps once, in order, to run the BMS on a new Supabase project.
 ## Database scripts
 
 `supabase/` holds one numbered SQL file per database update, from `portal_init.sql` and
-`002_customers_invoices_payments.sql` up to `324_store_close_without_open.sql` (3.99.757). There is no migration tool: each file
+`002_customers_invoices_payments.sql` up to `335_short_trx.sql` (3.99.803). There is no migration tool: each file
 is pasted into the Supabase **SQL Editor** and run by hand, in number order. Each file says at the top what it changes
 and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240). The other files are:
 - `NEW_SERVER_SETUP.sql`: every file from `portal_init.sql` to `161_restore_customer_rank_weekly_winner.sql` in one

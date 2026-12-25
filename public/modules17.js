@@ -169,7 +169,7 @@
     } catch (_) {}
   };
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
-  // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
+  // circle on the map, Settings > Locations > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
   // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
   // 3.99.757: after OPEN_UNTIL (Manila time) OPEN NOW is gone: a shop not opened by then offers only CLOSED NOW, and
   // the regular opening time counts for the day (SQL 324). Change the hour here and in SQL 324 (private.door_open_until).
@@ -226,7 +226,7 @@
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
       if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW is not ready: server updates 252 and 324 are missing." : esc(E.whyText(error)));
       pin = Array.isArray(data) ? data[0] : data;
-      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
+      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > Locations > Mark Places.");
       check(); timer = setInterval(check, 60000);
     }, () => say("Could not check the shop's location."));
     btn.onpointerdown = doorClick;
@@ -249,8 +249,8 @@
     };
   };
 
-  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on GPS > Mark Places),
-  // once a day for each person. The time, the date and the place are kept and shown on GPS.
+  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on Locations > Mark Places),
+  // once a day for each person. The time, the date and the place are kept and shown on Locations.
   E.officeDoor = async (el) => {
     if (!el) return;
     const { data: d, error } = await Promise.resolve(sb.rpc("office_door")).then((r) => r, (e) => ({ error: e }));
