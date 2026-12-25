@@ -768,6 +768,7 @@
         : v.paid_at ? `<div class="banner ok">${ic("check")} <b>PAID</b> on ${esc(mdy(v.cv_date))}${v.received_by ? ` · received by ${esc(v.received_by)}` : ""} · recorded by ${esc(v.paid_by_name || "")} · issued ${esc(mdy(v.issued_on))}</div>` : ""}
       <div class="pgrid2 qc-head">${E.cell("Voucher No", v.cv_no)}${E.cell(unpaid(v) ? "Issued" : "Date", mdy(unpaid(v) ? v.issued_on || v.cv_date : v.cv_date))}${E.cell("Received From", v.received_from)}${E.cell(unpaid(v) ? "Amount to Collect" : "Amount", peso(v.amount), "hl")}
         ${E.cell("Method", methodText(v))}${E.cell("Reference No", v.reference_no || "")}${E.cell("Note", v.note || "")}${E.cell("Recorded By", v.created_by_name || "")}${payerOf(v) ? E.cell(...payerOf(v)) : ""}</div>
+      ${v.items?.length ? `<table class="grid cf-lines"><tbody>${v.items.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${peso(x.amount)}</td></tr>`).join("")}</tbody></table>` : ""}
       <p class="muted">${esc(E.words(v.amount, "PESOS"))}</p>
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
@@ -777,7 +778,11 @@
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
-    $("#cvPdf").onclick = async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
+    // 3.99.806 (SQL 337): the bill of an ID card, and its COLLECTION RECEIPT once paid: one A5 paper with every fee on its line
+    $("#cvPdf").onclick = v.items?.length ? async () => {
+      const [card, key] = await Promise.all([v._card || cardFeeKind(v), unpaid(v) ? cvKey(v) : ""]); v._card = card;
+      E.openPreview(`${unpaid(v) ? "ID Card Bill" : "Collection Receipt"} ${v.cv_no}`, [cardReceipt(v, key)], { date: unpaid(v) ? v.issued_on || v.cv_date : v.cv_date, recId: v.id, trx: v.id, file: v.cv_no, size: "a5l", onePage: true });
+    } : async () => { const card = isCardFee(v); if (card && !v._card) v._card = await cardFeeKind(v);
       E.openPreview(`Collection Voucher ${v.cv_no}`, [cvTwo(v, unpaid(v) ? await cvKey(v) : ""), ...(url && !isPdf ? [cvPicPage(v, url)] : [])], { bare: true, date: unpaid(v) ? v.issued_on || v.cv_date : v.cv_date, trx: v.id, file: v.cv_no, size: "letter" }); }; // 3.99.527: the PDF is named by the voucher no
     E.paper("collection", $("#cvPdf").onclick);
     if ($("#cvRecv")) $("#cvRecv").onclick = () => receivePayment(v); // 3.91
@@ -906,6 +911,22 @@
     return `<div class="cvr-eoid"><div class="cvr-eoid-me"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
         <div class="cvr-eoid-sig">${k.sig ? `<img src="${esc(k.sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div>
       <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two" data-eo-raw>${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };
+  // 3.99.806: the A5 paper of an ID card's fees: a BILL while unpaid, the COLLECTION RECEIPT when paid. Under it, in small
+  // print, what the paper is not (the words of the BIR for a supplementary receipt, RR 7-2024)
+  function cardReceipt(v, key = "") {
+    const k = v._card || {}, open = unpaid(v), late = overdue(v), c = E.cell;
+    const state = late ? `EXPIRED ${mdy(v.pay_by)}` : open ? `UNPAID · PAY BEFORE ${mdy(v.pay_by)}` : "PAID";
+    return `${E.printHead(open ? "ID CARD BILL" : "COLLECTION RECEIPT", `<img src="${E.pdf417DataUrl("EMONCV|" + v.cv_no)}" alt="" class="ph-bar"><div class="mono">${esc(v.cv_no)}</div>`)}
+      <div class="cf-two">${E.box(open ? "Bill To" : "Received From", `<div class="cf-who">${c("Name", v.received_from)}${c("EOID", k.card_no || String(v.note || "").split(" · ")[1])}${c("Application", `${k.kind || "NEW"} ID CARD`)}${c("Card Valid Until", k.valid_until)}
+          ${open ? c("Issue Date", mdy(v.issued_on || v.cv_date)) : c("Payment Date", mdy(v.cv_date))}${open ? "" : `${c("Payment Method", methodLabel(v.method).toUpperCase())}${c("Reference No", v.reference_no)}${c("Received By", v.received_by || v.paid_by_name)}`}${c("Status", state, `cf-st ${open ? "no" : "ok"}`)}</div>
+          ${open && !late ? `<div class="cf-qr"><div><img src="${E.qrDataUrl(`EMONCV|${v.cv_no}${key ? "|" + key : ""}`)}" alt="Bill QR code"><small>SCAN TO RECEIVE</small></div><div><img src="img/instapay-qr.png" alt="InstaPay QR to pay"><small>PAY BY INSTAPAY</small></div></div>` : ""}`)}
+        ${E.box("ID Card Fees", `<table class="ptl cf-tbl"><thead><tr><th>Particulars</th><th class="num">Amount (PHP)</th></tr></thead><tbody>${v.items.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${peso(x.amount)}</td></tr>`).join("")}</tbody>
+          <tfoot><tr><td>${open ? "TOTAL TO PAY" : "TOTAL PAID"}</td><td class="num">${peso(v.amount)}</td></tr></tfoot></table>
+          <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(E.words(v.amount, "PESOS"))}</div></div>`)}</div>
+      <div class="sys-end two">${E.sysRecord([[open ? "Bill No" : "Receipt No", v.cv_no]], v.id)}<div class="sys-code"></div></div>
+      <div class="cf-legal"><b>${open ? "THIS IS A BILL ONLY. IT IS NOT A RECEIPT." : "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX."}</b>
+        <span>${open ? "No payment has been received yet." : "This collection receipt shows only that the fees above were paid."} It is not a sales invoice or an official receipt and is not valid as a legal document or for any other claim. This is a system-generated document. No signature is required.</span></div>`;
+  }
   const cvPurpose = (v) => (v.ins_id || /^COVERAGE INS-/i.test(String(v.note || "").trim()) ? "COVERAGE" : "COLLECTION");
   function cvPage(v, key = "") {
     const st = !unpaid(v) ? ["paid", "PAID", mdy(v.cv_date)] : overdue(v) ? ["expired", "CANCELLED", `EXPIRED ${mdy(v.pay_by)}`] : ["unpaid", "UNPAID", `PAY BEFORE ${mdy(v.pay_by)}`];
@@ -976,5 +997,5 @@
   }
 
   Object.assign(E, { eoTabs, qcVerdict: verdict, printBlankQc, qcStickerPage: stickerPage, cvVerify }); // qcStickerPage: for the print checks
-  E._docs = { ...(E._docs || {}), cvPage, cvTwo }; // 3.94: for the print checks
+  E._docs = { ...(E._docs || {}), cvPage, cvTwo, cardReceipt }; // 3.94: for the print checks
 })();
