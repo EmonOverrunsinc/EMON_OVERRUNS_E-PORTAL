@@ -2990,7 +2990,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       return { ...b, st, open: op?.is_open ? op : null, order: o, sale: sl, price, amount: op ? num(sl?.total) : st === "sold" ? num(sl?.total) || price * num(b.qty) : 0,
         invoice: sl?.invoice_no || b.sheet_invoice || "", soldOn: sl?.sold_at ? String(sl.sold_at).slice(0, 10) : b.sold_date || "" };
     });
-    const LBL = { ...BX?.label, prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
+    const LBL = { prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
     const stPill = (k) => (BX ? BX.pill(k) : pill(k, LBL[k]));
     const sum = (list, f) => list.reduce((s, r) => s + num(f(r)), 0);
     const of = (k) => rows.filter((r) => r.st === k);
