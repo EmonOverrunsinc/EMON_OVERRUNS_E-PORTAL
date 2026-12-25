@@ -159,7 +159,7 @@
       <li>This <b>${esc(TYPES[t])}</b> binds ${esc(WHO[t])}. Ticking <b>"I have read all and I agree"</b> and pressing <b>Submit</b> accepts all of it.</li></ul>`;
   // THE NAME IN THE AGREEMENTS. An agreement keeps the text it was signed with, so its fingerprint and its paper stay exactly as
   // agreed. The texts above are written with the name of 3.99.736 (ERP SYSTEM) and must stay so: named() puts the name of today
-  // (3.99.805: BUSINESS MANAGEMENT SOFTWARE), or for a signed one the name of its day: old = "erp" or "portal" (E-PORTAL, before 3.99.736)
+  // (3.99.810: BUSINESS MANAGEMENT SOFTWARE), or for a signed one the name of its day: old = "erp" or "portal" (E-PORTAL, before 3.99.736)
   const OLD_NAMES = ["erp", "portal"];
   const named = (html, old) => (old === "erp" ? html : old === "portal" ? html.replaceAll("EMON OVERRUNS ERP SYSTEM", "EMON OVERRUNS E-PORTAL")
     : html.replaceAll("EMON OVERRUNS ERP SYSTEM (website and apps)", "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE (BMS, website and apps)").replaceAll("EMON OVERRUNS ERP SYSTEM", "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE (BMS)").replace(/ERP S(YSTEM|ystem)/g, "BMS"));
