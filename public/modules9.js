@@ -145,7 +145,7 @@
   function backRecord(d) {
     const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");
     return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
-      <div class="idc-rec">${line("NAME", fullName(d.em).toUpperCase())}${line("POSITION", (d.em.position || "EMPLOYEE").toUpperCase())}<small>TRX ID</small><b data-trx="${esc(d.card.id || "")}"></b>${line("SIGNATURE NO", d.esign)}</div>`;
+      <div class="idc-rec">${line("NAME", fullName(d.em).toUpperCase())}${line("POSITION", (d.em.position || "EMPLOYEE").toUpperCase())}<small>TRX ID</small><b data-trx="${esc(d.card.id || "")}"></b>${line("SIGNATURE ID", d.esign)}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
   function back(d) {
