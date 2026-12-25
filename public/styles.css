@@ -8207,3 +8207,30 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .otp.otp-rec { letter-spacing: .1em; text-transform: uppercase; } .otp.otp-rec::placeholder { opacity: .45; }
 #main .me-tile#mpOtp[hidden] { display: none; } #mpOtp .pin-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .dev-or[hidden] { display: none; } .vp-pw::placeholder { font: 500 16px/1.4 var(--font-arial); letter-spacing: normal; }
+/* 3.99.806 (SQL 337): the TEMPORARY EMPLOYEE ID (a card valid 3 months): the same card in orange */
+.idc-face.temp :is(.idc-pos span, .idc-foot, .idc-bhead) { background: #b23c00; }
+.idc-face.temp .idc-qrtxt b.idc-scan, .idc-face.temp .idc-note b { color: #b23c00; }
+.idc-face.temp .idc-co small { color: #fff !important; }
+.idc-vbox .idc-vrow small span { display: inline; }
+/* the window of a new card: type, months, the bill and the card as it will look */
+.cch-t { margin: 0 0 12px; } .cch { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 20px; align-items: start; }
+.cch-form { display: grid; gap: 14px; min-width: 0; } .cch fieldset { min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.cch legend { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 800; color: #1d4fb0; background: none; }
+.cch-r { display: grid; gap: 8px; } .cch-r.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cch-r.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cch-o { position: relative; display: block; margin: 0; cursor: pointer; } .cch-o input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cch-o > span { display: grid; align-content: center; gap: 2px; height: 100%; min-height: 62px; padding: 9px 10px; border: 1.5px solid #d5dff2; border-radius: 12px; background: #fff; }
+.cch-o b { font-size: 14px; line-height: 1.2; color: #0f2a5c; } .cch-o small { font-size: 11.5px; line-height: 1.25; color: #55657a; } .cch-o em { font-style: normal; font-size: 12px; font-weight: 700; color: #1d4fb0; }
+.cch-o input:checked + span { border-color: #1d4fb0; background: #eef4ff; box-shadow: inset 0 0 0 1px #1d4fb0; } .cch-o input:focus-visible + span { outline: 3px solid #f2b705; outline-offset: 2px; }
+.cch-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; padding: 12px 14px; border: 1px solid #d5dff2; border-radius: 12px; background: #f7f9fe; font-size: 13.5px; }
+.cch-bill b { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; } .cch-bill .t { padding-top: 6px; border-top: 1px solid #cfdaf0; font-size: 16px; font-weight: 800; color: #0f2a5c; } .cch-bill small { grid-column: 1 / -1; color: #55657a; }
+.cch-see { display: grid; justify-items: center; gap: 4px; text-align: center; } .cch-see > b { color: #0f2a5c; } .cch-see > small { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #55657a; } .cch-see > small .ic { width: 13px; height: 13px; fill: currentColor; }
+.cch-card { width: 54mm; height: 86mm; margin-bottom: 6px; }
+@media (max-width: 720px) { .cch { grid-template-columns: minmax(0, 1fr); } .cch-r.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cch-r.three { grid-template-columns: minmax(0, 1fr); } .cch-r.three .cch-o > span { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; } .cch-r.three .cch-o em { grid-column: 2; grid-row: 1 / 3; align-self: center; } }
+.cf-lines { max-width: 420px; margin: 10px 0; }
+/* the A5 bill and COLLECTION RECEIPT of an ID card */
+.page .cf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; align-items: stretch; } .page .cf-two > .pbox { margin: 0 0 3mm; }
+.page .cf-who { display: grid; grid-template-columns: 1fr 1fr; } .page .cf-who > .pcell:first-child, .page .cf-who > .cf-st { grid-column: 1 / -1; }
+.page .cf-st.ok .pv { color: #17794a; font-weight: 800; } .page .cf-st.no .pv { color: #b42318; font-weight: 800; }
+.page .cf-tbl { width: 100%; } .page .cf-tbl tfoot td { font-weight: 800; color: #1d4fb0; }
+.page .cf-qr { display: flex; justify-content: space-evenly; padding: 1.5mm; text-align: center; } .page .cf-qr img { display: block; width: 21mm; height: 21mm; margin: 0 auto; } .page .cf-qr small { font: 700 5.6pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .06em; }
+.page .cf-legal { margin-top: 2mm; padding-top: 1.2mm; border-top: .2mm solid #9db1d8; text-align: center; font: 400 6pt/1.35 Arial, Helvetica, sans-serif; color: #222; } .page .cf-legal b { display: block; font-size: 7pt; letter-spacing: .05em; color: #111; }
