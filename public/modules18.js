@@ -192,7 +192,7 @@
     const run = () => {
       const w = q.trim().toLowerCase();
       let rows = f === "current" ? live : f === "terminated" ? all.filter((r) => r.status === "terminated") : all;
-      if (w) rows = rows.filter((r) => [fullName(r), r.employee_no, r.position, r.work_location, r.email, r.card?.card_no].some((x) => String(x || "").toLowerCase().includes(w)));
+      if (w) rows = rows.filter((r) => E.finds([fullName(r), r.employee_no, r.position, r.work_location, r.email, r.card?.card_no], w));
       const cmp = { name: (a, b) => fullName(a).localeCompare(fullName(b)), new: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
         pos: (a, b) => String(a.position || "").localeCompare(String(b.position || "")) || fullName(a).localeCompare(fullName(b)),
         card: (a, b) => (daysTo(a.card?.valid_until) ?? 99999) - (daysTo(b.card?.valid_until) ?? 99999) }[sort];
@@ -329,7 +329,7 @@
     const all = eoidAppRows(reqs, cards);
     const draw = () => {
       const q = $("#caQ").value.trim().toUpperCase();
-      const rows = all.filter((r) => (f === "all" || r.kind === f) && (!q || [fullName(emOf.get(r.emp) || {}), r.ref, r.card, (emOf.get(r.emp) || {}).employee_no].join(" ").toUpperCase().includes(q)));
+      const rows = all.filter((r) => (f === "all" || r.kind === f) && E.finds([fullName(emOf.get(r.emp) || {}), r.ref, r.card, (emOf.get(r.emp) || {}).employee_no], q));
       $("#caRes").innerHTML = E.grid({ cols: [{ label: "Date", get: (r) => mdy(String(r.date || "").slice(0, 10)) }, { label: "Application", html: (r) => `<span class="ica-k ${r.kind === "RENEWAL" ? "rn" : r.kind === "NEW" ? "nw" : ""}">${r.kind}</span>` },
         { label: "Employee", get: (r) => fullName(emOf.get(r.emp) || {}) }, { label: "Ref No", get: (r) => r.ref }, { label: "EOID Card No", get: (r) => r.card },
         { label: "Status", get: (r) => r.st }, dlCol], rows, onRow: true, limit: 50, empty: "No EOID card application matches." });
@@ -643,8 +643,8 @@
         <div class="rq-s">${st(r)}<small>${esc(E.dateTime(wait(r) ? r.at : r.decided_at || r.at))}${!wait(r) && r.decided_by ? ` · ${esc(r.decided_by)}` : ""}</small>${wait(r) && r.paper && !r.printed ? `<small class="rq-np">Paper not printed yet</small>` : ""}</div>
         ${wait(r) && r.paper ? `<button type="button" class="btn primary" data-rq="${all.indexOf(r)}">${ic("shield")} Verify</button>` : (wait(r) || r.again) && r.answer ? `<div class="rq-yn"><button type="button" class="btn ok" data-yes="${all.indexOf(r)}">${ic("check")} Approve</button>${wait(r) ? `<button type="button" class="btn danger" data-nope="${all.indexOf(r)}">${ic("x")} Reject</button>` : ""}</div>` : r.link ? `<a class="btn" href="#${esc(r.link)}">Open</a>` : ""}</article>`;
     const draw = () => {
-      const q = $("#rqQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const rows = all.filter((r) => { const t = [r.person, r.no, r.what, r.label || KIND_NAME[r.kind]].join(" ").toLowerCase(); return q.every((w) => t.includes(w)); });
+      const typed = $("#rqQ").value.trim(), q = E.isNo(typed) ? [typed] : typed.split(/\s+/).filter(Boolean);
+      const rows = all.filter((r) => { const t = [r.person, r.no, r.what, r.label || KIND_NAME[r.kind]]; return q.every((w) => E.finds(t, w)); });
       $("#rqRes").innerHTML = rows.length ? `<div class="rq-list">${rows.slice(0, 200).map(line).join("")}</div>` : `<div class="empty">${q.length ? "No request matches." : "No requests yet."}</div>`;
       $$("[data-rq]", $("#rqRes")).forEach((b) => (b.onclick = () => requestCheck(all[+b.dataset.rq], () => { if (here()) V.requests(); })));
       const again = () => { if (here()) V.requests(); };
