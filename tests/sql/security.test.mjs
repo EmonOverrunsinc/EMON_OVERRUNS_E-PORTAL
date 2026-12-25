@@ -837,3 +837,31 @@ test("SQL 331: the EOID and the password are checked together; nothing is told w
   assert.equal(go(`reset role; insert into private.switches values ('login_check', now() - interval '2 days'); set local role anon; ${old}`), "");
   assert.equal(go(`${check("EOID-2026-0001", "Right-Pass-1")} \\g /dev/null\n${old}`), "money@example.test");
 });
+
+// SQL 337: the card type and the months make the bill and the valid date; the bill's amount cannot be changed
+test("an ID card of each type and validity gets its own bill", { skip }, () => {
+  const setup = `reset role; set local session_replication_role = replica; update public.employees set photo_path = 'x.jpg', signature_path = 's.png', position = 'SALES', middle_name = 'M', approval_status = 'approved' where id = '${EMP}';
+    delete from public.employee_cards where employee_id = '${EMP}'; set local session_replication_role = origin;
+    set local role authenticated;`;
+  const issue = (args) => `select c.id as card, c.fee_cv_id as cv from public.issue_employee_card('${EMP}'${args}) c \\gset\n`;
+  const bill = (type, months) => as("boss", `${setup} ${issue(`, ${months}, '${type}'`)}
+    select v.amount || ' ' || v.status || ' ' || v.received_from || ' ' || (c.valid_until = ((now() at time zone 'Asia/Manila')::date + interval '${months} months')::date) || ' ' || jsonb_array_length(v.items)
+      from public.employee_cards c join public.collection_vouchers v on v.id = c.fee_cv_id where c.id = :'card'`);
+  const TYPE = { nfc: 200, pvc: 150, laminated: 50 }, VALID = { 3: 20, 6: 30, 12: 50, 24: 50 };
+  for (const [t, a] of Object.entries(TYPE)) for (const [m, b] of Object.entries(VALID)) assert.equal(bill(t, m), `${a + b + 40}.00 unpaid BEN M REYES true 4`);
+  // the portal before 3.99.806: no type, no bill
+  assert.equal(as("boss", `${setup} ${issue("")} select c.card_type is null and c.fee_cv_id is null from public.employee_cards c where c.id = :'card'`), "t");
+  assert.throws(() => as("boss", `${setup} ${issue(", 5, 'nfc'")}`), /Choose the card type/);
+  assert.throws(() => as("money", `select public.issue_employee_card('${EMP}', 3, 'nfc')`), /Only the Director/);
+  assert.equal(as("money", "select public.card_prices() is null"), "t");
+  assert.throws(() => as("boss", `${setup} ${issue(", 3, 'pvc'")} reset role; update public.collection_vouchers set amount = 1 where id = :'cv'`), /ID card fee is PHP 210/);
+  // cancelled before it is printed: the bill ends; a bill past its date opens again only for a card in use
+  const end = `select public.end_employee_card(:'card', 'cancelled', '') \\g /dev/null\n`;
+  assert.equal(as("boss", `${setup} ${issue(", 3, 'pvc'")} ${end} select pay_by < (now() at time zone 'Asia/Manila')::date from public.collection_vouchers where id = :'cv'`), "t");
+  assert.throws(() => as("boss", `${setup} ${issue(", 3, 'pvc'")} ${end} select public.card_bill_extend(:'card')`), /paid or still open/);
+  assert.equal(as("boss", `${setup} ${issue(", 3, 'pvc'")} reset role; update public.collection_vouchers set pay_by = pay_by - 60 where id = :'cv'; set local role authenticated;
+    select public.card_bill_extend(:'card') = (now() at time zone 'Asia/Manila')::date + 30`), "t");
+  // paid with the key of the printed bill
+  assert.equal(as("boss", `${setup} ${issue(", 12, 'nfc'")} select public.cv_pay_key(:'cv') as k \\gset
+    select r.status || ' ' || r.amount from public.cv_receive(:'cv', 290, 'cash', '', 'BOSS', null, :'k') r`), "paid 290.00");
+});
