@@ -4,7 +4,12 @@
 @media (hover: hover) and (pointer: fine)§input,textarea
 @media (max-width: 1024px)§table.grid th,table.grid td
 @media (max-width: 1100px)§.tiles .tile .v
-@media (max-width: 1180px)§#dTiles
+@media (max-width: 1180px)§:is(#dTiles, .was-dTiles)
+@media (max-width: 480px)§.login
+@media (max-width: 480px)§.login-below .verify-link
+@media (max-width: 480px)§.login-form
+@media (max-width: 480px)§.login-form .lg-or
+@media (max-width: 480px)§.login-form .login-links
 @media (max-width: 520px)§.statusbar
 @media (max-width: 520px)§.statusbar span:nth-child(3)
 @media (max-width: 560px)§.box.cx
@@ -21,13 +26,8 @@
 @media (max-width: 600px)§table.grid.cards tbody,table.grid.cards tfoot
 @media (max-width: 600px)§table.grid.cards td
 @media (max-width: 600px)§table.grid.cards td::before
-@media (max-width: 600px)§table.grid.cards td:not([data-label])::before,table.grid.cards td:empty
 @media (max-width: 600px)§table.grid.cards thead
 @media (max-width: 600px)§table.grid.cards tr
-@media (max-width: 620px)§#dTiles .tile
-@media (max-width: 620px)§#dTiles .tile .k
-@media (max-width: 620px)§#dTiles .tile .v
-@media (max-width: 620px)§#dTiles .tile-ic
 @media (max-width: 620px)§#main
 @media (max-width: 620px)§.avatar-btn
 @media (max-width: 620px)§.home-hero
@@ -46,11 +46,17 @@
 @media (max-width: 620px)§.tiles
 @media (max-width: 620px)§.todo
 @media (max-width: 620px)§.topbar
+@media (max-width: 620px)§:is(#dTiles, .was-dTiles) .tile
+@media (max-width: 620px)§:is(#dTiles, .was-dTiles) .tile .k
+@media (max-width: 620px)§:is(#dTiles, .was-dTiles) .tile .v
+@media (max-width: 620px)§:is(#dTiles, .was-dTiles) .tile-ic
 @media (max-width: 640px)§#main .home-hero h2
 @media (max-width: 640px)§#main .ol-kpis,#main .ol-kpis:not(.four)
 @media (max-width: 640px)§.tb-hits
 @media (max-width: 640px)§table.grid.cards td::before
 @media (max-width: 700px)§#main .home-hero
+@media (max-width: 700px)§#main .my-work
+@media (max-width: 700px)§#main .my-work .qa
 @media (max-width: 700px)§#main .ol-dash-box .ol-kpis.k4
 @media (max-width: 700px)§#main .ol-kpis:not(.four)
 @media (max-width: 700px)§#main .quick
@@ -100,25 +106,17 @@
 @media screen and (min-width: 900px)§.layout
 @media screen and (prefers-reduced-motion: no-preference)§:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
 @media screen and (prefers-reduced-motion: no-preference)§:where(.grid tbody tr, .kv-table tr, .rank-row, .ach-row, .off-slot, .ol-emp)
-@media screen§#dTiles .tile
-@media screen§#dTiles .tile .v
 @media screen§#main .home-hero
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
-@media screen§.reg-cards .reg-card,#dTiles .tile
+@media screen§.reg-cards .reg-card,:is(#dTiles, .was-dTiles) .tile
+@media screen§:is(#dTiles, .was-dTiles) .tile
+@media screen§:is(#dTiles, .was-dTiles) .tile .v
 @supports (height: 100dvh)§.boot
 @supports (height: 100dvh)§.layout
 @supports (height: 100dvh)§.legal-win
 @supports (height: 100dvh)§.login
 §#app > .statusbar
-§#dTiles
-§#dTiles .tile
-§#dTiles .tile .k
-§#dTiles .tile .s
-§#dTiles .tile .v
-§#dTiles .tile-ic
-§#dTiles .tile-top
-§#lgScanId
 §#main
 §#main .home-h
 §#main .home-hero
@@ -129,6 +127,12 @@
 §#main .home-hero::after
 §#main .home-hero::after,#main .home-hero::before
 §#main .loading.sk,.loading.sk
+§#main .my-work
+§#main .my-work .qa
+§#main .my-work .qa-ic
+§#main .my-work .qa-ic .ic
+§#main .my-work .qa-l
+§#main .my-work small
 §#main .ol-dash-box .ol-kpis.k4
 §#main .ol-kpis .ol-kpi
 §#main .ol-kpis .ol-kpi b
@@ -153,6 +157,7 @@
 §#main > *:nth-child(4)
 §#main > *:nth-child(5)
 §#main > *:nth-child(n+6)
+§#main:has(.loading.sk)
 §#main:has(> .home-hero) .dash-grid
 §#main:has(> .home-hero) .tiles
 §#main:has(> .home-hero) > *
@@ -252,12 +257,18 @@
 §.layout
 §.layout .tb-search input,.topbar input
 §.layout a,.modal a,.mini-content a
+§.lb-row
 §.legal-links a
 §.legal-ov
 §.legal-ov,.dev-ov
 §.legal-win
 §.lg-or
 §.lg-or::before,.lg-or::after
+§.lg-way
+§.lg-way b
+§.lg-ways
+§.lg-wic
+§.lg-wic .ic
 §.linkbtn
 §.loading
 §.loading .dots::after
@@ -275,6 +286,7 @@
 §.login .brand
 §.login .brand b
 §.login .brand small
+§.login .login-below
 §.login .window
 §.login-below
 §.login-below .contact-link
@@ -328,9 +340,6 @@
 §.pill,.mv-chip,.os-kind
 §.pill,.mv-st,.ins-badge,.os-chips .r-paid,.os-chips .r-unpaid,.os-chips .r-overdue,.qcl-chips .lock,.mv-chip,.os-kind
 §.pill::after,.mv-st::after,.ins-badge::after,.os-chips .r-paid::after,.os-chips .r-unpaid::after,.os-chips .r-overdue::after,.qcl-chips .lock::after,.mv-chip::after,.os-kind::after
-§.pk-btn
-§.pk-btn .ic
-§.pk-say
 §.po-dh
 §.pop
 §.pop,.drawer,.modal,.statusbar,.toast,.preview .pv-title,.legal-ov,.dev-ov,.os-info-head,.dl-pop,.topbar
@@ -438,6 +447,13 @@
 §.window .wtitle
 §.wtitle
 §:focus-visible
+§:is(#dTiles, .was-dTiles)
+§:is(#dTiles, .was-dTiles) .tile
+§:is(#dTiles, .was-dTiles) .tile .k
+§:is(#dTiles, .was-dTiles) .tile .s
+§:is(#dTiles, .was-dTiles) .tile .v
+§:is(#dTiles, .was-dTiles) .tile-ic
+§:is(#dTiles, .was-dTiles) .tile-top
 §:root
 §:where(*):not(.spin, .dl-bar i, .dl-ring, .scan-frame i, .scan-prog .ring > svg),*::before,*::after
 §:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
@@ -455,7 +471,7 @@
 §body.no-anim .drawer,body.no-anim .drawer a,body.no-anim .scrim
 §body:has(.login)
 §body:not(.drawer-open) .drawer a
-§button,.btn,a.btn,.tabs button,.subnav a,#drawer a,.tile,.ol-card,.reg-card,.os-kpi,.ol-kpi,.blx-tile,.mv-tile,.pill,.qa,.todo-chip,.doccard,.iconbtn,.scanbtn,.seg button,.os-tabs button,.pg-more-btn,.pg-more-list button,.statusbar,.band h1,.ch-name h2,label.btn,.store-logo,img,svg
+§button,.btn,a.btn,.tabs button,.subnav a,#drawer a,.tile,.ol-card,.reg-card,.os-kpi,.ol-kpi,.blx-tile,.mv-tile,.pill,.qa,.todo-chip,.doccard,.iconbtn,.scanbtn,.seg button,.os-tabs button,.pg-more-list button,.statusbar,.band h1,.ch-name h2,label.btn,.store-logo,img,svg
 §button,a,input,select,label.btn
 §button,input,select,textarea
 §fieldset.opt legend,.box > h3,h3.sec

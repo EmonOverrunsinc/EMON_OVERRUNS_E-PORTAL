@@ -169,7 +169,7 @@
     } catch (_) {}
   };
   // 3.99.714: the door is a small button like SOA and Others, shown to the shop's employee ONLY at the shop (inside the shop's
-  // circle on the map, Settings > GPS > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
+  // circle on the map, Settings > Locations > Mark Places). OPEN NOW and CLOSED NOW both ask first. The server checks the place
   // again and saves the time (SQL 252, outlet_door_press). A line under the buttons shows today's times.
   // 3.99.757: after OPEN_UNTIL (Manila time) OPEN NOW is gone: a shop not opened by then offers only CLOSED NOW, and
   // the regular opening time counts for the day (SQL 324). Change the hour here and in SQL 324 (private.door_open_until).
@@ -226,7 +226,7 @@
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
       if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW is not ready: server updates 252 and 324 are missing." : esc(E.whyText(error)));
       pin = Array.isArray(data) ? data[0] : data;
-      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > GPS > Mark Places.");
+      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > Locations > Mark Places.");
       check(); timer = setInterval(check, 60000);
     }, () => say("Could not check the shop's location."));
     btn.onpointerdown = doorClick;
@@ -249,8 +249,8 @@
     };
   };
 
-  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on GPS > Mark Places),
-  // once a day for each person. The time, the date and the place are kept and shown on GPS.
+  // SQL 270: THE OFFICE DOOR on the Manila Office page: OPEN shows only near the office (its point on Locations > Mark Places),
+  // once a day for each person. The time, the date and the place are kept and shown on Locations.
   E.officeDoor = async (el) => {
     if (!el) return;
     const { data: d, error } = await Promise.resolve(sb.rpc("office_door")).then((r) => r, (e) => ({ error: e }));
@@ -1227,12 +1227,14 @@
   const dsrNo = (o, d) => `${String(o.code || "").toUpperCase()}-${String(d || "").replace(/-/g, "")}`; // 3.99.375: SHOP-1-20261119 (SQL 165)
   // Report sign-off: keep the report PDF417 in the header and repeat it below the Director's stamp.
   // The lower verification block reads vertically: sales record number, PDF417, then TRX ID.
-  const dsrSign = (bossId, when, stamp = "", reportCode = "", trx = "", received = {}) => {
+  const dsrSign = (bossId, when, stamp = "", reportCode = "", trx = "", received = {}, verified = false) => {
+    // 3.99.801: a verified report: VERIFIED in the light fine lines of the paper's hidden name, where EMON HASAN signs by hand over it
+    const v = verified && E.hiddenWord("VERIFIED", 62), mark = v ? `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">` : "";
     const boss = E.stampHtml?.(bossStamp(bossId)) || `<b>${esc(BOSS)}</b>`;
     const ack = received.total ? `<div class="dsr-ack"><b>ACKNOWLEDGMENT OF RECEIPT</b><p>I acknowledge and confirm that I received <strong>Cash PHP ${esc(received.cash)}</strong> and <strong>GCash PHP ${esc(received.gcash)}</strong>, for a total amount of <strong class="ack-total">PHP ${esc(received.total)}</strong>, for this sales report dated <strong>${esc(when)}</strong>.</p></div>` : "";
     // 3.99.374: one clean close: the acknowledgment; the cash plate | the signing line and the Director's stamp; then
     // a full-width strip: sales record no · PDF417 · TRX ID (nothing overlaps the bars)
-    return `<div class="dsr-close">${ack}<div class="dc-row"><div class="dc-stamp">${stamp}</div><div class="dc-sign"><small>RECEIVED AND ACKNOWLEDGED BY</small><div class="dc-line"></div>${boss}</div></div>${reportCode && trx ? `<div class="dc-verify"><div class="dc-l"><small>SALES RECORD NO</small><b>${esc(String(reportCode.serial || ""))}</b></div><img src="${esc(reportCode.image || reportCode)}" alt="Sales record barcode"><div class="dc-r"><small>TRX ID</small><b data-trx="${esc(trx)}"></b></div></div>` : ""}</div>`;
+    return `<div class="dsr-close">${ack}<div class="dc-row"><div class="dc-stamp">${stamp}</div><div class="dc-sign"><small>RECEIVED AND ACKNOWLEDGED BY</small><div class="dc-line">${mark}</div>${boss}</div></div>${reportCode && trx ? `<div class="dc-verify"><div class="dc-l"><small>SALES RECORD NO</small><b>${esc(String(reportCode.serial || ""))}</b></div><img src="${esc(reportCode.image || reportCode)}" alt="Sales record barcode"><div class="dc-r"><small>TRX ID</small><b data-trx="${esc(trx)}"></b></div></div>` : ""}</div>`;
   };
   // 3.99.311: the shop papers: the store logo in place of the company logo; EMON OVERRUNS, then the shop and its branch
   // code, then the shop's address
@@ -1320,22 +1322,24 @@
         ${row("Cash Left", P(left))}
       </tbody></table></div>
       ${(() => { // 3.99.226: every activity of the day, each with its TRX ID; the employees on duty
-        const tm = (at) => (at ? new Date(at).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) : "—");
+        // 3.99.801: NAME, EOID, DATE TIME, AMOUNT, ACTIVITY, TRX ID; only here the full record ID, not the short TRX ID (both asked by EMON HASAN)
+        const tm = (at) => (at ? `${mdy(E.isoDay(new Date(at)))} ${new Date(at).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" })}` : "—");
+        const who = (id, name) => { const n = String(name || "").trim().toUpperCase(), e = id && onDuty.find((x) => x.profile_id === id); return { by: e ? E.fullName(e) : n, no: eoidBy(id, n) }; };
         const acts = [
-          ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash left from ${mdy(before.sale_date)} added · PHP ${P(prev)}`, by: "SYSTEM", id: before.id }] : []),
-          ...(r.id ? [{ at: r.created_at, what: `Sales recorded · PHP ${P(tot)}`, by: eoidBy(r.created_by, r.created_by_name), id: r.id }] : []),
-          ...(r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? [{ at: r.updated_at, what: "Sales changed", by: "", id: r.id }] : []),
-          ...xp.map((x) => ({ at: x.created_at, what: `Daily operation cost · PHP ${P(x.amount)}`, by: eoidBy(x.created_by, x.created_by_name), id: x.id })),
-          ...co.map((x) => ({ at: x.created_at, what: `Cash out to ${x.payee || "—"} · PHP ${P(x.amount)}`, by: eoidBy(x.created_by, x.created_by_name), id: x.id })),
-          ...(dh ? [{ at: dh.updated_at, what: `Hours of the day · ${dh.opens || "—"} – ${dh.closes || "—"}${dh.note ? ` · ${dh.note}` : ""}`, by: eoidBy("", dh.set_by_name), id: "" }] : []),
-          ...(ok ? [{ at: ok.decided_at, what: `Sales report verified · PHP ${P(tot)}${E.isoDay(new Date(ok.decided_at)) === date ? "" : ` · ${mdy(E.isoDay(new Date(ok.decided_at)))}`}`, by: eoidBy(ok.decided_by, BOSS), id: r.id }] : [])
+          ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash left from ${mdy(before.sale_date)} added`, amt: prev, by: "SYSTEM", id: before.id }] : []),
+          ...(r.id ? [{ at: r.created_at, what: "Sales recorded", amt: tot, ...who(r.created_by, r.created_by_name), id: r.id }] : []),
+          ...(r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? [{ at: r.updated_at, what: "Sales changed", amt: tot, id: r.id }] : []),
+          ...xp.map((x) => ({ at: x.created_at, what: "Daily operation cost", amt: x.amount, ...who(x.created_by, x.created_by_name), id: x.id })),
+          ...co.map((x) => ({ at: x.created_at, what: `Cash out to ${x.payee || "—"}`, amt: x.amount, ...who(x.created_by, x.created_by_name), id: x.id })),
+          ...(dh ? [{ at: dh.updated_at, what: `Hours of the day · ${dh.opens || "—"} – ${dh.closes || "—"}${dh.note ? ` · ${dh.note}` : ""}`, ...who("", dh.set_by_name) }] : []),
+          ...(ok ? [{ at: ok.decided_at, what: "Sales report verified", amt: tot, ...who(ok.decided_by, BOSS), id: r.id }] : [])
         ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
         const duty = onDuty;
-        return `${acts.length ? `<div class="soa-sec dsr-acts"><h4>Activities</h4><table class="soa-t"><thead><tr><th>EOID</th><th>Time</th><th>Activity</th><th>TRX ID</th></tr></thead><tbody>
-          ${acts.map((a) => `<tr><td data-eo-raw>${esc(String(a.by || "—").toUpperCase())}</td><td>${esc(tm(a.at))}</td><td>${esc(String(a.what || "").replace(/₱\s?/g, "PHP ").toUpperCase())}</td><td class="mono dsr-trx"${a.id ? ` data-trx="${esc(a.id)}"` : ""}></td></tr>`).join("")}</tbody></table></div>` : ""}
+        return `${acts.length ? `<div class="soa-sec dsr-acts"><h4>Activities</h4><table class="soa-t"><thead><tr><th>Name</th><th>EOID</th><th>Date Time</th><th class="num">Amount</th><th>Activity</th><th>TRX ID</th></tr></thead><tbody>
+          ${acts.map((a) => `<tr><td>${esc(String(a.by || "—").toUpperCase())}</td><td data-eo-raw>${esc(a.no || "—")}</td><td>${esc(tm(a.at))}</td><td class="num">${a.amt == null ? "" : P(a.amt)}</td><td>${esc(a.what)}</td><td class="dsr-trx">${esc(String(a.id || "").toUpperCase())}</td></tr>`).join("")}</tbody></table></div>` : ""}
           ${duty.length > 1 ? `<div class="soa-sec dsr-duty"><h4>Employees on Duty</h4>${duty.length ? `<div class="dsr-names">${duty.map((e) => `<span><b>${esc(E.fullName(e).toUpperCase())}</b>${e.employee_no ? ` · ${esc(e.employee_no)}` : ""}${e.position ? ` · ${esc(String(e.position).toUpperCase())}` : ""}</span>`).join("")}</div>` : `<div class="soa-none">No employee assigned.</div>`}</div>` : ""}`;
       })()}
-      ${dsrSign(bossId, mdy(date), cashBox, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) })}</div>`;
+      ${dsrSign(bossId, mdy(date), cashBox, { image: reportCode, serial: no }, r.id, { cash: P(paidOut), gcash: P(gc), total: P(gc + paidOut) }, !!ok)}</div>`;
     E.openPreview(`Daily Sales Report ${o.code} ${mdy(date)}`, [page], { trx: r.id, issuedOn: date, date });
     // Keep the header barcode; the single report TRX ID sits below the lower barcode under the Director stamp.
     storeHead(o);
@@ -1345,7 +1349,7 @@
       if (r.id) pg.querySelector(":scope > .pg-trx")?.remove(); // the single TRX ID is beside the PDF417 below the Director's stamp
       const t = ok && pg.querySelector(".ph2 .ph-mid > .ph-title, .ph2 .ph-mid > .ph-tw > .ph-title");
       if (!t) return;
-      if (!t.parentElement.matches(".ph-tw")) { const w = document.createElement("span"); w.className = "ph-tw"; w.style.alignSelf = "center"; t.replaceWith(w); w.append(t); }
+      if (!t.parentElement.matches(".ph-tw")) { const w = document.createElement("span"); w.className = "ph-tw"; t.replaceWith(w); w.append(t); }
       t.insertAdjacentHTML("afterend", `<span class="dsr-ok" title="Verified by ${esc(BOSS)}"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>VERIFIED</b><small>${esc(mdy(E.isoDay(new Date(ok.decided_at))))}</small></span>`);
     });
   }
@@ -1499,7 +1503,6 @@
   async function shopAccount(o) {
     const m = E.modal(`${o.code} · Store Account`, `<div class="sa-body">${busy()}</div>`, `<button type="button" class="btn" data-x>Close</button>`, { wide: true });
     $("[data-x]", m.el).onclick = () => m.close();
-    window.addEventListener("hashchange", () => m.close(), { once: true }); // the window goes with the page (the phone's Back)
     const el = $(".sa-body", m.el), cid = o.customer_id;
     if (!cid) {
       el.innerHTML = `<div class="sa-none">${ic("user")}<b>This store has no Store Account yet.</b><small>${isAdmin() ? "Choose the customer account of this store. After you save, it is locked." : "The Director chooses it."}</small>

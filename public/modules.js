@@ -193,10 +193,8 @@
     async function pdfPages(my) {
       const box = $("#vwPdf", body);
       try {
-        const pdfjs = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
         const data = await (await fetch(url)).arrayBuffer(); if (my !== seq) return;
-        pdfTask = pdfjs.getDocument({ data, isEvalSupported: false });
+        pdfTask = await E.openPdf(data);
         const doc = await pdfTask.promise; box.innerHTML = "";
         const w = Math.min(2400, Math.max(900, (body.clientWidth || 800) * (window.devicePixelRatio || 1) * 1.6));
         for (let n = 1; n <= Math.min(doc.numPages, 60); n++) {
@@ -1386,7 +1384,7 @@
       ...history.map((r) => ({ at: r.at, what: r.action, by: r.by, note: r.note })),
       ...(invs.data || []).map((r) => ({ at: r.created_at || r.invoice_date, what: `INVOICE ${r.invoice_no} · PHP ${peso(r.total_amount)}`, by: r.created_by_name })),
       ...(pays.data || []).map((r) => ({ at: r.created_at || r.paid_date, what: `PAYMENT ${r.receipt_no} · PHP ${peso(r.amount)}`, by: r.created_by_name }))] };
-    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button></div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
+    const histHtml = `${S.mainDirector ? `<div class="btnrow log-row"><button type="button" class="btn small" id="cuLog">${ic("download")} Download Log</button>${E.logBtn("cuLogPrint")}</div>` : ""}<div class="hist-fit">` + E.grid({ cols: [{ label: "Date / Time", get: (r) => stamp(new Date(r.at)) }, { label: "Action", get: (r) => r.action }, { label: "By", html: (r) => (/^E-?PORTAL$/i.test(String(r.by || "").trim()) || !r.by ? `<span class="mail-from sys">${esc(C.company.name)} ERP SYSTEM <i class="vf" title="Verified">${ic("check")}</i></span>` : esc(r.by)) }, { label: "Note", get: (r) => r.note },
           /* 3.99.386: history is kept permanently: no delete button (SQL 168) */], rows: history }) + `</div>`;
     const docsHtml = `${filesHtml(att.map((a) => a.kind === "signed_form" ? { ...a, kind: "application" } : a), "No documents yet.")}${isStaff() && c.status !== "closed" ? `<div class="fields wide" style="margin-top:8px">${fileField("pfAdd", "Add Requirement", "multiple data-save-now")}</div>` : ""}`;
     $(".band h1").textContent = `Customer › ${fullName(c)}`;
@@ -1515,10 +1513,9 @@
     $$("[data-hprint]").forEach((b) => (b.onclick = () => {
       const k = b.dataset.hprint, set = { od: ["Overdue Invoices", OD_HIST, overdue], rt: ["Return History", RET_HIST, rets], cm: ["Credit Memo History", CM_HIST, cms] }[k];
       const total = k === "od" ? set[2].reduce((t, r) => t + num(r.balance), 0) : set[2].reduce((t, r) => t + num(r.request_amount), 0);
-      E.openPreview(`${set[0]} ${c.account_no || ""}`, E.listingPages({ title: set[0], range: `${esc(fullName(c))} · Account No ${esc(c.account_no || "")} · as of ${mdy(isoToday())}`, logo: true,
+      E.openPreview(`${set[0]} ${c.account_no || ""}`, E.listingPages({ title: set[0], range: `${fullName(c)} · Account No ${c.account_no || ""}`,
         cols: set[1].filter((x) => !x.html).concat(set[1].filter((x) => x.html).map((x) => ({ label: x.label, get: x.text }))), rows: set[2],
-        summary: { title: "Summary", cols: ["", "Count", k === "od" ? "Balance Overdue" : "Total Amount"], rows: [], total: ["Total:", String(set[2].length), peso(total)] },
-        criteria: `Customer: ${fullName(c)} (${c.account_no || ""})` }), { customerId: c.id });
+        summary: { title: "Summary", cols: ["", "Count", k === "od" ? "Balance Overdue" : "Total Amount"], rows: [], total: ["Total:", String(set[2].length), peso(total)] } }), { customerId: c.id });
     }));
     if (!$("#pfSoa")) { /* 3.64: no statements for this login */ }
     else if (!["pending", "verified", "rejected"].includes(c.status)) renderSoaTab(c, invs.data || [], pays.data || [], memos.data || [], orders, ev.data || []);
@@ -1606,8 +1603,8 @@
   });
   // 3.99.269: the customer's Download Log (history, invoices, payments)
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("#cuLog"); if (!b || !E._cuLog) return;
-    E.downloadLog(E._cuLog.title, E._cuLog.entries());
+    const b = e.target.closest?.("#cuLog, #cuLogPrint"); if (!b || !E._cuLog) return;
+    (b.id === "cuLog" ? E.downloadLog : E.printEntries("customer"))(E._cuLog.title, E._cuLog.entries());
   });
   function detailsTable(c, b = null) {
     const st = b ? num(b.total_settlement) : 0;
@@ -2540,9 +2537,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         const { data, error } = await sb.storage.from("records").download(f.storage_path);
         if (error) throw error;
         if (isPdfFile(f)) {
-          const pdfjs = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-          pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-          const task = pdfjs.getDocument({ data: await data.arrayBuffer(), isEvalSupported: false });
+          const task = await E.openPdf(await data.arrayBuffer());
           try {
             const doc = await task.promise;
             for (let n = 1; n <= doc.numPages; n++) {
@@ -3389,6 +3384,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
+        <section class="me-tile" id="mpOtp" hidden></section>
       </div>
       <div class="me-grid me-two"><div id="mpPk" hidden></div></div>
       <h3 class="me-h" id="mpDevH" hidden>${ic("device")} My Devices</h3><div class="me-dev" id="mpDev" hidden></div>
@@ -3416,6 +3412,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
+    E.otpBox?.();
     E.agreementsBox?.($("#mpAgr"), { profile_id: S.profile.id, role: S.profile.role });
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
     if ($("#mpDel")) $("#mpDel").onclick = async () => {
@@ -3520,7 +3517,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "GPS") : ""}</div></div>
+        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -3605,7 +3602,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       toast(`${E.many(done, "unused file")} deleted.`);
     };
     $("#lgFile").onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
+      if (!e.target.files[0]) return;
+      const f = await E.slimFile(e.target.files[0], "logo"); // 3.99.795: it is on every page
       const path = `Logo_${Date.now()}.${extOf(f)}`;
       const up = await sb.storage.from("branding").upload(path, f, { contentType: f.type });
       if (up.error) return fail(up.error, "Upload failed");

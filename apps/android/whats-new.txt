@@ -1,2 +1,2 @@
-• The phone's Back button goes back one page in the app (it closed the app on new phones). On the Dashboard it leaves the app
-• Back also closes an open window, preview, chat or the menu first
+• The app keeps its data on this phone only: nothing is copied to a Google account or to a new phone
+• NFC Scan: hold your ID card on the back of the phone to sign in (for ID cards with an NFC chip), then type your password

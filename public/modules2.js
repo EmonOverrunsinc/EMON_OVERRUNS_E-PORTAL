@@ -46,7 +46,7 @@
       <option value="coadmin" ${role === "coadmin" ? "selected" : ""}>Co-Admin · every menu, no approvals</option>
       <option value="admin" ${role === "admin" ? "selected" : ""}>Admin · everything</option></select>
     <span>Menu Access</span><div><div class="acc-tools"><button type="button" class="btn small" data-allmenus="1">All</button><button type="button" class="btn small" data-allmenus="0">None</button></div>
-      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods.includes(k) || (k === "billing" && mods.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
+      <div class="checks access">${MODULES.map(([k, l]) => `<label class="acc-chk"><input type="checkbox" name="emMod" value="${k}" ${mods?.includes(k) || (k === "billing" && mods?.includes("mbilling")) ? "checked" : ""}><span>${esc(String(l).replace(/^\d+\s*/, ""))}</span></label>`).join("")}</div>
 </div>`;
   document.addEventListener("click", (e) => { // Menu Access: All / None
     const b = e.target.closest?.("[data-allmenus]"); if (b) $$("input[name=emMod]").forEach((x) => (x.checked = b.dataset.allmenus === "1"));
@@ -223,7 +223,7 @@
     // 3.99.619: a company does not hire employees: only the offices and the shops
     const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Work Place · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
+    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
       `<button type="button" class="btn" data-off>${ic("clock")} Day Off</button><span class="grow"></span><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-off]", m.el).onclick = () => { m.close(); dayOffDialog(em, done); };
@@ -305,7 +305,7 @@
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
-    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Information"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
+    const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Private Details"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
     const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
@@ -353,11 +353,11 @@
           <div id="emPays" data-pf="pays" hidden>${payGrid(pays.rows, slips, "No salary paid yet.")}</div>
           <div id="emAcctA" data-pf="all" hidden>${accountGrid(acct)}</div></div>
         ${main ? `<div data-p="info" hidden>
-          <div class="emp-priv-h">${ic("lock")} <b>Information</b> · only EMON HASAN can see this</div>
-          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>GPS</b></a>
+          <div class="emp-priv-h">${ic("lock")} <b>Private Details</b> · only EMON HASAN can see this</div>
+          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Locations</b></a>
             <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
-            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login Record</b></button>` : ""}
-            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Log (.txt)</b></button></div>
+            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login History</b></button>` : ""}
+            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Download Log</b></button>${E.logBtn("emLogPrint")}</div>
           <div id="emAgreeBox"></div>
           ${admin ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
             approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}
@@ -391,12 +391,14 @@
       E.printTerms?.(a);
     };
     if ($("#emLogins")) $("#emLogins").onclick = () => E.loginRecord(em.profile_id, fullName(em)); // SQL 320
-    if ($("#emLog")) $("#emLog").onclick = () => E.downloadLog(`${em.employee_no || ""} ${fullName(em)}`, [
+    const emLog = () => [`${em.employee_no || ""} ${fullName(em)}`, [
       { at: em.created_at, what: "EMPLOYEE ADDED", by: em.created_by_name }, { at: em.date_hired, what: "DATE HIRED", eoid: em.employee_no },
       { at: em.approved_at, what: "EMPLOYEE APPROVED", eoid: em.employee_no, by: em.approved_by_name },
       ...slips.map((r) => ({ at: r.created_at || r.pay_date, what: `PAYSLIP${r.payslip_no ? " " + r.payslip_no : ""} · PHP ${peso(r.net_pay ?? r.amount ?? 0)}`, by: r.created_by_name })),
       ...(pays.rows || []).map((r) => ({ at: r.created_at || r.pay_date, what: `SALARY PAID · PHP ${peso(r.amount)}`, by: r.created_by_name })),
-      ...(em.termination_date ? [{ at: em.termination_date, what: "TERMINATED", note: em.termination_reason }] : [])]); // 3.99.269
+      ...(em.termination_date ? [{ at: em.termination_date, what: "TERMINATED", note: em.termination_reason }] : [])]]; // 3.99.269
+    if ($("#emLog")) $("#emLog").onclick = () => E.downloadLog(...emLog());
+    if ($("#emLogPrint")) $("#emLogPrint").onclick = () => E.printEntries("employee")(...emLog());
     const profileHero = $("#emPlace").closest(".ep-hero");
     sb.rpc("employee_place", { p_employee: em.id }).then(({ data: pl }) => {
       if (!profileHero.isConnected) return;
@@ -618,10 +620,10 @@
       <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions</div><div class="v">PHP ${peso(st.dedMonth)}</div><div class="s">This month</div></div></div>`;
   function salaryStatement(em, acct, st) {
     E.openPreview(`Salary Statement ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, E.listingPages({
-      title: "Salary Statement", range: esc(`${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`),
+      title: "Salary Statement", range: `${fullName(em)} · ${em.employee_no}${em.position ? " · " + em.position : ""}`,
       cols: ACCT_COLS, rows: acct,
       summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Payslips Issued", peso(st.issued)], ["Salary Paid", peso(st.paid)]], total: ["Unpaid Salary:", peso(st.unpaid)] },
-      criteria: `Employee: ${em.employee_no} · Monthly Salary: PHP ${peso(em.monthly_salary)}`
+      details: [["Monthly Salary", `PHP ${peso(em.monthly_salary)}`]]
     }));
   }
   E.slipPill = slipPill; E.withBalance = withBalance; E.salaryTotals = salaryTotals; E.salaryAccount = salaryAccount; E.accountGrid = accountGrid;
@@ -982,8 +984,7 @@
         cols: [{ label: "Payslip No", get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", num: true, get: (r) => peso(r.paid) },
           { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
-        rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] },
-        criteria: `Month: ${monthText(m)}`
+        rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] }
       }));
     };
     load();
@@ -1389,11 +1390,11 @@
       toast(`Payment ${p.payment_no} saved. Remaining: PHP ${peso(num(pr.remaining) - amt)}${f ? ". The receipt failed to upload." : ""}`, f > 0); V.project(id);
     };
     $("#pjStmt").onclick = () => E.openPreview(`Project Payment Record ${pr.project_no}`, E.listingPages({
-      title: "Project Payment Record", range: `${esc(pr.project_no)} — ${esc(pr.title)}`,
+      title: "Project Payment Record", range: `${pr.project_no} · ${pr.title}`,
       cols: [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Received By", get: (r) => r.received_by }, { label: "Method", get: (r) => r.method || "" }, { label: "Reference No", get: (r) => r.reference_no || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
       rows: payments,
       summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining:", "", peso(pr.remaining)] },
-      criteria: `Project: ${pr.project_no}\nStatus: ${pr.status.toUpperCase()}\nApproved By: ${pr.approved_by_name || "-"}`
+      details: [["Status", pr.status.toUpperCase()], ["Approved By", pr.approved_by_name || "—"]]
     }));
     E.setRecords(`Project: ${pr.project_no}`);
   };
@@ -1556,7 +1557,7 @@
 
           ${w ? `<div class="btnrow"><label class="btn small" for="pcPhoto">${ic("camera")} ${photo ? "Change Photo" : "Add Photo"}</label><input type="file" id="pcPhoto" accept="image/*" hidden></div>` : ""}</div></section>
       <div class="tiles">${tiles.map(([k, l, v]) => `<div class="tile ${k}"><div class="k">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
-      <div class="actionbar">${w && !suspended ? `<a class="btn primary" href="#newvoucher/${c.id}">${ic("plus")} New Payment</a>` : ""}<button type="button" class="btn" id="pcRecord">${ic("download")} Download Payment Record</button>${S.mainDirector ? `<button type="button" class="btn" id="pcLog">${ic("download")} Download Log</button>` : ""}
+      <div class="actionbar">${w && !suspended ? `<a class="btn primary" href="#newvoucher/${c.id}">${ic("plus")} New Payment</a>` : ""}<button type="button" class="btn" id="pcRecord">${ic("download")} Download Payment Record</button>${S.mainDirector ? `<button type="button" class="btn" id="pcLog">${ic("download")} Download Log</button>${E.logBtn("pcLogPrint")}` : ""}
         <span class="grow"></span>${tools("pay_companies", c, c.name, { reload: () => V.paycompany(id), afterDelete: () => (location.hash = "billing") })}</div>
       <div class="tabs" id="pcTabs"><button type="button" class="on" data-t="0">Payment Vouchers (${vouchers.length})</button><button type="button" data-t="1">Monthly Records (${months.length})</button><button type="button" data-t="2">Accounts (${accounts.length})</button>${ebills.length ? `<button type="button" data-t="3">E-Bills (${ebills.length})</button>` : ""}${staffOn ? `<button type="button" data-t="4">Employees (${staff.length})</button>` : ""}</div>
       <div class="tabpanes" id="pcPanes">
@@ -1589,9 +1590,11 @@
     E.bindGrid($("#pcVouchers"), vouchers, (r) => (location.hash = "voucher/" + r.id));
     E.bindGrid($("#pcMonths"), months, (r) => printRecord(c, r.list, `For the month of ${monthText(r.month)}`));
     bindTools($("#main"));
-    if ($("#pcLog")) $("#pcLog").onclick = () => E.downloadLog(c.name || "COMPANY", [ // 3.99.269
+    const pcLog = () => [c.name || "COMPANY", [ // 3.99.269
       { at: c.created_at, what: "COMPANY ADDED", by: c.created_by_name },
-      ...(vs.data || []).map((r) => ({ at: r.created_at || r.pay_date, what: `PAYMENT ${r.voucher_no || ""} · ${r.currency || ""} ${peso(r.amount)}`, by: r.created_by_name, note: r.status ? String(r.status).toUpperCase() : "" }))]);
+      ...(vs.data || []).map((r) => ({ at: r.created_at || r.pay_date, what: `PAYMENT ${r.voucher_no || ""} · ${r.currency || ""} ${peso(r.amount)}`, by: r.created_by_name, note: r.status ? String(r.status).toUpperCase() : "" }))]];
+    if ($("#pcLog")) $("#pcLog").onclick = () => E.downloadLog(...pcLog());
+    if ($("#pcLogPrint")) $("#pcLogPrint").onclick = () => E.printEntries("company")(...pcLog());
     $("#pcRecord").onclick = () => printRecord(c, vouchers, "All payments");
     if ($("#pcPhoto")) $("#pcPhoto").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -1618,7 +1621,7 @@
     const byMonth = new Map(); rows.forEach((v) => { const t = byMonth.get(ym(v.pay_date)) || [0, 0, 0]; t[0]++; t[1] += num(v.amount_php); t[2] += num(v.amount_bdt); byMonth.set(ym(v.pay_date), t); });
     const pick = (php, tk) => [...(showPhp(cur) ? [peso(php)] : []), ...(showBdt(cur) ? [peso(tk)] : [])];
     E.openPreview(`Payment Record ${c.name}`, E.listingPages({
-      title: "Payment Record", range: `${esc(c.name)} — ${esc(range)}`,
+      title: "Payment Record", range: `${c.name} · ${range}`,
       cols: [{ label: "Voucher No", get: (r) => r.voucher_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Account", get: (r) => r.pay_accounts ? `${r.pay_accounts.account_name} ${r.pay_accounts.account_number || ""}` : "" },
         ...(showPhp(cur) ? [{ label: "PHP", num: true, get: (r) => money(r.amount_php) }] : []), ...(cur === "BOTH" ? [{ label: "Rate", num: true, get: (r) => rateText(r.exchange_rate) }] : []),
         ...(showBdt(cur) ? [{ label: "BDT", num: true, html: (r) => `<b>${money(r.amount_bdt)}</b>` }] : [])],
@@ -1626,7 +1629,7 @@
       summary: { title: "Monthly Totals", cols: ["Month", "Vouchers", ...(showPhp(cur) ? ["PHP"] : []), ...(showBdt(cur) ? ["BDT"] : [])],
         rows: [...byMonth].map(([m, t]) => [monthText(m + "-01"), String(t[0]), ...pick(t[1], t[2])]),
         total: ["Total:", String(rows.length), ...pick(rows.reduce((s, v) => s + num(v.amount_php), 0), rows.reduce((s, v) => s + num(v.amount_bdt), 0))] },
-      criteria: `Company: ${c.name}\nCurrency: ${CUR[cur]}\nRange: ${range}`, logo: true
+      details: [["Currency", CUR[cur]]]
     }));
   }
 

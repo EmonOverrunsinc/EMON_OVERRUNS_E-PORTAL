@@ -533,6 +533,7 @@
               <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(String(card.issued_at).slice(0, 10)))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
           ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
+            ${card && isAdmin() && ["app", "web"].includes(E.nfcKind?.()) ? act("idcNfc", "Write NFC Chip", "nfc") : ""}
             ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
             ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn primary" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
             ${renewOpen && !(at === "active" || at === "old") ? act("riRenew", "Renew", "clock") : ""}
@@ -614,6 +615,13 @@
         toast(`Card ${card.card_no} matched and is ACTIVE.`); again();
       });
     };
+    // 3.99.803: the chip of the card in hand: scan its QR code, then hold the card on the phone; the chip gets the same code
+    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => E.scanDialog((t) => {
+      const code = String(t || "").trim();
+      if (!/^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
+      if (code.split("|")[1].toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
+      E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. It works with NFC Scan now.`));
+    }, { title: "Scan the ID Card", hint: `First scan the QR code on the back of card ${card.card_no}.`, photo: false });
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;
@@ -694,7 +702,7 @@
     if (!el?.isConnected || el.querySelector(".es-box")) return;
     const { data, error } = await Promise.resolve(sb.rpc("my_esign")).then((r) => r, () => ({ error: true }));
     if (error || !el.isConnected) return;
-    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Digital Signature</b>
+    el.insertAdjacentHTML("beforeend", `<section class="pin-box es-box"><span class="pin-ic">${ic("check")}</span><div class="pin-m"><b>Signature ID</b>
       ${data?.serial ? `<small class="mono">${esc(data.serial)} · valid until ${esc(mdy(data.valid_until))} · ${Number(data.signed || 0)} records signed</small>` : `<small>Issued when your ID card is activated.</small>`}
       <span class="pill ${data?.active ? "approved" : "pending"}">${data?.active ? "ACTIVE" : "NOT ACTIVE · VIEW ONLY"}</span></div></section>`);
   }
@@ -725,9 +733,7 @@
   // 3.99.607: the saved card-size file in the preview: the two sides as two real cards (54 x 86 mm), so Print and Download
   // give the card size too. null: an old A4 file (shown as before).
   async function savedSides(file) {
-    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+    const task = await E.openPdf(await file.arrayBuffer());
     try {
       const doc = await task.promise, pics = (await sideCanvases(doc, 1276)) || (await a4Sides(doc)); // 600 dpi
       return pics ? pics.map((c) => { const u = c.toDataURL("image/png"); c.width = c.height = 0; return u; }) : null;
@@ -769,9 +775,7 @@
   }
   // 3.99.391: the saved card PDF as a PNG of the two card sides (no white page, no crop marks, no TRX line)
   async function pagePng(file) {
-    const renderer = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
-    renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
-    const task = renderer.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+    const task = await E.openPdf(await file.arrayBuffer());
     try {
       const doc = await task.promise, both = await sidesPng(doc, 2480); if (both) return both;
       const page = await doc.getPage(1), base = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2480 / base.width });

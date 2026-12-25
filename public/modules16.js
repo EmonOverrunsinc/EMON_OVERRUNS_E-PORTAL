@@ -7,7 +7,7 @@
 (() => {
   const E = window.EO;
   const V = (window.EO_VIEWS = window.EO_VIEWS || {});
-  const { sb, S, esc, $, $$, isAdmin, toast, fail, ic, busy } = E;
+  const { sb, S, C, esc, $, $$, isAdmin, toast, fail, ic, busy } = E;
 
   const ST = { approved: ["approved", "APPROVED"], pending: ["pending", "WAITING FOR APPROVAL"], blocked: ["rejected", "BLOCKED"], removed: ["closed", "REMOVED"] };
   const pill = (s) => E.pill(...(ST[s] || ST.removed));
@@ -60,6 +60,33 @@
   // SQL 320: the words of the reasons the server writes
   const reason = (w) => { const c = /^NEW COUNTRY ([A-Z0-9]{2})$/.exec(w || ""); return c ? `a new country (${countryName(c[1])})` : /TOR/.test(w || "") ? "a hidden network" : String(w || "").toLowerCase(); };
   const countryName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c) || c; } catch { return c; } };
+  // SQL 333: the code of the person's authenticator app, or a recovery code: a stopped login or a new device only
+  function otpStep(ov, hold, opened) {
+    const box = $("#dvOtp", ov);
+    if (!box) return;
+    let words = false; // a recovery code is asked instead
+    const say = (t, bad) => { const el = $("#dvOtpSay", ov); el.textContent = t || ""; el.classList.toggle("bad", !!bad); };
+    const draw = () => {
+      box.innerHTML = `<form id="dvOtpF"><label class="fl" for="dvOtpIn">${words ? "Recovery code" : "Code from your authenticator app"}</label>
+          <input type="text" id="dvOtpIn" class="otp${words ? " otp-rec" : ""}" ${words ? `autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="XXXXX-XXXXX"` : `inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"`}>
+          <button type="submit" class="btn primary">${ic("check")} Confirm</button></form>
+        <button type="button" class="linkbtn" id="dvOtpRec">${words ? "Use the App Code" : "I Lost My App: Use a Recovery Code"}</button><p class="dev-say" id="dvOtpSay" role="status"></p>`;
+      $("#dvOtpRec", ov).onclick = () => { words = !words; draw(); $("#dvOtpIn", ov).focus(); };
+      $("#dvOtpF", ov).onsubmit = async (e) => {
+        e.preventDefault();
+        const code = $("#dvOtpIn", ov).value.replace(/[^A-Za-z0-9]/g, ""), b = $("button", e.target);
+        if (code.length !== (words ? 10 : 6)) return say(words ? "Type the 10 letters and numbers of one recovery code." : "Type the 6 numbers your app shows now.", true);
+        b.disabled = true;
+        const { data, error } = await sb.rpc("device_otp", { p_code: code });
+        if (data?.status === "approved") return opened();
+        if (!ov.isConnected) return;
+        b.disabled = false; $("#dvOtpIn", ov).value = "";
+        if (data?.face) { hold.onFace?.(); $("#dvOtpF", ov).hidden = $("#dvOtpRec", ov).hidden = true; }
+        say(error?.message || data?.error || "Not confirmed.", true);
+      };
+    };
+    draw();
+  }
   // the confirm step: Face ID or fingerprint, or a code sent to the email; after 3 failed tries only Face ID
   function confirmStep(ov, hold, opened) {
     const box = $("#dvConfirm", ov), email = S.session?.user?.email || "";
@@ -74,9 +101,11 @@
       say(error?.message || data?.error || "Not confirmed.", true);
       return false;
     };
+    hold.onFace = () => { face = true; draw(); };
     const draw = () => {
-      box.innerHTML = `${canFace ? `<button type="button" class="btn primary" id="dvFace">${ic("key")} Face ID or Fingerprint</button>` : ""}
-        ${face ? "" : `<button type="button" class="btn ${canFace && hold.passkey ? "" : "primary"}" id="dvMail">${ic("mail")} Email Me a Code</button>
+      if (face && $("#dvOtp", ov)) { $("#dvOtp", ov).hidden = true; $("#dvOtp + .dev-or", ov).hidden = true; }
+      box.innerHTML = `${canFace ? `<button type="button" class="btn ${hold.otp && !face ? "" : "primary"}" id="dvFace">${ic("key")} Face ID or Fingerprint</button>` : ""}
+        ${face ? "" : `<button type="button" class="btn ${hold.otp || (canFace && hold.passkey) ? "" : "primary"}" id="dvMail">${ic("mail")} Email Me a Code</button>
         <form id="dvForm" hidden><label class="fl" for="dvCode">Code from the email</label><input type="text" id="dvCode" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••">
           <button type="submit" class="btn primary">Confirm</button></form>`}
         <p class="dev-say" id="dvSay" role="status"></p>`;
@@ -136,7 +165,7 @@
       if (a.wait > 0) { b.disabled = true; stopCount = countdown(b, a.wait, (t) => `Ask again in ${t}`, () => { b.disabled = false; b.textContent = "Ask Again"; }); }
       else { b.disabled = false; b.textContent = "Ask Again"; }
     };
-    box.innerHTML = `<form id="dvUse"><label class="fl" for="dvPin">6-digit code</label><input type="text" id="dvPin" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+    box.innerHTML = `<form id="dvUse"><label class="fl" for="dvPin">Code from your trusted device</label><input type="text" id="dvPin" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
         <button type="submit" class="btn primary">${ic("check")} Open This Device</button></form>
       <div class="dev-or"><span>or</span></div>
       <button type="button" class="btn" id="dvScan">${ic("qr")} Scan the QR Code</button>
@@ -165,7 +194,7 @@
   const REASONS = ["First trusted device", "Trusted device is lost", "Trusted device is broken", "I changed my device"];
   // the request for a trusted device: filled in on that device, printed, and given to EMON HASAN
   function requestForm(after) {
-    const m = E.modal("Trusted Device Request", `<p class="muted">Fill in, print, sign, and give it to EMON HASAN.</p>
+    const m = E.modal("Device Registration", `<p class="muted">Fill in, print, sign, and give it to EMON HASAN.</p>
       <form class="fields wide" id="trF"><label>This Device</label><b class="tr-dev">${esc(deviceName())}</b>
         <label for="trModel">Brand and Model</label><input type="text" id="trModel" maxlength="80" placeholder="SAMSUNG GALAXY A15" required>
         <label for="trSerial">Serial Number</label><input type="text" id="trSerial" maxlength="60" placeholder="Settings > About, or on the box" required>
@@ -177,21 +206,33 @@
     const go = async () => {
       if (!$("#trF", m.el).reportValidity()) return;
       const btn = $("#trGo", m.el); btn.disabled = true;
-      const { data, error } = await sb.rpc("device_request", { p_data: { model: $("#trModel", m.el).value, serial: $("#trSerial", m.el).value, phone: $("#trPhone", m.el).value, reason: $("#trWhy", m.el).value } });
+      const { data, error } = await sb.rpc("device_request", { p_data: { model: $("#trModel", m.el).value, serial: $("#trSerial", m.el).value, phone: $("#trPhone", m.el).value, reason: $("#trWhy", m.el).value,
+        browser: (navigator.userAgent || "").slice(0, 300), screen: `${screen.width}x${screen.height}` } });
       if (error) { btn.disabled = false; return fail(error, "Could not send the request"); }
       m.close(); toast("Request sent. It is waiting for review."); requestPaper(data); after?.(data);
     };
     $("#trGo", m.el).onclick = go;
     $("#trF", m.el).onsubmit = (e) => { e.preventDefault(); go(); };
   }
-  function requestPaper(q) {
-    const d = q.data || {}, tr = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v || "")}</td></tr>`;
-    E.openPreview(`Trusted Device Request ${q.full_name}`, [`${E.printHead("TRUSTED DEVICE REQUEST", `<div class="soa-no">${q.trx ? `<small>TRX ID</small><b class="mono">${esc(q.trx)}</b>` : ""}</div>`)}
-      <div class="soa-sec"><h4>Person</h4><table class="tr-tab">${tr("Full Name", q.full_name)}${q.employee_no ? tr("Employee No", q.employee_no) : ""}${tr("Phone Number", d.phone)}</table></div>
-      <div class="soa-sec"><h4>Device</h4><table class="tr-tab">${tr("Device", q.device_name)}${tr("Brand and Model", d.model)}${tr("Serial Number", d.serial)}${tr("Place", [q.place, q.country].filter(Boolean).join(", "))}${tr("IP Address", q.ip)}</table></div>
-      <div class="soa-sec"><h4>Request</h4><table class="tr-tab">${tr("Asked On", fmt(q.asked_at))}${tr("Reason", d.reason)}${tr("Status", "WAITING FOR REVIEW")}</table></div>
-      <p class="tr-note">I ask EMON OVERRUNS to make this my one trusted device. It is mine, it has a screen lock, and I tell the office at once if it is lost. When this request is approved, my old trusted device is signed out.</p>
-      <div class="tr-sign"><div><i></i><b>${esc(q.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div><div><i></i><b>EMON HASAN</b><small>MANAGING DIRECTOR</small></div></div>`], { date: q.asked_at, trx: q.trx || "" });
+  // 3.99.793: DEVICE REGISTRATION: the person, the device and the agreement record, one item on each line, and an empty
+  // line: the employee signs it by hand. q: the person's own request (its TRX ID is on the paper); without it the paper of a
+  // device that is trusted already (id: EMON HASAN prints it for anyone). SQL 329 gives the data only on a device that is open
+  async function requestPaper(q, id = null) {
+    const { data, error } = await sb.rpc("device_paper", { p_device: id }).then((r) => r, (e) => ({ error: e }));
+    if (!data && !q) return fail(error, "Could not open the paper");
+    const p = data?.person || { full_name: q.full_name, employee_no: q.employee_no, phone: q.data?.phone }, v = data?.device || {}, r = q || data?.request || {}, d = r.data || {}, a = data?.agreement, waits = !v.trusted || r.status === "waiting";
+    const line = (k, x) => `<tr><th>${esc(k)}</th><td>${esc(String(x || "NOT GIVEN").toUpperCase())}</td></tr>`, sec = (h, rows) => `<div class="soa-sec"><h4>${h}</h4><table class="tr-tab">${rows.map(([k, x]) => line(k, x)).join("")}</table></div>`;
+    // where the person is assigned: the store with its address, or the office
+    const assigned = p.work_place && [...new Set([E.officeText(p.work_place), p.work_address || (/OFFICE/i.test(p.work_place) ? [].concat(C.company.address).join(", ") : "")].filter(Boolean))].join(", ");
+    const place = (x) => [x?.place, x?.country].filter(Boolean).join(", "), l = a?.location;
+    E.openPreview(`Device Registration ${p.full_name}`, [`${E.printHead("DEVICE REGISTRATION", q?.trx ? `<div class="soa-no"><small>TRX ID</small><b class="mono">${esc(q.trx)}</b></div>` : "")}
+      ${sec("Employee", data ? [["Full Name", p.full_name], ["EOID", p.employee_no], ["Position", p.position], ["Mobile", p.phone || d.phone], ["Email", p.email], ["Address", p.address], ["Date Hired", p.date_hired && E.mdy(p.date_hired)], ["Assigned Address", assigned]]
+        : [["Full Name", p.full_name], ["EOID", p.employee_no], ["Mobile", p.phone]])}
+      ${sec("Device", [["Device", r.device_name || v.name], ["Brand and Model", d.model], ["Serial Number", d.serial], ["Browser", d.browser], ["Screen", d.screen], ["IP Address", r.ip || v.ip], ["Place", place(r) || place(v)],
+        ...(r.asked_at ? [["Asked On", fmt(r.asked_at)], ["Reason", d.reason]] : []), ...(waits ? [["Status", "WAITING FOR REVIEW"]] : [["Added On", fmt(v.decided_at || v.first_seen)], ["Approved By", v.decided_by_name || v.how]])])}
+      ${data ? sec("Agreement Record", a ? [["Agreement No", a.no], ["Version", a.terms_version], ["Name Typed", a.typed_name], ["Agreed On", fmt(a.accepted_at)], ["Device", a.device], ["IP Address", a.ip], ["Location", l?.status === "allowed" ? `${l.lat}, ${l.lng} (within ${l.accuracy_m} m)` : ""]] : [["Agreement", "NOT AGREED YET"]]) : ""}
+      <p class="tr-note">This is my one trusted device. It is mine, it has a screen lock, and I tell the office at once if it is lost. What is done with it and my login is my act. The data above is true.</p>
+      <div class="tr-sign one"><div><i></i><b>${esc(p.full_name)}</b><small>SIGNATURE OVER FULL NAME</small></div></div>`], { date: r.asked_at || v.decided_at || v.first_seen, trx: q?.trx || "", headNo: ["DEVICE REGISTRATION NO", v.no] });
   }
   // ---------- SQL 322: THE TRUSTED DEVICE: "Are you signing in on a new device?", then the code and the QR code ----------
   function codeWin(c, title) {
@@ -267,13 +308,14 @@
     box.hidden = false;
     box.innerHTML = `<div class="md-list">${data.devices.map((d) => `<div class="dev-row ${d.trusted ? "md-trust" : ""}">${ic(d.trusted ? "shield" : "device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}</b>
         <small>${d.trusted ? E.pill("approved", "TRUSTED") : ""}${d.trusted && d.status === "approved" ? "" : pill2(d.status)}${d.here ? ` <span class="pill active">THIS DEVICE</span>` : ""} last used ${esc(ago(d.last))}${d.trusted ? " · no end" : d.ends ? ` · ${d.status === "expired" ? "ended" : "until"} ${esc(E.mdy(String(d.ends).slice(0, 10)))}` : ""}</small></div>
-        ${d.here ? "" : `<button type="button" class="btn small ico" data-md="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name || "device")}">${ic("trash")}</button>`}</div>`).join("")}</div>
+        ${d.trusted && d.status === "approved" ? `<button type="button" class="btn small ico" data-mp="${esc(d.id)}" title="Print the registration" aria-label="Print the registration">${ic("print")}</button>` : ""}${d.here ? "" : `<button type="button" class="btn small ico" data-md="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name || "device")}">${ic("trash")}</button>`}</div>`).join("")}</div>
       ${q ? `<div class="la-wait">${ic("clock")}<span><b>TRUSTED DEVICE REQUEST</b> ${esc(q.device_name)}<small>WAITING FOR REVIEW · ${esc(fmt(q.asked_at))}</small></span><button type="button" class="btn small" id="mdPrint">${ic("print")} Print</button></div>` : ""}
       <div class="btnrow">${data.trusted_here ? `<button type="button" class="btn primary" id="mdAdd">${ic("plus")} Add a Device</button>` : data.list ? `<button type="button" class="btn" id="mdTrust">${ic("shield")} Make This My Trusted Device</button>` : ""}</div>
       <small class="muted">Your trusted device opens your other devices, for 1 month each.</small>`;
     if ($("#mdAdd")) $("#mdAdd").onclick = (e) => addDevice(e.currentTarget);
     if ($("#mdTrust")) $("#mdTrust").onclick = () => requestForm(devicesBox);
     if ($("#mdPrint")) $("#mdPrint").onclick = () => requestPaper(q);
+    $$("[data-mp]", box).forEach((b) => (b.onclick = () => requestPaper(null, b.dataset.mp)));
     $$("[data-md]", box).forEach((b) => (b.onclick = async () => {
       if (!(await E.confirmBox("Remove this device? It is signed out and must be opened again.", { ok: "Remove", danger: true }))) return;
       const r = await sb.rpc("device_decide", { p_id: b.dataset.md, p_action: "remove" });
@@ -281,12 +323,82 @@
       toast("Device removed."); devicesBox();
     }));
   }
+  // ---------- SQL 333: MY PROFILE > AUTHENTICATOR APP (the 6-digit code; asked only at a stopped login or on a new device) ----------
+  // the login password or the fingerprint, given to the server together with what is asked: run(password) > { ok, why, ... }
+  const withPassword = (title, say, button, run) => new Promise((resolve) => {
+    let out = null;
+    const m = E.modal(title, `<form class="vp" id="opF"><span class="vp-ic">${ic("lock")}</span><p>${say}</p>
+        <input type="password" autocomplete="current-password" id="opIn" class="vp-in vp-pw" placeholder="Login password" aria-label="Login password">
+        ${E.fpButton("opFp")}<div id="opMsg" class="vp-msg" role="status"></div></form>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="submit" form="opF" class="btn primary" id="opGo">${ic("check")} ${button}</button>`, { cls: "vp-modal", onClose: () => resolve(out) });
+    const msg = (t) => { $("#opMsg", m.el).textContent = t; };
+    const send = async (pin) => {
+      $("#opGo", m.el).disabled = true; msg("");
+      const { data, error } = await run(pin);
+      if (!m.el.isConnected) return;
+      $("#opGo", m.el).disabled = false; $("#opIn", m.el).value = "";
+      if (error || !data?.ok) return msg(error?.message || data?.why || "Not confirmed.");
+      out = data; m.close();
+    };
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#opF", m.el).onsubmit = (e) => { e.preventDefault(); const a = $("#opIn", m.el).value; if (a) send(a); else msg("Type your login password."); };
+    const fp = $("#opFp", m.el);
+    if (fp) fp.onclick = async () => { fp.disabled = true; msg("Touch the fingerprint reader…"); const f = await E.fingerprintCheck(); fp.disabled = false; if (f.ok) send(""); else msg(f.why); };
+    setTimeout(() => $("#opIn", m.el)?.focus(), 60);
+  });
+  const copy = (text, done) => navigator.clipboard?.writeText(text).then(() => toast(done), () => toast("Could not copy. Write it down.", true));
+  function codesWin(codes) {
+    const m = E.modal("Recovery Codes", `<div class="otp-win"><p>Lost your phone? One of these codes opens your login. Each works <b>one time</b>. Keep them away from your phone. They are shown only now.</p>
+        <ul class="otp-codes">${codes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>`,
+      `<button type="button" class="btn" id="ocCopy">${ic("copy")} Copy</button><span class="grow"></span><button type="button" class="btn primary" data-x>I Saved Them</button>`, { cls: "dc-modal", onClose: () => otpBox() });
+    $("#ocCopy", m.el).onclick = () => copy(codes.join("\n"), "Recovery codes copied.");
+    $("[data-x]", m.el).onclick = () => m.close();
+  }
+  async function otpLink() {
+    const k = await withPassword("Link Authenticator App", "Enter your <b>login password</b>.", "Next", (p) => sb.rpc("otp_start", { p_pin: p }));
+    if (!k) return;
+    const phone = !window.EOAndroid && !window.EOApp && matchMedia("(pointer: coarse)").matches; // the app is on this same phone: opened by a link
+    const m = E.modal("Link Authenticator App", `<div class="otp-win"><p><b>1.</b> Open <b>Google Authenticator</b> or <b>Microsoft Authenticator</b>, press <b>+</b> and scan this.</p>
+        <canvas class="dc-qr" aria-label="QR code for the authenticator app"></canvas>
+        ${phone ? `<a class="btn" href="${esc(k.uri)}">${ic("key")} Open in My Authenticator App</a>` : ""}
+        <div class="otp-key"><small>Or type this key in the app</small><b>${esc(k.key.match(/.{1,4}/g).join(" "))}</b><button type="button" class="btn small ico" id="olCopy" title="Copy the key" aria-label="Copy the key">${ic("copy")}</button></div>
+        <form id="olF"><label for="olIn"><b>2.</b> Type the 6-digit code the app shows.</label><input type="text" id="olIn" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></form>
+        <div class="vp-msg" id="olMsg" role="status"></div></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="submit" form="olF" class="btn primary" id="olGo">${ic("check")} Link</button>`, { cls: "dc-modal" });
+    E.drawQr($(".dc-qr", m.el), k.uri);
+    $("#olCopy", m.el).onclick = () => copy(k.key, "Key copied.");
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#olF", m.el).onsubmit = async (e) => {
+      e.preventDefault();
+      const code = $("#olIn", m.el).value.replace(/\D/g, ""), msg = (t) => { $("#olMsg", m.el).textContent = t; };
+      if (code.length !== 6) return msg("Type the 6 numbers the app shows now.");
+      $("#olGo", m.el).disabled = true;
+      const { data, error } = await sb.rpc("otp_link", { p_code: code });
+      $("#olGo", m.el).disabled = false;
+      if (error || !data?.ok) { $("#olIn", m.el).value = ""; return msg(error?.message || data?.why || "Not linked. Try again."); }
+      m.close(); toast("Authenticator app linked."); codesWin(data.codes);
+    };
+  }
+  async function otpBox() {
+    const box = $("#mpOtp"); if (!box) return;
+    const { data, error } = await sb.rpc("otp_state");
+    if (!box.isConnected) return;
+    box.hidden = !!error || !data; // before SQL 333
+    if (box.hidden) return;
+    box.innerHTML = `<span class="pin-ic">${ic("shield")}</span><div class="pin-m"><b>Authenticator App ${data.on ? E.pill("approved", "ON") : E.pill("closed", "OFF")}</b>
+        <small>${data.on ? `Linked ${esc(fmt(data.since))} · ${esc(E.many(data.codes, "recovery code"))} left` : "A 6-digit code from your phone. Asked only when a login is suspicious or on a new device. Use it to get back in by yourself."}</small></div>
+      <div class="pin-act">${data.on ? `<button type="button" class="btn" id="moCodes">${ic("key")} New Recovery Codes</button><button type="button" class="btn" id="moNew">${ic("device")} Change App</button><button type="button" class="btn danger" id="moOff">${ic("trash")} Remove</button>`
+        : `<button type="button" class="btn primary" id="moNew">${ic("plus")} Link App</button>`}</div>`;
+    $("#moNew").onclick = otpLink;
+    if ($("#moCodes")) $("#moCodes").onclick = async () => { const r = await withPassword("New Recovery Codes", "Your old recovery codes stop working.", "Make New Codes", (p) => sb.rpc("otp_codes", { p_pin: p })); if (r) codesWin(r.codes); };
+    if ($("#moOff")) $("#moOff").onclick = async () => { if (await withPassword("Remove Authenticator App", "A suspicious login then asks for your Face ID or an email code only.", "Remove", (p) => sb.rpc("otp_remove", { p_pin: p }))) { toast("Authenticator app removed."); otpBox(); } };
+  }
   const pill2 = (s) => E.pill(...(DS[s] || ["closed", "REMOVED"]));
 
   function show(d) {
     clearInterval(poll);
     const ask = d.ask && d.status === "pending" ? d.ask : null, open322 = !!ask?.trusted, need322 = !!ask && !ask.trusted && ask.list;
-    const hold = d.hold || {}, self = !!hold.self && d.status === "pending", stopped = /^STOPPED: /.test(hold.how || "") && !hold.why ? hold.how.slice(9) : "";
+    const hold = d.hold || {}, self = !!hold.self && d.status === "pending", otp = !!hold.otp && !hold.face && d.status === "pending", stopped = /^STOPPED: /.test(hold.how || "") && !hold.why ? hold.how.slice(9) : "";
     const blocked = d.status === "blocked", admin = !!d.admin, old = d.status === "removed"; // old: another device took its place
     const ov = document.createElement("div");
     ov.className = "dev-ov";
@@ -303,7 +415,8 @@
           : need322 ? (ask.request ? `<p>Your request is <b>WAITING FOR REVIEW</b>. Give the printed paper to EMON HASAN.</p>` : `<p>You have <b>no trusted device</b>. Ask for one with a printed request.</p>`)
           : `<p>You signed in on a <b>new device</b>. It must be approved first.</p>
              <p>${admin ? "Approve it from your <b>other device</b> in <b>Settings &gt; Login &amp; Access</b>" + (self ? ", or confirm here that it is you." : ". It opens here by itself.") : "<b>EMON HASAN</b> is told now. It opens here after approval."}</p>`}
-        ${self ? `${ask ? `<div class="dev-or"><span>or confirm it is you</span></div>` : ""}<div class="dev-confirm" id="dvConfirm"></div>` : ""}
+        ${otp ? `${ask ? `<div class="dev-or"><span>or use your own app</span></div>` : ""}<div class="dev-confirm" id="dvOtp"></div>` : ""}
+        ${self ? `${ask || otp ? `<div class="dev-or"><span>or</span></div>` : ""}<div class="dev-confirm" id="dvConfirm"></div>` : ""}
         ${ask?.list && (open322 || need322) ? `<div class="btnrow dev-req">${ask.request ? `<button type="button" class="btn" id="dvPaper">${ic("print")} Print My Request</button>` : ""}<button type="button" class="btn ${need322 && !ask.request ? "primary" : "small"}" id="dvReq">${open322 ? "I Do Not Have My Trusted Device" : ask.request ? "Fill It In Again" : "Ask for a Trusted Device"}</button></div>` : ""}
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small>
       </div>
@@ -312,6 +425,7 @@
     document.body.appendChild(ov);
     const close = () => { clearInterval(poll); ov.remove(); };
     const open = (data) => { close(); S.deviceOk = S.profile?.id; S.deviceAt = Date.now(); S.deviceInfo = data; toast("This device is approved."); S.profile = null; E.route(); }; // read again: the server gives the names only now
+    otpStep(ov, hold, () => open({ status: "approved" }));
     if (self) confirmStep(ov, hold, () => open({ status: "approved" }));
     const seen = open322 ? askStep(ov, ask, () => open({ status: "approved" })) : null;
     if ($("#dvPaper", ov)) $("#dvPaper", ov).onclick = () => requestPaper(ask.request);
@@ -379,15 +493,18 @@
   // SQL 320: THE LOGIN RECORD: every sign in, wrong password and block, with the IP address, the place and the device. It is
   // only read here: the server lets nobody change or delete it, and there is no download.
   const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED",
-    device_asked: "ASKED THE TRUSTED DEVICE", device_yes: "SAID YES TO A NEW DEVICE", device_no: "SAID NO TO A NEW DEVICE", device_code_wrong: "WRONG DEVICE CODE", trust_asked: "TRUSTED DEVICE REQUEST", trusted: "TRUSTED DEVICE" };
+    device_asked: "ASKED THE TRUSTED DEVICE", device_yes: "SAID YES TO A NEW DEVICE", device_no: "SAID NO TO A NEW DEVICE", device_code_wrong: "WRONG DEVICE CODE", trust_asked: "TRUSTED DEVICE REQUEST", trusted: "TRUSTED DEVICE",
+    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES" };
   E.loginEvents = EV;
   const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
   const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
     ${who ? `<span class="lr-who">${esc(x.person || "UNKNOWN LOGIN")}</span>` : ""}${x.note ? `<span>${esc(x.note)}</span>` : ""}
     <small>${[x.device_name, [x.place, x.country].filter(Boolean).join(", "), x.ip && `IP ${x.ip}`].filter(Boolean).map(esc).join(" · ")}</small></a>`;
+  // 3.99.792: the login record on paper, as it is saved; without the keys of the device and of the login
+  E.printLogins = (rows, sub) => E.printLog("Login History", sub, rows, (x) => ({ at: x.at, warn: x.suspicious, by: x.person || "unknown login", area: `login_log.${x.event}`, say: x.note, vals: { device: x.device_name, place: [x.place, x.country].filter(Boolean).join(", "), ip: x.ip } }));
   E.loginRecord = (userId, name) => {
-    const m = E.modal(`Login Record${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div>
-      <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change, delete or download this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
+    const m = E.modal(`Login History${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div><div class="btnrow log-row">${E.logBtn("lrPrint")}</div>
+      <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change or delete this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
     let rows = [], bad = false, run = 0;
     const load = async (more) => {
       const mine = ++run, last = more && rows[rows.length - 1];
@@ -405,6 +522,7 @@
     };
     $("[data-x]", m.el).onclick = () => m.close();
     $("#lrMore", m.el).onclick = () => load(true);
+    if ($("#lrPrint", m.el)) $("#lrPrint", m.el).onclick = () => E.printLogins(rows, [name, bad && "Suspicious"].filter(Boolean).join(" · "));
     $$("[data-f]", m.el).forEach((b) => (b.onclick = () => { $$("[data-f]", m.el).forEach((x) => x.classList.toggle("on", x === b)); bad = !!b.dataset.f; load(); }));
     load();
   };
@@ -412,7 +530,7 @@
   async function drawWatch(here, again) {
     const { data, error } = await sb.rpc("login_watch");
     if (error || !data || !here()) return;
-    $("#laWatch").innerHTML = `<div class="btnrow"><button type="button" class="btn" id="laLog">${ic("lock")} Login Record</button></div>
+    $("#laWatch").innerHTML = `<div class="btnrow"><button type="button" class="btn" id="laLog">${ic("lock")} Login History</button></div>
       ${(data.blocks || []).map((b) => `<div class="la-wait lr-block">${ic("x")}<span><b>BLOCKED</b> ${esc(b.why)}<small>${[b.person || "UNKNOWN LOGIN", b.device, b.place, b.ip && `IP ${b.ip}`, `until ${fmt(b.until)}`].filter(Boolean).map(esc).join(" · ")}</small></span>
         <button type="button" class="btn small" data-open="${esc(b.id)}">Open</button></div>`).join("")}
       ${(data.outside || []).map((o) => `<div class="la-wait lr-block">${ic("x")}<span><b>SIGNED IN OUTSIDE THE PORTAL</b> ${esc(o.person || "")}<small>${esc(fmt(o.at))}${o.ip ? ` · IP ${esc(o.ip)}` : ""} · it saw no records. Change this person's password.</small></span></div>`).join("")}`;
@@ -488,13 +606,13 @@
       ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · made at the first sign in</div>`}
       ${self ? `<p class="muted">This is your own login: full access.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
         ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
-        ${emp ? E.accessFields(emp.role, emp.modules || []) : `<label for="laRole">Access Level</label><select id="laRole">${["admin", "coadmin", "staff", "viewer"].map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${esc(r === "viewer" ? "User (view only)" : E.roleName(r))}</option>`).join("")}</select>`}</div></fieldset>`}
+        ${emp ? E.accessFields(emp.role, emp.modules || []) : E.accessFields(role, p.status === "active" ? p.modules : p.modules || [])}</div></fieldset>`}
       <div id="laReq"></div>
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${d.trusted ? `${E.pill("approved", "TRUSTED")} ` : ""}${d.waits_for ? E.pill("pending", d.waits_for === "person" ? "WAITS FOR THE TRUSTED DEVICE" : "NEEDS A PRINTED REQUEST") : pill(d.status)}${!d.trusted && d.expires_at && d.status === "approved" ? ` · until ${esc(E.mdy(String(d.expires_at).slice(0, 10)))}` : ""} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
-          ${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
-        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login Record</button></div>
-        <small class="muted">One trusted device for each person.</small></fieldset>` : ""}
+          ${d.trusted && S.mainDirector ? `<button type="button" class="btn small ico" data-reg="${esc(d.id)}" title="Print the registration" aria-label="Print the registration">${ic("print")}</button>` : ""}${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
+        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login History</button></div>
+        <small class="muted">One trusted device for each person.</small></fieldset>${self ? "" : `<div id="laOtp"></div>`}` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
         <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
       `${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
@@ -502,7 +620,14 @@
     const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
     on("[data-x]", () => m.close());
     on("#laLr", () => E.loginRecord(p.id, nameOf({ p, emp })));
+    $$("[data-reg]", m.el).forEach((b) => (b.onclick = () => requestPaper(null, b.dataset.reg)));
     $$("[data-d]", m.el).forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.d, done)));
+    // SQL 333: the person lost the phone with the authenticator app: only EMON HASAN removes it
+    if (p && !self && S.mainDirector) sb.rpc("otp_state", { p_user: p.id }).then(({ data }) => {
+      const box = $("#laOtp", m.el); if (!data || !box) return;
+      box.innerHTML = `<fieldset class="opt"><legend>Authenticator App</legend>${data.on ? `<div class="dev-row">${ic("shield")}<div><b>LINKED</b><small>${esc(fmt(data.since))} · ${esc(E.many(data.codes, "recovery code"))} left</small></div><button type="button" class="btn small danger" id="laOtpX">${ic("trash")} Remove</button></div>` : `<p class="muted">Not linked. The person links it in My Profile.</p>`}</fieldset>`;
+      on("#laOtpX", async () => { if (await withPassword("Remove Authenticator App", `<b>${esc(nameOf({ p, emp }))}</b> lost the phone? The person links a new app in My Profile.`, "Remove", (x) => sb.rpc("otp_remove", { p_pin: x, p_user: p.id }))) { toast("Authenticator app removed."); done(); } });
+    }, () => {});
     // 3.99.747: the requests this person approves (SQL 316): an employee has one area at a time; EMON HASAN chooses his own
     let reqOn = false;
     if (p && S.mainDirector && (self || ["staff", "coadmin"].includes(role))) sb.rpc("request_access_get", { p_profile: p.id }).then(({ data, error }) => {
@@ -528,11 +653,11 @@
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
       const q = await saveReq();
       if (q.error || self) { E.setBusy(btn, false); if (q.error) return fail(q.error, "Could not save"); toast("Saved successfully."); return done(); }
+      const acc = E.readAccess();
       let r;
       if (emp) {
-        const acc = E.readAccess();
         r = await sb.rpc("set_employee_access", { p_id: emp.id, p_role: acc.role, p_modules: acc.modules, p_status: canStatus ? (active ? "active" : "inactive") : null });
-      } else r = await sb.from("profiles").update({ role: $("#laRole", m.el).value, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
+      } else r = await sb.from("profiles").update({ role: acc.role, modules: acc.modules, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
       if (r.error) { E.setBusy(btn, false); return fail(r.error, "Could not save"); }
       toast("Saved successfully."); done();
     });
@@ -570,5 +695,5 @@
   setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
-  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, loginAccess: true });
+  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, otpBox });
 })();

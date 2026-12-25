@@ -44,7 +44,7 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["purchase", "Lot Purchases", "purchase"], ["billing", "Billing", "billing"], ["inventory", "E-Bills", "inventory"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Collection Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["purchase", "Lot Purchases", "purchase"], ["billing", "Billing", "billing"], ["inventory", "E-Bills", "inventory"]]
     .filter((x) => E.hasModule(x[2]) && (!["eooffice", "purchase"].includes(x[2]) || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
@@ -394,6 +394,10 @@
     </div>`;
     qcDocs(t, docs, here, isAdmin(), () => {});
     $("#qcSticker").onclick = () => openStickers(t, r);
+    bindDelete(t);
+  }
+
+  function bindDelete(t) {
     if ($("#qcDel")) $("#qcDel").onclick = async () => {
       if (!(await E.confirmBox(`Delete QC test <b>${esc(t.qc_no)}</b> with its result and uploads? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
       const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
@@ -540,13 +544,7 @@
       openStickers(t, r);
     };
     qcDocs(t, docs, here, true, (b) => { busyUp = b; if ($("#qcSave")) $("#qcSave").disabled = b; });
-    if ($("#qcDel")) $("#qcDel").onclick = async () => {
-      if (!(await E.confirmBox(`Delete QC test <b>${esc(t.qc_no)}</b> with its result and uploads? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
-      const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
-      if (error) return fail(error, "Could not delete");
-      if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "qctests";
-    };
+    bindDelete(t);
   }
 
   // ======================================================================

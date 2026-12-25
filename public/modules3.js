@@ -7,23 +7,6 @@
   const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, meId, pill, toast, fail, ic, busy, num } = E;
   const V = window.EO_VIEWS;
 
-  // Large phone photos are resized before upload (max 1600 px, JPEG).
-  async function shrinkImage(file, max = 1600, quality = 0.85) {
-    if (!/^image\/(jpeg|png|webp|bmp)$/i.test(file.type) || file.size < 400 * 1024) return file;
-    try {
-      const url = URL.createObjectURL(file);
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      URL.revokeObjectURL(url);
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      const g = c.getContext("2d");
-      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(img, 0, 0, c.width, c.height);
-      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", quality));
-      return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-    } catch (_) { return file; }
-  }
   async function signedMap(paths) {
     const list = [...new Set(paths.filter(Boolean))];
     if (!list.length) return new Map();
@@ -242,6 +225,11 @@
       <table class="soa-t lst-t"><thead><tr>${cols.map((c) => `<th${c.num ? ` class="num"` : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.slice(i, i + per).map((r) => `<tr>${cols.map((c) => `<td${c.num ? ` class="num"` : ""}>${esc(plain(c, r))}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
     E.openPreview(`${title} ${E.isoToday()}`, pages, { landscape: true });
   }
+  // 3.99.792: the saved change as it is: field: "before" > "after"; never the value of a password, PIN or secret key
+  const SECRET = /pass(word|code)|(^|_)pin($|_)|secret|token|hash|(^|_)key($|_)/i;
+  const savedChange = (r) => { const was = r.previous || {}, now = r.changes || {}, t = (v) => (v == null ? "null" : typeof v === "string" ? `"${v}"` : JSON.stringify(v));
+    return [...new Set([...Object.keys(was), ...Object.keys(now)])].map((k) => `${k}: ${SECRET.test(k) ? "not printed" : [k in was && t(was[k]), k in now && t(now[k])].filter(Boolean).join(" > ")}`).join(", "); };
+  const nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.sale_date || d.exp_date || d.name || d.title || "";
   document.addEventListener("click", async (e) => {
     const w = e.target.closest?.(".grid-wrap[data-g]"); if (!w || !S.mainDirector) return;
     const on = w.classList.contains("g-sel"), b = e.target.closest("button");
@@ -291,10 +279,12 @@
         if (!ok()) return;
         if (r.error) { $("#crRes").innerHTML = `<div class="empty">${no319(r.error) || esc(r.error.message)}</div>`; return; }
         if (r.data?.locked) { $("#crRes").innerHTML = `<div class="empty">Not opened.</div>`; return; }
-        const gone = r.data.deleted, down = r.data.downloads, nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.sale_date || d.exp_date || d.name || d.title || "";
-        $("#crRes").innerHTML = `<h3 class="sec">Deleted records</h3><div id="lkGone">${E.grid({ cols: [{ label: "Deleted", get: (x) => E.dateTime(x.at) }, { label: "Record", get: (x) => [TABLE_NAME[x.tbl] || x.tbl.replace(/_/g, " ").toUpperCase(), nameOf(x.data)].filter(Boolean).join(" · ") },
+        const gone = r.data.deleted, down = r.data.downloads;
+        $("#crRes").innerHTML = `<div class="btnrow log-row">${E.logBtn("lkPrint")}</div><h3 class="sec">Deleted records</h3><div id="lkGone">${E.grid({ cols: [{ label: "Deleted", get: (x) => E.dateTime(x.at) }, { label: "Record", get: (x) => [TABLE_NAME[x.tbl] || x.tbl.replace(/_/g, " ").toUpperCase(), nameOf(x.data)].filter(Boolean).join(" · ") },
             { label: "By", get: (x) => x.by_name || "SYSTEM" }], rows: gone, onRow: true, empty: "Nothing was deleted." })}</div>
-          <h3 class="sec">Downloads</h3>${E.grid({ cols: [{ label: "Date / Time", get: (x) => E.dateTime(x.at) }, { label: "What", get: (x) => x.what }, { label: "File", get: (x) => x.kind.toUpperCase() }, { label: "Records", num: true, get: (x) => String(x.rows) }], rows: down, empty: "No download yet." })}`;
+          <div class="btnrow log-row">${E.logBtn("ldPrint")}</div><h3 class="sec">Downloads</h3>${E.grid({ cols: [{ label: "Date / Time", get: (x) => E.dateTime(x.at) }, { label: "What", get: (x) => x.what }, { label: "File", get: (x) => x.kind.toUpperCase() }, { label: "Records", num: true, get: (x) => String(x.rows) }], rows: down, empty: "No download yet." })}`;
+        if ($("#lkPrint")) $("#lkPrint").onclick = () => E.printLog("Deleted Records", "", gone, (x) => ({ at: x.at, by: x.by_name || "SYSTEM", area: `${x.tbl}.deleted`, say: nameOf(x.data), vals: { id: x.data.id } }));
+        if ($("#ldPrint")) $("#ldPrint").onclick = () => E.printLog("Downloads", "", down, (x) => ({ at: x.at, area: `ledger_downloads.${x.kind}`, say: x.what, vals: { rows: x.rows } }));
         E.bindGrid($("#lkGone"), gone, (x) => E.modal("Deleted Record", `<table class="grid"><tbody>${Object.entries(x.data).filter(([k, v]) => v !== null && v !== "" && !/(^|_)id$|_by$|path/.test(k)).map(([k, v]) => `<tr><td>${esc(fieldLabel(x.tbl, k))}</td><td>${esc(showVal(v))}</td></tr>`).join("")}</tbody></table>`, "", { wide: true }));
         return E.setRecords(`Deleted: ${gone.length}`);
       }
@@ -303,11 +293,12 @@
         if (!ok()) return; // another tab or page was opened meanwhile
         if (error) return fail(error, "Could not load the change log");
         const rows = data || [];
-        $("#crRes").innerHTML = E.grid({ cols: [
+        $("#crRes").innerHTML = `<div class="btnrow log-row">${E.logBtn("clPrint")}</div>` + E.grid({ cols: [
           { label: "Date / Time", get: (r) => E.stamp(new Date(r.created_at)) }, { label: "Record", get: (r) => `${TABLE_NAME[r.target_table] || r.target_table}: ${r.target_label || ""}` },
           { label: "Change", get: (r) => r.action === "file removed" ? `File removed: ${r.previous?.file || ""}` : r.action === "edited" ? `Edited: ${fieldNames(r.target_table, r.changes)}`
             : r.action === "correction approved" ? `Correction approved: ${fieldNames(r.target_table, r.changes)}${r.requested_by_name ? ` (asked by ${r.requested_by_name})` : ""}` : changeList(r.target_table, r.changes, r.previous) },
           { label: "By", get: (r) => r.actor_name || "" }, { label: "Correction No", get: (r) => r.request_no || "" }], rows, empty: "No changes yet." });
+        if ($("#clPrint")) $("#clPrint").onclick = () => E.printLog("Change Log", "", rows, (r) => ({ at: r.created_at, by: r.actor_name, area: `${r.target_table}.${String(r.action).replace(/ /g, "_")}`, say: r.target_label, vals: { change: savedChange(r), asked_by: r.requested_by_name, request_no: r.request_no } }));
         return E.setRecords(`Changes: ${rows.length}`);
       }
       // a decided correction is removed (2.2): only the ones waiting are here
@@ -400,7 +391,7 @@
   };
   // The photo is added once, right after submitting (or later from the status page if that upload failed).
   async function addApplicationPhoto(app, file) {
-    const f = await shrinkImage(file, 900);
+    const f = await E.slimFile(file, "avatar");
     const path = `job_application/${app.id}/Photo_${Date.now()}.${E.extOf(f)}`;
     const up = await sb.storage.from("records").upload(path, f, { contentType: f.type });
     if (up.error) return false;
@@ -443,7 +434,7 @@
     "E-Bill": ["stock_bills", "bill_no", "stockbill"], "E-Bill Statistics": ["stock_bills", "bill_no", "stockbill"], "Stock-Bill Statistics": ["stock_bills", "bill_no", "stockbill"]
   };
   // 3.99.790: the original paper of each record, as its page prints it (E.paper); the others have no paper of their own
-  const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Statement of Account": "soa:", "Payment Voucher": "pv", Payslip: "slip",
+  const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Payment Voucher": "pv", Payslip: "slip",
     "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection" };
   Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"] });
   // the papers with one total amount: their first numbers and their document codes (payslips are never checked)
@@ -522,7 +513,11 @@
       const short = trx ? "" : E.trxTyped(t);
       if (short) {
         $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the TRX ID")}</div>`;
-        const { data: hit } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        const { data: hit, error: te } = await sb.rpc("trx_find", { p_code: short }).then((r) => r, () => ({ data: null }));
+        if (/too many/i.test(te?.message || "")) { // the paper may be right: it is not said to be wrong
+          if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(te.message)}</div></div>`;
+          return;
+        }
         if (hit?.found && !hit.no) {
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
           return;
@@ -655,8 +650,8 @@
     const page = `<dl class="vd" style="--rows:${Math.ceil(rows.length / 2)}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "Public ID" ? ' class="key"' : ""}>${esc(v)}</dd></div>`).join("")}</dl>`;
     E.openPreview(`Validation ${d.number}`, [page], { size: "a5l", onePage: true, bare: true });
   }
-  // CERTIFIED TRUE COPY (EMON HASAN only): 3.99.790: the original paper itself, opened by its own page, with a red stamp and the
-  // day it was certified. Its signature line is empty: he signs it by hand after printing.
+  // CERTIFIED TRUE COPY (EMON HASAN only): 3.99.790: the original paper itself, opened by its own page, with red words and the
+  // day it was certified (not for the Statement of Account). Its signature line is empty: he signs it by hand after printing.
   async function certifiedCopy(type, no, btn) {
     if (!S.mainDirector) return;
     btn.disabled = true;
@@ -669,7 +664,6 @@
         key = `dsr:${day[2]}-${day[3]}-${day[4]}`; if (shop) hash = `outlet/${shop.id}/${day[2]}-${day[3]}`;
       } else {
         const [table, col, route, via] = OPEN[type], { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, no).maybeSingle();
-        if (key === "soa:") key += no;
         if (row) hash = `${route}/${via ? row[via] : row.id}`;
       }
       if (!hash) return toast("The record could not be opened.", true);
@@ -681,9 +675,8 @@
         if (location.hash.slice(1) !== hash) return; // another page was opened meanwhile
       }
       if (!E.paper(key)) return toast("This record has no paper to print.", true);
-      S.certNext = `<div class="cc"><div class="cc-l"><div class="cc-stamp"><b>CERTIFIED TRUE COPY</b><span>${esc(mdy(E.isoToday()))}</span></div>
-        <p>I hereby certify that this is a true copy of the original record kept in the ${esc(E.APP)}.</p></div>
-        <div class="cc-sign"><div class="cc-line"></div>${E.stampHtml?.(E.stampOf?.(meId(), S.profile?.full_name || "")) || ""}</div></div>`;
+      const me = E.stampOf?.(meId(), S.profile?.full_name || "");
+      S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.APP };
       await E.paper(key)();
     } finally { btn.disabled = false; setTimeout(() => { S.certNext = ""; }, 15000); }
   }
@@ -771,7 +764,7 @@
   }
   V.contacts = async () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    E.shell("contacts", "Inbox", `
+    E.shell("contacts", "Website Messages", `
       <div class="tabs" id="ctF"><button type="button" class="on" data-f="new">New</button><button type="button" data-f="replied">Replied</button><button type="button" data-f="">All</button></div>
       <div id="ctRes">${busy()}</div>`);
     const fresh = E.loadGuard();
@@ -1090,7 +1083,7 @@
       let rec = { recipient_id: other, body: body || null };
       if (file) {
         if (file.size > 25 * 1024 * 1024) { return toast("This file is too big. Files up to 25 MB can be sent.", true); }
-        const f = /^audio\//.test(file.type) ? file : await shrinkImage(file);
+        const f = /^audio\//.test(file.type) ? file : await E.slimFile(file, "photo");
         const path = `chat/${E.uuid()}/${f.name.replace(/[^\w.\-]+/g, "_")}`;
         const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "application/octet-stream" });
         if (up.error) { return fail(up.error, "Could not send the file"); }
