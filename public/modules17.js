@@ -1096,7 +1096,7 @@
   // Expenses: the rent (the monthly rent, or what was paid if more), salaries, bills, daily operation and other costs of
   // the month (not supplier payments, cash out or bank deposits). This month: the days up to today. Only the days with a
   // sales report are shown and counted.
-  async function monthReports(o, m, sales, exps) {
+  function monthReports(o, m, sales, exps) {
     const [yy, mm] = m.split("-").map(Number), dim = new Date(yy, mm, 0).getDate();
     const isNow = m === monthNow(), N = isNow ? Math.min(dim, Number(today().slice(8, 10))) : dim;
     const monName = new Date(yy, mm - 1, 1).toLocaleDateString("en-US", { month: "long" }), mon = monName.slice(0, 3);
@@ -1154,8 +1154,7 @@
     const page1 = `<div class="soa-doc pn-doc">${head("SALES REPORT")}${info}
       ${figs([["Total sales", P(total)], ["Average per day", P(avg)], ["Highest day", P(hi), daysOf(hi)], ["Lowest day", P(lo), daysOf(lo)]])}
       ${sec("Daily Sales", `${above} of ${nRec} days on or above the average`, chart())}
-      ${sec("Sales by Day", "PHP", cols2(sTable))}
-      ${(await monthVerified(sales.filter((r) => r.sale_date.startsWith(m)))) ? `<div class="pn-ok">${verifiedMark()}</div>` : ""}</div>`;
+      ${sec("Sales by Day", "PHP", cols2(sTable))}</div>`;
     const plRows = [["Sales", total, "b"], [`Less: Cost of goods sold (${pct}, estimated)`, -Tcogs], ["Gross profit", Tgp, "sub"], ...expRows.map(([n, v]) => [n, -v, "in"]), ["Total operating expenses", -Tcost, "sub"], [Tnet < -0.004 ? "NET LOSS" : "NET PROFIT", Tnet, "net"]];
     const pTable = (idx, last) => `<table class="pn-t"><thead><tr><th>Date</th><th class="r">Sales</th><th class="r">Gross profit</th><th class="r">Net</th></tr></thead><tbody>${idx.map((i) => `<tr><td>${mon} ${i + 1}</td><td class="r">${A(daySales[i])}</td><td class="r">${A(gp[i])}</td><td class="r ${net[i] < -0.004 ? "neg" : "pos"}">${A(net[i])}</td></tr>`).join("")}</tbody>${last ? `<tfoot><tr><td>TOTAL</td><td class="r">${A(total)}</td><td class="r">${A(Tgp)}</td><td class="r">${A(Tnet)}</td></tr></tfoot>` : ""}</table>`;
     const rentNote = rentPaid > rentSet + 0.004 ? `the rent paid, PHP ${A(rentPaid)}` : rentSet > 0 ? `the monthly rent, PHP ${A(rentSet)}${rentPaid + 0.004 < rentSet ? ` (PHP ${A(rentPaid)} paid so far)` : ""}` : "";
@@ -1226,7 +1225,8 @@
   };
   const loadBoss = async (more = []) => { await E.loadSignatures?.().catch(() => {}); const id = E.directorId?.(BOSS); await E.loadSigners?.([id, ...more].filter(Boolean)).catch(() => {}); return id; };
   const dsrNo = (o, d) => `${String(o.code || "").toUpperCase()}-${String(d || "").replace(/-/g, "")}`; // 3.99.375: SHOP-1-20261119 (SQL 165)
-  // 3.99.813: VERIFIED in the light fine lines of the papers' hidden names, on every sales report (EMON HASAN signs over it).
+  // 3.99.813: VERIFIED in the light fine lines of the papers' hidden names, only above the name of EMON HASAN, who signs over it:
+  // the Daily Sales Report and the Outlet Statement, no paper without his name (his wish).
   // A month is VERIFIED when he verified each of its reports; the days before Verify Sales began (314) were never asked and
   // count as they do in the office's books, but a month with no verified report has no mark
   const verifiedMark = () => { const v = E.hiddenWord("VERIFIED", 62); return `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">`; };
