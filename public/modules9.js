@@ -144,7 +144,7 @@
       <div class="idc-foot">${FOOT}<b>${esc(d.card.card_no)}</b></div>
     </div>`;
   }
-  // 3.99.812: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
+  // 3.99.814: no security sticker on the card back (asked by EMON HASAN): the ghost photo, and beside it as plain text the
   // name, the position, the TRX ID (the check) and the digital signature no of who approved the card
   function backRecord(d) {
     const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");

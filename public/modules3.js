@@ -485,7 +485,7 @@
           : `${ic("x")} NOT THE SAME: ${esc(peso(typed))} is not the amount on record. The paper may have been changed. Do not accept it, and <a href="#contact">contact us</a>.`);
       };
     };
-    // 3.99.812: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
+    // 3.99.814: a paper without a record page (SQL 332). Nothing about seals (asked by EMON HASAN), only what it belongs to: an ID
     // card shows the employee, a box what is in it; an invoice, a receipt and a certificate open as their record
     const showPaper = async (d) => {
       if (["invoice", "receipt", "coverage"].includes(d.kind)) { check._paper = true; try { await check(d.ref); } finally { check._paper = false; } return; }
@@ -643,7 +643,7 @@
     };
     if (code) run(code); else $("#vfCode").focus();
   };
-  // 3.99.812: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
+  // 3.99.814: an employee ID card, open to anyone (SQL 332): photo, full name, position, assigned address (the store or the
   // office, never the home address) and start of work. A card that is not valid shows no person.
   const fieldsTable = (rows) => `<table class="vf-fields"><tbody>${rows.filter(([, v]) => v != null && v !== "").map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`;
   // the photo is asked for as a visitor, so everyone sees the same page (a login may not open employee files)

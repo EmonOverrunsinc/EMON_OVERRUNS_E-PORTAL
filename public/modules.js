@@ -3071,7 +3071,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       // 3.99.59: the print like the screen: cards, with security marks against copies (fine wave lines in the background,
       // microtext lines with the serial no, the PDF417)
       $("#fbPrint").onclick = async () => {
-        const trx = await sb.rpc("box_trx", { p_serial: r.serial_no }).then((x) => x.data || "", () => ""); // 3.99.812: SQL 332
+        const trx = await sb.rpc("box_trx", { p_serial: r.serial_no }).then((x) => x.data || "", () => ""); // 3.99.814: SQL 332
         const money = r.price ? [["Price", peso(r.price)], [sold1 ? "Amount Sold" : "Amount", peso(r.amount || r.price * num(r.qty))]]
           : []; // 3.99.62: the suggested price is only a card (a guide, no amount counted)
         const cards = det.filter(([k]) => !["Pcs", "Price", "Amount", "Batch No", "Suggested Price"].includes(k)); // 3.99.103
@@ -3207,7 +3207,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (short) {
       const { data: f } = await Promise.resolve(sb.rpc("trx_find", { p_code: short })).then((r) => r, () => ({ data: null })); if (!here()) return;
       const hit = f?.id ? await findTrx(f.id) : ""; if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; }
-      if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.812: a box, an ID card, a QC test (SQL 332)
+      if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.814: a box, an ID card, a QC test (SQL 332)
     }
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
     const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(E.recNo(t)); // 3.99.545: a purchase order no opens that order

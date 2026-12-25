@@ -1225,11 +1225,24 @@
   };
   const loadBoss = async (more = []) => { await E.loadSignatures?.().catch(() => {}); const id = E.directorId?.(BOSS); await E.loadSigners?.([id, ...more].filter(Boolean)).catch(() => {}); return id; };
   const dsrNo = (o, d) => `${String(o.code || "").toUpperCase()}-${String(d || "").replace(/-/g, "")}`; // 3.99.375: SHOP-1-20261119 (SQL 165)
+  // 3.99.813: VERIFIED in the light fine lines of the papers' hidden names, only above the name of EMON HASAN, who signs over it:
+  // the Daily Sales Report and the Outlet Statement, no paper without his name (his wish).
+  // A month is VERIFIED when he verified each of its reports; the days before Verify Sales began (314) were never asked and
+  // count as they do in the office's books, but a month with no verified report has no mark
+  const verifiedMark = () => { const v = E.hiddenWord("VERIFIED", 62); return `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">`; };
+  async function monthVerified(sales) {
+    if (!sales.length) return false;
+    const [c, first] = await Promise.all([sb.from("sales_checks").select("sale_id, status").in("sale_id", sales.map((r) => r.id)),
+      sb.from("sales_checks").select("requested_at").order("requested_at").limit(1)]).catch(() => [{ error: true }, {}]);
+    if (c.error || first.error || !first.data?.length) return false;
+    const ok = new Set((c.data || []).filter((x) => x.status === "verified").map((x) => x.sale_id)), asked = new Set((c.data || []).map((x) => x.sale_id)), start = E.isoDay(new Date(first.data[0].requested_at));
+    return ok.size > 0 && sales.every((r) => ok.has(r.id) || (!asked.has(r.id) && r.sale_date < start));
+  }
   // Report sign-off: keep the report PDF417 in the header and repeat it below the Director's stamp.
   // The lower verification block reads vertically: sales record number, PDF417, then TRX ID.
   const dsrSign = (bossId, when, stamp = "", reportCode = "", trx = "", received = {}, verified = false) => {
     // 3.99.801: a verified report: VERIFIED in the light fine lines of the paper's hidden name, where EMON HASAN signs by hand over it
-    const v = verified && E.hiddenWord("VERIFIED", 62), mark = v ? `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">` : "";
+    const mark = verified ? verifiedMark() : "";
     const boss = E.stampHtml?.(bossStamp(bossId)) || `<b>${esc(BOSS)}</b>`;
     const ack = received.total ? `<div class="dsr-ack"><b>ACKNOWLEDGMENT OF RECEIPT</b><p>I acknowledge and confirm that I received <strong>Cash PHP ${esc(received.cash)}</strong> and <strong>GCash PHP ${esc(received.gcash)}</strong>, for a total amount of <strong class="ack-total">PHP ${esc(received.total)}</strong>, for this sales report dated <strong>${esc(when)}</strong>.</p></div>` : "";
     // 3.99.374: one clean close: the acknowledgment; the cash plate | the signing line and the Director's stamp; then
@@ -1593,7 +1606,7 @@
       [...(d.pays || [])].sort((a, b) => (a.paid_date < b.paid_date ? -1 : 1)).map((r) => `<tr><td class="mono">${esc(r.receipt_no || "")}</td><td>${esc(sdate(r.paid_date))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="2">TOTAL ACCOUNT PAYMENTS</td><td class="num">${P(d.paid)}</td></tr>`);
     // the signatures
-    blocks.push(dsrSign(bossId, mdy(isoNow()))); // no Store Responsible signature; the tiles show the sums
+    blocks.push(dsrSign(bossId, mdy(isoNow()), "", "", "", {}, await monthVerified(d.sales))); // no Store Responsible signature; the tiles show the sums
     const html = [`<div class="soa-doc">${blocks.join("")}</div>`];
     // 3.99.752: the first print after opening the portal: the preview waited for the barcode maker, so the shop's logo, the
     // short rows and the signature place below were missed (company logo, 4 pages in place of 3)

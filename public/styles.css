@@ -8104,7 +8104,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page .cf-qr { display: flex; justify-content: space-evenly; padding: 1.5mm; text-align: center; } .page .cf-qr img { display: block; width: 21mm; height: 21mm; margin: 0 auto; } .page .cf-qr small { font: 700 5.6pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: .06em; }
 .page .cf-legal { margin-top: 2mm; padding-top: 1.2mm; border-top: .2mm solid #9db1d8; text-align: center; font: 400 6pt/1.35 Arial, Helvetica, sans-serif; color: #222; } .page .cf-legal b { display: block; font-size: 7pt; letter-spacing: .05em; color: #111; }
 
-/* 3.99.812: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
+/* 3.99.814: no security stickers on the papers (EMON HASAN): the record as small plain text with its TRX ID */
 .page .bxcards > .bxtrx { grid-column: 3; grid-row: 1 / span 3; align-self: start; } .page .bxtrx .sys-rec, .page .cv3-trx .sys-rec { margin: 0; gap: .4mm 3mm; max-width: 100%; }
 .page .cv3-trx .sys-rec > span, .page .bxtrx .sys-rec > span { overflow-wrap: anywhere; }
 .qc-l-trx { flex: none; padding: 2mm 2mm 0; text-align: center; color: #1b2433; } .qc-l-trx b { display: block; font: 700 10.5px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; } .qc-l-trx small { display: block; font-size: 6px; font-weight: 700; letter-spacing: .06em; color: #55617a; }
