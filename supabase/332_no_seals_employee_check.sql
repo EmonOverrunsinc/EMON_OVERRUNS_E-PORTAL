@@ -102,7 +102,7 @@ begin
   if not coalesce(public.is_active() and (public.is_staff() or public.is_admin()), false) then raise exception 'Active account required'; end if;
   select b.serial_no into s from public.box_stock b where b.serial_no = p_serial;
   if s is null then return null; end if;
-  return private.trx_code('doc', md5('box|' || upper(s))::uuid, '2026-01-01 00:00:00+00');
+  return private.trx_code('doc', md5('box|' || upper(s))::uuid, '2026-12-25 00:00:00+00');
 end $$;
 revoke execute on function public.box_trx(text) from public, anon;
 grant execute on function public.box_trx(text) to authenticated;
@@ -123,6 +123,17 @@ begin
 end $$;
 revoke execute on function public.trx_find(text) from public;
 grant execute on function public.trx_find(text) to anon, authenticated;
+-- when SQL 335 ran before this one, its lookup (new TRX ID form, stops a visitor after many wrong ones) stays in use
+do $do$
+declare f text; g text;
+begin
+  if to_regprocedure('private.trx_lookup(text)') is null then return; end if;
+  f := pg_get_functiondef('public.trx_find(text)'::regprocedure);
+  g := replace(f, $q$select t.record_id into v from private.trx_codes t where t.kind = 'doc' and t.code = private.request_plain(left(p_code, 40));$q$,
+    'v := private.trx_lookup(p_code);');
+  if g = f then raise exception 'trx_find: the lookup line was not found.'; end if;
+  execute g;
+end $do$;
 
 -- the photo: only the one now on a valid ID card
 create or replace function public.id_photo_open(p_name text) returns boolean

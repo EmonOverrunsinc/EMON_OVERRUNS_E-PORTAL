@@ -568,7 +568,7 @@ test("Verification of an ID card: photo, name, position, place and start for any
     insert into public.employee_cards (id, employee_id, card_no, valid_until, activated_at) values ('${CARD}', '${EMP}', 'EOID-2026-0077', current_date + 30, now());
     insert into public.security_seals (code, kind, ref, serial) values ('2577295327642521', 'idcard', 'EOID-2026-0077', '2026-000777');
     insert into public.box_stock (serial_no, product, brand, qty, batch) values ('ZZ20260001', 'SHIRT', 'B', 12, 'ZZ');
-    insert into private.trx_codes (code, kind, record_id, revision) values ('CARDX23456', 'doc', '${CARD}', '2026-01-01+00'), ('BXXXX23456', 'doc', md5('box|ZZ20260001')::uuid, '2026-01-01+00');
+    insert into private.trx_codes (code, kind, record_id, revision) values ('CARDX23456', 'doc', '${CARD}', '2026-12-25+00'), ('BXXXX23456', 'doc', md5('box|ZZ20260001')::uuid, '2026-12-25+00');
     insert into storage.objects (bucket_id, name) values ('records', '${PIC}'), ('records', 'employee/${EMP}/id_front.jpg'); ${more};
     set local session_replication_role = origin; set local role anon; `;
   const get = (q, more) => JSON.parse(as(null, `${make(more)} select ${q}`).split("\n").pop());
