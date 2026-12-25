@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ERP SYSTEM";
-  const VERSION = "3.99.793"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.795"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.793"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.795"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -677,6 +677,8 @@
 
   // A dialog window over the page. Returns { el, close }.
   const modalClose = new WeakMap(); // 3.35: a dialog taken away with its page (sign-in) is closed properly (camera off, listener gone)
+  const modalPage = new WeakMap(); // 3.99.795: the page a dialog was opened on; it closes when another page opens (the phone's Back)
+  window.addEventListener("hashchange", () => $$(".modal:not(.app-update)").forEach((d) => { if (modalPage.has(d) && modalPage.get(d) !== location.hash) modalClose.get(d)?.(); }));
   function modal(title, body, foot = "", { wide = false, onClose, cls = "" } = {}) {
     loadFullCss(); // 3.99.699
     const d = document.createElement("div");
@@ -697,7 +699,7 @@
     document.addEventListener("keydown", onKey);
     $(".wclose", d).onclick = close;
     d.addEventListener("mousedown", (e) => { if (e.target === d) close(); });
-    modalClose.set(d, close);
+    modalClose.set(d, close); modalPage.set(d, location.hash);
     return { el: d, close };
   }
   function confirmBox(message, { title = "Please confirm", ok = "OK", danger = false, validate = null } = {}) {
@@ -914,13 +916,63 @@
   // ---------- smaller uploads (2.2.2) ----------
   // Every uploaded or scanned picture is made smaller before it is saved: storage is used less and files open faster,
   // while a printed page stays clear. A photo keeps about 1.2 million pixels, a profile picture about 0.5. It is saved as JPEG on
-  // white, or, for a clean PNG scan that JPEG would not make smaller, as a smaller PNG. PDFs and other files are kept as
-  // they are, and so is a picture that is already small or would not get smaller.
+  // white, or, for a clean PNG scan that JPEG would not make smaller, as a smaller PNG. Other files are kept as they are,
+  // and so is a picture that is already small or would not get smaller. A PDF: see slimPdf.
   // 3.99.725: a document (a receipt, a bank slip, an ID, a signed form) is saved in BLACK AND WHITE (shades of grey) with about
   // 2.4 million pixels: sharp on an A4 page, and far smaller. Real shades of grey, never the old pure black-or-white
   // "scan" that broke phone screenshots into dark smudges (3.99.690). Photos of people and goods stay in colour.
-  const SLIM = { doc: 2.4e6, photo: 1.2e6, avatar: 0.5e6 };
+  const SLIM = { doc: 2.4e6, photo: 1.2e6, avatar: 0.5e6, logo: 0.4e6 };
+  function greyCanvas(g, w, h) { // the shade of each point as the eye sees it (made here: Safari has no canvas filter)
+    const px = g.getImageData(0, 0, w, h), d = px.data;
+    for (let p = 0; p < d.length; p += 4) d[p] = d[p + 1] = d[p + 2] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+    g.putImageData(px, 0, 0);
+  }
+  async function openPdf(data) {
+    const lib = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
+    lib.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
+    return lib.getDocument({ data, isEvalSupported: false });
+  }
+  // 3.99.795: a SCANNED PDF (only pictures of pages) is made smaller, page by page, like a picture. A PDF with real text, a
+  // form, a password or a digital signature is never touched: it is small and sharp already, and its signature stays good.
+  async function slimPdf(file, grey) {
+    if (file.size < 400 * 1024 || file.size > 50 * 1048576) return file;
+    let task;
+    try {
+      const data = await file.arrayBuffer();
+      if (/\/ByteRange|\/Encrypt|\/AcroForm/.test(new TextDecoder("latin1").decode(data))) return file;
+      task = await openPdf(data);
+      const pdf = await task.promise, n = pdf.numPages;
+      if (n > 40 || file.size / n < 200 * 1024) return file;
+      const pages = [];
+      for (let i = 1; i <= n; i++) {
+        const page = await pdf.getPage(i);
+        if ((await page.getTextContent()).items.some((t) => String(t.str || "").trim())) return file;
+        pages.push(page);
+      }
+      const { jsPDF } = await need("jspdf");
+      let out = null;
+      for (const page of pages) {
+        const one = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.sqrt((grey ? SLIM.doc : SLIM.photo) / (one.width * one.height)) });
+        const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const g = c.getContext("2d", { willReadFrequently: grey });
+        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+        if (grey) greyCanvas(g, c.width, c.height);
+        const size = [one.width, one.height], way = one.width > one.height ? "landscape" : "portrait";
+        if (out) out.addPage(size, way); else out = new jsPDF({ unit: "pt", format: size, orientation: way });
+        out.addImage(c.toDataURL("image/jpeg", grey ? 0.72 : 0.82), "JPEG", 0, 0, one.width, one.height);
+        c.width = c.height = 0; // the memory is free for the next page
+      }
+      const small = out.output("blob");
+      return small.size < file.size * 0.8 ? new File([small], file.name || "File.pdf", { type: "application/pdf", lastModified: Date.now() }) : file;
+    } catch (_) {
+      return file; // a PDF that cannot be read here is saved as it is
+    } finally {
+      task?.destroy?.();
+    }
+  }
   async function slimFile(file, kind = "doc") {
+    if (file && /pdf/i.test(file.type || "")) return slimPdf(file, !["photo", "avatar", "logo"].includes(kind));
     if (!file || !/^image\/(jpeg|png|webp|bmp)$/i.test(file.type || "")) return file;
     if (!SLIM[kind]) kind = "doc"; // receipt, color: the older names of a document
     const grey = kind === "doc";
@@ -935,16 +987,12 @@
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
       const g = c.getContext("2d");
-      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      if (kind !== "logo") { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); } // a logo keeps its clear background
       g.imageSmoothingQuality = "high";
       g.drawImage(img, 0, 0, c.width, c.height);
-      if (grey) { // the shade of each point as the eye sees it (made here: Safari has no canvas filter)
-        const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
-        for (let p = 0; p < d.length; p += 4) d[p] = d[p + 1] = d[p + 2] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
-        g.putImageData(px, 0, 0);
-      }
+      if (grey) greyCanvas(g, c.width, c.height);
       const encode = (type, q) => new Promise((res) => c.toBlob(res, type, q));
-      let best = await encode("image/jpeg", grey ? 0.72 : 0.82);
+      let best = kind === "logo" ? null : await encode("image/jpeg", grey ? 0.72 : 0.82);
       // a PNG picture (a clean scan) stays a PNG when that file is smaller (3.35: also when it keeps its size)
       if (/png/i.test(file.type)) { const png = await encode("image/png"); if (png && (!best || png.size < best.size)) best = png; }
       if (!best || best.size >= file.size) return file;
@@ -2992,7 +3040,8 @@
     });
   }
   { let q = 0; const run = () => { q = 0; tileTabs(); };
-    new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); }
+    // 3.99.795: new tabs become tiles at once, before they are seen (one frame later the whole page jumped down)
+    new MutationObserver(() => { if (document.querySelector(".tabs:not(.rec-tabs, .tt-tabs)")) tileTabs(); else if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); }
   function keepTab(sel, key, first = 0) { // 3.99.548: first: the tab a record opens on (a purchase order: Tracking)
     const btns = $$(sel + " button");
     if (OPEN_TAB.key !== key) { OPEN_TAB.key = key; OPEN_TAB.i = first; }
@@ -3607,7 +3656,7 @@
       const originals = $$("canvas", desk), copies = $$("canvas", capture);
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
       const blob = await renderPdf(capture, { title, trx: capture.querySelector(".ph-trx b, .pg-trx .tx b")?.textContent || "" });
-      const name = (String(file || title).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
+      const name = (String(file || title).replace(/[\\/:*?"<>|·•–—]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
       await downloadFile(name, blob); ok = true;
     } catch (e) {
       console.error(e);
@@ -4364,14 +4413,14 @@
     const paperDate = opts.undated ? "" : mdy(opts.date || isoToday()); // a paper without its own date: the day it is made
     $$(".page", pv).forEach((page) => {
       if (page.querySelector(".idc-face, .idc-saved, .qc-card, .vd, .slog") && !page.querySelector(".idcol")) return;
-      const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, .rp-title, h1, h2");
+      const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, h1, h2");
       paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w, max); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W}mm;height:${p.H}mm">`; };
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.778: every paper like the Invoice: the waves inside its letterhead, its date in red above it, and its own name
       // once, under its barcode (the barcode takes it along below) or at its foot
       const heads = $$(".cvr-head", page); // two copies on one sheet: each has its own
-      if (!heads.length) heads.push(...[page.querySelector(".ph2, .rp-brand, .ja-head, .cv3-head") || page.querySelector(".rp-title")].filter(Boolean));
+      if (!heads.length) heads.push(...[page.querySelector(".ph2, .ja-head, .cv3-head")].filter(Boolean));
       heads.forEach((h) => {
         (h.querySelector(".ja-left") || h).insertAdjacentHTML("afterbegin", headWave());
         // 3.99.786: the framed number at the right of a letterhead stands plain at the top left, on the line of the date (as UID and BOXES);
@@ -4538,41 +4587,20 @@
     document.title = S.docTitle || APP;
   }
 
-  // AutoCount-style listing: stamp, title, range, company line with Page X of Y, rows, then summary, End of Report and criteria.
-  // logo: the company logo, name and address head every page.
-  function listingPages({ title, range, cols, rows, summary, criteria, perPage = 28, logo = false }) {
-    const now = stamp();
-    const stampHtml = `<div class="rp-stamp">Date : ${now}<br>User ID : ${esc((S.profile?.full_name || "").toUpperCase())}</div>`;
-    const top = logo
-      ? `<div class="rp-brand">${logoHtml("ph-logo")}<div><div class="ph-co">${esc(C.company.name)}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${siteText()}</div></div>${stampHtml}</div>`
-      : stampHtml;
-    const chunks = [];
-    for (let i = 0; i < rows.length; i += perPage) chunks.push(rows.slice(i, i + perPage));
-    if (!chunks.length) chunks.push([]);
-    const head = `<tr>${cols.map((c) => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("")}</tr>`;
-    return chunks.map((chunk, pi) => {
-      const last = pi === chunks.length - 1;
-      const body = chunk.length
-        ? chunk.map((r) => r.__sub
-          ? `<tr class="sub"><td colspan="${cols.length - 1}" class="num">${esc(r.__sub)}</td><td class="num">${esc(r.__val)}</td></tr>`
-          : `<tr>${cols.map((c) => `<td class="${c.num ? "num" : ""}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`).join("")
-        : `<tr><td colspan="${cols.length}" style="padding:16px 3px">No records in this range.</td></tr>`;
-      return `
-        ${top}
-        <div class="rp-title">${esc(title)}</div>
-        <div class="rp-range">${range}</div>
-        <div class="rp-co"><span>${logo ? "" : `${esc(C.company.name)} — ${esc(C.company.address.join(", "))}`}</span><span>Page ${pi + 1} of ${chunks.length}</span></div>
-        <table class="rp"><thead>${head}</thead><tbody>${body}</tbody></table>
-        ${last ? `
-          <div class="rp-double"></div>
-          ${summary ? `<div class="rp-sum-title">${esc(summary.title)}</div>
-          <table class="rp sum"><thead><tr>${summary.cols.map((c, i) => `<th class="${i ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
-          <tbody>${summary.rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}
-          <tr class="sub">${summary.total.map((v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`).join("")}</tr></tbody></table>` : ""}
-          <div class="rp-end">End of Report</div>
-          ${criteria ? `<div class="rp-crit"><b>REPORT</b>\n${esc(criteria)}</div>` : ""}` : ""}
-        <div class="rp-foot"><span>${esc(APP)}</span><span>Printed ${now}</span></div>`;
-    });
+  // A list on paper with the letterhead of every paper: whose list, the lines (as many as fit on each page), the summary.
+  // details: [label, value] pairs under the name of the list.
+  function listingPages({ title, range, cols, rows, summary, details }) {
+    const E = window.EO;
+    const th = (c, num) => `<th class="${num ? "num" : ""}">${esc(c)}</th>`, td = (v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`;
+    const name = title.toUpperCase();
+    return E.pagedDoc({
+      head: E.printHead(name), contHead: E.printHead(name),
+      top: details ? E.box(range, `<div class="pgrid2">${details.map(([k, v]) => E.cell(k, v)).join("")}</div>`) : "",
+      boxTitle: details ? title : range, thead: `<tr>${cols.map((c) => th(c.label, c.num)).join("")}</tr>`, rows,
+      rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${c.num ? "num" : ""}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
+      totalRow: rows.length ? "" : `<tr><td colspan="${cols.length}">No records.</td></tr>`,
+      bottom: summary ? E.box(summary.title, `<table class="ptl"><thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>
+        <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) : "" });
   }
 
   // ---------- 3.99.792: THE PRINT BUTTON OF A LOG (EMON HASAN) ----------
@@ -5119,7 +5147,7 @@
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
-    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
+    vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, fitSealLines, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, secSeal, sealCode, sealSerial, sealDate, eoidNo, eoidsReady, sealFmt, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot

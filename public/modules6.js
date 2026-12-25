@@ -394,6 +394,10 @@
     </div>`;
     qcDocs(t, docs, here, isAdmin(), () => {});
     $("#qcSticker").onclick = () => openStickers(t, r);
+    bindDelete(t);
+  }
+
+  function bindDelete(t) {
     if ($("#qcDel")) $("#qcDel").onclick = async () => {
       if (!(await E.confirmBox(`Delete QC test <b>${esc(t.qc_no)}</b> with its result and uploads? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
       const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
@@ -540,13 +544,7 @@
       openStickers(t, r);
     };
     qcDocs(t, docs, here, true, (b) => { busyUp = b; if ($("#qcSave")) $("#qcSave").disabled = b; });
-    if ($("#qcDel")) $("#qcDel").onclick = async () => {
-      if (!(await E.confirmBox(`Delete QC test <b>${esc(t.qc_no)}</b> with its result and uploads? This cannot be undone.`, { ok: "Delete", danger: true }))) return;
-      const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
-      if (error) return fail(error, "Could not delete");
-      if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "qctests";
-    };
+    bindDelete(t);
   }
 
   // ======================================================================

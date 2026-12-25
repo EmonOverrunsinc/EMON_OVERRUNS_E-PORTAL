@@ -130,7 +130,8 @@
       toast("Coverage settings saved successfully."); V.insurance();
     };
     $("#isQr").onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
+      if (!e.target.files[0]) return;
+      const f = await E.slimFile(e.target.files[0], "photo");
       const path = `PayQR_${Date.now()}.${E.extOf(f)}`;
       const up = await sb.storage.from("branding").upload(path, f, { contentType: f.type });
       if (up.error) return fail(up.error, "Upload failed");
@@ -219,7 +220,7 @@
       const raw = $("#ipFile").files[0];
       if (!raw) { $("#ipFile").focus(); return toast("Please upload the payment slip.", true); }
       const btn = e.currentTarget; btn.disabled = true; toast("Uploading the proof…");
-      const f = /pdf/i.test(raw.type) ? raw : await E.slimFile(raw, "receipt");
+      const f = await E.slimFile(raw);
       const path = `insurance/${i.id}/proof_${Date.now()}.${E.extOf(f)}`;
       const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "image/jpeg" });
       if (up.error) { btn.disabled = false; return fail(up.error, "Upload failed"); }
