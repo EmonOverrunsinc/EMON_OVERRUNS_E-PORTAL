@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE - 3.80: DEVICE LOGIN (A NEW DEVICE WAITS FOR APPROVAL)
    The device a login uses is registered automatically (the first device, and every device already in use for the first
    days after the update). A sign in on a NEW device waits on "NEW DEVICE - WAITING FOR APPROVAL" until EMON HASAN approves
    it on Settings > Login & Access (EMON HASAN's own new device: from his other device). The server gives a login's data only
@@ -19,7 +19,7 @@
     const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const os = ipad ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android Phone" : "Android Tablet")
       : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux PC" : "Device";
-    const br = window.EOApp || window.EOAndroid ? "ERP System App" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome"
+    const br = window.EOApp || window.EOAndroid ? "BMS App" : /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome"
       : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
     let app = false;
     try { app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { /* old browser */ }
@@ -309,9 +309,9 @@
         <div class="dev-ic ${blocked || d.error ? "bad" : ""}">${ic(blocked ? "x" : d.error ? "globe" : "device")}</div>
         <div class="dev-name"><small>THIS DEVICE</small><b>${esc(d.name || deviceName())}</b></div>
         ${d.error ? `<p>${esc(d.error)}</p><p>Check the internet connection and press <b>Check Again</b>.</p>`
-          : blocked ? `<p>${stopped ? `This device was stopped: <b>${esc(reason(stopped))}</b>.` : "EMON HASAN blocked this device."} It cannot open the ERP System. Use your approved device, or ask EMON HASAN.</p>`
+          : blocked ? `<p>${stopped ? `This device was stopped: <b>${esc(reason(stopped))}</b>.` : "EMON HASAN blocked this device."} It cannot open the BMS. Use your approved device, or ask EMON HASAN.</p>`
           : old ? `<p>Your new trusted device was approved, so this one is signed out.</p><p>To use this device again, sign out and sign in here. Your trusted device opens it.</p>`
-          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. Confirm it is you to open the ERP System.</p><p>Not you? Sign out, then change your password.</p>`
+          : hold.why ? `<p>This login came from <b>${esc(reason(hold.why))}</b>. Confirm it is you to open the BMS.</p><p>Not you? Sign out, then change your password.</p>`
           : open322 ? `<p>${hold.how === "EXPIRED AFTER 1 MONTH" ? "The month of this device has ended. " : ""}We asked your trusted device <b>${esc(ask.trusted)}</b>. Press <b>YES</b> there. Then type its code here, or scan its QR code.</p><div class="dev-confirm" id="dvAsk"></div>`
           : need322 ? (ask.request ? `<p>Your request is <b>WAITING FOR REVIEW</b>. Give the printed paper to EMON HASAN.</p>` : `<p>You have <b>no trusted device</b>. Ask for one with a printed request.</p>`)
           : `<p>You signed in on a <b>new device</b>. It must be approved first.</p>
@@ -372,7 +372,7 @@
     ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dayT">
       <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dayT">${off ? "DAY OFF TODAY" : "NO WORK PLACE"}</b><small>${esc(E.APP)}</small></div></div>
       <div class="dev-body"><div class="dev-ic">${ic(off ? "clock" : "building")}</div>
-        <p>${off ? "You do not work today. The ERP System opens again on your next work day." : "You have no work place now. The ERP System opens when EMON HASAN assigns you to one."}</p>
+        <p>${off ? "You do not work today. The BMS opens again on your next work day." : "You have no work place now. The BMS opens when EMON HASAN assigns you to one."}</p>
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small></div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dayOut">${ic("out")} Sign Out</button><button type="button" class="btn primary" id="dayAgain">${ic("check")} Check Again</button></div></div></div>`;
     document.body.appendChild(ov);
@@ -488,7 +488,7 @@
     if (one) person(one, free, again);
   };
   async function decide(btn, id, action, after) {
-    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the ERP System until you approve it." : "Remove this device? It is signed out and must be opened again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
+    if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open the BMS until you approve it." : "Remove this device? It is signed out and must be opened again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
     btn.disabled = true;
     const { error } = await sb.rpc("device_decide", { p_id: id, p_action: action });
     btn.disabled = false;

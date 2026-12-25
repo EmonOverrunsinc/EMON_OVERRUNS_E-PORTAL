@@ -1,4 +1,4 @@
-# Putting the ERP System on the Google Play Store
+# Putting the BMS on the Google Play Store
 
 Everything the Play Store asks for is ready in this repository. This page lists what to type and upload, in order.
 In the commands and file names below, `<version>` is the app version, currently **3.2.1**.
@@ -36,14 +36,14 @@ In the commands and file names below, `<version>` is the app version, currently 
    Then GitHub › **Actions › Android app › Run workflow**. When it is done, download **E-Portal-Android-signed**:
    it holds `EMON-OVERRUNS-E-Portal-<version>.aab` (for the Play Store) and `EMON-OVERRUNS-E-Portal-<version>.apk`.
 
-4. **A login for Google's reviewers**: on the ERP System tap **Create Account** with
+4. **A login for Google's reviewers**: on the BMS tap **Create Account** with
    `emonoverruns+playreview@gmail.com` (the code arrives in emonoverruns@gmail.com), name `Play Review`. Then give
    it viewer access **without any customer records** (Google's reviewers must not see real
    customers). Type its password only in Play Console.
 
 ## 2. Create the app in Play Console
 
-**Create app**: name `EMON OVERRUNS ERP SYSTEM`, language English (United States), **App**, **Free**, accept the declarations.
+**Create app**: name `EMON OVERRUNS BMS`, language English (United States), **App**, **Free**, accept the declarations.
 
 ### App content (Policy › App content)
 - **Privacy policy**: `https://www.emonoverruns.online/privacy`
@@ -74,7 +74,7 @@ In the commands and file names below, `<version>` is the app version, currently 
     - Photos and videos: Photos
     - Files and docs
     - App info and performance: Diagnostics (page speed, purpose **Analytics**, not linked to a person)
-    - Location: **Precise location** (employee accounts only: when the ERP System opens and every 5 minutes while it is
+    - Location: **Precise location** (employee accounts only: when the BMS opens and every 5 minutes while it is
       open on the screen, never in the background), purpose **App functionality** and **Fraud prevention, security, and
       compliance**, not shared. The app shows a **Location Notice** before the phone asks for the location.
     - Device or other IDs: the phone alert address (Firebase Cloud Messaging token, from app 3.1), purpose
@@ -82,11 +82,11 @@ In the commands and file names below, `<version>` is the app version, currently 
   - Not collected: contacts, calendar, web browsing, audio.
 
 ### Store listing (Grow users › Store presence › Main store listing)
-- **App name**: `EMON OVERRUNS ERP SYSTEM`
+- **App name**: `EMON OVERRUNS BMS`
 - **Short description** (74 of 80 letters): `Customer accounts, invoices, payments and record checks for EMON OVERRUNS.`
 - **Full description**:
 
-      The official ERP System of EMON OVERRUNS, Pasay City, Metro Manila.
+      The official Business Management Software (BMS) of EMON OVERRUNS, Pasay City, Metro Manila.
 
       For our staff, customers and job applicants:
       • Customer accounts with account numbers, monthly statements (SOA) and balances
@@ -118,8 +118,8 @@ Play Console › **Test and release › App integrity › App signing** › copy
 *App signing key certificate* (it looks like `AB:CD:12:…`, it is not a password) and add it to
 `public/.well-known/assetlinks.json` next to the current one, so passkeys work in the app installed from the Play Store.
 
-Phones that have the old ERP System APK: uninstall it once, then install the ERP System from the Play Store.
+Phones that have the old BMS APK: uninstall it once, then install the BMS from the Play Store.
 
 ## Every later update
 Raise `versionCode` (and `versionName`) in `apps/android/app/build.gradle`; GitHub builds and signs the new `.aab`;
-upload it in Play Console as a new release. Most changes need no new app at all: the app always opens the live ERP System.
+upload it in Play Console as a new release. Most changes need no new app at all: the app always opens the live BMS.

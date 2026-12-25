@@ -1,6 +1,6 @@
 # Feature guide
 
-A detailed description of what the EMON OVERRUNS ERP SYSTEM does, module by module. For an overview of the project,
+A detailed description of what the EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE (BMS) does, module by module. For an overview of the project,
 see the [README](../README.md). Version numbers in brackets, for example (2.4), name the update that introduced or
 changed the behaviour.
 
@@ -94,7 +94,7 @@ top; the printed documents and PDFs keep it. Every page except the Dashboard has
 ### Invoice Purchase Order and paper copies (2.6)
 
 Record Invoice has a **Purchase Order** section: PO Number, PO
-Date and the PO paper (scan or upload). The invoice page shows three documents: the **invoice made by the ERP System**
+Date and the PO paper (scan or upload). The invoice page shows three documents: the **invoice made by the BMS**
 (print / PDF), the **Invoice Paper Copy** and the **Purchase Order** paper, each with **Add / Scan** when it is still
 missing. Every detail of an invoice can be corrected with **Add Correction**, also the invoice date and the total
 amount (`supabase/018_invoice_po.sql`): the Director's correction changes it at once, and the balance, the PAID /
@@ -157,7 +157,7 @@ the top) never cut a barcode, the logo or any words. The company address line al
 
 ### New versions (2.1)
 
-`public/version.json` names the version on the server. When it changes, an open ERP System shows
+`public/version.json` names the version on the server. When it changes, an open BMS shows
 "A new version … is ready — Update now" and loads it at the next page change. When you release a version, change it
 in two places, `version.json` and `BUILD` in `app.js`, then run `node tools/stamp-files.mjs` (3.99.522): it puts a
 fingerprint of each file in `index.html` (`?v=`), so after an update the browser downloads only the files that changed.

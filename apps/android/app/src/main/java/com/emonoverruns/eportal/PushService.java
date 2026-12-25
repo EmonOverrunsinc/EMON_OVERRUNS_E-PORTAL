@@ -12,7 +12,7 @@ import android.os.Build;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
-/** 3.1: shows an ERP System alert with its title and text; a tap opens the ERP System page of the notification.
+/** 3.1: shows a BMS alert with its title and text; a tap opens the BMS page of the notification.
  *  3.3: a chat message from a person shows as a conversation with a chat bubble (Bubbles). */
 public class PushService extends FirebaseMessagingService {
     @Override
@@ -25,7 +25,7 @@ public class PushService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         String link = m.getData() != null ? m.getData().get("link") : null;
         String title = m.getData() != null ? m.getData().get("title") : null, text = m.getData() != null ? m.getData().get("body") : null;
-        if (title == null || title.trim().isEmpty()) title = "EMON OVERRUNS ERP SYSTEM";
+        if (title == null || title.trim().isEmpty()) title = "EMON OVERRUNS BMS";
         if (text == null || text.trim().isEmpty()) text = "You have a new notification or message. Tap to open.";
         String url = "https://www.emonoverruns.online/#" + (link == null || link.isEmpty() ? "dashboard" : link.replaceFirst("^#", ""));
         Intent open = new Intent(this, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url))
@@ -39,7 +39,7 @@ public class PushService extends FirebaseMessagingService {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
-                .setSubText("ERP System")
+                .setSubText("BMS")
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .setContentIntent(tap)

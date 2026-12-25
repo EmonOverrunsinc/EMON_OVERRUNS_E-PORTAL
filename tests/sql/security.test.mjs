@@ -750,8 +750,8 @@ test("USER AGREEMENT: one for every login, the server keeps the proof, the older
   assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "ANA CRUZ" })}`), /not the same as your record: NIÑA DE REYES/);
   assert.throws(() => go("money", `select ${accept({ ...good, typed_name: "" })}`), /Type your full name/);
   assert.throws(() => go("money", `select ${accept({ typed_name: "NIÑA DE REYES" })}`), /to the end/);
-  assert.throws(() => go("money", `select ${accept(good, "USER 9.00 · T")}`), /Close the ERP System and open it again/);
-  assert.throws(() => go("money", `select ${accept(good, "PORTAL 5.00 · T")}`), /Close the ERP System and open it again/);
+  assert.throws(() => go("money", `select ${accept(good, "USER 9.00 · T")}`), /Close the BMS and open it again/);
+  assert.throws(() => go("money", `select ${accept(good, "PORTAL 5.00 · T")}`), /Close the BMS and open it again/);
   assert.throws(() => go("money", `select ${accept(good, undefined, "x")}`), /text of the agreement is missing/);
   const open = "select public.legal_open() \\g /dev/null\n", r = JSON.parse(go("money", `${open} select ${accept(good)}`)), d = r.details;
   assert.equal(JSON.parse(go("money", "select public.legal_open()")).name, "NIÑA DE REYES");

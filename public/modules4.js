@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — 10 E-Bill: e-bills in BDT with their own item columns and rows (and the bill uploaded), the
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — 10 E-Bill: e-bills in BDT with their own item columns and rows (and the bill uploaded), the
    shipping company, the Released Notice (an order letter: price per box × boxes × exchange rate + shipping fee), the
    Sales Report (net sales, EOO fees, other fees and penalties with receipts; more can be added after PAID), the steps
    1 SHIP → 2 RELEASED → 3 SALES → 4 PAID, the payments (memos in the Director Portal, in PESOS, paid in BDT), the
@@ -710,7 +710,7 @@
         cols: [{ label: "Date / Time", get: (r) => E.dateTime(r.created_at) }, { label: "What Happened", get: (r) => cap(r.action) }, { label: "Note", get: (r) => r.note || "" }, { label: "By", get: (r) => r.actor_name || "" }] },
       { title: "UPLOADED FILES", rows: d.files, empty: "No files were uploaded.", widths: [5, 33, 15, 18, 12, 17],
         cols: [{ label: "No.", num: true, get: (r) => d.files.indexOf(r) + 1 }, { label: "File", get: (r) => r.file_name }, { label: "Kind", get: (r) => KINDS[r.kind] || cap(r.kind) },
-          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in the ERP System") }] }
+          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in the BMS") }] }
     ];
     // Lines on page 1 under the boxes (a page holds about 48 lines): the header 9, the company and shipment 8, the
     // steps 3 and the account summary 10; after PAID also the profit or loss 9 and the secret code 4.

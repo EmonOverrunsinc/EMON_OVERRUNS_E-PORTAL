@@ -1,4 +1,4 @@
-/* EMON OVERRUNS ERP SYSTEM — EMPLOYEES (3.99.529): the Employees menu with its own dashboard (no longer inside Manila Office),
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — EMPLOYEES (3.99.529): the Employees menu with its own dashboard (no longer inside Manila Office),
    the ID Cards page, the form fields shared by the employee forms, and the EOID CARD APPLICATION (renewal / reissue) that
    opens with the employee's details filled in. The ID card design and the employees' records stay as they are. */
 (function () {
