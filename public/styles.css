@@ -531,9 +531,7 @@ table.soa-table tr.soa-total td { padding-top: 10px; }
 .spin.light { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
 .tb-search .spin { margin-right: 2px; }
 .loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 28px 12px; color: var(--ink-soft); }
-.loading .dots::after { content: "..."; display: inline-block; overflow: hidden; vertical-align: bottom; width: 0; }
 .boot { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--title-2); }
-.boot img { width: 90px; height: 90px; object-fit: contain;  border-radius: 12px; background: #fff; }
 
 /* Sign in / create account / codes */
 .login { min-height: calc(100vh - 70px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 16px 44px;
@@ -3520,11 +3518,6 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 .os-hero { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27300%27%20height=%27300%27%20viewBox=%270%200%20300%20300%27%3E%3Cg%20fill=%27none%27%20stroke=%27%23ffffff%27%20stroke-opacity=%27.06%27%20stroke-width=%27.6%27%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(0%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(10%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(20%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(30%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(40%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(50%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(60%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(70%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(80%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(90%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(100%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(110%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(120%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(130%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(140%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(150%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(160%20150%20150)%27/%3E%3Cellipse%20cx=%27150%27%20cy=%27150%27%20rx=%27140%27%20ry=%2752%27%20transform=%27rotate(170%20150%20150)%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%2740%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%2770%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%27100%27/%3E%3Ccircle%20cx=%27150%27%20cy=%27150%27%20r=%27146%27/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2760%27%20height=%2714%27%3E%3Cpath%20d=%27M0%207%20Q15%200%2030%207%20T60%207%27%20fill=%27none%27%20stroke=%27%23ffffff%27%20stroke-opacity=%27.04%27%20stroke-width=%27.8%27/%3E%3C/svg%3E"), linear-gradient(135deg, #1d4fb0 0%, #2f6fd6 100%); }
 /* ===================== 3.99.163: smoother, cleaner feel all over the portal ===================== */
 html { -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
-/* loading: soft shining rows */
-.loading.sk { display: grid; gap: 10px; justify-content: stretch; align-items: stretch; padding: 14px 2px; }
-.loading.sk .sk-t { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft, #6b7487); }
-.loading.sk .sk-b { display: block; height: 44px; border-radius: 12px; background: linear-gradient(90deg, #edf0f6 25%, #f8f9fc 37%, #edf0f6 63%); background-size: 400% 100%; }
-.loading.sk .sk-b.s { width: 62%; }
 /* a press on any card, row or tab answers at once */
 .reg-card:active, .ol-card:active, a.ol-li:active { transform: scale(.985); }
 .os-tabs button:active, .subnav a:active { transform: scale(.95); }
@@ -4778,12 +4771,6 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
   .ol-emp > .ol-emp-btns { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
 }
 
-.loading.sk { opacity: 0; }
-
-@media print, (prefers-reduced-motion: reduce) {
-
-  .loading.sk { opacity: 1; }
-}
 /* 3.99.366: restrained portal-wide interaction polish. Keep navigation quick and motion light. */
 .pill.active::after { content: none !important; display: none !important; }
 :where(button, a, input, select, textarea, summary, [role="button"]):focus-visible {
@@ -5415,11 +5402,6 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
 .ri-steps li.done { background: #e9f6ef; color: #17794a; } .ri-steps li.done i { background: #17794a; color: #fff; }
 .ri-steps li.now { background: #fff6dc; color: #7a5600; box-shadow: 0 0 0 2px rgba(242, 183, 5, .3); } .ri-steps li.now i { background: #f2b705; color: #3d2a00; }
 
-/* 3.99.478: smooth loading. The loader always shows (also as a direct child of #main, where "#main > *" stopped its fade-in),
-   and the content that replaces it fades in softly */
-#main .loading.sk, .loading.sk { opacity: 0; }
-
-@media print, (prefers-reduced-motion: reduce) { #main .loading.sk, .loading.sk { opacity: 1; } }
 
 /* 3.99.484: no jumping while a page opens. The page title stays on one line (a long name ends with "…"; the full name is in
    the page itself), and the room of the TRX line is kept until the TRX ID comes */
@@ -5443,7 +5425,6 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
    off (a plain soft edge in its place); the gold ring in the dashboard top is gone; nothing moves by itself any more
    (only the loading wheels and the scan / download progress still move, to show the portal is working) */
 #main .home-hero::after, #main .home-hero::before { content: none !important; display: none !important; }
-#main .loading.sk, .loading.sk { opacity: 1 !important; }
 /* 3.99.485: the same clean look on the Stores pages and every other kind of number card: no coloured top edge, no line
    under the number */
 .os-kpi > span, .ol-kpi > span, .ol-kpi small + b + span { display: none !important; }
@@ -7731,7 +7712,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
    one is drawn unseen above it, at its full width, without taking room */
 .content.has-was > #main:not(.was) { height: 0 !important; min-height: 0 !important; overflow: hidden; opacity: 0; margin-block: 0 !important; padding-block: 0 !important; border-block: 0 !important; pointer-events: none; }
 .content.has-was > .page-foot, #app:has(.content.has-was) > .statusbar { visibility: visible !important; }
-.content.was-slow::before { content: ""; position: fixed; z-index: 30; right: 14px; top: calc(var(--tb-h, 57px) + 12px); width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(29, 79, 176, .2); border-top-color: #1d4fb0; background: #fff; pointer-events: none; }
+.content.was-slow::before { content: ""; position: fixed; z-index: 30; right: 14px; top: calc(var(--tb-h, 57px) + 12px); width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(29, 79, 176, .2); border-top-color: #1d4fb0; background: #fff; pointer-events: none; animation: spin .7s linear infinite; }
 /* ===================== 3.99.752: THE PAPERS CHECKED ONE BY ONE ===================== */
 /* the TRX ID line was cut at the top and the bottom of its letters */
 .page > .pg-trx { line-height: 1.4; padding-block: .3mm; margin-bottom: -.5mm; }
@@ -8016,7 +7997,29 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
   #main .rec-foot > .btn.ok ~ .btn[data-go-back] + .btn { font-size: 11px; }
   .qcl-foot.rec-foot { position: relative; padding-top: 34px; } .qcl-foot.rec-foot > .qcl-note { position: absolute; top: 9px; left: 14px; }
 }
-/* 3.99.834: the same lights and fireworks on the cards (dress() in app.js): a store, a customer, an employee, the office.
+/* 3.99.834: ONE LOOK FOR EVERY LOADING SCREEN (asked by EMON HASAN). A page or a list that loads shows white cards shaped like
+   the records that come, with one soft light passing over them (only moved, never painted again: light for the phone).
+   A whole page shows number cards too. The cards wait a blink, so a fast answer never flashes them. The records then
+   come in with a short smooth move (app.js, comeIn). */
+.boot b { max-width: 300px; font-size: 14px; line-height: 1.45; letter-spacing: .02em; text-align: center; text-wrap: balance; }
+.boot-logo { position: relative; border-radius: 50%; background: #fff; display: grid; place-items: center; width: 124px; height: 124px; margin-bottom: 6px; }
+.boot-logo img { width: 76px; height: 76px; object-fit: contain; }
+.boot-logo .spin { position: absolute; inset: 0; width: auto; height: auto; border-width: 4px; border-color: rgba(29, 79, 176, .12); border-top-color: #1d4fb0; border-right-color: #f2b705; animation-duration: 1s; }
+.loading.sk { position: relative; display: grid; gap: 10px; grid-column: 1 / -1; width: 100%; min-width: 0; padding: 4px 0; overflow: hidden; justify-content: stretch; align-items: stretch; animation: skIn .16s ease-out .08s backwards; }
+.loading.sk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-100%); animation: skPass 1.3s ease-in-out infinite; pointer-events: none; }
+.loading.sk .sk-t { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; font-weight: 600; color: #1d4fb0; }
+.loading.sk .sk-t.sk-q, .loading.sk .sk-k, .loading.sk .sk-b.sk-w { display: none; }
+.loading.sk .sk-b { display: block; height: 62px; border: 1px solid #e8edf6; border-radius: 14px; background: radial-gradient(circle at 32px 50%, #e3e9f5 17px, transparent 17.5px), linear-gradient(#e3e9f5, #e3e9f5) 62px 17px / 46% 11px no-repeat, linear-gradient(#edf1f8, #edf1f8) 62px 36px / 28% 9px no-repeat, linear-gradient(#edf1f8, #edf1f8) calc(100% - 16px) 24px / 13% 12px no-repeat, #fff; }
+.loading.sk .sk-k { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.loading.sk .sk-k i { height: 84px; border: 1px solid #e8edf6; border-radius: 14px; background: linear-gradient(#edf1f8, #edf1f8) 14px 18px / 50% 9px no-repeat, linear-gradient(#e3e9f5, #e3e9f5) 14px 46px / 68% 17px no-repeat, #fff; }
+.sk-page > .loading.sk .sk-k { display: grid; } .sk-page > .loading.sk .sk-b.sk-w { display: block; } .sk-page > .loading.sk .sk-t.sk-q { display: flex; }
+.emd-kpis > .loading.sk .sk-k { display: grid; } .emd-kpis > .loading.sk .sk-b { display: none; }
+@media (max-width: 640px) { .loading.sk .sk-k { grid-template-columns: repeat(2, minmax(0, 1fr)); } .loading.sk .sk-k i { height: 74px; } }
+@keyframes skIn { from { opacity: 0; } }
+@keyframes skPass { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .loading.sk, .loading.sk::after { animation: none !important; } }
+@media print { .loading.sk::after { display: none; } }
+/* 3.99.835: the same lights and fireworks on the cards (dress() in app.js): a store, a customer, an employee, the office.
    .xm-go = the card is on the screen: only then its fireworks play, 3 times */
 #main .xm-card { position: relative; overflow: hidden; isolation: isolate; }
 #main .xm-card > .xm-lights { position: absolute; z-index: -1; height: 17px; background-size: 72px 16.5px; }

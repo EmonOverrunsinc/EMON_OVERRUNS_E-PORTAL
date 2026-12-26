@@ -53,6 +53,8 @@
 @media (max-width: 620px)§:is(#dTiles, .was-dTiles) .tile-ic
 @media (max-width: 640px)§#main .home-hero h2
 @media (max-width: 640px)§#main .ol-kpis,#main .ol-kpis:not(.four)
+@media (max-width: 640px)§.loading.sk .sk-k
+@media (max-width: 640px)§.loading.sk .sk-k i
 @media (max-width: 640px)§.tb-hits
 @media (max-width: 640px)§table.grid.cards td::before
 @media (max-width: 700px)§#main .home-hero
@@ -101,6 +103,8 @@
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
 @media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input
+@media (prefers-reduced-motion: reduce)§.loading.sk,.loading.sk::after
+@media print§.loading.sk::after
 @media print§.xm-lights,.xm-fw,.xm-badge
 @media screen and (max-width: 540px)§#app > .statusbar
 @media screen and (max-width: 540px)§#app > .statusbar span
@@ -147,7 +151,6 @@
 §#main .home-hero.xm
 §#main .home-hero::after
 §#main .home-hero::after,#main .home-hero::before
-§#main .loading.sk,.loading.sk
 §#main .my-work
 §#main .my-work .qa
 §#main .my-work .qa-ic
@@ -191,7 +194,10 @@
 §.avatar-btn > img,.avatar-btn > span
 §.big
 §.boot
-§.boot img
+§.boot b
+§.boot-logo
+§.boot-logo .spin
+§.boot-logo img
 §.box
 §.box .grid-wrap
 §.box > .in
@@ -248,6 +254,8 @@
 §.drawer.xm
 §.drawer.xm .drawer-head
 §.drawer.xm .drawer-sep
+§.emd-kpis > .loading.sk .sk-b
+§.emd-kpis > .loading.sk .sk-k
 §.empty
 §.empty.small
 §.es-view
@@ -302,11 +310,14 @@
 §.lg-wic
 §.linkbtn
 §.loading
-§.loading .dots::after
 §.loading.sk
 §.loading.sk .sk-b
 §.loading.sk .sk-b.s
+§.loading.sk .sk-k
+§.loading.sk .sk-k i
 §.loading.sk .sk-t
+§.loading.sk .sk-t.sk-q,.loading.sk .sk-k,.loading.sk .sk-b.sk-w
+§.loading.sk::after
 §.loc-win
 §.loc-win .loc-ic
 §.loc-win .loc-ic svg
@@ -413,6 +424,9 @@
 §.scanbtn
 §.scanbtn::after
 §.scrim
+§.sk-page > .loading.sk .sk-b.sk-w
+§.sk-page > .loading.sk .sk-k
+§.sk-page > .loading.sk .sk-t.sk-q
 §.spin
 §.spin.sm
 §.statusbar

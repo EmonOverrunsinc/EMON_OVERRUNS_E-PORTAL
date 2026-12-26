@@ -492,7 +492,7 @@
     map.on("click", (ev) => place(ev.latlng, false));
     const go = async () => {
       const q = $("#pmQ", el).value.trim(); if (!q) return;
-      $("#pmRes", el).innerHTML = `<span class="muted">Searching…</span>`;
+      $("#pmRes", el).innerHTML = `<span class="muted"><span class="spin sm"></span> Searching</span>`;
       try {
         const res = await search(q);
         $("#pmRes", el).innerHTML = res.length ? res.map((r, i) => `<button type="button" class="mp-hit" data-h="${i}">${ic("pin")} ${esc(r.line)}</button>`).join("") : `<span class="muted">Not found. Try a shorter address, or tap the map.</span>`;
