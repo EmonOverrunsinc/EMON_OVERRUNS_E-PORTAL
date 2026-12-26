@@ -53,6 +53,8 @@
 @media (max-width: 620px)§:is(#dTiles, .was-dTiles) .tile-ic
 @media (max-width: 640px)§#main .home-hero h2
 @media (max-width: 640px)§#main .ol-kpis,#main .ol-kpis:not(.four)
+@media (max-width: 640px)§.loading.sk .sk-k
+@media (max-width: 640px)§.loading.sk .sk-k i
 @media (max-width: 640px)§.tb-hits
 @media (max-width: 640px)§table.grid.cards td::before
 @media (max-width: 700px)§#main .home-hero
@@ -78,14 +80,15 @@
 @media (max-width: 760px)§.pf-copy,.pf-copy .nw
 @media (max-width: 760px)§footer .pf-copy,footer .pf-copy .nw,.pf-copy,.pf-copy .nw
 @media (max-width: 860px)§.dash-grid
-@media (max-width: 899px)§.drawer
 @media (max-width: 899px)§.dh-sw
+@media (max-width: 899px)§.drawer
 @media (max-width: 899px)§.drawer-head
 @media (max-width: 899px)§.drawer-x
 @media (max-width: 899px)§.scrim
 @media (max-width: 899px)§.tb-search input::placeholder
 @media (max-width: 899px)§body.drawer-open .drawer
 @media (max-width: 899px)§body.drawer-open .scrim
+@media (max-width: 899px)§body.drawer-open .xm-menu .xm-fw svg
 @media (max-width: 900px)§#main .home-hero > .xm-badge
 @media (max-width: 900px)§#main .home-hero.xm
 @media (max-width: 900px)§#main .home-hero.xm > div
@@ -94,10 +97,14 @@
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(3)
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(4)
 @media (min-width: 701px)§#main .todo .todo-list
+@media (min-width: 900px)§.xm-menu .xm-badge
+@media (min-width: 900px)§.xm-menu .xm-fw svg:nth-child(2)
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
 @media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input
+@media (prefers-reduced-motion: reduce)§.loading.sk,.loading.sk::after
+@media print§.loading.sk::after
 @media print§.xm-lights,.xm-fw,.xm-badge
 @media screen and (max-width: 540px)§#app > .statusbar
 @media screen and (max-width: 540px)§#app > .statusbar span
@@ -144,7 +151,6 @@
 §#main .home-hero.xm
 §#main .home-hero::after
 §#main .home-hero::after,#main .home-hero::before
-§#main .loading.sk,.loading.sk
 §#main .my-work
 §#main .my-work .qa
 §#main .my-work .qa-ic
@@ -188,7 +194,10 @@
 §.avatar-btn > img,.avatar-btn > span
 §.big
 §.boot
-§.boot img
+§.boot b
+§.boot-logo
+§.boot-logo .spin
+§.boot-logo img
 §.box
 §.box .grid-wrap
 §.box > .in
@@ -223,6 +232,7 @@
 §.cx-top
 §.dash-grid
 §.dash-grid > .box:not([hidden]):nth-last-child(1 of .box:not([hidden])):nth-child(odd of .box:not([hidden]))
+§.dh-sw
 §.drawer
 §.drawer .drawer-sep
 §.drawer .num
@@ -235,13 +245,17 @@
 §.drawer-head
 §.drawer-head > div
 §.drawer-head b
-§.drawer-head small
 §.drawer-head b,.drawer-head small,.dh-sw
-§.dh-sw
+§.drawer-head small
 §.drawer-logo
 §.drawer-sep
 §.drawer-x
 §.drawer-x .ic
+§.drawer.xm
+§.drawer.xm .drawer-head
+§.drawer.xm .drawer-sep
+§.emd-kpis > .loading.sk .sk-b
+§.emd-kpis > .loading.sk .sk-k
 §.empty
 §.empty.small
 §.es-view
@@ -286,21 +300,24 @@
 §.legal-ov
 §.legal-ov,.dev-ov
 §.legal-win
-§.lg-or
-§.lg-or::before,.lg-or::after
 §.lg-art
 §.lg-art .g
+§.lg-or
+§.lg-or::before,.lg-or::after
 §.lg-way
 §.lg-way b
 §.lg-ways
 §.lg-wic
 §.linkbtn
 §.loading
-§.loading .dots::after
 §.loading.sk
 §.loading.sk .sk-b
 §.loading.sk .sk-b.s
+§.loading.sk .sk-k
+§.loading.sk .sk-k i
 §.loading.sk .sk-t
+§.loading.sk .sk-t.sk-q,.loading.sk .sk-k,.loading.sk .sk-b.sk-w
+§.loading.sk::after
 §.loc-win
 §.loc-win .loc-ic
 §.loc-win .loc-ic svg
@@ -407,6 +424,9 @@
 §.scanbtn
 §.scanbtn::after
 §.scrim
+§.sk-page > .loading.sk .sk-b.sk-w
+§.sk-page > .loading.sk .sk-k
+§.sk-page > .loading.sk .sk-t.sk-q
 §.spin
 §.spin.sm
 §.statusbar
@@ -483,7 +503,15 @@
 §.xm-fw svg:nth-child(3)
 §.xm-fw svg:nth-child(4)
 §.xm-lights
-§.xm-tree
+§.xm-menu
+§.xm-menu .xm-badge
+§.xm-menu .xm-fw
+§.xm-menu .xm-fw svg
+§.xm-menu .xm-fw svg:nth-child(1)
+§.xm-menu .xm-fw svg:nth-child(2)
+§.xm-menu .xm-fw svg:nth-child(3)
+§.xm-menu .xm-fw svg:nth-child(4)
+§.xm-menu .xm-lights
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
 §:is(#dTiles, .was-dTiles) .tile

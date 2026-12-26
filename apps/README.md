@@ -9,6 +9,8 @@ An Electron window with the BMS:
 - BMS pages and uploaded files that open in a new tab get their own app window.
 - The camera (scanning codes) and the clipboard are allowed for the BMS only.
 - Without internet it shows a page that tries again by itself.
+- **Ubuntu 1.1.0**: scanning.
+- **1.9.4** (Ubuntu 1.0.3): the Christmas and New Year 2027 app icon.
 - **1.9.3**: the new name, EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE; the shortcuts say EMON OVERRUNS BMS.
 - **1.9.2**: the new name, EMON OVERRUNS ERP SYSTEM, on the window, the shortcuts and Settings › Apps. The program folder and file names keep the old name, so updates and the sign-in on the PC go on.
 - **1.9.1**: updates reach the installed apps again (the update address uses the repository's first name, which GitHub sends on).
@@ -42,8 +44,10 @@ The program is not code-signed, so Windows SmartScreen asks once: **More info �
 ## Linux (Ubuntu): `linux/`
 The Windows app's code (`windows/main.js`, `preload.js`, `updater.js` and its pages) packaged for Ubuntu 22.04 and
 newer (64-bit PC) as a `.deb`. It does everything the Windows app does (own window, logo and loading circle, Print,
-Download to Downloads, links outside the app, one copy at a time, window size remembered) **except scanning**: there
-is no Scan button in the Linux app. `linux/` holds only its version (`package.json`), the menu entry, the AppArmor
+Download to Downloads, links outside the app, one copy at a time, window size remembered) and scans
+(1.1): every **Scan** button scans the page at once with the scanner of the computer (HP and others, by USB cable or on
+the same Wi-Fi). It uses Ubuntu's own scanner system, SANE (`sane.js`); `sane-utils` and `sane-airscan` are installed
+with the app. **App Menu › Scanner** chooses the scanner and the quality. `linux/` holds only its version (`package.json`), the menu entry, the AppArmor
 profile that Ubuntu 23.10+ needs for the Chromium sandbox, the App Center details
 (`emon-overruns-e-portal.metainfo.xml`: add a `<release>` line for each new version) and `build.sh`.
 

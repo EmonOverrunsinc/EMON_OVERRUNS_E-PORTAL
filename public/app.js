@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.832"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.844"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.832"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.844"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -344,11 +344,29 @@
   // 3.99.815: MARKS IN PLACE OF :has(). A details box without any input is .ro, the row of a sold box is .bx-sold-row. The
   // styles asked this with :has() for every child, so one small change anywhere made the browser style the whole page again.
   const markBox = (f) => f.classList.toggle("ro", !f.querySelector("input, select, textarea"));
+  // 3.99.835: the Christmas lights and fireworks also on the cards (EMON HASAN): a store, a customer, an employee, the office.
+  // The fireworks of a card play 3 times when the card comes on the screen, so a long list has nothing moving out of sight.
+  const DRESS = "#main .os-hero, #main .cust-hero, #main .ep-hero > .ep-cover, #main .ol-card > .ol-card-top, #main .mnl-cards > .reg-card, #main .off-hours, #cuRes tbody > tr";
+  const boom = "IntersectionObserver" in window ? new window.IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { boom.unobserve(e.target); e.target.classList.add("xm-go"); } }), { threshold: .3 }) : null;
+  function dress(n) {
+    const cards = [...n.querySelectorAll(DRESS)], own = n.closest(DRESS);
+    if (own) cards.push(own);
+    if (!cards.length) return;
+    const art = festive.art();
+    if (!art) return;
+    for (const c of cards) {
+      if (c.tagName === "TR") c.classList.add("xm-row", ...(art.includes("xm-fw") ? ["xm-boom"] : [])); // a table row takes no other element: styles.css draws it
+      else if (!c.querySelector(":scope > .xm-lights")) { c.classList.add("xm-card"); c.insertAdjacentHTML("beforeend", art); }
+      else continue;
+      boom?.observe(c);
+    }
+  }
   function markIn(n) {
     if (n.matches(".fields")) markBox(n);
     n.querySelectorAll(".fields").forEach(markBox);
     (n.matches(".home-hero") ? [n] : n.querySelectorAll("#main > .home-hero")).forEach((h) => h.parentElement.classList.add("home-pg"));
     n.querySelectorAll("#fbGrid .pill.bx-sold").forEach((p) => p.closest("tr")?.classList.add("bx-sold-row"));
+    dress(n);
   }
   new MutationObserver((ms) => {
     const seen = new Set();
@@ -484,8 +502,9 @@
     if (s < 7 * 86400) return `${Math.floor(s / 86400)} day${s < 2 * 86400 ? "" : "s"} ago`;
     return mdy(iso);
   }
-  // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
-  const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
+  // 3.99.163: while a page loads: soft shining rows; 3.99.834: white cards shaped like the records (styles.css, .loading.sk).
+  // "Loading" is written only on a whole page (.sk-page); a page with several lists does not say it again and again
+  const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t${text === "Loading" ? " sk-q" : ""}"><span class="spin sm"></span>${esc(text)}</span><span class="sk-k"><i></i><i></i><i></i><i></i></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b sk-w"></i><i class="sk-b sk-w"></i></div>`;
 
   // 3.99.623: the app never zooms as a whole page (like an installed app); the document viewer has its own zoom
   ["gesturestart", "gesturechange"].forEach((k) => document.addEventListener(k, (e) => e.preventDefault(), { passive: false }));
@@ -1121,18 +1140,20 @@
   }
   const authRedirect = () => location.origin + location.pathname;
   // 3.99.825: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
-  // and the Dashboard. It comes and goes by itself every year (the date in Manila): Merry Christmas December 1 to 31,
-  // Happy New Year with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
-  function festive(now = new Date()) {
+  // and the Dashboard. It comes and goes by itself every year (the date in Manila): the lights December 1 to January 6, the
+  // badge "Happy New Year" with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
+  // 3.99.837: the only wish is Happy New Year (EMON HASAN).
+  function festive(now = new Date(), kind = "") {
     const d = new Date(now.getTime() + 8 * 36e5), m = d.getUTCMonth() + 1, day = d.getUTCDate(), y = d.getUTCFullYear();
-    const xmas = m === 12, ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
-    if (!xmas && !ny) return "";
+    const ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
+    if (m !== 12 && !ny) return "";
     const rays = Array.from({ length: 12 }, (_, i) => `<g transform="rotate(${i * 30} 30 30)"><path d="M30 ${i % 2 ? 19 : 21}V${i % 2 ? 11 : 7}"/><circle cx="30" cy="${i % 2 ? 7 : 3}" r="1.7"/></g>`).join("");
     const burst = `<svg viewBox="0 0 60 60" aria-hidden="true">${rays}</svg>`;
-    const words = [xmas ? "Merry Christmas" : "", ny ? `Happy New Year ${m === 12 ? y + 1 : y}` : ""].filter(Boolean).join(" & ");
-    const tree = '<svg class="xm-tree" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7a4a1c" d="M10.5 18h3v4h-3z"/><path fill="#35b36b" d="M12 3l5 6h-2.6l4 5h-2.9l3.5 4.5H5L8.5 14H5.6l4-5H7z"/><path fill="#ffd23f" d="M12 .8l.9 1.9 2.1.3-1.5 1.5.35 2.1L12 5.6l-1.85 1 .35-2.1L9 3l2.1-.3z"/><circle cx="10.5" cy="11.5" r="1" fill="#ff5a5f"/><circle cx="13.8" cy="14.6" r="1" fill="#ffd23f"/><circle cx="9.7" cy="16.3" r="1" fill="#6ec6ff"/></svg>';
-    return `<i class="xm-lights" aria-hidden="true"></i>${ny ? `<i class="xm-fw" aria-hidden="true">${burst.repeat(4)}</i>` : ""}<span class="xm-badge">${xmas ? tree : ""}${words}</span>`;
+    const lights = '<i class="xm-lights" aria-hidden="true"></i>', fire = (k) => (ny ? `<i class="xm-fw" aria-hidden="true">${burst.repeat(k)}</i>` : "");
+    if (kind === "card") return lights + fire(3);
+    return `${lights}${fire(4)}${ny ? `<span class="xm-badge">Happy New Year ${m === 12 ? y + 1 : y}</span>` : ""}`;
   }
+  festive.art = () => festive(undefined, "card"); // the lights and fireworks of a card, without the words
   function authFrame(title, inner) {
     closePreview();
     window.EO.closeChat?.();
@@ -1482,7 +1503,7 @@
     const kind = nfcKind(), stopper = new AbortController();
     let done = false;
     const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${wayArt("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
-      `<button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
+      `<button type="button" class="btn primary" id="nfAgain" hidden>Try Again</button><button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
     $("[data-close]", m.el).onclick = m.close;
     const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
     const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
@@ -1493,11 +1514,15 @@
       window.EOAndroid.nfcStart(write);
     } else if (kind === "web") {
       const why = (e) => (e?.name === "NotAllowedError" ? "NFC is not allowed. Allow NFC for this website in Chrome, then try again."
-        : e?.name === "NotSupportedError" ? "This phone has no NFC. Use the QR code of the ID card."
+        : e?.name === "NotSupportedError" ? (write ? "This card cannot be written: another kind of chip, or it is locked. Use an NTAG213, NTAG215 or NTAG216 card." : "This phone has no NFC. Use the QR code of the ID card.")
         : e?.name === "NotReadableError" ? "NFC is off. Turn it on in the phone's settings, then try again."
         : write ? "The chip was not written. Hold the card still on the back of the phone, and try again." : NOT_READ);
-      const nfc = new window.NDEFReader(), fail = (e) => { if (!done && e?.name !== "AbortError") msg(why(e), true); };
-      if (write) nfc.write({ records: [{ recordType: "url", data: write }] }, { signal: stopper.signal }).then(() => ok(onDone), fail);
+      const nfc = new window.NDEFReader(), again = $("#nfAgain", m.el);
+      const fail = (e) => { if (done || e?.name === "AbortError") return; msg(why(e), true); if (write) again.hidden = false; };
+      // Chrome stops after one try: Try Again starts the next one
+      const put = () => { again.hidden = true; msg(hint); nfc.write({ records: [{ recordType: "url", data: write }] }, { signal: stopper.signal }).then(() => ok(onDone), fail); };
+      again.onclick = put;
+      if (write) put();
       else {
         nfc.onreadingerror = () => fail();
         nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "");
@@ -1983,7 +2008,7 @@
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
-    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.832: the expenses of the office, for the same people as the Budget
+    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.831: the expenses of the office, for the same people as the Budget
     { k: "modina", icon: "globe", label: "Modina Fashion", g: "Office" } // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
@@ -2171,6 +2196,42 @@
   // 3.99.815: false while the page stands at the top (asking the browser for it lays out the whole new page at once)
   let scrolled = false;
   window.addEventListener("scroll", () => { scrolled = window.scrollY > 0; }, { passive: true });
+  // 3.99.834: AFTER LOADING, THE PAGE COMES IN SMOOTHLY (asked by EMON HASAN). When a loading box is replaced by the real
+  // content, that content rises a little into its place and becomes clear, all of it at once in a quarter second: nothing
+  // waits for the movement, so no page opens later than before. Only opacity and position move (no layout, no painting).
+  // Not for a page kept from before (it is already on the screen), nor for the same page drawn again after a change.
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const LOADER = ".loading, .boot";
+  const hadLoader = (n) => n.nodeType === 1 && (n.matches(LOADER) || !!n.querySelector(LOADER));
+  // a page that shows only its loading box (alone in #main, or in the page's one box) gets the number cards too
+  const wholePage = (root) => {
+    const main = $("#main", root), box = main?.childElementCount === 1 && main.firstElementChild;
+    if (!box) return;
+    if (box.matches(".loading")) main.classList.add("sk-page");
+    else if (box.childElementCount === 1 && box.firstElementChild.matches(".loading")) box.classList.add("sk-page");
+  };
+  function comeIn(target, added) {
+    if (target.matches(".cv-msgs")) return target.animate?.({ opacity: [0.15, 1] }, 260); // a conversation opens at its end
+    const show = [...added].filter((n) => n.nodeType === 1 && n.isConnected && !n.matches(".loading, script, style"));
+    show.slice(0, 8).forEach((el, i) => el.animate?.(
+      target === app ? { opacity: [0, 1] } : { opacity: [0.15, 1], translate: [`0 ${10 + i * 4}px`, "0 0"] },
+      { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }));
+  }
+  new MutationObserver((ms) => {
+    if (calm?.matches || document.hidden) return;
+    let jobs = null;
+    for (const m of ms) {
+      const t = m.target;
+      if (!m.removedNodes.length || t.nodeType !== 1 || t.classList.contains("content")) continue; // .content: another page opens
+      const number = t.matches(".tile .v") && [...m.removedNodes].some((n) => n.nodeType === 1 && n.matches(".spin"));
+      if (!number && ![...m.removedNodes].some(hadLoader)) continue;
+      const page = t.closest(".content");
+      if (page && (page.classList.contains("has-was") || page.dataset.again)) continue;
+      jobs ||= new Map();
+      jobs.set(t, number ? null : m.addedNodes);
+    }
+    jobs?.forEach((added, t) => (added ? comeIn(t, added) : t.animate?.({ opacity: [0.15, 1] }, 260)));
+  }).observe(document.body, { childList: true, subtree: true });
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -2203,6 +2264,8 @@
       if (sb2[2]) sb2[2].textContent = "Currency: " + currency;
       const oldH = samePage ? $("#main", content)?.offsetHeight || 0 : 0;
       content.innerHTML = bandHtml + mainHtml;
+      if (samePage) content.dataset.again = "1"; else delete content.dataset.again;
+      wholePage(content);
       content.classList.remove("has-was", "was-slow");
       const old = showKept(content, samePage);
       if (oldH && !old) holdHeight($("#main", content), oldH);
@@ -2243,9 +2306,10 @@
         </div>
       </div>
       <div class="layout">
-        <nav class="drawer" id="drawer" aria-label="Main menu">
+        <nav class="drawer${festive() ? " xm" : ""}" id="drawer" aria-label="Main menu">
           <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><span class="dh-sw">BUSINESS MANAGEMENT SOFTWARE</span><small>V ${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
+          ${festive() ? `<div class="xm-menu">${festive()}</div>` : ""}
           ${main}
           <div class="drawer-sep" style="--i:${items.length}">Other</div>
           ${other}
@@ -2254,6 +2318,7 @@
         <div class="content">${bandHtml}${mainHtml}</div>
       </div>
       <div class="statusbar"><span>User: ${esc(who)}</span><span id="sbRecords">Records: –</span><span>Currency: ${currency}</span></div>`;
+    wholePage(app);
     slideIn($(".layout > .content", app));
     let saved = null; try { saved = localStorage.getItem("eoDrawer"); } catch (_) {}
     document.body.classList.add("no-anim");
@@ -3242,7 +3307,8 @@
     }
   }
 
-  // ---------- scanning (the BMS app for Windows) ----------
+  // ---------- scanning (the BMS apps for Windows and Linux) ----------
+  // 3.99.843: the Linux app (1.1) scans too; it has no scanner window, the page is scanned at once.
   // In the Windows app every document upload gets a Scan button: it opens the Windows scanner window, where the scanner
   // of the computer (an HP printer and others) is chosen and Scan is pressed (2.2). A circle shows the scan, with
   // Cancel; when the page is in, the circle turns green with ✔. Where the upload saves at once (a signed copy, Files, a requirement on a profile …) the page is
@@ -3266,7 +3332,7 @@
       if (!scanFits(inp)) continue;
       const wrap = document.createElement("span");
       wrap.className = "scan-wrap" + (inp.hidden ? " for-hidden" : "");
-      wrap.innerHTML = `<button type="button" class="btn scan-btn" title="Opens the Windows scanner window: choose the scanner, then press Scan there">${ic("doc")} Scan</button>
+      wrap.innerHTML = `<button type="button" class="btn scan-btn" title="${window.EOApp.linux ? "Scans the page with the scanner of this computer" : "Opens the Windows scanner window: choose the scanner, then press Scan there"}">${ic("doc")} Scan</button>
         <span class="scan-prog" role="progressbar" aria-label="Scan" aria-valuemin="0" aria-valuemax="100" hidden>
           <span class="ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="rb" cx="20" cy="20" r="17"/><circle class="rf" cx="20" cy="20" r="17"
             stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${RING.toFixed(2)}"/></svg><b class="rp">0%</b><span class="rc">${ic("check")}</span></span>
@@ -3393,8 +3459,9 @@
     ui.pct = 0;
     // 2.2: Scan always opens the Windows scanner window (the scanner is chosen there and its Scan button is pressed);
     // the circle turns while the window is open, and the page is saved by itself when it comes back.
-    const onProgress = (p) => ui.show(p && typeof p.pct === "number" && p.stage !== "START" ? p.pct : null, p?.stage === "START" ? "Opening the scanner window" : p?.text);
-    ui.show(null, "Opening the scanner window");
+    const first = window.EOApp.linux ? "Starting the scanner" : "Opening the scanner window";
+    const onProgress = (p) => ui.show(p && typeof p.pct === "number" && p.stage !== "START" ? p.pct : null, p?.stage === "START" ? first : p?.text);
+    ui.show(null, first);
     try {
       const r = await window.EOApp.scan({ dialog: true }, onProgress);
       if (r?.cancelled) { ui.reset(); if (!r.quiet) toast("Scan cancelled."); return; }
@@ -4492,7 +4559,7 @@
         box.classList.add("cc-own"); (has.parentElement === box ? has : has.parentElement).insertAdjacentHTML("beforebegin", `<div class="cc">${words}</div>`);
         return;
       }
-      const row = part.querySelector(".sys-end.two") || sign, html = `<div class="cc">${words}${cert.stamp}</div>`;
+      const row = part.querySelector(".sys-end.two, .sr-end") || sign, html = `<div class="cc">${words}${cert.stamp}</div>`;
       if (row) { row.insertAdjacentHTML("beforeend", html); return; }
       // a paper without a signing row: at the right, as high as the free place there goes
       const page = pg.getBoundingClientRect(), css = getComputedStyle(pg), right = page.right - parseFloat(css.paddingRight), left = right - page.width * 36 / 210, range = document.createRange();
@@ -4606,7 +4673,7 @@
         if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${topLeft ? `<span>${esc(topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
       });
       if (!paperName || opts.nameTop) return;
-      const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);
+      const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > :is(.cvr-bar, .cvr-wd)", page);
       if (row) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word", page.matches(".a5l") ? 84 : 56));
       else if (feet.length) feet.forEach((f) => f.insertAdjacentHTML("beforebegin", pic(paperName, "cvr-word", 62)));
       else page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${pic(paperName, "own")}</div>`);
@@ -4757,7 +4824,7 @@
 
   // A list on paper with the letterhead of every paper: whose list, the lines (as many as fit on each page), the summary.
   // details: [label, value] pairs under the name of the list.
-  function listingPages({ title, range, cols, rows, summary, details }) {
+  function listingPages({ title, range, cols, rows, summary, details, sign = "" }) {
     const E = window.EO;
     const th = (c, num) => `<th class="${num ? "num" : ""}">${esc(c)}</th>`, td = (v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`;
     const name = title.toUpperCase();
@@ -4765,10 +4832,10 @@
       head: E.printHead(name), contHead: E.printHead(name),
       top: details ? E.box(range, `<div class="pgrid2">${details.map(([k, v]) => E.cell(k, v)).join("")}</div>`) : "",
       boxTitle: details ? title : range, thead: `<tr>${cols.map((c) => th(c.label, c.num)).join("")}</tr>`, rows,
-      rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${c.num ? "num" : ""}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
+      rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${[c.num && "num", c.nw && "nw"].filter(Boolean).join(" ")}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
       totalRow: rows.length ? "" : `<tr><td colspan="${cols.length}">No records.</td></tr>`,
       bottom: summary ? E.box(summary.title, `<table class="ptl"><thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>
-        <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) : "" });
+        <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) + sign : sign });
   }
 
   // ---------- 3.99.792: THE PRINT BUTTON OF A LOG (EMON HASAN) ----------

@@ -174,6 +174,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        // 3.14: a card held on the phone: the open NFC window takes it
+        boolean tag = NfcAdapter.ACTION_TAG_DISCOVERED.equals(intent.getAction());
+        if ((tag || NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) && nfc.take(intent.getParcelableExtra(NfcAdapter.EXTRA_TAG))) return;
+        if (tag) {
+            Toast.makeText(this, "This NFC card is empty or is not an EMON OVERRUNS card.", Toast.LENGTH_LONG).show();
+            return;
+        }
         Uri link = intent.getData();
         if (link == null || !SITE.equals(originOf(link.toString()))) return;
         // 3.8: an ID card held on the phone while the app is open: only the Sign In page uses it, the open page stays
@@ -191,10 +198,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); fastScreen(); web.onResume(); nfc.resume(); if (updater != null) updater.check(false); }
+    protected void onResume() { super.onResume(); fastScreen(); web.onResume(); nfc.hold(); nfc.resume(); if (updater != null) updater.check(false); }
 
     @Override
-    protected void onPause() { nfc.pause(); web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+    protected void onPause() { nfc.pause(); nfc.letGo(); web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     @Override
     protected void onDestroy() { web.destroy(); super.onDestroy(); }
@@ -628,7 +635,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.10"; }
+        public String version() { return "3.15"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface
@@ -678,6 +685,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean inBubble() { return MainActivity.this instanceof BubbleActivity; }
+
+        // 3.15: the chat people's photos ({person: address}) for the chat circles
+        @JavascriptInterface
+        public void faces(String json) { if (SITE.equals(origin) && json != null && json.length() < 300_000) Faces.save(MainActivity.this, json); }
 
         // the chat with this person was read in the portal
         @JavascriptInterface

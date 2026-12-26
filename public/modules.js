@@ -81,7 +81,7 @@
       hide(ms = 1400) { clearTimeout(hideT); hideT = setTimeout(() => { if (el) { el.classList.remove("on"); const e0 = el; el = null; setTimeout(() => e0.remove(), 400); } }, ms); }
     };
   })();
-  async function uploadRecords(ownerType, ownerId, kind, files) {
+  async function uploadRecords(ownerType, ownerId, kind, files, name = "") { // name: the file's own name (else made from the record)
     let failed = 0, done = 0;
     const list = [];
     for (const raw of files) { if (raw.size > 50 * 1024 * 1024) { failed++; toast("A file larger than 50 MB was skipped.", true); } else list.push(raw); }
@@ -89,7 +89,7 @@
     upBar.show(0, list.length, "Getting the files ready…");
     // the names in order (FILE, FILE 2, FILE 3 …) before anything goes up
     const names = [];
-    for (let i = 0; i < list.length; i++) names.push(await autoName(ownerType, ownerId, kind, i).catch(() => `File ${Date.now()}_${i}`));
+    for (let i = 0; i < list.length; i++) names.push(name ? `${name}${i ? ` ${i + 1}` : ""}` : await autoName(ownerType, ownerId, kind, i).catch(() => `File ${Date.now()}_${i}`));
     const one = async (raw, i) => {
       try {
         const f = await E.slimFile(raw); // 2.2.2: a smaller picture, still clear in print; every document in black and white
@@ -163,7 +163,8 @@
   // In-page preview of an uploaded file (image or PDF).
   // 3.99.622: easy to see with few taps: the picture fits the screen, pinch or double tap to zoom; a PDF is drawn as clear
   // pages here (a phone shows a PDF frame blank); with more files: swipe or the arrows for the next one; icon buttons
-  async function viewFile(f, list = null) {
+  // only: the file is shown only, with no Open, Download or Print (a signed paper of which only a true copy is printed)
+  async function viewFile(f, list = null, only = false) {
     if (!f) return;
     list = list && list.length > 1 ? list : [f];
     let at = Math.max(0, list.findIndex((x) => x.storage_path === f.storage_path));
@@ -171,7 +172,7 @@
     const m = E.modal(f.file_name || "File", `<div class="viewer-body vw2" id="vwBody"></div>`,
       `<div class="vw-bar">${list.length > 1 ? `<div class="vw-nav">${btn("data-prev", "back", "Previous file")}<b id="vwN"></b>${btn("data-next", "next", "Next file")}</div>` : ""}
         <div class="vw-tools">${btn('data-z="-"', "minus", "Zoom out")}<b id="vwPct">Fit</b>${btn('data-z="+"', "plus", "Zoom in")}${btn("data-rot", "rotate", "Rotate", "vw-rot")}</div>
-        <div class="vw-act"><a class="btn small ico" id="vwOpen" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab">${ic("newtab")}</a><a class="btn small ico" id="vwDl" rel="noopener" title="Download" aria-label="Download">${ic("download")}</a>${btn("data-print", "print", "Print")}</div></div>`,
+        <div class="vw-act"${only ? " hidden" : ""}><a class="btn small ico" id="vwOpen" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab">${ic("newtab")}</a><a class="btn small ico" id="vwDl" rel="noopener" title="Download" aria-label="Download">${ic("download")}</a>${btn("data-print", "print", "Print")}</div></div>`,
       { wide: true, cls: "viewer" });
     const body = $("#vwBody", m.el), pct = $("#vwPct", m.el), title = $(".wtitle span", m.el);
     let cur = null, zs = 1, rot = 0, isPdf = false, url = "", pdfTask = null, seq = 0;
@@ -222,7 +223,7 @@
       isPdf = /pdf/.test(cur.mime || "") || /\.pdf$/i.test(cur.storage_path || "");
       const img = isImage(cur);
       $("#vwOpen", m.el).href = url; $("#vwDl", m.el).href = dl || url;
-      $("[data-print]", m.el).hidden = !(img || isPdf);
+      $("[data-print]", m.el).hidden = only || !(img || isPdf);
       $(".vw-tools", m.el).hidden = !(img || isPdf); $(".vw-rot", m.el).hidden = !img;
       body.innerHTML = img ? `<img id="vwImg" src="${esc(url)}" alt="${esc(cur.file_name || "")}" draggable="false">`
         : isPdf ? `<div id="vwPdf" class="vw-pdf"><div class="spin"></div></div>` : `<div class="empty">This file type cannot be shown here. Press ${ic("download")} to save it.</div>`;
@@ -432,15 +433,17 @@
   // ---------- document cards ----------
   // One card per printable document. Until a signed copy is uploaded the card prints the system form;
   // once the signed copy is uploaded it replaces the form (the system form can no longer be printed here).
+  // final (3.99.844, EMON HASAN: the payslip and the salary receipt): once the signed copy is there, no Scan, Upload or Replace, and the
+  // original is not printed again: only a CERTIFIED TRUE COPY (by EMON HASAN). A wrong file is removed first. fileName: the upload's name.
   // kind: which upload counts as the signed copy ("approval" for an approved project document).
   // approved ({ name, at }): the Director approved the document. Its print carries the Director's signature, so there is
   // no signed copy to upload; a copy uploaded before the approval can still be opened.
   const DC = new Map();
   // Print, and round buttons for Download and View
   const paperAct = (key, printLabel = "Print") => `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`;
-  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "" }) {
+  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "", final = false, fileName = "" }) {
     const tg = tag ? `<span class="dc-tag">${esc(tag)}</span>` : "";
-    DC.set(key, { att, print, kind: uploadKind || kind, copyName, plain: !!uploadKind }); // uploadKind: the upload goes with the system paper, it does not replace it
+    DC.set(key, { att, print, kind: uploadKind || kind, copyName, plain: !!uploadKind, final, fileName }); // uploadKind: the upload goes with the system paper, it does not replace it
     const signed = latestSigned(att, kind);
     // 3.98: an approved document needs no upload; 3.99.726: the same card as every other paper, with who approved it
     if (approved) return `<div class="doccard signed">
@@ -448,12 +451,12 @@
       <div class="dc-main">${tg}<b>${esc(title)}</b><small>Approved${approved.name ? ` by ${esc(approved.name)}` : ""}${approved.at ? ` · ${mdy(approved.at)}` : ""}</small></div>
       <div class="dc-act">${paperAct(key)}${signed ? `<button type="button" class="btn" data-dc-view="${esc(key)}">${ic("eye")} ${esc(copyName)}</button>` : ""}</div></div>`;
     const upId = `dcUp_${key.replace(/\W/g, "_")}`;
-    const mayUpload = signed ? isAdmin() : canUpload;
+    const mayUpload = signed ? isAdmin() && !final : canUpload;
     return `<div class="doccard${signed ? " signed" : ""}">
       <div class="dc-ic">${ic("doc")}${signed ? `<span class="dc-ok">${ic("check")}</span>` : ""}</div>
       <div class="dc-main">${tg}<b>${esc(title)}</b><small>${signed ? `${esc(copyName)} · uploaded ${mdy(signed.created_at)}` : esc(sub || "Print · Sign · Upload")}</small></div>
       <div class="dc-act">
-        ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${rmBtn(signed)}`
+        ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${final && S.mainDirector ? `<button type="button" class="btn" data-dc-cert="${esc(key)}">${ic("shield")} Certified True Copy</button>` : ""}${rmBtn(signed)}`
           : paperAct(key, printLabel)}
         ${mayUpload ? `<label class="btn" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
           <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}
@@ -488,7 +491,8 @@
   function bindDocCards(root, reload) {
     // the Director's signature is loaded first, so an approved document prints with it
     $$("[data-dc-print]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await loadSignatures().catch(() => {}); await DC.get(b.dataset.dcPrint)?.print(); } finally { b.disabled = false; } }));
-    $$("[data-dc-view]", root).forEach((b) => (b.onclick = () => { const d = DC.get(b.dataset.dcView); if (d) viewFile(latestSigned(d.att, d.kind)); }));
+    $$("[data-dc-view]", root).forEach((b) => (b.onclick = () => { const d = DC.get(b.dataset.dcView); if (d) viewFile(latestSigned(d.att, d.kind), null, d.final); }));
+    $$("[data-dc-cert]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await E.certPrint(DC.get(b.dataset.dcCert)?.print); } finally { b.disabled = false; } }));
     $$("[data-dc-up]", root).forEach((inp) => (inp.onchange = async (e) => {
       const files = Array.from(e.target.files).slice(0, 1);
       if (!files.length) return;
@@ -497,7 +501,7 @@
       card.classList.add("uploading");
       $(".dc-main small", card).innerHTML = `<span class="spin sm"></span> Uploading…`;
       const d = DC.get(inp.dataset.dcUp);
-      const f = await uploadRecords(inp.dataset.owner, inp.dataset.id, d?.kind || "signed_form", files);
+      const f = await uploadRecords(inp.dataset.owner, inp.dataset.id, d?.kind || "signed_form", files, d?.fileName);
       toast(f ? "Upload failed." : d?.plain && d.update && !isAdmin() ? "Update sent to EMON HASAN for approval." : d?.plain ? `${d.copyName} saved.` : `${d?.copyName || "Signed copy"} uploaded. It now replaces the system copy.`, f > 0);
       if (here()) reload();
     }));
@@ -760,7 +764,7 @@
     return sign ? `<div class="sig-on"><div class="line"></div>${label}${sign.name ? `: <b class="nw">${esc(sign.name)}</b>` : ""}${sign.at ? ` &nbsp;·&nbsp; <span class="nw">${esc(mdy(sign.at))}</span>` : ""}</div>`
       : `<div><div class="line"></div>${label}</div>`;
   };
-  const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${sigCol(left, leftSign)}${sigCol(right, sign)}</div>`;
+  const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${left === null ? "<div></div>" : sigCol(left, leftSign)}${sigCol(right, sign)}</div>`; // left null: only the right one
   // 3.17 certificate style: a top row (left · centre number · right), a thin section title and "Label : value" lines
   const cxTop = (items) => `<div class="cx-top">${items.map(([k, v]) => `<div><small>${esc(k)}</small><b>${val(v)}</b></div>`).join("")}</div>`;
   const cxSec = (title, note = "") => `<div class="cx-sec">${esc(title)}${note ? `<small>${esc(note)}</small>` : ""}</div>`;
@@ -841,7 +845,7 @@
       ${H("customers") ? `<div class="tiles" id="dTiles">${tiles.map(tile).join("")}</div>` : ""}
       ${mine ? "" : `<h3 class="home-h">Quick Actions</h3>
       <div class="quick">${quick.map((q) => qa(q, ` qa-${q[4]}`)).join("")}</div>`}
-      ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3><div class="loading">Loading…</div></section>` : ""}
+      ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3>${busy()}</section>` : ""}
       ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
         ${H("invoices") ? box("dInv", "Recent Invoices", "invoices") : ""}
@@ -2177,8 +2181,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${(att.pending || []).some((a) => a.kind === "signed_form") ? copyCard({ key: "invcopy", title: `Invoice ${inv.invoice_no}`, tag: "Upload", ownerType: "invoice", ownerId: inv.id, att, kind: "signed_form", canUpload: false }) : ""}</div>
       <div><b>Other Files</b>${filesHtml(att, "No other files.")}</div>
       </div>
-      <div class="wfoot">${tools("customer_invoices", inv, `Invoice ${inv.invoice_no}`, { reload: () => V.invoice(id), afterDelete: () => (location.hash = "invoices") })}
-        ${(E.canWrite("payments") || E.canWrite("invoices")) && ["active", "suspended", "closed"].includes(inv.customer_status) ? `<a class="btn" href="#newpayment/${inv.customer_id}">Record Payment</a>` : ""}
+      <div class="wfoot rec-foot">${tools("customer_invoices", inv, `Invoice ${inv.invoice_no}`, { reload: () => V.invoice(id), afterDelete: () => (location.hash = "invoices") })}
+        ${(E.canWrite("payments") || E.canWrite("invoices")) && ["active", "suspended", "closed"].includes(inv.customer_status) ? `<a class="btn" href="#newpayment/${inv.customer_id}">${ic("wallet")} Record Payment</a>` : ""}
         ${E.closeBtns("#invoices")}</div></div>`;
     if (ins && E.insMini) E.insMini($("#invInsMini"), { invoiceId: inv.id, invoiceDue: inv.due_date }); // 3.78.2: COVERED · due date · claims until
     bindFiles($("#main"));
@@ -2601,7 +2605,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, kind: "__system", uploadKind: "receipt", canUpload: isStaff() && !receipts.length, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id, date: p.paid_date, size: "a5l", lower: await receiptHalf(receipts, p) })), uploadLabel: "Upload Receipt", copyName: "Receipt" })}</div>
       <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att, "No receipts uploaded.")}</div>
       </div>
-      <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}${E.closeBtns("#payments")}</div></div>`;
+      <div class="wfoot rec-foot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}${E.closeBtns("#payments")}</div></div>`;
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.payment(id));
     bindTools($("#main"));
@@ -2840,7 +2844,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${isAdmin() && ["pending", "approved"].includes(m.status) ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend>
         <div class="fields wide"><label for="cmNote">Note</label><input type="text" id="cmNote"></div>
         <div class="btnrow">${m.status === "pending" ? `<button type="button" class="btn ok" data-a="approve">Approve</button><button type="button" class="btn danger" data-a="reject">Reject</button>` : `<button type="button" class="btn ok" data-a="paid">Mark as PAID / Settled</button>`}</div></fieldset>` : ""}
-      </div><div class="wfoot">${tools("credit_memos", m, `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, { reload: () => V.creditmemo(id), afterDelete: () => (location.hash = m.is_return && m.invoice_id ? "invoice/" + m.invoice_id : "creditmemos") })}${E.closeBtns(m.is_return && m.invoice_id ? `#invoice/${m.invoice_id}` : "#creditmemos")}</div></div>`;
+      </div><div class="wfoot rec-foot">${tools("credit_memos", m, `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, { reload: () => V.creditmemo(id), afterDelete: () => (location.hash = m.is_return && m.invoice_id ? "invoice/" + m.invoice_id : "creditmemos") })}${E.closeBtns(m.is_return && m.invoice_id ? `#invoice/${m.invoice_id}` : "#creditmemos")}</div></div>`;
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.creditmemo(id));
     bindTools($("#main"));

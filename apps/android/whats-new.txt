@@ -1,1 +1,1 @@
-• New app icon: the EMON OVERRUNS logo is higher and easier to see, on gold
+• Chat circles (bubbles) show the person's photo, like inside the chat. Someone with no photo keeps their initials
