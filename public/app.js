@@ -2224,7 +2224,7 @@
       </div>
       <div class="layout">
         <nav class="drawer" id="drawer" aria-label="Main menu">
-          <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>BMS v${VERSION}</small></div>
+          <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><span class="dh-sw">BUSINESS MANAGEMENT SOFTWARE</span><small>V ${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
           ${main}
           <div class="drawer-sep" style="--i:${items.length}">Other</div>
