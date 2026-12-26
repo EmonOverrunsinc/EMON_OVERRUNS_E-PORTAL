@@ -7805,6 +7805,7 @@ body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed requ
 .page .cv2-half > .inv-top { position: absolute; top: 4.2mm; right: 11mm; margin: 0; height: 3mm; font-size: 8pt; line-height: 3mm; }
 .page .cv2-half > .cv2-tag { top: 4.4mm; } .page .cv2-half .cvr-stamp { margin: 3mm 0 -3mm; }
 .page .cvr-foot:has(> .cvr-word) { grid-template-columns: 1fr auto auto; } .page .cvr-word { max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page .psv .cvr-foot:has(> .cvr-word) { grid-template-columns: 1fr auto 1fr; } /* 3.99.842: the hidden name in the middle, between the barcode and the signature (EMON HASAN) */
 /* the date of the paper in red above the letterhead; it takes no height */
 .page .inv-top { height: 5mm; margin: -6.5mm 4mm 1.5mm 0; text-align: right; font: 800 10.5pt/5mm Arial, Helvetica, sans-serif; letter-spacing: .04em; color: #c81e1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* the record as a small table: the labels of the boxes above, even rows, thin lines */

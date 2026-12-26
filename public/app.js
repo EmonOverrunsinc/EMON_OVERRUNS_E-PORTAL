@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.842"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.843"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.842"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.843"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3308,7 +3308,7 @@
   }
 
   // ---------- scanning (the BMS apps for Windows and Linux) ----------
-  // 3.99.842: the Linux app (1.1) scans too; it has no scanner window, the page is scanned at once.
+  // 3.99.843: the Linux app (1.1) scans too; it has no scanner window, the page is scanned at once.
   // In the Windows app every document upload gets a Scan button: it opens the Windows scanner window, where the scanner
   // of the computer (an HP printer and others) is chosen and Scan is pressed (2.2). A circle shows the scan, with
   // Cancel; when the page is in, the circle turns green with ✔. Where the upload saves at once (a signed copy, Files, a requirement on a profile …) the page is
