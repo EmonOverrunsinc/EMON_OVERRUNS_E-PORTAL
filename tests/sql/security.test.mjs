@@ -990,3 +990,21 @@ test("an ID card of each type and validity gets its own bill", { skip }, () => {
   assert.equal(as("boss", `${setup} ${issue(", 12, 'nfc'")} select public.cv_pay_key(:'cv') as k \\gset
     select r.status || ' ' || r.amount from public.cv_receive(:'cv', 290, 'cash', '', 'BOSS', null, :'k') r`), "paid 290.00");
 });
+
+// SQL 343: the numbers of the office phones: every active employee reads them, only the Director writes, nothing for others
+test("the office phones: read by the staff, written by the Director, on the office network only", { skip }, () => {
+  const read = "select public.office_phones()", save = (a, list) => `select public.office_phones_save('${a}', '${JSON.stringify(list)}')`;
+  const first = JSON.parse(as("shop", read));
+  assert.equal(first.address, ""); assert.deepEqual(first.phones.map((p) => p.number), ["101", "102", "103"]);
+  assert.equal(as("waiting", read), "");
+  assert.throws(() => as(null, read), /permission denied/);
+  assert.throws(() => as("shop", "select * from private.office_phones"), /permission denied/);
+  assert.throws(() => as("money", save("192.168.1.200", [])), /Only the Director/);
+  const ok = JSON.parse(as("boss", save("192.168.1.200", [{ number: "104", name: " store  1 ", profile_id: U.shop }, { number: "102", name: "office", profile_id: "" }])));
+  assert.deepEqual(ok, { address: "192.168.1.200", phones: [{ number: "102", name: "OFFICE", profile_id: null }, { number: "104", name: "STORE 1", profile_id: U.shop }] });
+  for (const bad of ["8.8.8.8", "172.32.0.1", "192.168.1.999", "192.168.1.2;x", "example.com"]) assert.throws(() => as("boss", save(bad, [])), /address of the Ubuntu PC/, bad);
+  assert.throws(() => as("boss", save("", [{ number: "600", name: "X" }])), /600 is the sound test/);
+  assert.throws(() => as("boss", save("", [{ number: "104", name: "A" }, { number: "104", name: "B" }])), /two times/);
+  assert.throws(() => as("boss", save("", [{ number: "104", name: "A", profile_id: U.shop }, { number: "105", name: "B", profile_id: U.shop }])), /already has another number/);
+  assert.throws(() => as("boss", save("", [{ number: "104", name: "A", profile_id: U.waiting }])), /active employee/);
+});

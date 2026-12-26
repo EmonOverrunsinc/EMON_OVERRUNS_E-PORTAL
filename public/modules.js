@@ -1416,6 +1416,7 @@
       ${fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
+        ${isStaff() && c.phone && !fu.html ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
         ${c.status === "active" && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
@@ -1953,7 +1954,7 @@
         ${g.late > 0.004 ? `<span class="fu-tag">${g.soon > 0.004 ? "Partly overdue" : "Overdue"}</span>` : `<span class="fu-tag soon">Not yet due</span>`}</div>
       ${g.late > 0.004 && g.soon > 0.004 ? `<div class="fu-split"><span>Overdue <b>PHP ${peso(g.late)}</b></span><span>Not yet due <b>PHP ${peso(g.soon)}</b></span></div>` : ""}
       <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div>
-      <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
+      <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
       <div class="fu-hist" id="fuHist" hidden></div></section>`;
     const bind = () => {
       const after = () => noticeHist(g);
@@ -3530,7 +3531,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
+        ${tool("logins", "key", "Login & Access")}<button type="button" class="set-tool" id="stPhones"><span class="set-ic">${ic("call")}</span><b>Office Phones</b>${ic("next")}</button>${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -3547,6 +3548,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
         <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
+    $("#stPhones").onclick = () => E.openPhones(); // 3.99.847
     // 3.99.680: PHONE ALERTS of the Android app: the Director picks the two Firebase files here (SQL 241); nothing to paste
     const faShow = async () => {
       const el = $("#faState"); if (!el) return;
