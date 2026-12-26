@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.836"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.837"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.836"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.837"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1140,19 +1140,18 @@
   }
   const authRedirect = () => location.origin + location.pathname;
   // 3.99.825: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
-  // and the Dashboard. It comes and goes by itself every year (the date in Manila): Merry Christmas December 1 to 31,
-  // Happy New Year with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
+  // and the Dashboard. It comes and goes by itself every year (the date in Manila): the lights December 1 to January 6, the
+  // badge "Happy New Year" with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
+  // 3.99.837: the only wish is Happy New Year (EMON HASAN).
   function festive(now = new Date(), kind = "") {
     const d = new Date(now.getTime() + 8 * 36e5), m = d.getUTCMonth() + 1, day = d.getUTCDate(), y = d.getUTCFullYear();
-    const xmas = m === 12, ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
-    if (!xmas && !ny) return "";
+    const ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
+    if (m !== 12 && !ny) return "";
     const rays = Array.from({ length: 12 }, (_, i) => `<g transform="rotate(${i * 30} 30 30)"><path d="M30 ${i % 2 ? 19 : 21}V${i % 2 ? 11 : 7}"/><circle cx="30" cy="${i % 2 ? 7 : 3}" r="1.7"/></g>`).join("");
     const burst = `<svg viewBox="0 0 60 60" aria-hidden="true">${rays}</svg>`;
     const lights = '<i class="xm-lights" aria-hidden="true"></i>', fire = (k) => (ny ? `<i class="xm-fw" aria-hidden="true">${burst.repeat(k)}</i>` : "");
     if (kind === "card") return lights + fire(3);
-    const words = [xmas ? "Merry Christmas" : "", ny ? `Happy New Year ${m === 12 ? y + 1 : y}` : ""].filter(Boolean).join(" & ");
-    const tree = '<svg class="xm-tree" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7a4a1c" d="M10.5 18h3v4h-3z"/><path fill="#35b36b" d="M12 3l5 6h-2.6l4 5h-2.9l3.5 4.5H5L8.5 14H5.6l4-5H7z"/><path fill="#ffd23f" d="M12 .8l.9 1.9 2.1.3-1.5 1.5.35 2.1L12 5.6l-1.85 1 .35-2.1L9 3l2.1-.3z"/><circle cx="10.5" cy="11.5" r="1" fill="#ff5a5f"/><circle cx="13.8" cy="14.6" r="1" fill="#ffd23f"/><circle cx="9.7" cy="16.3" r="1" fill="#6ec6ff"/></svg>';
-    return `${lights}${fire(4)}<span class="xm-badge">${xmas ? tree : ""}${words}</span>`;
+    return `${lights}${fire(4)}${ny ? `<span class="xm-badge">Happy New Year ${m === 12 ? y + 1 : y}</span>` : ""}`;
   }
   festive.art = () => festive(undefined, "card"); // the lights and fireworks of a card, without the words
   function authFrame(title, inner) {

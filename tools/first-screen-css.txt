@@ -512,7 +512,6 @@
 §.xm-menu .xm-fw svg:nth-child(3)
 §.xm-menu .xm-fw svg:nth-child(4)
 §.xm-menu .xm-lights
-§.xm-tree
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
 §:is(#dTiles, .was-dTiles) .tile

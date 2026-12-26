@@ -7961,8 +7961,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
    stand still; the small fireworks (asked by EMON HASAN) only grow and fade (transform and opacity, light for the phone),
    play 6 times and then stay as a still picture */
 .xm-lights { position: absolute; left: 0; right: 0; top: 0; height: 22px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top; }
-.xm-badge { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: #b3202c; border: 1px solid #ffd23f; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
-.xm-tree { width: 18px; height: 18px; flex: none; }
+.xm-badge { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: #b3202c; border: 1px solid #ffd23f; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
 .xm-fw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .xm-fw svg { position: absolute; width: 60px; height: 60px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: .55; animation: xmburst 2.4s ease-out 6 backwards; }
 .xm-fw svg:nth-child(1) { color: #ffd23f; }
@@ -7977,7 +7976,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .login .xm-fw svg:nth-child(3) { left: calc(50% - 330px); top: 170px; width: 90px; height: 90px; }
 .login .xm-fw svg:nth-child(4) { left: calc(50% + 250px); top: 130px; width: 90px; height: 90px; }
 html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 5px); }
-#main .home-hero > .xm-badge { align-self: center; margin-left: auto; margin-right: 120px; font-size: 14px; padding: 6px 16px 6px 11px; }
+#main .home-hero > .xm-badge { align-self: center; margin-left: auto; margin-right: 120px; font-size: 14px; padding: 6px 16px; }
 #main .home-hero.xm { padding-top: 28px !important; }
 .home-hero > :is(.hero-logo, div) { position: relative; z-index: 1; }
 .home-hero .xm-fw svg:nth-child(1) { right: 40px; top: 26px; }
