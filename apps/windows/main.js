@@ -8,6 +8,9 @@ const fs = require("fs");
 const os = require("os");
 const { execFile, spawn } = require("child_process");
 const updater = require("./updater");
+const LINUX = process.platform === "linux";
+// Linux 1.1: scanning with SANE (apps/linux/sane.js, packaged by apps/linux/build.sh)
+const sane = LINUX ? require("./sane").sane : null;
 
 // 1.8.2: the BMS is on Cloudflare (the old host stopped); the Cloudflare address works even while the domain moves
 const HOME = process.env.EO_URL || "https://www.emonoverruns.online/#dashboard";
@@ -399,12 +402,23 @@ const SCAN_ERRORS = {
   STOPPED: "The scanner stopped before the page was saved. Check the scanner, then try again.",
   NO_START: "The scan could not start on this computer (Windows PowerShell did not open). Restart the computer, then try again.",
 };
+// the Linux app: the same, in the words of Ubuntu
+const LINUX_ERRORS = {
+  NO_SCANNER: "No scanner was found. Turn on the printer and check that it is connected to this computer (USB cable, or the same Wi-Fi), then try again.",
+  OFFLINE: "The scanner did not answer. Turn on the printer, wait a moment, then try again.",
+  NO_REACH: SCAN_ERRORS["8021000A"], BUSY: SCAN_ERRORS["80210006"], NO_PAPER: SCAN_ERRORS["80210003"],
+  JAMMED: SCAN_ERRORS["80210002"], COVER_OPEN: SCAN_ERRORS["80210016"],
+  NO_ACCESS: "Ubuntu does not let this user use the scanner. Unplug the USB cable, plug it in again, then try again.",
+  NO_START: "The scan program of Ubuntu is missing. Open Terminal and run: sudo apt install sane-utils sane-airscan",
+  FAILED: "The scan did not work. Try again, or choose your scanner in App Menu › Scanner › Choose Scanner.",
+};
 // the scanner window cannot help when there is no scanner, or the scanner is held by another program
 const NO_WINDOW_HELP = new Set(["NO_SCANNER", "80210015", "80070021", "80210006", "80210007", "NO_START"]);
 function scanResult(out) {
   if (out === "OK") return { ok: true };
   const code = (out.match(/^ERROR:([0-9A-F]{8}|[A-Z_]+)/) || [])[1] || "";
   if (code === "80210064" || code === "80210065") return { cancelled: true }; // the scan was cancelled
+  if (LINUX) return { error: LINUX_ERRORS[code] || SCAN_ERRORS[code] || LINUX_ERRORS.FAILED, code, offerDialog: false };
   return { error: SCAN_ERRORS[code] || `The scan did not work${code ? ` (code ${code})` : ""}. Try the scanner window, or choose your scanner in Scanner › Choose Scanner.`,
     code, offerDialog: !NO_WINDOW_HELP.has(code) };
 }
@@ -469,11 +483,11 @@ ipcMain.handle("eo-menu", (e) => {
 let scan = null; // the scan (or the scanner choice) that is running: { cancel }
 ipcMain.handle("eo-scan", async (e, opts) => {
   if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "Scanning is only for the BMS." };
-  if (process.platform !== "win32") return { error: "Scanning works in the BMS app for Windows." };
+  if (process.platform !== "win32" && !LINUX) return { error: "Scanning works in the BMS app for Windows and Linux." };
   if (scan) return { error: "Another scan is still running. Wait a moment until it has finished, then try again.", code: "RUNNING", offerDialog: false };
   // 1.7: the page is scanned at once, without the scanner window (no button to press). When that does not work, the
   // scanner window opens by itself. Scanner › Always Use the Scanner Window brings back the window first.
-  const useWindow = !!scanSettings().useWindow;
+  const useWindow = !LINUX && !!scanSettings().useWindow; // Linux has no scanner window
   let r = await scanOnce(e, useWindow);
   if (!useWindow && !r.ok && !r.cancelled && r.offerDialog !== false && !scan) {
     logScan("direct scan did not work: the scanner window opens");
@@ -498,7 +512,9 @@ async function scanOnce(e, dialogMode) {
     e.sender.send("eo-scan-progress", { stage, text: STAGE_TEXT[stage] || "", pct: pct === null ? null : Math.round(pct) });
   };
   const ticker = setInterval(send, 250);
-  const run = powershell({ EO_MODE: dialogMode ? "dialog" : "scan", EO_OUT: file, EO_DPI: String(s.dpi), EO_INTENT: String(s.intent), EO_DEVICE: s.deviceId || "", EO_DEVICE_NAME: s.deviceName || "" }, {
+  const start = (o) => !LINUX ? powershell({ EO_MODE: dialogMode ? "dialog" : "scan", EO_OUT: file, EO_DPI: String(s.dpi), EO_INTENT: String(s.intent), EO_DEVICE: s.deviceId || "", EO_DEVICE_NAME: s.deviceName || "" }, o)
+    : sane({ mode: "scan", file, dpi: s.dpi, grey: s.intent === 2, deviceId: s.deviceId, deviceName: s.deviceName, chosen: s.chosen }, { ...o, log: logScan });
+  const run = start({
     timeout: dialogMode ? 15 * 60000 : 180000,
     onStage: (line) => {
       const st = line.split(":")[0];
@@ -526,6 +542,9 @@ async function scanOnce(e, dialogMode) {
   try {
     const r = scanResult(await run.out);
     if (!r.ok) return r;
+    // Linux: the scanner that worked is used first next time (looking for scanners takes some seconds)
+    const dev = LINUX && run.used();
+    if (dev && dev.id !== s.deviceId) { saveScanSettings({ deviceId: dev.id, deviceName: dev.name }); buildMenu(); }
     if (scanFrom && !scanMs) scanMs = Date.now() - scanFrom;
     // the time this scan needed, so the circle follows this scanner next time
     if (scanMs && !dialogMode && !dialogSeen) {
@@ -559,8 +578,9 @@ ipcMain.handle("eo-scan-cancel", (e) => {
 });
 app.on("before-quit", () => { if (scan) scan.cancel(); });
 async function chooseScanner() {
-  if (process.platform !== "win32") return;
+  if (process.platform !== "win32" && !LINUX) return;
   if (scan) return dialog.showMessageBox(current(), { type: "info", title: "Scanner", icon: ICON, message: "A scan is running. Choose the scanner when it has finished." });
+  if (LINUX) return chooseLinuxScanner();
   const run = powershell({ EO_MODE: "select" }, { timeout: 5 * 60000 });
   scan = { cancel: run.cancel };
   let out;
@@ -573,6 +593,28 @@ async function chooseScanner() {
     const r = scanResult(out);
     if (r.error) dialog.showMessageBox(current(), { type: "warning", title: "Scanner", icon: ICON, message: r.error });
   }
+  buildMenu();
+}
+// Linux has no window to choose a scanner, so the scanners found are the buttons of a message.
+async function chooseLinuxScanner() {
+  const win = current();
+  tell(win && win.webContents, "Looking for scanners…");
+  const run = sane({ mode: "list" }, { timeout: 60000, log: logScan });
+  scan = { cancel: run.cancel };
+  let all;
+  try { all = await run.out; } finally { scan = null; }
+  const box = (o) => dialog.showMessageBox(current(), { title: "Scanner", icon: ICON, noLink: true, ...o });
+  if (!Array.isArray(all) || !all.length) {
+    const r = scanResult(Array.isArray(all) ? "ERROR:NO_SCANNER:" : all);
+    if (r.error) box({ type: "warning", message: r.error });
+    return;
+  }
+  // one printer can be there twice (its driver and the driverless way): the first is the better one
+  const some = all.filter((d, i) => all.findIndex((x) => x.name === d.name) === i).slice(0, 6);
+  const { response } = await box({ type: "question", message: "Which scanner do the Scan buttons use?", buttons: [...some.map((d) => d.name), "Cancel"], cancelId: some.length });
+  const d = some[response];
+  if (!d) return;
+  saveScanSettings({ deviceId: d.id, deviceName: d.name, chosen: true });
   buildMenu();
 }
 
@@ -606,17 +648,16 @@ function buildMenu() {
       { type: "separator" },
       { role: "togglefullscreen" },
     ] },
-    // the Linux app (apps/linux, same code) has no scanning, so no Scanner menu
-    ...(process.platform !== "win32" ? [] : [{ label: "Scanner", submenu: [
+    ...(process.platform !== "win32" && !LINUX ? [] : [{ label: "Scanner", submenu: [
       { label: `Choose Scanner…${scanSettings().deviceName ? `  (${scanSettings().deviceName})` : ""}`, click: () => chooseScanner() },
       { type: "separator" },
       ...QUALITY.map((q) => ({ label: q.label, type: "radio", checked: scanSettings().dpi === q.dpi && scanSettings().intent === q.intent,
         click: () => saveScanSettings({ dpi: q.dpi, intent: q.intent }) })),
       { type: "separator" },
       // what the scans did, to send when a scan has a problem
-      { label: "Always Use the Scanner Window", type: "checkbox", checked: !!scanSettings().useWindow,
+      ...(LINUX ? [] : [{ label: "Always Use the Scanner Window", type: "checkbox", checked: !!scanSettings().useWindow,
         click: (m) => saveScanSettings({ useWindow: m.checked }) },
-      { type: "separator" },
+      { type: "separator" }]),
       { label: "Open Scan Log", click: () => { logScan("log opened"); shell.openPath(scanLog()).catch(() => {}); } },
     ] }]),
     { label: "Help", submenu: [

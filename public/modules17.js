@@ -818,9 +818,9 @@
         <div class="span2 os-pcs-f"><label for="osPcs">Quantity <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
         ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
-        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note${ask ? "" : " and photos"}</summary>
-        <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div>
-        ${ask ? "" : `<div><label for="osPic">Sales report attachments</label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div>`}</details>
+        ${ask ? "" : `<div class="span2"><label for="osPic">Sales Report Paper <small>(optional)</small></label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div>`}<!-- 3.99.842: open, with its Scan button in the apps -->
+        <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note</summary>
+        <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div></details>
       </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="osSave">${ic("check")} ${ask ? "Confirm" : "Save"}</button>`, { wide: true });
     const legacyKeys = ["maya", "bank", "card", "other"];
     const legacyOther = legacyKeys.reduce((sum, key) => sum + num(row?.[key]), 0);
