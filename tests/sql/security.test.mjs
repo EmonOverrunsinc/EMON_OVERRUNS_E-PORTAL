@@ -698,6 +698,36 @@ test("Budget: EMON HASAN only; spent comes from the records; a month that is ove
   assert.throws(() => last("select * from private.budget_lines"), /permission denied/);
 });
 
+test("Budget: an office employee looks, without salaries and money in; a store employee gets nothing", { skip }, () => {
+  const SHOP = "50000000-0000-4000-8000-000000000001", E1 = "40000000-0000-4000-8000-0000000000b1", M = "date_trunc('month', now() at time zone 'Asia/Manila')::date";
+  const lines = JSON.stringify({ in: 90000, salaries: 7000, office: 60, [`store:${SHOP}`]: 500 });
+  // the boss makes the budget, then the login "money" (its work place is given) asks
+  const sql = (place, more, ask) => `reset role; set local session_replication_role = replica;
+    insert into public.outlets (id, code, name, status, created_at) values ('${SHOP}', 'SHOP-1', 'SHOP ONE', 'active', '2026-01-01');
+    delete from public.outlet_expenses; delete from public.cash_vouchers;
+    insert into public.outlet_expenses (outlet_id, exp_date, kind, amount) values ('${SHOP}', ${M}, 'daily', 100), ('${SHOP}', ${M}, 'cashout', 800);
+    insert into public.cash_vouchers (csh_no, csh_date, paid_to, amount, method, status) values ('CSH-B1', ${M}, 'X', 50, 'cash', 'paid');
+    insert into public.employees (id, employee_no, first_name, last_name, status, profile_id, work_location) values ('${E1}', 'EOID-2026-0091', 'Mo', 'Ney', 'active', '${U.money}', '${place}'); ${more}
+    set local session_replication_role = origin; set local role authenticated;
+    select public.budget_save(${M}, '${lines}') \\g /dev/null
+    select public.budget_month()::text \\g /dev/null
+    select set_config('request.jwt.claims', '{"sub":"${U.money}","role":"authenticated"}', true) \\g /dev/null
+    ${ask}`;
+  const ask = (place, more, q) => as("boss", sql(place, more, q)).split("\n").filter(Boolean).pop(), OFFICE = "REGIONAL OFFICE MANILA";
+  const d = JSON.parse(ask(OFFICE, "", "select public.budget_month()"));
+  assert.deepEqual(d.lines.map((l) => [l.line, l.budget, l.spent]), [["office", 60, 50], ["suppliers", null, 0], [`store:${SHOP}`, 500, 100]]);
+  assert.equal(d.open, false); assert.equal(d.look, true); assert.doesNotMatch(JSON.stringify(d), /salaries|avg|90000|7000/);
+  assert.equal(ask(OFFICE, "", "select public.budget_open()"), "t");
+  assert.throws(() => ask(OFFICE, "", `select public.budget_save(${M}, '{"office":1}')`), /Not allowed/);
+  for (const f of ["private.budget_director(null)", "private.budget_office(null)", "private.in_office()"]) assert.throws(() => ask(OFFICE, "", `select ${f}`), /permission denied/);
+  const inShop = `insert into public.outlet_staff (outlet_id, employee_id) values ('${SHOP}', '${E1}');`;
+  const cover = `insert into public.staff_days (employee_id, day, kind, outlet_id, cover_for) values ('${E1}', public.manila_today(), 'cover', '${SHOP}', '${EMP}');`;
+  for (const [place, more] of [[OFFICE, inShop], [OFFICE, cover], ["SHOP-1", ""], ["NO WORK PLACE", ""], [OFFICE, `update public.employees set status = 'terminated' where id = '${E1}';`]]) {
+    assert.equal(ask(place, more, "select public.budget_open()"), "f", place + more);
+    assert.throws(() => ask(place, more, "select public.budget_month()"), /Not allowed/, place + more);
+  }
+});
+
 test("Reach customers: one group each, the answer takes the customer off the list, only for the Customers menu", { skip }, () => {
   const id = (n) => `20000000-0000-4000-8000-0000000001${n}`, D = "(now() at time zone 'Asia/Manila')::date";
   const people = [["11", "BOUGHT", 60, [5, 200]], ["12", "STOPPED", 400, [50, 100]], ["13", "NEVER", 20, []], ["14", "NEW", 2, []], ["15", "REGULAR", 90, [30]], ["16", "GONE", 900, [500]], ["17", "SHOPACC", 90, [60]]];

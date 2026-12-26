@@ -158,59 +158,98 @@
     E.setRecords(`To follow up: ${list.length}`);
   };
 
-  // ---------- THE MONTHLY BUDGET (3.99.777, SQL 325: budget_month, budget_save), EMON HASAN only ----------
-  // One amount a month for each cost. What is spent is counted by itself from the saved records. A new budget starts with the
-  // average of the last 3 months, so there is little to type
+  // ---------- THE MONTHLY BUDGET (3.99.777, SQL 325: budget_month, budget_save; 3.99.821, SQL 339: who may open it) ----------
+  // 3.99.821: the OFFICE has its own budget (salaries, cash vouchers, billing payments) and EACH STORE has its own. Every card reads
+  // the same: what is left, the bar, spent of budget, then where the money went. What is spent is counted by itself from the saved
+  // records. A new budget starts with the average of the last 3 months, so there is little to type. EMON HASAN sees and changes everything; an employee of the office only looks,
+  // without the salaries and the money in (the server leaves them out); an employee of a store has no Budget page
+  // the amounts of this page also show for an office employee without "See Balances & History": they are no customer balances
+  const bpeso = (v) => num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), bphp = (v) => `PHP ${bpeso(v)}`;
   const BUDGET_PAGE = { salaries: "payroll", office: "officevouchers", suppliers: "billing" };
+  const COST = { daily: "Daily costs", rent: "Rent", supplier: "Supplier", bills: "Bills", salary: "Salary", other: "Other" };
   const nextMonth = (m, by) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const isStore = (l) => l.line.startsWith("store:");
+  // an area = one budget: the office with its lines, or one store
+  const budgetArea = (key, name, lines) => {
+    const sum = (k) => lines.reduce((t, l) => t + num(l[k]), 0), budget = sum("budget"), spent = sum("spent"), used = budget ? (spent / budget) * 100 : 0;
+    return { key, name, lines, budget, spent, used, avg: sum("avg"), left: budget - spent, state: !budget ? "none" : spent > budget ? "over" : used >= 90 ? "near" : "ok" };
+  };
+  const BUDGET_MARK = { ok: ["paid", "OK"], near: ["pending", "ALMOST USED"], over: ["overdue", "OVER"], none: ["draft", "NO BUDGET"] };
+  const budgetBar = (a) => `<i class="bg-bar ${a.state}"><u style="width:${Math.min(100, a.used).toFixed(1)}%"></u></i>`;
+  const budgetTop = (a) => (a.state === "none" ? `<div class="bg-left"><small>Spent</small><b>${bphp(a.spent)}</b></div>`
+    : `<div class="bg-left ${a.state}"><small>${a.left < 0 ? "Over the budget" : "Left to spend"}</small><b>${bphp(Math.abs(a.left))}</b></div>${budgetBar(a)}
+      <p class="bg-of"><span>Spent <b>${bphp(a.spent)}</b></span><span>Budget <b>${bphp(a.budget)}</b></span></p>`);
   V.budget = async (month) => {
-    if (!E.S.mainDirector) { location.hash = "dashboard"; return; }
+    const boss = !!E.S.mainDirector;
+    if (!boss && !E.S.budgetOpen) { location.hash = "dashboard"; return; }
     E.shell("budget", "Budget", `<div id="bgBody">${busy()}</div>`);
-    const here = E.stillHere();
-    const { data: d, error } = await sb.rpc("budget_month", { p_month: /^\d{4}-\d\d$/.test(month || "") ? `${month}-01` : null });
+    const here = E.stillHere(), asked = /^\d{4}-\d\d$/.test(month || "") ? month : E.isoToday().slice(0, 7);
+    const [{ data: d, error }, kinds] = await Promise.all([sb.rpc("budget_month", { p_month: `${asked}-01` }),
+      // where the money of each store went; without it the page still shows every budget
+      !boss ? {} : E.allRows(() => sb.from("outlet_expenses").select("outlet_id, kind, amount").gte("exp_date", `${asked}-01`).lt("exp_date", `${nextMonth(asked, 1)}-01`).lte("exp_date", E.isoToday()).order("id")).catch(() => ({}))]);
     if (!here()) return;
     if (error || !d) {
       const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
       $("#bgBody").innerHTML = `<div class="empty">${old ? "The Budget page is not ready: server update 325 is missing." : esc(E.whyText(error))}</div>`;
       return;
     }
-    const lines = d.lines || [], goal = lines.find((l) => l.line === "in") || {}, costs = lines.filter((l) => l.line !== "in");
-    const now = String(d.day).slice(0, 7), sum = (k) => costs.reduce((t, l) => t + num(l[k]), 0), plan = sum("budget"), spent = sum("spent");
-    const kpi = (k, v, s) => `<div class="an-kpi"><small>${k}</small><b>${v}</b><span class="an-ch">${s}</span></div>`;
-    const part = (a, b) => (num(b) ? `${((num(a) / num(b)) * 100).toFixed(0)}%` : "");
-    const used = (l) => { const over = num(l.spent) > num(l.budget); return `<span class="bg-used${over ? " over" : ""}"><i><u style="width:${num(l.budget) ? Math.min(100, (num(l.spent) / num(l.budget)) * 100).toFixed(1) : over ? 100 : 0}%"></u></i><b>${over ? "OVER" : part(l.spent, l.budget) || "–"}</b></span>`; };
+    const lines = d.lines || [], goal = lines.find((l) => l.line === "in") || {}, now = String(d.day).slice(0, 7);
+    const office = budgetArea("office", "Office", lines.filter((l) => l.line !== "in" && !isStore(l)));
+    const RANK = { over: 0, near: 1, ok: 2, none: 3 };
+    const stores = lines.filter(isStore).map((l) => budgetArea(l.line, l.label, [l])).sort((a, b) => RANK[a.state] - RANK[b.state]); // the stores to look at come first
+    // a store with no budget, no cost now and none in 3 months (a closed store) is kept in a list below
+    const idle = (a) => a.state === "none" && !a.spent && !a.avg, shown = stores.filter((a) => !idle(a)), rest = stores.filter(idle);
+    // all together: only the areas with a budget are compared; what was spent without a budget is told apart
+    const areas = [office, ...stores], all = budgetArea("all", "", areas.filter((a) => a.budget).flatMap((a) => a.lines)), loose = areas.filter((a) => !a.budget).reduce((t, a) => t + a.spent, 0);
+    const byKind = (a) => {
+      const o = {};
+      for (const x of kinds?.data || []) if (COST[x.kind] && `store:${x.outlet_id}` === a.key) o[x.kind] = (o[x.kind] || 0) + num(x.amount);
+      return Object.entries(o).filter(([, v]) => v).sort((x, y) => y[1] - x[1]);
+    };
     const go = (m, dir) => `<a class="btn small icon" href="#budget/${m}" aria-label="${esc(monthText(m))}">${ic(dir)}</a>`;
-    const rows = costs.filter((l) => num(l.budget) || num(l.spent)), days = new Date(+d.month.slice(0, 4), +d.month.slice(5, 7), 0).getDate();
+    const edit = (a) => (d.open ? `<button type="button" class="btn small${a.budget ? "" : " primary"}" data-bg="${esc(a.key)}" aria-label="${a.budget ? "Change" : "Set"} the budget of ${esc(a.name)}">${ic("edit")} ${a.budget ? "Change" : "Set Budget"}</button>` : "");
+    const head = (a, icon) => `<header>${ic(icon)}<h3>${esc(a.name)}</h3>${E.pill(...BUDGET_MARK[a.state])}</header>`;
+    const store = (a) => { const list = byKind(a); return `<section class="bg-card ${a.state}">${head(a, "building")}${budgetTop(a)}
+      ${list.length ? `<div class="bg-list">${list.map(([k, v]) => `<p><span>${COST[k]}</span><b>${bpeso(v)}</b></p>`).join("")}</div>` : ""}
+      <footer>${edit(a)}${boss ? `<a class="btn small" href="#outlet/${esc(a.key.slice(6))}">Open Store</a>` : ""}</footer></section>`; };
+    const line = (l) => { const a = budgetArea(l.line, l.label, [l]); const tag = boss ? "a" : "div"; return `<${tag} class="bg-line"${boss ? ` href="#${BUDGET_PAGE[l.line]}"` : ""}><span><b>${esc(l.label)}</b><small>${a.budget ? `${bpeso(a.spent)} of ${bpeso(a.budget)}` : `${bpeso(a.spent)} spent, no budget`}</small></span>
+      ${a.budget ? budgetBar(a) : "<i></i>"}<span class="bg-r ${a.state}">${a.budget ? `<b>${bpeso(Math.abs(a.left))}</b><small>${a.left < 0 ? "over" : "left"}</small>` : ""}</span></${tag}>`; };
+    const days = new Date(+d.month.slice(0, 4), +d.month.slice(5, 7), 0).getDate(), day = +String(d.day).slice(8, 10);
     $("#bgBody").innerHTML = `
-      <div class="bg-top"><div class="bg-month">${d.month > nextMonth(now, -11) ? go(nextMonth(d.month, -1), "back") : ""}<b>${esc(monthText(d.month))}</b>${d.month <= now ? go(nextMonth(d.month, 1), "next") : ""}</div>
-        ${d.open ? `<button type="button" class="btn primary" id="bgEdit">${ic("edit")} ${d.saved ? "Change Budget" : "Make Budget"}</button>` : ""}</div>
-      ${d.saved ? `<div class="an-kpis">
-        ${kpi("Budget", php(plan), d.month === now ? `day ${+String(d.day).slice(8, 10)} of ${days}` : "all costs of the month")}
-        ${kpi("Spent", php(spent), plan ? `${part(spent, plan)} of the budget` : "")}
-        ${kpi(spent > plan ? "Over the budget" : "Left to spend", php(Math.abs(plan - spent)), spent > plan ? "more than planned" : "until the budget is used")}
-        ${kpi("Money in", php(goal.spent), num(goal.budget) ? `${part(goal.spent, goal.budget)} of the goal ${php(goal.budget)}` : "no goal")}</div>
-        ${box("Costs", "", `<div id="bgLines">${E.grid({ cols: [{ label: "Cost", html: (l) => `<b>${esc(l.label)}</b>` }, { label: "Budget", num: true, get: (l) => peso(l.budget) }, { label: "Spent", num: true, get: (l) => peso(l.spent) },
-          { label: "Left", num: true, get: (l) => peso(num(l.budget) - num(l.spent)) }, { label: "Used", html: used }], rows, onRow: true, limit: 0, empty: "No costs." })}</div>`)}`
-      : `<div class="empty">${d.open ? "No budget for this month yet. Press <b>Make Budget</b>: the average of your last 3 months is filled in for you." : "No budget was made for this month."}</div>`}`;
-    if ($("#bgLines")) E.bindGrid($("#bgLines"), rows, (l) => (location.hash = l.line.startsWith("store:") ? `outlet/${l.line.slice(6)}` : BUDGET_PAGE[l.line]));
-    if ($("#bgEdit")) $("#bgEdit").onclick = () => editBudget(d);
-    E.setRecords(`Costs: ${rows.length}`);
+      <div class="bg-top"><div class="bg-month">${d.month > nextMonth(now, -11) ? go(nextMonth(d.month, -1), "back") : ""}<span><b>${esc(monthText(d.month))}</b>${d.month === now ? `<small>day ${day} of ${days}</small>` : ""}</span>${d.month <= now ? go(nextMonth(d.month, 1), "next") : ""}</div>
+        ${d.open ? `<button type="button" class="btn primary" data-bg="all">${ic("edit")} ${d.saved ? "Change All" : "Make All Budgets"}</button>` : ""}</div>
+      <section class="bg-card bg-all ${all.state}"><div><h3>All Together</h3>${all.budget ? budgetTop(all) : `<p class="bg-none">${d.open ? "No budget for this month yet. Press <b>Make All Budgets</b>: the average of your last 3 months is filled in for you." : boss ? "No budget was made for this month." : "No budget for this month yet."}</p>`}</div>
+        <div class="bg-side">${all.budget && loose ? `<p><span>Spent without a budget</span><b>${bphp(loose)}</b></p>` : ""}${all.budget ? "" : `<p><span>Spent</span><b>${bphp(loose)}</b></p>`}
+          ${boss ? `<p><span>Money in</span><b>${bphp(goal.spent)}</b></p>${num(goal.budget) ? `<p><span>Money in goal</span><b>${bphp(goal.budget)}</b></p>` : ""}` : "<p><span>Salaries are not included</span></p>"}</div></section>
+      <h2 class="bg-h">Office Budget</h2>
+      <section class="bg-card bg-office ${office.state}"><div>${head(office, "shield")}${budgetTop(office)}<footer>${edit(office)}</footer></div><div>${office.lines.map(line).join("")}</div></section>
+      <h2 class="bg-h">Store Budgets</h2>
+      ${shown.length ? `<div class="bg-stores">${shown.map(store).join("")}</div>` : `<div class="empty">No store costs yet.</div>`}
+      ${rest.length ? `<details class="bg-rest"><summary>${E.many(rest.length, "store")} without costs</summary><div class="bg-stores">${rest.map(store).join("")}</div></details>` : ""}`;
+    $$("[data-bg]", $("#bgBody")).forEach((b) => (b.onclick = () => {
+      const k = b.dataset.bg, a = areas.find((x) => x.key === k);
+      editBudget(d, a ? a.name : "All Budgets", a ? [["", a.lines]] : [["Office", office.lines], ["Stores", [...shown, ...rest].flatMap((x) => x.lines)], ["Money in", goal.line ? [goal] : []]]);
+    }));
+    E.setRecords(`Stores: ${stores.length}`);
   };
-  async function editBudget(d) {
+  // only the lines of the window are saved: the other budgets of the month stay as they are
+  async function editBudget(d, title, groups) {
     if (!E.eyeOpen()) return E.toast("Press Show Amounts first.", true); // the amounts stand in the boxes
-    const start = (l) => (d.saved ? num(l.budget) : Math.ceil(num(l.avg) / 100) * 100); // a round amount to start with
-    const field = (l, i) => `<div><label for="bg${i}">${esc(l.line === "in" ? "Money in (goal)" : l.label)}</label><input type="number" id="bg${i}" min="0" step="0.01" inputmode="decimal" value="${start(l) || ""}"><small class="bg-avg">Average PHP ${peso(l.avg)}</small></div>`;
-    const m = E.modal(`Budget · ${monthText(d.month)}`, `<div class="formgrid ol-form">${d.lines.map(field).join("")}</div><p class="bg-sum" aria-live="polite"></p>`,
+    const lines = groups.flatMap(([, l]) => l);
+    const start = (l) => (l.budget != null ? num(l.budget) : Math.ceil(num(l.avg) / 100) * 100); // a round amount to start with
+    const field = (l) => { const i = lines.indexOf(l); return `<div><label for="bg${i}">${esc(l.line === "in" ? "Goal" : isStore(l) && lines.length === 1 ? "Budget of the month" : l.label)}</label><input type="number" id="bg${i}" min="0" step="0.01" inputmode="decimal" value="${start(l) || ""}"><small class="bg-avg">Average PHP ${bpeso(l.avg)}</small></div>`; };
+    const m = E.modal(`${esc(title)} · ${monthText(d.month)}`, groups.filter(([, l]) => l.length).map(([name, l]) => `${name ? `<h4 class="bg-g">${name}</h4>` : ""}<div class="formgrid ol-form">${l.map(field).join("")}</div>`).join("") + `<p class="bg-sum" aria-live="polite"></p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="bgSave">${ic("check")} Save</button>`);
     const val = (i) => $(`#bg${i}`, m.el).value.trim();
-    const sums = () => { const out = d.lines.reduce((t, l, i) => t + (l.line === "in" ? 0 : num(val(i))), 0), goal = num(val(d.lines.findIndex((l) => l.line === "in"))); $(".bg-sum", m.el).innerHTML = `Costs <b>${php(out)}</b>${goal ? ` · Left from the goal <b>${php(goal - out)}</b>` : ""}`; };
+    const sums = () => { const out = lines.reduce((t, l, i) => t + (l.line === "in" ? 0 : num(val(i))), 0), g = lines.findIndex((l) => l.line === "in"), goal = g < 0 ? 0 : num(val(g));
+      $(".bg-sum", m.el).innerHTML = lines.length < 2 ? "" : `Budget <b>${bphp(out)}</b>${goal ? ` · Left from the goal <b>${bphp(goal - out)}</b>` : ""}`; };
     m.el.oninput = sums; sums();
     $("[data-x]", m.el).onclick = m.close;
     $("#bgSave", m.el).onclick = async (e) => {
-      const bad = d.lines.findIndex((l, i) => !$(`#bg${i}`, m.el).checkValidity() || !/^(\d{1,11}(\.\d{1,2})?)?$/.test(val(i)));
+      const bad = lines.findIndex((l, i) => !$(`#bg${i}`, m.el).checkValidity() || !/^(\d{1,11}(\.\d{1,2})?)?$/.test(val(i)));
       if (bad >= 0) { $(`#bg${bad}`, m.el).focus(); return E.toast("Please check this amount.", true); }
       const btn = e.currentTarget; btn.disabled = true;
-      const { error } = await sb.rpc("budget_save", { p_month: `${d.month}-01`, p_lines: Object.fromEntries(d.lines.map((l, i) => [l.line, val(i) || "0"])) });
+      const { error } = await sb.rpc("budget_save", { p_month: `${d.month}-01`, p_lines: Object.fromEntries(lines.map((l, i) => [l.line, val(i) || "0"])) });
       if (error) { btn.disabled = false; return E.fail(error, "Could not save"); }
       m.close(); E.toast("Budget saved."); V.budget(d.month);
     };
