@@ -1,2 +1,1 @@
-• NFC cards: a card held on the phone now stays in the app, for writing the chip and for signing in (some phones opened "New tag collected")
-• When a card cannot be written, the app says why and what kind of chip it has
+• Chat circles (bubbles) show the person's photo, like inside the chat. Someone with no photo keeps their initials

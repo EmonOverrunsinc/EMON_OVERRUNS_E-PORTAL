@@ -103,7 +103,8 @@ final class Bubbles {
     private static boolean post(Context c, String sender, String name, String url, PendingIntent tap, boolean quiet, String note) throws Exception {
         channel(c);
         String id = "chat-" + sender;
-        Icon face = Icon.createWithAdaptiveBitmap(avatar(name));
+        Bitmap photo = Faces.get(c, sender); // 3.15: their photo, like inside the chat (initials without one)
+        Icon face = Icon.createWithAdaptiveBitmap(photo != null ? photo : avatar(name));
         Person who = new Person.Builder().setName(name).setKey(sender).setIcon(face).setImportant(true).build();
 
         // the conversation's long-lived shortcut (Android shows a chat only with one)
