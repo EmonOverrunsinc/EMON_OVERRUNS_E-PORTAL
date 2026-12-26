@@ -78,6 +78,9 @@
 @media (max-width: 760px)§footer .pf-copy,footer .pf-copy .nw,.pf-copy,.pf-copy .nw
 @media (max-width: 860px)§.dash-grid
 @media (max-width: 899px)§.drawer
+@media (max-width: 899px)§.dh-sw
+@media (max-width: 899px)§.drawer-head
+@media (max-width: 899px)§.drawer-x
 @media (max-width: 899px)§.scrim
 @media (max-width: 899px)§.tb-search input::placeholder
 @media (max-width: 899px)§body.drawer-open .drawer
@@ -103,6 +106,10 @@
 @media screen and (max-width: 540px)§#topbar .tb-right
 @media screen and (max-width: 540px)§.content > .page-foot
 @media screen and (min-width: 900px)§.drawer
+@media screen and (min-width: 900px)§.drawer-head
+@media screen and (min-width: 900px)§.drawer-head .drawer-x
+@media screen and (min-width: 900px)§.drawer-head .drawer-x .ic
+@media screen and (min-width: 900px)§.drawer-head .drawer-x::before
 @media screen and (min-width: 900px)§.layout
 @media screen and (prefers-reduced-motion: no-preference)§:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
 @media screen and (prefers-reduced-motion: no-preference)§:where(.grid tbody tr, .kv-table tr, .rank-row, .ach-row, .off-slot, .ol-emp)
@@ -218,6 +225,8 @@
 §.drawer-head > div
 §.drawer-head b
 §.drawer-head small
+§.drawer-head b,.drawer-head small,.dh-sw
+§.dh-sw
 §.drawer-logo
 §.drawer-sep
 §.drawer-x
