@@ -1331,7 +1331,7 @@
       <div class="lg-or"><span>or sign in with</span></div>
       <div class="lg-ways">
         ${PK_OK() ? wayBtn("lgPasskey", "finger", "Fingerprint", "Sign in with your fingerprint, Face ID or phone PIN") : ""}
-        ${wayBtn("lgScanId", "idcard", "EOID Card", "Sign in with the QR code of your EOID card")}
+        ${wayBtn("lgScanId", "idcard", "EOID", "Sign in with the QR code of your EOID card")}
         ${nfcKind() ? wayBtn("lgNfc", "nfc", "NFC", "Sign in with the chip of your ID card") : ""}
       </div>
     </form>`);
