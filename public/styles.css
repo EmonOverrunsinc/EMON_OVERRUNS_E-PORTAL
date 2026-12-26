@@ -8099,8 +8099,15 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
 .page .sr-note { margin: 1.2mm 2mm 0; font: 400 8pt/1.35 Arial, Helvetica, sans-serif; color: #2a3550; overflow-wrap: anywhere; }
 .page .sys-end.sr-end { grid-template-columns: 54mm 1fr 54mm; margin-top: auto; padding-top: 3mm; text-align: center; }
 .page .sr-end small { display: block; font: 700 7pt/1.4 Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #55617a; }
-.page .sr-end .sr-by > i { display: block; height: 22mm; }
+.page .sr-end :is(.sr-to, .sr-by) > i { display: block; height: 22mm; }
 .page .sr-end .eo-stamp { --ink: #111; max-width: 100%; } .page .sr-end .eo-stamp b { white-space: normal; letter-spacing: .02em; font-size: 9pt; line-height: 1.2; }
 .page .sr-end .sys-code > .sys-word { width: 66mm !important; height: auto !important; }
-.page .sr-end > .cc { grid-column: 3; grid-row: 1; width: 54mm; margin-bottom: 2mm; } .page .sr-end:has(> .cc) > .sr-to, .page .sr-end:has(> .cc) > .sr-by { grid-row: 2; } .page .sr-end:has(> .cc) > .sys-code { grid-row: 1 / span 2; } .page .sr-end:has(> .cc) .sr-by > i { display: none; }
+.page .sr-end > .cc { grid-column: 3; grid-row: 1; width: 54mm; margin-bottom: 2mm; } .page .sr-end:has(> .cc) > .sr-to, .page .sr-end:has(> .cc) > .sr-by { grid-row: 2; } .page .sr-end:has(> .cc) > .sys-code { grid-row: 1 / span 2; } .page .sr-end:has(> .cc) :is(.sr-to, .sr-by) > i { display: none; }
 .page .psv .cvr-sign:has(> .cc) { grid-template-columns: 52mm 1fr 56mm; gap: 4mm; } .page .psv .cvr-sign > .cc { order: 1; width: 58mm; } .page .psv .cvr-sign:has(> .cc) > div:not(.cvr-bar, .cc) { order: 2; }
+.psv { justify-content: space-between; } .psv .cvr-main { align-items: stretch; } .psv .cvr-f.two { grid-template-columns: 19mm minmax(0, 2fr) 19mm minmax(0, 1fr); align-content: space-between; } .psv .cvr-f.two > * { align-self: baseline; }
+.psv:not(.long) .cvr-sign > div > i { height: 9mm; } .page .ps2 .cv2-half > .inv-top { right: 12mm; margin-right: -.04em; } .page .psv .cvr-word { width: 70mm !important; } .page .psv .cvr-note { white-space: nowrap; }
+.page .sys-end.sr-end { grid-template-columns: 64mm 1fr 64mm; } .page .sr-end .eo-stamp b { white-space: nowrap; font-size: var(--nm, 9pt); } .page .sr-end .sys-code > .sys-word { width: 56mm !important; }
+.page:not(.a5l) .sys-end.sr-end { margin-top: 0; }
+.sp-act, .dc-row { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .sp-act { gap: 4px; } .sp-act .btn { min-height: 30px; padding: 4px 8px; font-size: 13px; } .docgrid.one { grid-template-columns: minmax(0, 560px); } @media (max-width: 760px) { .sp-act, .sp-act .dc-row { flex-wrap: wrap; } } .dc-row .scan-wrap { display: inline-flex; margin: 0; } .dc-row.uploading > :not(small) { display: none; }
+.page .sr-proof { margin: 1.2mm 2mm 0; font: 700 9pt/1.35 Arial, Helvetica, sans-serif; color: #1b6b33; } .page .sr-proof.no { color: #b3261e; }
+.sp-no { display: grid; gap: 3px; justify-items: start; } #psPays :is(td, th) { padding-inline: 9px; } @media (max-width: 760px) { .sp-no { justify-items: end; } }

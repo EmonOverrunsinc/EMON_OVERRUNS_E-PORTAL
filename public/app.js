@@ -4834,7 +4834,7 @@
       boxTitle: details ? title : range, thead: `<tr>${cols.map((c) => th(c.label, c.num)).join("")}</tr>`, rows,
       rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${[c.num && "num", c.nw && "nw"].filter(Boolean).join(" ")}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
       totalRow: rows.length ? "" : `<tr><td colspan="${cols.length}">No records.</td></tr>`,
-      bottom: summary ? E.box(summary.title, `<table class="ptl"><thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>
+      bottom: summary ? E.box(summary.title, `<table class="ptl">${summary.cols ? `<thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>` : ""}
         <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) + sign : sign });
   }
 

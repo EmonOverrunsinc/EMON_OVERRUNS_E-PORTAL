@@ -936,9 +936,10 @@
     const what = isCardFee(v) ? ["EMPLOYEE ID CARD FEE", v._card?.card_no || String(v.note).split(" · ")[1]].filter(Boolean).join(" · ") : String(v.note || "").trim() || purpose;
     const dates = unpaid(v) ? [["Issue Date", mdy(v.issued_on || v.cv_date)], ["Pay Before", mdy(v.pay_by)]]
       : v.issued_on && v.issued_on !== v.cv_date ? [["Issue Date", mdy(v.issued_on)], ["Payment Date", mdy(v.cv_date)]] : [["Payment Date", mdy(v.cv_date)]];
-    const fields = [["Voucher No", v.cv_no], ["Reference No", v.reference_no], ...dates, ...(isCardFee(v) ? [] : [["Purpose", purpose, "purpose"]]), ...(payer ? [payer] : []),
+    const fields = [["Voucher No", v.cv_no], ...(v.reference_no ? [["Reference No", v.reference_no]] : []), ...dates, ...(isCardFee(v) ? [] : [["Purpose", purpose, "purpose"]]), ...(payer ? [payer] : []),
       ["Status", !unpaid(v) ? `PAID BY ${methodLabel(v.method).toUpperCase()}` : overdue(v) ? "EXPIRED · NOT PAID ON TIME" : "UNPAID · TO COLLECT", "st-" + st[0], true],
       ["Received From", v.received_from, "", true]];
+    if (fields.length % 2) fields[fields.length - 3][3] = true; // an odd line takes the full row: no empty cell beside it
     const sign = unpaid(v) ? ["ISSUED BY", v.created_by_name] : ["RECEIVED BY", v.received_by || v.paid_by_name || v.created_by_name];
     const f = (x) => `<span>${esc(x[0])}</span><b class="${x[2] || ""}${x[3] ? " w" : ""}">${esc(x[1] || "—")}</b>`;
     return `<div class="cvr">
