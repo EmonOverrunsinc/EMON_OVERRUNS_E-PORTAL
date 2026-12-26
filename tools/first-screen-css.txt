@@ -96,6 +96,7 @@
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(4)
 @media (min-width: 701px)§#main .todo .todo-list
 @media (min-width: 900px)§.xm-menu .xm-badge
+@media (min-width: 900px)§.xm-menu .xm-fw svg:nth-child(2)
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder

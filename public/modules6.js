@@ -390,7 +390,7 @@
         
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></section>
-      <div class="qcl-foot"><span class="qcl-note">${ic("key")} Submitted · locked</span>
+      <div class="qcl-foot rec-foot"><span class="qcl-note">${ic("key")} Submitted · locked</span>
         <button type="button" class="btn primary" id="qcSticker">${ic("print")} Print 2 Stickers</button>${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}${E.closeBtns("#eooffice")}</div>
     </div>`;
     qcDocs(t, docs, here, isAdmin(), () => {});
@@ -453,7 +453,7 @@
         
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></fieldset>`}
-    </div><div class="wfoot">${isNew ? `<button type="button" class="btn" id="qcCancel">Cancel</button><button type="button" class="btn primary" id="qcSave">${ic("check")} Submit QC Test</button>`
+    </div><div class="wfoot rec-foot">${isNew ? `<button type="button" class="btn" id="qcCancel">Cancel</button><button type="button" class="btn primary" id="qcSave">${ic("check")} Submit QC Test</button>`
       : `<button type="button" class="btn primary" id="qcSave">${ic("check")} ${done ? "Update" : "Save"}</button><button type="button" class="btn" id="qcSticker"${done ? "" : " disabled"}>${ic("print")} Print 2 Stickers</button>
       ${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}${E.closeBtns("#eooffice")}`}</div></div>`;
     const choice = (k) => $(`#qcList input[name="qc_${k}"]:checked`)?.value || "";
@@ -773,7 +773,7 @@
       <p class="muted">${esc(E.words(v.amount, "PESOS"))}</p>
       <fieldset class="opt"><legend>Receipt</legend>${url ? (isPdf ? `<button type="button" class="btn" id="cvOpen">${ic("eye")} Open the Receipt (PDF)</button>`
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
-    </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}${E.paperBtns("cvPdf")}
+    </div><div class="wfoot rec-foot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}${E.paperBtns("cvPdf")}
       ${canW() && !locked && !waiting ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} ${canChange(v) ? "Edit" : "Request Change"}</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
       ${E.closeBtns("#cvouchers")}</div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
