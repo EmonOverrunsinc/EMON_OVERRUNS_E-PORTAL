@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.833"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.834"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.833"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.834"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -484,8 +484,9 @@
     if (s < 7 * 86400) return `${Math.floor(s / 86400)} day${s < 2 * 86400 ? "" : "s"} ago`;
     return mdy(iso);
   }
-  // 3.99.163: while a page loads: soft shining rows (the page feels faster than a lone spinner)
-  const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t"><span class="spin sm"></span>${esc(text)}<span class="dots"></span></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b s"></i></div>`;
+  // 3.99.163: while a page loads: soft shining rows; 3.99.834: white cards shaped like the records (styles.css, .loading.sk).
+  // "Loading" is written only on a whole page (.sk-page); a page with several lists does not say it again and again
+  const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t${text === "Loading" ? " sk-q" : ""}"><span class="spin sm"></span>${esc(text)}</span><span class="sk-k"><i></i><i></i><i></i><i></i></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b sk-w"></i><i class="sk-b sk-w"></i></div>`;
 
   // 3.99.623: the app never zooms as a whole page (like an installed app); the document viewer has its own zoom
   ["gesturestart", "gesturechange"].forEach((k) => document.addEventListener(k, (e) => e.preventDefault(), { passive: false }));
@@ -2171,6 +2172,42 @@
   // 3.99.815: false while the page stands at the top (asking the browser for it lays out the whole new page at once)
   let scrolled = false;
   window.addEventListener("scroll", () => { scrolled = window.scrollY > 0; }, { passive: true });
+  // 3.99.834: AFTER LOADING, THE PAGE COMES IN SMOOTHLY (asked by EMON HASAN). When a loading box is replaced by the real
+  // content, that content rises a little into its place and becomes clear, all of it at once in a quarter second: nothing
+  // waits for the movement, so no page opens later than before. Only opacity and position move (no layout, no painting).
+  // Not for a page kept from before (it is already on the screen), nor for the same page drawn again after a change.
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const LOADER = ".loading, .boot";
+  const hadLoader = (n) => n.nodeType === 1 && (n.matches(LOADER) || !!n.querySelector(LOADER));
+  // a page that shows only its loading box (alone in #main, or in the page's one box) gets the number cards too
+  const wholePage = (root) => {
+    const main = $("#main", root), box = main?.childElementCount === 1 && main.firstElementChild;
+    if (!box) return;
+    if (box.matches(".loading")) main.classList.add("sk-page");
+    else if (box.childElementCount === 1 && box.firstElementChild.matches(".loading")) box.classList.add("sk-page");
+  };
+  function comeIn(target, added) {
+    if (target.matches(".cv-msgs")) return target.animate?.({ opacity: [0.15, 1] }, 260); // a conversation opens at its end
+    const show = [...added].filter((n) => n.nodeType === 1 && n.isConnected && !n.matches(".loading, script, style"));
+    show.slice(0, 8).forEach((el, i) => el.animate?.(
+      target === app ? { opacity: [0, 1] } : { opacity: [0.15, 1], translate: [`0 ${10 + i * 4}px`, "0 0"] },
+      { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }));
+  }
+  new MutationObserver((ms) => {
+    if (calm?.matches || document.hidden) return;
+    let jobs = null;
+    for (const m of ms) {
+      const t = m.target;
+      if (!m.removedNodes.length || t.nodeType !== 1 || t.classList.contains("content")) continue; // .content: another page opens
+      const number = t.matches(".tile .v") && [...m.removedNodes].some((n) => n.nodeType === 1 && n.matches(".spin"));
+      if (!number && ![...m.removedNodes].some(hadLoader)) continue;
+      const page = t.closest(".content");
+      if (page && (page.classList.contains("has-was") || page.dataset.again)) continue;
+      jobs ||= new Map();
+      jobs.set(t, number ? null : m.addedNodes);
+    }
+    jobs?.forEach((added, t) => (added ? comeIn(t, added) : t.animate?.({ opacity: [0.15, 1] }, 260)));
+  }).observe(document.body, { childList: true, subtree: true });
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -2203,6 +2240,8 @@
       if (sb2[2]) sb2[2].textContent = "Currency: " + currency;
       const oldH = samePage ? $("#main", content)?.offsetHeight || 0 : 0;
       content.innerHTML = bandHtml + mainHtml;
+      if (samePage) content.dataset.again = "1"; else delete content.dataset.again;
+      wholePage(content);
       content.classList.remove("has-was", "was-slow");
       const old = showKept(content, samePage);
       if (oldH && !old) holdHeight($("#main", content), oldH);
@@ -2254,6 +2293,7 @@
         <div class="content">${bandHtml}${mainHtml}</div>
       </div>
       <div class="statusbar"><span>User: ${esc(who)}</span><span id="sbRecords">Records: –</span><span>Currency: ${currency}</span></div>`;
+    wholePage(app);
     slideIn($(".layout > .content", app));
     let saved = null; try { saved = localStorage.getItem("eoDrawer"); } catch (_) {}
     document.body.classList.add("no-anim");
