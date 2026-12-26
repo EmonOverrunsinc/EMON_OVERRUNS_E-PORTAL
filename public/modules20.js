@@ -11,7 +11,7 @@
   const { sb, esc, peso, mdy, $, $$, ic, busy, num, monthText, qtyText } = E;
 
   const IN = [["stores", "Store sales"], ["customers", "Customer payments"], ["collections", "Collection vouchers"]];
-  const OUT = [["store_costs", "Store expenses"], ["salaries", "Salaries"], ["office", "Cash vouchers"], ["suppliers", "Billing payments"]];
+  const OUT = [["store_costs", "Store expenses"], ["salaries", "Salaries"], ["expenses", "Office expenses"], ["office", "Cash vouchers"], ["suppliers", "Billing payments"]];
   const total = (row, list) => list.reduce((t, [k]) => t + num(row?.[k]), 0);
   const php = (v) => `${num(v) < 0 ? "−" : ""}PHP ${peso(Math.abs(num(v)))}`;
   // the change against the same days of last month, in words and an arrow (never by colour alone)
@@ -165,7 +165,7 @@
   // without the salaries and the money in (the server leaves them out); an employee of a store has no Budget page
   // the amounts of this page also show for an office employee without "See Balances & History": they are no customer balances
   const bpeso = (v) => num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), bphp = (v) => `PHP ${bpeso(v)}`;
-  const BUDGET_PAGE = { salaries: "payroll", office: "officevouchers", suppliers: "billing" };
+  const BUDGET_PAGE = { expenses: "officeledger", salaries: "payroll", office: "officevouchers", suppliers: "billing" };
   const COST = { daily: "Daily costs", rent: "Rent", supplier: "Supplier", bills: "Bills", salary: "Salary", other: "Other" };
   const nextMonth = (m, by) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
   const isStore = (l) => l.line.startsWith("store:");
@@ -212,7 +212,7 @@
     const store = (a) => { const list = byKind(a); return `<section class="bg-card ${a.state}">${head(a, "building")}${budgetTop(a)}
       ${list.length ? `<div class="bg-list">${list.map(([k, v]) => `<p><span>${COST[k]}</span><b>${bpeso(v)}</b></p>`).join("")}</div>` : ""}
       <footer>${edit(a)}${boss ? `<a class="btn small" href="#outlet/${esc(a.key.slice(6))}">Open Store</a>` : ""}</footer></section>`; };
-    const line = (l) => { const a = budgetArea(l.line, l.label, [l]); const tag = boss ? "a" : "div"; return `<${tag} class="bg-line"${boss ? ` href="#${BUDGET_PAGE[l.line]}"` : ""}><span><b>${esc(l.label)}</b><small>${a.budget ? `${bpeso(a.spent)} of ${bpeso(a.budget)}` : `${bpeso(a.spent)} spent, no budget`}</small></span>
+    const line = (l) => { const a = budgetArea(l.line, l.label, [l]); const link = boss || l.line === "expenses", tag = link ? "a" : "div"; return `<${tag} class="bg-line"${link ? ` href="#${BUDGET_PAGE[l.line]}"` : ""}><span><b>${esc(l.label)}</b><small>${a.budget ? `${bpeso(a.spent)} of ${bpeso(a.budget)}` : `${bpeso(a.spent)} spent, no budget`}</small></span>
       ${a.budget ? budgetBar(a) : "<i></i>"}<span class="bg-r ${a.state}">${a.budget ? `<b>${bpeso(Math.abs(a.left))}</b><small>${a.left < 0 ? "over" : "left"}</small>` : ""}</span></${tag}>`; };
     const days = new Date(+d.month.slice(0, 4), +d.month.slice(5, 7), 0).getDate(), day = +String(d.day).slice(8, 10);
     $("#bgBody").innerHTML = `
@@ -222,7 +222,7 @@
         <div class="bg-side">${all.budget && loose ? `<p><span>Spent without a budget</span><b>${bphp(loose)}</b></p>` : ""}${all.budget ? "" : `<p><span>Spent</span><b>${bphp(loose)}</b></p>`}
           ${boss ? `<p><span>Money in</span><b>${bphp(goal.spent)}</b></p>${num(goal.budget) ? `<p><span>Money in goal</span><b>${bphp(goal.budget)}</b></p>` : ""}` : "<p><span>Salaries are not included</span></p>"}</div></section>
       <h2 class="bg-h">Office Budget</h2>
-      <section class="bg-card bg-office ${office.state}"><div>${head(office, "shield")}${budgetTop(office)}<footer>${edit(office)}</footer></div><div>${office.lines.map(line).join("")}</div></section>
+      <section class="bg-card bg-office ${office.state}"><div>${head(office, "shield")}${budgetTop(office)}<footer>${edit(office)}${lines.some((l) => l.line === "expenses") ? `<a class="btn small" href="#officeledger/${esc(d.month)}">${ic("receipt")} Office Ledger</a>` : ""}</footer></div><div>${office.lines.map(line).join("")}</div></section>
       <h2 class="bg-h">Store Budgets</h2>
       ${shown.length ? `<div class="bg-stores">${shown.map(store).join("")}</div>` : `<div class="empty">No store costs yet.</div>`}
       ${rest.length ? `<details class="bg-rest"><summary>${E.many(rest.length, "store")} without costs</summary><div class="bg-stores">${rest.map(store).join("")}</div></details>` : ""}`;
@@ -252,6 +252,113 @@
       const { error } = await sb.rpc("budget_save", { p_month: `${d.month}-01`, p_lines: Object.fromEntries(lines.map((l, i) => [l.line, val(i) || "0"])) });
       if (error) { btn.disabled = false; return E.fail(error, "Could not save"); }
       m.close(); E.toast("Budget saved."); V.budget(d.month);
+    };
+  }
+
+  // ---------- THE OFFICE LEDGER (3.99.825, SQL 340: office_expenses, office_expense_save, office_expense_cancel) ----------
+  // Every expense of the office is written here once; the Budget and the Analysis count it by themselves. The same people as the
+  // Budget page. Nothing is deleted: a wrong expense is corrected or cancelled and stays in the book. Salaries, billing payments
+  // and cash vouchers are counted from their own pages, so they are only told here.
+  const SPENT_ON = { supplies: "Office Supplies", utilities: "Electricity and Water", internet: "Internet and Phone", rent: "Rent", transport: "Transport", food: "Food", repairs: "Repairs", permits: "Permits and Fees", equipment: "Equipment", other: "Other" };
+  const PAID_BY = { cash: "Cash", bank: "Bank Transfer", gcash: "GCash", check: "Check", other: "Other" };
+  V.officeledger = async (month) => {
+    const boss = !!E.S.mainDirector, write = (boss || !!E.S.budgetOpen) && E.canWrite("eooffice");
+    if (!boss && !E.S.budgetOpen) { location.hash = "dashboard"; return; }
+    E.shell("officeledger", "Office Ledger", `<div id="olBody">${busy()}</div>`);
+    const now = E.isoToday().slice(0, 7), first = nextMonth(now, -11), m = /^\d{4}-\d\d$/.test(month || "") && month <= now && month >= first ? month : now;
+    const here = E.stillHere();
+    const [r, b] = await Promise.all([
+      E.allRows(() => sb.from("office_expenses").select("*").gte("exp_date", `${m}-01`).lt("exp_date", `${nextMonth(m, 1)}-01`).order("exp_date").order("exp_no").order("id")),
+      sb.rpc("budget_month", { p_month: `${m}-01` })]);
+    if (!here()) return;
+    if (r.error) {
+      const old = /PGRST20[25]|42P01|schema cache|does not exist/i.test(`${r.error.code} ${r.error.message}`);
+      $("#olBody").innerHTML = `<div class="empty">${old ? "The Office Ledger is not ready: server update 340 is missing." : esc(E.whyText(r.error))}</div>`;
+      return;
+    }
+    const rows = r.data || [], live = rows.filter((x) => x.status !== "cancelled"), kinds = {};
+    let run = 0; // the total of the month after each expense
+    for (const x of rows) { if (x.status !== "cancelled") { run += num(x.amount); kinds[x.category] = (kinds[x.category] || 0) + num(x.amount); } x.run = run; }
+    rows.reverse(); // the newest first
+    const files = rows.length ? (await E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id"))).data || [] : [];
+    if (!here()) return;
+    const filesOf = (x) => files.filter((f) => f.owner_id === x.id);
+    const lines = b.data?.lines || [], mine = lines.find((l) => l.line === "expenses");
+    const area = budgetArea("expenses", "Office Expenses", [{ line: "expenses", budget: mine?.budget, spent: run }]);
+    const also = lines.filter((l) => ["salaries", "office", "suppliers"].includes(l.line));
+    const go = (x, dir) => `<a class="btn small icon" href="#officeledger/${x}" aria-label="${esc(monthText(x))}">${ic(dir)}</a>`;
+    const byKind = Object.entries(kinds).sort((x, y) => y[1] - x[1]);
+    $("#olBody").innerHTML = `
+      <div class="bg-top"><div class="bg-month">${m > first ? go(nextMonth(m, -1), "back") : ""}<span><b>${esc(monthText(m))}</b><small>${E.many(live.length, "expense")}</small></span>${m < now ? go(nextMonth(m, 1), "next") : ""}</div>
+        ${write ? `<button type="button" class="btn primary" id="olAdd">${ic("plus")} Add Expense</button>` : ""}</div>
+      <section class="bg-card bg-all ${area.state}"><div><header><h3>Office Expenses</h3>${E.pill(...BUDGET_MARK[area.state])}</header>${budgetTop(area)}<footer><a class="btn small" href="#budget/${m}">${ic("wallet")} Open Budget</a></footer></div>
+        <div class="bg-side">${byKind.length ? byKind.map(([k, v]) => `<p><span>${esc(SPENT_ON[k] || k)}</span><b>${bphp(v)}</b></p>`).join("") : "<p><span>No expense in this month yet.</span></p>"}</div></section>
+      <h2 class="bg-h">Expenses</h2>
+      <div id="olRows">${E.grid({ cols: [{ label: "Date", get: (x) => mdy(x.exp_date) }, { label: "No", get: (x) => x.exp_no }, { label: "Type", get: (x) => SPENT_ON[x.category] || x.category }, { label: "Paid To", wrap: true, html: (x) => `<b>${esc(x.paid_to)}</b>` },
+        { label: "Note", wrap: true, get: (x) => x.note || "" }, { label: "Receipt", html: (x) => (filesOf(x).length ? E.pill("paid", "YES") : "") }, { label: "Status", html: (x) => (x.status === "cancelled" ? E.pill("overdue", "CANCELLED") : x.corrected_at ? E.recMark("fix") : "") },
+        { label: "Amount", num: true, html: (x) => (x.status === "cancelled" ? `<s>${bpeso(x.amount)}</s>` : `<b>${bpeso(x.amount)}</b>`) }, { label: "Total", num: true, get: (x) => bpeso(x.run) }], rows, onRow: true, limit: 50, empty: write ? "No expense yet. Press Add Expense." : "No expense in this month." })}</div>
+      ${also.length ? `<h2 class="bg-h">Also in the Office Budget</h2><section class="bg-card"><p class="ol-say">Counted from their own pages. Do not write them here again.</p><div class="bg-list">${also.map((l) => `<p><span>${esc(l.label)}</span><b>${bphp(l.spent)}</b></p>`).join("")}</div></section>` : ""}`;
+    if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m);
+    E.bindGrid($("#olRows"), rows, (x) => showExpense(x, filesOf(x), m, boss, write));
+    E.setRecords(`Expenses: ${live.length}`);
+  };
+  function showExpense(x, files, m, boss, write) {
+    const off = x.status === "cancelled", own = x.created_by === E.meId() && E.isoDay(new Date(x.created_at)) === E.isoToday();
+    const row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
+    const w = E.modal(`Office Expense ${esc(x.exp_no)}`, `<table class="grid"><tbody>${row("Amount", `<b>${bphp(x.amount)}</b>`)}${row("Date", esc(mdy(x.exp_date)))}${row("Type", esc(SPENT_ON[x.category] || x.category))}${row("Paid To", esc(x.paid_to))}${row("Paid By", esc(PAID_BY[x.method] || x.method))}
+        ${row("Reference No", esc(x.reference_no || ""))}${row("Note", esc(x.note || ""))}${row("Written By", `${esc(x.created_by_name || "")} · ${esc(E.dateTime(x.created_at))}`)}${x.corrected_at ? row("Corrected", esc(E.dateTime(x.corrected_at))) : ""}
+        ${off ? row("Cancelled", `${esc(x.cancelled_by_name || "")} · ${esc(E.dateTime(x.cancelled_at))}<br>${esc(x.cancel_note || "")}`) : ""}</tbody></table><h4 class="bg-g">Receipt</h4>${E.filesHtml(files, "No receipt photo.")}`,
+      `${boss && !off ? `<button type="button" class="btn danger" id="oxOff">Cancel Expense</button>` : ""}${write && !off && (boss || own) ? `<button type="button" class="btn" id="oxFix">${ic("edit")} Edit</button>` : ""}<button type="button" class="btn primary" data-x>Close</button>`, { wide: true });
+    E.bindFiles(w.el);
+    $("[data-x]", w.el).onclick = w.close;
+    if ($("#oxFix", w.el)) $("#oxFix", w.el).onclick = () => { if (boss && !E.eyeOpen()) return E.toast("Press Show Amounts first.", true); w.close(); officeExpense(x, m); };
+    if ($("#oxOff", w.el)) $("#oxOff", w.el).onclick = () => { w.close(); cancelExpense(x, m); };
+  }
+  function cancelExpense(x, m) {
+    const w = E.modal(`Cancel ${esc(x.exp_no)}`, `<p>It stays in the ledger, marked CANCELLED, and is not counted any more.</p><label for="oxWhy">Why? *</label><input type="text" id="oxWhy" maxlength="300">`,
+      `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" id="oxYes">Cancel Expense</button>`);
+    $("[data-x]", w.el).onclick = w.close;
+    $("#oxYes", w.el).onclick = async (e) => {
+      const why = $("#oxWhy", w.el).value.trim(), btn = e.currentTarget;
+      if (!why) { $("#oxWhy", w.el).focus(); return E.toast("Please write why it is cancelled.", true); }
+      btn.disabled = true;
+      const { error } = await sb.rpc("office_expense_cancel", { p_id: x.id, p_note: why });
+      if (error) { btn.disabled = false; return E.fail(error, "Could not cancel"); }
+      w.close(); E.toast(`${x.exp_no} cancelled.`); V.officeledger(m);
+    };
+  }
+  function officeExpense(x, m) {
+    const v = (k) => esc(x?.[k] ?? ""), opts = (list, on) => Object.entries(list).map(([k, l]) => `<option value="${k}"${k === on ? " selected" : ""}>${esc(l)}</option>`).join("");
+    const w = E.modal(x ? `Edit ${esc(x.exp_no)}` : "Add Office Expense", `<div class="formgrid ol-form">
+        <div><label for="oxDate">Date *</label><input id="oxDate" type="date" max="${E.isoToday()}" value="${x ? v("exp_date") : m === E.isoToday().slice(0, 7) ? E.isoToday() : `${m}-01`}"></div>
+        <div><label for="oxAmt">Amount *</label><input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
+        <div><label for="oxKind">Type *</label><select id="oxKind">${x ? "" : `<option value="">Choose</option>`}${opts(SPENT_ON, x?.category)}</select></div>
+        <div><label for="oxWho">Paid To *</label><input type="text" id="oxWho" maxlength="120" value="${v("paid_to")}"></div>
+        <div><label for="oxHow">Paid By *</label><select id="oxHow">${opts(PAID_BY, x?.method || "cash")}</select></div>
+        <div><label for="oxRef">Reference No</label><input type="text" id="oxRef" maxlength="80" value="${v("reference_no")}"></div>
+        <div class="span2"><label for="oxNote">Note</label><input type="text" id="oxNote" maxlength="500" value="${v("note")}"></div>
+        <div class="span2"><label for="oxPic">${x ? "Add Receipt Photo" : "Receipt Photo"}</label><input id="oxPic" type="file" accept="image/*,application/pdf" multiple></div>
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="oxSave">${ic("check")} Save</button>`, { wide: true });
+    const val = (id) => $(id, w.el).value.trim(), stop = (id, say) => { $(id, w.el).focus(); E.toast(say, true); };
+    $("[data-x]", w.el).onclick = w.close;
+    $("#oxSave", w.el).onclick = async (e) => {
+      const btn = e.currentTarget, data = { date: val("#oxDate"), amount: val("#oxAmt"), category: val("#oxKind"), paid_to: val("#oxWho"), method: val("#oxHow"), reference_no: val("#oxRef"), note: val("#oxNote") };
+      if (!data.date) return stop("#oxDate", "Please select the date.");
+      if (!/^\d{1,11}(\.\d{1,2})?$/.test(data.amount) || !(num(data.amount) > 0)) return stop("#oxAmt", "Please check the amount.");
+      if (!data.category) return stop("#oxKind", "Please choose the type.");
+      if (!data.paid_to) return stop("#oxWho", "Please enter who was paid.");
+      btn.disabled = true;
+      const save = (sure) => sb.rpc("office_expense_save", { p_id: x?.id || null, p_data: sure ? { ...data, sure: true } : data });
+      let { data: r, error } = await save(false);
+      if (!error && r?.twice) {
+        if (!(await E.confirmBox(`The same amount is written already: <b>${esc(r.twice)}</b>. Is this another expense?`, { title: "Written Twice?", ok: "Yes, Save It" }))) { btn.disabled = false; return; }
+        ({ data: r, error } = await save(true));
+      }
+      if (error || !r?.id) { btn.disabled = false; return E.fail(error || { message: "" }, /PGRST202|schema cache/.test(`${error?.code} ${error?.message}`) ? "Server update 340 is missing" : "Could not save"); }
+      const pics = Array.from($("#oxPic", w.el).files || []), failed = pics.length ? await E.uploadRecords("office_expense", r.id, "receipt", pics) : 0;
+      w.close(); E.toast(failed ? `Saved; ${E.many(failed, "photo")} could not be uploaded.` : `${r.no} saved.`, !!failed);
+      const to = data.date.slice(0, 7);
+      if (to === m) V.officeledger(m); else location.hash = `officeledger/${to}`;
     };
   }
 

@@ -59,7 +59,7 @@
   // Customer accounts are never deleted (closed or suspended instead).
   // Records the Director can delete — must match deletable_table() in the database.
   const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "order_letters", "employees", "payslips", "projects", "project_payments", "pay_companies", "pay_accounts", "pay_vouchers", "job_applications", "job_positions", "stock_bills", "stock_bill_entries"];
-  const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Payslip", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line" };
+  const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Payslip", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line", office_expenses: "Office Expense" };
   const ROUTE_OF = { customers: "customer", customer_invoices: "invoice", payments_received: "payment", credit_memos: "creditmemo", employees: "employee", payslips: "payslip", projects: "project", pay_companies: "paycompany", pay_vouchers: "voucher", job_applications: "jobapp", order_letters: "order", stock_bills: "stockbill" };
   // What can be changed on an order waiting for approval (see update_pending_order in the database).
   const ORDER_FIELDS = { subject: "Subject", details: "Details", resolution: "Resolution / Terms", order_date: "Order Date", amount: "Amount", first_due_date: "Due Date",
@@ -229,7 +229,7 @@
   const SECRET = /pass(word|code)|(^|_)pin($|_)|secret|token|hash|(^|_)key($|_)/i;
   const savedChange = (r) => { const was = r.previous || {}, now = r.changes || {}, t = (v) => (v == null ? "null" : typeof v === "string" ? `"${v}"` : JSON.stringify(v));
     return [...new Set([...Object.keys(was), ...Object.keys(now)])].map((k) => `${k}: ${SECRET.test(k) ? "not printed" : [k in was && t(was[k]), k in now && t(now[k])].filter(Boolean).join(" > ")}`).join(", "); };
-  const nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.sale_date || d.exp_date || d.name || d.title || "";
+  const nameOf = (d) => d.invoice_no || d.receipt_no || d.memo_no || d.order_no || d.voucher_no || d.bill_no || d.po_no || d.payslip_no || d.payment_no || d.serial_no || d.employee_no || d.account_no || d.exp_no || d.sale_date || d.exp_date || d.name || d.title || "";
   document.addEventListener("click", async (e) => {
     const w = e.target.closest?.(".grid-wrap[data-g]"); if (!w || !S.mainDirector) return;
     const on = w.classList.contains("g-sel"), b = e.target.closest("button");

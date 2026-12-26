@@ -715,7 +715,7 @@ test("Budget: an office employee looks, without salaries and money in; a store e
     ${ask}`;
   const ask = (place, more, q) => as("boss", sql(place, more, q)).split("\n").filter(Boolean).pop(), OFFICE = "REGIONAL OFFICE MANILA";
   const d = JSON.parse(ask(OFFICE, "", "select public.budget_month()"));
-  assert.deepEqual(d.lines.map((l) => [l.line, l.budget, l.spent]), [["office", 60, 50], ["suppliers", null, 0], [`store:${SHOP}`, 500, 100]]);
+  assert.deepEqual(d.lines.map((l) => [l.line, l.budget, l.spent]), [["expenses", null, 0], ["office", 60, 50], ["suppliers", null, 0], [`store:${SHOP}`, 500, 100]]);
   assert.equal(d.open, false); assert.equal(d.look, true); assert.doesNotMatch(JSON.stringify(d), /salaries|avg|90000|7000/);
   assert.equal(ask(OFFICE, "", "select public.budget_open()"), "t");
   assert.throws(() => ask(OFFICE, "", `select public.budget_save(${M}, '{"office":1}')`), /Not allowed/);
@@ -726,6 +726,54 @@ test("Budget: an office employee looks, without salaries and money in; a store e
     assert.equal(ask(place, more, "select public.budget_open()"), "f", place + more);
     assert.throws(() => ask(place, more, "select public.budget_month()"), /Not allowed/, place + more);
   }
+});
+
+test("Office Ledger: the office writes and reads it, nothing is deleted, the Budget and the Analysis count it once", { skip }, () => {
+  const SHOP = "50000000-0000-4000-8000-000000000001", E1 = "40000000-0000-4000-8000-0000000000b1", D = "(now() at time zone 'Asia/Manila')::date", OFFICE = "REGIONAL OFFICE MANILA";
+  const setup = (place, more = "") => `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica;
+    delete from public.outlet_expenses; delete from public.cash_vouchers; delete from public.pay_vouchers;
+    insert into public.cash_vouchers (csh_no, csh_date, paid_to, amount, method, status) values ('CSH-B1', ${D}, 'SECRET PERSON', 50, 'cash', 'paid');
+    update public.profiles set modules = '{eooffice}' where id = '${U.money}';
+    insert into public.employees (id, employee_no, first_name, last_name, status, profile_id, work_location) values ('${E1}', 'EOID-2026-0091', 'Mo', 'Ney', 'active', '${U.money}', '${place}'); ${more}
+    set local session_replication_role = origin; set local role authenticated;`;
+  const be = (who) => `reset role; select set_config('request.jwt.claims', '{"sub":"${U[who]}","role":"authenticated"}', true) \\g /dev/null\nset local role authenticated;`;
+  const last = (...sql) => as("boss", sql.join("\n")).split("\n").filter(Boolean).pop();
+  const exp = (o) => `'${JSON.stringify({ category: "supplies", paid_to: "Shop", amount: "200", ...o })}'::jsonb || jsonb_build_object('date', ${D})`;
+  const add = (o = {}) => `select public.office_expense_save(null, ${exp(o)});`, fix = (o) => `select public.office_expense_save((select id from public.office_expenses order by exp_no limit 1), ${exp(o)});`;
+  const cancel = "select public.office_expense_cancel((select id from public.office_expenses order by exp_no limit 1), 'wrong');", spent = "select l ->> 'spent' from jsonb_array_elements(public.budget_month() -> 'lines') l where l ->> 'line' = 'expenses';";
+  const analysis = "select coalesce(public.business_numbers() -> 'months' -> 11 ->> 'expenses', '0');", ok = setup(OFFICE);
+  assert.match(last(ok, add()), /"no": "OEX-\d{4}-0001"/);
+  assert.equal(Number(last(ok, be("money"), add(), spent)), 200);
+  assert.equal(Number(last(ok, be("money"), add(), be("boss"), spent)), 200);
+  assert.equal(Number(last(ok, add(), analysis)), 200);
+  // a cancelled expense stays in the book and is not counted
+  assert.equal(Number(last(ok, add(), cancel, spent)), 0);
+  assert.equal(Number(last(ok, add(), cancel, analysis)), 0);
+  assert.equal(last(ok, add(), cancel, "select status from public.office_expenses;"), "cancelled");
+  // the same money twice: asked first, and no name is told
+  const twice = last(ok, add({ amount: "50" })); assert.match(twice, /Cash Voucher CSH-B1/); assert.doesNotMatch(twice, /SECRET/);
+  assert.equal(last(ok, add({ amount: "50" }), "select count(*) from public.office_expenses;"), "0");
+  assert.match(last(ok, add({ amount: "50", sure: true })), /OEX-/);
+  assert.match(last(ok, add(), add()), /Office Ledger OEX-/);
+  // a correction keeps what it was; an employee corrects only the own expense, on the same day
+  assert.equal(last(ok, be("money"), add(), fix({ amount: "250.5" }), be("boss"), "select (previous ->> 'amount') || ' ' || (changes ->> 'amount') || ' ' || (select amount from public.office_expenses) from public.record_changes where target_table = 'office_expenses';"), "200.00 250.50 250.50");
+  assert.throws(() => last(ok, add(), be("money"), fix({ amount: "1" })), /Only EMON HASAN/);
+  assert.throws(() => last(ok, be("money"), add(), "reset role; update public.office_expenses set created_at = now() - interval '2 days'; set local role authenticated;", fix({ amount: "1" })), /Only EMON HASAN/);
+  assert.throws(() => last(ok, add(), be("money"), cancel), /Not allowed/);
+  for (const bad of [{ amount: "0" }, { amount: "-5" }, { amount: "abc" }, { category: "salaries" }, { paid_to: " " }, { method: "x" }]) assert.throws(() => last(ok, add(bad)), /Please/, JSON.stringify(bad));
+  assert.throws(() => last(ok, `select public.office_expense_save(null, ${exp({})} || jsonb_build_object('date', ${D} + 1));`), /future/);
+  // nobody writes past the two functions, EMON HASAN included
+  for (const x of ["delete from public.office_expenses;", "update public.office_expenses set amount = 1;", "insert into public.office_expenses (exp_no, exp_date, category, paid_to, amount) values ('X', now(), 'other', 'X', 1);"]) assert.throws(() => last(ok, add(), x), /permission denied/);
+  // a store employee, and an office employee without the access "11 Manila Office"
+  const shop = setup("SHOP-1");
+  assert.equal(last(shop, add(), be("money"), "select count(*) from public.office_expenses;"), "0");
+  assert.equal(last(shop, be("money"), "select public.can_see_kind('office_expense');"), "f");
+  assert.equal(last(ok, be("money"), "select public.can_see_kind('office_expense');"), "t");
+  assert.throws(() => last(shop, be("money"), add()), /Not allowed/);
+  assert.throws(() => last(setup(OFFICE, `update public.profiles set modules = '{customers}' where id = '${U.money}';`), be("money"), add()), /Not allowed/);
+  // a receipt photo can be kept with it, and the Budget has the new line
+  assert.match(last(ok, add(), `insert into public.attachments (owner_type, owner_id, kind, storage_path, file_name) select 'office_expense', id, 'receipt', 'office_expense/a/b.jpg', 'b' from public.office_expenses returning kind;`), /receipt/);
+  assert.equal(Number(last(ok, `select public.budget_save(${D}, '{"expenses": 900}');`, "select l ->> 'budget' from jsonb_array_elements(public.budget_month() -> 'lines') l where l ->> 'line' = 'expenses';")), 900);
 });
 
 test("Reach customers: one group each, the answer takes the customer off the list, only for the Customers menu", { skip }, () => {

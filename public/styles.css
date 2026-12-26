@@ -7925,6 +7925,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .bg-rest { margin-top: 14px; } .bg-rest summary { padding: 10px 0; font-weight: 600; color: #1d4fb0; cursor: pointer; } .bg-g { margin: 18px 0 8px; color: #1d4fb0; } .bg-g:first-child { margin-top: 0; }
 @media (max-width: 800px) { .bg-all, .bg-office { grid-template-columns: minmax(0, 1fr); } } @media (max-width: 600px) { .bg-all .bg-left b { font-size: 24px; } .bg-line { grid-template-columns: minmax(0, 1fr) auto; } .bg-line > i { grid-row: 2; grid-column: 1 / -1; } .bg-line > i:empty { display: none; } }
 .bg-sum { margin: 14px 0 0; text-align: right; }
+.ol-say { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .bg-avg { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-soft); }
 /* 3.99.781: the Reach Customers page */
 .rc-row { width: 100%; padding-left: 8px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; } .rc-row[hidden] { display: none; } .rc-late { display: block; color: #b3261e !important; }

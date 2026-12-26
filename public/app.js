@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.822"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.825"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.822"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.825"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -302,7 +302,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "budget", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -1950,7 +1950,7 @@
 
   // ---------- shell: company header, top bar, slide-out menu ----------
   // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
-  const mainItem = (k) => !!S.mainDirector || (k === "budget" && !!S.budgetOpen);
+  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen);
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
@@ -1963,6 +1963,7 @@
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
+    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.825: the expenses of the office, for the same people as the Budget
     { k: "modina", icon: "globe", label: "Modina Fashion", g: "Office" } // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
