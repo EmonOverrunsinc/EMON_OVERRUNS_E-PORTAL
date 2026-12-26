@@ -9,6 +9,7 @@ An Electron window with the BMS:
 - BMS pages and uploaded files that open in a new tab get their own app window.
 - The camera (scanning codes) and the clipboard are allowed for the BMS only.
 - Without internet it shows a page that tries again by itself.
+- **1.9.4** (Ubuntu 1.0.3): the Christmas and New Year 2027 app icon.
 - **1.9.3**: the new name, EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE; the shortcuts say EMON OVERRUNS BMS.
 - **1.9.2**: the new name, EMON OVERRUNS ERP SYSTEM, on the window, the shortcuts and Settings › Apps. The program folder and file names keep the old name, so updates and the sign-in on the PC go on.
 - **1.9.1**: updates reach the installed apps again (the update address uses the repository's first name, which GitHub sends on).

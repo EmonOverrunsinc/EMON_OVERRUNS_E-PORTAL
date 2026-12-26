@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.831"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.834"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.831"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.834"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -344,7 +344,7 @@
   // 3.99.815: MARKS IN PLACE OF :has(). A details box without any input is .ro, the row of a sold box is .bx-sold-row. The
   // styles asked this with :has() for every child, so one small change anywhere made the browser style the whole page again.
   const markBox = (f) => f.classList.toggle("ro", !f.querySelector("input, select, textarea"));
-  // 3.99.831: the Christmas lights and fireworks also on the cards (EMON HASAN): a store, a customer, an employee, the office.
+  // 3.99.834: the Christmas lights and fireworks also on the cards (EMON HASAN): a store, a customer, an employee, the office.
   // The fireworks of a card play 3 times when the card comes on the screen, so a long list has nothing moving out of sight.
   const DRESS = "#main .os-hero, #main .cust-hero, #main .ep-hero > .ep-cover, #main .ol-card > .ol-card-top, #main .mnl-cards > .reg-card, #main .off-hours, #cuRes tbody > tr";
   const boom = "IntersectionObserver" in window ? new window.IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { boom.unobserve(e.target); e.target.classList.add("xm-go"); } }), { threshold: .3 }) : null;

@@ -8016,7 +8016,7 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
   #main .rec-foot > .btn.ok ~ .btn[data-go-back] + .btn { font-size: 11px; }
   .qcl-foot.rec-foot { position: relative; padding-top: 34px; } .qcl-foot.rec-foot > .qcl-note { position: absolute; top: 9px; left: 14px; }
 }
-/* 3.99.831: the same lights and fireworks on the cards (dress() in app.js): a store, a customer, an employee, the office.
+/* 3.99.834: the same lights and fireworks on the cards (dress() in app.js): a store, a customer, an employee, the office.
    .xm-go = the card is on the screen: only then its fireworks play, 3 times */
 #main .xm-card { position: relative; overflow: hidden; isolation: isolate; }
 #main .xm-card > .xm-lights { position: absolute; z-index: -1; height: 17px; background-size: 72px 16.5px; }
