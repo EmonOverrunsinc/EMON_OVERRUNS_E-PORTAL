@@ -1,4 +1,4 @@
--- 3.99.821: THE BUDGET IS FOR THE OFFICE: the employees of the office may look at it, the employees of a store may not
+-- 3.99.822: THE BUDGET IS FOR THE OFFICE: the employees of the office may look at it, the employees of a store may not
 --  * EMON HASAN sees everything and is the only one who changes a budget (budget_save of SQL 325 stays as it is)
 --  * an office employee sees the office (cash vouchers, billing payments) and the stores: no salaries, no money in, no averages
 --  * a store employee, a replacement in a store today, Modina Fashion staff, a day off, no work place: nothing

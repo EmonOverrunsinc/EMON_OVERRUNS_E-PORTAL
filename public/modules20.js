@@ -158,8 +158,8 @@
     E.setRecords(`To follow up: ${list.length}`);
   };
 
-  // ---------- THE MONTHLY BUDGET (3.99.777, SQL 325: budget_month, budget_save; 3.99.821, SQL 339: who may open it) ----------
-  // 3.99.821: the OFFICE has its own budget (salaries, cash vouchers, billing payments) and EACH STORE has its own. Every card reads
+  // ---------- THE MONTHLY BUDGET (3.99.777, SQL 325: budget_month, budget_save; 3.99.822, SQL 339: who may open it) ----------
+  // 3.99.822: the OFFICE has its own budget (salaries, cash vouchers, billing payments) and EACH STORE has its own. Every card reads
   // the same: what is left, the bar, spent of budget, then where the money went. What is spent is counted by itself from the saved
   // records. A new budget starts with the average of the last 3 months, so there is little to type. EMON HASAN sees and changes everything; an employee of the office only looks,
   // without the salaries and the money in (the server leaves them out); an employee of a store has no Budget page

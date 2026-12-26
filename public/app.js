@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.821"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.822"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.821"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.822"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1098,7 +1098,7 @@
       data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
       later,
       data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("my_requests").then((r) => r.data, () => null) : null,
-      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("budget_open").then((r) => r.data, () => false) : false // 3.99.821: an office employee (SQL 339)
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("budget_open").then((r) => r.data, () => false) : false // 3.99.822: an office employee (SQL 339)
     ]);
     S.requestKinds = Array.isArray(rq?.kinds) ? rq.kinds : [];
     if (data && emp) { S.employee = emp; S.empId = emp.id || ""; }
@@ -1954,7 +1954,7 @@
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
-    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777; 3.99.821: the office employees too, to look only
+    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777; 3.99.822: the office employees too, to look only
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
     { k: "stock", icon: "warehouse", label: "Inventory", g: "Manufacturing", main: true }, // 3.99.787
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
