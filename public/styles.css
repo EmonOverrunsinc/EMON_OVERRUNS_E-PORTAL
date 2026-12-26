@@ -5740,8 +5740,8 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .lgp-did p { display: flex; flex-wrap: wrap; gap: 1mm 5mm; margin: 0; font-size: 8.4pt; color: #2a3550; } .lgp-did p b { color: #1d4fb0; } .lgp-qr small { font-size: 6.8pt; color: #5b6577; letter-spacing: .03em; }
 .lgp-qr { display: grid; justify-items: center; gap: 1px; } .lgp-qr img { width: 22mm; height: 22mm; }
 .lg-specnote { margin: 8px 0 0; padding: 5px 8px; border: 1px dashed #b3261e; border-radius: 5px; color: #b3261e; font-size: 7.6pt; text-align: center; }
-/* 3.99.523: THE PAYSLIP AS 2 A5 COPIES ON ONE A4 (EMPLOYEE COPY · OFFICE COPY), no cut line, the collection voucher style */
-.cv2.ps2 .cv2-half { height: 148.5mm; padding: 6.5mm 10mm 5.5mm; }
+/* 3.99.523: THE PAYSLIP AS 2 COPIES ON ONE LETTER PAGE (EMPLOYEE COPY · OFFICE COPY), no cut line, the collection voucher style */
+.page.letter .cv2.ps2 .cv2-half { height: 139.7mm; padding: 6.5mm 12mm 5.5mm; }
 .psv { font-size: 8.2pt; }
 .psv .cvr-title { margin-top: 1.4mm; font-size: 13pt; letter-spacing: .36em; }
 .psv .cvr-sub { font-size: 8pt; margin-top: .6mm; }
@@ -5761,9 +5761,12 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .psv .cvr-sign { gap: 18mm; padding-top: 1.5mm; } .psv .cvr-sign i { height: 7mm; }
 .psv .cvr-sign b .eo-stamp { margin: 0 auto; }
 .psv .cvr-foot { padding-top: 1.4mm; } .psv .cvr-bar img { height: 9mm; width: 52mm; }
-.page.bare:has(> .cv2.ps2) { padding: 0; min-height: 297mm; }
 .psv-cols { align-items: start; }
-.cv2.ps2 .cv2-half:last-child { padding-bottom: 8mm; }
+.page.letter .cv2.ps2 .cv2-half:last-child { padding-bottom: 8mm; }
+.psv .cvr-sign { align-items: end; margin: auto 0 0; } .psv .cvr-sign .cvr-bar { justify-self: start; }
+.psv > * { flex: none; } .psv .cvr-nf { margin: .5mm 0 .6mm; } .psv-paid { margin-top: .9mm; } .psv-note { margin-top: .5mm; }
+.psv.long .cvr-tbl td { padding: .1mm 0; } .psv.long .cvr-dash { margin: 1mm 0; } .psv.long .cvr-dot { margin: .8mm 0 .3mm; } .psv.long .cvr-title { margin-top: .6mm; }
+.pay-form > .fields { align-content: start; }
 .psv .cvr-logo { width: 11mm; height: 11mm; }
 .psv .cvr-qr img { width: 20mm; height: 20mm; } .psv .cvr-main { grid-template-columns: 1fr 21mm; }
 .psv .cvr-sign { padding-top: .5mm; } .psv .cvr-sign i { height: 5mm; }
@@ -7153,9 +7156,6 @@ html { touch-action: pan-x pan-y; }
 @media print { .page .rem-sign .rem-sig { mix-blend-mode: normal; } }
 
 /* 3.99.669: a signature and its Date apart: the signature line, then a short Date line beside it (small, minimal) */
-.cvr-sign:has(.cvr-sd) { gap: 12mm; }
-.cvr-sign .cvr-sd { display: grid; grid-template-columns: 1fr 20mm; gap: 3mm; }
-.cvr-sign .cvr-sd > div:last-child small { color: #5b6b8c; }
 
 /* 3.99.669: the EOID APPLICATION FORM, printed like the released paper: the employee's latest details, only the ones with data */
 .page .eoa { font: 9pt/1.3 Arial, Helvetica, sans-serif; color: #10204a; }
@@ -8091,3 +8091,6 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
 .os-chips > span[class*="r-"] > svg { flex: none; }
 .os-chips > span[class*="r-"] > span { white-space: normal; }
 .os-chips .nb { white-space: nowrap; }
+/* 3.99.841: a name without a signature line (RECEIVED BY on the salary receipt); a value of a list never broken in two lines */
+.page td.nw { white-space: nowrap; }
+.page .psig .sig-on.plain { font-size: 7.5px; font-weight: 800; letter-spacing: .08em; }

@@ -755,12 +755,13 @@
     label = String(label).replace(SIG_DATE, "");
     // sign.esig: the person's own signature picture over the line (e.g. the applicant's), no stamp
     if (!mark && sign?.esig) return `<div class="sig-on"><img class="esig" src="${esc(sign.esig)}" alt="Signature"><div class="line"></div>${label}</div>`;
+    if (mark && sign.plain) return `<div class="sig-on plain">${label}${mark}</div>`; // 3.99.841: a name without a signature line
     // 3.99.262: the date goes inside the stamp; no "Approved by" words under it
     if (mark) return `<div class="sig-on">${sign.pic && !sign.dir ? `<img class="esig" src="${esc(sign.pic)}" alt="Signature">` : ""}<div class="line"></div>${sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: sign.at ? mdy(sign.at) : "" } })}</div>`;
     return sign ? `<div class="sig-on"><div class="line"></div>${label}${sign.name ? `: <b class="nw">${esc(sign.name)}</b>` : ""}${sign.at ? ` &nbsp;·&nbsp; <span class="nw">${esc(mdy(sign.at))}</span>` : ""}</div>`
       : `<div><div class="line"></div>${label}</div>`;
   };
-  const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${sigCol(left, leftSign)}${sigCol(right, sign)}</div>`;
+  const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${left === null ? "<div></div>" : sigCol(left, leftSign)}${sigCol(right, sign)}</div>`; // left null: only the right one
   // 3.17 certificate style: a top row (left · centre number · right), a thin section title and "Label : value" lines
   const cxTop = (items) => `<div class="cx-top">${items.map(([k, v]) => `<div><small>${esc(k)}</small><b>${val(v)}</b></div>`).join("")}</div>`;
   const cxSec = (title, note = "") => `<div class="cx-sec">${esc(title)}${note ? `<small>${esc(note)}</small>` : ""}</div>`;
