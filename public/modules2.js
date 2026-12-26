@@ -879,7 +879,7 @@
     const hr = E.hasModule("employees");
     const canPay = E.canWrite("employees") && p.balance > 0;
     // 3.99.844: each payment's receipt has its card: print it, sign it, scan or upload it (kept with the payslip, under the payment no)
-    const receiptCard = (x) => E.docCard({ key: "rc:" + x.id, title: `Salary Payment Receipt ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
+    const receiptCard = (x) => E.docCard({ key: "rc:" + x.id, title: `Receipt ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
       att: att.filter((a) => a.kind === "receipt" && String(a.file_name || "").startsWith(x.payment_no + " ")), fileName: `${x.payment_no} Signed Copy`,
       print: () => E.openPreview(`Salary Payment ${x.payment_no}`, [receiptPage(p, x, pays.rows)], { date: x.pay_date, locked: true, size: "a5l" }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true });
     const sss = num(p.sss_deduction), lines = [["Basic Pay", p.basic_pay], ["Allowances", p.allowances], ["Overtime Pay", p.overtime_pay], ["Bonus", p.bonus], ["Advance Given", p.advance_amount],
