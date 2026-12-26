@@ -21,6 +21,13 @@ android {
         }
     }
 
+    // Two versions of the same app: the APK updates itself (src/direct); the Google Play bundle, built with -Pplay,
+    // does not (src/play), because Google does not allow it.
+    sourceSets {
+        main.java.srcDirs += project.hasProperty("play") ? "src/play/java" : "src/direct/java"
+        if (project.hasProperty("play")) release.manifest.srcFile "src/play/AndroidManifest.xml"
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

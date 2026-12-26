@@ -10,7 +10,12 @@ In the commands and file names below, `<version>` is the app version, currently 
 | Delete Account page | https://www.emonoverruns.online/delete-account |
 | App icon 512 × 512 | `apps/android/play/app-icon-512.png` |
 | Feature graphic 1024 × 500 | `apps/android/play/feature-graphic-1024x500.png` |
-| Phone screenshots 1080 × 1920 (made-up sample customers) | `apps/android/play/phone-1 … phone-6` |
+| Phone screenshots 1080 × 1920 | must be taken again for a public listing (old name); not needed for *Internal testing* |
+
+**No personal data on Google Play** (Emon's rule): no name, photo, home address or private phone of the Director, staff
+or customers in the listing, the pictures, the release notes or the developer profile. Use only the business name and
+the office address, email and phone. Google always shows an organization's legal name, address, email, phone and
+D-U-N-S number. Take new pictures signed in as a sample account, never as the Director.
 
 ## 1. Before you start (one time)
 
@@ -101,14 +106,21 @@ In the commands and file names below, `<version>` is the app version, currently 
       Privacy Policy: https://www.emonoverruns.online/privacy
 
 - **App icon**: `app-icon-512.png` · **Feature graphic**: `feature-graphic-1024x500.png`
-- **Phone screenshots**: `phone-1-sign-in.png` … `phone-6-invoices.png`
+- **Phone screenshots**: new ones, without any person's name (see the rule at the top)
 - **Category**: Business · **Email**: emonoverruns@gmail.com · **Website**: https://www.emonoverruns.online
 
 ## 3. Upload the app
 
+The Play Store does not allow an app that installs its own updates. The `.aab` is therefore built without the updater
+(`-Pplay`, see `apps/android/app/src/play`); the APK for direct download keeps it.
+
+For staff only, *Internal testing* is the simplest: up to 100 people by email address, not visible in the store.
+
 1. **Test and release** › *Production* (Organization account) or *Closed testing* (Personal account) ›
    **Create new release**.
-2. **App signing**: keep **Google-generated key** (recommended) and continue.
+2. **App signing**: choose **your own key** (`eportal-release.jks`), not the Google-generated key. The phones have the
+   app signed with that key, so they can move to the Play Store version without uninstalling. This cannot be changed
+   later. (With the Google-generated key every phone must uninstall the old app first.)
 3. Upload `EMON-OVERRUNS-E-Portal-<version>.aab`. Release name: the version, for example `3.2`. Release notes: `First release on Google Play.`
 4. **Next › Save › Send for review.** Google's review usually takes a few days.
 
@@ -118,7 +130,8 @@ Play Console › **Test and release › App integrity › App signing** › copy
 *App signing key certificate* (it looks like `AB:CD:12:…`, it is not a password) and add it to
 `public/.well-known/assetlinks.json` next to the current one, so passkeys work in the app installed from the Play Store.
 
-Phones that have the old BMS APK: uninstall it once, then install the BMS from the Play Store.
+Phones that have the old BMS APK: with your own key (step 3.2) just install the BMS from the Play Store over it. Only
+with a Google-generated key must the old app be uninstalled first.
 
 ## Every later update
 Raise `versionCode` (and `versionName`) in `apps/android/app/build.gradle`; GitHub builds and signs the new `.aab`;

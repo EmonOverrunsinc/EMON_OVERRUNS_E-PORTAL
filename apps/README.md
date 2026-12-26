@@ -95,6 +95,16 @@ Play Store app opens full screen too. All steps: [docs/PLAY_STORE.md](../docs/PL
 
 From 1.4 the app opens **https://www.emonoverruns.online** (Android 16, API 36, as Google Play needs).
 
+**Phones get at most one update a night, after 1:00 AM in Manila.** A merge only builds the app as a check. The night
+run of the same workflow publishes everything merged since the last update as one version, and does nothing when
+`versionCode` has not gone up. So when several changes are merged in one day:
+
+- raise `versionCode` and `versionName` when the version in `build.gradle` was already published; the phones only ever
+  see the newest one;
+- `android/whats-new.txt` is the text of the update window: replace it after a published update, and **add** a line to
+  it while the last change has not been published yet;
+- for an urgent repair only: **Actions › Android app › Run workflow** on `main` with **Publish now** ticked.
+
 Raise `versionCode` in `android/app/build.gradle` for each new APK, so phones accept it as an update. Always sign
 with the same key: a different key cannot update the installed app, and it would also need a new fingerprint in
 `assetlinks.json`.
