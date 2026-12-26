@@ -1899,7 +1899,7 @@
     }
     location.hash = home || "#dashboard";
   }
-  // 3.99.817: the end of a record page: Back = the page before (else the list the record is in), Close = the Dashboard
+  // 3.99.818: the end of a record page: Back = the page before (else the list the record is in), Close = the Dashboard
   const closeBtns = (list) => `<button type="button" class="btn" data-go-back="${esc(list)}">${ic("back")} Back</button><a class="btn" href="#dashboard">Close</a>`;
   document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-go-back]"); if (b) goBack(b.dataset.goBack); });
   // 3.99.180: a + button beside the Back button (Customers, Invoices and Payments lists): it opens a menu that goes straight to
@@ -4181,6 +4181,9 @@
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .inv-sealsig")];
           const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
           const cut = blocks.find(el => {
+            // 3.99.818: .soa-flow (the Outlet Statement): a long table fills this page and goes on to the next, never moved whole
+            if (el.matches(".soa-flow, .soa-flow > table, .soa-doc")) return false;
+            if (el.closest(".soa-flow > table > tfoot")) return el.getBoundingClientRect().bottom > bottom;
             if (el.closest("thead,tfoot") || furniture.some(f => f.contains(el))) return false;
             if (flow && el !== flow && (el.contains(flow) || el === flow)) return false;
             if (flow && el === flow) return false;
@@ -4189,8 +4192,13 @@
           });
           if (!cut) break;
           let start = cut;
+          const part = cut.closest(".soa-flow");
+          if (part) { // at least 3 lines under the title; the total never goes alone
+            const rows = [...part.querySelectorAll(":scope > table > tbody > tr")], at = cut.closest("tfoot") ? Math.max(0, rows.length - 2) : rows.indexOf(cut.closest("tr"));
+            start = at < 3 ? part : rows[at];
+          }
           // A heading and the first row belong on the same sheet.
-          if (cut.matches("tr") && !cut.previousElementSibling) start = cut.closest("table") || cut;
+          else if (cut.matches("tr") && !cut.previousElementSibling) start = cut.closest("table") || cut;
           // 3.99.549: a flowing list: at least 2 lines stay together; the bottom (total, signatures) never goes alone to a page:
           // the last lines of the list go with it
           if (flow) {
