@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The blue behind the logo in the app icon, light at the top left and dark at the bottom right. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#3470E2" android:endColor="#143A8C" />
+</shape>
