@@ -1580,14 +1580,17 @@
         <div class="w2 dsr-resp"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${d.cust ? `<div class="w2"><small>Store Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
-    const tiles = `<div class="soa-tiles">${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}${tile("Cash Out", d.cash || 0, "co")}${tile(m === monthNow() ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(m === monthNow() ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}</div>
-      <div class="soa-pay">${PAY.map(([k, l]) => `<span>${esc(l)} <b>PHP ${P(sum(d.sales, k))}</b></span>`).join("")}<span>Sales days <b>${d.sales.length}</b></span>${d.sales.some((r) => r.pcs_sold != null) ? `<span>Quantity <b>${pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0))}</b></span>` : ""}</div>`;
+    // 3.99.818: two rows of four boxes: the total Cash and the total GCash first, as easy to see as the sales (EMON HASAN)
+    const now = m === monthNow(), qty = d.sales.some((r) => r.pcs_sold != null) ? pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0)) : "";
+    const tiles = `<div class="soa-tiles t4">${PAY.map(([k, l]) => tile(`Total ${esc(l)}`, sum(d.sales, k))).join("")}${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}
+      ${tile("Cash Out", d.cash || 0, "co")}${tile(now ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(now ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}
+      <div class="soa-tile"><small>Sales Days${qty ? " · Quantity" : ""}</small><b>${d.sales.length}${qty ? ` · ${qty}` : ""}</b></div></div>`;
     blocks.push(head + info + tiles + await last30(o, m === monthNow() ? today() : monthEnd(m)).catch(() => ""));
     // a table: its title, its head, its rows (split over pages) and its total
     const table = (title, cols, rows, foot, cls = "") => {
       const th = `<tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr>`;
       if (!rows.length) { blocks.push(`<div class="soa-sec"><h4>${title}</h4><div class="soa-none">None this month.</div></div>`); return; }
-      blocks.push(`<div class="soa-sec${cls ? ` ${cls}` : ""}"><h4>${title}</h4><table class="soa-t"><thead>${th}</thead><tbody>${rows.join("")}</tbody><tfoot>${foot}</tfoot></table></div>`);
+      blocks.push(`<div class="soa-sec soa-flow${cls ? ` ${cls}` : ""}"><h4>${title}</h4><table class="soa-t"><thead>${th}</thead><tbody>${rows.join("")}</tbody><tfoot>${foot}</tfoot></table></div>`);
     };
     table("Daily Sales", [["Date"], ...PAY.map(([, l]) => [l, 1]), ["Total Sales", 1], ["Expenses", 1], ["Cash Out", 1], ["Cash Left", 1]],
       days.map((x) => `<tr><td>${esc(sdate(x.dt))}</td>${PAY.map(([k]) => `<td class="num">${Z(x.r?.[k])}</td>`).join("")}<td class="num"><b>${Z(x.t)}</b></td><td class="num">${Z(x.ex)}</td><td class="num">${Z(x.co)}</td><td class="num"><b>${P(x.left)}</b></td></tr>`),
@@ -1596,12 +1599,16 @@
       xps.map((r) => `<tr><td>${esc(sdate(r.exp_date))}</td><td>${esc(String(KIND[r.kind] || r.kind || "").toUpperCase())}</td><td>${esc(payNote(r))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="3">TOTAL EXPENSES</td><td class="num">${P(d.out)}</td></tr>`);
     // 3.99.752: the Cash Out section and its total stand out a little (soft gold); the Note column only when a note is written
-    const coRows = [...d.sales.filter((r) => nonCash(r) > 0).map((r) => ({ exp_date: r.sale_date, payee: "GCash", amount: nonCash(r) })), ...cos].sort((a, b) => (a.exp_date < b.exp_date ? -1 : 1));
+    // 3.99.818: GCash and Cash in their own columns, each with its total; the GCash of a day stands on the line of that day
+    const coRows = [...new Set([...d.sales.filter((r) => nonCash(r) > 0).map((r) => r.sale_date), ...cos.map((r) => r.exp_date)])].sort().flatMap((dt) => {
+      const gc = d.sales.filter((r) => r.sale_date === dt).reduce((t, r) => t + nonCash(r), 0), list = cos.filter((r) => r.exp_date === dt);
+      return (list.length ? list : [null]).map((r, i) => ({ dt, gc: i ? 0 : gc, cash: num(r?.amount), note: r?.note, to: [!i && gc ? "GCash" : "", r ? r.payee || "—" : ""].filter(Boolean).join(", ") }));
+    });
     const coNote = (r) => (r.note && !/PAPER (SALES )?REPORT|RESTORED FROM/i.test(r.note) ? String(r.note).toUpperCase() : "");
     const noted = coRows.some(coNote);
-    table("Cash Out", [["Date"], ["Cash Out To"], ...(noted ? [["Note"]] : []), ["Amount", 1]],
-      coRows.map((r) => `<tr><td>${esc(sdate(r.exp_date))}</td><td>${esc(String(r.payee || "—").toUpperCase())}</td>${noted ? `<td>${esc(coNote(r))}</td>` : ""}<td class="num"><b>${P(r.amount)}</b></td></tr>`),
-      `<tr><td colspan="${noted ? 3 : 2}">TOTAL CASH OUT</td><td class="num">${P(d.cash || 0)}</td></tr>`, "soa-co");
+    table("Cash Out", [["Date"], ["Cash Out To"], ...(noted ? [["Note"]] : []), ["GCash", 1], ["Cash", 1], ["Total", 1]],
+      coRows.map((r) => `<tr><td>${esc(sdate(r.dt))}</td><td>${esc(r.to.toUpperCase())}</td>${noted ? `<td>${esc(coNote(r))}</td>` : ""}<td class="num">${Z(r.gc)}</td><td class="num">${Z(r.cash)}</td><td class="num"><b>${P(r.gc + r.cash)}</b></td></tr>`),
+      `<tr><td colspan="${noted ? 3 : 2}">TOTAL CASH OUT</td><td class="num">${P(sum(coRows, "gc"))}</td><td class="num">${P(sum(coRows, "cash"))}</td><td class="num">${P(d.cash || 0)}</td></tr>`, "soa-co");
     if (d.cust) table("Account Payments", [["Receipt No"], ["Date"], ["Amount", 1]], // 3.99.642: paid to the shop's customer account
       [...(d.pays || [])].sort((a, b) => (a.paid_date < b.paid_date ? -1 : 1)).map((r) => `<tr><td class="mono">${esc(r.receipt_no || "")}</td><td>${esc(sdate(r.paid_date))}</td><td class="num"><b>${P(r.amount)}</b></td></tr>`),
       `<tr><td colspan="2">TOTAL ACCOUNT PAYMENTS</td><td class="num">${P(d.paid)}</td></tr>`);
