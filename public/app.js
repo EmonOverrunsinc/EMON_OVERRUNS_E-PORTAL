@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.837"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.838"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.837"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.838"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1503,7 +1503,7 @@
     const kind = nfcKind(), stopper = new AbortController();
     let done = false;
     const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${wayArt("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
-      `<button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
+      `<button type="button" class="btn primary" id="nfAgain" hidden>Try Again</button><button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
     $("[data-close]", m.el).onclick = m.close;
     const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
     const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
@@ -1514,11 +1514,15 @@
       window.EOAndroid.nfcStart(write);
     } else if (kind === "web") {
       const why = (e) => (e?.name === "NotAllowedError" ? "NFC is not allowed. Allow NFC for this website in Chrome, then try again."
-        : e?.name === "NotSupportedError" ? "This phone has no NFC. Use the QR code of the ID card."
+        : e?.name === "NotSupportedError" ? (write ? "This card cannot be written: another kind of chip, or it is locked. Use an NTAG213, NTAG215 or NTAG216 card." : "This phone has no NFC. Use the QR code of the ID card.")
         : e?.name === "NotReadableError" ? "NFC is off. Turn it on in the phone's settings, then try again."
         : write ? "The chip was not written. Hold the card still on the back of the phone, and try again." : NOT_READ);
-      const nfc = new window.NDEFReader(), fail = (e) => { if (!done && e?.name !== "AbortError") msg(why(e), true); };
-      if (write) nfc.write({ records: [{ recordType: "url", data: write }] }, { signal: stopper.signal }).then(() => ok(onDone), fail);
+      const nfc = new window.NDEFReader(), again = $("#nfAgain", m.el);
+      const fail = (e) => { if (done || e?.name === "AbortError") return; msg(why(e), true); if (write) again.hidden = false; };
+      // Chrome stops after one try: Try Again starts the next one
+      const put = () => { again.hidden = true; msg(hint); nfc.write({ records: [{ recordType: "url", data: write }] }, { signal: stopper.signal }).then(() => ok(onDone), fail); };
+      again.onclick = put;
+      if (write) put();
       else {
         nfc.onreadingerror = () => fail();
         nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "");

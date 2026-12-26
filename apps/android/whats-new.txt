@@ -1,1 +1,2 @@
-• Christmas and New Year 2027 app icon: white, with snow, a Santa hat and Christmas branches
+• NFC cards: a card held on the phone now stays in the app, for writing the chip and for signing in (some phones opened "New tag collected")
+• When a card cannot be written, the app says why and what kind of chip it has
