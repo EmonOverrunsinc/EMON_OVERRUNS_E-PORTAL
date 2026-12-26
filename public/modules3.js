@@ -840,6 +840,7 @@
   // messages one after another stay together, a like in one tap, and the New Year greeting (NY below).
   const CH = { other: null, contacts: [], msgs: [], last: new Map(), lastKey: "", shown: null, sending: Promise.resolve(), timer: null, tick: 0, busy: false };
   const BMS_NAME = `EMON OVERRUNS<br>BUSINESS MANAGEMENT SOFTWARE<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
+  const xmLine = () => (E.festive() ? '<i class="xm-lights" aria-hidden="true"></i>' : "");
   const BMS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp" alt=""></span>';
   const markingRead = new Set();
   let contactsLoad = 0;
@@ -849,11 +850,12 @@
     let p = $(".chat-panel");
     if (!p) {
       p = document.createElement("div");
-      p.className = `chat-panel${nySeason() ? " ny" : ""}`;
+      p.className = `chat-panel${nySeason() ? " ny" : ""}${E.festive() ? " xm" : ""}`;
       p.setAttribute("role", "dialog");
       p.setAttribute("aria-label", "Messages");
-      p.innerHTML = `<div class="cp-body"><aside class="cp-list"><div class="cp-head"><div class="cp-title">Messages</div><button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
-          ${E.alertBar?.() || ""}<input type="search" class="cp-q" placeholder="Search people" aria-label="Search people"><div class="cp-contacts">${busy()}</div></aside>
+      const xm = E.festive(); // 3.99.836: the lights, the badge and the fireworks of the Dashboard also on the list
+      p.innerHTML = `<div class="cp-body"><aside class="cp-list${xm ? " xm" : ""}">${xm.replace(/<span class="xm-badge">.*$/, "")}<div class="cp-head"><div class="cp-title">Messages</div><button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
+          ${xm.match(/<span class="xm-badge">.*$/)?.[0] || ""}${E.alertBar?.() || ""}<input type="search" class="cp-q" placeholder="Search people" aria-label="Search people"><div class="cp-contacts">${busy()}</div></aside>
           <section class="cp-conv"><div class="cp-empty">${ic("chat")}<p>Select a conversation.</p></div></section></div>`;
       document.body.appendChild(p);
       $(".cp-x", p).onclick = closeChat;
@@ -897,6 +899,7 @@
   function chatKey(e) { if (e.key === "Escape" && !$(".modal") && $(".chat-panel.open")) closeChat(); }
   function closeChat() {
     const p = $(".chat-panel"); if (!p) return;
+    $(".ny-show")?.remove();
     if (E.bubble && E.S.session) return; // 3.99.735: in the chat bubble Messages stays open (Android closes the bubble)
     clearInterval(CH.timer); CH.timer = null; CH.other = null;
     stopVoice(true); stopPlaying(); // 3.99.724
@@ -980,7 +983,7 @@
     CH.other = "__portal"; CH.msgs = []; CH.sysLast = "";
     p.classList.add("in-conv");
     renderContacts();
-    $(".cp-conv", p).innerHTML = `<div class="cv-head"><button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button>${BMS_LOGO}
+    $(".cp-conv", p).innerHTML = `<div class="cv-head${xmLine() ? " xm" : ""}">${xmLine()}<button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button>${BMS_LOGO}
         <div><b>${BMS_NAME}</b><small>Notifications</small></div></div>
       <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the BMS can post here.</div>`;
     $(".cv-back", p).onclick = backToList;
@@ -1045,7 +1048,7 @@
     CH.other = otherId; CH.msgs = []; CH.shown = null;
     p.classList.add("in-conv");
     renderContacts();
-    $(".cp-conv", p).innerHTML = `<div class="cv-head"><button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button><span class="cp-av">${avatarOf(c)}<i class="dot"></i></span>
+    $(".cp-conv", p).innerHTML = `<div class="cv-head${xmLine() ? " xm" : ""}">${xmLine()}<button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button><span class="cp-av">${avatarOf(c)}<i class="dot"></i></span>
         <div><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small id="cvOn"></small></div></div>
       <div class="cv-msgs" id="cvMsgs">${busy()}</div><div id="nyOffer"></div>
       <form class="cv-compose" id="cvForm"><label class="cv-attach" title="Send a photo or document" for="cvFile">${ic("clip")}</label>
@@ -1094,12 +1097,13 @@
     }
     const fresh = (data || []).filter((m) => !CH.msgs.some((x) => x.id === m.id && !x.wait));
     if (full || fresh.length || (!last && !$("#cvMsgs .cp-empty p"))) {
+      // 3.99.836: a chat with a greeting opens with the celebration over the whole screen, and the chat shows after it: always
+      // when the greeting is new, and once each time the BMS is opened while it is the New Year season
+      const wish = fresh.filter((m) => isWish(m.body) && !wished.has(m.id) && ((m.sender_id === other && !m.read_at) || (full && nySeason()))).pop();
+      if (wish) { fresh.forEach((m) => { if (isWish(m.body)) wished.add(m.id); }); nyShow(wish); }
       const came = new Set(fresh.map((m) => m.id));
       CH.msgs = (full ? data || [] : CH.msgs.filter((m) => !came.has(m.id)).concat(fresh)).sort(inOrder);
       await renderMessages();
-      // the greeting of the other person plays once, when it is seen the first time
-      const wish = fresh.find((m) => m.sender_id === other && !m.read_at && isWish(m.body) && !wished.has(m.id));
-      if (wish && other === CH.other) { wished.add(wish.id); nyShow(); }
     }
     if (other !== CH.other || markingRead.has(other)) return;
     const unread = CH.msgs.filter((m) => m.sender_id === other && !m.read_at);
@@ -1159,7 +1163,7 @@
     if (CH.upTo && CH.upTo === CH.other) box.insertAdjacentHTML("beforeend", '<span class="cv-mark">Sending the file…</span>');
     CH.shown = new Set(CH.msgs.map((m) => m.id));
     nyOffer();
-    $$(".ny-card", box).forEach((b) => (b.onclick = nyShow));
+    $$(".ny-card", box).forEach((b) => (b.onclick = () => nyShow(CH.msgs.find((m) => m.id === b.closest(".cv-line").dataset.mid))));
     $$("[data-again]", box).forEach((b) => (b.onclick = () => { const m = CH.msgs.find((x) => x.id === b.dataset.again); if (m) { m.wait = "sending"; renderMessages(); postText(m); } }));
     $$("[data-img]", box).forEach((b) => (b.onclick = () => lightbox(b.dataset.img)));
     $$(".cv-voice", box).forEach((v) => (v.onclick = (e) => { e.stopPropagation(); if (e.target.closest(".cv-play")) playVoice(v); else if (e.target.closest(".cv-bar")) seekVoice(v, e); }));
@@ -1184,7 +1188,7 @@
 
   // ======================================================================
   // 3.99.823: HAPPY NEW YEAR 2027 (EMON HASAN). Until the end of January 1, 2027 (Manila) every chat offers the greeting:
-  // one tap sends it, and the fireworks play here and on the other person's screen when it is seen there. It is a normal
+  // one tap sends it, and the celebration fills the screen here, and on the other person's screen when the chat is opened there. It is a normal
   // message (an older app shows its words), so nothing is needed in the database. A tap on a greeting plays it again.
   // ======================================================================
   const WISH = "🎆 Happy New Year 2027! Good health, happiness and success to you and your family.";
@@ -1199,33 +1203,42 @@
     if (at.firstChild) return;
     at.innerHTML = `<div class="ny-offer"><span><b>Happy New Year <em>2027</em></b><small>Greet ${esc(callName(c))} with fireworks</small></span>
       <button type="button" class="ny-go">Send</button><button type="button" class="ny-no" aria-label="Not now">${ic("x")}</button></div>`;
-    $(".ny-go", at).onclick = () => { at.innerHTML = ""; sendText(WISH); nyShow(); };
+    $(".ny-go", at).onclick = () => { at.innerHTML = ""; wished.add(sendText(WISH)); nyShow(); };
     $(".ny-no", at).onclick = () => { localStorage.setItem("eo-ny27-no", [...no, c.id].filter(Boolean).join(",")); at.innerHTML = ""; };
   }
-  // the fireworks over the open chat, about 5 seconds; a tap ends them. A phone set to less movement shows the words only.
-  function nyShow() {
-    const host = $(".chat-panel.open .cp-conv"); if (!host) return;
-    $(".ny-show", host)?.remove();
+  // the celebration over the whole screen, about 6 seconds, then the chat; a tap ends it. m = the greeting (none: sent now).
+  // A phone set to less movement shows it as a still picture.
+  function nyShow(m) {
+    if (!$(".chat-panel.open")) return;
+    $(".ny-show")?.remove();
+    const c = CH.contacts.find((x) => x.id === CH.other), mine = !m || m.sender_id === meId(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const el = document.createElement("div");
     el.className = "ny-show";
-    el.innerHTML = "<canvas></canvas><div><span>Happy New Year</span><b>2027</b><small>EMON OVERRUNS</small></div>";
-    host.appendChild(el);
+    el.innerHTML = `<canvas></canvas><i class="xm-lights" aria-hidden="true"></i><div role="status"><span>Happy New Year</span><b>2027</b><p>${esc(WISH.replace(/^.*?2027!\s*/, ""))}</p>${c ? `<small>${mine ? "To" : "From"} <strong>${esc(c.full_name || "")}</strong></small>` : ""}</div>`;
+    document.body.appendChild(el);
     let over = false;
     const end = () => { if (over) return; over = true; el.classList.add("out"); setTimeout(() => el.remove(), 500); };
     el.onclick = end;
-    setTimeout(end, 5000);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const cv = $("canvas", el), g = cv.getContext("2d"), W = host.clientWidth, H = host.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
+    setTimeout(end, 6000);
+    const cv = $("canvas", el), g = cv.getContext("2d"), W = el.clientWidth, H = el.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * k; cv.height = H * k; g.scale(k, k); g.lineCap = "round"; g.lineWidth = 2.5;
-    const colors = ["#ffd45c", "#ff7d8e", "#6ea2ff", "#7be3a4", "#ffffff"], R = Math.min(W, H) * 0.36;
+    const colors = ["#ffd45c", "#ff7d8e", "#6ea2ff", "#7be3a4", "#ffffff"], R = Math.min(W, H) * 0.4;
     // each firework: when it bursts (seconds), where, its colour and its sparks (direction and reach)
-    const shots = [[0.5, 0.25, 0.22], [0.95, 0.76, 0.17], [1.5, 0.5, 0.12], [1.95, 0.16, 0.74], [2.3, 0.84, 0.7], [2.8, 0.3, 0.17], [3.15, 0.7, 0.24], [3.5, 0.5, 0.82]].map(([t, x, y], i) => ({
+    const shots = [[0.5, 0.25, 0.22], [0.95, 0.76, 0.17], [1.5, 0.5, 0.12], [1.95, 0.16, 0.74], [2.3, 0.84, 0.7], [2.8, 0.3, 0.17], [3.15, 0.72, 0.24], [3.5, 0.5, 0.84], [3.9, 0.2, 0.2], [4.2, 0.8, 0.16], [4.5, 0.18, 0.8], [4.8, 0.82, 0.78]].map(([t, x, y], i) => ({
       t, x: x * W, y: y * H, c: colors[i % colors.length], sparks: Array.from({ length: 34 }, (_, n) => ({ a: (n / 34) * Math.PI * 2, r: R * (n % 2 ? 0.62 : 1) * (0.88 + Math.random() * 0.24) })) }));
+    // confetti: small papers that fall and turn, all through it
+    const bits = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * W, y: -20 - Math.random() * H * 1.1, v: H * (0.2 + Math.random() * 0.16), s: 5 + Math.random() * 5, w: Math.random() * 6, c: colors[i % colors.length] }));
     const t0 = window.performance.now();
     (function draw(now) {
       if (!el.isConnected) return;
-      const t = (now - t0) / 1000;
+      const t = still ? 2.6 : (now - t0) / 1000;
       g.clearRect(0, 0, W, H);
+      for (const b of bits) {
+        const y = b.y + b.v * t;
+        if (y < -20 || y > H) continue;
+        g.globalAlpha = 0.85; g.fillStyle = b.c;
+        g.fillRect(b.x + Math.sin(t * 1.6 + b.w) * 14, y, b.s * Math.abs(Math.cos(t * 4 + b.w)) + 1, b.s * 1.4);
+      }
       for (const s of shots) {
         const up = t - s.t + 0.45, d = (t - s.t) / 1.5;
         g.strokeStyle = s.c;
@@ -1239,7 +1252,7 @@
           g.stroke();
         }
       }
-      requestAnimationFrame(draw);
+      if (!still) requestAnimationFrame(draw);
     })(t0);
   }
 
@@ -1254,6 +1267,7 @@
     CH.msgs.push(m);
     renderMessages(true);
     postText(m);
+    return m.id;
   }
   function postText(m) {
     CH.sending = CH.sending.then(async () => {
