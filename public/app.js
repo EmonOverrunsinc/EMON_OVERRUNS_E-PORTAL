@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.826"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.830"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.826"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.830"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1321,7 +1321,14 @@
     };
   }
 
-  const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${ic(icon)}</span><b>${label}</b></button>`;
+  // 3.99.827: the 3 logos under Sign In: bold white lines with a touch of gold (class g) on a blue tile
+  const WAY_ART = {
+    finger: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2"/><path class="g" d="M9 6.8a6 6 0 0 1 9 5.2v2"/>',
+    idcard: '<rect x="2" y="4.5" width="20" height="15" rx="2.8"/><circle cx="8" cy="10" r="2.1"/><path d="M4.9 16c.4-1.7 1.6-2.6 3.1-2.6s2.7.9 3.1 2.6"/><path class="g" d="M14.5 10h4M14.5 14h4"/>',
+    nfc: '<path d="M4.9 8.7a7 7 0 0 1 0 6.6M8.9 6.6a11.5 11.5 0 0 1 0 10.8M12.8 4.5a16 16 0 0 1 0 15"/><path class="g" d="M16.8 2.4a20.5 20.5 0 0 1 0 19.2"/>',
+  };
+  const wayArt = (k) => `<svg class="lg-art" viewBox="0 0 24 24" aria-hidden="true">${WAY_ART[k]}</svg>`;
+  const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${wayArt(icon)}</span><b>${label}</b></button>`;
   function renderLogin(mode = "signin", preset = "") {
     // 3.99.505: no Create Account: a login is made from the employee ID card
     // 3.99.803: the login and password come first; the fingerprint, the ID card (QR) and the NFC chip are small icons below
@@ -1336,9 +1343,9 @@
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot password?</button></div>
       <div class="lg-or"><span>or sign in with</span></div>
       <div class="lg-ways">
-        ${PK_OK() ? wayBtn("lgPasskey", "fingerprint", "Fingerprint", "Sign in with your fingerprint, Face ID or phone PIN") : ""}
-        ${wayBtn("lgScanId", "scan", "ID Card", "Sign in with the QR code of your ID card")}
-        ${nfcKind() ? wayBtn("lgNfc", "nfc", "NFC Scan", "Sign in with the chip of your ID card") : ""}
+        ${PK_OK() ? wayBtn("lgPasskey", "finger", "Fingerprint", "Sign in with your fingerprint, Face ID or phone PIN") : ""}
+        ${wayBtn("lgScanId", "idcard", "EOID", "Sign in with the QR code of your EOID card")}
+        ${nfcKind() ? wayBtn("lgNfc", "nfc", "NFC", "Sign in with the chip of your ID card") : ""}
       </div>
     </form>`);
     bindEyes();
@@ -1374,7 +1381,7 @@
       if (CARD_CODE.test(v)) return renderCardLogin(v);
       if (/EO[0-9A-F]{40}/i.test(v)) return toast("Customers cannot sign in. Only employees sign in, with their ID card.", true); // 3.99.640
       toast("This QR code is not an EMON OVERRUNS employee ID card.", true);
-    }, { title: "Scan Your ID", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
+    }, { title: "Scan Your EOID Card", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
     if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code) => renderCardLogin(code));
     // 3.99.11: Sign In says why it did not work in a box that stays under the button (and that it worked)
     const lgSay = (cls, html) => {
@@ -1473,7 +1480,7 @@
   function nfcWindow({ title, hint, write = "", onText, onDone }) {
     const kind = nfcKind(), stopper = new AbortController();
     let done = false;
-    const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${ic("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
+    const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${wayArt("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
       `<button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
     $("[data-close]", m.el).onclick = m.close;
     const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
@@ -1496,12 +1503,12 @@
         nfc.scan({ signal: stopper.signal }).catch(fail);
       }
     } else {
-      msg({ oldapp: "Please update the app first: NFC Scan needs version 3.8 of the Android app.",
+      msg({ oldapp: "Please update the app first: NFC needs version 3.8 of the Android app.",
         iphone: write ? "An iPhone cannot write the chip. Use an Android phone." : "Hold the ID card at the top of the iPhone, then press the notice that shows. Your sign-in opens by itself.",
         other: "This browser cannot read NFC. Open the portal in the Android app or in Chrome." }[kind] || "This device has no NFC. Use an Android phone.", kind !== "iphone" || !!write);
     }
   }
-  const nfcScan = (onCode) => nfcWindow({ title: "NFC Scan", hint: "Hold your ID card on the back of the phone.",
+  const nfcScan = (onCode) => nfcWindow({ title: "NFC", hint: "Hold your ID card on the back of the phone.",
     onText: (t, ok) => { const code = chipCode(t); if (!code) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; ok(() => onCode(code)); return ""; } });
   // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
   const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
@@ -1551,10 +1558,10 @@
 
   let passcodeIn = false; // a passcode sign in comes as TOKEN_REFRESHED: it is still a new sign in (onAuthStateChange)
   function renderCardLogin(scanned = "") {
-    authFrame("Sign In with ID Card", `<form class="wbody login-form" id="clForm" novalidate>
+    authFrame("Sign In with EOID Card", `<form class="wbody login-form" id="clForm" novalidate>
       ${brandBlock()}
       <div class="cl-scan">
-        <button type="button" class="btn big primary" id="clCam">${ic("camera")} Scan My ID Card</button>
+        <button type="button" class="btn big primary" id="clCam">${ic("camera")} Scan My EOID Card</button>
         <div class="cl-read" id="clRead" hidden></div>
         <div id="clMsg" hidden></div>
       </div>
@@ -1628,7 +1635,7 @@
     };
     $("#clBack").onclick = () => renderLogin("signin");
     $("#clUsePw").onclick = () => askPassword("");
-    $("#clCam").onclick = () => scanDialog(take, { title: "Scan Your ID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false }); // 3.25: live scan only
+    $("#clCam").onclick = () => scanDialog(take, { title: "Scan Your EOID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false }); // 3.25: live scan only
     if (scanned) take(scanned); // 3.90: already scanned on Sign In
     $("#clForm").onsubmit = async (e) => {
       e.preventDefault();
