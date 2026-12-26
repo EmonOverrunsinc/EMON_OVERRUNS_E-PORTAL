@@ -899,7 +899,7 @@
       ${canPay ? `<div class="btnrow"><button type="button" class="btn ok" id="psPay">${ic("wallet")} Pay Salary</button></div>` : ""}
       ${p.issued_at ? `<h3 class="sec-h">Salary Paid</h3><div id="psPays">${payGrid(pays.rows, [p], "Not paid yet.", [{ label: "", html: (x) => `<button type="button" class="btn small" data-rc="${x.id}">${ic("print")} Receipt</button>${isAdmin() ? ` <button type="button" class="btn small danger" data-spdel="${x.id}">${ic("trash")} Delete</button>` : ""}` }])}</div>` : ""}
       <div class="docgrid">${E.docCard({ key: "slip", title: `Payslip ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Payslip ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, date: p.pay_date, trx: p.id }), canUpload: E.canWrite("employees") })}</div>
-      </div><div class="wfoot">${hr ? tools("payslips", p0, `Payslip ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
+      </div><div class="wfoot rec-foot">${hr ? tools("payslips", p0, `Payslip ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
         ${E.closeBtns(hr ? "#employee/" + em.id : "#profile")}</div></div>`;
     $$("[data-rc]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const x = pays.rows.find((r) => r.id === b.dataset.rc); E.openPreview(`Salary Payment ${x.payment_no}`, [receiptPage(p, x)], { date: x.pay_date, locked: true }); }));
     if ($("#psPay")) $("#psPay").onclick = () => payDialog({ employee: em, payslip: p.id }, () => V.payslip(id));
@@ -1207,7 +1207,7 @@
       </div>
       <h3>Work Experience</h3>${E.grid({ cols: [{ label: "Company", get: (r) => r.company || "" }, { label: "Position", get: (r) => r.position || "" }, { label: "From", get: (r) => r.from || "" }, { label: "To", get: (r) => r.to || "" }], rows: exp, empty: "No previous experience." })}
       <h3>Files</h3>${E.filesHtml(att.filter((x) => x.kind !== "signed_form"), "No requirements uploaded.")}
-      <div class="btnrow">${tools("job_applications", a, `Job application ${a.application_no}`, { reload: () => V.jobapp(id), afterDelete: () => (location.hash = "jobapps") })}${E.closeBtns("#jobapps")}</div>`;
+      <div class="btnrow rec-foot">${tools("job_applications", a, `Job application ${a.application_no}`, { reload: () => V.jobapp(id), afterDelete: () => (location.hash = "jobapps") })}${E.closeBtns("#jobapps")}</div>`;
     E.cardJourneyBox?.(a, $("#jaCard")); // 3.99.450: the new employee's ID card, step by step
     E.bindFiles($("#main"));
     E.bindDocCards($("#main"), () => V.jobapp(id));
@@ -1370,7 +1370,7 @@
           { label: "Receipt", html: (r) => rcptOf[r.id] ? `<button type="button" class="btn small" data-open="${esc(rcptOf[r.id].storage_path)}" data-mime="${esc(rcptOf[r.id].mime || "")}" data-name="${esc(rcptOf[r.id].file_name)}">${ic("eye")} View</button>` : "—" },
           { label: "", html: (r) => tools("project_payments", r, `Project payment ${r.payment_no}`, { reload: () => V.project(id) }) }], rows: payments, foot: { amount: peso(pr.total_paid) }, empty: pr.status === "approved" ? "No payments yet." : "Payments can be recorded after the project is approved." })}</div>
         <div><b>Other Files</b>${E.filesHtml(att.filter((a) => a.kind !== "approval"), "No other files.")}</div>
-      </div><div class="wfoot">${tools("projects", pr, `Project ${pr.project_no}`, { reload: () => V.project(id), afterDelete: () => (location.hash = "projects") })}<button type="button" class="btn" id="pjStmt">${ic("print")} Print Payment Record</button>${E.closeBtns("#projects")}</div></div>`;
+      </div><div class="wfoot rec-foot">${tools("projects", pr, `Project ${pr.project_no}`, { reload: () => V.project(id), afterDelete: () => (location.hash = "projects") })}<button type="button" class="btn" id="pjStmt">${ic("print")} Print Payment Record</button>${E.closeBtns("#projects")}</div></div>`;
     E.bindFiles($("#main"));
     E.bindDocCards($("#main"), () => V.project(id));
     bindTools($("#main"));
@@ -1807,7 +1807,7 @@
       <div><b>Receipt</b>${E.filesHtml(att.filter((x) => x.kind !== "signed_form"), "No receipt uploaded.")}
         ${E.canWrite("billing") ? `<div class="fields wide" style="margin-top:6px">${E.fileField("vAddRcpt", "Add Receipt", 'accept="image/*,application/pdf" data-save-now')}</div>` : ""}</div>
       </div>
-      <div class="wfoot">${tools("pay_vouchers", v, `Voucher ${v.voucher_no}`, { reload: () => V.voucher(id), afterDelete: () => (location.hash = "paycompany/" + v.company_id) })}${E.closeBtns(`#paycompany/${v.company_id}`)}</div></div>`;
+      <div class="wfoot rec-foot">${tools("pay_vouchers", v, `Voucher ${v.voucher_no}`, { reload: () => V.voucher(id), afterDelete: () => (location.hash = "paycompany/" + v.company_id) })}${E.closeBtns(`#paycompany/${v.company_id}`)}</div></div>`;
     E.bindFiles($("#main"));
     E.bindDocCards($("#main"), () => V.voucher(id));
     bindTools($("#main"));
