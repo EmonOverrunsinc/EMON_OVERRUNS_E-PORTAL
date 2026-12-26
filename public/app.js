@@ -4553,6 +4553,7 @@
       if (page.querySelector(".idc-face, .idc-saved, .qc-card, .vd, .slog") && !page.querySelector(".idcol")) return;
       const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, h1, h2");
       paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
+      paperName = paperName.replace(/\s*\bSIGNED COPY\b.*/, ""); // 3.99.816: a printed upload shows only its number
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w, max); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W}mm;height:${p.H}mm">`; };
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.778: every paper like the Invoice: the waves inside its letterhead, its date in red above it, and its own name
