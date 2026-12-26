@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.829"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.832"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.829"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.832"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1983,7 +1983,7 @@
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
-    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.829: the expenses of the office, for the same people as the Budget
+    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.832: the expenses of the office, for the same people as the Budget
     { k: "modina", icon: "globe", label: "Modina Fashion", g: "Office" } // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
