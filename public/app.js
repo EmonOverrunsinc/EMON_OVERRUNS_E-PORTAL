@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.832"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.834"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.832"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.834"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -484,7 +484,7 @@
     if (s < 7 * 86400) return `${Math.floor(s / 86400)} day${s < 2 * 86400 ? "" : "s"} ago`;
     return mdy(iso);
   }
-  // 3.99.163: while a page loads: soft shining rows; 3.99.832: white cards shaped like the records (styles.css, .loading.sk).
+  // 3.99.163: while a page loads: soft shining rows; 3.99.834: white cards shaped like the records (styles.css, .loading.sk).
   // "Loading" is written only on a whole page (.sk-page); a page with several lists does not say it again and again
   const busy = (text = "Loading") => `<div class="loading sk" role="status" aria-label="${esc(text)}"><span class="sk-t${text === "Loading" ? " sk-q" : ""}"><span class="spin sm"></span>${esc(text)}</span><span class="sk-k"><i></i><i></i><i></i><i></i></span><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b sk-w"></i><i class="sk-b sk-w"></i></div>`;
 
@@ -2172,7 +2172,7 @@
   // 3.99.815: false while the page stands at the top (asking the browser for it lays out the whole new page at once)
   let scrolled = false;
   window.addEventListener("scroll", () => { scrolled = window.scrollY > 0; }, { passive: true });
-  // 3.99.832: AFTER LOADING, THE PAGE COMES IN SMOOTHLY (asked by EMON HASAN). When a loading box is replaced by the real
+  // 3.99.834: AFTER LOADING, THE PAGE COMES IN SMOOTHLY (asked by EMON HASAN). When a loading box is replaced by the real
   // content, that content rises a little into its place and becomes clear, all of it at once in a quarter second: nothing
   // waits for the movement, so no page opens later than before. Only opacity and position move (no layout, no painting).
   // Not for a page kept from before (it is already on the screen), nor for the same page drawn again after a change.

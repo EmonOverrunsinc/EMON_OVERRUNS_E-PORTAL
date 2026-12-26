@@ -7997,7 +7997,7 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
   #main .rec-foot > .btn.ok ~ .btn[data-go-back] + .btn { font-size: 11px; }
   .qcl-foot.rec-foot { position: relative; padding-top: 34px; } .qcl-foot.rec-foot > .qcl-note { position: absolute; top: 9px; left: 14px; }
 }
-/* 3.99.832: ONE LOOK FOR EVERY LOADING SCREEN (asked by EMON HASAN). A page or a list that loads shows white cards shaped like
+/* 3.99.834: ONE LOOK FOR EVERY LOADING SCREEN (asked by EMON HASAN). A page or a list that loads shows white cards shaped like
    the records that come, with one soft light passing over them (only moved, never painted again: light for the phone).
    A whole page shows number cards too. The cards wait a blink, so a fast answer never flashes them. The records then
    come in with a short smooth move (app.js, comeIn). */
