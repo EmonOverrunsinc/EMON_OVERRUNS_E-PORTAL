@@ -1312,7 +1312,7 @@
   const WAY_ART = {
     finger: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2"/><path class="g" d="M9 6.8a6 6 0 0 1 9 5.2v2"/>',
     idcard: '<rect x="2" y="4.5" width="20" height="15" rx="2.8"/><circle cx="8" cy="10" r="2.1"/><path d="M4.9 16c.4-1.7 1.6-2.6 3.1-2.6s2.7.9 3.1 2.6"/><path class="g" d="M14.5 10h4M14.5 14h4"/>',
-    nfc: '<rect x="2.5" y="2" width="10.5" height="20" rx="2.6"/><path d="M6.7 18.6h2.1"/><path class="g" d="M16 9.2a4.6 4.6 0 0 1 0 5.6M18.9 6.6a8.8 8.8 0 0 1 0 10.8"/>',
+    nfc: '<path d="M4.9 8.7a7 7 0 0 1 0 6.6M8.9 6.6a11.5 11.5 0 0 1 0 10.8M12.8 4.5a16 16 0 0 1 0 15"/><path class="g" d="M16.8 2.4a20.5 20.5 0 0 1 0 19.2"/>',
   };
   const wayArt = (k) => `<svg class="lg-art" viewBox="0 0 24 24" aria-hidden="true">${WAY_ART[k]}</svg>`;
   const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${wayArt(icon)}</span><b>${label}</b></button>`;
