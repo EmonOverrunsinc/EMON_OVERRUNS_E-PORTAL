@@ -635,7 +635,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.14"; }
+        public String version() { return "3.15"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface
@@ -685,6 +685,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean inBubble() { return MainActivity.this instanceof BubbleActivity; }
+
+        // 3.15: the chat people's photos ({person: address}) for the chat circles
+        @JavascriptInterface
+        public void faces(String json) { if (SITE.equals(origin) && json != null && json.length() < 300_000) Faces.save(MainActivity.this, json); }
 
         // the chat with this person was read in the portal
         @JavascriptInterface

@@ -954,8 +954,18 @@
     if (diff < 7) return d.toLocaleDateString("en-US", { weekday: "short" });
     return d.toLocaleDateString("en-US", d.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
   };
+  // 3.99.840: the Android app's chat circles show each person's photo: the app is told the photo addresses (public avatars)
+  let facesSent = "";
+  function appFaces() {
+    const A = window.EOAndroid;
+    try { if (typeof A?.faces !== "function") return; } catch (e) { return; }
+    const m = {}; for (const c of CH.contacts || []) if (c.id && c.avatar_path) m[c.id] = E.publicUrl("avatars", c.avatar_path);
+    const s = JSON.stringify(m); if (s === facesSent || s === "{}") return; facesSent = s;
+    try { A.faces(s); } catch (e) { /* older app */ }
+  }
   function renderContacts() {
     const box = $(".cp-contacts"); if (!box) return;
+    appFaces();
     const q = ($(".cp-q")?.value || "").trim().toLowerCase();
     const list = CH.contacts.filter((c) => !q || `${c.full_name} ${c.job_position}`.toLowerCase().includes(q));
     const tick = (c) => (c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : "");
