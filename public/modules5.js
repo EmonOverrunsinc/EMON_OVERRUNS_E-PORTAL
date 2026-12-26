@@ -331,7 +331,7 @@
       ${isAdmin() && open ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="fields wide"><label for="poNote">Note</label><input type="text" id="poNote" placeholder="Optional"></div>
         <p class="muted" style="margin:4px 0">Change prices · Negotiate</p>
         <div class="btnrow"><button type="button" class="btn ok" data-d="approve">${ic("check")} Approve</button><button type="button" class="btn" data-d="negotiate">${ic("edit")} Negotiate</button><button type="button" class="btn danger" data-d="cancel">Cancel Order</button></div></fieldset>` : ""}
-      </div><div class="wfoot">
+      </div><div class="wfoot rec-foot">
         ${open && (mine || isAdmin()) ? `<a class="btn" href="#editpo/${p.id}">${ic("edit")} Edit</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="poDel">${ic("trash")} Delete</button>` : ""}
         ${p.status === "approved" ? `${E.paperBtns("poPdf")}${(mine || isAdmin()) && !p.pending_update ? `<button type="button" class="btn" id="poUpd">${ic("edit")} Request Update</button>` : ""}` : ""}
         ${E.closeBtns("#purchase")}</div></div>`;

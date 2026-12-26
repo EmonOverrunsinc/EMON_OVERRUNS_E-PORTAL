@@ -8003,3 +8003,16 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
 }
 @media (max-height: 660px) { .login .xm-badge { display: none; } }
 @media print { .xm-lights, .xm-fw, .xm-badge { display: none; } }
+/* 3.99.830: the buttons at the end of a record page on the phone: ONE line, all the same size, a logo in place of the words
+   (the words stay for screen readers); only Back and Close keep their word */
+@media (max-width: 600px) {
+  .rec-foot, .window .wfoot.rec-foot { flex-wrap: nowrap; gap: 5px; padding-left: 12px; padding-right: 12px; }
+  .rec-foot > :is(.rtools, .paper-btns) { display: contents; }
+  #main .rec-foot .btn { flex: 1 1 0; width: auto; min-width: 0; height: 40px; min-height: 40px; margin: 0; padding: 0 2px; border-radius: 980px; display: inline-flex; align-items: center; justify-content: center; gap: 0; font-size: 0; white-space: nowrap; }
+  #main .rec-foot .btn .ic { display: block; flex: none; width: 20px; height: 20px; margin: 0; }
+  #main .rec-foot .btn[data-go-back], #main .rec-foot .btn[data-go-back] + .btn { font-size: 12.5px; }
+  #main .rec-foot .btn[data-go-back] .ic { width: 13px; height: 13px; }
+  #main .rec-foot > .btn.ok ~ .btn[data-go-back] { font-size: 0; } #main .rec-foot > .btn.ok ~ .btn[data-go-back] .ic { width: 20px; height: 20px; } /* 8 buttons (a voucher to collect): only the arrow */
+  #main .rec-foot > .btn.ok ~ .btn[data-go-back] + .btn { font-size: 11px; }
+  .qcl-foot.rec-foot { position: relative; padding-top: 34px; } .qcl-foot.rec-foot > .qcl-note { position: absolute; top: 9px; left: 14px; }
+}
