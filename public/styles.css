@@ -8019,3 +8019,65 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
 @keyframes skPass { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .loading.sk, .loading.sk::after { animation: none !important; } }
 @media print { .loading.sk::after { display: none; } }
+/* 3.99.835: the same lights and fireworks on the cards (dress() in app.js): a store, a customer, an employee, the office.
+   .xm-go = the card is on the screen: only then its fireworks play, 3 times */
+#main .xm-card { position: relative; overflow: hidden; isolation: isolate; }
+#main .xm-card > .xm-lights { position: absolute; z-index: -1; height: 17px; background-size: 72px 16.5px; }
+#main .xm-card > .xm-fw { position: absolute; z-index: -1; }
+.xm-card > .xm-fw svg { animation-name: none; animation-iteration-count: 3; }
+.xm-card.xm-go > .xm-fw svg { animation-name: xmburst; }
+#main .xm-card > .xm-fw svg:nth-child(1) { right: 10px; top: 24px; width: 74px; height: 74px; }
+#main .xm-card > .xm-fw svg:nth-child(2) { right: 78px; top: 72px; width: 46px; height: 46px; }
+#main .xm-card > .xm-fw svg:nth-child(3) { right: 22px; top: 104px; width: 54px; height: 54px; }
+#main .os-hero.xm-card { padding-top: 28px; }
+#main .ol-card > .ol-card-top.xm-card { padding-top: 24px; }
+#main .cust-hero.me-hero.xm-card { padding-top: 32px !important; }
+#main .cust-hero.xm-card > .xm-fw svg:nth-child(1) { top: 44px; }
+#main .ep-cover.xm-card > .xm-fw svg:nth-child(1) { top: 16px; width: 60px; height: 60px; }
+#main .ep-cover.xm-card > .xm-fw svg:nth-child(2) { right: 90px; top: 30px; width: 40px; height: 40px; }
+#main .ep-cover.xm-card > .xm-fw svg:nth-child(3) { right: 150px; top: 16px; width: 48px; height: 48px; }
+#main .cust-hero.xm-card > .xm-fw svg:nth-child(2) { top: 116px; }
+#main .me-hero.xm-card > .xm-fw svg:nth-child(1) { right: 4px; top: 18px; width: 50px; height: 50px; }
+#main .me-hero.xm-card > .xm-fw svg:nth-child(2) { right: 74px; top: 118px; }
+@media (min-width: 761px) { #main .os-hero.xm-card > .xm-fw { right: 210px; } }
+@media (max-width: 760px) {
+  #main .os-hero.xm-card > .xm-fw svg:nth-child(1) { right: 4px; top: 20px; width: 64px; height: 64px; }
+  #main .os-hero.xm-card > .xm-fw svg:nth-child(2) { right: 64px; top: 18px; width: 34px; height: 34px; }
+  #main .os-hero.xm-card > .xm-fw svg:nth-child(3) { right: 6px; top: 118px; width: 44px; height: 44px; }
+}
+/* white cards: darker colors */
+#main :is(.reg-card, .off-hours).xm-card { padding-top: 24px; }
+:is(.reg-card, .off-hours).xm-card > .xm-fw svg:nth-child(1) { color: #d6303c; }
+:is(.reg-card, .off-hours).xm-card > .xm-fw svg:nth-child(2) { color: #e0a100; }
+:is(.reg-card, .off-hours).xm-card > .xm-fw svg:nth-child(3) { color: #1d9a55; }
+#main .reg-card.xm-card > .xm-fw svg:nth-child(1) { right: 40px; top: auto; bottom: 6px; width: 40px; height: 40px; }
+#main .reg-card.xm-card > .xm-fw svg:nth-child(2) { right: 10px; top: 20px; width: 28px; height: 28px; }
+#main .reg-card.xm-card > .xm-fw svg:nth-child(3) { display: none; }
+#main .off-hours.xm-card > .xm-fw svg:nth-child(1) { right: 66px; top: 18px; width: 34px; height: 34px; }
+#main .off-hours.xm-card > .xm-fw svg:nth-child(n+2) { display: none; }
+@media (max-width: 600px) {
+  #cuRes table.grid.cards tr.xm-row { position: relative; padding-top: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top / 72px 16.5px, #fff !important; }
+  #cuRes tr.xm-boom::after { content: ""; position: absolute; right: 14px; top: 20px; width: 46px; height: 46px; opacity: .55; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60' fill='%23d6303c' stroke='%23d6303c' stroke-width='1.8' stroke-linecap='round'%3E%3Cg transform='rotate(0 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(30 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(60 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(90 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(120 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(150 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(180 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(210 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(240 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(270 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(300 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(330 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+  #cuRes tr.xm-boom.xm-go::after { animation: xmburst 2.4s ease-out 3 backwards; }
+}
+/* the side menu: a line of lights on top and between the groups, the badge, and the fireworks in the empty space on the
+   right of the words. On a phone they play twice after the menu has opened; on a computer they stand still */
+.drawer.xm { isolation: isolate; }
+.drawer.xm .drawer-head { padding-top: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top / 72px 16.5px; }
+.xm-menu { position: relative; margin: 0 12px 8px; text-align: center; }
+.xm-menu .xm-lights { display: none; }
+.xm-menu .xm-badge { width: 100%; box-sizing: border-box; font-size: 12px; padding: 5px 6px; }
+.xm-menu .xm-fw { z-index: -1; inset: 0 0 auto 0; height: 0; overflow: visible; }
+.xm-menu .xm-fw svg { animation-name: none; animation-iteration-count: 2; opacity: .5; }
+.xm-menu .xm-fw svg:nth-child(1) { animation-delay: .4s; color: #d6303c; right: 6px; top: 96px; width: 56px; height: 56px; }
+.xm-menu .xm-fw svg:nth-child(2) { color: #e0a100; right: 34px; top: 236px; width: 66px; height: 66px; }
+.xm-menu .xm-fw svg:nth-child(3) { color: #1d9a55; right: 4px; top: 384px; width: 54px; height: 54px; }
+.xm-menu .xm-fw svg:nth-child(4) { color: #2f6fd6; right: 40px; top: 540px; width: 60px; height: 60px; }
+.drawer.xm .drawer-sep { border-top: 0; padding-top: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top / 72px 16.5px; }
+@media (min-width: 900px) { .xm-menu .xm-fw svg:nth-child(2) { right: 2px; top: 230px; } .xm-menu .xm-badge { white-space: normal; text-wrap: balance; border-radius: 14px; } }
+@media (max-width: 899px) { body.drawer-open .xm-menu .xm-fw svg { animation-name: xmburst; } }
+/* the rent mark of a store: a long line goes on to the next one, it is never cut */
+.os-chips > span[class*="r-"] { max-width: 100%; box-sizing: border-box; white-space: normal; }
+.os-chips > span[class*="r-"] > svg { flex: none; }
+.os-chips > span[class*="r-"] > span { white-space: normal; }
+.os-chips .nb { white-space: nowrap; }

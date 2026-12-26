@@ -88,6 +88,7 @@
 @media (max-width: 899px)§.tb-search input::placeholder
 @media (max-width: 899px)§body.drawer-open .drawer
 @media (max-width: 899px)§body.drawer-open .scrim
+@media (max-width: 899px)§body.drawer-open .xm-menu .xm-fw svg
 @media (max-width: 900px)§#main .home-hero > .xm-badge
 @media (max-width: 900px)§#main .home-hero.xm
 @media (max-width: 900px)§#main .home-hero.xm > div
@@ -96,6 +97,8 @@
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(3)
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(4)
 @media (min-width: 701px)§#main .todo .todo-list
+@media (min-width: 900px)§.xm-menu .xm-badge
+@media (min-width: 900px)§.xm-menu .xm-fw svg:nth-child(2)
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
@@ -248,6 +251,9 @@
 §.drawer-sep
 §.drawer-x
 §.drawer-x .ic
+§.drawer.xm
+§.drawer.xm .drawer-head
+§.drawer.xm .drawer-sep
 §.emd-kpis > .loading.sk .sk-b
 §.emd-kpis > .loading.sk .sk-k
 §.empty
@@ -497,6 +503,15 @@
 §.xm-fw svg:nth-child(3)
 §.xm-fw svg:nth-child(4)
 §.xm-lights
+§.xm-menu
+§.xm-menu .xm-badge
+§.xm-menu .xm-fw
+§.xm-menu .xm-fw svg
+§.xm-menu .xm-fw svg:nth-child(1)
+§.xm-menu .xm-fw svg:nth-child(2)
+§.xm-menu .xm-fw svg:nth-child(3)
+§.xm-menu .xm-fw svg:nth-child(4)
+§.xm-menu .xm-lights
 §.xm-tree
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
