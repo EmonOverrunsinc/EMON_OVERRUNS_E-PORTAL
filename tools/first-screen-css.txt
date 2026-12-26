@@ -78,14 +78,15 @@
 @media (max-width: 760px)§.pf-copy,.pf-copy .nw
 @media (max-width: 760px)§footer .pf-copy,footer .pf-copy .nw,.pf-copy,.pf-copy .nw
 @media (max-width: 860px)§.dash-grid
-@media (max-width: 899px)§.drawer
 @media (max-width: 899px)§.dh-sw
+@media (max-width: 899px)§.drawer
 @media (max-width: 899px)§.drawer-head
 @media (max-width: 899px)§.drawer-x
 @media (max-width: 899px)§.scrim
 @media (max-width: 899px)§.tb-search input::placeholder
 @media (max-width: 899px)§body.drawer-open .drawer
 @media (max-width: 899px)§body.drawer-open .scrim
+@media (max-width: 899px)§body.drawer-open .xm-menu .xm-fw svg
 @media (max-width: 900px)§#main .home-hero > .xm-badge
 @media (max-width: 900px)§#main .home-hero.xm
 @media (max-width: 900px)§#main .home-hero.xm > div
@@ -94,6 +95,7 @@
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(3)
 @media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(4)
 @media (min-width: 701px)§#main .todo .todo-list
+@media (min-width: 900px)§.xm-menu .xm-badge
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
@@ -223,6 +225,7 @@
 §.cx-top
 §.dash-grid
 §.dash-grid > .box:not([hidden]):nth-last-child(1 of .box:not([hidden])):nth-child(odd of .box:not([hidden]))
+§.dh-sw
 §.drawer
 §.drawer .drawer-sep
 §.drawer .num
@@ -235,13 +238,15 @@
 §.drawer-head
 §.drawer-head > div
 §.drawer-head b
-§.drawer-head small
 §.drawer-head b,.drawer-head small,.dh-sw
-§.dh-sw
+§.drawer-head small
 §.drawer-logo
 §.drawer-sep
 §.drawer-x
 §.drawer-x .ic
+§.drawer.xm
+§.drawer.xm .drawer-head
+§.drawer.xm .drawer-sep
 §.empty
 §.empty.small
 §.es-view
@@ -286,10 +291,10 @@
 §.legal-ov
 §.legal-ov,.dev-ov
 §.legal-win
-§.lg-or
-§.lg-or::before,.lg-or::after
 §.lg-art
 §.lg-art .g
+§.lg-or
+§.lg-or::before,.lg-or::after
 §.lg-way
 §.lg-way b
 §.lg-ways
@@ -483,6 +488,15 @@
 §.xm-fw svg:nth-child(3)
 §.xm-fw svg:nth-child(4)
 §.xm-lights
+§.xm-menu
+§.xm-menu .xm-badge
+§.xm-menu .xm-fw
+§.xm-menu .xm-fw svg
+§.xm-menu .xm-fw svg:nth-child(1)
+§.xm-menu .xm-fw svg:nth-child(2)
+§.xm-menu .xm-fw svg:nth-child(3)
+§.xm-menu .xm-fw svg:nth-child(4)
+§.xm-menu .xm-lights
 §.xm-tree
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
