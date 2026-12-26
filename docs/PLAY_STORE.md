@@ -10,7 +10,12 @@ In the commands and file names below, `<version>` is the app version, currently 
 | Delete Account page | https://www.emonoverruns.online/delete-account |
 | App icon 512 × 512 | `apps/android/play/app-icon-512.png` |
 | Feature graphic 1024 × 500 | `apps/android/play/feature-graphic-1024x500.png` |
-| Phone screenshots 1080 × 1920 (made-up sample customers) | `apps/android/play/phone-1 … phone-6` |
+| Phone screenshots 1080 × 1920 | must be taken again for a public listing (old name); not needed for *Internal testing* |
+
+**No personal data on Google Play** (Emon's rule): no name, photo, home address or private phone of the Director, staff
+or customers in the listing, the pictures, the release notes or the developer profile. Use only the business name and
+the office address, email and phone. Google always shows an organization's legal name, address, email, phone and
+D-U-N-S number. Take new pictures signed in as a sample account, never as the Director.
 
 ## 1. Before you start (one time)
 
@@ -101,7 +106,7 @@ In the commands and file names below, `<version>` is the app version, currently 
       Privacy Policy: https://www.emonoverruns.online/privacy
 
 - **App icon**: `app-icon-512.png` · **Feature graphic**: `feature-graphic-1024x500.png`
-- **Phone screenshots**: `phone-1-sign-in.png` … `phone-6-invoices.png`
+- **Phone screenshots**: new ones, without any person's name (see the rule at the top)
 - **Category**: Business · **Email**: emonoverruns@gmail.com · **Website**: https://www.emonoverruns.online
 
 ## 3. Upload the app
