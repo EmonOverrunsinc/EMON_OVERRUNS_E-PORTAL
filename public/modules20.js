@@ -255,7 +255,7 @@
     };
   }
 
-  // ---------- THE OFFICE LEDGER (3.99.826, SQL 340: office_expenses, office_expense_save, office_expense_cancel) ----------
+  // ---------- THE OFFICE LEDGER (3.99.829, SQL 340: office_expenses, office_expense_save, office_expense_cancel) ----------
   // Every expense of the office is written here once; the Budget and the Analysis count it by themselves. The same people as the
   // Budget page. Nothing is deleted: a wrong expense is corrected or cancelled and stays in the book. Salaries, billing payments
   // and cash vouchers are counted from their own pages, so they are only told here.
