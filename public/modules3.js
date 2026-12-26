@@ -685,6 +685,14 @@
   }
   // CERTIFIED TRUE COPY (EMON HASAN only): 3.99.790: the original paper itself, opened by its own page, with red words and the
   // day it was certified (not for the Statement of Account). Its signature line is empty: he signs it by hand after printing.
+  async function certPrint(print) {
+    if (!S.mainDirector || !print) return;
+    await Promise.all([E.loadSigners?.([meId()])?.catch?.(() => {}), E.loadSignatures?.()?.catch?.(() => {})]);
+    const me = E.stampOf?.(meId(), S.profile?.full_name || "");
+    S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.APP };
+    try { await print(); } finally { setTimeout(() => { S.certNext = ""; }, 15000); }
+  }
+  E.certPrint = certPrint;
   async function certifiedCopy(type, no, btn) {
     if (!S.mainDirector) return;
     btn.disabled = true;
@@ -700,7 +708,6 @@
         if (row) hash = `${route}/${via ? row[via] : row.id}`;
       }
       if (!hash) return toast("The record could not be opened.", true);
-      await Promise.all([E.loadSigners?.([meId()])?.catch?.(() => {}), E.loadSignatures?.()?.catch?.(() => {})]);
       E.forgetPaper(key);
       location.hash = hash;
       for (let t = 0; t < 200 && !E.paper(key); t++) {
@@ -708,10 +715,8 @@
         if (location.hash.slice(1) !== hash) return; // another page was opened meanwhile
       }
       if (!E.paper(key)) return toast("This record has no paper to print.", true);
-      const me = E.stampOf?.(meId(), S.profile?.full_name || "");
-      S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.APP };
-      await E.paper(key)();
-    } finally { btn.disabled = false; setTimeout(() => { S.certNext = ""; }, 15000); }
+      await certPrint(E.paper(key));
+    } finally { btn.disabled = false; }
   }
   // the button under a found coverage certificate or collection voucher
   function certButton() {
