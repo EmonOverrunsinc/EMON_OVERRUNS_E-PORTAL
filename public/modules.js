@@ -37,7 +37,7 @@
     job_application: ["job_applications", "application_no"], payslip: ["payslips", "payslip_no"], order_letter: ["order_letters", "order_no"],
     pay_company: ["pay_companies", "name"], pay_account: ["pay_accounts", "account_name"], pay_voucher: ["pay_vouchers", "voucher_no"],
     stock_bill: ["stock_bills", "bill_no"],
-    outlet: ["outlets", "code"], outlet_sales: ["outlet_sales", "sale_date"], outlet_expense: ["outlet_expenses", "exp_date"] // 3.99.116
+    outlet: ["outlets", "code"], outlet_sales: ["outlet_sales", "sale_date"], outlet_expense: ["outlet_expenses", "exp_date"], office_expense: ["office_expenses", "exp_no"] // 3.99.116
   };
   async function ownerNo(ownerType, ownerId) {
     // a sales report line's file: the e-bill number and the receipt number, e.g. "MF-2026-0001 PN-55"
@@ -803,6 +803,7 @@
       [E.canWrite("customers"), "#newcustomer", "New Customer", "user", "Open an account"],
       [E.canWrite("eooffice"), "#newcustorder", "New Purchase Order", "order", "A customer's boxes"],
       [H("eooffice"), "#eooffice", "Manila Office", "box", "All office pages"],
+      [S.budgetOpen && E.canWrite("eooffice"), "#officeledger", "Office Ledger", "receipt", "Write an office expense"],
       [E.canWrite("creditmemos"), "#newcreditmemo", "New Credit Memo", "tag", "Lower a balance"],
       [E.canWrite("billing"), "#newvoucher", "New Payment Voucher", "receipt", "Pay a bill"],
       [isStaff() && H("purchase"), "#newpurchase", "New Lot Purchase", "order", "Buy a new lot"],
@@ -3489,7 +3490,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   // 3.99.441: DATA BACKUP: every main table in one Excel file (one sheet each), read page by page (the Director sees all)
   const BACKUP = [["Customers", "customers"], ["Invoices", "invoice_balances"], ["Payments", "payments_received"], ["Credit Memos", "credit_memos"],
-    ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Coverage", "order_insurance"],
+    ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Office Ledger", "office_expenses"], ["Coverage", "order_insurance"],
     ["Lot Purchases", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
     ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
     ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"], ["Open Boxes", "box_shares"]];

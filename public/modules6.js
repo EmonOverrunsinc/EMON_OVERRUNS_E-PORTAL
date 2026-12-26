@@ -48,13 +48,14 @@
     .filter((x) => E.hasModule(x[2]) && (!["eooffice", "purchase"].includes(x[2]) || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
   // 3.99.529: Employees and Payroll have their own menu (Employees)
-  const MNL = [["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
+  const MNL = [["officeledger", "Office Ledger", "receipt", "Expenses of the office, counted in the Budget", "__office"], ["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
     ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
     ["qctests", "QC Tests", "shield", "Quality checks of the goods", "eooffice"], ["cvouchers", "Collection Vouchers", "wallet", "Money to collect and collected", "eooffice"],
     // SQL 270: these three came from the Dhaka office
     ["purchase", "Lot Purchases", "order", "Purchase requests, negotiations and approvals", "purchase"], ["billing", "Billing", "building", "Company payments and vouchers", "billing"],
     ["inventory", "E-Bills", "box", "Shipment bills, release status and payments", "inventory"]];
   const mnlCount = {
+    officeledger: () => sb.from("office_expenses").select("id", { count: "exact", head: true }).eq("status", "saved").gte("exp_date", `${thisMonth()}-01`).then((r) => (r.error ? "" : `${E.many(r.count || 0, "expense")} this month`)),
     qctests: () => sb.from("qc_tests").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} QC test${r.count === 1 ? "" : "s"}`)),
     cvouchers: () => sb.from("collection_vouchers").select("id", { count: "exact", head: true }).eq("status", "unpaid").gte("pay_by", E.isoToday())
       .then((r) => (r.error ? "" : r.count ? `${r.count} to collect` : "Nothing to collect")),
@@ -71,7 +72,7 @@
   // 3.99.634: QC Tests and Collection Vouchers have their own pages (they were 2 tabs on this page)
   V.eooffice = async (tab, month) => {
     if (tab === "qc" || tab === "cv") { location.replace(tab === "qc" ? "#qctests" : `#cvouchers${month ? "/" + month : ""}`); return; }
-    const cards = MNL.filter((x) => (x[4] === "__dir" ? E.isAdmin() : E.hasModule(x[4]) && (!["eooffice", "purchase"].includes(x[4]) || E.isStaff())));
+    const cards = MNL.filter((x) => (x[4] === "__office" ? !!(S.mainDirector || S.budgetOpen) : E.hasModule(x[4]) && (!["eooffice", "purchase"].includes(x[4]) || E.isStaff())));
     E.shell("eooffice", "Manila Office", `<section class="off-hours" id="offHours" hidden></section><section class="off-door" id="offDoor" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
       ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>

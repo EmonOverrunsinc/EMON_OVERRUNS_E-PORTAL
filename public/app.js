@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.827"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.829"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.827"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.829"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -302,7 +302,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "budget", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -1094,14 +1094,15 @@
     // 2.2: the main Director (one account only) edits a customer's details; the job position shown with the user's
     // name (the Director is shown as Director). 3.0: both asked at the same time.
     // 3.99.747: the requests this employee may approve (SQL 316; Settings > Login & Access)
-    const [md, [emp], rq] = await Promise.all([
+    const [md, [emp], rq, bo] = await Promise.all([
       data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
       later,
-      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("my_requests").then((r) => r.data, () => null) : null
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("my_requests").then((r) => r.data, () => null) : null,
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("budget_open").then((r) => r.data, () => false) : false // 3.99.822: an office employee (SQL 339)
     ]);
     S.requestKinds = Array.isArray(rq?.kinds) ? rq.kinds : [];
     if (data && emp) { S.employee = emp; S.empId = emp.id || ""; }
-    S.mainDirector = md === true; S.position = (data && emp?.position) || "";
+    S.mainDirector = md === true; S.budgetOpen = bo === true; S.position = (data && emp?.position) || "";
     try { if (data && sessionStorage.getItem("eoAskPasskey") === "1") { sessionStorage.removeItem("eoAskPasskey"); setTimeout(askPasskey, 2500); } } catch (_) {}
     // 3.63: a staff login sees amounts only with "13 See Balances & History"; the screen carries the login's name (against screenshots)
     S.hideMoney = !!data && !["admin", "coadmin"].includes(data.role) && !data.modules?.includes("money");
@@ -1969,10 +1970,11 @@
 
   // ---------- shell: company header, top bar, slide-out menu ----------
   // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
+  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen);
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
-    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777
+    { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777; 3.99.822: the office employees too, to look only
     { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
     { k: "stock", icon: "warehouse", label: "Inventory", g: "Manufacturing", main: true }, // 3.99.787
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
@@ -1981,6 +1983,7 @@
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
+    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.829: the expenses of the office, for the same people as the Budget
     { k: "modina", icon: "globe", label: "Modina Fashion", g: "Office" } // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
@@ -2170,7 +2173,7 @@
   window.addEventListener("scroll", () => { scrolled = window.scrollY > 0; }, { passive: true });
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
-    const items = MENU.filter((m) => m.main ? !!S.mainDirector : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
+    const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
     const main = items.map((m, i) => `${m.g && m.g !== items[i - 1]?.g ? `<div class="drawer-sep">${m.g}</div>` : ""}<a href="#${m.k}" style="--i:${i}" class="${m.k === cur ? "active" : ""}"><span class="num">${ic(m.icon)}</span><span class="lbl">${esc(m.label)}</span></a>`).join("");
     const other = OTHER.filter((o) => o[2]()).map(([k, label, , icon], j) => `<a href="#${k}" style="--i:${items.length + j + 1}" class="sub ${k === cur ? "active" : ""}"><span class="num">${ic(icon)}</span><span class="lbl">${esc(label)}</span></a>`).join("");
     const av = avatarUrl();
@@ -2298,7 +2301,7 @@
     let timer = 0, turn = 0, at = -1;
     const seen = new Map(); // what was found for the words typed in the last minute
     const hide = () => { clearTimeout(timer); turn++; box.hidden = true; at = -1; };
-    const pagesFor = (t) => [...MENU.filter((m) => !m.main || S.mainDirector).map((m) => [m.k, m.label, m.icon]), ...OTHER.filter((o) => o[2]()).map((o) => [o[0], o[1], o[3]])]
+    const pagesFor = (t) => [...MENU.filter((m) => !m.main || mainItem(m.k)).map((m) => [m.k, m.label, m.icon]), ...OTHER.filter((o) => o[2]()).map((o) => [o[0], o[1], o[3]])]
       .filter(([k, l]) => l.toLowerCase().split(/\s+/).some((x) => x.startsWith(t)) && canOpen(k)).slice(0, 3)
       .map(([k, l, i]) => ({ kind: "Page", icon: i, title: l, sub: "", href: k }));
     const draw = (t, rows, busyNow) => {
