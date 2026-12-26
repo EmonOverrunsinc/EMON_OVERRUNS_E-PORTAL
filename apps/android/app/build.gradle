@@ -10,8 +10,8 @@ android {
         applicationId "com.emonoverruns.eportal"
         minSdk 24
         targetSdk 36
-        versionCode 23
-        versionName "3.13"
+        versionCode 24
+        versionName "3.14"
     }
 
     // The release key is not in this public repository: the APK is signed after the build (see apps/README.md).
