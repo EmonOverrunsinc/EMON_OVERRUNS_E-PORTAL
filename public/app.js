@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.814"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.816"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.814"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.816"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4515,6 +4515,7 @@
       if (page.querySelector(".idc-face, .idc-saved, .qc-card, .vd, .slog") && !page.querySelector(".idcol")) return;
       const t = !page.matches(".rc") && page.querySelector(".ph-title, .cvr-title, .ps-title, h1, h2");
       paperName = (t && t.firstChild?.textContent || paperName || title || "").split(/ [(—·]| \S*\d/)[0].trim().toUpperCase() || paperName;
+      paperName = paperName.replace(/\s*\bSIGNED COPY\b.*/, ""); // 3.99.816: a printed upload shows only its number
       const pic = (w, cls = "", max = 130) => { const p = hiddenWord(w, max); return `<img class="${cls}" src="${p.src}" alt="" style="width:${p.W}mm;height:${p.H}mm">`; };
       if (page.matches(".rc")) { if (paperName) page.insertAdjacentHTML("beforeend", `<div class="rc-word" aria-hidden="true">${pic(paperName)}</div>`); return; } // over the uploaded receipt, turned with it
       // 3.99.778: every paper like the Invoice: the waves inside its letterhead, its date in red above it, and its own name
