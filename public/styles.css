@@ -5518,9 +5518,11 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .lg-ways { display: flex; justify-content: center; gap: 10px; margin-top: 4px; }
 .lg-way { flex: 0 1 96px; display: grid; justify-items: center; gap: 5px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--ink, #1d1d1f); font: inherit; cursor: pointer; }
 .lg-way b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.lg-wic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #e8eefb; color: #1d4fb0; }
-.lg-wic .ic { width: 26px; height: 26px; }
-.lg-way:hover .lg-wic { background: #d5e0f8; }
+.lg-wic { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(145deg, #2f6fd6, #1a479f); color: #fff; box-shadow: 0 4px 10px rgba(29, 79, 176, .28); transition: transform .15s; }
+.lg-art { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lg-art .g { stroke: #ffc61a; }
+.lg-way:hover .lg-wic { transform: translateY(-2px); }
+.lg-way:active .lg-wic { transform: scale(.94); }
 .lg-way:focus-visible { outline: 2px solid #1d4fb0; outline-offset: 2px; }
 #clStep .btn.big, #clNew .btn.big { width: 100%; margin-top: 10px; }
 .lb-row .verify-link { font-weight: 600; }
@@ -5535,7 +5537,7 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 }
 .nfc-view { display: grid; place-items: center; padding: 26px 0 20px; }
 .nfc-ic { position: relative; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: #1d4fb0; color: #fff; }
-.nfc-ic .ic { width: 48px; height: 48px; }
+.nfc-ic .ic, .nfc-ic .lg-art { width: 48px; height: 48px; }
 .nfc-ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid #1d4fb0; }
 .nfc-off .nfc-ic { background: #8a94a8; }
 .nfc-off .nfc-ic::after { display: none; }

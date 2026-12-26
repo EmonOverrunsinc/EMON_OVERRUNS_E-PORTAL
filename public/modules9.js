@@ -678,7 +678,7 @@
       const code = String(t || "").trim();
       if (!/^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
       if (code.split("|")[1].toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
-      E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. It works with NFC Scan now.`));
+      E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. It works with NFC now.`));
     }, { title: "Scan the ID Card", hint: `First scan the QR code on the back of card ${card.card_no}.`, photo: false }));
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
