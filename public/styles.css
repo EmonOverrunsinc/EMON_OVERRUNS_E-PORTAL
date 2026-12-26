@@ -5038,8 +5038,8 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .cp-contact:hover, .cp-now button:hover { background: #f3f6fc; }
 .cp-contact.on { background: #e8f0fe; }
 .cp-contact:focus-visible, .cp-now button:focus-visible { outline: 3px solid #3768b5; outline-offset: -3px; }
-.cp-av { position: relative; flex: none; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: #1d4fb0; color: #fff; font-size: 17px; font-weight: 700; }
-.cp-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.cp-av { position: relative; flex: none; width: 54px; height: 54px; display: grid; grid-template: 100% / 100%; place-items: center; border-radius: 50%; background: #1d4fb0; color: #fff; font-size: 17px; font-weight: 700; }
+.cp-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
 .cp-av .dot { display: none; }
 .cp-av .dot.on { position: absolute; right: 1px; bottom: 1px; display: block; width: 14px; height: 14px; border-radius: 50%; background: #2fbf62; box-shadow: 0 0 0 2.500px #fff; }
 .cp-app, .cp-app img { border-radius: 14px; background: none; } .cv-head .cp-app, .cv-head .cp-app img { border-radius: 11px; }
@@ -5134,8 +5134,19 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
   .cv-msg { max-width: 80%; }
 }
 @media screen and (min-width: 701px) { .cp-x { position: absolute; z-index: 6; right: 14px; top: calc(12px + env(safe-area-inset-top, 0px)); } .cv-head { padding-right: 66px; } }
+/* 3.99.836: the Christmas and New Year look (festive() in app.js) on the list and on the head of a chat */
+.cp-list.xm { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(#fff 45%, #fff6dd); }
+.cp-list.xm > .xm-lights, .cp-list.xm > .xm-fw { z-index: -1; }
+.cp-list.xm > .xm-fw { opacity: .38; } /* names stay easy to read over them */
+.cp-list.xm .cp-head { padding-top: 28px; }
+.cp-list.xm > .xm-badge { flex: none; margin: 2px 16px 6px; padding: 6px 12px; font-size: 13px; }
+.cp-list.xm > .xm-fw svg:nth-child(1) { color: #d6303c; left: 8%; bottom: 150px; width: 104px; height: 104px; }
+.cp-list.xm > .xm-fw svg:nth-child(2) { color: #e0a100; right: 6%; bottom: 210px; width: 128px; height: 128px; }
+.cp-list.xm > .xm-fw svg:nth-child(3) { color: #1d9a55; left: 34%; bottom: 34px; width: 116px; height: 116px; }
+.cp-list.xm > .xm-fw svg:nth-child(4) { color: #2f6fd6; right: 5%; bottom: 60px; width: 86px; height: 86px; }
+.cv-head.xm { position: relative; padding-top: 24px; } .cv-head.xm > .xm-lights { height: 17px; background-size: 72px 16.5px; }
+@media screen and (min-width: 701px) { .chat-panel.xm .cp-x { top: calc(26px + env(safe-area-inset-top, 0px)); } .cp-sys .cp-who b, .cp-sys.new .cp-who b { font-size: 11.5px; } }
 /* the New Year 2027 look and greeting (until January 1, 2027) */
-.chat-panel.ny .cp-title::after { content: "2027"; display: inline-block; margin-left: 8px; padding: 3px 9px; border-radius: 99px; background: #0d1f4d; color: #ffd45c; font-size: 13px; font-weight: 800; line-height: 1.2; vertical-align: 4px; }
 .chat-panel.ny .cv-msgs { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='340' fill='none' stroke-width='2.5' stroke-linecap='round'%3E%3Cg stroke='%23f2b705' stroke-opacity='.3'%3E%3Cpath d='M70 42v16M70 92v16M37 75h16M87 75h16M47 52l11 11M82 87l11 11M93 52 82 63M58 87 47 98'/%3E%3C/g%3E%3Cg stroke='%231d5fe0' stroke-opacity='.17'%3E%3Cpath d='M222 172v22M222 232v22M181 213h22M241 213h22M193 184l15 15M236 227l15 15M251 184l-15 15M208 227l-15 15'/%3E%3C/g%3E%3Cg stroke='%23f2b705' stroke-opacity='.26'%3E%3Cpath d='M84 272v11M84 305v11M62 294h11M95 294h11M69 279l7 7M92 302l7 7M99 279l-7 7M76 302l-7 7'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 300px 340px; }
 .ny-offer { display: flex; align-items: center; gap: 12px; margin: 4px 10px 2px; padding: 10px 6px 10px 14px; border-radius: 18px; background: #0d1f4d; color: #fff; }
 .ny-offer > span { flex: 1; min-width: 0; display: grid; gap: 2px; } .ny-offer b { font-size: 15px; line-height: 1.25; } .ny-offer em { font-style: normal; color: #ffd45c; } .ny-offer small { font-size: 12.500px; line-height: 1.3; color: #cbd7f5; }
@@ -5143,11 +5154,11 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
 .ny-no { flex: none; width: 34px; height: 42px; margin-left: -8px; display: grid; place-items: center; border: 0; background: none; color: #cbd7f5; cursor: pointer; } .ny-no svg { width: 18px; height: 18px; }
 .ny-card { display: grid; justify-items: center; gap: 2px; width: min(260px, 100%); padding: 20px 18px 18px; border: 0; border-radius: 20px; color: #fff; text-align: center; cursor: pointer; background: #0d1f4d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 170' fill='none' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath stroke='%23ffd45c' d='M40 16v12M40 48v12M18 38h12M50 38h12M24 22l9 9M47 45l9 9M56 22l-9 9M33 45l-9 9'/%3E%3Cpath stroke='%236ea2ff' d='M218 24v9M218 51v9M200 42h9M227 42h9M205 29l7 7M224 48l7 7M231 29l-7 7M212 48l-7 7'/%3E%3C/svg%3E") 50% 0 / 260px 170px no-repeat; }
 .ny-card span { font-size: 14px; font-weight: 700; } .ny-card b { font-size: 46px; font-weight: 800; line-height: 1.05; color: #ffd45c; } .ny-card small { margin-top: 6px; font-size: 13px; line-height: 1.4; color: #dbe5ff; }
-.ny-show { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; overflow: hidden; text-align: center; color: #fff; background: #0a1840; cursor: pointer; animation: ny-in .25s ease-out; }
+.ny-show { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; overflow: hidden; text-align: center; color: #fff; background: #0a1840; cursor: pointer; animation: ny-in .25s ease-out; }
 .ny-show.out { opacity: 0; transition: opacity .5s; }
 .ny-show canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ny-show > div { position: relative; padding: 0 16px; animation: ny-up .7s cubic-bezier(.2, 1.4, .4, 1) .25s both; }
-.ny-show span { display: block; font-size: clamp(22px, 6vw, 30px); font-weight: 700; } .ny-show b { display: block; font-size: clamp(76px, 24vw, 116px); font-weight: 800; line-height: 1; color: #ffd45c; } .ny-show small { display: block; margin-top: 10px; font-size: 15px; color: #dbe5ff; }
+.ny-show span { display: block; font-size: clamp(22px, 6vw, 30px); font-weight: 700; } .ny-show b { display: block; font-size: clamp(76px, 24vw, 116px); font-weight: 800; line-height: 1; color: #ffd45c; } .ny-show p { max-width: 300px; margin: 14px auto 0; font-size: 16px; line-height: 1.45; } .ny-show small { display: block; margin-top: 16px; font-size: 14px; color: #dbe5ff; } .ny-show strong { color: #ffd45c; }
 @keyframes ny-in { from { opacity: 0; } }
 @keyframes ny-up { from { opacity: 0; transform: scale(.5); } }
 @media (prefers-reduced-motion: reduce) { .chat-panel { transition: none; } .cv-line.cv-new .cv-msg, .ny-show, .ny-show > div { animation: none; } }
