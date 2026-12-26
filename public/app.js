@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.844"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.845"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.844"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.845"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4834,7 +4834,7 @@
       boxTitle: details ? title : range, thead: `<tr>${cols.map((c) => th(c.label, c.num)).join("")}</tr>`, rows,
       rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${[c.num && "num", c.nw && "nw"].filter(Boolean).join(" ")}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
       totalRow: rows.length ? "" : `<tr><td colspan="${cols.length}">No records.</td></tr>`,
-      bottom: summary ? E.box(summary.title, `<table class="ptl"><thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>
+      bottom: summary ? E.box(summary.title, `<table class="ptl">${summary.cols ? `<thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>` : ""}
         <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) + sign : sign });
   }
 
