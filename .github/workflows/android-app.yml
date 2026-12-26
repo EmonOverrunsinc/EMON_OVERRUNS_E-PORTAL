@@ -68,11 +68,22 @@ jobs:
           set -o pipefail
           # Maven sometimes answers 429 (too many requests): wait and try again, nobody is awake to do it at 1 AM
           for n in 1 2 3; do
-            if ./gradlew --no-daemon assembleRelease bundleRelease 2>&1 | tee build.log; then exit 0; fi
+            if { ./gradlew --no-daemon assembleRelease && ./gradlew --no-daemon bundleRelease -Pplay; } 2>&1 | tee build.log; then exit 0; fi
             grep -qE "429|Too Many Requests|timed out" build.log || exit 1
             [ "$n" = 3 ] || sleep $((n * 90))
           done
           exit 1
+
+      - name: Only the APK updates itself, the Play Store bundle must not
+        working-directory: apps/android/app/build/outputs
+        run: |
+          has() { unzip -p "$1" "$2" | grep -aqE "$3"; }
+          has apk/release/app-release-unsigned.apk 'classes*.dex' "android-update.json"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt2" dump permissions \
+            apk/release/app-release-unsigned.apk | grep -q REQUEST_INSTALL_PACKAGES
+          if has bundle/release/app-release.aab 'base/dex/classes*.dex' "android-update.json"; then echo "The Play Store bundle still updates itself"; exit 1; fi
+          if has bundle/release/app-release.aab base/manifest/AndroidManifest.xml "REQUEST_INSTALL_PACKAGES"; then echo "The Play Store bundle still updates itself"; exit 1; fi
+          has bundle/release/app-release.aab base/manifest/AndroidManifest.xml "android.permission.CAMERA"
 
       - uses: actions/upload-artifact@v7
         if: always()

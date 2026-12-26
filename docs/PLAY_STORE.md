@@ -106,8 +106,8 @@ In the commands and file names below, `<version>` is the app version, currently 
 
 ## 3. Upload the app
 
-The Play Store does not allow an app that installs its own updates. Before the first upload the Play version must be
-built without `Updater.java` and the permission `REQUEST_INSTALL_PACKAGES`.
+The Play Store does not allow an app that installs its own updates. The `.aab` is therefore built without the updater
+(`-Pplay`, see `apps/android/app/src/play`); the APK for direct download keeps it.
 
 For staff only, *Internal testing* is the simplest: up to 100 people by email address, not visible in the store.
 
