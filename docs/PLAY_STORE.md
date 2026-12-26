@@ -106,9 +106,16 @@ In the commands and file names below, `<version>` is the app version, currently 
 
 ## 3. Upload the app
 
+The Play Store does not allow an app that installs its own updates. Before the first upload the Play version must be
+built without `Updater.java` and the permission `REQUEST_INSTALL_PACKAGES`.
+
+For staff only, *Internal testing* is the simplest: up to 100 people by email address, not visible in the store.
+
 1. **Test and release** › *Production* (Organization account) or *Closed testing* (Personal account) ›
    **Create new release**.
-2. **App signing**: keep **Google-generated key** (recommended) and continue.
+2. **App signing**: choose **your own key** (`eportal-release.jks`), not the Google-generated key. The phones have the
+   app signed with that key, so they can move to the Play Store version without uninstalling. This cannot be changed
+   later. (With the Google-generated key every phone must uninstall the old app first.)
 3. Upload `EMON-OVERRUNS-E-Portal-<version>.aab`. Release name: the version, for example `3.2`. Release notes: `First release on Google Play.`
 4. **Next › Save › Send for review.** Google's review usually takes a few days.
 
@@ -118,7 +125,8 @@ Play Console › **Test and release › App integrity › App signing** › copy
 *App signing key certificate* (it looks like `AB:CD:12:…`, it is not a password) and add it to
 `public/.well-known/assetlinks.json` next to the current one, so passkeys work in the app installed from the Play Store.
 
-Phones that have the old BMS APK: uninstall it once, then install the BMS from the Play Store.
+Phones that have the old BMS APK: with your own key (step 3.2) just install the BMS from the Play Store over it. Only
+with a Google-generated key must the old app be uninstalled first.
 
 ## Every later update
 Raise `versionCode` (and `versionName`) in `apps/android/app/build.gradle`; GitHub builds and signs the new `.aab`;

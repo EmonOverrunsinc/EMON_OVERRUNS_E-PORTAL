@@ -3,23 +3,54 @@
 # (Actions › Android app › the newest run › Artifacts). The release key is kept by EMON OVERRUNS, not in
 # this public repository: both are signed after download (see apps/README.md), or here when EMON OVERRUNS has put the
 # key in the repository's secrets (Settings › Secrets and variables › Actions): ANDROID_KEYSTORE_BASE64,
-# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Then the run also keeps E-Portal-Android-signed,
-# and (on main) publishes the signed APK as the release android-v<version>: a download link like the Windows app's,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Then the run also keeps E-Portal-Android-signed.
+#
+# PHONES GET AT MOST ONE UPDATE A NIGHT, AFTER 1:00 AM IN MANILA. A merge to main only builds the app, as a check; it
+# publishes nothing. The night run takes everything merged since the last update and, only when versionCode is higher
+# than the one the phones were last offered, publishes the signed APK as the release android-v<version>:
 # https://github.com/<repo>/releases/download/android-v<version>/EMON-OVERRUNS-E-Portal-<version>.apk
+# The 2:10 and 3:10 runs are second chances: they do nothing when the 1:10 run published or there is nothing new.
+# Urgent repair in the daytime: Actions > Android app > Run workflow on main, with "Publish now" ticked.
 name: Android app
 
 on:
   push:
     branches: [main]
     paths: ["apps/android/**", ".github/workflows/android-app.yml"]
+  schedule:
+    - cron: "10 17 * * *" # 17:10 UTC = 1:10 AM in Manila
+    - cron: "10 18 * * *"
+    - cron: "10 19 * * *"
   workflow_dispatch:
+    inputs:
+      publish_now:
+        description: "Publish now: send the update to all phones without waiting for 1 AM (urgent repairs, main only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
+  plan:
+    name: Is there an update for tonight?
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PUBLISH_NOW: ${{ inputs.publish_now }}
+        run: bash apps/android/night-plan.sh
+
   android:
     name: Android APK
+    needs: plan
+    if: needs.plan.outputs.build == 'yes'
     runs-on: ubuntu-24.04
     env:
       KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -35,7 +66,13 @@ jobs:
         working-directory: apps/android
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease bundleRelease 2>&1 | tee build.log
+          # Maven sometimes answers 429 (too many requests): wait and try again, nobody is awake to do it at 1 AM
+          for n in 1 2 3; do
+            if ./gradlew --no-daemon assembleRelease bundleRelease 2>&1 | tee build.log; then exit 0; fi
+            grep -qE "429|Too Many Requests|timed out" build.log || exit 1
+            [ "$n" = 3 ] || sleep $((n * 90))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -79,7 +116,7 @@ jobs:
           retention-days: 90
 
       - name: Publish the signed APK as a download (release android-v<version>)
-        if: env.KS_B64 != '' && github.ref == 'refs/heads/main'
+        if: env.KS_B64 != '' && needs.plan.outputs.publish == 'yes' && github.ref == 'refs/heads/main'
         working-directory: apps/android/app/build/outputs/signed
         env:
           GH_TOKEN: ${{ github.token }}
