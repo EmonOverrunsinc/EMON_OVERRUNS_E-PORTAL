@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.821"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.825"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.821"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.825"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1119,7 +1119,7 @@
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }
   const authRedirect = () => location.origin + location.pathname;
-  // 3.99.821: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
+  // 3.99.825: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
   // and the Dashboard. It comes and goes by itself every year (the date in Manila): Merry Christmas December 1 to 31,
   // Happy New Year with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
   function festive(now = new Date()) {
