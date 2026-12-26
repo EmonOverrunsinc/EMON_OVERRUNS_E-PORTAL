@@ -119,7 +119,8 @@
     ["idcards", "t_id_card", "ID Cards", () => isAdmin()],
     ["printreqs", "print", "Print Requests", () => isAdmin()]]; // 3.99.733: from the Download Log, which is gone
   // 3.99.659: the sections as icon tiles in one row
-  const empTabs = (on) => `<nav class="subnav reg-nav emp-nav emp-nav2" aria-label="Employee sections">${EMP_TABS.filter((x) => !x[3] || x[3]())
+  const empTabList = () => EMP_TABS.filter((x) => !x[3] || x[3]());
+  const empTabs = (on) => `<nav class="subnav reg-nav emp-nav emp-nav2${empTabList().length > 4 ? " five" : ""}" aria-label="Employee sections">${empTabList()
     .map(([k, icon, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${ic(icon)}<span>${l}</span></a>`).join("")}</nav>`;
   const safe = (p) => Promise.resolve(p).then((r) => (r && !r.error ? r.data || [] : []), () => []);
   const daysTo = (d) => (d ? Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(E.isoToday() + "T00:00:00Z")) / 86400000) : null);
