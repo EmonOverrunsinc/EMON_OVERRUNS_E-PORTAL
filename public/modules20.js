@@ -257,49 +257,74 @@
 
   // ---------- THE OFFICE LEDGER (3.99.829, SQL 340: office_expenses, office_expense_save, office_expense_cancel) ----------
   // Every expense of the office is written here once; the Budget and the Analysis count it by themselves. The same people as the
-  // Budget page. Nothing is deleted: a wrong expense is corrected or cancelled and stays in the book. Salaries, billing payments
-  // and cash vouchers are counted from their own pages, so they are only told here.
+  // Budget page. Nothing is deleted: a wrong expense is corrected or cancelled and stays in the book. Billing payments and
+  // cash vouchers are counted from their own pages, so they are only told here.
+  // 3.99.846: every salary payment stands in the book by itself, for EMON HASAN only. It is read from Payroll each time and never
+  // copied: a deleted payment is gone from here too, and the Budget and the Analysis keep counting it once, as Salaries.
   const SPENT_ON = { supplies: "Office Supplies", utilities: "Electricity and Water", internet: "Internet and Phone", rent: "Rent", transport: "Transport", food: "Food", repairs: "Repairs", permits: "Permits and Fees", equipment: "Equipment", other: "Other" };
   const PAID_BY = { cash: "Cash", bank: "Bank Transfer", gcash: "GCash", check: "Check", other: "Other" };
+  // the salaries of a month, as lines of the ledger: the month of the PAYSLIP counts, also when it was paid later (a December payslip
+  // paid in January stands in December, with its real pay date). The same rule as "Salaries" in the Budget (SQL 300, 342): no card
+  // fees, and a payslip from before the salary payments (issued_at empty) was paid on its pay date
+  async function salaryLines(from, to) {
+    const who = "employees(first_name,middle_name,last_name)", span = (q, month) => q.gte(month, from).lt(month, to).lte("pay_date", E.isoToday()).order("pay_date").order("id");
+    const [paid, old] = await Promise.all([
+      E.allRows(() => span(sb.from("salary_payments").select(`id, payment_no, payslip_id, amount, pay_date, method, created_at, payslips!inner(payslip_no, pay_type, period_month), ${who}`), "payslips.period_month")),
+      E.allRows(() => span(sb.from("payslips").select(`id, payslip_no, pay_type, period_month, net_pay, pay_date, created_at, ${who}`).is("issued_at", null), "period_month"))]);
+    if (paid.error || old.error) return { error: paid.error || old.error, rows: [] };
+    const line = (x, slip, no, amount, slipId) => ({ salary: slipId, id: x.id, exp_no: no, exp_date: x.pay_date, category: slip.pay_type === "advance" ? "Salary Advance" : "Salary", paid_to: (E.fullName(x.employees || {}) || "Employee").toUpperCase(), amount: num(amount), created_at: x.created_at,
+      note: slip.payslip_no && slip.payslip_no !== no ? `Payslip ${slip.payslip_no}` : "" });
+    const rows = [...(paid.data || []).filter((x) => x.method !== "ID CARD FEE").map((x) => line(x, x.payslips || {}, x.payment_no, x.amount, x.payslip_id)), ...(old.data || []).map((x) => line(x, x, x.payslip_no, x.net_pay, x.id))];
+    // the signed receipt of each payment is kept with its payslip: "SP-... Signed Copy"
+    const ids = [...new Set(rows.map((x) => x.salary))], files = [];
+    for (let i = 0; i < ids.length; i += 100) files.push(...((await E.allRows(() => sb.from("attachments").select("id, owner_id, file_name").eq("owner_type", "payslip").eq("kind", "receipt").in("owner_id", ids.slice(i, i + 100)).order("id"))).data || []));
+    for (const x of rows) x.signed = files.some((f) => f.owner_id === x.salary && String(f.file_name || "").startsWith(`${x.exp_no} `));
+    return { rows };
+  }
   V.officeledger = async (month) => {
     const boss = !!E.S.mainDirector, write = (boss || !!E.S.budgetOpen) && E.canWrite("eooffice");
     if (!boss && !E.S.budgetOpen) { location.hash = "dashboard"; return; }
     E.shell("officeledger", "Office Ledger", `<div id="olBody">${busy()}</div>`);
     const now = E.isoToday().slice(0, 7), first = nextMonth(now, -11), m = /^\d{4}-\d\d$/.test(month || "") && month <= now && month >= first ? month : now;
     const here = E.stillHere();
-    const [r, b] = await Promise.all([
+    const [r, b, pay] = await Promise.all([
       E.allRows(() => sb.from("office_expenses").select("*").gte("exp_date", `${m}-01`).lt("exp_date", `${nextMonth(m, 1)}-01`).order("exp_date").order("exp_no").order("id")),
-      sb.rpc("budget_month", { p_month: `${m}-01` })]);
+      sb.rpc("budget_month", { p_month: `${m}-01` }), boss ? salaryLines(`${m}-01`, `${nextMonth(m, 1)}-01`) : { rows: [] }]);
     if (!here()) return;
     if (r.error) {
       const old = /PGRST20[25]|42P01|schema cache|does not exist/i.test(`${r.error.code} ${r.error.message}`);
       $("#olBody").innerHTML = `<div class="empty">${old ? "The Office Ledger is not ready: server update 340 is missing." : esc(E.whyText(r.error))}</div>`;
       return;
     }
-    const rows = r.data || [], live = rows.filter((x) => x.status !== "cancelled"), kinds = {};
-    let run = 0; // the total of the month after each expense
-    for (const x of rows) { if (x.status !== "cancelled") { run += num(x.amount); kinds[x.category] = (kinds[x.category] || 0) + num(x.amount); } x.run = run; }
+    const book = r.data || [], live = book.filter((x) => x.status !== "cancelled"), kinds = {}, sums = (list) => list.reduce((t, x) => t + num(x.amount), 0);
+    const spent = sums(live), salaries = sums(pay.rows), rows = [...book, ...pay.rows].sort((x, y) => (x.exp_date < y.exp_date ? -1 : x.exp_date > y.exp_date ? 1 : new Date(x.created_at) - new Date(y.created_at)));
+    let run = 0; // the total of the month after each line
+    for (const x of live) kinds[x.category] = (kinds[x.category] || 0) + num(x.amount);
+    for (const x of rows) { if (x.status !== "cancelled") run += num(x.amount); x.run = run; }
     rows.reverse(); // the newest first
-    const files = rows.length ? (await E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id"))).data || [] : [];
+    const files = book.length ? (await E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id"))).data || [] : [];
     if (!here()) return;
     const filesOf = (x) => files.filter((f) => f.owner_id === x.id);
     const lines = b.data?.lines || [], mine = lines.find((l) => l.line === "expenses");
-    const area = budgetArea("expenses", "Office Expenses", [{ line: "expenses", budget: mine?.budget, spent: run }]);
-    const also = lines.filter((l) => ["salaries", "office", "suppliers"].includes(l.line));
+    const area = budgetArea("expenses", "Office Expenses", [{ line: "expenses", budget: mine?.budget, spent }]);
+    const also = lines.filter((l) => ["office", "suppliers"].includes(l.line) || (l.line === "salaries" && !!pay.error));
     const go = (x, dir) => `<a class="btn small icon" href="#officeledger/${x}" aria-label="${esc(monthText(x))}">${ic(dir)}</a>`;
     const byKind = Object.entries(kinds).sort((x, y) => y[1] - x[1]);
     $("#olBody").innerHTML = `
-      <div class="bg-top"><div class="bg-month">${m > first ? go(nextMonth(m, -1), "back") : ""}<span><b>${esc(monthText(m))}</b><small>${E.many(live.length, "expense")}</small></span>${m < now ? go(nextMonth(m, 1), "next") : ""}</div>
+      <div class="bg-top"><div class="bg-month">${m > first ? go(nextMonth(m, -1), "back") : ""}<span><b>${esc(monthText(m))}</b><small>${E.many(live.length, "expense")}${pay.rows.length ? `, ${E.many(pay.rows.length, "salary payment")}` : ""}</small></span>${m < now ? go(nextMonth(m, 1), "next") : ""}</div>
         ${write ? `<button type="button" class="btn primary" id="olAdd">${ic("plus")} Add Expense</button>` : ""}</div>
       <section class="bg-card bg-all ${area.state}"><div><header><h3>Office Expenses</h3>${E.pill(...BUDGET_MARK[area.state])}</header>${budgetTop(area)}<footer><a class="btn small" href="#budget/${m}">${ic("wallet")} Open Budget</a></footer></div>
-        <div class="bg-side">${byKind.length ? byKind.map(([k, v]) => `<p><span>${esc(SPENT_ON[k] || k)}</span><b>${bphp(v)}</b></p>`).join("") : "<p><span>No expense in this month yet.</span></p>"}</div></section>
-      <h2 class="bg-h">Expenses</h2>
+        <div class="bg-side">${byKind.length ? byKind.map(([k, v]) => `<p><span>${esc(SPENT_ON[k] || k)}</span><b>${bphp(v)}</b></p>`).join("") : "<p><span>No expense in this month yet.</span></p>"}
+          ${pay.rows.length ? `<p><span>Salaries</span><b>${bphp(salaries)}</b></p><p class="ol-all"><span>All together</span><b>${bphp(spent + salaries)}</b></p>` : ""}</div></section>
+      ${pay.error ? `<div class="banner warn">The salaries could not be loaded: ${esc(E.whyText(pay.error))}</div>` : ""}
+      <h2 class="bg-h">${boss ? "Expenses and Salaries" : "Expenses"}</h2>
       <div id="olRows">${E.grid({ cols: [{ label: "Date", get: (x) => mdy(x.exp_date) }, { label: "No", get: (x) => x.exp_no }, { label: "Type", get: (x) => SPENT_ON[x.category] || x.category }, { label: "Paid To", wrap: true, html: (x) => `<b>${esc(x.paid_to)}</b>` },
-        { label: "Note", wrap: true, get: (x) => x.note || "" }, { label: "Receipt", html: (x) => (filesOf(x).length ? E.pill("paid", "YES") : "") }, { label: "Status", html: (x) => (x.status === "cancelled" ? E.pill("overdue", "CANCELLED") : x.corrected_at ? E.recMark("fix") : "") },
+        { label: "Note", wrap: true, get: (x) => x.note || "" }, { label: "Receipt", html: (x) => ((x.salary ? x.signed : filesOf(x).length) ? E.pill("paid", "YES") : "") }, { label: "Status", html: (x) => (x.salary ? E.pill("paid", "PAID") : x.status === "cancelled" ? E.pill("overdue", "CANCELLED") : x.corrected_at ? E.recMark("fix") : "") },
         { label: "Amount", num: true, html: (x) => (x.status === "cancelled" ? `<s>${bpeso(x.amount)}</s>` : `<b>${bpeso(x.amount)}</b>`) }, { label: "Total", num: true, get: (x) => bpeso(x.run) }], rows, onRow: true, limit: 50, empty: write ? "No expense yet. Press Add Expense." : "No expense in this month." })}</div>
+      ${boss ? "" : `<p class="ol-say">Salaries are counted by themselves. Do not write them here.</p>`}
       ${also.length ? `<h2 class="bg-h">Also in the Office Budget</h2><section class="bg-card"><p class="ol-say">Counted from their own pages. Do not write them here again.</p><div class="bg-list">${also.map((l) => `<p><span>${esc(l.label)}</span><b>${bphp(l.spent)}</b></p>`).join("")}</div></section>` : ""}`;
     if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m);
-    E.bindGrid($("#olRows"), rows, (x) => showExpense(x, filesOf(x), m, boss, write));
+    E.bindGrid($("#olRows"), rows, (x) => (x.salary ? (location.hash = `payslip/${x.salary}`) : showExpense(x, filesOf(x), m, boss, write)));
     E.setRecords(`Expenses: ${live.length}`);
   };
   function showExpense(x, files, m, boss, write) {
@@ -348,6 +373,12 @@
       if (!data.category) return stop("#oxKind", "Please choose the type.");
       if (!data.paid_to) return stop("#oxWho", "Please enter who was paid.");
       btn.disabled = true;
+      // a salary is in the book already; only EMON HASAN sees salaries, so only he is asked
+      if (!x && E.S.mainDirector) {
+        const at = new Date(`${data.date}T12:00:00`), near = (by) => { const d = new Date(at); d.setDate(d.getDate() + by); return E.isoDay(d); };
+        const { data: same } = await sb.from("salary_payments").select("payment_no, pay_date").eq("amount", data.amount).gte("pay_date", near(-3)).lte("pay_date", near(3)).limit(3);
+        if (same?.length && !(await E.confirmBox(`A salary of the same amount is in the ledger already: <b>${esc(same.map((s) => `${s.payment_no} of ${mdy(s.pay_date)}`).join(", "))}</b>. Is this another expense?`, { title: "Written Twice?", ok: "Yes, Save It" }))) { btn.disabled = false; return; }
+      }
       const save = (sure) => sb.rpc("office_expense_save", { p_id: x?.id || null, p_data: sure ? { ...data, sure: true } : data });
       let { data: r, error } = await save(false);
       if (!error && r?.twice) {
