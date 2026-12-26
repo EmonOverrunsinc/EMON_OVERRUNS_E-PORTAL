@@ -776,6 +776,22 @@ test("Office Ledger: the office writes and reads it, nothing is deleted, the Bud
   assert.equal(Number(last(ok, `select public.budget_save(${D}, '{"expenses": 900}');`, "select l ->> 'budget' from jsonb_array_elements(public.budget_month() -> 'lines') l where l ->> 'line' = 'expenses';")), 900);
 });
 
+test("Salaries: each counts once, in the month of its payslip, also when it is paid in another month", { skip }, () => {
+  const E1 = "40000000-0000-4000-8000-0000000000b2", M = "date_trunc('month', (now() at time zone 'Asia/Manila'))::date", id = (n) => `60000000-0000-4000-8000-00000000000${n}`;
+  // [payslip month, pay date, amount, method]; the fifth is from before the salary payments: no payment of its own
+  const slips = [[`(${M} - interval '1 month')::date`, M, 100, "CASH"], [`(${M} - interval '2 months')::date`, `(${M} - interval '2 months')::date + 9`, 20, "CASH"], [`(${M} - interval '1 month')::date`, `(${M} - interval '2 months')::date + 9`, 3, "CASH"], [M, M, 5000, "ID CARD FEE"]];
+  const setup = `reset role; set local session_replication_role = replica; delete from public.salary_payments; delete from public.payslips;
+    insert into public.employees (id, employee_no, first_name, last_name, status) values ('${E1}', 'EOID-2026-0092', 'Pay', 'Day', 'active');
+    ${slips.map(([month, day, a, how], i) => `insert into public.payslips (id, payslip_no, employee_id, period_month, pay_date, basic_pay, issued_at) values ('${id(i)}', 'PS-T${i}', '${E1}', ${month}, ${month}, 9000, now());
+      insert into public.salary_payments (payment_no, employee_id, payslip_id, amount, pay_date, method) values ('SP-T${i}', '${E1}', '${id(i)}', ${a}, ${day}, '${how}');`).join("\n")}
+    insert into public.payslips (id, payslip_no, employee_id, period_month, pay_date, basic_pay) values ('${id(9)}', 'PS-T9', '${E1}', (${M} - interval '1 month')::date, ${M}, 7);
+    set local session_replication_role = origin; set local role authenticated;`;
+  const months = JSON.parse(as("boss", `${setup} select public.business_numbers() -> 'months'`).split("\n").filter(Boolean).pop()).map((m) => Number(m.salaries || 0));
+  assert.deepEqual(months.slice(-4), [0, 20, 110, 0]);
+  const spent = as("boss", `${setup} select l ->> 'spent' from jsonb_array_elements(public.budget_month((${M} - interval '1 month')::date) -> 'lines') l where l ->> 'line' = 'salaries'`).split("\n").filter(Boolean).pop();
+  assert.equal(Number(spent), 110);
+});
+
 test("Reach customers: one group each, the answer takes the customer off the list, only for the Customers menu", { skip }, () => {
   const id = (n) => `20000000-0000-4000-8000-0000000001${n}`, D = "(now() at time zone 'Asia/Manila')::date";
   const people = [["11", "BOUGHT", 60, [5, 200]], ["12", "STOPPED", 400, [50, 100]], ["13", "NEVER", 20, []], ["14", "NEW", 2, []], ["15", "REGULAR", 90, [30]], ["16", "GONE", 900, [500]], ["17", "SHOPACC", 90, [60]]];
