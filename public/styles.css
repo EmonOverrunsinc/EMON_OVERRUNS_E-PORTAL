@@ -7281,9 +7281,23 @@ html { touch-action: pan-x pan-y; }
 .page .fm-ret .fm-rt tbody td { height: 6.4mm; padding-top: 0; padding-bottom: 0; vertical-align: middle; }
 .page .fm-ret .fm-rt tfoot td { height: 7mm; }
 .page .fm-ret .fm-rem { height: 15mm; }
-/* 3.99.672: the menu's BMS version stays on one line (a wider number like 672 broke it onto 2 lines and moved the menu) */
+/* 3.99.824: the top of the menu on 3 lines: the company, the full name of the software, the version; each stays on one line */
 .drawer-head > div { min-width: 0; }
-.drawer-head small { display: block; white-space: nowrap; letter-spacing: 0; font-size: 9.5px; }
+.drawer-head b, .drawer-head small, .dh-sw { display: block; white-space: nowrap; }
+.dh-sw { margin: 2px 0 1px; font-size: 9px; line-height: 1.25; font-weight: 700; letter-spacing: 0; color: #a87b00; }
+.drawer-head small { letter-spacing: 0; font-size: 9.5px; line-height: 1.25; }
+@media (max-width: 899px) {
+  .drawer { width: min(312px, 88vw); }
+  .drawer-head { padding-left: 14px; padding-right: 10px; }
+  .drawer-x { width: 36px; height: 36px; }
+  .dh-sw { font-size: min(10px, 2.65vw); }
+}
+@media screen and (min-width: 900px) {
+  .drawer-head { padding-right: 8px; }
+  .drawer-head .drawer-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; }
+  .drawer-head .drawer-x::before { content: ""; position: absolute; inset: -6px; }
+  .drawer-head .drawer-x .ic { width: 14px; height: 14px; }
+}
 /* 3.99.673: CORRECTED right under the paper's title, lined up with its right end */
 .page .ph-tw { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
 .page .ph-tw > .ph-title { align-self: auto !important; }
