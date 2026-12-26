@@ -264,11 +264,12 @@
 §.legal-win
 §.lg-or
 §.lg-or::before,.lg-or::after
+§.lg-art
+§.lg-art .g
 §.lg-way
 §.lg-way b
 §.lg-ways
 §.lg-wic
-§.lg-wic .ic
 §.linkbtn
 §.loading
 §.loading .dots::after
