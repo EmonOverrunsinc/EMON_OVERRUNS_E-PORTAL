@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.840"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.841"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.840"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.841"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4671,7 +4671,7 @@
         if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${topLeft ? `<span>${esc(topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
       });
       if (!paperName || opts.nameTop) return;
-      const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > .cvr-bar", page);
+      const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > :is(.cvr-bar, .cvr-wd)", page);
       if (row) row.insertAdjacentHTML("beforeend", pic(paperName, "sys-word", page.matches(".a5l") ? 84 : 56));
       else if (feet.length) feet.forEach((f) => f.insertAdjacentHTML("beforebegin", pic(paperName, "cvr-word", 62)));
       else page.insertAdjacentHTML("beforeend", `<div class="pg-name one" aria-hidden="true">${pic(paperName, "own")}</div>`);
@@ -4822,7 +4822,7 @@
 
   // A list on paper with the letterhead of every paper: whose list, the lines (as many as fit on each page), the summary.
   // details: [label, value] pairs under the name of the list.
-  function listingPages({ title, range, cols, rows, summary, details }) {
+  function listingPages({ title, range, cols, rows, summary, details, sign = "" }) {
     const E = window.EO;
     const th = (c, num) => `<th class="${num ? "num" : ""}">${esc(c)}</th>`, td = (v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`;
     const name = title.toUpperCase();
@@ -4830,10 +4830,10 @@
       head: E.printHead(name), contHead: E.printHead(name),
       top: details ? E.box(range, `<div class="pgrid2">${details.map(([k, v]) => E.cell(k, v)).join("")}</div>`) : "",
       boxTitle: details ? title : range, thead: `<tr>${cols.map((c) => th(c.label, c.num)).join("")}</tr>`, rows,
-      rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${c.num ? "num" : ""}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
+      rowHtml: (r) => `<tr>${cols.map((c) => `<td class="${[c.num && "num", c.nw && "nw"].filter(Boolean).join(" ")}">${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`,
       totalRow: rows.length ? "" : `<tr><td colspan="${cols.length}">No records.</td></tr>`,
       bottom: summary ? E.box(summary.title, `<table class="ptl"><thead><tr>${summary.cols.map((c, i) => th(c, i)).join("")}</tr></thead>
-        <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) : "" });
+        <tbody>${summary.rows.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}<tr class="ptl-tot">${summary.total.map(td).join("")}</tr></tbody></table>`) + sign : sign });
   }
 
   // ---------- 3.99.792: THE PRINT BUTTON OF A LOG (EMON HASAN) ----------
