@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.818"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.820"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.818"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.820"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1308,7 +1308,7 @@
     };
   }
 
-  // 3.99.818: the 3 logos under Sign In: bold white lines with a touch of gold (class g) on a blue tile
+  // 3.99.820: the 3 logos under Sign In: bold white lines with a touch of gold (class g) on a blue tile
   const WAY_ART = {
     finger: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2"/><path class="g" d="M9 6.8a6 6 0 0 1 9 5.2v2"/>',
     idcard: '<rect x="2" y="4.5" width="20" height="15" rx="2.8"/><circle cx="8" cy="10" r="2.1"/><path d="M4.9 16c.4-1.7 1.6-2.6 3.1-2.6s2.7.9 3.1 2.6"/><path class="g" d="M14.5 10h4M14.5 14h4"/>',
@@ -1906,7 +1906,7 @@
     }
     location.hash = home || "#dashboard";
   }
-  // 3.99.817: the end of a record page: Back = the page before (else the list the record is in), Close = the Dashboard
+  // 3.99.818: the end of a record page: Back = the page before (else the list the record is in), Close = the Dashboard
   const closeBtns = (list) => `<button type="button" class="btn" data-go-back="${esc(list)}">${ic("back")} Back</button><a class="btn" href="#dashboard">Close</a>`;
   document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-go-back]"); if (b) goBack(b.dataset.goBack); });
   // 3.99.180: a + button beside the Back button (Customers, Invoices and Payments lists): it opens a menu that goes straight to
@@ -4188,6 +4188,9 @@
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .inv-sealsig")];
           const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
           const cut = blocks.find(el => {
+            // 3.99.818: .soa-flow (the Outlet Statement): a long table fills this page and goes on to the next, never moved whole
+            if (el.matches(".soa-flow, .soa-flow > table, .soa-doc")) return false;
+            if (el.closest(".soa-flow > table > tfoot")) return el.getBoundingClientRect().bottom > bottom;
             if (el.closest("thead,tfoot") || furniture.some(f => f.contains(el))) return false;
             if (flow && el !== flow && (el.contains(flow) || el === flow)) return false;
             if (flow && el === flow) return false;
@@ -4196,8 +4199,13 @@
           });
           if (!cut) break;
           let start = cut;
+          const part = cut.closest(".soa-flow");
+          if (part) { // at least 3 lines under the title; the total never goes alone
+            const rows = [...part.querySelectorAll(":scope > table > tbody > tr")], at = cut.closest("tfoot") ? Math.max(0, rows.length - 2) : rows.indexOf(cut.closest("tr"));
+            start = at < 3 ? part : rows[at];
+          }
           // A heading and the first row belong on the same sheet.
-          if (cut.matches("tr") && !cut.previousElementSibling) start = cut.closest("table") || cut;
+          else if (cut.matches("tr") && !cut.previousElementSibling) start = cut.closest("table") || cut;
           // 3.99.549: a flowing list: at least 2 lines stay together; the bottom (total, signatures) never goes alone to a page:
           // the last lines of the list go with it
           if (flow) {
