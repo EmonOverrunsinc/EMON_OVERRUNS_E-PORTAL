@@ -836,7 +836,11 @@
   // ======================================================================
   // Messages — chat between admin and employees, with photos and documents
   // ======================================================================
-  const CH = { other: null, contacts: [], msgs: [], timer: null, tick: 0, busy: false };
+  // 3.99.823: like Messenger: the list shows the last message of each chat, a message shows at once while it is being sent,
+  // messages one after another stay together, a like in one tap, and the New Year greeting (NY below).
+  const CH = { other: null, contacts: [], msgs: [], last: new Map(), lastKey: "", shown: null, sending: Promise.resolve(), timer: null, tick: 0, busy: false };
+  const BMS_NAME = `EMON OVERRUNS<br>BUSINESS MANAGEMENT SOFTWARE<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
+  const BMS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp" alt=""></span>';
   const markingRead = new Set();
   let contactsLoad = 0;
   function openChat(withId) {
@@ -845,15 +849,14 @@
     let p = $(".chat-panel");
     if (!p) {
       p = document.createElement("div");
-      p.className = "chat-panel";
+      p.className = `chat-panel${nySeason() ? " ny" : ""}`;
       p.setAttribute("role", "dialog");
       p.setAttribute("aria-label", "Messages");
-      p.innerHTML = `<div class="cp-head"><button type="button" class="cp-back" aria-label="Back to people">${ic("back")}</button><div class="cp-title">${ic("chat")} Messages</div><button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
-        <div class="cp-body"><aside class="cp-list">${E.alertBar?.() || ""}<input type="search" class="cp-q" placeholder="Search people" aria-label="Search people"><div class="cp-contacts">${busy()}</div></aside>
+      p.innerHTML = `<div class="cp-body"><aside class="cp-list"><div class="cp-head"><div class="cp-title">Messages</div><button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
+          ${E.alertBar?.() || ""}<input type="search" class="cp-q" placeholder="Search people" aria-label="Search people"><div class="cp-contacts">${busy()}</div></aside>
           <section class="cp-conv"><div class="cp-empty">${ic("chat")}<p>Select a conversation.</p></div></section></div>`;
       document.body.appendChild(p);
       $(".cp-x", p).onclick = closeChat;
-      $(".cp-back", p).onclick = () => { p.classList.remove("in-conv"); CH.other = null; };
       $(".cp-q", p).oninput = () => renderContacts();
       bubbleOffer(p);
     }
@@ -878,9 +881,17 @@
     bar.className = "cp-bubble";
     bar.innerHTML = `<span class="cp-bubble-c">${ic("chat")}</span><span><b>Chat bubbles</b><small>New messages float on your screen as a circle, like Messenger.</small></span>
       <button type="button" class="btn small primary cp-bubble-on">Turn on</button><button type="button" class="cp-bubble-x" aria-label="Not now">${ic("x")}</button>`;
-    $(".cp-list", p).prepend(bar);
+    $(".cp-head", p).after(bar);
     $(".cp-bubble-on", bar).onclick = () => { toast("Choose \u201cAll conversations can bubble\u201d, then come back."); try { A.openBubbles(); } catch (e) {} bar.remove(); };
     $(".cp-bubble-x", bar).onclick = () => { localStorage.setItem("eo-bubble-offer", "no"); bar.remove(); };
+  }
+  // phone: from a chat back to the list
+  function backToList() {
+    stopVoice(true); stopPlaying();
+    CH.other = null; CH.msgs = [];
+    $(".chat-panel")?.classList.remove("in-conv");
+    $(".chat-panel .cp-conv").innerHTML = "";
+    renderContacts(); loadContacts();
   }
   V.chat = async (id) => { location.replace("#dashboard"); setTimeout(() => openChat(id), 0); }; // 3.99.290: #chat/<person> opens that chat
   function chatKey(e) { if (e.key === "Escape" && !$(".modal") && $(".chat-panel.open")) closeChat(); }
@@ -889,7 +900,7 @@
     if (E.bubble && E.S.session) return; // 3.99.735: in the chat bubble Messages stays open (Android closes the bubble)
     clearInterval(CH.timer); CH.timer = null; CH.other = null;
     stopVoice(true); stopPlaying(); // 3.99.724
-    CH.contacts = []; CH.msgs = []; CH.sysUnread = 0; contactsLoad++;
+    CH.contacts = []; CH.msgs = []; CH.last.clear(); CH.lastKey = ""; CH.sysUnread = 0; contactsLoad++;
     p.classList.remove("open");
     document.removeEventListener("keydown", chatKey);
     CH.closing = setTimeout(() => p.remove(), 320);
@@ -908,8 +919,28 @@
       return;
     }
     CH.contacts = data || [];
+    headState(CH.contacts.find((c) => c.id === CH.other));
     renderContacts();
+    await loadLast();
     if (CH.other !== "__portal") await loadPortalChat();
+  }
+  // the last message of each chat; asked again only when a time or an unread count of the list changed
+  async function loadLast() {
+    const key = CH.contacts.map((c) => c.id + c.last_at + c.unread).join(), me = meId();
+    if (key === CH.lastKey) return;
+    const { data, error } = await sb.from("messages").select("sender_id, recipient_id, body, file_mime, created_at").or(`sender_id.eq.${me},recipient_id.eq.${me}`).order("created_at", { ascending: false }).limit(300);
+    if (error || !$(".chat-panel.open")) return;
+    CH.lastKey = key;
+    CH.last.clear();
+    for (const m of data || []) { const o = m.sender_id === me ? m.recipient_id : m.sender_id; if (!CH.last.has(o)) CH.last.set(o, m); }
+    renderContacts();
+  }
+  // the name to call a person by: the first name of three letters or more (not MD, JR)
+  const callName = (c) => { const w = String(c.full_name || "").split(/\s+/); return w.find((x) => x.length > 2) || w[0]; };
+  function lastWords(c) {
+    const m = CH.last.get(c.id); if (!m) return "";
+    const t = m.file_mime ? (/^image\//.test(m.file_mime) ? "Photo" : /^audio\//.test(m.file_mime) ? "Voice message" : "Document") : String(m.body || "").replace(/\s+/g, " ").slice(0, 90);
+    return (m.sender_id === meId() ? "You: " : "") + t;
   }
   // 3.99.625: the time of the last message, short like a phone's chat list: 1:05 PM · Yesterday · Mon · Nov 19 · Nov 19, 2025
   const chatWhen = (iso) => {
@@ -924,18 +955,24 @@
     const box = $(".cp-contacts"); if (!box) return;
     const q = ($(".cp-q")?.value || "").trim().toLowerCase();
     const list = CH.contacts.filter((c) => !q || `${c.full_name} ${c.job_position}`.toLowerCase().includes(q));
-    const people = list.map((c) => `<button type="button" class="cp-contact ${c.id === CH.other ? "on" : ""}" data-c="${c.id}">
+    const tick = (c) => (c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : "");
+    const now = q ? [] : list.filter((c) => E.online(c.last_seen_at));
+    const strip = now.length ? `<div class="cp-now">${now.map((c) => `<button type="button" data-c="${c.id}" aria-label="${esc(c.full_name || "")}, active now"><span class="cp-av">${avatarOf(c)}<i class="dot on"></i></span><span>${esc(callName(c))}</span></button>`).join("")}</div>` : "";
+    const people = list.map((c) => {
+      const said = lastWords(c);
+      return `<button type="button" class="cp-contact ${c.id === CH.other ? "on" : ""} ${c.unread ? "new" : ""}" data-c="${c.id}">
         <span class="cp-av">${avatarOf(c)}<i class="dot ${E.online(c.last_seen_at) ? "on" : ""}"></i></span>
-        <span class="cp-who"><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small>${esc(c.job_position || "")} · ${E.online(c.last_seen_at) ? `<span class="on-txt">Active now</span>` : "Offline"}</small></span>
-        ${c.unread ? `<span class="badge">${c.unread}</span>` : c.last_at ? `<small class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">${esc(chatWhen(c.last_at))}</small>` : ""}</button>`).join("");
-    const portal = !q || "emon overruns bms business management software erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""}" data-c="__portal">
-        <span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span><span class="cp-who"><b>EMON OVERRUNS BMS<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Notifications</small></span>
+        <span class="cp-who"><b>${esc(c.full_name || "")}${tick(c)}</b><small><span class="cp-last">${esc(said || c.job_position || "")}</span>${c.last_at ? `<span class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">· ${esc(chatWhen(c.last_at))}</span>` : ""}</small></span>
+        ${c.unread ? `<span class="badge" aria-label="${c.unread} new">${c.unread}</span>` : ""}</button>`;
+    }).join("");
+    const portal = !q || "emon overruns bms business management software erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""} ${CH.sysUnread ? "new" : ""}" data-c="__portal">
+        ${BMS_LOGO}<span class="cp-who"><b>${BMS_NAME}</b><small>Notifications</small></span>
         ${CH.sysUnread ? `<span class="badge">${CH.sysUnread}</span>` : ""}</button>` : "";
-    const html = portal + (people ? `<div class="cp-sec">PEOPLE</div>${people}` : "") || '<div class="empty small">No matching contacts.</div>'; // 3.99.428
+    const html = strip + portal + people || '<div class="empty small">No matching contacts.</div>';
     if (html === box.renderedContacts) return;
     box.renderedContacts = html;
     box.innerHTML = html;
-    $$(".cp-contact", box).forEach((b) => (b.onclick = () => openConversation(b.dataset.c)));
+    $$("[data-c]", box).forEach((b) => (b.onclick = () => openConversation(b.dataset.c)));
   }
   // 3.99.291: every notification also comes as a message from EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE (read only; press Open to go there)
   async function openPortalChat() {
@@ -943,9 +980,10 @@
     CH.other = "__portal"; CH.msgs = []; CH.sysLast = "";
     p.classList.add("in-conv");
     renderContacts();
-    $(".cp-conv", p).innerHTML = `<div class="cv-head"><span class="cp-av"><img src="brand/seal-avatar.webp" alt=""></span>
-        <div><b>EMON OVERRUNS BMS<span class="vbadge sm" title="Verified">${ic("check")}</span></b><small>Portal notifications</small></div></div>
-      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the portal can post in this conversation.</div>`;
+    $(".cp-conv", p).innerHTML = `<div class="cv-head"><button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button>${BMS_LOGO}
+        <div><b>${BMS_NAME}</b><small>Notifications</small></div></div>
+      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the BMS can post here.</div>`;
+    $(".cv-back", p).onclick = backToList;
     await loadPortalChat();
     // 3.99.428: no Mark read button: opening this chat marks its notifications read (the new ones stay marked a moment)
     setTimeout(() => { if (CH.other === "__portal" && CH.sysUnread) E.markNotificationsRead(); }, 1500);
@@ -1004,18 +1042,24 @@
     const c = CH.contacts.find((x) => x.id === otherId);
     if (!c) return toast("That person is not available for messages.", true);
     stopVoice(true); stopPlaying();
-    CH.other = otherId; CH.msgs = [];
+    CH.other = otherId; CH.msgs = []; CH.shown = null;
     p.classList.add("in-conv");
     renderContacts();
-    $(".cp-conv", p).innerHTML = `<div class="cv-head"><span class="cp-av">${avatarOf(c)}<i class="dot ${E.online(c.last_seen_at) ? "on" : ""}"></i></span>
-        <div><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small>${esc(c.job_position || "")} · ${E.online(c.last_seen_at) ? `<span class="on-txt">Active now</span>` : `Last seen ${esc(c.last_seen_at ? E.timeAgo(c.last_seen_at) : "—")}`}</small></div></div>
-      <div class="cv-msgs" id="cvMsgs">${busy()}</div>
+    $(".cp-conv", p).innerHTML = `<div class="cv-head"><button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button><span class="cp-av">${avatarOf(c)}<i class="dot"></i></span>
+        <div><b>${esc(c.full_name || "")}${c.verified ? `<span class="vbadge sm" title="Verified">${ic("check")}</span>` : ""}</b><small id="cvOn"></small></div></div>
+      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div id="nyOffer"></div>
       <form class="cv-compose" id="cvForm"><label class="cv-attach" title="Send a photo or document" for="cvFile">${ic("clip")}</label>
         <input type="file" id="cvFile" hidden multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
-        <input type="text" id="cvText" placeholder="Write a message…" autocomplete="off" aria-label="Message">
+        <input type="text" id="cvText" data-case="keep" placeholder="Message" autocomplete="off" aria-label="Message">
         <div class="cv-rec" aria-live="polite"><button type="button" class="cv-rec-x" title="Cancel the voice message" aria-label="Cancel the voice message">${ic("trash")}</button><i class="cv-rec-dot"></i><b class="cv-rec-t">0:00</b><span class="cv-rec-l">Recording… tap Send</span></div>
         <button type="button" class="cv-mic" title="Record a voice message" aria-label="Record a voice message">${ic("mic")}</button>
+        <button type="button" class="cv-like" title="Send a like" aria-label="Send a like">👍</button>
         <button type="submit" class="cv-send" aria-label="Send">${ic("send")}</button></form>`;
+    $(".cv-back", p).onclick = backToList;
+    headState(c);
+    $("#cvText").oninput = (e) => $("#cvForm").classList.toggle("has", Boolean(e.target.value.trim()));
+    $$("#cvForm .cv-send, #cvForm .cv-like").forEach((b) => (b.onmousedown = (e) => e.preventDefault())); // the keyboard stays open
+    $("#cvForm .cv-like").onclick = () => sendText("👍");
     $("#cvForm").onsubmit = (e) => { e.preventDefault(); if (REC.mr) stopVoice(false); else sendMessage(); };
     $("#cvForm .cv-mic").onclick = startVoice; // 3.99.724: voice messages
     $("#cvForm .cv-rec-x").onclick = () => stopVoice(true);
@@ -1023,12 +1067,18 @@
     await loadMessages(true);
     if (CH.other === otherId && matchMedia("(pointer: fine)").matches) $("#cvText")?.focus();
   }
+  function headState(c) {
+    const s = $("#cvOn"); if (!s || !c) return;
+    const on = E.online(c.last_seen_at);
+    s.innerHTML = `${c.job_position ? `${esc(c.job_position)} · ` : ""}${on ? '<span class="on-txt">Active now</span>' : c.last_seen_at ? `Active ${esc(E.timeAgo(c.last_seen_at))}` : "Offline"}`;
+    $(".cv-head .dot")?.classList.toggle("on", on);
+  }
   async function loadMessages(full) {
     const other = CH.other, me = meId();
     if (!other) return;
     const thread = $("#cvMsgs");
     if (!thread) return;
-    const last = CH.msgs[CH.msgs.length - 1];
+    const last = CH.msgs.filter((m) => !m.wait).pop(); // the server's own times only (a phone's clock can be wrong)
     const incremental = !full && Boolean(last);
     let q = sb.from("messages").select("*").or(`and(sender_id.eq.${me},recipient_id.eq.${other}),and(sender_id.eq.${other},recipient_id.eq.${me})`).order("created_at", { ascending: incremental });
     // 3.35: the last 2 minutes are asked again, so a message sent at the same moment as the last one shown (saved a
@@ -1042,10 +1092,14 @@
       if (box && !CH.msgs.length) box.innerHTML = '<div class="cp-empty small">Messages could not be loaded. Reconnecting…</div>';
       return;
     }
-    const fresh = (data || []).filter((m) => !CH.msgs.some((x) => x.id === m.id));
+    const fresh = (data || []).filter((m) => !CH.msgs.some((x) => x.id === m.id && !x.wait));
     if (full || fresh.length || (!last && !$("#cvMsgs .cp-empty p"))) {
-      CH.msgs = (full ? data || [] : CH.msgs.concat(fresh)).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      const came = new Set(fresh.map((m) => m.id));
+      CH.msgs = (full ? data || [] : CH.msgs.filter((m) => !came.has(m.id)).concat(fresh)).sort(inOrder);
       await renderMessages();
+      // the greeting of the other person plays once, when it is seen the first time
+      const wish = fresh.find((m) => m.sender_id === other && !m.read_at && isWish(m.body) && !wished.has(m.id));
+      if (wish && other === CH.other) { wished.add(wish.id); nyShow(); }
     }
     if (other !== CH.other || markingRead.has(other)) return;
     const unread = CH.msgs.filter((m) => m.sender_id === other && !m.read_at);
@@ -1064,12 +1118,19 @@
       markingRead.delete(other);
     }
   }
-  // the time under a message, and for my own messages Sent or Seen
-  const msgFoot = (m, me) => `${esc(new Date(m.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }))}${m.sender_id === me ? (m.read_at ? ` · <b class="cv-seen">✓✓ Seen</b>` : " · ✓ Sent") : ""}`;
+  const inOrder = (a, b) => (a.wait ? 1 : 0) - (b.wait ? 1 : 0) || new Date(a.created_at) - new Date(b.created_at);
+  const clock = (iso) => new Date(iso).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+  // under my newest message: Sending, Sent, or Not sent; under the newest one the other person saw: their small picture
+  function markOf(m) {
+    if (m.wait === "failed") return `<button type="button" class="cv-mark" data-again="${esc(m.id)}">Not sent. Tap to send again</button>`;
+    const mine = CH.msgs.filter((x) => x.sender_id === meId()), seen = mine.filter((x) => x.read_at).pop(), c = CH.contacts.find((x) => x.id === CH.other);
+    if (m === seen) return `<span class="cv-mark cv-seen" title="Seen ${esc(clock(m.read_at))}">Seen <span class="cp-av">${c ? avatarOf(c) : ""}</span></span>`;
+    return m === mine[mine.length - 1] ? `<span class="cv-mark">${m.wait ? "Sending" : "Sent"}</span>` : "";
+  }
   // 3.35: the address of each file in the chat is kept for 50 minutes (it is valid for an hour), so a new message does
   // not load every photo again; the chat stays where it was read unless the newest message was in view
   const chatUrls = new Map(); // path → { url, at }
-  async function renderMessages() {
+  async function renderMessages(toEnd) {
     const box = $("#cvMsgs");
     if (!box) return;
     const old = Date.now() - 50 * 60e3;
@@ -1078,23 +1139,33 @@
     if (!box.isConnected) return;
     const atEnd = !box.querySelector(".cv-msg") || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     const me = meId();
-    let lastDay = "";
-    box.innerHTML = CH.msgs.length ? CH.msgs.map((m) => {
-      const day = new Date(m.created_at).toDateString();
-      const sep = day !== lastDay ? `<div class="cv-day">${esc(E.mdy(m.created_at))}</div>` : "";
-      lastDay = day;
+    const who = CH.contacts.find((c) => c.id === CH.other), day = (m) => new Date(m.created_at).toDateString();
+    const near = (a, b) => a && b && a.sender_id === b.sender_id && day(a) === day(b) && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 5 * 60e3;
+    const before = CH.shown; // what stood here already: only a message that comes now moves in
+    box.innerHTML = CH.msgs.length ? CH.msgs.map((m, i) => {
+      const prev = CH.msgs[i - 1], next = CH.msgs[i + 1], mine = m.sender_id === me;
+      const newDay = !prev || day(prev) !== day(m);
+      const sep = newDay || new Date(m.created_at) - new Date(prev.created_at) > 30 * 60e3 ? `<div class="cv-day">${newDay ? `${esc(day(m) === new Date().toDateString() ? "Today" : E.mdy(m.created_at))}, ` : ""}${esc(clock(m.created_at))}</div>` : "";
       const u = m.file_path ? chatUrls.get(m.file_path)?.url || "" : "";
-      const isImg = /^image\//.test(m.file_mime || "");
+      const isImg = /^image\//.test(m.file_mime || ""), wish = !m.file_path && isWish(m.body);
       const file = m.file_path && /^audio\//.test(m.file_mime || "") ? voiceBubble(m, u) : m.file_path ? (isImg && u ? `<button type="button" class="cv-img" data-img="${esc(u)}"><img src="${esc(u)}" alt="${esc(m.file_name || "Photo")}" loading="lazy"></button>`
         : `<a class="cv-file" href="${esc(u || "#")}" target="_blank" rel="noopener" download="${esc(m.file_name || "file")}">${ic("doc")} ${esc(m.file_name || "Document")}</a>`) : "";
-      return `${sep}<div class="cv-msg ${m.sender_id === me ? "me" : "them"}" data-mid="${esc(m.id)}">${file}${m.body ? `<div class="cv-text">${esc(m.body)}</div>` : ""}
-        <small><span class="cv-status">${msgFoot(m, me)}</span>${m.sender_id === me ? `<button type="button" class="cv-del" data-del="${esc(m.id)}" title="Delete" aria-label="Delete this message">${ic("trash")}</button>` : ""}</small></div>`;
-    }).join("") : `<div class="cp-empty small"><p>No messages yet. Say hello!</p></div>`;
+      const look = (isImg && u && !m.body) || wish ? " bare" : m.body && !file && BIG.test(m.body) ? " big" : "";
+      const first = Boolean(sep) || !near(prev, m), last = !near(m, next);
+      return `${sep}<div class="cv-line ${mine ? "me" : "them"}${first ? " first" : ""}${last ? " last" : ""}${m.wait ? " wait" : ""}${before && !before.has(m.id) ? " cv-new" : ""}" data-mid="${esc(m.id)}">
+        ${!mine && last && who ? `<span class="cp-av" aria-hidden="true">${avatarOf(who)}</span>` : ""}<div class="cv-msg${look}">${file}${wish ? wishCard(m.body) : m.body ? `<div class="cv-text">${esc(m.body)}</div>` : ""}</div>
+        <div class="cv-info"><span>${esc(clock(m.created_at))}</span>${mine && !m.wait ? `<button type="button" class="cv-del" data-del="${esc(m.id)}" aria-label="Delete this message">${ic("trash")} Delete</button>` : ""}</div>${mine ? markOf(m) : ""}</div>`;
+    }).join("") : `<div class="cp-empty">${who ? `<span class="cp-av">${avatarOf(who)}</span><b>${esc(who.full_name || "")}</b>` : ""}<p>No messages yet. Say hello!</p></div>`;
+    if (CH.upTo && CH.upTo === CH.other) box.insertAdjacentHTML("beforeend", '<span class="cv-mark">Sending the file…</span>');
+    CH.shown = new Set(CH.msgs.map((m) => m.id));
+    nyOffer();
+    $$(".ny-card", box).forEach((b) => (b.onclick = nyShow));
+    $$("[data-again]", box).forEach((b) => (b.onclick = () => { const m = CH.msgs.find((x) => x.id === b.dataset.again); if (m) { m.wait = "sending"; renderMessages(); postText(m); } }));
     $$("[data-img]", box).forEach((b) => (b.onclick = () => lightbox(b.dataset.img)));
     $$(".cv-voice", box).forEach((v) => (v.onclick = (e) => { e.stopPropagation(); if (e.target.closest(".cv-play")) playVoice(v); else if (e.target.closest(".cv-bar")) seekVoice(v, e); }));
     voiceUi();
-    // 3.99.428: the delete button shows when my message is tapped (or the mouse is over it)
-    $$(".cv-msg.me", box).forEach((m) => (m.onclick = (e) => { if (e.target.closest("[data-img], a, [data-del], .cv-voice")) return; const on = !m.classList.contains("sel"); $$(".cv-msg.sel", box).forEach((x) => x.classList.remove("sel")); m.classList.toggle("sel", on); }));
+    // a tap on a message shows its time, and Delete under my own
+    $$(".cv-msg", box).forEach((m) => (m.onclick = (e) => { if (e.target.closest("[data-img], a, .cv-voice")) return; const l = m.parentElement, on = !l.classList.contains("sel"); $$(".cv-line.sel", box).forEach((x) => x.classList.remove("sel")); l.classList.toggle("sel", on); if (on && l === box.lastElementChild) box.scrollTop = box.scrollHeight; }));
     $$("[data-del]", box).forEach((b) => (b.onclick = async (e) => { // 3.99.325: delete my own message (SQL 151)
       e.stopPropagation();
       if (!(await E.confirmBox("Delete this message? It is removed for both of you.", { title: "Delete Message", ok: "Delete", danger: true }))) return;
@@ -1103,36 +1174,122 @@
       if (path) sb.storage.from("records").remove([path]).catch(() => {});
       CH.msgs = CH.msgs.filter((x) => x.id !== b.dataset.del); renderMessages();
     }));
-    if (atEnd) box.scrollTop = box.scrollHeight;
+    if (atEnd || toEnd) {
+      box.scrollTop = box.scrollHeight;
+      // a photo gets its height when it arrives: the newest message stays in view, unless the person scrolled up meanwhile
+      let top = box.scrollTop;
+      $$(".cv-img img", box).forEach((im) => (im.onload = () => { if (Math.abs(box.scrollTop - top) < 60) { box.scrollTop = box.scrollHeight; top = box.scrollTop; } }));
+    }
+  }
+
+  // ======================================================================
+  // 3.99.823: HAPPY NEW YEAR 2027 (EMON HASAN). Until the end of January 1, 2027 (Manila) every chat offers the greeting:
+  // one tap sends it, and the fireworks play here and on the other person's screen when it is seen there. It is a normal
+  // message (an older app shows its words), so nothing is needed in the database. A tap on a greeting plays it again.
+  // ======================================================================
+  const WISH = "🎆 Happy New Year 2027! Good health, happiness and success to you and your family.";
+  const isWish = (t) => /^🎆 Happy New Year 2027!/.test(t || "");
+  const nySeason = () => Date.now() < Date.parse("2027-01-02T00:00:00+08:00");
+  const wished = new Set(); // greetings already played here
+  const wishCard = (t) => `<button type="button" class="ny-card" aria-label="${esc(t)} Play it again"><span>Happy New Year</span><b>2027</b><small>${esc(t.replace(/^.*?2027!\s*/, ""))}</small></button>`;
+  function nyOffer() {
+    const at = $("#nyOffer"), c = CH.contacts.find((x) => x.id === CH.other); if (!at || !c) return;
+    const no = (localStorage.getItem("eo-ny27-no") || "").split(","), me = meId();
+    if (!nySeason() || no.includes(c.id) || CH.msgs.some((m) => m.sender_id === me && isWish(m.body))) { at.innerHTML = ""; return; }
+    if (at.firstChild) return;
+    at.innerHTML = `<div class="ny-offer"><span><b>Happy New Year <em>2027</em></b><small>Greet ${esc(callName(c))} with fireworks</small></span>
+      <button type="button" class="ny-go">Send</button><button type="button" class="ny-no" aria-label="Not now">${ic("x")}</button></div>`;
+    $(".ny-go", at).onclick = () => { at.innerHTML = ""; sendText(WISH); nyShow(); };
+    $(".ny-no", at).onclick = () => { localStorage.setItem("eo-ny27-no", [...no, c.id].filter(Boolean).join(",")); at.innerHTML = ""; };
+  }
+  // the fireworks over the open chat, about 5 seconds; a tap ends them. A phone set to less movement shows the words only.
+  function nyShow() {
+    const host = $(".chat-panel.open .cp-conv"); if (!host) return;
+    $(".ny-show", host)?.remove();
+    const el = document.createElement("div");
+    el.className = "ny-show";
+    el.innerHTML = "<canvas></canvas><div><span>Happy New Year</span><b>2027</b><small>EMON OVERRUNS</small></div>";
+    host.appendChild(el);
+    let over = false;
+    const end = () => { if (over) return; over = true; el.classList.add("out"); setTimeout(() => el.remove(), 500); };
+    el.onclick = end;
+    setTimeout(end, 5000);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = $("canvas", el), g = cv.getContext("2d"), W = host.clientWidth, H = host.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = W * k; cv.height = H * k; g.scale(k, k); g.lineCap = "round"; g.lineWidth = 2.5;
+    const colors = ["#ffd45c", "#ff7d8e", "#6ea2ff", "#7be3a4", "#ffffff"], R = Math.min(W, H) * 0.36;
+    // each firework: when it bursts (seconds), where, its colour and its sparks (direction and reach)
+    const shots = [[0.5, 0.25, 0.22], [0.95, 0.76, 0.17], [1.5, 0.5, 0.12], [1.95, 0.16, 0.74], [2.3, 0.84, 0.7], [2.8, 0.3, 0.17], [3.15, 0.7, 0.24], [3.5, 0.5, 0.82]].map(([t, x, y], i) => ({
+      t, x: x * W, y: y * H, c: colors[i % colors.length], sparks: Array.from({ length: 34 }, (_, n) => ({ a: (n / 34) * Math.PI * 2, r: R * (n % 2 ? 0.62 : 1) * (0.88 + Math.random() * 0.24) })) }));
+    const t0 = window.performance.now();
+    (function draw(now) {
+      if (!el.isConnected) return;
+      const t = (now - t0) / 1000;
+      g.clearRect(0, 0, W, H);
+      for (const s of shots) {
+        const up = t - s.t + 0.45, d = (t - s.t) / 1.5;
+        g.strokeStyle = s.c;
+        if (up > 0 && d < 0) { // the rocket
+          const p = up / 0.45, y = H + (s.y - H) * (1 - (1 - p) ** 2);
+          g.globalAlpha = 0.9; g.beginPath(); g.moveTo(s.x, y); g.lineTo(s.x, y + 18); g.stroke();
+        } else if (d >= 0 && d < 1) {
+          const out = 1 - (1 - d) ** 3, tail = 1 - (1 - Math.max(0, d - 0.1)) ** 3, fall = 46 * d * d;
+          g.globalAlpha = 1 - d * d; g.beginPath();
+          for (const p of s.sparks) { const x = Math.cos(p.a) * p.r, y = Math.sin(p.a) * p.r; g.moveTo(s.x + x * tail, s.y + y * tail + fall); g.lineTo(s.x + x * out, s.y + y * out + fall); }
+          g.stroke();
+        }
+      }
+      requestAnimationFrame(draw);
+    })(t0);
+  }
+
+  // one emoji to three alone: shown big, without a bubble
+  const BIG = /^(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F]*(?:\u200D\p{Extended_Pictographic}\uFE0F?)*\s?){1,3}$/u;
+  // a written message shows at once and is saved behind it, one after another in the order they were written. Its id is made
+  // here, so sending again after a lost answer can never save it twice.
+  function sendText(text) {
+    const other = CH.other, body = String(text || "").trim();
+    if (!other || other === "__portal" || !body || !$("#cvMsgs")) return;
+    const m = { id: E.uuid(), sender_id: meId(), recipient_id: other, body, created_at: new Date().toISOString(), read_at: null, wait: "sending" };
+    CH.msgs.push(m);
+    renderMessages(true);
+    postText(m);
+  }
+  function postText(m) {
+    CH.sending = CH.sending.then(async () => {
+      let data = null, error = null;
+      try { ({ data, error } = await sb.from("messages").insert({ id: m.id, recipient_id: m.recipient_id, body: m.body }).select().single()); } catch (e) { error = e; }
+      const here = CH.other === m.recipient_id;
+      if (error && error.code !== "23505") { m.wait = "failed"; if (here) renderMessages(); return fail(error, "Could not send the message"); }
+      const i = CH.msgs.indexOf(m);
+      if (i >= 0) { CH.msgs[i] = data || { ...m, wait: "" }; CH.msgs.sort(inOrder); }
+      if (here) await renderMessages();
+      loadContacts();
+    }).catch((e) => console.error(e));
   }
   async function sendMessage(file) {
-    const other = CH.other; if (!other || CH.busy) return;
-    const input = $("#cvText");
-    const body = file ? "" : input.value.trim();
-    if (!file && !body) return;
-    CH.busy = true;
-    const btn = $(".cv-send"); if (btn) btn.disabled = true;
+    const other = CH.other, input = $("#cvText"); if (!other || !input) return;
+    if (!file) { const body = input.value; input.value = ""; $("#cvForm").classList.remove("has"); return sendText(body); }
+    if (CH.busy) return;
+    CH.busy = true; CH.upTo = other;
+    renderMessages(true);
     try {
-      let rec = { recipient_id: other, body: body || null };
-      if (file) {
-        if (file.size > 25 * 1024 * 1024) { return toast("This file is too big. Files up to 25 MB can be sent.", true); }
-        const f = /^audio\//.test(file.type) ? file : await E.slimFile(file, "photo");
-        const path = `chat/${E.uuid()}/${f.name.replace(/[^\w.\-]+/g, "_")}`;
-        const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "application/octet-stream" });
-        if (up.error) { return fail(up.error, "Could not send the file"); }
-        rec = { ...rec, file_path: path, file_name: file.name, file_mime: f.type || "application/octet-stream" };
-      }
-      const { error } = await sb.from("messages").insert(rec);
+      if (file.size > 25 * 1024 * 1024) return toast("This file is too big. Files up to 25 MB can be sent.", true);
+      const f = /^audio\//.test(file.type) ? file : await E.slimFile(file, "photo");
+      const path = `chat/${E.uuid()}/${f.name.replace(/[^\w.\-]+/g, "_")}`;
+      const up = await sb.storage.from("records").upload(path, f, { contentType: f.type || "application/octet-stream" });
+      if (up.error) return fail(up.error, "Could not send the file");
+      const { error } = await sb.from("messages").insert({ recipient_id: other, file_path: path, file_name: file.name, file_mime: f.type || "application/octet-stream" });
       if (error) return fail(error, "Could not send the message");
-      if (!file && input.value.trim() === body) input.value = "";
       if (CH.other !== other || !input.isConnected) return;
+      CH.upTo = null;
       await loadMessages(false);
       const box = $("#cvMsgs"); if (box) box.scrollTop = box.scrollHeight; // a message just sent is always in view
     } catch (error) {
       fail(error, "Could not send the message");
     } finally {
       CH.busy = false;
-      if (btn) btn.disabled = false;
+      if (CH.upTo) { CH.upTo = null; renderMessages(); }
     }
   }
   // ======================================================================
@@ -1235,16 +1392,12 @@
   }
   // 3.31: "Seen" shows by itself when the other person reads a message (not only after opening the chat again)
   async function refreshSeen() {
-    const other = CH.other, me = meId(), ids = CH.msgs.filter((m) => m.sender_id === me && !m.read_at).map((m) => m.id);
+    const other = CH.other, me = meId(), ids = CH.msgs.filter((m) => m.sender_id === me && !m.read_at && !m.wait).map((m) => m.id);
     if (!ids.length) return;
     const { data } = await sb.from("messages").select("id, read_at").in("id", ids).not("read_at", "is", null);
     if (!data?.length || other !== CH.other) return;
-    // only the small line under each message changes (the chat is not drawn again, so nothing flickers)
-    data.forEach((r) => {
-      const m = CH.msgs.find((x) => x.id === r.id); if (!m) return;
-      m.read_at = r.read_at;
-      const s = $(`#cvMsgs .cv-msg[data-mid="${r.id}"] .cv-status`); if (s) s.innerHTML = msgFoot(m, me);
-    });
+    data.forEach((r) => { const m = CH.msgs.find((x) => x.id === r.id); if (m) m.read_at = r.read_at; });
+    await renderMessages();
   }
   async function pollChat() {
     if (!$(".chat-panel") || document.visibilityState !== "visible") return;
