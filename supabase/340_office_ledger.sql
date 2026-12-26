@@ -1,4 +1,4 @@
--- 3.99.832: THE OFFICE LEDGER: every expense of the office in one book, and the Budget counts it by itself
+-- 3.99.829: THE OFFICE LEDGER: every expense of the office in one book, and the Budget counts it by itself
 --  * EMON HASAN and the employees of the office see the book (the same people as the Budget page, SQL 339);
 --    an office employee needs the access "11 Manila Office" and an active E-Signature to write in it
 --  * nothing is deleted: a wrong expense is corrected (EMON HASAN always, an employee only the own one on the same day)
