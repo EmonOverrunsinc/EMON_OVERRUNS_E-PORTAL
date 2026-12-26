@@ -1120,13 +1120,26 @@
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }
   const authRedirect = () => location.origin + location.pathname;
+  // 3.99.825: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
+  // and the Dashboard. It comes and goes by itself every year (the date in Manila): Merry Christmas December 1 to 31,
+  // Happy New Year with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
+  function festive(now = new Date()) {
+    const d = new Date(now.getTime() + 8 * 36e5), m = d.getUTCMonth() + 1, day = d.getUTCDate(), y = d.getUTCFullYear();
+    const xmas = m === 12, ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
+    if (!xmas && !ny) return "";
+    const rays = Array.from({ length: 12 }, (_, i) => `<g transform="rotate(${i * 30} 30 30)"><path d="M30 ${i % 2 ? 19 : 21}V${i % 2 ? 11 : 7}"/><circle cx="30" cy="${i % 2 ? 7 : 3}" r="1.7"/></g>`).join("");
+    const burst = `<svg viewBox="0 0 60 60" aria-hidden="true">${rays}</svg>`;
+    const words = [xmas ? "Merry Christmas" : "", ny ? `Happy New Year ${m === 12 ? y + 1 : y}` : ""].filter(Boolean).join(" & ");
+    const tree = '<svg class="xm-tree" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7a4a1c" d="M10.5 18h3v4h-3z"/><path fill="#35b36b" d="M12 3l5 6h-2.6l4 5h-2.9l3.5 4.5H5L8.5 14H5.6l4-5H7z"/><path fill="#ffd23f" d="M12 .8l.9 1.9 2.1.3-1.5 1.5.35 2.1L12 5.6l-1.85 1 .35-2.1L9 3l2.1-.3z"/><circle cx="10.5" cy="11.5" r="1" fill="#ff5a5f"/><circle cx="13.8" cy="14.6" r="1" fill="#ffd23f"/><circle cx="9.7" cy="16.3" r="1" fill="#6ec6ff"/></svg>';
+    return `<i class="xm-lights" aria-hidden="true"></i>${ny ? `<i class="xm-fw" aria-hidden="true">${burst.repeat(4)}</i>` : ""}<span class="xm-badge">${xmas ? tree : ""}${words}</span>`;
+  }
   function authFrame(title, inner) {
     closePreview();
     window.EO.closeChat?.();
     $$(".modal").forEach((x) => modalClose.get(x)?.());
     $$(".chat-panel, .modal").forEach((x) => x.remove());
     app.innerHTML = `
-      <div class="login">
+      <div class="login">${title === "Sign In" ? festive() : ""}
         <div class="login-card window">
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
@@ -5308,7 +5321,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, closeBtns, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, vaultBox, vaultOpened, niceTicks, kNum, festive, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

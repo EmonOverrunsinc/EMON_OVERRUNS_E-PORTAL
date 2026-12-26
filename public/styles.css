@@ -7963,3 +7963,41 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page.dsr-page .soa-tiles.t4 { grid-template-columns: repeat(4, 1fr); }
 .page.dsr-page .soa-tiles.t4 .soa-tile b { font-size: 14px; }
 .page.dsr-page .soa-flow { break-inside: auto; page-break-inside: auto; }
+/* 3.99.825: CHRISTMAS AND NEW YEAR on the Sign In page and the Dashboard (festive() in app.js): the lights and the badge
+   stand still; the small fireworks (asked by EMON HASAN) only grow and fade (transform and opacity, light for the phone),
+   play 6 times and then stay as a still picture */
+.xm-lights { position: absolute; left: 0; right: 0; top: 0; height: 22px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top; }
+.xm-badge { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: #b3202c; border: 1px solid #ffd23f; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.xm-tree { width: 18px; height: 18px; flex: none; }
+.xm-fw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.xm-fw svg { position: absolute; width: 60px; height: 60px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: .55; animation: xmburst 2.4s ease-out 6 backwards; }
+.xm-fw svg:nth-child(1) { color: #ffd23f; }
+.xm-fw svg:nth-child(2) { color: #ff7a7f; animation-delay: .6s; }
+.xm-fw svg:nth-child(3) { color: #7ff0b2; animation-delay: 1.2s; }
+.xm-fw svg:nth-child(4) { color: #9ad8ff; animation-delay: 1.8s; }
+@keyframes xmburst { 0% { transform: scale(.1); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: .55; } }
+.login { position: relative; }
+.login > .login-card, .login > .login-below { position: relative; z-index: 1; }
+.login .xm-fw svg:nth-child(1) { left: calc(50% - 178px); top: 22px; }
+.login .xm-fw svg:nth-child(2) { left: calc(50% + 118px); top: 18px; }
+.login .xm-fw svg:nth-child(3) { left: calc(50% - 330px); top: 170px; width: 90px; height: 90px; }
+.login .xm-fw svg:nth-child(4) { left: calc(50% + 250px); top: 130px; width: 90px; height: 90px; }
+html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 5px); }
+#main .home-hero > .xm-badge { align-self: center; margin-left: auto; margin-right: 120px; font-size: 14px; padding: 6px 16px 6px 11px; }
+#main .home-hero.xm { padding-top: 28px !important; }
+.home-hero > :is(.hero-logo, div) { position: relative; z-index: 1; }
+.home-hero .xm-fw svg:nth-child(1) { right: 40px; top: 26px; }
+.home-hero .xm-fw svg:nth-child(2) { right: 440px; top: 40px; }
+.home-hero .xm-fw svg:nth-child(3) { right: 10px; top: 62px; width: 44px; height: 44px; }
+.home-hero .xm-fw svg:nth-child(4) { right: 100px; top: 66px; width: 40px; height: 40px; }
+@media (max-width: 900px) {
+  #main .home-hero.xm { flex-wrap: wrap; }
+  #main .home-hero.xm > div { flex: 1 1 0; }
+  #main .home-hero > .xm-badge { flex: 1 1 100%; margin: 0; font-size: 12.5px; padding: 4px 8px; }
+  .home-hero .xm-fw svg:nth-child(1) { right: -14px; top: 20px; width: 52px; height: 52px; }
+  .home-hero .xm-fw svg:nth-child(2) { right: 56px; top: 62px; width: 36px; height: 36px; }
+  .home-hero .xm-fw svg:nth-child(3) { right: 8px; top: 68px; width: 30px; height: 30px; }
+  .home-hero .xm-fw svg:nth-child(4) { left: 6px; top: 66px; width: 34px; height: 34px; }
+}
+@media (max-height: 660px) { .login .xm-badge { display: none; } }
+@media print { .xm-lights, .xm-fw, .xm-badge { display: none; } }

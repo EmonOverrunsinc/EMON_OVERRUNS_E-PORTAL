@@ -2,6 +2,7 @@
 @media (hover: hover) and (pointer: fine)§body
 @media (hover: hover) and (pointer: fine)§html
 @media (hover: hover) and (pointer: fine)§input,textarea
+@media (max-height: 660px)§.login .xm-badge
 @media (max-width: 1024px)§table.grid th,table.grid td
 @media (max-width: 1100px)§.tiles .tile .v
 @media (max-width: 1180px)§:is(#dTiles, .was-dTiles)
@@ -85,11 +86,19 @@
 @media (max-width: 899px)§.tb-search input::placeholder
 @media (max-width: 899px)§body.drawer-open .drawer
 @media (max-width: 899px)§body.drawer-open .scrim
+@media (max-width: 900px)§#main .home-hero > .xm-badge
+@media (max-width: 900px)§#main .home-hero.xm
+@media (max-width: 900px)§#main .home-hero.xm > div
+@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(1)
+@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(2)
+@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(3)
+@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(4)
 @media (min-width: 701px)§#main .todo .todo-list
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
 @media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input
+@media print§.xm-lights,.xm-fw,.xm-badge
 @media screen and (max-width: 540px)§#app > .statusbar
 @media screen and (max-width: 540px)§#app > .statusbar span
 @media screen and (max-width: 540px)§#app > .statusbar span:nth-child(3)
@@ -130,7 +139,9 @@
 §#main .home-hero .hero-date
 §#main .home-hero .hero-logo
 §#main .home-hero .welcome
+§#main .home-hero > .xm-badge
 §#main .home-hero h2
+§#main .home-hero.xm
 §#main .home-hero::after
 §#main .home-hero::after,#main .home-hero::before
 §#main .loading.sk,.loading.sk
@@ -258,6 +269,10 @@
 §.home-hero .hero-logo
 §.home-hero .welcome
 §.home-hero .welcome b
+§.home-hero .xm-fw svg:nth-child(1)
+§.home-hero .xm-fw svg:nth-child(2)
+§.home-hero .xm-fw svg:nth-child(3)
+§.home-hero .xm-fw svg:nth-child(4)
 §.home-hero h2
 §.ic
 §.iconbtn
@@ -297,6 +312,10 @@
 §.login .brand small
 §.login .login-below
 §.login .window
+§.login .xm-fw svg:nth-child(1)
+§.login .xm-fw svg:nth-child(2)
+§.login .xm-fw svg:nth-child(3)
+§.login .xm-fw svg:nth-child(4)
 §.login-below
 §.login-below .contact-link
 §.login-below .verify-link .ic
@@ -455,6 +474,15 @@
 §.window .wbody
 §.window .wtitle
 §.wtitle
+§.xm-badge
+§.xm-fw
+§.xm-fw svg
+§.xm-fw svg:nth-child(1)
+§.xm-fw svg:nth-child(2)
+§.xm-fw svg:nth-child(3)
+§.xm-fw svg:nth-child(4)
+§.xm-lights
+§.xm-tree
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
 §:is(#dTiles, .was-dTiles) .tile
@@ -486,6 +514,7 @@
 §fieldset.opt legend,.box > h3,h3.sec
 §html
 §html,body
+§html.eo-overlay .login .xm-lights
 §img.co-logo,img.hero-logo,img.ph-logo,img.login-logo,img.drawer-logo
 §input,select,textarea
 §input,textarea,select,[contenteditable="true"],.grid td,.os-t td,.page,.preview .page *
