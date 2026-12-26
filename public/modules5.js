@@ -334,7 +334,7 @@
       </div><div class="wfoot">
         ${open && (mine || isAdmin()) ? `<a class="btn" href="#editpo/${p.id}">${ic("edit")} Edit</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="poDel">${ic("trash")} Delete</button>` : ""}
         ${p.status === "approved" ? `${E.paperBtns("poPdf")}${(mine || isAdmin()) && !p.pending_update ? `<button type="button" class="btn" id="poUpd">${ic("edit")} Request Update</button>` : ""}` : ""}
-        <a class="btn" href="#purchase">Close</a></div></div>`;
+        ${E.closeBtns("#purchase")}</div></div>`;
     $$("[data-img]").forEach((b) => (b.onclick = () => b.dataset.img && E.lightbox(b.dataset.img)));
     // the Director's new prices: totals follow as they are typed
     const ngItems = () => (p.items || []).map((l, i) => { const x = $(`.ngP[data-i="${i}"]`); const price = x ? num(x.value) : num(l.price); return { ...l, price, amount: Math.round(price * num(l.qty) * 100) / 100 }; });

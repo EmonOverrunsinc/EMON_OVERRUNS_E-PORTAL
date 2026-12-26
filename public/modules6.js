@@ -390,7 +390,7 @@
         <div class="qc-docs" id="qcDocs"></div>
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></section>
       <div class="qcl-foot"><span class="qcl-note">${ic("key")} Submitted · locked</span>
-        <button type="button" class="btn primary" id="qcSticker">${ic("print")} Print 2 Stickers</button>${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}<a class="btn" href="#eooffice">Close</a></div>
+        <button type="button" class="btn primary" id="qcSticker">${ic("print")} Print 2 Stickers</button>${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}${E.closeBtns("#eooffice")}</div>
     </div>`;
     qcDocs(t, docs, here, isAdmin(), () => {});
     $("#qcSticker").onclick = () => openStickers(t, r);
@@ -454,7 +454,7 @@
         <div class="btnrow"><label class="btn primary" for="qcUp" id="qcUpL">${ic("upload")} Upload Form</label><input type="file" id="qcUp" hidden multiple accept="image/*,application/pdf" data-save-now></div></fieldset>`}
     </div><div class="wfoot">${isNew ? `<button type="button" class="btn" id="qcCancel">Cancel</button><button type="button" class="btn primary" id="qcSave">${ic("check")} Submit QC Test</button>`
       : `<button type="button" class="btn primary" id="qcSave">${ic("check")} ${done ? "Update" : "Save"}</button><button type="button" class="btn" id="qcSticker"${done ? "" : " disabled"}>${ic("print")} Print 2 Stickers</button>
-      ${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}<a class="btn" href="#eooffice">Close</a>`}</div></div>`;
+      ${isAdmin() ? `<button type="button" class="btn danger" id="qcDel">${ic("trash")} Delete</button>` : ""}${E.closeBtns("#eooffice")}`}</div></div>`;
     const choice = (k) => $(`#qcList input[name="qc_${k}"]:checked`)?.value || "";
     // the colors written (a line with a color or pieces) and their pieces added up (null when no line has pieces)
     const colorsNow = () => $$("#qcColors .qc-color").map((x) => ({ c: $(".qcC", x).value.trim().toUpperCase(), q: pcs($(".qcQ", x).value) })).filter((l) => l.c || l.q != null);
@@ -774,7 +774,7 @@
         : `<button type="button" class="cv-receipt" id="cvOpen" aria-label="Open the receipt"><img src="${esc(url)}" alt="Receipt"></button>`) : `<div class="empty small">No receipt picture.</div>`}</fieldset>${verBox}
     </div><div class="wfoot">${unpaid(v) && !overdue(v) && canW() ? `<button type="button" class="btn ok" id="cvRecv">${ic("wallet")} Receive Payment</button>` : ""}${E.paperBtns("cvPdf")}
       ${canW() && !locked && !waiting ? `<a class="btn" href="#editcollection/${v.id}">${ic("edit")} ${canChange(v) ? "Edit" : "Request Change"}</a>` : ""}${isAdmin() ? `<button type="button" class="btn danger" id="cvDel">${ic("trash")} Delete</button>` : ""}
-      <a class="btn" href="#cvouchers">Close</a></div></div>`;
+      ${E.closeBtns("#cvouchers")}</div></div>`;
     if ($("#cvOpen")) $("#cvOpen").onclick = () => E.viewFile({ storage_path: v.receipt_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${v.cv_no} Receipt` });
     // 3.94: A5 landscape; 3.95: the QR code of an unpaid voucher holds its key (it unlocks Receive Payment)
     // 3.95: 2 copies on one page (the customer's copy and the office copy), the receipt picture on its own page; 3.99.423: on Letter paper
