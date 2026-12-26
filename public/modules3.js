@@ -435,8 +435,15 @@
   };
   // 3.99.790: the original paper of each record, as its page prints it (E.paper); the others have no paper of their own
   const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Payment Voucher": "pv", Payslip: "slip",
-    "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection" };
-  Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"] });
+    "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection", "Salary Payment Receipt": "rc" };
+  // 3.99.845: the receipt of one salary payment (SP-…), for those who may see the payment; nobody else is told that it exists
+  async function salaryReceipt(no) {
+    const { data: x } = await sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name, middle_name, last_name, employee_no)").eq("payment_no", no).maybeSingle().then((r) => r, () => ({}));
+    return x && { found: true, type: "Salary Payment Receipt", number: x.payment_no, status: "paid", fields: [["Receipt No", x.payment_no], ["Payslip No", x.payslips?.payslip_no],
+      ["Employee", E.fullName(x.employees || {})], ["EOID", x.employees?.employee_no], ["Pay Date", mdy(x.pay_date)], ["Method", x.method], ["Amount (PHP)", peso(x.amount)], ["Paid By", x.created_by_name]].filter(([, v]) => v) };
+  }
+  Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"],
+    "Salary Payment Receipt": ["salary_payments", "payment_no", "payslip", "payslip_id"] });
   // the papers with one total amount: their first numbers and their document codes (payslips are never checked)
   const AMOUNT_NO = /^(?:(?:INV|ACK|PAY|CLN|EOC|CV|RPT|SOA|ORD|PO|PVC)-|(?:BD|MN)\d{8})/;
   V.verify = async (code) => {
@@ -544,6 +551,9 @@
         if ($("#vfResult")) $("#vfResult").innerHTML = r.html;
         return;
       }
+      // the barcode of a salary receipt names its payslip and the payment
+      const pay = inside && /^(?:EMONPS\|[^|]+\|)?(SP-\d{6}-\d+)$/i.exec(t), receipt = pay && await salaryReceipt(pay[1].toUpperCase());
+      t = receipt ? receipt.number : t.replace(/^(EMONPS\|[^|]+)\|.*$/i, "$1");
       // 3.99.523: a signed agreement (its QR or its LT- acceptance no): accepted or not, few details (SQL 210)
       if (/^EMONLT\|/i.test(t)) t = (t.split("|")[1] || "").toUpperCase();
       if (E.legalVerify && /^LT-\d{11,}-[0-9A-F]{4}$/i.test(t)) {
@@ -591,7 +601,7 @@
       if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + shown) history.replaceState(null, "", "#verify/" + encodeURIComponent(shown));
       // 3.99.403: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is checked by its record's number
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(t)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: t })).then((r) => r, () => ({ data: null })); if (old) t = old; }
-      let [{ data, error }] = await Promise.all([(/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
+      let [{ data, error }] = await Promise.all([receipt ? { data: receipt } : (/^(DSR-[A-Z0-9]+|SHOP-?\d+)-\d{8}$/i.test(t) ? sb.rpc("verify_dsr", { p_code: t }) : sb.rpc("verify_record", { p_code: t })), new Promise((r) => setTimeout(r, 450))]);
       // 3.99.809: not found as typed: the other ways the same number is saved, and the employee of an EOID (staff only)
       if (!error && !data?.found) for (const no of [...E.noForms(t), ...(inside ? await E.eoidEmployees(t) : []).filter((x) => E.bareNo(E.eoidNo(x)) === E.bareNo(t))]) {
         const r = await sb.rpc("verify_record", { p_code: no }).then((x) => x, () => ({}));
@@ -692,7 +702,6 @@
     S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.APP };
     try { await print(); } finally { setTimeout(() => { S.certNext = ""; }, 15000); }
   }
-  E.certPrint = certPrint;
   async function certifiedCopy(type, no, btn) {
     if (!S.mainDirector) return;
     btn.disabled = true;
@@ -706,6 +715,7 @@
       } else {
         const [table, col, route, via] = OPEN[type], { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, no).maybeSingle();
         if (row) hash = `${route}/${via ? row[via] : row.id}`;
+        if (row && key === "rc") key = `rc:${row.id}`; // a payslip can have more than one receipt
       }
       if (!hash) return toast("The record could not be opened.", true);
       E.forgetPaper(key);

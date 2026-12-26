@@ -434,14 +434,15 @@
   // One card per printable document. Until a signed copy is uploaded the card prints the system form;
   // once the signed copy is uploaded it replaces the form (the system form can no longer be printed here).
   // final (3.99.844, EMON HASAN: the payslip and the salary receipt): once the signed copy is there, no Scan, Upload or Replace, and the
-  // original is not printed again: only a CERTIFIED TRUE COPY (by EMON HASAN). A wrong file is removed first. fileName: the upload's name.
+  // original is not printed again: only a CERTIFIED TRUE COPY, on the Verification page (3.99.845). A wrong file is removed first.
+  // fileName: the upload's name. row: only the buttons, for the row of a table.
   // kind: which upload counts as the signed copy ("approval" for an approved project document).
   // approved ({ name, at }): the Director approved the document. Its print carries the Director's signature, so there is
   // no signed copy to upload; a copy uploaded before the approval can still be opened.
   const DC = new Map();
   // Print, and round buttons for Download and View
   const paperAct = (key, printLabel = "Print") => `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`;
-  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "", final = false, fileName = "" }) {
+  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "", final = false, fileName = "", row = false }) {
     const tg = tag ? `<span class="dc-tag">${esc(tag)}</span>` : "";
     DC.set(key, { att, print, kind: uploadKind || kind, copyName, plain: !!uploadKind, final, fileName }); // uploadKind: the upload goes with the system paper, it does not replace it
     const signed = latestSigned(att, kind);
@@ -452,14 +453,16 @@
       <div class="dc-act">${paperAct(key)}${signed ? `<button type="button" class="btn" data-dc-view="${esc(key)}">${ic("eye")} ${esc(copyName)}</button>` : ""}</div></div>`;
     const upId = `dcUp_${key.replace(/\W/g, "_")}`;
     const mayUpload = signed ? isAdmin() && !final : canUpload;
+    const act = `
+        ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${rmBtn(signed)}`
+          : row ? `<button type="button" class="btn primary" data-dc-print="${esc(key)}">${ic("print")} ${esc(printLabel)}</button>` : paperAct(key, printLabel)}
+        ${mayUpload ? `<label class="btn" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
+          <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}`;
+    if (row) return `<span class="dc-row">${act}</span>`;
     return `<div class="doccard${signed ? " signed" : ""}">
       <div class="dc-ic">${ic("doc")}${signed ? `<span class="dc-ok">${ic("check")}</span>` : ""}</div>
       <div class="dc-main">${tg}<b>${esc(title)}</b><small>${signed ? `${esc(copyName)} · uploaded ${mdy(signed.created_at)}` : esc(sub || "Print · Sign · Upload")}</small></div>
-      <div class="dc-act">
-        ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${final && S.mainDirector ? `<button type="button" class="btn" data-dc-cert="${esc(key)}">${ic("shield")} Certified True Copy</button>` : ""}${rmBtn(signed)}`
-          : paperAct(key, printLabel)}
-        ${mayUpload ? `<label class="btn" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
-          <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}
+      <div class="dc-act">${act}
       </div></div>`;
   }
   // 2.6: a card for a paper copy (scanned or uploaded): View / Replace / Remove, or Add when there is none yet
@@ -492,14 +495,14 @@
     // the Director's signature is loaded first, so an approved document prints with it
     $$("[data-dc-print]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await loadSignatures().catch(() => {}); await DC.get(b.dataset.dcPrint)?.print(); } finally { b.disabled = false; } }));
     $$("[data-dc-view]", root).forEach((b) => (b.onclick = () => { const d = DC.get(b.dataset.dcView); if (d) viewFile(latestSigned(d.att, d.kind), null, d.final); }));
-    $$("[data-dc-cert]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await E.certPrint(DC.get(b.dataset.dcCert)?.print); } finally { b.disabled = false; } }));
     $$("[data-dc-up]", root).forEach((inp) => (inp.onchange = async (e) => {
       const files = Array.from(e.target.files).slice(0, 1);
       if (!files.length) return;
       const here = E.stillHere();
-      const card = inp.closest(".doccard");
+      const card = inp.closest(".doccard, .dc-row");
       card.classList.add("uploading");
-      $(".dc-main small", card).innerHTML = `<span class="spin sm"></span> Uploading…`;
+      const say = `<span class="spin sm"></span> Uploading…`;
+      if (card.matches(".dc-row")) card.insertAdjacentHTML("beforeend", `<small>${say}</small>`); else $(".dc-main small", card).innerHTML = say;
       const d = DC.get(inp.dataset.dcUp);
       const f = await uploadRecords(inp.dataset.owner, inp.dataset.id, d?.kind || "signed_form", files, d?.fileName);
       toast(f ? "Upload failed." : d?.plain && d.update && !isAdmin() ? "Update sent to EMON HASAN for approval." : d?.plain ? `${d.copyName} saved.` : `${d?.copyName || "Signed copy"} uploaded. It now replaces the system copy.`, f > 0);
