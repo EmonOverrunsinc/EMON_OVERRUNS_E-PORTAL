@@ -7996,17 +7996,16 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page.dsr-page .soa-tiles.t4 { grid-template-columns: repeat(4, 1fr); }
 .page.dsr-page .soa-tiles.t4 .soa-tile b { font-size: 14px; }
 .page.dsr-page .soa-flow { break-inside: auto; page-break-inside: auto; }
-/* 3.99.819: the buttons at the end of a record page stay in ONE line on the phone (a long word goes to two lines inside its button) */
+/* 3.99.819: the buttons at the end of a record page on the phone: ONE line, all the same size, a logo in place of the words
+   (the words stay for screen readers); only Back and Close keep their word */
 @media (max-width: 600px) {
-  .rec-foot, .window .wfoot.rec-foot { flex-wrap: nowrap; align-items: stretch; gap: 5px; padding-left: 6px; padding-right: 6px; }
+  .rec-foot, .window .wfoot.rec-foot { flex-wrap: nowrap; gap: 5px; padding-left: 12px; padding-right: 12px; }
   .rec-foot > :is(.rtools, .paper-btns) { display: contents; }
-  #main .rec-foot .btn:not(.ico) { flex: 1 1 auto; min-width: 0; margin: 0; padding: 6px 5px; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: normal; font-size: 12.5px; line-height: 1.15; }
-  #main .rec-foot .btn:not(.ico) .ic { display: none; }
-  #main .rec-foot .btn[data-go-back] { gap: 1px; white-space: nowrap; }
-  #main .rec-foot .btn[data-go-back] .ic { display: block; flex: none; width: 13px; height: 13px; margin: 0; }
-  #main .rec-foot .btn.ico { align-self: center; width: 30px; height: 30px; min-width: 30px; min-height: 30px !important; }
-  #main .rec-foot > .paper-btns ~ .btn, #main .rec-foot .paper-btns > .btn:not(.ico) { padding-left: 3px; padding-right: 3px; font-size: 12px; } /* Print, PDF and View are in the line, too */
-  #main .rec-foot > .btn.ok { flex: 0 1 54px; padding: 6px 2px; font-size: 11.5px; } /* Receive Payment: two lines, the longest row (8 buttons) */
+  #main .rec-foot .btn { flex: 1 1 0; width: auto; min-width: 0; height: 40px; min-height: 40px; margin: 0; padding: 0 2px; border-radius: 980px; display: inline-flex; align-items: center; justify-content: center; gap: 0; font-size: 0; white-space: nowrap; }
+  #main .rec-foot .btn .ic { display: block; flex: none; width: 20px; height: 20px; margin: 0; }
+  #main .rec-foot .btn[data-go-back], #main .rec-foot .btn[data-go-back] + .btn { font-size: 12.5px; }
+  #main .rec-foot .btn[data-go-back] .ic { width: 13px; height: 13px; }
+  #main .rec-foot > .btn.ok ~ .btn[data-go-back] { font-size: 0; } #main .rec-foot > .btn.ok ~ .btn[data-go-back] .ic { width: 20px; height: 20px; } /* 8 buttons (a voucher to collect): only the arrow */
+  #main .rec-foot > .btn.ok ~ .btn[data-go-back] + .btn { font-size: 11px; }
   .qcl-foot.rec-foot { position: relative; padding-top: 34px; } .qcl-foot.rec-foot > .qcl-note { position: absolute; top: 9px; left: 14px; }
 }
-@media (max-width: 380px) { #main .rec-foot > .paper-btns ~ .btn, #main .rec-foot .paper-btns > .btn:not(.ico) { font-size: 11px; padding-left: 2px; padding-right: 2px; } }

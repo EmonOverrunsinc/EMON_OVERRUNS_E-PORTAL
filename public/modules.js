@@ -2177,7 +2177,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div><b>Other Files</b>${filesHtml(att, "No other files.")}</div>
       </div>
       <div class="wfoot rec-foot">${tools("customer_invoices", inv, `Invoice ${inv.invoice_no}`, { reload: () => V.invoice(id), afterDelete: () => (location.hash = "invoices") })}
-        ${(E.canWrite("payments") || E.canWrite("invoices")) && ["active", "suspended", "closed"].includes(inv.customer_status) ? `<a class="btn" href="#newpayment/${inv.customer_id}">Record Payment</a>` : ""}
+        ${(E.canWrite("payments") || E.canWrite("invoices")) && ["active", "suspended", "closed"].includes(inv.customer_status) ? `<a class="btn" href="#newpayment/${inv.customer_id}">${ic("wallet")} Record Payment</a>` : ""}
         ${E.closeBtns("#invoices")}</div></div>`;
     if (ins && E.insMini) E.insMini($("#invInsMini"), { invoiceId: inv.id, invoiceDue: inv.due_date }); // 3.78.2: COVERED · due date · claims until
     bindFiles($("#main"));
