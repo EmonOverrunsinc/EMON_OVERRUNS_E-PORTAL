@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.815"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.817"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.815"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.817"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1899,6 +1899,9 @@
     }
     location.hash = home || "#dashboard";
   }
+  // 3.99.817: the end of a record page: Back = the page before (else the list the record is in), Close = the Dashboard
+  const closeBtns = (list) => `<button type="button" class="btn" data-go-back="${esc(list)}">${ic("back")} Back</button><a class="btn" href="#dashboard">Close</a>`;
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-go-back]"); if (b) goBack(b.dataset.goBack); });
   // 3.99.180: a + button beside the Back button (Customers, Invoices and Payments lists): it opens a menu that goes straight to
   // New Customer Account, Add Invoice, Add Payment, Add Order, Verification (and All Statements for EMON HASAN)
   function quickAdd() {
@@ -5293,7 +5296,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

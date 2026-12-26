@@ -2178,7 +2178,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       </div>
       <div class="wfoot">${tools("customer_invoices", inv, `Invoice ${inv.invoice_no}`, { reload: () => V.invoice(id), afterDelete: () => (location.hash = "invoices") })}
         ${(E.canWrite("payments") || E.canWrite("invoices")) && ["active", "suspended", "closed"].includes(inv.customer_status) ? `<a class="btn" href="#newpayment/${inv.customer_id}">Record Payment</a>` : ""}
-        <a class="btn" href="#invoices">Close</a></div></div>`;
+        ${E.closeBtns("#invoices")}</div></div>`;
     if (ins && E.insMini) E.insMini($("#invInsMini"), { invoiceId: inv.id, invoiceDue: inv.due_date }); // 3.78.2: COVERED · due date · claims until
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.invoice(id));
@@ -2600,7 +2600,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="docgrid">${docCard({ key: "ack", title: `Acknowledgment Receipt ${p.receipt_no}`, sub: `PHP ${peso(p.amount)} · ${mdy(p.paid_date)}`, ownerType: "payment", ownerId: p.id, att, kind: "__system", uploadKind: "receipt", canUpload: isStaff() && !receipts.length, print: () => gatePrint("payment", p.id, `Payment ${p.receipt_no}`, async () => E.openPreview(`Acknowledgment ${p.receipt_no}`, [ackPage(p)], { customerId: p.customer_id, recId: p.id, date: p.paid_date, size: "a5l", lower: await receiptHalf(receipts, p) })), uploadLabel: "Upload Receipt", copyName: "Receipt" })}</div>
       <div><b>Uploaded Receipts &amp; Files</b>${filesHtml(att, "No receipts uploaded.")}</div>
       </div>
-      <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}<a class="btn" href="#payments">Close</a></div></div>`;
+      <div class="wfoot">${tools("payments_received", p, `Receipt ${p.receipt_no}`, { reload: () => V.payment(id), afterDelete: () => (location.hash = "payments") })}${E.closeBtns("#payments")}</div></div>`;
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.payment(id));
     bindTools($("#main"));
@@ -2839,7 +2839,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${isAdmin() && ["pending", "approved"].includes(m.status) ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend>
         <div class="fields wide"><label for="cmNote">Note</label><input type="text" id="cmNote"></div>
         <div class="btnrow">${m.status === "pending" ? `<button type="button" class="btn ok" data-a="approve">Approve</button><button type="button" class="btn danger" data-a="reject">Reject</button>` : `<button type="button" class="btn ok" data-a="paid">Mark as PAID / Settled</button>`}</div></fieldset>` : ""}
-      </div><div class="wfoot">${tools("credit_memos", m, `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, { reload: () => V.creditmemo(id), afterDelete: () => (location.hash = m.is_return && m.invoice_id ? "invoice/" + m.invoice_id : "creditmemos") })}<a class="btn" href="${m.is_return && m.invoice_id ? `#invoice/${m.invoice_id}` : "#creditmemos"}">Close</a></div></div>`;
+      </div><div class="wfoot">${tools("credit_memos", m, `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, { reload: () => V.creditmemo(id), afterDelete: () => (location.hash = m.is_return && m.invoice_id ? "invoice/" + m.invoice_id : "creditmemos") })}${E.closeBtns(m.is_return && m.invoice_id ? `#invoice/${m.invoice_id}` : "#creditmemos")}</div></div>`;
     bindFiles($("#main"));
     bindDocCards($("#main"), () => V.creditmemo(id));
     bindTools($("#main"));
