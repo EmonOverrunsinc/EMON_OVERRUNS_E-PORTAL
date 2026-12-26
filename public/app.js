@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.843"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.844"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.843"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.844"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4559,7 +4559,7 @@
         box.classList.add("cc-own"); (has.parentElement === box ? has : has.parentElement).insertAdjacentHTML("beforebegin", `<div class="cc">${words}</div>`);
         return;
       }
-      const row = part.querySelector(".sys-end.two") || sign, html = `<div class="cc">${words}${cert.stamp}</div>`;
+      const row = part.querySelector(".sys-end.two, .sr-end") || sign, html = `<div class="cc">${words}${cert.stamp}</div>`;
       if (row) { row.insertAdjacentHTML("beforeend", html); return; }
       // a paper without a signing row: at the right, as high as the free place there goes
       const page = pg.getBoundingClientRect(), css = getComputedStyle(pg), right = page.right - parseFloat(css.paddingRight), left = right - page.width * 36 / 210, range = document.createRange();

@@ -8094,4 +8094,13 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
 .os-chips .nb { white-space: nowrap; }
 /* 3.99.841: a name without a signature line (RECEIVED BY on the salary receipt); a value of a list never broken in two lines */
 .page td.nw { white-space: nowrap; }
-.page .psig .sig-on.plain { font-size: 7.5px; font-weight: 800; letter-spacing: .08em; }
+/* 3.99.844: the Salary Payment Receipt on A5: an empty place for the signature by hand or the seal of the person who paid */
+.page .sr-words { margin: 1.5mm 2mm 0; font: 700 9.5pt/1.3 Arial, Helvetica, sans-serif; text-transform: uppercase; color: #111; }
+.page .sr-note { margin: 1.2mm 2mm 0; font: 400 8pt/1.35 Arial, Helvetica, sans-serif; color: #2a3550; overflow-wrap: anywhere; }
+.page .sys-end.sr-end { grid-template-columns: 54mm 1fr 54mm; margin-top: auto; padding-top: 3mm; text-align: center; }
+.page .sr-end small { display: block; font: 700 7pt/1.4 Arial, Helvetica, sans-serif; letter-spacing: .1em; color: #55617a; }
+.page .sr-end .sr-by > i { display: block; height: 22mm; }
+.page .sr-end .eo-stamp { --ink: #111; max-width: 100%; } .page .sr-end .eo-stamp b { white-space: normal; letter-spacing: .02em; font-size: 9pt; line-height: 1.2; }
+.page .sr-end .sys-code > .sys-word { width: 66mm !important; height: auto !important; }
+.page .sr-end > .cc { grid-column: 3; grid-row: 1; width: 54mm; margin-bottom: 2mm; } .page .sr-end:has(> .cc) > .sr-to, .page .sr-end:has(> .cc) > .sr-by { grid-row: 2; } .page .sr-end:has(> .cc) > .sys-code { grid-row: 1 / span 2; } .page .sr-end:has(> .cc) .sr-by > i { display: none; }
+.page .psv .cvr-sign:has(> .cc) { grid-template-columns: 52mm 1fr 56mm; gap: 4mm; } .page .psv .cvr-sign > .cc { order: 1; width: 58mm; } .page .psv .cvr-sign:has(> .cc) > div:not(.cvr-bar, .cc) { order: 2; }
