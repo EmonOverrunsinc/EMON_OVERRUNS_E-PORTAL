@@ -1107,9 +1107,9 @@
     }
     const fresh = (data || []).filter((m) => !CH.msgs.some((x) => x.id === m.id && !x.wait));
     if (full || fresh.length || (!last && !$("#cvMsgs .cp-empty p"))) {
-      // 3.99.836: a chat with a greeting opens with the celebration over the whole screen, and the chat shows after it: always
-      // when the greeting is new, and once each time the BMS is opened while it is the New Year season
-      const wish = fresh.filter((m) => isWish(m.body) && !wished.has(m.id) && ((m.sender_id === other && !m.read_at) || (full && nySeason()))).pop();
+      // 3.99.839 (EMON HASAN): a greeting not seen before opens with the celebration over the whole screen, and the chat shows
+      // after it. One time only: a greeting already seen (read_at) or already played here opens the chat at once
+      const wish = fresh.filter((m) => isWish(m.body) && m.sender_id === other && !m.read_at && !wished.has(m.id)).pop();
       if (wish) { fresh.forEach((m) => { if (isWish(m.body)) wished.add(m.id); }); nyShow(wish); }
       const came = new Set(fresh.map((m) => m.id));
       CH.msgs = (full ? data || [] : CH.msgs.filter((m) => !came.has(m.id)).concat(fresh)).sort(inOrder);
