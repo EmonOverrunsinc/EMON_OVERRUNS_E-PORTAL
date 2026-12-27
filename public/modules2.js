@@ -1086,7 +1086,7 @@
     const chips = [chip("EOID No", card?.card_no), chip("Date Hired", mdy(em.date_hired)), chip("Status", up(em.status))].join("");
     const idDoc = [em.id_type, em.id_number].filter(has).join(" · ");
     const head = E.printHead("EMPLOYEE REGISTRATION APPLICATION", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
-    // 3.99.850: the barcode and the name of the paper stand beside the photo; the bottom is free for the two signatures
+    // 3.99.850: the barcode and the name of the paper stand at the bottom right, across from the QR code, under the signatures
     // 3.99.849: no signature and no stamp is printed on an application: both sign by hand (asked by EMON HASAN)
     // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
     const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, `<b class="eoa-sn">&nbsp;</b>Authorized Signature`).replace('class="psig"', 'class="psig eoa-sigs"');
@@ -1095,7 +1095,6 @@
         <div class="eoa-id"><h2>${esc(nm)}</h2><div class="eoa-pos">${esc([up(em.position), up(E.officeText(em.work_location))].filter(Boolean).join(" · "))}</div>
           ${chips ? `<div class="eoa-chips">${chips}</div>` : ""}
           ${ok ? `<div class="eoa-ok">${E.ic("check")} APPROVED${a?.approval_no ? ` · ${esc(a.approval_no)}` : ""}${byAt ? ` · ${esc(up(mdy(byAt)))}` : ""}</div>` : ""}</div>
-        <div class="sys-code"></div>
         ${photo ? `<div class="eoa-ghost"><img src="${esc(photo)}" alt=""><span>${esc(`${card?.card_no || appNo || nm} `.repeat(40))}</span></div>` : ""}</div>
       ${card ? eoaSec("EOID Card", eoaGrid(4, [["Issued On", mdy(card.issued_at)], ["Valid Until", mdy(card.valid_until)], ["Valid For", validDays(card), "hl"], ["Card Status", CARD_ST[card.status] || up(card.status)]])) : ""}
       ${eoaSec("Personal Information", eoaGrid(3, [["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", up(em.birth_place)], ["Gender", up(em.gender)], ["Religion", up(em.religion)], ["Blood Group", up(em.blood_group)],
@@ -1106,7 +1105,7 @@
       ${eoaSec("Employment", eoaGrid(3, [["Position", up(em.position), "hl"], ["Company", up(C.company.name)], ["Assigned Location", up(E.officeText(em.work_location))], ["Monthly Salary (PHP)", num(em.monthly_salary) ? peso(em.monthly_salary) : ""], ["Duty Hours", up(em.duty_hours)], ["Date Hired", mdy(em.date_hired)]]))}
       ${eoaSec("Declaration", `<p class="eoa-decl">I hereby declare that all the information given above is true and correct to the best of my knowledge. If any information is found to be false, my application or employment may be cancelled. I understand that the EOID card belongs to the company and is returned when I leave.</p>`)}
       ${sigs}
-      ${appNo ? `<div class="doc-qr"><img src="${E.qrDataUrl("EMONJA|" + appNo)}" alt="QR code"><small>${esc(appNo)}</small></div>` : ""}</div>`;
+      <div class="eoa-end">${appNo ? `<div class="doc-qr"><img src="${E.qrDataUrl("EMONJA|" + appNo)}" alt="QR code"><small>${esc(appNo)}</small></div>` : "<span></span>"}<div class="sys-code"></div></div></div>`;
   }
   async function printEoidApp(emOrId, auto = "", app = null) {
     const em = emOrId && typeof emOrId === "object" ? emOrId : await Promise.resolve(sb.from("employees").select("*").eq("id", emOrId).maybeSingle()).then((r) => r.data, () => null);

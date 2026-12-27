@@ -8215,7 +8215,8 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 #main .ap-lock { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #10203f; } .ap-lock .ic { width: 14px; height: 14px; } .cp-f.locked .fbtns { display: none; }
 .nfc-st { flex-wrap: wrap; gap: 2px 8px; } .nfc-st b, .nfc-st small { white-space: nowrap; } .cp-f .cp-d { font-size: 10px; gap: 3px; letter-spacing: -.1px; }
 @media (max-width: 760px) { .nfc-st { flex: 1 1 100%; } .cp-f .cp-d { font-size: 11px; } }
-/* 3.99.850: the application: its barcode and its name beside the photo, not between the signatures (EMON HASAN) */
-.page .eoa-top:has(> .sys-code) { grid-template-columns: 28mm minmax(0, 1fr) 50mm auto; gap: 4mm; }
-.page .eoa-top > .sys-code { align-self: center; gap: 2.4mm; } .page .eoa-top > .sys-code .pg-code img { width: 50mm; }
-.page .eoa-top > .sys-code > .sys-word { width: 50mm !important; height: auto !important; }
+/* 3.99.850: the application: its barcode and its name at the bottom right, across from the QR code (EMON HASAN) */
+.page .eoa-end { display: flex; justify-content: space-between; align-items: center; margin-top: 4mm; break-inside: avoid; }
+.page .eoa-end > .doc-qr { margin: 0; }
+.page .eoa-end > .sys-code { width: 56mm; gap: 2.4mm; }
+.page .eoa-end > .sys-code > .sys-word { width: 56mm !important; height: auto !important; }

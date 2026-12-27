@@ -775,9 +775,9 @@
       // 3.99.512: the word is AUTHORIZATION only; after the card scan the card holder's name shows
       const m = E.modal("Authorization", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
         <p>${esc(what)}.<br>${me ? "Enter your <b>login password</b>." : "Scan the Director's ID card and type the Director's <b>login password</b>."}</p>
-        ${canWriteChip() ? `<button type="button" class="btn fp-btn" id="daNfc">${ic("nfc")} Scan NFC Card</button>` : ""}
         ${me ? "" : `<div class="btnrow"><button type="button" class="btn" id="daScan">${ic("camera")} Scan ID Card</button><span id="daCard" class="muted">No card scanned</span></div>`}
         <input id="daPin" class="vp-in vp-pw" type="password" autocomplete="${me ? "current-password" : "off"}" placeholder="Login password" aria-label="Login password">
+        ${canWriteChip() ? `<button type="button" class="btn fp-btn" id="daNfc">${ic("nfc")} Scan NFC Card</button>` : ""}
         ${me ? E.fpButton?.("daFp") || "" : ""}
         <div id="daMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="daOk">${ic("check")} Authorize</button>`, { onClose: () => { if (!done) resolve(null); }, cls: "vp-modal" });
