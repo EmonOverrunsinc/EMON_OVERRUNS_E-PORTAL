@@ -303,7 +303,7 @@
     const dated = (at) => (at ? `<span class="cp-d">${ic("lock")} ${esc(manilaDay(at))}</span>` : "");
     const fact = (l, v) => (v ? `<div><small>${l}</small><b>${esc(v)}</b></div>` : "");
     const day = (v) => (v ? mdy(String(v).slice(0, 10)) : "");
-    const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Proof approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
+    const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
     $(".band h1").textContent = `Application › ${a.no}`;
     $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face(photo, a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
       <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(a.card_no)} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
@@ -335,7 +335,7 @@
         if (await E.confirmBox(`The details of <b>${esc(a.name)}</b> match the ID, the photo and the signature?${news}`, { title: "Verify & Approve", ok: "Verify & Approve" })) call(el, "application_verify", { p_id: id }, "Verified.", "Could not verify");
       },
       proof: async (el) => { await call(el, "application_generate", { p_id: id }, "The proof is ready. Check both sides.", "Could not generate the proof"); E.eoidsReady?.(true); },
-      proofok: (el) => call(el, "application_proof_ok", { p_id: id }, "Proof approved. Print the card.", "Could not approve the proof"),
+      proofok: (el) => call(el, "application_proof_ok", { p_id: id }, "Approved. Print the card.", "Could not approve the proof"),
       cancel: async (el) => {
         let note = "";
         const yes = await E.confirmBox(`Cancel application <b>${esc(a.no)}</b> of <b>${esc(a.name)}</b>?<label class="ria-full" for="apWhy" style="margin-top:12px">Reason (optional)<textarea id="apWhy" rows="2" maxlength="300"></textarea></label>`,

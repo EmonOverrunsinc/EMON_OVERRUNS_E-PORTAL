@@ -332,7 +332,7 @@
             ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}</div>
         </div>
         <div class="ep-facts">${fact("idcard", "EOID", E.eoidNo(em.employee_no) || "With the ID card")}${fact("clock", "Duty Hours", em.duty_hours)}${fact("okc", "Date Hired", mdy(em.date_hired))}${fact("device", "Phone", em.phone)}${fact("mail", "Email", em.email)}</div>
-        ${admin ? `<div id="emApp" class="ep-app"></div>` : ""}
+        ${admin ? `<div id="emNfc" class="ep-app ep-nfc"></div><div id="emApp" class="ep-app"></div>` : ""}
         <div class="ep-acts">
           ${canPay ? `<button type="button" class="btn primary" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}
           ${canPay && st.unpaid > 0 ? `<button type="button" class="btn ok" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}
@@ -437,7 +437,7 @@
     E.bindGrid($("#emAcctU"), slips.filter((p) => num(p.balance) > 0), (r) => (location.hash = "payslip/" + r.id));
     // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
     if ($("#emPhoto")) $("#emPhoto").onclick = () => E.askWay("photo", em, () => V.employee(id));
-    if (admin) E.appStrip(em, $("#emApp"));
+    if (admin) { E.appStrip(em, $("#emApp")); E.empNfc?.(em, $("#emNfc")); }
     // 3.99.733: THE SIGNATURE OF AN EMPLOYEE: only here and only by the Director (SQL 207, 281)
     if ($("#emSigPic")) (async () => {
       const sp = em.profile_id ? (await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle()).data : null;

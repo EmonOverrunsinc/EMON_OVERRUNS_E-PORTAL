@@ -1148,3 +1148,18 @@ test("the Director's own card on the USB reader shows the amounts, and opens not
   assert.throws(() => as("money", `select public.card_show_amounts('2124547208')`), /Only the Director/);
   assert.throws(() => as(null, `select public.card_show_amounts('2124547208')`), /permission denied/);
 });
+test("an employee verifies the own NFC card, and changes nothing on it", { skip }, () => {
+  const A = "04A1B2C3D4E5F6", GOOD = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))", staff = from("good");
+  const mine = (chip = A) => `${CARD345} reset role; set local session_replication_role = replica; update public.employees set profile_id = null where profile_id = '${U.money}'; update public.employees set profile_id = '${U.money}' where id = '${EMP}';
+    ${chip ? `insert into private.employee_card_chips (card_id, key_hash, chip_id, matched_at) values (:'card', private.card_key_hash(:'card'), '${chip}', now());` : ""} set local session_replication_role = origin; set local role authenticated;`;
+  const see = "select coalesce((select (x ->> 'state') || ' ' || (x ->> 'verified_at' is not null) from public.my_card_chip() x), 'nothing');";
+  const scan = (chip = A, code = GOOD) => `select coalesce(public.my_card_verify(${code}, '${chip}', 'phone') ->> 'why', 'ok');`;
+  assert.equal(as("money", `${mine("")} ${see} ${scan()}`, staff), "nothing\nYour ID card has no NFC chip yet.");
+  // a copy, another code, no number: refused, the card stays as it is; then the card itself
+  assert.equal(as("money", `${mine()} reset role; select coalesce(max(id), 0) as was from public.login_log \\gset
+    set local role authenticated; ${see} ${scan("04FFFFFFFFFFFF")} ${scan(A, "'EMONID|EOID-2026-9346|' || upper(repeat('cd', 20))")} ${scan("")} ${see} ${scan("04:a1:b2:c3:d4:e5:f6")} ${see}
+    reset role; select event || ' ' || suspicious from public.login_log where id > :was order by id;`, staff),
+  ["ok false", "COPIED CARD. This is not the chip of your ID card.", "This is not your ID card.", "This phone did not read the number of the chip. Update the app, then try again.", "ok false", "ok", "ok true", "nfc_copy true", "nfc_unknown true", "nfc_match false"].join("\n"));
+  assert.match(as("money", `${mine()} reset role; update private.employee_card_chips set revoked_at = now(); set local role authenticated; ${scan()} ${see}`, staff), /^NFC REVOKED\..*\nrevoked false$/);
+  for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
+});

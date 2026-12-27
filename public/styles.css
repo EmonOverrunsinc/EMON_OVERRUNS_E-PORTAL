@@ -8275,3 +8275,8 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 /* 3.99.856: after the papers are checked only the photo and the signature stand on the application */
 .cps.two { grid-template-columns: 1fr 1fr; }
 @media (min-width: 761px) { #main .cps.two .cp:nth-child(-n+2) .cp-b { grid-auto-flow: column; } }
+/* 3.99.858: the NFC card on the employee page */
+.ep-nfc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .ep-nfc > small { font-size: 12px; color: #5b6b8c; }
+.nfc-st.none { border-color: #d5deee; background: #f5f7fb; color: #5b6b8c; cursor: default; } .ep-nfc > .nfc-tap.ok { color: #17794a; } .ep-nfc > .nfc-tap.bad { color: #b3261e; }
+/* 3.99.858: the ID card collection paper: the table reaches the QR code and a long name stays on one line */
+.page .idcol-top { gap: 3mm; grid-template-columns: minmax(0, 1fr) 32mm; } .page .idcol-t th { white-space: nowrap; } .page .idcol-t th:first-child { width: 17%; } .page .idcol-t td:nth-child(2) { width: 39%; } .page .idcol-t th:nth-child(3) { width: 20.5%; } .page .idcol-t td:nth-child(4) { width: 23.5%; }

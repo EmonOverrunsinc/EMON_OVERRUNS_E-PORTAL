@@ -3433,7 +3433,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
-    E.otpBox?.(); E.passcodeBox?.();
+    E.otpBox?.(); E.passcodeBox?.(); if (emp) E.myNfcCard?.($("#mpCode"));
     E.agreementsBox?.($("#mpAgr"), { profile_id: S.profile.id, role: S.profile.role });
     // 2.4: the request goes to the Director's Contact Messages, who then deletes the account on Login Accounts
     if ($("#mpDel")) $("#mpDel").onclick = async () => {
