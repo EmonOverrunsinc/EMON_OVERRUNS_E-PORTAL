@@ -1045,3 +1045,46 @@ test("a renewal keeps the old card working until the new one is made", { skip },
     select a.kind || ' ' || a.application_no || ' ' || q.status from public.employee_applications a join public.card_reissue_requests q on q.id = a.request_id where a.id = :'app'`), "active\nreplaced\nrenewal 2026EOE99001 done");
   assert.throws(() => as("boss", `${APP} ${old.replace(/insert into public.card_reissue_requests.*?;/, "")} ${START}`), /still in use/);
 });
+
+// SQL 345: the chip is compared with the card, the SIGNATURE ID is the employee's own
+const CARD345 = `reset role; set local session_replication_role = replica; delete from public.employee_cards where employee_id = '${EMP}'; delete from private.esign_keys where employee_id = '${EMP}';
+  insert into public.employee_cards (employee_id, card_no, valid_until, status, stage) values ('${EMP}', 'EOID-2026-9345', (now() at time zone 'Asia/Manila')::date + 90, 'active', 'collected') returning id as card \\gset
+  insert into private.employee_card_keys (card_id, secret) values (:'card', repeat('ab', 20)) on conflict (card_id) do update set secret = excluded.secret; set local session_replication_role = origin; set local role authenticated;`;
+test("the NFC chip of a card matches, or is revoked", { skip }, () => {
+  const state = "select coalesce(nullif(public.card_chip_state(:'card') ->> 'state', ''), 'none');", check = (code, chip = '04:a1:b2:c3:d4:e5:f6') => `select public.card_chip_check(:'card', ${code}, '${chip}', true) ->> 'state';`, GOOD = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))";
+  assert.equal(as("boss", `${CARD345} ${state} ${check(GOOD)} ${state} ${check("''")} ${check(GOOD)} ${check("'EMONID|EOID-2026-9346|' || upper(repeat('ab', 20))")} ${check(GOOD)}
+    reset role; update private.employee_card_keys set secret = repeat('cd', 20) where card_id = :'card'; set local role authenticated; ${state}`), "none\nok\nok\nrevoked\nok\nrevoked\nok\nrevoked");
+  for (const f of [`card_chip_state('${EMP}')`, `card_chip_check('${EMP}', '', '')`, `card_sign_id('${EMP}')`]) assert.throws(() => as("money", `select public.${f}`), /Only the Director/);
+});
+test("the SIGNATURE ID on the card is the employee's own and stays at the activation", { skip }, () => {
+  assert.equal(as("boss", `${CARD345} select public.card_sign_id(:'card') as sn \\gset
+    select :'sn' ~ '^EOES-[0-9]{4}-[0-9A-F]{4}-[0-9A-F]{4}$', public.card_sign_id(:'card') = :'sn';
+    reset role; update public.employee_cards set stage = 'active', activated_at = now() where id = :'card';
+    select count(*) || ' ' || bool_and(serial = :'sn') from private.esign_keys where employee_id = '${EMP}' and status = 'active';
+    update public.employee_cards set status = 'blocked' where id = :'card'; update public.employee_cards set status = 'active' where id = :'card';
+    select count(*) || ' ' || bool_and(serial = :'sn') from private.esign_keys where employee_id = '${EMP}' and status = 'active';`), "t|t\n1 true\n1 true");
+});
+test("every use of an NFC chip is recorded with the IP address", { skip }, () => {
+  const use = (code) => `select public.card_nfc_used(${code}, 'phone', '04A1B2C3D4E5F6') \\g /dev/null\n`;
+  assert.equal(as("boss", `${CARD345} reset role; select coalesce(max(id), 0) as was from public.login_log \\gset
+    select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.7"}', true) \\g /dev/null
+    select set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('request.jwt.claim.sub', '', true) \\g /dev/null
+    set local role anon; ${use("'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))")} ${use("'EMONID|EOID-2026-9345|' || upper(repeat('cd', 20))")} ${use("'hello'")} reset role;
+    select event || ' ' || suspicious || ' ' || ip || ' ' || note || ' ' || device_name from public.login_log where id > :was order by id;`),
+  "nfc_used false 203.0.113.7 EOID-2026-9345 PHONE\nnfc_unknown true 203.0.113.7 EOID-2026-9345 · WRONG CODE PHONE");
+});
+test("the code of a card in another chip is a copy", { skip }, () => {
+  const GOOD = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))", A = "04A1B2C3D4E5F6", B = "04FFFFFFFFFFFF";
+  const check = (chip, fresh) => `select public.card_chip_check(:'card', ${GOOD}, '${chip}', ${fresh}) ->> 'state';`;
+  const use = (chip) => `select coalesce(nullif(public.card_nfc_used(${GOOD}, 'phone', '${chip}'), ''), 'fine');`;
+  const anon = `select set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('request.jwt.claim.sub', '', true) \\g /dev/null
+    set local role anon;`;
+  // written, the same chip again, a copy at the Director's check; at the sign in: the chip, a copy, a phone (4 bytes), no number (iPhone)
+  assert.equal(as("boss", `${CARD345} ${check(A, true)} ${check(A, false)} ${check(B, false)} ${check(A, false)} ${anon} ${use("04:a1:b2:c3:d4:e5:f6")} ${use(B)} ${use("08112233")} ${use("")}
+    reset role; select count(*) from public.login_log where event = 'nfc_copy' and note like 'EOID-2026-9345%'; select count(*) from public.notifications where title = 'LOGIN BLOCKED: COPIED NFC CARD';`),
+  "ok\nok\nrevoked\nok\nfine\ncopy\ncopy\nfine\n2\n2");
+  // a new chip for the card: the old one is the copy now
+  assert.equal(as("boss", `${CARD345} ${check(A, true)} ${check(B, true)} ${anon} ${use(A)} ${use(B)}`), "ok\nok\ncopy\nfine");
+  assert.throws(() => as("boss", `${CARD345} ${check("08112233", true)}`), /can be copied/);
+  assert.throws(() => as("boss", `${CARD345} ${check("", true)}`), /Update the app/);
+});

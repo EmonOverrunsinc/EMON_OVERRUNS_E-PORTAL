@@ -532,7 +532,8 @@
   // only read here: the server lets nobody change or delete it, and there is no download.
   const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED",
     device_asked: "ASKED THE TRUSTED DEVICE", device_yes: "SAID YES TO A NEW DEVICE", device_no: "SAID NO TO A NEW DEVICE", device_code_wrong: "WRONG DEVICE CODE", trust_asked: "TRUSTED DEVICE REQUEST", trusted: "TRUSTED DEVICE",
-    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES", passcode_on: "PASSCODE SAVED", passcode_off: "PASSCODE REMOVED" };
+    otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES", passcode_on: "PASSCODE SAVED", passcode_off: "PASSCODE REMOVED",
+    nfc_used: "NFC CARD USED", nfc_login: "SIGNED IN WITH NFC", nfc_match: "NFC MATCH OK", nfc_revoked: "NFC REVOKED", nfc_unknown: "UNKNOWN NFC CARD", nfc_copy: "COPIED NFC CARD" };
   E.loginEvents = EV;
   const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
   const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>
@@ -541,14 +542,14 @@
   // 3.99.792: the login record on paper, as it is saved; without the keys of the device and of the login
   E.printLogins = (rows, sub) => E.printLog("Login History", sub, rows, (x) => ({ at: x.at, warn: x.suspicious, by: x.person || "unknown login", area: `login_log.${x.event}`, say: x.note, vals: { device: x.device_name, place: [x.place, x.country].filter(Boolean).join(", "), ip: x.ip } }));
   E.loginRecord = (userId, name) => {
-    const m = E.modal(`Login History${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button></div><div class="btnrow log-row">${E.logBtn("lrPrint")}</div>
+    const m = E.modal(`Login History${name ? ` · ${name}` : ""}`, `<div class="seg" id="lrF"><button type="button" class="on" data-f="">All</button><button type="button" data-f="1">Suspicious</button><button type="button" data-f="nfc">NFC</button></div><div class="btnrow log-row">${E.logBtn("lrPrint")}</div>
       <div class="lr-list" id="lrList">${busy()}</div><button type="button" class="btn" id="lrMore" hidden>Show More</button>`, `<span class="muted small">Nobody can change or delete this record.</span><span class="grow"></span><button type="button" class="btn" data-x>Close</button>`, { wide: true });
-    let rows = [], bad = false, run = 0;
+    let rows = [], f = "", run = 0;
     const load = async (more) => {
       const mine = ++run, last = more && rows[rows.length - 1];
       let q = sb.from("login_log").select("*").order("id", { ascending: false }).limit(50);
       if (userId) q = q.eq("user_id", userId);
-      if (bad) q = q.eq("suspicious", true);
+      if (f === "nfc") q = q.like("event", "nfc%"); else if (f) q = q.eq("suspicious", true);
       if (last) q = q.lt("id", last.id);
       const { data, error } = await q;
       if (mine !== run || !m.el.isConnected) return;
@@ -560,8 +561,8 @@
     };
     $("[data-x]", m.el).onclick = () => m.close();
     $("#lrMore", m.el).onclick = () => load(true);
-    if ($("#lrPrint", m.el)) $("#lrPrint", m.el).onclick = () => E.printLogins(rows, [name, bad && "Suspicious"].filter(Boolean).join(" · "));
-    $$("[data-f]", m.el).forEach((b) => (b.onclick = () => { $$("[data-f]", m.el).forEach((x) => x.classList.toggle("on", x === b)); bad = !!b.dataset.f; load(); }));
+    if ($("#lrPrint", m.el)) $("#lrPrint", m.el).onclick = () => E.printLogins(rows, [name, { 1: "Suspicious", nfc: "NFC" }[f]].filter(Boolean).join(" · "));
+    $$("[data-f]", m.el).forEach((b) => (b.onclick = () => { $$("[data-f]", m.el).forEach((x) => x.classList.toggle("on", x === b)); f = b.dataset.f; load(); }));
     load();
   };
   // the blocks of now and the sign ins made outside the portal (EMON HASAN only)

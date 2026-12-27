@@ -133,11 +133,11 @@
     E.route();
   }
   // 3.99.622: each file a row with a small picture (or its type), the whole row opens it; Remove stays apart
-  function filesHtml(list, empty = "No files uploaded.") {
+  function filesHtml(list, empty = "No files uploaded.", more = null) { // more(f): a line under the name
     if (!list.length) return `<div class="empty small">${esc(empty)}</div>`;
     return `<div class="filelist">${list.map((f) => `<div class="file"><button type="button" class="f-open" data-open="${esc(f.storage_path)}" data-mime="${esc(f.mime || "")}" data-name="${esc(f.file_name)}" aria-label="View ${esc(f.file_name)}">
       <span class="f-th${isImage(f) ? " pic" : ""}" data-th="${isImage(f) ? esc(f.storage_path) : ""}">${ic(isImage(f) ? "image" : "doc")}</span>
-      <span class="f-t"><span class="kind">${esc(KIND[f.kind] || f.kind)}</span><span class="fname">${esc(f.file_name)}</span></span>${ic("eye")}</button>
+      <span class="f-t"><span class="kind">${esc(KIND[f.kind] || f.kind)}</span><span class="fname">${esc(f.file_name)}</span>${more ? more(f) : ""}</span>${ic("eye")}</button>
       ${canRemove(f) ? `<span class="fbtns">${rmBtn(f)}</span>` : ""}</div>`).join("")}</div>`;
   }
   const THUMBS = new Map();
