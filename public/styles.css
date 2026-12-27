@@ -8207,11 +8207,11 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 /* 3.99.849: the date a photo, a signature or a paper was saved: written by itself, locked */
 .cp-v { position: relative; } .cp-d { display: inline-flex; align-items: center; gap: 4px; font: 700 11px/1.2 inherit; font-size: 11px; font-weight: 700; color: #4a5875; white-space: nowrap; } .cp-d .ic { width: 12px; height: 12px; flex: none; }
 .cp-v .cp-d { position: absolute; left: 0; right: 0; bottom: 0; justify-content: center; padding: 6px 4px; background: rgba(16, 32, 63, .82); color: #fff; }
-/* 3.99.849: the card on the screen is laid out 3 times larger and drawn smaller: the Android app (and a browser with a
-   smallest letter size) made the small letters of the card larger, one on top of the other */
-.idc-pair.screen .idc-face, .cch-card .idc-face { zoom: 3; transform: scale(.33333); transform-origin: 0 0; margin: 0 -36mm -57.3333mm 0; }
+/* the stamp of a card that was given: RELEASED, then ACTIVE */
+.idc-pair.screen.st-rel .idc-face::after { content: "RELEASED"; } .idc-pair.screen.st-act .idc-face::after { content: "ACTIVE"; color: rgba(23, 121, 74, .3); border-color: rgba(23, 121, 74, .3); }
 /* the chip of the ID card: checked, or revoked */
 .nfc-st { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 6px 16px; border: 1px solid #bfe3cd; border-radius: 999px; background: #f1faf4; color: #17794a; font: inherit; font-size: 13px; cursor: pointer; } .nfc-st:disabled { cursor: default; opacity: 1; }
 .nfc-st.bad { border-color: #f3c4c4; background: #fdf1f1; color: #b3261e; } .nfc-st .ic { width: 16px; height: 16px; } .nfc-st small { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #4a5875; } .nfc-st small .ic { width: 12px; height: 12px; }
 #main .ap-lock { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #10203f; } .ap-lock .ic { width: 14px; height: 14px; } .cp-f.locked .fbtns { display: none; }
-@media (max-width: 760px) { .nfc-st { flex: 1 1 100%; } }
+.nfc-st { flex-wrap: wrap; gap: 2px 8px; } .nfc-st b, .nfc-st small { white-space: nowrap; } .cp-f .cp-d { font-size: 10px; gap: 3px; letter-spacing: -.1px; }
+@media (max-width: 760px) { .nfc-st { flex: 1 1 100%; } .cp-f .cp-d { font-size: 11px; } }

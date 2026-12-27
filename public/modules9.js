@@ -5,7 +5,7 @@
    The back carries the emergency contact, a QR with the private card code (the employee signs in by scanning it and
    typing the password of the portal account, 3.28) and the signature of the Director who issued the card over the company name, address and email.
    Here: the card itself, the Director's ID Card tab (print / download, new card), the card in My Profile
-   and the check of a scanned card. 3.23: on the screen the card shows DRAFT ONLY; the print is clean. The sign-in with the card is on the sign-in page (app.js). */
+   and the check of a scanned card. 3.23: on the screen the card shows DRAFT ONLY (3.99.849: RELEASED and ACTIVE after that); the print is clean. The sign-in with the card is on the sign-in page (app.js). */
 (function () {
   "use strict";
   const E = window.EO;
@@ -507,10 +507,12 @@
     const st = chip?.state || "", chipDay = chip?.at ? mdy(new Date(chip.at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })) : "";
     const nfcSt = !hasChip || !st ? "" : `<button type="button" class="nfc-st ${st === "ok" ? "ok" : "bad"}" id="idcChk"${canWriteChip() ? ' title="Check the chip again"' : " disabled"}>${ic(st === "ok" ? "check" : "x")}<b>${st === "ok" ? "VERIFIED · NFC MATCH OK" : "NFC REVOKED"}</b>${chipDay ? `<small>${ic("lock")} ${esc(chipDay)}</small>` : ""}</button>`;
     const nfcBtn = nfcSt + (hasChip && st !== "ok" && canWriteChip() ? act("idcNfc", st ? "Write NFC Again" : "Write NFC Chip", "nfc") : "");
+    // the stamp on the screen: DRAFT ONLY until the card is given, then RELEASED, then ACTIVE (the print has none)
+    const stamp = expired || em.frozen_at ? "" : at === "collected" ? " st-rel" : at === "active" ? " st-act" : "";
     if (app) {
       if (!card || card.id !== app.card_id) { el.innerHTML = ""; return; }
       const proof = app.status === "PROOF TO APPROVE", print = proof || !["generated", "waiting_print", "arrived"].includes(at) ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
-      el.innerHTML = `<div class="ap-card"><div class="idc-pair screen">${front(d)}${back(d)}</div></div>${at === "active" ? "" : `<div class="btnrow ap-steps">${proof ? "" : nfcBtn}${print}${proof ? "" : stepBtns}</div>`}`;
+      el.innerHTML = `<div class="ap-card"><div class="idc-pair screen${stamp}">${front(d)}${back(d)}</div></div>${at === "active" ? (nfcBtn ? `<div class="btnrow ap-steps">${nfcBtn}</div>` : "") : `<div class="btnrow ap-steps">${proof ? "" : nfcBtn}${print}${proof ? "" : stepBtns}</div>`}`;
     } else el.innerHTML = `<div id="idcApp"></div>${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">

@@ -1025,10 +1025,8 @@
 
   // The printed job application (laid out like the company's paper template), on one A4 page: the application
   // number, name, phone and email sit under the company name, beside the QR code and the photo.
-  // An approved job application is printed with the Director's signature (no signed copy by the Director).
   const jaApproved = (a) => a.status === "approved" && !!a.approved_by_name;
   function jobAppPage(a, photoUrl) {
-    const sign = jaApproved(a) ? E.approvedBy(null, a.approved_by_name, a.approved_at) : null;
     // 3.24: a.blank = the empty form to fill in by hand (no number, no QR, empty rows to write in)
     const exp = a.blank ? Array(2).fill({}) : Array.isArray(a.experience) ? a.experience : [];
     // 3.99.612: on a filled form a Phone or Email row with no data is left out (no empty line); the blank form keeps its lines
@@ -1090,7 +1088,7 @@
     const head = E.printHead("EMPLOYEE REGISTRATION APPLICATION", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
     // 3.99.849: no signature and no stamp is printed on an application: both sign by hand (asked by EMON HASAN)
     // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
-    const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, "Authorized Signature").replace('class="psig"', 'class="psig eoa-sigs"');
+    const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, `<b class="eoa-sn">&nbsp;</b>Authorized Signature`).replace('class="psig"', 'class="psig eoa-sigs"');
     return `<div class="eoa">${head}
       <div class="eoa-top"><div class="eoa-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
         <div class="eoa-id"><h2>${esc(nm)}</h2><div class="eoa-pos">${esc([up(em.position), up(E.officeText(em.work_location))].filter(Boolean).join(" · "))}</div>
