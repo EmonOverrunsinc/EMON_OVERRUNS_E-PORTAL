@@ -8220,3 +8220,13 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .page .eoa-end > .doc-qr { margin: 0; }
 .page .eoa-end > .sys-code { width: 56mm; gap: 2.4mm; }
 .page .eoa-end > .sys-code > .sys-word { width: 56mm !important; height: auto !important; }
+/* 3.99.852: the application bigger: larger letters that use the whole A4 page, less empty space between (EMON HASAN) */
+.page .eoa .ph { margin-bottom: 0; } .page .eoa .eoa-top { margin: 2mm 0 0; padding: 2mm 3mm; }
+.page .eoa .eoa-id h2 { font-size: 18pt; } .page .eoa .eoa-pos { font-size: 11pt; } .page .eoa .eoa-chips { margin-top: 1.8mm; } .page .eoa .eoa-chips b { font-size: 11pt; } .page .eoa .eoa-ok { margin-top: 1.6mm; font-size: 9pt; }
+.page .eoa .eoa-chips small, .page .eoa .eoa-f small { font-size: 7.2pt; line-height: 1.15; }
+.page .eoa .eoa-sec { margin-top: 2mm; } .page .eoa .eoa-sec h4 { margin-bottom: 1mm; font-size: 8.8pt; }
+.page .eoa .eoa-f { padding: .9mm 2.4mm; } .page .eoa .eoa-f b { font-size: 11pt; line-height: 1.15; }
+.page .eoa .eoa-tbl { font-size: 10.4pt; line-height: 1.15; } .page .eoa .eoa-tbl th { font-size: 7.4pt; } .page .eoa .eoa-tbl :is(th, td) { padding-block: .9mm; } .page .eoa .eoa-tbl tbody td { font-size: 10.6pt !important; }
+.page .eoa .eoa-decl { padding-block: 1mm; font-size: 9.6pt; line-height: 1.28; }
+.page .eoa .psig.eoa-sigs { margin-top: 15mm; } .page .eoa .eoa-sn { font-size: 10.4pt; }
+.page .eoa .eoa-end { margin-top: 2mm; }
