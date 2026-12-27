@@ -481,7 +481,7 @@
   // ======================================================================
   const CARD_ASK = [{ key: "name", label: "Applicant's full name" }];
   const no315 = (e) => /request_(list|verify|decide)|PGRST202/.test(`${e?.code} ${e?.message}`);
-  const KIND_NAME = { device: "Device", closure: "Store", customer: "Order", purchase: "Lot Purchase", insurance: "Coverage", edit: "Voucher change", correction: "Correction", print: "Print", job: "Job", sale_edit: "Store sales edit" };
+  const KIND_NAME = { device: "Device", closure: "Store", customer: "Order", purchase: "Lot Purchase", insurance: "Coverage", edit: "Voucher change", correction: "Correction", print: "Print", job: "Job", sale_edit: "Store sales edit", acct_return: "Account", acct_limit: "Account" };
   function requestCheck(r, after) {
     return new Promise((resolve) => {
       let done = false;

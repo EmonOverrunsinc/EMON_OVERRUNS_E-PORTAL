@@ -525,6 +525,16 @@
   const fileField = (id, label, opts = "") => `<label for="${id}">${label}</label><input type="file" id="${id}" ${opts}>`;
   const filesOf = (id) => Array.from(($("#" + id) || {}).files || []);
 
+  // 3.99.860 (SQL 350): ON HOLD (under collection, nothing new is recorded) and UNDER MONITORING (the credit limit is strict) beside
+  // the customer's name. Kept for one minute; before the server update nothing is marked
+  let marksKept = null;
+  const accountMarks = (force) => {
+    if (!isStaff()) return Promise.resolve({});
+    if (force || !marksKept || Date.now() - marksKept.at > 60000) marksKept = { at: Date.now(), p: Promise.resolve(sb.rpc("account_marks")).then((r) => r.data || {}, () => ({})) };
+    return marksKept.p;
+  };
+  const markPill = (state) => (state === "hold" ? pill("hold", "ON HOLD") : state === "monitoring" ? pill("monitoring", "UNDER MONITORING") : "");
+
   // ---------- customer picker ----------
   // statuses: which account statuses may be chosen.
   function customerPicker(holder, { statuses, onPick, preset }) {
@@ -536,8 +546,10 @@
     let timer = null;
     const choose = (c) => {
       list.hidden = true; q.value = fullName(c); // 2.9: the chosen name stays in the box
-      chosen.innerHTML = `<div class="chosen"><b class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</b> <span class="mono">${esc(c.account_no)}</span> ${pill(c.status)}
+      chosen.innerHTML = `<div class="chosen"><b class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</b> <span class="mono">${esc(c.account_no)}</span> ${pill(c.status)} <span class="pk-mark"></span>
         ${c.business_name ? `<small>${esc(c.business_name)}</small>` : ""}</div>`;
+      const el = $(".pk-mark", chosen); // 3.99.860: ON HOLD or UNDER MONITORING
+      accountMarks().then((m) => { if (el.isConnected) el.innerHTML = `${markPill(m[c.id])}${m[c.id] === "hold" && String(statuses) === "active" ? " <small>Under collection: nothing new can be recorded.</small>" : ""}`; });
       onPick(c);
     };
     const search = async () => {
@@ -980,7 +992,7 @@
     const cnt = (q) => q.then((r) => (r.error ? 0 : r.count || 0), () => 0);
     const head = { count: "exact", head: true };
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
-    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked, blackl] = await Promise.all([
+    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked, blackl, acctReqs] = await Promise.all([
       cnt(sb.from("customers").select("id", head).in("status", ["pending", "verified"])),
       isAdmin() && E.applicationList ? E.applicationList().then((r) => r.rows.filter((a) => a.tone === "wait" && a.status !== "FOR REVIEW").length) : 0, // 3.99.848 (SQL 344): what waits for the office; a review is on Requests
       cnt(sb.from("change_requests").select("id", head).eq("status", "pending")),
@@ -999,10 +1011,11 @@
       cnt(sb.from("card_reissue_requests").select("id", head).eq("status", "pending")), // 3.99.745
       cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")), // SQL 322
       sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null), // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
-      isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0 // 3.99.759 (SQL 318)
+      isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.759 (SQL 318)
+      S.mainDirector ? sb.rpc("account_requests_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0 // 3.99.860 (SQL 350)
     ]);
     const mine = (k, n) => (asked ? asked[k] || 0 : n);
-    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
+    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
       [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
@@ -1082,7 +1095,7 @@
       let q = sb.from("customers").select("*").order("created_at", { ascending: false }).limit(1000);
       if (st) q = q.eq("status", st);
       if (t) { const w = E.isNo(t) ? E.likeNo(t) : t.split(/\s+/)[0]; q = q.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%`); }
-      const [{ data, error }, bal, rk, shops] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks(), E.shopAccounts()]);
+      const [{ data, error }, bal, rk, shops, marks] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks(), E.shopAccounts(), accountMarks()]);
       if (!ok()) return;
       if (error) return fail(error, "Could not load customers");
       const bm = new Map((bal.data || []).map((b) => [b.customer_id, b]));
@@ -1103,7 +1116,7 @@
         { label: ws.length ? "No." : "Rank", num: true, get: (r) => r._no, html: (r) => { const x = !ws.length && rk.get(r.id); return x ? E.rankNo(x.rank, x.rank <= 10 ? "customer-rank-live" : "", x.tier || null) : String(r._no); } },
         { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.fullName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.fullName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the shop ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
-        { label: "Status", html: (r) => pill(r.status) },
+        { label: "Status", html: (r) => (r.status === "active" && markPill(marks[r.id])) || pill(r.status) },
         { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
         rows, onRow: true, foot: { due: peso(rows.reduce((s, r) => s + r.due, 0)) }, empty: "No customers found." });
       E.bindGrid($("#cuRes"), rows, (r) => (location.hash = "customer/" + r.id));
@@ -1354,7 +1367,7 @@
     E.shell("customer", "Customer", busy());
     const here = E.stillHere();
     // 3.0: the customer and everything on the page are asked for at the same time (all need only the id)
-    const [c, att, bal, invs, pays, memos, ev, ords, shops] = await Promise.all([
+    const [c, att, bal, invs, pays, memos, ev, ords, shops, marks] = await Promise.all([
       getCustomer(id),
       attachmentsOf("customer", id),
       sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
@@ -1363,7 +1376,7 @@
       sb.from("credit_memos").select("*").eq("customer_id", id).order("memo_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("customer_events").select("*").eq("customer_id", id).order("created_at"),
       sb.from("order_letters").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
-      E.shopAccounts()
+      E.shopAccounts(), accountMarks()
     ]);
     if (!here()) return; // another page was opened while this one loaded
     if (!c) { $("#main").innerHTML = `<div class="empty">Customer not found. <a href="#customers">Back to Customers</a></div>`; return; }
@@ -1372,7 +1385,8 @@
     if (!here()) return;
     const signed = att.filter((a) => a.kind === "signed_form" || a.kind === "application");
     const orders = ords.data || [];
-    const canInvoice = c.status === "active" && E.canWrite("invoices");
+    const mark = marks[c.id], held = mark === "hold"; // 3.99.860
+    const canInvoice = c.status === "active" && !held && E.canWrite("invoices");
     // 3.99.528: A CLOSED ACCOUNT makes nothing new (no invoice, credit memo, order or request): it takes only payments, and
     // only until its balance is paid
     const closed = c.status === "closed";
@@ -1407,7 +1421,7 @@
         <div class="ch-pic ch-pic-qr"><div class="ch-photo ch-qrbox"><canvas id="pfQr" aria-label="Customer QR code"></canvas></div>
           <div class="ch-qrid">${E.vipBox(c.credit_limit)}<b class="mono key" id="pfKey" title="Public Identification">${esc(c.public_ident || "—")}</b><button type="button" class="linkbtn" id="pfCopy">${ic("copy")} Copy</button></div>${isApprovedAccount(c) && isStaff() ? `<div class="ch-tags"></div>` : ""}</div>
         <div class="ch-main">
-          <div class="ch-name"><h2 class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</h2>${pill(c.status)}${isStaff() ? `<span class="pf-rank" id="pfRank" data-cid="${esc(c.id)}" hidden></span><span class="pf-mmedal" id="pfMonthMedal" data-cid="${esc(c.id)}" hidden></span>` : ""}${c.hide_identity ? `<span class="hid-chip" title="Printed and downloaded papers show ${esc(c.public_ident || "")} instead of the name">${ic("lock")} IDENTITY HIDDEN</span>` : ""}</div>
+          <div class="ch-name"><h2 class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</h2>${pill(c.status)}${mark ? (E.collects() ? `<a class="mark-a" href="#collectarea/${esc(c.id)}">${markPill(mark)}</a>` : markPill(mark)) : ""}${isStaff() ? `<span class="pf-rank" id="pfRank" data-cid="${esc(c.id)}" hidden></span><span class="pf-mmedal" id="pfMonthMedal" data-cid="${esc(c.id)}" hidden></span>` : ""}${c.hide_identity ? `<span class="hid-chip" title="Printed and downloaded papers show ${esc(c.public_ident || "")} instead of the name">${ic("lock")} IDENTITY HIDDEN</span>` : ""}</div>
           <div class="ch-sub">${c.email ? `<span class="ch-mail">${esc(c.email)}</span>` : ""}</div>
           <div class="ch-ids">
             ${idBox("Account No", c.account_no)}${E.uidBox(c.uid)}${idBox("Application No", c.application_no)}${idBox("Opened", mdy(c.application_date))}${c.credit_limit != null ? idBox("Credit Limit", "PHP " + peso(c.credit_limit)) : ""}
@@ -1421,7 +1435,7 @@
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
-        ${c.status === "active" && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
+        ${c.status === "active" && !held && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
         ${isApprovedAccount(c) && isStaff() && !closed ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
         ${E.canWrite("customers") ? `<button type="button" class="btn${c.hide_identity ? " ok" : ""}" id="pfHide">${ic("lock")} ${c.hide_identity ? "Identity Hidden on Papers" : "Hide Identity on Papers"}</button>` : ""}
         <span class="grow"></span>
@@ -1937,15 +1951,15 @@
     run("");
   };
 
-  // 3.99.682: PAYMENT FOLLOW-UP on every customer's page (was a tab of Invoices): what is due now (overdue and not yet
-  // due), how late, the last payment, a tap to call, the message to copy and the printable PAYMENT NOTICE
+  // 3.99.682: what a customer owes now (overdue and not yet due) and the last payment, on the customer's page. 3.99.860: the
+  // buttons (call, the message to copy, the email, the printed PAYMENT NOTICE) are only in the Collection Area (tools)
   function fuGroup(c, invs, pays) {
     const open = (invs || []).filter((r) => r.pay_status !== "paid" && num(r.balance) > 0.004).sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9")));
     const inv = open.filter(isOverdue), notYet = open.filter((r) => !isOverdue(r));
     const late = inv.reduce((s, r) => s + num(r.balance), 0), soon = notYet.reduce((s, r) => s + num(r.balance), 0);
     return { id: c.id, c, inv, notYet, late, soon, total: late + soon, head: open[0], last: (pays || [])[0], days: inv.length ? Math.max(...inv.map(daysOver)) : 0 };
   }
-  E.followCard = (c, invs, pays) => {
+  E.followCard = (c, invs, pays, tools = false) => {
     const g = fuGroup(c, invs, pays);
     if (!g.head) return { html: "", bind: () => {} };
     const band = g.days > 60 ? "bad" : g.days > 30 ? "warn" : g.days ? "ok" : "soon";
@@ -1956,9 +1970,10 @@
         ${g.late > 0.004 ? `<span class="fu-tag">${g.soon > 0.004 ? "Partly overdue" : "Overdue"}</span>` : `<span class="fu-tag soon">Not yet due</span>`}</div>
       ${g.late > 0.004 && g.soon > 0.004 ? `<div class="fu-split"><span>Overdue <b>PHP ${peso(g.late)}</b></span><span>Not yet due <b>PHP ${peso(g.soon)}</b></span></div>` : ""}
       <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div>
-      <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
-      <div class="fu-hist" id="fuHist" hidden></div></section>`;
+      ${!tools ? "" : `<div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("device")} Call</a>` : ""}${E.fbUrl(c.facebook_link) ? `<a class="btn small" href="${esc(E.fbUrl(c.facebook_link))}" target="_blank" rel="noopener noreferrer">${ic("chat")} Facebook</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
+      <div class="fu-hist" id="fuHist" hidden></div>`}</section>`;
     const bind = () => {
+      if (!tools) return;
       const after = () => noticeHist(g);
       if ($("#fuRem")) $("#fuRem").onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "notice"); bt.disabled = false; after(); reminder(g); };
       // 3.99.689: COPY MESSAGE: the whole message is shown first; Confirm gives the NOTICE ref no, keeps the record (who,
@@ -3636,7 +3651,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // shared with modules2.js and modules3.js
   Object.assign(E, {
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
-    docCard, bindDocCards, paper, forgetPaper, customerPicker, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
+    docCard, bindDocCards, paper, forgetPaper, customerPicker, accountMarks, markPill, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)

@@ -30,7 +30,7 @@
       if (!rows.length) return "";
       const sum = rows.reduce((t, r) => t + num(r.amount), 0);
       return `<details class="an-fu"${k === "overdue" ? " open" : ""}><summary><span class="an-ic">${ic(icon)}</span><b>${esc(label)}</b><i>${rows.length}</i>${sum && k !== "limit" ? `<em>${php(sum)}</em>` : ""}</summary>
-        ${rows.map((r, i) => `<a class="an-row" href="#${esc(r.link)}"${i >= 8 ? " hidden" : ""}><span><b>${esc(r.title)}</b><small>${esc(r.detail)}</small></span>
+        ${rows.map((r, i) => `<a class="an-row" href="#${esc(k === "overdue" ? r.link.replace(/^customer\//, "collectarea/") : r.link)}"${i >= 8 ? " hidden" : ""}><span><b>${esc(r.title)}</b><small>${esc(r.detail)}</small></span>
           <span class="an-r">${r.amount == null ? "" : `<b>${php(r.amount)}</b>`}${r.days > 0 && k !== "report" ? `<small>${r.days} day${r.days === 1 ? "" : "s"} late</small>` : k === "limit" ? "<small>over</small>" : ""}</span></a>`).join("")}
         ${rows.length > 8 ? `<button type="button" class="btn small an-more">Show All ${rows.length}</button>` : ""}</details>`;
     }).join("");
@@ -124,7 +124,7 @@
     const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], wk = (d.weekdays || []).map((w) => ({ l: WD[w.d - 1], v: num(w.avg) }));
     const best = wk.length > 1 ? wk.reduce((x, y) => (y.v > x.v ? y : x)) : null;
     $("#anBody").innerHTML = `
-      ${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
+      <div id="anCollect"></div>${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
       <div class="an-kpis">${kpi("Money in this month", now.in, change(now.in, total(was, IN)))}${kpi("Money out this month", now.out, change(now.out, total(was, OUT), false))}
         ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
       ${box("Money in and out", `<i class="an-key an-in"></i>Money in <i class="an-key an-out"></i>Money out`, `<div id="anMoney"><div class="an-month" aria-live="polite"></div></div>
@@ -145,6 +145,7 @@
     const go = (id, rows, page) => { const el = $(id); if (el) E.bindGrid(el, rows, (r) => (location.hash = `${page}/${r.id}`)); };
     go("#anStores", st, "outlet"); go("#anTop", d.top_customers || [], "customer"); go("#anQuiet", d.quiet || [], "customer");
     $$(".an-more").forEach((b) => (b.onclick = () => { $$("[hidden]", b.parentElement).forEach((x) => (x.hidden = false)); b.remove(); }));
+    E.collectionCard($("#anCollect")); // 3.99.860
     const plot = $("#anMoney");
     if (months.length) {
       moneyChart(plot, months);
