@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.848"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.849"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.848"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.849"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1404,7 +1404,7 @@
       if (/EO[0-9A-F]{40}/i.test(v)) return toast("Customers cannot sign in. Only employees sign in, with their ID card.", true); // 3.99.640
       toast("This QR code is not an EMON OVERRUNS employee ID card.", true);
     }, { title: "Scan Your EOID Card", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
-    if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code) => renderCardLogin(code));
+    if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code, chip) => renderCardLogin(code, true, chip));
     // 3.99.11: Sign In says why it did not work in a box that stays under the button (and that it worked)
     const lgSay = (cls, html) => {
       $("#lgProblem")?.remove();
@@ -1507,10 +1507,10 @@
     $("[data-close]", m.el).onclick = m.close;
     const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
     const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
-    const read = (t) => { if (done) return; const why = onText(t, ok); if (why) msg(why, true); };
+    const read = (t, chip) => { if (done) return; const why = onText(t, ok, chip || ""); if (why) msg(why, true); };
     const NOT_READ = "The card was not read. Hold it still on the back of the phone, for 2 seconds.";
     if (kind === "app") {
-      window.__eoNfc = (r) => (r?.on ? msg(hint) : r?.off ? msg("NFC is off. Turn it on in the phone's settings, then come back here.", true) : r?.written ? ok(onDone) : r?.error ? msg(write ? `The chip was not written. ${r.error}` : NOT_READ, true) : read(r?.text));
+      window.__eoNfc = (r) => (r?.on ? msg(hint) : r?.off ? msg("NFC is off. Turn it on in the phone's settings, then come back here.", true) : r?.written ? ok(onDone) : r?.error ? msg(write ? `The chip was not written. ${r.error}` : NOT_READ, true) : read(r?.text, r?.id));
       window.EOAndroid.nfcStart(write);
     } else if (kind === "web") {
       const why = (e) => (e?.name === "NotAllowedError" ? "NFC is not allowed. Allow NFC for this website in Chrome, then try again."
@@ -1525,7 +1525,7 @@
       if (write) put();
       else {
         nfc.onreadingerror = () => fail();
-        nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "");
+        nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "", e.serialNumber);
         nfc.scan({ signal: stopper.signal }).catch(fail);
       }
     } else {
@@ -1534,8 +1534,9 @@
         other: "This browser cannot read NFC. Open the portal in the Android app or in Chrome." }[kind] || "This device has no NFC. Use an Android phone.", kind !== "iphone" || !!write);
     }
   }
-  const nfcScan = (onCode) => nfcWindow({ title: "NFC", hint: "Hold your ID card on the back of the phone.",
-    onText: (t, ok) => { const code = chipCode(t); if (!code) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; ok(() => onCode(code)); return ""; } });
+  // any: the check of a chip (3.99.849) takes an empty or strange chip too, as ""
+  const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false } = {}) => nfcWindow({ title, hint,
+    onText: (t, ok, chip) => { const code = chipCode(t); if (!code && !any) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; ok(() => onCode(code, chip)); return ""; } });
   // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
   const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
   // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
@@ -1583,7 +1584,9 @@
   }
 
   let passcodeIn = false; // a passcode sign in comes as TOKEN_REFRESHED: it is still a new sign in (onAuthStateChange)
-  function renderCardLogin(scanned = "") {
+  // nfc: the code came from the chip: its use and the sign in are recorded with the IP address (SQL 345).
+  // chip: the factory number of the chip; the code of a card in another chip is a copy, and it stops here
+  function renderCardLogin(scanned = "", nfc = false, chip = "") {
     authFrame("Sign In with EOID Card", `<form class="wbody login-form" id="clForm" novalidate>
       ${brandBlock()}
       <div class="cl-scan">
@@ -1608,6 +1611,7 @@
     </form>`);
     bindEyes();
     let st = null;
+    const nfcNote = () => (nfc && scanned ? sb.rpc("card_nfc_used", { p_code: scanned, p_name: thisDevice(), p_chip: chip }).then((x) => x.data, () => "") : "");
     const show = (sel, on) => ($(sel).hidden = !on);
     const msg = (cls, html) => { const m = $("#clMsg"); m.className = "hint small " + cls; m.innerHTML = html; m.hidden = !html; };
     const showPad = (on) => { show("#clCode", on); show("#clUsePw", on); padSay(on ? "Enter Your Passcode" : ""); if (on) passPad($("#clPad"), passcode); else $("#clPad").innerHTML = ""; };
@@ -1623,7 +1627,7 @@
         passcodeIn = true;
         const { error: inErr } = await within(30000, sb.auth.refreshSession({ refresh_token: data.token }), { error: { message: "No answer" } });
         passcodeIn = false;
-        if (!inErr) return true; // the auth listener opens the portal
+        if (!inErr) { nfcNote(); return true; } // the auth listener opens the portal
         console.error(inErr.message);
         askPassword("The passcode is right, but the sign in did not open. Use your password.");
         return false;
@@ -1639,8 +1643,9 @@
       if (!CARD_CODE.test(v)) { return toast("This is not an EMON OVERRUNS employee ID card. Scan the QR code on the back of your ID card.", true); }
       const r = $("#clRead"); r.hidden = false; r.innerHTML = `<span class="spin sm"></span> Reading the ID card…`;
       await window.EO.placeReady;
-      const [{ data, error }, pc] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v })]);
+      const [{ data, error }, pc, seen] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v }), nfcNote()]);
       if (!r.isConnected) return;
+      if (seen === "copy") { r.hidden = true; return msg("err", "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told."); }
       if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check your internet connection and try again.", true); }
       st = { ...data, code: v };
       const no = esc(v.split("|")[1].toUpperCase()), who = data.name ? ` · ${esc(data.name)}` : "";
@@ -1661,7 +1666,7 @@
     };
     $("#clBack").onclick = () => renderLogin("signin");
     $("#clUsePw").onclick = () => askPassword("");
-    $("#clCam").onclick = () => scanDialog(take, { title: "Scan Your EOID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false }); // 3.25: live scan only
+    $("#clCam").onclick = () => scanDialog((t) => { nfc = false; take(t); }, { title: "Scan Your EOID Card", hint: "Hold the back of your ID card (the QR code) in front of the camera.", photo: false }); // 3.25: live scan only
     if (scanned) take(scanned); // 3.90: already scanned on Sign In
     $("#clForm").onsubmit = async (e) => {
       e.preventDefault();
@@ -1674,7 +1679,7 @@
         const { data, error } = await sb.rpc("card_set_password", { p_code: st.code, p_password: p1 });
         if (error) { setBusy(e.target, false); return fail(error, "Could not save the password"); }
         const { error: inErr } = await sb.auth.signInWithPassword({ email: data.email, password: p1 });
-        if (!inErr) return toast("Password saved. Welcome!"); // the auth listener opens the portal
+        if (!inErr) { nfcNote(); return toast("Password saved. Welcome!"); } // the auth listener opens the portal
         setBusy(e.target, false);
         return fail(inErr, "Sign-in failed");
       }
@@ -1685,7 +1690,7 @@
       const stop = await loginStopped(st.email);
       if (stop) { setBusy(e.target, false); $("#clPass").value = ""; return msg("err", esc(stop)); }
       const { error } = await sb.auth.signInWithPassword({ email: st.email, password });
-      if (!error) return; // the auth listener opens the portal
+      if (!error) return nfcNote(); // the auth listener opens the portal
       setBusy(e.target, false);
       if (/confirm/i.test(error.message)) { sb.auth.resend({ type: "signup", email: st.email, options: { emailRedirectTo: authRedirect() } }).then(() => {}, () => {}); toast("Your email is not confirmed yet. Enter the code we emailed you.", true); return renderCode(st.email); }
       $("#clPass").value = ""; $("#clPass").focus();
@@ -2932,7 +2937,7 @@
         if (data) { location.hash = `${route}/${data.id}`; return true; }
       }
     }
-    const ja = /^EMONJA\|(.{1,40})$/i.exec(t); // 3.99.848: the paper of an employee application opens it (Director); all others: Verification
+    const ja = /^EMONJA\|(.{1,40})$/i.exec(t); // 3.99.849: the paper of an employee application opens it (Director); all others: Verification
     if (ja && isAdmin()) {
       const { rows } = (await window.EO.applicationList?.()) || {}, a = rows?.find((x) => x.no === ja[1].trim().toUpperCase());
       if (a) { location.hash = "application/" + a.id; return; }
@@ -5167,7 +5172,7 @@
       if (!S.session) {
         stopTimers();
         if (!cssStarted) await loadFullCss();
-        if (code) return renderCardLogin(code);
+        if (code) return renderCardLogin(code, true, window.EOAndroid?.nfcChip?.() || ""); // this link is only in a chip
       }
       return routePage();
     }

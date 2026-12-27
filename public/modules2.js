@@ -16,10 +16,10 @@
     const list = [...new Set((mods || []).map((m) => (m === "mbilling" ? "billing" : m)))].map((m) => MODULES.find((x) => x[0] === m)?.[1]).filter(Boolean).join(", ") || "Dashboard and Community";
     return role === "viewer" ? `View only — ${list}` : list;
   };
-  async function uploadPhoto(folder, id, raw) {
+  async function uploadPhoto(folder, id, raw, mark = "") { // mark: "_captured" = taken with the camera
     if (!raw) return null;
     const file = await E.slimFile(raw, "photo");
-    const path = `${folder}/${id}/Photo_${Date.now()}.${E.extOf(file)}`;
+    const path = `${folder}/${id}/Photo_${Date.now()}${mark}.${E.extOf(file)}`;
     const up = await sb.storage.from("records").upload(path, file, { contentType: file.type });
     if (up.error) { toast("The photo could not be uploaded.", true); return null; }
     return path;
@@ -1059,7 +1059,7 @@
       ${E.box("Position Applied For", `<div class="pgrid2">${E.cell("Position", a.position_title, "hl")}${E.cell("Company", a.company_name, "hl")}${E.cell("Monthly Salary (PHP)", a.apply_salary != null ? peso(a.apply_salary) : "")}${E.cell("Duty Hours", a.apply_duty_hours)}
         ${E.cell("Joining Date", E.mdy(a.apply_joining_date))}${E.cell("EOID Card Valid", "3 MONTHS FROM ISSUE · FIRST CARD")}</div>`)}
       ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct to the best of my knowledge. If any information is found to be false, my application or employment may be cancelled.</p>`)}
-      ${E.sigs("Applicant's Signature / Date", sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign)}
+      ${E.sigs("Applicant's Signature / Date", "Authorized Signature / Date")}
       ${a.blank || !a.application_no ? "" : `<div class="doc-qr"><img src="${E.qrDataUrl("EMONJA|" + a.application_no)}" alt="QR code"><small>${esc(a.application_no)}</small></div>`}`;
   }
   // 3.99.669: the EOID APPLICATION FORM, printed like the released paper: ALWAYS the employee's LATEST details (the
@@ -1078,19 +1078,19 @@
   const validDays = (c) => { const a = String(c?.issued_at || "").slice(0, 10), b = String(c?.valid_until || "").slice(0, 10);
     const d = a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : NaN; return d > 0 ? `${d} DAYS` : ""; };
   const CARD_ST = { active: "ACTIVE", replaced: "REPLACED", revoked: "ENDED", blocked: "ON HOLD", blacklisted: "BLACKLISTED", cancelled: "CANCELLED" };
-  function eoidAppPage(em, a, card, appNo, photo, sig) {
+  function eoidAppPage(em, a, card, appNo, photo) {
     const up = (v) => String(v ?? "").trim().toUpperCase(), nm = up(fullName(em));
     const ok = a?.status === "approved" || em.approval_status === "approved";
     const byName = (a?.status === "approved" && a.approved_by_name) || em.approved_by_name || "", byAt = (a?.status === "approved" && a.approved_at) || em.approved_at || null;
-    const ap = ok && byName ? E.approvedBy(null, byName, byAt) : null, sign = ap ? { ...ap, dir: !ap.pic } : null; // 3.99.670: the Director's own signature over the stamp
     const same = has(em.permanent_address) && up(em.permanent_address) === up(em.address);
     const exp = (Array.isArray(em.experience) && em.experience.length ? em.experience : Array.isArray(a?.experience) ? a.experience : []).filter((r) => r && [r.company, r.position, r.from, r.to].some(has));
     const chip = (k, v) => (has(v) ? `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>` : "");
     const chips = [chip("EOID No", card?.card_no), chip("Date Hired", mdy(em.date_hired)), chip("Status", up(em.status))].join("");
     const idDoc = [em.id_type, em.id_number].filter(has).join(" · ");
     const head = E.printHead("EMPLOYEE REGISTRATION APPLICATION", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
+    // 3.99.849: no signature and no stamp is printed on an application: both sign by hand (asked by EMON HASAN)
     // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
-    const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign, sig ? { esig: sig } : null).replace('class="psig"', 'class="psig eoa-sigs"');
+    const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, "Authorized Signature").replace('class="psig"', 'class="psig eoa-sigs"');
     return `<div class="eoa">${head}
       <div class="eoa-top"><div class="eoa-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
         <div class="eoa-id"><h2>${esc(nm)}</h2><div class="eoa-pos">${esc([up(em.position), up(E.officeText(em.work_location))].filter(Boolean).join(" · "))}</div>
@@ -1116,8 +1116,8 @@
       Promise.resolve(sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: true })).then((r) => r.data || [], () => [])]);
     const appNo = app?.no || a?.application_no || cards.find((c) => c.application_no)?.application_no || "";
     const card = [...cards].reverse().find((c) => c.status === "active") || cards[cards.length - 1] || null;
-    const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.empSignature ? E.empSignature(em).catch(() => "") : "", E.loadSignatures?.().catch(() => {})]);
-    E.openPreview(`Employee Application ${appNo || up0(fullName(em))}`, [eoidAppPage(em, a, card, appNo, photo, sig)], { date: app?.created_at || a?.created_at || card?.issued_at, file: appNo || up0(fullName(em)), auto, recId: em.id });
+    const photo = em.photo_path ? await E.signedUrl(em.photo_path, 900).catch(() => "") : "";
+    E.openPreview(`Employee Application ${appNo || up0(fullName(em))}`, [eoidAppPage(em, a, card, appNo, photo)], { date: app?.created_at || a?.created_at || card?.issued_at, file: appNo || up0(fullName(em)), auto, recId: em.id });
   }
   const up0 = (v) => String(v || "").toUpperCase();
   // 3.24: the empty Employee Job Application Form (Download Forms)

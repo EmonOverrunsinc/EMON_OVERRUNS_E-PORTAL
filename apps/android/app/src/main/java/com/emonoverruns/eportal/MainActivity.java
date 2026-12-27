@@ -14,6 +14,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.nfc.NfcAdapter;
+import android.nfc.Tag;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -140,6 +141,9 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
+        // Android makes letters under 8 px larger by itself: the small print of an ID card or a paper then lies on top of each other
+        s.setMinimumFontSize(1);
+        s.setMinimumLogicalFontSize(1);
         s.setUserAgentString(s.getUserAgentString() + " EOPortalAndroid/3.0");
         // passkeys (fingerprint, face, screen lock) work in the app
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
@@ -167,8 +171,17 @@ public class MainActivity extends Activity {
         registerBack();
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
+        if (saved == null) keepChip(getIntent());
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(link != null && SITE.equals(originOf(link.toString())) ? link.toString() : HOME);
+    }
+
+    // 3.16: the factory number of the card that opened the app or the Sign In page: the portal asks for it once
+    private volatile String chip = "";
+    private void keepChip(Intent intent) {
+        if (intent == null || !NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) return;
+        Tag tag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
+        chip = Nfc.idOf(tag);
     }
 
     @Override
@@ -185,6 +198,7 @@ public class MainActivity extends Activity {
         if (link == null || !SITE.equals(originOf(link.toString()))) return;
         // 3.8: an ID card held on the phone while the app is open: only the Sign In page uses it, the open page stays
         if (NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
+            keepChip(intent);
             if (SITE.equals(origin)) web.evaluateJavascript("window.__eoCard && window.__eoCard(" + jsString(link.toString()) + ")", null);
             return;
         }
@@ -635,11 +649,19 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.15"; }
+        public String version() { return "3.16"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface
         public String nfcState() { return nfc.state(); }
+
+        @JavascriptInterface
+        public String nfcChip() {
+            if (!SITE.equals(origin)) return "";
+            String c = chip;
+            chip = "";
+            return c;
+        }
 
         @JavascriptInterface
         public void nfcStart(String link) {

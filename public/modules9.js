@@ -200,8 +200,8 @@
       Promise.all([E.loadSignatures(), card.issued_by ? E.loadSigners?.([card.issued_by]) : null]), // 3.99.240: and the issuer's name, position, EOID
       // 3.99.124: the title of the Director who approved (issued) the card, for its back
       card.issued_by ? sb.from("employees").select("position").eq("profile_id", card.issued_by).maybeSingle().then((r) => r.data, () => null) : null,
-      // 3.99.565: the DIGITAL SIGNATURE (Digital Signature no, EOES-…) of who approved the card: the first signature of the card record
-      card.id ? Promise.resolve(sb.from("esign_log").select("serial").eq("table_name", "employee_cards").eq("record_id", String(card.id)).order("at", { ascending: true }).limit(1)).then((r) => r.data?.[0]?.serial || "", () => "") : ""
+      // 3.99.849 (SQL 345): the SIGNATURE ID is the employee's own (EOES-…), not the one of who approved the card
+      card.id ? Promise.resolve(sb.rpc("card_sign_id", { p_card: card.id })).then((r) => r.data || "", () => "") : ""
     ]);
     const sigPath = prof.data?.signature_status === "approved" ? prof.data.signature_path : em.signature_path; // 3.99.505: or the one the Director added (SQL 207)
     // 3.99.508: the ID card shows the signatures EXACTLY as uploaded (the holder's and the Director's), never the red one
@@ -364,16 +364,19 @@
     $("#riPr", d.el).onclick = () => { d.close(); printReissueApp(row, "print"); };
   }
   // the employee's signature: the approved one on the profile, else the one on the employee record (3.99.527)
-  async function empSignature(em) {
+  async function empSignPath(em) {
     const p = em?.profile_id ? await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle().then((x) => x.data, () => null) : null;
-    const path = p?.signature_status === "approved" ? p.signature_path : em?.signature_path;
+    return (p?.signature_status === "approved" ? p.signature_path : em?.signature_path) || "";
+  }
+  async function empSignature(em, at = null) {
+    const path = at ?? (await empSignPath(em));
     return path ? (await E.uploadedSignature?.(path).catch(() => "")) || "" : "";
   }
   // 3.99.523: the printed EMPLOYEE ID CARD APPLICATION FORM (one A4, laid out like the job application form): the employee,
   // the current card, the reason, the fee, the declaration and the two signatures (the Director's stamp once approved)
-  function reissueAppPage(r, em, card, photo, sig = "", trx = "") {
+  function reissueAppPage(r, em, card, photo, trx = "") {
     const nm = fullName(em).toUpperCase(), pos = String(em.position || "").toUpperCase();
-    const ok = ["approved", "done"].includes(r.status), sign = ok && r.decided_by_name ? E.approvedBy(null, r.decided_by_name, r.decided_at) : null;
+    const ok = ["approved", "done"].includes(r.status);
     const rn = r.kind === "renewal", nw = r.kind === "new"; // 3.99.634: NEW = the first card, its form made from the saved data // 3.99.529: a RENEWAL (the card works until the new card) or a REISSUE (the card on hold)
     const st = { pending: rn ? "FOR THE DIRECTOR'S REVIEW" : "FOR THE DIRECTOR'S REVIEW · CARD ON HOLD", approved: "APPROVED · NEW CARD TO BE MADE", done: nw ? "APPROVED · CARD ISSUED" : "APPROVED · NEW CARD MADE", rejected: "NOT APPROVED" }[r.status] || String(r.status || "").toUpperCase();
     // the details the employee changed on the form (saved when approved): the new value of each
@@ -389,8 +392,7 @@
             <div><span>Employee No</span><b class="mono">${esc(em.employee_no || "")}</b></div><div><span>Position</span><b>${esc(pos)}</b></div>
             ${trx ? `<div><span>TRX ID</span><b class="mono">${esc(trx)}</b></div>` : ""}
             ${ok ? `<div class="ja-appr">( APPROVED ) ${esc(mdy(r.decided_at))}</div>` : ""}</div></div>
-        <div class="ja-pcol"><div class="ja-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
-          <div class="ja-sig">${sig ? `<img src="${esc(sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div></div>
+        <div class="ja-pcol"><div class="ja-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div></div></div>
       <div class="ph-title">EMPLOYEE REGISTRATION APPLICATION</div>
       ${E.box("Employee Details", `<div class="pgrid2">${E.cell("Full Name", nm, "hl")}${E.cell("Employee No", em.employee_no)}${E.cell("Position", pos)}${E.cell("Date Hired", mdy(em.date_hired))}
         ${E.cell("Phone", em.phone)}${E.cell("Email", em.email)}</div>`)}
@@ -401,7 +403,7 @@
         ${r.decision_note ? E.cell("Director's Note", r.decision_note, "span2") : ""}</div>`)}
       ${chCells.length ? E.box(r.applied_at ? "Details Changed · Saved" : "Details Changed · New Details", `<div class="pgrid2">${chCells.map(([l, v, wide]) => E.cell(l, v, wide ? "span2" : "")).join("")}</div>`) : ""}
       ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct. ${nw ? "I understand that the EOID card belongs to the company and is returned when I leave" : rn ? "I understand that my current ID card works until the new card is ready and is replaced by it" : "I understand that my current ID card is on hold and is revoked when this application is approved"}, and that a lost card found must be returned to the office.</p>`)}
-      ${E.sigs("Applicant's Signature / Date", sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign)}`;
+      ${E.sigs("Applicant's Signature / Date", "Authorized Signature / Date")}`; // 3.99.849: both sign by hand
   }
   async function printReissueApp(r, auto = "") {
     const [em, card] = await Promise.all([
@@ -409,11 +411,11 @@
       r.card_id ? sb.from("employee_cards").select("card_no, issued_at, valid_until, status").eq("id", r.card_id).maybeSingle().then((x) => x.data, () => null) : null]);
     if (!em) return toast("The employee could not be loaded.", true);
     // 3.99.745: the TRX ID (SQL 315): printed only for the person who filed it; the Director types it from this paper to approve
-    const [photo, sig, , code] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", empSignature(em), E.loadSignatures?.().catch(() => {}),
+    const [photo, code] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "",
       r.kind === "new" ? null : Promise.resolve(sb.rpc("request_paper", { p_kind: "card", p_id: r.id })).catch((e) => ({ error: e }))]);
     const trx = code?.data || "", noCode = r.status === "pending" && code && !code.error && !trx;
     // 3.99.527: the PDF is named by the application no (e.g. 2026EOE12001, 3.99.565)
-    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig, trx)], { trx: trx || (noCode ? "is on the applicant's copy" : r.id), recId: r.id, date: r.filed_at, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
+    E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, trx)], { trx: trx || (noCode ? "is on the applicant's copy" : r.id), recId: r.id, date: r.filed_at, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
   }
   // ---------- 3.99.806 (SQL 337): the card type, how long it is valid, and the bill ----------
   const TYPES = { nfc: ["NFC Card", "With a chip"], pvc: ["PVC Card", "Hard plastic"], laminated: ["Laminated Card", "Paper, laminated"] };
@@ -449,10 +451,18 @@
     });
   }
   // the blank card gets its chip now (before the printing there is no QR code to scan)
-  async function writeNewChip(card) {
+  async function writeNewChip(card, after) {
     const { data: code, error } = await sb.rpc("employee_card_code", { p_card: card.id });
     if (error || !code) return fail(error || new Error("no code"), "Could not read the card code");
-    E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. Print ${card.card_no} on this same card.`));
+    E.nfcWrite(code, () => checkChip(card, after, true));
+  }
+  // 3.99.849 (SQL 345): the chip is read again and the server compares it with the card: NFC MATCH OK or NFC REVOKED
+  function checkChip(card, after, written = false) { // written: this chip becomes the only one of the card
+    E.nfcScan(async (code, chip) => {
+      const { data, error } = await sb.rpc("card_chip_check", { p_card: card.id, p_code: code, p_chip: chip, p_new: written });
+      if (error) return fail(error, error.code === "PGRST202" ? "Server update 345 is missing" : "Could not check the chip");
+      toast(data.state === "ok" ? `NFC match OK · ${card.card_no}` : `This chip does not match card ${card.card_no}.`, data.state !== "ok"); after?.();
+    }, { title: "Check NFC Chip", hint: `Hold card ${card.card_no} on the back of the phone again.`, any: true });
   }
   // Two uses, one code: on the profile (the card in use: print, freeze, cancel, renew, its history) and, with `app`, inside
   // the application (3.99.848): the picture of the card and the buttons of its steps, from the proof to the activation
@@ -470,7 +480,8 @@
     const mayApply = em.status !== "terminated" && !riOpen && (!card || card.valid_until < E.isoToday()); // no card in use: a new application
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
-    const [d, bill] = await Promise.all([card ? cardData(em, card) : null, // 3.99.806: and the card's bill (SQL 337)
+    const hasChip = !!card && (!card.card_type || card.card_type === "nfc");
+    const [d, chip, bill] = await Promise.all([card ? cardData(em, card) : null, hasChip ? sb.rpc("card_chip_state", { p_card: card.id }).then((r) => r.data, () => null) : null, // 3.99.806: and the card's bill (SQL 337)
       card?.fee_cv_id && card.card_type ? sb.from("collection_vouchers").select("id, cv_no, amount, status, pay_by, cv_date").eq("id", card.fee_cv_id).maybeSingle().then((r) => r.data, () => null) : null]);
     if (!el.isConnected) return;
     const expired = card && card.valid_until < E.isoToday();
@@ -492,10 +503,13 @@
       received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
       old: relBtns }[at] || "";
-    const nfcBtn = card && (!card.card_type || card.card_type === "nfc") && canWriteChip() ? act("idcNfc", "Write NFC Chip", "nfc") : "";
+    // written and matched: only its status (press it to check the chip again); not matched: REVOKED and Write Again
+    const st = chip?.state || "", chipDay = chip?.at ? mdy(new Date(chip.at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })) : "";
+    const nfcSt = !hasChip || !st ? "" : `<button type="button" class="nfc-st ${st === "ok" ? "ok" : "bad"}" id="idcChk"${canWriteChip() ? ' title="Check the chip again"' : " disabled"}>${ic(st === "ok" ? "check" : "x")}<b>${st === "ok" ? "VERIFIED · NFC MATCH OK" : "NFC REVOKED"}</b>${chipDay ? `<small>${ic("lock")} ${esc(chipDay)}</small>` : ""}</button>`;
+    const nfcBtn = nfcSt + (hasChip && st !== "ok" && canWriteChip() ? act("idcNfc", st ? "Write NFC Again" : "Write NFC Chip", "nfc") : "");
     if (app) {
       if (!card || card.id !== app.card_id) { el.innerHTML = ""; return; }
-      const proof = app.status === "PROOF TO APPROVE", print = proof || at === "active" ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
+      const proof = app.status === "PROOF TO APPROVE", print = proof || !["generated", "waiting_print", "arrived"].includes(at) ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
       el.innerHTML = `<div class="ap-card"><div class="idc-pair screen">${front(d)}${back(d)}</div></div>${at === "active" ? "" : `<div class="btnrow ap-steps">${proof ? "" : nfcBtn}${print}${proof ? "" : stepBtns}</div>`}`;
     } else el.innerHTML = `<div id="idcApp"></div>${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
@@ -526,6 +540,7 @@
       ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Type", get: (r) => (TYPES[r.card_type] || [""])[0] }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
         { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
+    if (app) E.fillTrx(el).catch(() => {}); // the TRX ID on the back
     const again = app ? reload : () => idCardTab(em, el, reload); // a step done in the application: its page shows the next one
     if (!app) E.appStrip?.(em, $("#idcApp", el), false).then((now) => { if (now) $("#idcNew", el)?.remove(); }); // one application at a time: the open one goes on
     const apply = (kind) => E.cardApply?.({ kind, ...eoidOf(em), after: again }); // 3.99.529: opens with the employee's details
@@ -596,11 +611,12 @@
       if (error) return fail(error, "Could not open the bill again");
       toast(`Bill ${bill.cv_no} can be paid until ${mdy(till)}.`); again();
     };
-    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => (["generated", "waiting_print"].includes(at) ? writeNewChip(card) : E.scanDialog((t) => {
+    if ($("#idcChk", el)) $("#idcChk", el).onclick = () => checkChip(card, again);
+    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => (["generated", "waiting_print"].includes(at) ? writeNewChip(card, again) : E.scanDialog((t) => {
       const code = String(t || "").trim();
       if (!/^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
       if (code.split("|")[1].toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
-      E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. It works with NFC now.`));
+      E.nfcWrite(code, () => checkChip(card, again, true));
     }, { title: "Scan the ID Card", hint: `First scan the QR code on the back of card ${card.card_no}.`, photo: false }));
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
@@ -823,5 +839,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { empSignPath, cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();

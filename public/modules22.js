@@ -105,8 +105,8 @@
     });
   }
   // the photo of an employee: uploaded or taken now; it is also the photo of the login (Messages and the top bar)
-  async function savePhoto(em, file) {
-    const path = await E.uploadPhoto("employee", em.id, file); if (!path) return false;
+  async function savePhoto(em, file, mark) {
+    const path = await E.uploadPhoto("employee", em.id, file, mark); if (!path) return false;
     const { error } = await sb.rpc("set_employee_photo", { p_id: em.id, p_path: path });
     if (error) { fail(error, "Could not save the photo"); return false; }
     if (em.profile_id) await (async () => {
@@ -122,9 +122,16 @@
       if (!f) return;
       const cut = await framePhoto(f, how === "camera" ? "Take Again" : "Another Photo");
       if (cut === "again") continue;
-      if (cut && (await savePhoto(em, cut))) after?.();
+      if (cut && (await savePhoto(em, cut, how === "camera" ? "_captured" : ""))) after?.();
       return;
     }
+  }
+  // the day a photo or a signature was saved: the storage writes it by itself and nobody can change it
+  const manilaDay = (at) => mdy(new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
+  async function savedOn(path) {
+    if (!path) return "";
+    const i = path.lastIndexOf("/"), name = path.slice(i + 1);
+    try { const { data } = await sb.storage.from("records").list(path.slice(0, i), { search: name, limit: 5 }); return data?.find((f) => f.name === name)?.created_at || ""; } catch { return ""; }
   }
   const saveSign = (em, after) => async (path) => {
     const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
@@ -160,7 +167,7 @@
       if (w < 60 * K) return toast("The signature is too small. Please sign again.", true);
       const o = document.createElement("canvas"); o.width = Math.ceil(w); o.height = Math.ceil(h); paint(o.getContext("2d"), x0, y0);
       btn.disabled = true;
-      const blob = await new Promise((ok) => o.toBlob(ok, "image/png")), path = `signature/${em.id}/Signature_${Date.now()}.png`;
+      const blob = await new Promise((ok) => o.toBlob(ok, "image/png")), path = `signature/${em.id}/Signature_${Date.now()}_captured.png`;
       const up = await sb.storage.from("records").upload(path, blob, { contentType: "image/png" });
       if (up.error) { btn.disabled = false; return fail(up.error, "Upload failed"); }
       if (await saveSign(em, after)(path)) m.close(); else btn.disabled = false;
@@ -257,7 +264,8 @@
     "PROOF TO APPROVE": ["Approve the proof", "Check the name, position, photo and signature on both sides."],
     "READY TO PRINT": ["Print the card", ""], PRINTING: ["The card is at the printer", ""],
     "READY TO RELEASE": ["Release the card", "Print the release paper, have it signed, then add the signed paper."],
-    "READY TO ACTIVATE": ["Activate the card", "Scan the QR code on the back of the card."],
+    RELEASED: ["The card is released", "Scan the QR code on the back of the card to make it active."],
+    "READY TO ACTIVATE": ["Activate the card", "Scan the QR code on the back of the card."], // before SQL 345
     ACTIVE: ["The card is active", ""], EXPIRED: ["The card has expired", ""], "ON HOLD": ["The card is on hold", ""], REPLACED: ["A newer card is in use", ""]
   };
   V.application = async (id) => {
@@ -270,7 +278,8 @@
       a.request_id ? sb.from("card_reissue_requests").select("*").eq("id", a.request_id).maybeSingle().then((r) => r.data, () => null) : null]);
     if (!here()) return;
     if (!em) { $("#main").innerHTML = `<div class="empty">Employee not found. <a href="#applications">Back</a></div>`; return; }
-    const [photo, sign] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.empSignature(em).catch(() => "")]);
+    const signPath = await E.empSignPath(em).catch(() => "");
+    const [photo, sign, photoOn, signOn] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", signPath ? E.empSignature(em, signPath).catch(() => "") : "", savedOn(em.photo_path), savedOn(signPath)]);
     if (!here()) return;
     const again = () => { if (here()) V.application(id); };
     const ids = files.filter((f) => f.kind === "valid_id"), reqs = files.filter((f) => f.kind === "requirement");
@@ -286,20 +295,22 @@
       "READY FOR PROOF": btn("proof", "idcard", "Generate Proof", "primary"),
       "PROOF TO APPROVE": `<a class="btn" href="#editemployee/${esc(em.id)}">${ic("edit")} Edit Details</a>` + btn("proofok", "check", "Approve Proof", "primary")
     }[a.status] || "";
-    const way = (what, up, cam, icon) => (edit ? `<div class="cp-b"><button type="button" class="btn small" data-cp="${what}" data-way="upload">${ic("upload")} ${up}</button><button type="button" class="btn small" data-cp="${what}" data-way="camera">${ic(icon)} ${cam}</button></div>` : "");
-    const ok = (yes) => `<em class="cp-ok ${yes ? "yes" : ""}">${yes ? `${ic("check")} ADDED` : "NEEDED"}</em>`;
+    // the ID and the requirements that are still missing can be added until the end; what is there is locked from the printing on
+    const way = (what, up, cam, icon) => (edit || (open && ((what === "valid_id" && !ids.length) || (what === "requirement" && !reqs.length))) ? `<div class="cp-b"><button type="button" class="btn small" data-cp="${what}" data-way="upload">${ic("upload")} ${up}</button><button type="button" class="btn small" data-cp="${what}" data-way="camera">${ic(icon)} ${cam}</button></div>` : "");
+    const ok = (yes, path = "") => `<em class="cp-ok ${yes ? "yes" : ""}">${yes ? `${ic("check")} ${/_captured\./.test(path) ? "CAPTURED" : "ADDED"}` : "NEEDED"}</em>`;
+    const dated = (at) => (at ? `<span class="cp-d">${ic("lock")} ${esc(manilaDay(at))}</span>` : "");
     const fact = (l, v) => (v ? `<div><small>${l}</small><b>${esc(v)}</b></div>` : "");
     const day = (v) => (v ? mdy(String(v).slice(0, 10)) : "");
     const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Proof approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
     $(".band h1").textContent = `Application › ${a.no}`;
     $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face(photo, a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
-      <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
+      <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(a.card_no)} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
         ${rq && a.status === "FOR REVIEW" ? E.cardChanges(rq, em) : ""}<div id="apCard"></div></section>
       <section class="cps">
-        <article class="cp"><h4>Photo ${ok(photo)}</h4><div class="cp-v pic">${photo ? `<img src="${esc(photo)}" alt="Photo of ${esc(a.name)}">` : ic("user")}</div>${way("photo", "Upload", "Take Photo", "camera")}</article>
-        <article class="cp"><h4>Signature ${ok(sign)}</h4><div class="cp-v">${sign ? `<img src="${esc(sign)}" alt="Signature of ${esc(a.name)}">` : ic("edit")}</div>${self ? (edit ? `<div class="cp-b"><a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a></div>` : "") : way("signature", "Upload", "Sign Here", "edit")}</article>
-        <article class="cp"><h4>Valid ID ${ok(ids.length)}</h4><div class="cp-f">${E.filesHtml(ids, "No ID yet.")}</div>${way("valid_id", "Upload", "Take Photo", "camera")}</article>
-        <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f">${E.filesHtml(reqs, "No requirements yet.")}</div>${edit ? `<select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>` : ""}${way("requirement", "Upload", "Take Photo", "camera")}</article></section>
+        <article class="cp"><h4>Photo ${ok(photo, em.photo_path)}</h4><div class="cp-v pic">${photo ? `<img src="${esc(photo)}" alt="Photo of ${esc(a.name)}">${dated(photoOn)}` : ic("user")}</div>${way("photo", "Upload", "Take Photo", "camera")}</article>
+        <article class="cp"><h4>Signature ${ok(sign, signPath)}</h4><div class="cp-v">${sign ? `<img src="${esc(sign)}" alt="Signature of ${esc(a.name)}">${dated(signOn)}` : ic("edit")}</div>${self ? (edit ? `<div class="cp-b"><a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a></div>` : "") : way("signature", "Upload", "Sign Here", "edit")}</article>
+        <article class="cp"><h4>Valid ID ${ok(ids.length)}</h4><div class="cp-f${edit ? "" : " locked"}">${E.filesHtml(ids, "No ID yet.", (f) => dated(f.created_at))}</div>${way("valid_id", "Upload", "Take Photo", "camera")}</article>
+        <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f${edit ? "" : " locked"}">${E.filesHtml(reqs, "No requirements yet.", (f) => dated(f.created_at))}</div>${edit || (open && !reqs.length) ? `<select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>` : ""}${way("requirement", "Upload", "Take Photo", "camera")}</article></section>
       <section class="ap-info"><article><h4>Application</h4><div class="ap-facts">${fact("TYPE", KIND[a.kind])}${fact("APPLIED", day(a.created_at))}${fact("CARD", a.card_type ? TYPE[a.card_type] : "")}${fact("VALID FOR", MONTHS[a.valid_months])}${fact("CARD NO", a.card_no)}${fact("VALID UNTIL", day(a.valid_until))}
           ${b ? `<div><small>${b.status === "paid" ? "RECEIPT" : "BILL"}</small><b><a href="#collection/${esc(b.id)}">${esc(b.no)}</a></b></div>${fact("AMOUNT", `PHP ${peso(b.amount)}`)}${b.status === "paid" ? "" : fact("PAY BEFORE", day(b.pay_by))}` : ""}</div></article>
         <article><h4>Details</h4><div class="ap-facts">${fact("DATE OF BIRTH", day(em.date_of_birth))}${fact("PHONE", em.phone)}${fact("GOVERNMENT ID", em.id_type)}${fact("ID NO", em.id_number)}${fact("BLOOD GROUP", em.blood_group)}${fact("EMERGENCY CONTACT", em.emergency_name)}${fact("CONTACT NO", em.emergency_phone)}${fact("DATE HIRED", day(em.date_hired))}</div></article>

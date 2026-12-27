@@ -108,7 +108,7 @@ class Nfc {
     }
 
     private synchronized void found(Tag tag) {
-        if (write.isEmpty()) tell("text", read(tag));
+        if (write.isEmpty()) tell("text", read(tag), idOf(tag));
         else {
             String why = put(tag, new NdefMessage(NdefRecord.createUri(write)));
             if (why.isEmpty()) tell("written", true); else tell("error", why);
@@ -214,7 +214,16 @@ class Nfc {
         return " (Chip: " + k + (n == null ? "" : ", " + n.getMaxSize() + " bytes") + ")";
     }
 
-    private void tell(String key, Object value) {
-        try { answer.give(new JSONObject().put(key, value).toString()); } catch (JSONException ignored) {}
+    /** 3.16: the factory number of the chip: a copy of the card in another chip or in a phone has another number */
+    static String idOf(Tag tag) {
+        StringBuilder s = new StringBuilder();
+        if (tag != null && tag.getId() != null) for (byte b : tag.getId()) s.append(String.format("%02X", b));
+        return s.toString();
+    }
+
+    private void tell(String key, Object value) { tell(key, value, ""); }
+
+    private void tell(String key, Object value, String id) {
+        try { answer.give(new JSONObject().put(key, value).put("id", id).toString()); } catch (JSONException ignored) {}
     }
 }
