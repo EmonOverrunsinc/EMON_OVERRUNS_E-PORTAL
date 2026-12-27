@@ -1,0 +1,366 @@
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — THE EMPLOYEE APPLICATION (3.99.848, needs the database update 344).
+   There is ONE application for an employee: a new employee, a renewal or a new card in place of an old one. It goes
+   through five steps, and the server says at which step it is and what it waits for:
+     1 Apply & Pay · 2 Verify & Capture · 3 Generate & Approve Proof · 4 Print Card · 5 Release & Activate
+   * #applications       every application, the open ones first (tap a step: only its applications)
+   * #application/<id>   one application: its steps, the one thing to do now, and the photo, signature, ID and requirements
+   A photo, a signature or a paper is uploaded or taken here with the camera (a signature is drawn), as the user likes.
+   The form of a new employee is in modules2.js, the ID card itself and its steps after printing in modules9.js. */
+(() => {
+  "use strict";
+  const E = window.EO, V = window.EO_VIEWS;
+  const { sb, S, esc, peso, mdy, $, $$, isAdmin, ic, busy, fullName, toast, fail } = E;
+
+  const STEPS = [["Apply & Pay", "wallet"], ["Verify & Capture", "camera"], ["Approve Proof", "idcard"], ["Print Card", "print"], ["Release & Activate", "verified"]];
+  const KIND = { new: "NEW EMPLOYEE", renewal: "RENEWAL", reissue: "NEW CARD" };
+  const TONE = { wait: "pending", go: "ongoing", ok: "approved", bad: "rejected" };
+  const MONTHS = { 3: "3 MONTHS", 6: "6 MONTHS", 12: "1 YEAR", 24: "2 YEARS" };
+  const TYPE = { nfc: "NFC CARD", pvc: "PVC CARD", laminated: "LAMINATED CARD" };
+  const no344 = (e) => /application_|PGRST202|schema cache/i.test(`${e?.code} ${e?.message}`);
+  const NEED = `<div class="empty">Applications are not ready. Server update 344 is missing.</div>`;
+  const bad = (error, text) => fail(error, error?.code === "PGRST202" ? "Server update 344 is missing" : text);
+  const apps = (args = {}) => Promise.resolve(sb.rpc("application_list", args)).then((r) => (r.error ? { error: r.error, rows: [] } : { rows: r.data || [] }), (error) => ({ error, rows: [] }));
+  const statusPill = (a) => `<span class="pill ${TONE[a.tone] || "pending"}">${esc(a.status)}</span>`;
+
+  // the five steps with the place of this application; small: only the line of dots (on a list or a profile)
+  const stepBar = (a, small = false) => {
+    const at = a.tone === "ok" ? 6 : a.step;
+    return `<ol class="ap5${small ? " sm" : ""}${a.tone === "bad" ? " bad" : ""}" aria-label="Step ${a.step} of 5, ${esc(a.status)}">${STEPS.map(([l, icon], i) => {
+      const n = i + 1, s = n < at ? "done" : n === at ? "now" : "";
+      return `<li class="${s}"${s === "now" ? ' aria-current="step"' : ""}><i>${s === "done" ? ic("check") : small ? "" : ic(icon)}</i>${small ? "" : `<b>${esc(l)}</b>`}</li>`; }).join("")}</ol>`;
+  };
+
+  // ---------- upload or camera ----------
+  const pickFile = (accept, many = false) => new Promise((done) => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = many; i.hidden = true;
+    i.onchange = () => { done(Array.from(i.files)); i.remove(); }; i.addEventListener("cancel", () => { done([]); i.remove(); });
+    document.body.appendChild(i); i.click();
+  });
+  const CAM_WHY = { NotAllowedError: "The camera is blocked. Allow it in the browser's settings, or press Upload.", NotFoundError: "No camera was found on this device. Press Upload.", NotReadableError: "Another app is using the camera. Close it, or press Upload." };
+  // The live camera. It resolves to the pictures taken (several: a paper of more pages), or an empty list
+  function shoot(title, { face = false, many = false } = {}) {
+    return new Promise((resolve) => {
+      let stream = null, front = face, gone = false; const out = [];
+      const m = E.modal(title, `<div class="cam ${face ? "face" : "page"}"><video playsinline muted autoplay></video><img alt="Picture taken" hidden><span class="cam-guide" aria-hidden="true"></span><p class="cam-msg" role="status">Starting the camera</p></div>`, "",
+        { cls: "cam-m", onClose: () => { gone = true; stream?.getTracks().forEach((t) => t.stop()); resolve(out); } });
+      const box = $(".cam", m.el), vid = $("video", box), pic = $("img", box), msg = $(".cam-msg", box);
+      const foot = document.createElement("div"); foot.className = "cam-foot"; box.after(foot);
+      const start = async () => {
+        stream?.getTracks().forEach((t) => t.stop()); foot.innerHTML = ""; pic.hidden = true; vid.hidden = false; msg.hidden = false; msg.textContent = "Starting the camera";
+        try {
+          if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error("no camera"), { name: "NotFoundError" });
+          const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: front ? "user" : "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+          if (gone) return s.getTracks().forEach((t) => t.stop());
+          stream = s; vid.srcObject = s; vid.classList.toggle("mirror", front); await vid.play().catch(() => {});
+          msg.hidden = true;
+          foot.innerHTML = `<button type="button" class="btn" data-flip>${ic("rotate")} Switch</button><button type="button" class="cam-shot" data-shot aria-label="Take the picture"></button><span class="cam-n">${out.length ? E.many(out.length, "page") : ""}</span>`;
+          $("[data-flip]", foot).onclick = () => { front = !front; start(); };
+          $("[data-shot]", foot).onclick = snap;
+        } catch (e) { if (!gone) msg.textContent = CAM_WHY[e?.name] || "The camera could not start. Press Upload instead."; }
+      };
+      const snap = () => {
+        const w = vid.videoWidth, h = vid.videoHeight; if (!w || !h) return;
+        const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(vid, 0, 0, w, h);
+        c.toBlob((b) => {
+          if (!b || gone) return;
+          const file = new File([b], `Picture_${Date.now()}.jpg`, { type: "image/jpeg" });
+          stream?.getTracks().forEach((t) => t.stop());
+          if (face) { out.push(file); return m.close(); } // the frame is set next, there it can be taken again
+          const url = URL.createObjectURL(b); pic.src = url; pic.hidden = false; vid.hidden = true; pic.onload = () => URL.revokeObjectURL(url);
+          foot.innerHTML = `<button type="button" class="btn" data-re>${ic("rotate")} Take Again</button>${many ? `<button type="button" class="btn" data-more>${ic("plus")} Next Page</button>` : ""}<button type="button" class="btn primary" data-use>${ic("check")} Use</button>`;
+          $("[data-re]", foot).onclick = start;
+          if (many) $("[data-more]", foot).onclick = () => { out.push(file); start(); };
+          $("[data-use]", foot).onclick = () => { out.push(file); m.close(); };
+        }, "image/jpeg", 0.92);
+      };
+      start();
+    });
+  }
+  // The picture in the frame of the ID card: move it, make it larger. It resolves to the cut photo, "again" or null
+  function framePhoto(file, again) {
+    const W = 708, H = 828; // the shape of the photo on the card
+    return new Promise((resolve) => {
+      let out = null; const url = URL.createObjectURL(file);
+      const m = E.modal("Set the Photo", `<div class="fr"><canvas width="${W}" height="${H}" aria-label="The photo as on the ID card"></canvas></div><label class="fr-z">${ic("minus")}<input type="range" min="100" max="300" value="100" aria-label="Size of the photo">${ic("plus")}</label>`,
+        `<button type="button" class="btn" data-again>${ic("rotate")} ${esc(again)}</button><button type="button" class="btn primary" data-ok disabled>${ic("check")} Save Photo</button>`,
+        { cls: "fr-m", onClose: () => { URL.revokeObjectURL(url); resolve(out); } });
+      const c = $("canvas", m.el), g = c.getContext("2d"), z = $("input", m.el), img = new Image(); let x = 0, y = 0, k = 1;
+      const draw = () => {
+        const s = k * Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+        x = Math.min(0, Math.max(W - w, x)); y = Math.min(0, Math.max(H - h, y));
+        g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = "high"; g.drawImage(img, x, y, w, h);
+      };
+      const zoom = (v) => { const o = k; k = Math.min(3, Math.max(1, v)); x = W / 2 - (W / 2 - x) * (k / o); y = H / 2 - (H / 2 - y) * (k / o); z.value = String(Math.round(k * 100)); draw(); };
+      img.onload = () => { const s = Math.max(W / img.naturalWidth, H / img.naturalHeight); x = (W - img.naturalWidth * s) / 2; y = (H - img.naturalHeight * s) / 3; draw(); $("[data-ok]", m.el).disabled = false; };
+      img.onerror = () => { toast("This picture could not be opened. Use a JPG or PNG photo.", true); m.close(); };
+      img.src = url;
+      z.oninput = () => zoom(z.value / 100);
+      let from = null;
+      c.onpointerdown = (e) => { from = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); };
+      c.onpointermove = (e) => { if (!from) return; const r = W / c.getBoundingClientRect().width; x += (e.clientX - from[0]) * r; y += (e.clientY - from[1]) * r; from = [e.clientX, e.clientY]; draw(); };
+      c.onpointerup = c.onpointercancel = () => { from = null; };
+      c.addEventListener("wheel", (e) => { e.preventDefault(); zoom(k * (e.deltaY < 0 ? 1.06 : 0.94)); }, { passive: false });
+      $("[data-again]", m.el).onclick = () => { out = "again"; m.close(); };
+      $("[data-ok]", m.el).onclick = () => c.toBlob((b) => { if (b) out = new File([b], "Photo.jpg", { type: "image/jpeg" }); m.close(); }, "image/jpeg", 0.92);
+    });
+  }
+  // the photo of an employee: uploaded or taken now; it is also the photo of the login (Messages and the top bar)
+  async function savePhoto(em, file) {
+    const path = await E.uploadPhoto("employee", em.id, file); if (!path) return false;
+    const { error } = await sb.rpc("set_employee_photo", { p_id: em.id, p_path: path });
+    if (error) { fail(error, "Could not save the photo"); return false; }
+    if (em.profile_id) await (async () => {
+      const small = await E.slimFile(file, "avatar"), to = `${em.profile_id}/Photo_${Date.now()}.${E.extOf(small)}`;
+      const put = await sb.storage.from("avatars").upload(to, small, { contentType: small.type });
+      if (!put.error) await sb.rpc("set_employee_avatar", { p_employee: em.id, p_path: to });
+    })().catch(() => {});
+    toast("Photo saved successfully."); return true;
+  }
+  async function photoBy(how, em, after) {
+    for (;;) {
+      const [f] = how === "camera" ? await shoot("Take Photo", { face: true }) : await pickFile("image/*");
+      if (!f) return;
+      const cut = await framePhoto(f, how === "camera" ? "Take Again" : "Another Photo");
+      if (cut === "again") continue;
+      if (cut && (await savePhoto(em, cut))) after?.();
+      return;
+    }
+  }
+  const saveSign = (em, after) => async (path) => {
+    const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
+    if (error) { fail(error, "Could not save the signature"); return false; }
+    toast("Signature saved successfully."); after?.(); return true;
+  };
+  // the signature written on the screen: with a finger, a pen or the mouse
+  function signPad(em, after) {
+    const m = E.modal(`Signature · ${fullName(em)}`, `<div class="pad"><canvas aria-label="Sign here"></canvas><span>SIGN HERE</span></div>`,
+      `<button type="button" class="btn" data-undo>${ic("back")} Undo</button><button type="button" class="btn" data-clear>${ic("trash")} Clear</button><button type="button" class="btn primary" data-ok disabled>${ic("check")} Save</button>`, { wide: true, cls: "pad-m" });
+    const c = $("canvas", m.el), g = c.getContext("2d"), K = 3, r = c.getBoundingClientRect(); let lines = [], cur = null;
+    c.width = Math.round(r.width * K); c.height = Math.round(r.height * K);
+    const paint = (to, dx = 0, dy = 0) => {
+      to.strokeStyle = to.fillStyle = "#0b1a3a"; to.lineWidth = 2.6 * K; to.lineCap = to.lineJoin = "round";
+      lines.forEach((l) => {
+        to.beginPath();
+        if (l.length < 3) { to.arc(l[0][0] - dx, l[0][1] - dy, 1.6 * K, 0, 7); return to.fill(); }
+        to.moveTo(l[0][0] - dx, l[0][1] - dy);
+        for (let i = 1; i < l.length - 1; i++) to.quadraticCurveTo(l[i][0] - dx, l[i][1] - dy, (l[i][0] + l[i + 1][0]) / 2 - dx, (l[i][1] + l[i + 1][1]) / 2 - dy);
+        to.stroke();
+      });
+    };
+    const draw = () => { g.clearRect(0, 0, c.width, c.height); paint(g); $("[data-ok]", m.el).disabled = !lines.length; $(".pad span", m.el).hidden = !!lines.length; };
+    const at = (e) => { const b = c.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * c.width, ((e.clientY - b.top) / b.height) * c.height]; };
+    c.onpointerdown = (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); cur = [at(e)]; lines.push(cur); draw(); };
+    c.onpointermove = (e) => { if (!cur) return; (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]).forEach((p) => cur.push(at(p))); draw(); };
+    c.onpointerup = c.onpointercancel = () => { cur = null; };
+    $("[data-undo]", m.el).onclick = () => { lines.pop(); draw(); };
+    $("[data-clear]", m.el).onclick = () => { lines = []; draw(); };
+    $("[data-ok]", m.el).onclick = async (e) => {
+      const btn = e.currentTarget, xs = lines.flat().map((p) => p[0]), ys = lines.flat().map((p) => p[1]), pad = 8 * K;
+      const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
+      if (w < 60 * K) return toast("The signature is too small. Please sign again.", true);
+      const o = document.createElement("canvas"); o.width = Math.ceil(w); o.height = Math.ceil(h); paint(o.getContext("2d"), x0, y0);
+      btn.disabled = true;
+      const blob = await new Promise((ok) => o.toBlob(ok, "image/png")), path = `signature/${em.id}/Signature_${Date.now()}.png`;
+      const up = await sb.storage.from("records").upload(path, blob, { contentType: "image/png" });
+      if (up.error) { btn.disabled = false; return fail(up.error, "Upload failed"); }
+      if (await saveSign(em, after)(path)) m.close(); else btn.disabled = false;
+    };
+  }
+  function signBy(how, em, after) {
+    if (how === "camera") return signPad(em, after);
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.hidden = true; document.body.appendChild(i);
+    E.pickSignature(i, em.id, `Signature · ${fullName(em)}`, saveSign(em, after));
+    i.addEventListener("change", () => i.remove()); i.addEventListener("cancel", () => i.remove()); i.click();
+  }
+  const papersBy = (how, title) => (how === "camera" ? shoot(title, { many: true }) : pickFile("image/*,application/pdf", true));
+  // on the profile: the same two ways, asked first
+  function askWay(what, em, after) {
+    const sign = what === "signature";
+    const m = E.modal(sign ? "Signature" : "Photo", `<div class="way"><button type="button" class="way-b" data-way="upload">${ic("upload")}<b>Upload</b></button><button type="button" class="way-b" data-way="camera">${ic(sign ? "edit" : "camera")}<b>${sign ? "Sign Here" : "Take Photo"}</b></button></div>`);
+    $$("[data-way]", m.el).forEach((b) => (b.onclick = () => { m.close(); (sign ? signBy : photoBy)(b.dataset.way, em, after); }));
+  }
+
+  // the ID and the requirements inside the form of a new employee: kept here until the application is submitted
+  function paperPicker(host, { title, types = null }) {
+    const list = [];
+    host.innerHTML = `<div class="ppk"><div class="ppk-add">${types ? `<select aria-label="Type of requirement">${types.map((t) => `<option>${esc(t)}</option>`).join("")}</select>` : ""}
+      <button type="button" class="btn" data-way="upload">${ic("upload")} Upload</button><button type="button" class="btn" data-way="camera">${ic("camera")} Take Photo</button></div><div class="ppk-l"></div></div>`;
+    const draw = () => {
+      $(".ppk-l", host).innerHTML = list.map((x, i) => `<div class="ppk-i"><span class="ppk-t">${x.url ? `<img src="${x.url}" alt="">` : ic("doc")}</span><b>${esc(x.type || title)}</b><button type="button" class="btn small ico" data-del="${i}" title="Remove" aria-label="Remove ${esc(x.type || title)}">${ic("x")}</button></div>`).join("");
+      $$("[data-del]", host).forEach((b) => (b.onclick = () => { const [x] = list.splice(+b.dataset.del, 1); if (x.url) URL.revokeObjectURL(x.url); draw(); }));
+    };
+    $$("[data-way]", host).forEach((b) => (b.onclick = async () => {
+      const type = $("select", host)?.value || "";
+      (await papersBy(b.dataset.way, type || title)).forEach((file) => list.push({ file, type, url: /^image\//.test(file.type) ? URL.createObjectURL(file) : "" })); draw();
+    }));
+    return list;
+  }
+  // the papers of an employee go up with their type in front of the name (as on the profile)
+  async function savePapers(em, kind, list) {
+    let failed = 0;
+    for (const type of new Set(list.map((x) => x.type))) failed += await E.uploadRecords("employee", em.id, kind, list.filter((x) => x.type === type).map((x) => x.file), `${type || em.id_type || "Valid ID"} - ${em.employee_no || fullName(em)}`);
+    return failed;
+  }
+
+  // ---------- the card type, the months and the bill ----------
+  async function startApp(em, opts = {}) {
+    const pick = await E.cardChoice(em, { title: "ID Card", go: "Make the Bill", ...opts });
+    if (!pick) return null;
+    const { data, error } = await sb.rpc("application_start", { p_employee: em.id, p_type: pick.type, p_months: pick.months });
+    if (error) { bad(error, "Could not start the application"); return null; }
+    return data;
+  }
+
+  // ---------- the list ----------
+  function newApp() {
+    const m = E.modal("New Application", `<div class="way three">${[["new", "user", "New Employee"], ["renewal", "clock", "Renewal"], ["reissue", "idcard", "Lost or Damaged Card"]].map(([k, i, l]) => `<button type="button" class="way-b" data-k="${k}">${ic(i)}<b>${l}</b></button>`).join("")}</div>`);
+    $$("[data-k]", m.el).forEach((b) => (b.onclick = () => { m.close(); if (b.dataset.k === "new") location.hash = "newemployee"; else E.cardApply({ kind: b.dataset.k, after: () => { if (location.hash === "#applications") V.applications(); } }); }));
+  }
+  const faces = (rows) => { const p = [...new Set(rows.map((r) => r.photo_path).filter(Boolean))]; return p.length ? E.signedMap(p).catch(() => new Map()) : Promise.resolve(new Map()); };
+  const face = (url, name) => `<span class="ap-pic">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<span>${esc(String(name || "?").split(/\s+/).map((w) => w[0]).filter((_, i, l) => !i || i === l.length - 1).join(""))}</span>`}</span>`;
+  V.applications = async () => {
+    if (!isAdmin()) { location.hash = "employees"; return; }
+    E.shell("applications", "Applications", `${E.empTabs("applications")}<nav class="ap-flow" id="apFlow" aria-label="Steps"></nav>
+      <section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="apQ" placeholder="Search name, application or card no" aria-label="Search applications" autocomplete="off"></label>
+        <button type="button" class="btn primary" id="apNew">${ic("plus")} New Application</button></section><div id="apRes">${busy()}</div>`);
+    $("#apNew").onclick = newApp;
+    const here = E.stillHere(), { rows, error } = await apps();
+    if (!here()) return;
+    if (error) { $("#apRes").innerHTML = no344(error) ? NEED : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
+    const pics = await faces(rows); if (!here()) return;
+    let f = rows.some((a) => !a.finished) ? "open" : "all";
+    const inStep = (k) => (k === "all" ? rows : k === "open" ? rows.filter((a) => !a.finished) : rows.filter((a) => !a.finished && a.step === k));
+    const draw = () => {
+      $("#apFlow").innerHTML = [["open", "Open", "t_description"], ...STEPS.map(([l, i], n) => [n + 1, l, i]), ["all", "All", "menu"]].map(([k, l, i]) => {
+        const n = inStep(k).length, w = typeof k === "number" && inStep(k).some((a) => a.tone === "wait");
+        return `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}${w ? " wait" : ""}" aria-pressed="${k === f}">${ic(i)}<b>${n}</b><span>${esc(l)}</span></button>`; }).join("");
+      $$("#apFlow button").forEach((b) => (b.onclick = () => { f = +b.dataset.f || b.dataset.f; draw(); }));
+      const q = $("#apQ").value.trim(), list = (q ? rows : inStep(f)).filter((a) => E.finds([a.name, a.no, a.employee_no, a.card_no, a.position], q));
+      $("#apRes").innerHTML = list.length ? `<div class="ap-list">${list.slice(0, 200).map((a) => `<a class="ap-row ${esc(a.tone)}" href="#application/${esc(a.id)}">${face(pics.get(a.photo_path), a.name)}
+          <span class="ap-who"><b>${esc(a.name)}</b><small>${esc(KIND[a.kind] || "")} · <span class="mono">${esc(a.no)}</span></small></span>${stepBar(a, true)}
+          <span class="ap-st">${statusPill(a)}<small>${esc(mdy(String(a.created_at).slice(0, 10)))}</small></span></a>`).join("")}</div>` : `<div class="empty">${q ? "No application matches." : f === "all" ? "No applications yet." : "No application is at this step."}</div>`;
+      E.setRecords(`Applications: ${list.length}`);
+    };
+    $("#apQ").oninput = draw; draw();
+  };
+
+  // ---------- one application ----------
+  // what each status waits for: the title of the box and its line
+  const NOW = {
+    "FOR REVIEW": ["Review the application", "Take the signed paper and press Verify."],
+    "CHOOSE THE CARD": ["Choose the card", "The card type and its months make the bill."],
+    "WAITING FOR PAYMENT": ["Receive the payment", "Open the bill, print it and scan its QR code to receive the payment."],
+    "BILL EXPIRED": ["The bill has expired", "Open it for 30 more days, or choose the card again."],
+    "PHOTO NEEDED": ["Add the photo", ""], "SIGNATURE NEEDED": ["Add the signature", ""], "ID NEEDED": ["Add the valid ID", ""],
+    "READY TO VERIFY": ["Verify the application", "Compare the details with the ID, the photo and the signature."],
+    "READY FOR PROOF": ["Generate the proof", "The proof shows the card as it will be printed."],
+    "PROOF TO APPROVE": ["Approve the proof", "Check the name, position, photo and signature on both sides."],
+    "READY TO PRINT": ["Print the card", ""], PRINTING: ["The card is at the printer", ""],
+    "READY TO RELEASE": ["Release the card", "Print the release paper, have it signed, then add the signed paper."],
+    "READY TO ACTIVATE": ["Activate the card", "Scan the QR code on the back of the card."],
+    ACTIVE: ["The card is active", ""], EXPIRED: ["The card has expired", ""], "ON HOLD": ["The card is on hold", ""], REPLACED: ["A newer card is in use", ""]
+  };
+  V.application = async (id) => {
+    if (!isAdmin()) { location.hash = "employees"; return; }
+    E.shell("application", "Application", busy());
+    const here = E.stillHere(), { rows, error } = await apps({ p_id: id }), a = rows[0];
+    if (!here()) return;
+    if (!a) { $("#main").innerHTML = error && no344(error) ? NEED : error ? `<div class="empty">${esc(E.whyText(error))}</div>` : `<div class="empty">Application not found. <a href="#applications">Back</a></div>`; return; }
+    const [{ data: em }, files, rq] = await Promise.all([sb.from("employees").select("*").eq("id", a.employee_id).maybeSingle(), E.attachmentsOf("employee", a.employee_id),
+      a.request_id ? sb.from("card_reissue_requests").select("*").eq("id", a.request_id).maybeSingle().then((r) => r.data, () => null) : null]);
+    if (!here()) return;
+    if (!em) { $("#main").innerHTML = `<div class="empty">Employee not found. <a href="#applications">Back</a></div>`; return; }
+    const [photo, sign] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.empSignature(em).catch(() => "")]);
+    if (!here()) return;
+    const again = () => { if (here()) V.application(id); };
+    const ids = files.filter((f) => f.kind === "valid_id"), reqs = files.filter((f) => f.kind === "requirement");
+    const self = em.profile_id && em.profile_id === S.profile.id, open = !a.finished, edit = open && a.step <= 3; // printed: nothing of the card changes any more
+    const [title, line] = NOW[a.status] || [a.status, a.cancel_note || ""];
+    const b = a.bill, btn = (act, icon, label, cls = "") => `<button type="button" class="btn ${cls}" data-act="${act}">${ic(icon)} ${label}</button>`;
+    const acts = {
+      "FOR REVIEW": btn("reject", "x", "Reject", "danger") + btn("review", "shield", "Verify", "primary"),
+      "CHOOSE THE CARD": btn("card", "idcard", "Choose Card", "primary"),
+      "WAITING FOR PAYMENT": btn("card", "idcard", "Change Card") + (b ? `<a class="btn primary" href="#collection/${esc(b.id)}">${ic("receipt")} Open Bill</a>` : ""),
+      "BILL EXPIRED": btn("card", "idcard", "Change Card") + btn("days", "clock", "30 More Days", "primary"),
+      "READY TO VERIFY": btn("verify", "check", "Verify & Approve", "primary"),
+      "READY FOR PROOF": btn("proof", "idcard", "Generate Proof", "primary"),
+      "PROOF TO APPROVE": `<a class="btn" href="#editemployee/${esc(em.id)}">${ic("edit")} Edit Details</a>` + btn("proofok", "check", "Approve Proof", "primary")
+    }[a.status] || "";
+    const way = (what, up, cam, icon) => (edit ? `<div class="cp-b"><button type="button" class="btn small" data-cp="${what}" data-way="upload">${ic("upload")} ${up}</button><button type="button" class="btn small" data-cp="${what}" data-way="camera">${ic(icon)} ${cam}</button></div>` : "");
+    const ok = (yes) => `<em class="cp-ok ${yes ? "yes" : ""}">${yes ? `${ic("check")} ADDED` : "NEEDED"}</em>`;
+    const fact = (l, v) => (v ? `<div><small>${l}</small><b>${esc(v)}</b></div>` : "");
+    const day = (v) => (v ? mdy(String(v).slice(0, 10)) : "");
+    const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Proof approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
+    $(".band h1").textContent = `Application › ${a.no}`;
+    $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face(photo, a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
+      <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
+        ${rq && a.status === "FOR REVIEW" ? E.cardChanges(rq, em) : ""}<div id="apCard"></div></section>
+      <section class="cps">
+        <article class="cp"><h4>Photo ${ok(photo)}</h4><div class="cp-v pic">${photo ? `<img src="${esc(photo)}" alt="Photo of ${esc(a.name)}">` : ic("user")}</div>${way("photo", "Upload", "Take Photo", "camera")}</article>
+        <article class="cp"><h4>Signature ${ok(sign)}</h4><div class="cp-v">${sign ? `<img src="${esc(sign)}" alt="Signature of ${esc(a.name)}">` : ic("edit")}</div>${self ? (edit ? `<div class="cp-b"><a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a></div>` : "") : way("signature", "Upload", "Sign Here", "edit")}</article>
+        <article class="cp"><h4>Valid ID ${ok(ids.length)}</h4><div class="cp-f">${E.filesHtml(ids, "No ID yet.")}</div>${way("valid_id", "Upload", "Take Photo", "camera")}</article>
+        <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f">${E.filesHtml(reqs, "No requirements yet.")}</div>${edit ? `<select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>` : ""}${way("requirement", "Upload", "Take Photo", "camera")}</article></section>
+      <section class="ap-info"><article><h4>Application</h4><div class="ap-facts">${fact("TYPE", KIND[a.kind])}${fact("APPLIED", day(a.created_at))}${fact("CARD", a.card_type ? TYPE[a.card_type] : "")}${fact("VALID FOR", MONTHS[a.valid_months])}${fact("CARD NO", a.card_no)}${fact("VALID UNTIL", day(a.valid_until))}
+          ${b ? `<div><small>${b.status === "paid" ? "RECEIPT" : "BILL"}</small><b><a href="#collection/${esc(b.id)}">${esc(b.no)}</a></b></div>${fact("AMOUNT", `PHP ${peso(b.amount)}`)}${b.status === "paid" ? "" : fact("PAY BEFORE", day(b.pay_by))}` : ""}</div></article>
+        <article><h4>Details</h4><div class="ap-facts">${fact("DATE OF BIRTH", day(em.date_of_birth))}${fact("PHONE", em.phone)}${fact("GOVERNMENT ID", em.id_type)}${fact("ID NO", em.id_number)}${fact("BLOOD GROUP", em.blood_group)}${fact("EMERGENCY CONTACT", em.emergency_name)}${fact("CONTACT NO", em.emergency_phone)}${fact("DATE HIRED", day(em.date_hired))}</div></article>
+        <article><h4>Progress</h4><ol class="ap-log">${log.map(([l, at, by]) => `<li><b>${l}</b><span>${esc(day(at))}${by ? ` · ${esc(by)}` : ""}</span></li>`).join("")}</ol></article></section>
+      <div class="btnrow rec-foot"><a class="btn" href="#employee/${esc(em.id)}">${ic("user")} Employee</a><button type="button" class="btn" data-act="paper">${ic("print")} Application Form</button>${open && a.step <= 3 && a.status !== "FOR REVIEW" ? btn("cancel", "x", "Cancel Application", "danger") : ""}${E.closeBtns("#applications")}</div>`;
+    E.bindFiles($("#main"));
+    // the card itself, from the proof on: its picture and the buttons of the steps after it
+    if (a.card_id && (open || a.status === "ACTIVE")) E.idCardTab(em, $("#apCard"), again, { app: a });
+    const call = async (el, rpc, args, done, text) => {
+      el.disabled = true; const { error: er } = await sb.rpc(rpc, args);
+      if (er) { el.disabled = false; return bad(er, text); }
+      toast(done); again();
+    };
+    const start = async (opts) => { if (await startApp(em, { lastType: a.card_type || "", lastMonths: a.valid_months || 0, first: a.kind === "new", ...opts })) again(); };
+    const DO = {
+      review: () => E.cardDecide(rq, "approve", em, again), reject: () => E.cardDecide(rq, "reject", em, again), card: () => start({}),
+      days: (el) => call(el, "application_start", { p_employee: em.id, p_type: a.card_type, p_months: a.valid_months }, `Bill ${b?.no || ""} can be paid for 30 more days.`, "Could not open the bill again"),
+      verify: async (el) => {
+        const news = em.approval_status === "pending" ? "<br><br>The employee is approved and the login opens." : "";
+        if (await E.confirmBox(`The details of <b>${esc(a.name)}</b> match the ID, the photo and the signature?${news}`, { title: "Verify & Approve", ok: "Verify & Approve" })) call(el, "application_verify", { p_id: id }, "Verified.", "Could not verify");
+      },
+      proof: async (el) => { await call(el, "application_generate", { p_id: id }, "The proof is ready. Check both sides.", "Could not generate the proof"); E.eoidsReady?.(true); },
+      proofok: (el) => call(el, "application_proof_ok", { p_id: id }, "Proof approved. Print the card.", "Could not approve the proof"),
+      cancel: async (el) => {
+        let note = "";
+        const yes = await E.confirmBox(`Cancel application <b>${esc(a.no)}</b> of <b>${esc(a.name)}</b>?<label class="ria-full" for="apWhy" style="margin-top:12px">Reason (optional)<textarea id="apWhy" rows="2" maxlength="300"></textarea></label>`,
+          { title: "Cancel Application", ok: "Cancel Application", danger: true, validate: (x) => { note = $("#apWhy", x).value.trim(); return true; } });
+        if (yes) call(el, "application_cancel", { p_id: id, p_note: note || null }, `Application ${a.no} cancelled.`, "Could not cancel");
+      },
+      paper: () => (rq ? E.printReissueApp(rq) : E.printEoidApp(em, "", a))
+    };
+    $$("[data-act]").forEach((x) => (x.onclick = () => DO[x.dataset.act](x)));
+    $$("[data-cp]").forEach((x) => (x.onclick = async () => {
+      const w = x.dataset.way, k = x.dataset.cp;
+      if (k === "photo") return photoBy(w, em, again);
+      if (k === "signature") return signBy(w, em, again);
+      const type = k === "requirement" ? $("#apType").value : "", got = await papersBy(w, type || "Valid ID");
+      if (!got.length) return;
+      const n = await savePapers(em, k, got.map((file) => ({ file, type })));
+      toast(n ? `${E.many(n, "file")} failed to upload.` : `${type || "Valid ID"} uploaded.`, n > 0); again();
+    }));
+    E.setRecords(`Application ${a.no}`);
+  };
+
+  // the latest application of an employee, on the profile: its steps and the way to it
+  // (an open one: at the top; a finished one: in the ID Card tab, so it is shown once)
+  async function appStrip(em, el, open = true) {
+    const { rows, error } = await apps({ p_employee: em.id }), now = rows.find((x) => !x.finished), a = open ? now : rows[0];
+    if (!el.isConnected) return now;
+    if (!a || (!open && now)) { el.innerHTML = error && no344(error) ? NEED : ""; return now; }
+    el.innerHTML = `<a class="ap-strip ${esc(a.tone)}" href="#application/${esc(a.id)}"><span class="ap-who"><small>APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a, true)}<span class="btn small primary">Open</span></a>`;
+    return now;
+  }
+  // My Profile: the employee sees the steps of the own open application
+  async function myApplication(el) {
+    const { data: a } = await sb.rpc("my_application");
+    if (!a || a.finished || !el?.isConnected) return;
+    el.innerHTML = `<section class="ap-strip ap-mine ${esc(a.tone)}"><span class="ap-who"><small>MY APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a)}</section>`;
+  }
+  // the figures at the top of the employee pages: one panel, the same on every page
+  const figures = (list) => `<section class="figs">${list.filter(Boolean).map(([l, v, sub, tone, href]) => `<${href ? `a href="${href}"` : "div"} class="fig ${tone || ""}"><small>${l}</small><b>${v}</b><span>${sub || ""}</span></${href ? "a" : "div"}>`).join("")}</section>`;
+
+  Object.assign(E, { applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, askWay, paperPicker, savePapers, figures, appPill: statusPill });
+})();

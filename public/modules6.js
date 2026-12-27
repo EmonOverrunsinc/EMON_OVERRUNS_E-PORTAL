@@ -879,6 +879,15 @@
     const out = { kind: "NEW", card_no: String(v.note).split(" · ")[1]?.trim() || "" };
     try {
       if (!out.card_no) return out;
+      // 3.99.848 (SQL 344): the bill of an application is made before the card: it names the application and the employee
+      if (!/^EOID-/i.test(out.card_no)) {
+        const { rows } = await E.applicationList({ p_employee: v.employee_id }), a = rows.find((x) => x.no === out.card_no) || {};
+        const { data: e } = await sb.from("employees").select("*").eq("id", v.employee_id).maybeSingle();
+        const [photo, sig] = await Promise.all([e?.photo_path ? E.signedUrl(e.photo_path, 900).catch(() => "") : "", e ? E.empSignature(e).catch(() => "") : "", E.loadSignatures?.().catch(() => {})]);
+        const M = { 3: "3 MONTHS", 6: "6 MONTHS", 12: "1 YEAR", 24: "2 YEARS" }[a.valid_months];
+        return Object.assign(out, { app_no: out.card_no, card_no: a.card_no || "", kind: a.kind === "renewal" ? "RENEWAL" : a.kind === "reissue" ? "REISSUE" : "NEW", valid_until: a.valid_until ? mdy(a.valid_until) : M ? `${M} FROM ISSUE` : "",
+          issued_at: a.proof_at || "", name: e ? fullName(e) : "", employee_no: e?.employee_no || "", photo: photo || "", sig: sig || "" });
+      }
       const { data: c } = await sb.from("employee_cards").select("*").eq("card_no", out.card_no).maybeSingle(); if (!c) return out;
       const [q, old, em] = await Promise.all([sb.from("card_reissue_requests").select("*").eq("new_card_id", c.id).limit(1),
         sb.from("employee_cards").select("id", { count: "exact", head: true }).eq("employee_id", c.employee_id).lt("issued_at", c.issued_at),
@@ -906,7 +915,7 @@
   // applicant's card details
   const cardFeeBox = (v) => { const k = v._card || {}, f = (a, b) => `<span>${esc(a)}</span><b>${esc(b || "—")}</b>`;
     // 3.99.537: APPLICANT · EOID · APPLICATION, VALID UNTIL (no position, no application no); 3.99.553: no employee no
-    const two = [["Applicant", k.name || v.received_from], ["EOID", k.card_no], ["Application", `${k.kind || "NEW"} EOID CARD`],
+    const two = [["Applicant", k.name || v.received_from], k.app_no && !k.card_no ? ["Application No", k.app_no] : ["EOID", k.card_no], ["Application", `${k.kind || "NEW"} EOID CARD`],
       ["Valid Until", k.valid_until], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
     if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
     return `<div class="cvr-eoid"><div class="cvr-eoid-me"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
@@ -918,7 +927,7 @@
     const k = v._card || {}, open = unpaid(v), late = overdue(v), c = E.cell;
     const state = late ? `EXPIRED ${mdy(v.pay_by)}` : open ? `UNPAID · PAY BEFORE ${mdy(v.pay_by)}` : "PAID";
     return `${E.printHead(open ? "ID CARD BILL" : "COLLECTION RECEIPT", `<img src="${E.pdf417DataUrl("EMONCV|" + v.cv_no)}" alt="" class="ph-bar"><div class="mono">${esc(v.cv_no)}</div>`)}
-      <div class="cf-two">${E.box(open ? "Bill To" : "Received From", `<div class="cf-who">${c("Name", v.received_from)}${c("EOID", k.card_no || String(v.note || "").split(" · ")[1])}${c("Application", `${k.kind || "NEW"} ID CARD`)}${c("Card Valid Until", k.valid_until)}
+      <div class="cf-two">${E.box(open ? "Bill To" : "Received From", `<div class="cf-who">${c("Name", v.received_from)}${k.app_no && !k.card_no ? c("Application No", k.app_no) : c("EOID", k.card_no || String(v.note || "").split(" · ")[1])}${c("Application", `${k.kind || "NEW"} ID CARD`)}${c("Card Valid Until", k.valid_until)}
           ${open ? c("Issue Date", mdy(v.issued_on || v.cv_date)) : c("Payment Date", mdy(v.cv_date))}${open ? "" : `${c("Payment Method", methodLabel(v.method).toUpperCase())}${c("Reference No", v.reference_no)}${c("Received By", v.received_by || v.paid_by_name)}`}${c("Status", state, `cf-st ${open ? "no" : "ok"}`)}</div>
           ${open && !late ? `<div class="cf-qr"><div><img src="${E.qrDataUrl(`EMONCV|${v.cv_no}${key ? "|" + key : ""}`)}" alt="Bill QR code"><small>SCAN TO RECEIVE</small></div><div><img src="img/instapay-qr.png" alt="InstaPay QR to pay"><small>PAY BY INSTAPAY</small></div></div>` : ""}`)}
         ${E.box("ID Card Fees", `<table class="ptl cf-tbl"><thead><tr><th>Particulars</th><th class="num">Amount (PHP)</th></tr></thead><tbody>${v.items.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${peso(x.amount)}</td></tr>`).join("")}</tbody>
