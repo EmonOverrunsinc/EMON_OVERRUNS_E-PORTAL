@@ -1137,3 +1137,14 @@ test("a chip belongs to one ID card for good", { skip }, () => {
   assert.equal(as("boss", `${two("'MADE BY MISTAKE · UNDONE'")} ${free("next", A)} ${check("next", "EOID-2026-9346", "cd", A)}`), "free\nok\nfree\nok");
   assert.throws(() => as("money", `select public.card_chip_free('${EMP}', '${A}')`), /Only the Director/);
 });
+test("the Director's own card on the USB reader shows the amounts, and opens nothing else", { skip }, () => {
+  const o = { session: "50000000-0000-4000-8000-000000000001", headers: JSON.stringify({ "x-client-info": "supabase-js-web/2 eo-device/boss-device-0123456789" }) };
+  const mine = (chip = "04A27E11223344") => `${CARD345} reset role; set local session_replication_role = replica; update public.employees set profile_id = '${U.boss}' where id = '${EMP}'; update public.employee_cards set stage = 'active' where id = :'card'; set local session_replication_role = origin;
+    ${chip ? `insert into private.employee_card_chips (card_id, key_hash, chip_id, matched_at) values (:'card', 'x', '${chip}', now());` : ""} set local role authenticated;`;
+  const tap = (n) => `select coalesce(public.card_show_amounts('${n}', 'pc') ->> 'why', 'ok');`, NOT = "This is not your ID card.";
+  assert.equal(as("boss", `${mine()} ${tap("2124547208")} ${tap("2124547209")} reset role; select (select count(*) from private.work_keys) || ' ' || (select count(*) from private.card_passes);`, o), `ok\n${NOT}\n0 0`);
+  assert.equal(as("boss", `${mine()} ${Array(5).fill(tap("123")).join(" ")} ${tap("2124547208")}`, o), [...Array(5).fill(NOT), "Too many wrong cards. Type your password."].join("\n"));
+  assert.match(as("boss", `${mine("")} ${tap("2124547208")}`, o), /not saved yet/);
+  assert.throws(() => as("money", `select public.card_show_amounts('2124547208')`), /Only the Director/);
+  assert.throws(() => as(null, `select public.card_show_amounts('2124547208')`), /permission denied/);
+});
