@@ -1163,3 +1163,48 @@ test("an employee verifies the own NFC card, and changes nothing on it", { skip 
   assert.match(as("money", `${mine()} reset role; update private.employee_card_chips set revoked_at = now(); set local role authenticated; ${scan()} ${see}`, staff), /^NFC REVOKED\..*\nrevoked false$/);
   for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
 });
+
+// SQL 351: cancel first then reapply; a freeze is temporary; a block has a reason, details and proof, and is applied by the approval
+const BL = `reset role; set local session_replication_role = replica; insert into auth.users (id, email) values ('${U.boss}', 'boss@example.test'), ('${U.waiting}', 'rico@example.test') on conflict (id) do nothing; update auth.users set encrypted_password = extensions.crypt('Secret-1', extensions.gen_salt('bf', 4)) where id = '${U.boss}';
+    update public.employees set status = 'active', profile_id = '${U.waiting}' where id = '${EMP}'; update public.profiles set status = 'active' where id = '${U.waiting}'; set local session_replication_role = origin; set local role authenticated;`;
+const FILE = `select public.block_file('employee', '${EMP}', 'Theft', 'Took cash from the drawer') as bl \\gset\n`;
+const PROOF = "insert into public.attachments (owner_type, owner_id, kind, storage_path, file_name) values ('block', :'bl', 'proof', 'block/x/p.jpg', 'PROOF');";
+const BDO = (act, note = "null", pin = "Secret-1") => `select coalesce(public.block_decide(:'bl', '${act}', ${note}, '${pin}') ->> 'why', 'ok');`;
+const EST = `select e.status || ' ' || (e.frozen_at is not null) || ' ' || (select string_agg(c.status, ',' order by c.issued_at) from public.employee_cards c where c.employee_id = e.id) || ' ' || (select p.status from public.profiles p where p.id = e.profile_id) from public.employees e where e.id = '${EMP}';`;
+test("a card in use is cancelled first, then the employee reapplies", { skip }, () => {
+  const go = `select public.application_start('${EMP}', 'pvc', 12) as app \\gset\n`, ask = `reset role; insert into public.card_reissue_requests (ref_no, employee_id, reason, kind) values ('EOE-T-9', '${EMP}', 'LOST', 'reissue');`;
+  assert.throws(() => as("boss", `${APP} ${CARD345} ${go}`), /EOID-2026-9345 is still in use\. Cancel it first, then reapply/);
+  assert.throws(() => as("boss", `${APP} ${CARD345} ${ask}`), /still in use\. Cancel it first, then reapply/);
+  assert.equal(as("boss", `${APP} ${CARD345} select public.end_employee_card(:'card', 'cancelled', 'LOST') \\g /dev/null\n ${go} select kind from public.employee_applications where id = :'app'`), "reissue");
+});
+test("a freeze stops everything and brings everything back", { skip }, () => {
+  const fz = `select public.freeze_employee('${EMP}', 'CHECK') \\g /dev/null\n`, un = `select public.unfreeze_employee('${EMP}') \\g /dev/null\n`;
+  assert.equal(as("boss", `${BL} ${CARD345} ${fz} ${EST} ${un} ${EST}`), "inactive true active disabled\nactive false active active");
+  assert.throws(() => as("boss", `${APP} ${BL} ${fz} select public.application_start('${EMP}', 'pvc', 12)`), /frozen\. Unfreeze first/);
+  assert.throws(() => as("boss", `${APP} ${BL} ${START} ${PAID} ${fz} ${CALL("application_verify")}`), /frozen\. Unfreeze first/);
+  assert.throws(() => as("boss", `${BL} ${CARD345} ${fz} reset role; update public.employee_cards set stage = 'active' where id = :'card'`), /frozen\. Unfreeze first/);
+  assert.throws(() => as("boss", `${BL} ${fz} reset role; select public.allow_record_change() \\g /dev/null\n update public.employees set status = 'active' where id = '${EMP}'`), /frozen\. Unfreeze first/);
+});
+test("a block needs proof, is applied by the approval, and after it the employee reapplies", { skip }, () => {
+  assert.equal(as("boss", `${APP} ${BL} ${CARD345} ${FILE} ${EST} ${BDO("approve")} ${PROOF} ${BDO("approve", "null", "wrong")} ${EST} ${BDO("approve")} ${EST} ${BDO("approve")}
+    ${BDO("unblock")} ${BDO("unblock", "'CLEARED'")} ${EST} select b ->> 'status' || ' ' || (b ->> 'reason') || ' ' || (b ->> 'files') || ' ' || (b ->> 'card_no') from jsonb_array_elements(public.block_list('${EMP}')) b;
+    select public.application_start('${EMP}', 'pvc', 12) is not null;`).replace(/Wrong password.*/, "Wrong password"),
+  ["active false active active", "Add the proof first.", "Wrong password", "active false active active", "ok", "inactive true blacklisted disabled", "This record is already decided.",
+    "Write why it is unblocked.", "ok", "active false cancelled active", "lifted THEFT 1 EOID-2026-9345", "t"].join("\n"));
+  const blocked = `${APP} ${BL} ${CARD345} ${FILE} ${PROOF} ${BDO("approve")}`;
+  assert.throws(() => as("boss", `${blocked} select public.application_start('${EMP}', 'pvc', 12)`), /blocked \(BL-\d{6}-\d{3}\)\. Unblock first/);
+  assert.throws(() => as("boss", `${blocked} select public.unfreeze_employee('${EMP}')`), /blocked \(BL-/);
+  // frozen first, then blocked: the unblock gives back the status from before the freeze; an open application is closed
+  assert.equal(as("boss", `${APP} ${BL} ${START} select public.freeze_employee('${EMP}') \\g /dev/null\n ${FILE} ${PROOF} ${BDO("approve")} ${NOW} ${BDO("unblock", "'CLEARED'")} select status from public.employees where id = '${EMP}'`), "ok\n1 CANCELLED\nok\nactive");
+  // rejected: nothing changes
+  assert.equal(as("boss", `${BL} ${CARD345} ${FILE} ${BDO("reject", "'NOT TRUE'", "")} ${EST}`), "ok\nactive false active active");
+});
+test("the office files a block, only the Director decides", { skip }, () => {
+  const staff = from("good"), off = `reset role; update public.profiles set modules = '{eooffice}' where id = '${U.money}'; set local role authenticated;`;
+  assert.equal(as("money", `${BL} ${off} ${FILE} ${PROOF} select b ->> 'status' || ' ' || (b ->> 'files') from jsonb_array_elements(public.block_list('${EMP}')) b;
+    reset role; select count(*) from public.notifications where title like 'Block request BL-%' and user_id = '${U.boss}'`, staff), "waiting 1\n1");
+  for (const [sql, say] of [[`${FILE} ${BDO("approve")}`, /Only the Director/], [`${FILE} ${FILE}`, /already open/], ["select public.block_list()", /Only the Director/], [`select public.block_file('customer', '${CUST}', 'Theft', 'Took cash from the drawer')`, /Only employees for now/],
+    [`select public.block_file('employee', '${EMP}', 'Theft', 'x')`, /Write what happened/], ["select * from public.block_records", /permission denied/]]) assert.throws(() => as("money", `${BL} ${off} ${sql}`, staff), say);
+  assert.throws(() => as("shop", FILE), /Only the office/);
+  for (const f of [`block_file('employee', '${EMP}', 'Theft', 'Took cash')`, "block_list()", `block_decide('${EMP}', 'reject')`]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
+});

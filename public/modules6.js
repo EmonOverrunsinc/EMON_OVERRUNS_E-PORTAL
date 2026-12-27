@@ -885,7 +885,7 @@
         const { data: e } = await sb.from("employees").select("*").eq("id", v.employee_id).maybeSingle();
         const [photo, sig] = await Promise.all([e?.photo_path ? E.signedUrl(e.photo_path, 900).catch(() => "") : "", e ? E.empSignature(e).catch(() => "") : "", E.loadSignatures?.().catch(() => {})]);
         const M = { 3: "3 MONTHS", 6: "6 MONTHS", 12: "1 YEAR", 24: "2 YEARS" }[a.valid_months];
-        return Object.assign(out, { app_no: out.card_no, card_no: a.card_no || "", kind: a.kind === "renewal" ? "RENEWAL" : a.kind === "reissue" ? "REISSUE" : "NEW", valid_until: a.valid_until ? mdy(a.valid_until) : M ? `${M} FROM ISSUE` : "",
+        return Object.assign(out, { app_no: out.card_no, card_no: a.card_no || "", kind: a.kind === "renewal" ? "RENEWAL" : a.kind === "reissue" ? "REAPPLY" : "NEW", valid_until: a.valid_until ? mdy(a.valid_until) : M ? `${M} FROM ISSUE` : "",
           issued_at: a.proof_at || "", name: e ? fullName(e) : "", employee_no: e?.employee_no || "", photo: photo || "", sig: sig || "" });
       }
       const { data: c } = await sb.from("employee_cards").select("*").eq("card_no", out.card_no).maybeSingle(); if (!c) return out;

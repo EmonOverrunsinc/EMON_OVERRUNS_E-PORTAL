@@ -268,11 +268,10 @@
   // ======================================================================
   // 3.99.529: THE EOID CARD APPLICATION (SQL 212), laid out like the job application: 1 Verify · 2 Details · 3 Reason ·
   // 4 Submit. RENEWAL opens 1 month before the card's valid until date (the card works until the new card is ready);
-  // REISSUE is for a lost, damaged or stolen card or wrong details (the card goes ON HOLD). Part 2 shows the details on
+  // 3.99.861 (SQL 351): no reissue: a lost, damaged or stolen card is cancelled first, then Reapply. Part 2 shows the details on
   // file: the employee changes only what is new (marked CHANGED). The Director approves: the changed details are saved
   // and the application goes on.
   // ======================================================================
-  const CA_REASONS = [["LOST", "search"], ["DAMAGED", "x"], ["STOLEN", "lock"], ["WRONG DETAILS", "edit"], ["OTHER", "doc"]];
   const CA_TEXT = [["middle_name", "Middle Name"], ["phone", "Phone"], ["birth_place", "Birth Place"], ["religion", "Religion"], ["father_name", "Father's Name"], ["mother_name", "Mother's Name"],
     ["spouse_name", "Wife's / Husband's Name"], ["emergency_name", "Emergency Contact"], ["emergency_relation", "Relationship"], ["emergency_phone", "Emergency Contact No"],
     ["emergency_address", "Emergency Address"]];
@@ -313,30 +312,28 @@
     return true;
   }
 
-  function cardApply({ kind = "", eoid = "", name = "", after } = {}) {
+  function cardApply({ eoid = "", name = "", after } = {}) {
     const F = fields;
     let look = null, k = "", step = 0, base = null;
     const m = E.modal("Employee Application", `<div class="ria cap">
-        <div class="ria-head"><span class="ria-ic">${ic("idcard")}</span><div><b>EMPLOYEE APPLICATION</b><small>Renewal · Reissue · ${esc(C.company.name)}</small></div></div>
-        <ol class="ria-steps cap-steps">${["Verify", "Details", "Reason", "Submit"].map((l, i) => `<li class="${i ? "" : "now"}"><i>${i + 1}</i><b>${l}</b></li>`).join("")}</ol>
+        <div class="ria-head"><span class="ria-ic">${ic("idcard")}</span><div><b>EMPLOYEE APPLICATION</b><small>Renewal · ${esc(C.company.name)}</small></div></div>
+        <ol class="ria-steps cap-steps">${["Verify", "Details", "Renewal", "Submit"].map((l, i) => `<li class="${i ? "" : "now"}"><i>${i + 1}</i><b>${l}</b></li>`).join("")}</ol>
         <section class="ria-sec" data-s="0"><h4><i>1</i> Verify the Employee</h4>
           <div class="ria-two"><label for="caEoid">EOID<input id="caEoid" type="text" maxlength="30" placeholder="EO-2026… or EOID-2026-…" autocomplete="off" value="${esc(eoid)}"></label>
             <label for="caName">Full Name<input id="caName" type="text" maxlength="80" placeholder="As on the ID card" autocomplete="off" value="${esc(name)}"></label></div>
           <div class="btnrow"><button type="button" class="btn primary" id="caFind">${ic("search")} Verify</button></div><div id="caFound"></div>
           <div class="cap-kinds" id="caKinds" hidden role="radiogroup" aria-label="Application">
-            <button type="button" class="cap-k" data-k="renewal" role="radio" aria-checked="false"><span class="cap-ki">${ic("clock")}</span><b>RENEWAL</b><small id="caRnTxt"></small></button>
-            <button type="button" class="cap-k" data-k="reissue" role="radio" aria-checked="false"><span class="cap-ki">${ic("plus")}</span><b>REISSUE</b><small>Lost · damaged · stolen · wrong details</small></button></div></section>
+            <button type="button" class="cap-k" data-k="renewal" role="radio" aria-checked="false"><span class="cap-ki">${ic("clock")}</span><b>RENEWAL</b><small id="caRnTxt"></small></button></div></section>
         <section class="ria-sec" data-s="1" hidden><h4><i>2</i> Your Details <span class="cap-cnt" id="caCnt" hidden></span></h4>
           <p class="cap-note">${ic("check")} <span>These are the details on file. <b>Change only what is new</b> · a changed detail is marked and the Director checks it.</span></p><div id="caDet"></div></section>
-        <section class="ria-sec" data-s="2" hidden><h4><i>3</i> <span id="caRsH">Reason for the New Card</span></h4><div id="caRs"></div>
-          <label for="caNote" class="ria-full">Details<textarea id="caNote" rows="2" maxlength="300" placeholder="What happened (when, where)"></textarea></label></section>
+        <section class="ria-sec" data-s="2" hidden><h4><i>3</i> <span>Renewal of the EOID Card</span></h4><div id="caRs"></div>
+          <label for="caNote" class="ria-full">Details<textarea id="caNote" rows="2" maxlength="300" placeholder="Anything the Director should know (optional)"></textarea></label></section>
         <section class="ria-sec" data-s="3" hidden><h4><i>4</i> Review and Submit</h4><div id="caRev"></div>
           <label class="ria-decl"><input type="checkbox" id="caDecl"><span id="caDeclT"></span></label></section></div>`,
       `<button type="button" class="btn" id="caBack">Cancel</button><span class="grow"></span><button type="button" class="btn primary" id="caNext" disabled>Next ${ic("next")}</button>`, { wide: true, cls: "cap-m" });
     const el = m.el;
     // a click beside the form does not close it (nothing typed is lost); Cancel or X closes it
     el.addEventListener("mousedown", (e) => { if (e.target === el) e.stopImmediatePropagation(); }, true);
-    const reason = () => $("input[name=caReason]:checked", el)?.value || "";
     // ---- part 2: the details on file, in the form's boxes ----
     const tx = (key, label, v, full) => `<label for="ca_${key}"${full ? ' class="ria-full"' : ""}>${label}<input id="ca_${key}" data-f="${key}" type="text" maxlength="${/address/.test(key) ? 300 : 120}" value="${esc(v || "")}" autocomplete="off"></label>`;
     const sel = (key, label, list, v) => `<label for="ca_${key}">${label}<select id="ca_${key}" data-f="${key}"><option value="">—</option>${[...new Set([...list, ...(v && !list.includes(v) ? [v] : [])])].map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`;
@@ -382,16 +379,10 @@
       $("#caSame", box).onchange = (e) => { $("#caPerBox", box).hidden = e.target.checked; mark(); };
       box.addEventListener("input", mark); box.addEventListener("change", mark);
     };
-    // ---- part 3: the reason (reissue) or the renewal ----
+    // ---- part 3: the renewal ----
     const buildReason = () => {
-      $("#caRsH", el).textContent = k === "renewal" ? "Renewal of the EOID Card" : "Reason for the New Card";
-      $("#caNote", el).placeholder = k === "renewal" ? "Anything the Director should know (optional)" : "What happened (when, where)";
-      $("#caRs", el).innerHTML = k === "renewal"
-        ? `<div class="cap-rn"><span class="cap-ki">${ic("clock")}</span><div><b>EOID CARD ${esc(look.card_no || "")}</b><small>VALID UNTIL ${esc(mdy(look.valid_until).toUpperCase())} · ${esc(daysText(look.days_left))}</small>
-            <p>Your card works until the new card is ready.</p></div></div>`
-        : `<div class="ria-reasons" role="radiogroup" aria-label="Reason">${CA_REASONS.map(([r, i]) => `<label class="ria-r"><input type="radio" name="caReason" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>
-          <p class="ri-warn">${ic("lock")} <span>After you submit, the current card is <b>ON HOLD</b> until the Director decides.</span></p>`;
-      $$("input[name=caReason]", el).forEach((x) => (x.onchange = paint));
+      $("#caRs", el).innerHTML = `<div class="cap-rn"><span class="cap-ki">${ic("clock")}</span><div><b>EOID CARD ${esc(look.card_no || "")}</b><small>VALID UNTIL ${esc(mdy(look.valid_until).toUpperCase())} · ${esc(daysText(look.days_left))}</small>
+            <p>Your card works until the new card is ready.</p></div></div>`;
     };
     // ---- part 4: what is sent, to check once more ----
     const changes = () => {
@@ -407,13 +398,13 @@
       const ch = changes(), em = { ...(look.details || {}) }, n = changedKeys().length;
       const cell = (l, b, s = "") => `<div><small>${l}</small><b>${esc(b || "—")}</b>${s ? `<span>${esc(s)}</span>` : ""}</div>`;
       $("#caRev", el).innerHTML = `<div class="cap-rev">${cell("APPLICATION", `${kindName(k)} EOID CARD`)}${cell("EMPLOYEE", look.name, [look.employee_no, String(look.position || "").toUpperCase()].filter(Boolean).join(" · "))}
-          ${cell("CURRENT CARD", look.card_no, look.valid_until ? `VALID UNTIL ${mdy(look.valid_until).toUpperCase()}` : "")}${cell(k === "renewal" ? "RENEWAL" : "REASON", k === "renewal" ? daysText(look.days_left) : reason(), $("#caNote", el).value.trim())}</div>
+          ${cell("CURRENT CARD", look.card_no, look.valid_until ? `VALID UNTIL ${mdy(look.valid_until).toUpperCase()}` : "")}${cell("RENEWAL", daysText(look.days_left), $("#caNote", el).value.trim())}</div>
         ${n ? cardChanges({ changes: ch }, em) : `<p class="cap-none">${ic("check")} No detail changed · the new card shows the details on file.</p>`}`;
-      $("#caDeclT", el).innerHTML = `I declare that all the information above is <b>true and correct</b>. ${k === "renewal" ? "My current card works until the new card is ready." : "My current card goes <b>ON HOLD</b> now and is <b>revoked</b> when this application is approved."}`;
+      $("#caDeclT", el).innerHTML = `I declare that all the information above is <b>true and correct</b>. My current card works until the new card is ready.`;
     };
     // ---- the steps ----
-    const allowed = (kk) => !!look?.found && !look.pending && (kk === "renewal" ? !!look.renewal_open : !!look.card_no);
-    const okAt = (s) => (s === 0 ? allowed(k) : s === 2 ? k === "renewal" || !!reason() : s === 3 ? $("#caDecl", el).checked : true);
+    const allowed = (kk) => !!look?.found && !look.pending && kk === "renewal" && !!look.renewal_open;
+    const okAt = (s) => (s === 0 ? allowed(k) : s === 3 ? $("#caDecl", el).checked : true);
     function paint() {
       $$(".cap-steps li", el).forEach((li, i) => { li.classList.toggle("done", i < step); li.classList.toggle("now", i === step); });
       $$("[data-s]", el).forEach((s) => (s.hidden = Number(s.dataset.s) !== step));
@@ -453,7 +444,7 @@
       if (look && !look.pending) {
         $("#caRnTxt", el).textContent = !look.card_no ? "No card yet" : look.renewal_open ? daysText(look.days_left) : look.valid_until ? `Opens ${mdy(minus30(look.valid_until))}` : "No valid until date";
         $$(".cap-k", el).forEach((b) => { b.disabled = !allowed(b.dataset.k); b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
-        pick(allowed(kind) ? kind : allowed("renewal") ? "renewal" : "");
+        pick("renewal");
       }
       paint();
     };
@@ -464,7 +455,7 @@
       if (step < 3) return go(step + 1);
       const btn = e.currentTarget; btn.disabled = true;
       const ch = changes();
-      const { data, error } = await sb.rpc("card_apply", { p_eoid: look.eoid, p_name: look.nm, p_kind: k, p_reason: k === "renewal" ? null : reason(),
+      const { data, error } = await sb.rpc("card_apply", { p_eoid: look.eoid, p_name: look.nm, p_kind: k, p_reason: null,
         p_details: $("#caNote", el).value.trim(), p_changes: Object.keys(ch).length ? ch : null });
       if (error) { btn.disabled = false; return fail(error, /card_apply|function|PGRST202/.test(error.message || "") ? "Server update 212 is missing" : "Could not submit"); }
       m.close(); after?.();
@@ -481,7 +472,7 @@
   // ======================================================================
   const CARD_ASK = [{ key: "name", label: "Applicant's full name" }];
   const no315 = (e) => /request_(list|verify|decide)|PGRST202/.test(`${e?.code} ${e?.message}`);
-  const KIND_NAME = { device: "Device", closure: "Store", customer: "Order", purchase: "Lot Purchase", insurance: "Coverage", edit: "Voucher change", correction: "Correction", print: "Print", job: "Job", sale_edit: "Store sales edit" };
+  const KIND_NAME = { device: "Device", closure: "Store", customer: "Order", purchase: "Lot Purchase", insurance: "Coverage", edit: "Voucher change", correction: "Correction", print: "Print", job: "Job", sale_edit: "Store sales edit", block: "Block" };
   function requestCheck(r, after) {
     return new Promise((resolve) => {
       let done = false;
@@ -556,21 +547,23 @@
     if (!isAdmin() && !E.S.requestKinds?.length) { location.hash = "dashboard"; return; }
     E.shell("requests", "Requests", `<input type="search" id="rqQ" class="rq-q" placeholder="Search name, application no or request" aria-label="Search requests"><div id="rqRes">${busy()}</div>`);
     const here = E.stillHere();
-    const [{ data, error }, black] = await Promise.all([sb.rpc("request_list"), isAdmin() ? Promise.resolve(sb.rpc("blacklist_list")).then((r) => r.data || [], () => []) : []]); // SQL 318
+    const more = (fn) => (isAdmin() ? Promise.resolve(sb.rpc(fn)).then((r) => r.data || [], () => []) : []);
+    const [{ data, error }, black, blocks] = await Promise.all([sb.rpc("request_list"), more("blacklist_list"), more("block_list")]); // SQL 318, 351
     if (!here()) return;
     if (error || !Array.isArray(data)) { $("#rqRes").innerHTML = !error || no315(error) ? `<div class="empty">Requests is not ready: server update 315 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const wait = (r) => r.status === "waiting", when = (r) => String(r.at || "");
-    const all = data.concat(black).sort((a, b) => wait(b) - wait(a) || when(b).localeCompare(when(a)));
-    const st = (r) => (wait(r) ? (r.sure ? E.pill("rejected", "BLOCKED") : "") + E.pill("pending", "WAITING FOR REVIEW") : r.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("approved", r.status === "done" ? "DONE" : "APPROVED"));
+    const all = data.concat(black, blocks.map(E.blockRequest)).sort((a, b) => wait(b) - wait(a) || when(b).localeCompare(when(a)));
+    const st = (r) => (wait(r) ? (r.sure ? E.pill("rejected", "BLOCKED") : "") + E.pill("pending", "WAITING FOR REVIEW") : r.status === "rejected" ? E.pill("rejected", "REJECTED") : E.pill("approved", r.status === "done" ? "DONE" : r.status === "lifted" ? "UNBLOCKED" : "APPROVED"));
     const line = (r) => `<article class="rq-row${wait(r) ? " wait" : ""}"><div class="rq-m"><small>${esc(r.label || KIND_NAME[r.kind] || "Request")}${r.no ? ` · <span class="mono">${esc(r.no)}</span>` : ""}</small><b>${esc(r.person || "")}</b><span>${esc(r.what || "")}</span>${(r.details || []).filter(([, v]) => v).map(([k, v]) => `<span class="rq-d"><small>${esc(k)}</small> ${esc(v)}</span>`).join("")}</div>
         <div class="rq-s">${st(r)}<small>${esc(E.dateTime(wait(r) ? r.at : r.decided_at || r.at))}${!wait(r) && r.decided_by ? ` · ${esc(r.decided_by)}` : ""}</small>${wait(r) && r.paper && !r.printed ? `<small class="rq-np">Paper not printed yet</small>` : ""}</div>
-        ${wait(r) && r.paper ? `<button type="button" class="btn primary" data-rq="${all.indexOf(r)}">${ic("shield")} Verify</button>` : (wait(r) || r.again) && r.answer ? `<div class="rq-yn"><button type="button" class="btn ok" data-yes="${all.indexOf(r)}">${ic("check")} Approve</button>${wait(r) ? `<button type="button" class="btn danger" data-nope="${all.indexOf(r)}">${ic("x")} Reject</button>` : ""}</div>` : r.link ? `<a class="btn" href="#${esc(r.link)}">Open</a>` : ""}</article>`;
+        ${wait(r) && r.paper ? `<button type="button" class="btn primary" data-rq="${all.indexOf(r)}">${ic("shield")} Verify</button>` : r.block ? `<button type="button" class="btn${wait(r) ? " primary" : ""}" data-bl="${all.indexOf(r)}">${wait(r) ? "Review" : "Open"}</button>` : (wait(r) || r.again) && r.answer ? `<div class="rq-yn"><button type="button" class="btn ok" data-yes="${all.indexOf(r)}">${ic("check")} Approve</button>${wait(r) ? `<button type="button" class="btn danger" data-nope="${all.indexOf(r)}">${ic("x")} Reject</button>` : ""}</div>` : r.link ? `<a class="btn" href="#${esc(r.link)}">Open</a>` : ""}</article>`;
     const draw = () => {
       const typed = $("#rqQ").value.trim(), q = E.isNo(typed) ? [typed] : typed.split(/\s+/).filter(Boolean);
       const rows = all.filter((r) => { const t = [r.person, r.no, r.what, r.label || KIND_NAME[r.kind]]; return q.every((w) => E.finds(t, w)); });
       $("#rqRes").innerHTML = rows.length ? `<div class="rq-list">${rows.slice(0, 200).map(line).join("")}</div>` : `<div class="empty">${q.length ? "No request matches." : "No requests yet."}</div>`;
       $$("[data-rq]", $("#rqRes")).forEach((b) => (b.onclick = () => requestCheck(all[+b.dataset.rq], () => { if (here()) V.requests(); })));
       const again = () => { if (here()) V.requests(); };
+      $$("[data-bl]", $("#rqRes")).forEach((b) => (b.onclick = () => E.blockOpen(all[+b.dataset.bl].block, again)));
       $$("[data-yes]", $("#rqRes")).forEach((b) => (b.onclick = () => answer(all[+b.dataset.yes], true, b, again)));
       $$("[data-nope]", $("#rqRes")).forEach((b) => (b.onclick = () => answer(all[+b.dataset.nope], false, b, again)));
       E.setRecords(`Waiting: ${all.filter(wait).length}`);
