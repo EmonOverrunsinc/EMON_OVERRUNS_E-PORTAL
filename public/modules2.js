@@ -1086,7 +1086,7 @@
     const chips = [chip("EOID No", card?.card_no), chip("Date Hired", mdy(em.date_hired)), chip("Status", up(em.status))].join("");
     const idDoc = [em.id_type, em.id_number].filter(has).join(" · ");
     const head = E.printHead("EMPLOYEE REGISTRATION APPLICATION", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
-    // 3.99.850: the barcode and the name of the paper stand at the bottom right, across from the QR code, under the signatures
+    // 3.99.850: the barcode and the name of the paper stand in the middle under Authorized Signature, across from the QR code, under the signatures
     // 3.99.849: no signature and no stamp is printed on an application: both sign by hand (asked by EMON HASAN)
     // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
     const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, `<b class="eoa-sn">&nbsp;</b>Authorized Signature`).replace('class="psig"', 'class="psig eoa-sigs"');
@@ -1097,7 +1097,7 @@
           ${ok ? `<div class="eoa-ok">${E.ic("check")} APPROVED${a?.approval_no ? ` · ${esc(a.approval_no)}` : ""}${byAt ? ` · ${esc(up(mdy(byAt)))}` : ""}</div>` : ""}</div>
         ${photo ? `<div class="eoa-ghost"><img src="${esc(photo)}" alt=""><span>${esc(`${card?.card_no || appNo || nm} `.repeat(40))}</span></div>` : ""}</div>
       ${card ? eoaSec("EOID Card", eoaGrid(4, [["Issued On", mdy(card.issued_at)], ["Valid Until", mdy(card.valid_until)], ["Valid For", validDays(card), "hl"], ["Card Status", CARD_ST[card.status] || up(card.status)]])) : ""}
-      ${eoaSec("Personal Information", eoaGrid(3, [["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", up(em.birth_place)], ["Gender", up(em.gender)], ["Religion", up(em.religion)], ["Blood Group", up(em.blood_group)],
+      ${eoaSec("Personal Information", eoaGrid(4, [["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", up(em.birth_place)], ["Gender", up(em.gender)], ["Religion", up(em.religion)], ["Blood Group", up(em.blood_group)],
         ["ID Document", up(idDoc)], ["Father's Name", up(em.father_name)], ["Mother's Name", up(em.mother_name)], ["Wife's / Husband's Name", up(em.spouse_name)]]))}
       ${eoaSec("Contact & Address", eoaGrid(2, [["Phone", em.phone], ["Email", em.email], ["Present Address", up(em.address), "w"], ["Permanent Address", same ? "SAME AS PRESENT ADDRESS" : up(em.permanent_address), "w"]]))}
       ${eoaSec("Emergency Contact", eoaGrid(3, [["Name", up(em.emergency_name)], ["Relationship", up(em.emergency_relation)], ["Contact No", em.emergency_phone], ["Address", up(em.emergency_address), "w"]]))}
