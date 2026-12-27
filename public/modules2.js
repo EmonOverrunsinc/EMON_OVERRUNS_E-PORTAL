@@ -1086,7 +1086,7 @@
     const chips = [chip("EOID No", card?.card_no), chip("Date Hired", mdy(em.date_hired)), chip("Status", up(em.status))].join("");
     const idDoc = [em.id_type, em.id_number].filter(has).join(" · ");
     const head = E.printHead("EMPLOYEE REGISTRATION APPLICATION", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
-    // 3.99.850: the barcode and the name of the paper stand at the bottom right, across from the QR code, under the signatures
+    // 3.99.850: the barcode and the name of the paper stand in the middle under Authorized Signature, across from the QR code, under the signatures
     // 3.99.849: no signature and no stamp is printed on an application: both sign by hand (asked by EMON HASAN)
     // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
     const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, `<b class="eoa-sn">&nbsp;</b>Authorized Signature`).replace('class="psig"', 'class="psig eoa-sigs"');
