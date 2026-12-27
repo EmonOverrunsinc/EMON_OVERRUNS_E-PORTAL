@@ -1550,13 +1550,13 @@
   // One NFC window for both: scan (onCode gets the card code) and write (the chip of a new card gets its code)
   function nfcWindow({ title, hint, write = "", onText, onDone, onNumber }) {
     const kind = nfcKind(), stopper = new AbortController(), before = onReader;
-    let done = false;
+    let done = false, asking = false;
     const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${wayArt("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
       `<button type="button" class="btn primary" id="nfAgain" hidden>Try Again</button><button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "reader") onReader = before; if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
     $("[data-close]", m.el).onclick = m.close;
     const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
     const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
-    const read = (t, chip) => { if (done) return; const why = onText(t, ok, chip || ""); if (why) msg(why, true); };
+    const read = async (t, chip) => { if (done || asking) return; asking = true; const why = await onText(t, ok, chip || ""); asking = false; if (why && !done) msg(why, true); };
     const NOT_READ = "The card was not read. Hold it still on the back of the phone, for 2 seconds.";
     if (kind === "app") {
       window.__eoNfc = (r) => (r?.on ? msg(hint) : r?.off ? msg("NFC is off. Turn it on in the phone's settings, then come back here.", true) : r?.written ? ok(onDone) : r?.error ? msg(write ? `The chip was not written. ${r.error}` : NOT_READ, true) : read(r?.text, r?.id));
@@ -1587,8 +1587,9 @@
     }
   }
   // any: the check of a chip (3.99.849) takes an empty or strange chip too, as ""
-  const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false, onNumber } = {}) => nfcWindow({ title, hint, onNumber,
-    onText: (t, ok, chip) => { const code = chipCode(t); if (!code && !any) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; ok(() => onCode(code, chip)); return ""; } });
+  // ask: the server is asked about the chip first (3.99.850): its reason stays in the window, and another card can be held
+  const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false, ask = null, onNumber } = {}) => nfcWindow({ title, hint, onNumber,
+    onText: async (t, ok, chip) => { const code = chipCode(t); if (!code && !any) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; const why = ask ? await ask(chip, code) : ""; if (why) return why; ok(() => onCode(code, chip)); return ""; } });
   // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
   const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
   // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
