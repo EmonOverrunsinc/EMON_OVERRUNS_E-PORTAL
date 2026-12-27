@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.852"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.853"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.852"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.853"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -385,7 +385,7 @@
     if (eyeOpen()) { eyeSet(""); $$("#main, .modal").forEach(coverAmounts); }
     else {
       b.disabled = true;
-      const ok = await vaultGate({ always: true, title: "Show Amounts", say: "Use your passkey or enter your <b>login password</b> to show the amounts." });
+      const ok = await vaultGate({ always: true, title: "Show Amounts", card: true, say: `${window.EOApp?.linux ? "Put your ID card on the card reader" : "Use your passkey"} or enter your <b>login password</b> to show the amounts.` });
       b.disabled = false;
       if (!ok || !id || S.session?.user?.id !== id) return;
       eyeSet(id); uncoverAmounts();
@@ -1244,7 +1244,8 @@
   // </numbers>
 
   // 3.99.75: passkeys: what this device can do, and the words for a passkey problem
-  const PK_OK = () => !!(window.PublicKeyCredential && navigator.credentials && sb.auth.signInWithPasskey);
+  // 3.99.853: not in the Linux app: that computer has no fingerprint reader, the ID card takes its place
+  const PK_OK = () => !!(!window.EOApp?.linux && window.PublicKeyCredential && navigator.credentials && sb.auth.signInWithPasskey);
   const pkMem = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
   function pkWhy(err) {
     const c = String(err?.code || err?.error_code || ""), m = String(err?.message || err || "");
@@ -1528,7 +1529,8 @@
   // box again: in the Password box it would count as a wrong password. onReader: the open Sign In page or NFC window.
   let onReader = null, readerKeys = "", readerAt = 0, readerWait = 0, readerDone = 0;
   document.addEventListener("keydown", (e) => {
-    if (!onReader || e.ctrlKey || e.altKey || e.metaKey) return;
+    // 3.99.853: also in every password box, where a card is not a password
+    if (!(onReader || nfcKind() === "reader" && document.activeElement?.type === "password") || e.ctrlKey || e.altKey || e.metaKey) return;
     const now = e.timeStamp, fast = now - readerAt < 60;
     if (/^\d$/.test(e.key)) {
       clearTimeout(readerWait);
@@ -1542,10 +1544,10 @@
     clearTimeout(readerWait);
     const n = readerKeys, box = document.activeElement;
     readerKeys = "";
-    if (!n || !onReader) return;
+    if (!n) return;
     readerDone = window.performance.now();
     if (box?.tagName === "INPUT" && box.value.endsWith(n)) box.value = box.value.slice(0, -n.length);
-    onReader(n);
+    if (onReader) onReader(n); else toast("Type your password here. The ID card does not work in this window.", true);
   }
   // One NFC window for both: scan (onCode gets the card code) and write (the chip of a new card gets its code)
   function nfcWindow({ title, hint, write = "", onText, onDone, onNumber }) {
@@ -5120,7 +5122,8 @@
   // 3.99.578: ONE PASSWORD: Settings, private details and the Authorization open with the LOGIN PASSWORD (no PIN; SQL 221).
   // Before 221 is run the old 6-digit PIN window is used.
   // 3.99.723: always: ask even when it was opened in the last 10 minutes, and stay shut when the server does not answer
-  async function vaultGate({ always = false, title = "Enter Your Password", say = "Enter your <b>login password</b> to open it." } = {}) {
+  // 3.99.853 (SQL 348): card: in the Linux app the own ID card on the USB card reader opens it too (Show Amounts only)
+  async function vaultGate({ always = false, card = false, title = "Enter Your Password", say = "Enter your <b>login password</b> to open it." } = {}) {
     if (!always && Date.now() < vaultUntil) return true;
     const { data: st, error } = await Promise.resolve(sb.rpc("vault_state")).then((r) => r, () => ({ error: true }));
     if (error && always) { toast("Could not check your password. Check the connection and try again.", true); return false; }
@@ -5130,11 +5133,26 @@
       const m = modal(title, `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
           <p>${say}</p>
           <input type="password" autocomplete="current-password" id="vpA" class="vp-in vp-pw" placeholder="Login password" aria-label="Login password">
-          ${fpButton("vpFp")}
+          ${fpButton("vpFp")}${card && window.EOApp?.linux ? `<button type="button" class="btn fp-btn" id="vpNfc">${ic("nfc")} Scan NFC Card</button>` : ""}
           <div id="vpMsg" class="vp-msg" role="status"></div></div>`,
         `<button type="button" class="btn" id="vpNo">Cancel</button><button type="button" class="btn primary" id="vpGo">${ic("check")} Open</button>`,
-        { onClose: () => { if (!ok) resolve(false); }, cls: "vp-modal" });
+        { onClose: () => { onReader = null; if (!ok) resolve(false); }, cls: "vp-modal" });
       const msg = (t) => { $("#vpMsg", m.el).textContent = t; };
+      if ($("#vpNfc", m.el)) {
+        // the card can be put on the reader at once; the button shows where
+        const scanned = async (n) => {
+          const b = $("#vpNfc", m.el); if (!b || b.disabled) return;
+          b.disabled = true; msg("Checking the card…");
+          const { data, error: e2 } = await Promise.resolve(sb.rpc("card_show_amounts", { p_number: n, p_name: thisDevice() })).then((r) => r, (x) => ({ error: x }));
+          b.disabled = false;
+          if (!m.el.isConnected) return;
+          if (e2) return msg(e2.code === "PGRST202" ? "Server update 348 is missing. Type your password." : "Could not check the card. Try again.");
+          if (!data?.ok) return msg(data?.why || "This is not your ID card.");
+          ok = true; m.close(); resolve(true); // only this window: Settings still asks for the password
+        };
+        onReader = scanned;
+        $("#vpNfc", m.el).onclick = () => nfcScan(() => {}, { title: "Show Amounts", onNumber: scanned });
+      }
       // 3.99.617: or the fingerprint
       if ($("#vpFp", m.el)) $("#vpFp", m.el).onclick = async () => {
         const b = $("#vpFp", m.el); b.disabled = true; msg("Touch the fingerprint reader…");
