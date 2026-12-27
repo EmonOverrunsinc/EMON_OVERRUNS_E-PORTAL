@@ -1079,7 +1079,7 @@
   function eoidAppPage(em, a, card, appNo, photo) {
     const up = (v) => String(v ?? "").trim().toUpperCase(), nm = up(fullName(em));
     const ok = a?.status === "approved" || em.approval_status === "approved";
-    const byName = (a?.status === "approved" && a.approved_by_name) || em.approved_by_name || "", byAt = (a?.status === "approved" && a.approved_at) || em.approved_at || null;
+    const byAt = (a?.status === "approved" && a.approved_at) || em.approved_at || null;
     const same = has(em.permanent_address) && up(em.permanent_address) === up(em.address);
     const exp = (Array.isArray(em.experience) && em.experience.length ? em.experience : Array.isArray(a?.experience) ? a.experience : []).filter((r) => r && [r.company, r.position, r.from, r.to].some(has));
     const chip = (k, v) => (has(v) ? `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>` : "");
