@@ -1000,7 +1000,7 @@
       cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")), // SQL 322
       sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null), // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
       isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.759 (SQL 318)
-      isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.861 (SQL 351)
+      isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.862 (SQL 352)
     ]);
     const mine = (k, n) => (asked ? asked[k] || 0 : n);
     return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],

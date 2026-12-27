@@ -268,7 +268,7 @@
   // ======================================================================
   // 3.99.529: THE EOID CARD APPLICATION (SQL 212), laid out like the job application: 1 Verify · 2 Details · 3 Reason ·
   // 4 Submit. RENEWAL opens 1 month before the card's valid until date (the card works until the new card is ready);
-  // 3.99.861 (SQL 351): no reissue: a lost, damaged or stolen card is cancelled first, then Reapply. Part 2 shows the details on
+  // 3.99.862 (SQL 352): no reissue: a lost, damaged or stolen card is cancelled first, then Reapply. Part 2 shows the details on
   // file: the employee changes only what is new (marked CHANGED). The Director approves: the changed details are saved
   // and the application goes on.
   // ======================================================================
@@ -548,7 +548,7 @@
     E.shell("requests", "Requests", `<input type="search" id="rqQ" class="rq-q" placeholder="Search name, application no or request" aria-label="Search requests"><div id="rqRes">${busy()}</div>`);
     const here = E.stillHere();
     const more = (fn) => (isAdmin() ? Promise.resolve(sb.rpc(fn)).then((r) => r.data || [], () => []) : []);
-    const [{ data, error }, black, blocks] = await Promise.all([sb.rpc("request_list"), more("blacklist_list"), more("block_list")]); // SQL 318, 351
+    const [{ data, error }, black, blocks] = await Promise.all([sb.rpc("request_list"), more("blacklist_list"), more("block_list")]); // SQL 318, 352
     if (!here()) return;
     if (error || !Array.isArray(data)) { $("#rqRes").innerHTML = !error || no315(error) ? `<div class="empty">Requests is not ready: server update 315 is missing.</div>` : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const wait = (r) => r.status === "waiting", when = (r) => String(r.at || "");

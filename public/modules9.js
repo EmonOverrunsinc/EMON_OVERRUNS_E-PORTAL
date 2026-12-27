@@ -535,7 +535,7 @@
     const riOpen = ri && ri.status === "pending", riApproved = ri && ri.status === "approved";
     // 3.99.658 (SQL 237): one card at a time: a card in use is CANCELLED first; the new card after a cancel keeps its valid date
     const real = list.filter((c) => c.ended_note !== "MADE BY MISTAKE · UNDONE"), prevCard = real[0];
-    const boss = em.status !== "terminated" && em.profile_id !== E.S.profile.id, hold = !!em.frozen_at; // 3.99.861 (SQL 351): FREEZE is temporary, a BLOCK is a record
+    const boss = em.status !== "terminated" && em.profile_id !== E.S.profile.id, hold = !!em.frozen_at; // 3.99.862 (SQL 352): FREEZE is temporary, a BLOCK is a record
     const blockNo = hold ? (String(em.frozen_note || "").match(/^BLOCKED · (BL-\S+)/) || [])[1] : "";
     const mayApply = em.status !== "terminated" && !hold && !riOpen && (!card || card.valid_until < E.isoToday()); // no card in use: a new application
     if (card) saveApprovedCard(em.id);
@@ -701,7 +701,7 @@
       }
       again();
     };
-    // 3.99.393: freeze (all on hold, no sign-in), unfreeze, cancel (SQL 172); 3.99.861: block with a record (SQL 351, modules22.js)
+    // 3.99.393: freeze (all on hold, no sign-in), unfreeze, cancel (SQL 172); 3.99.862: block with a record (SQL 352, modules22.js)
     const why = (title, text, okLabel) => new Promise((resolve) => {
       let done = false;
       const m = E.modal(title, `<p style="margin-top:0">${text}</p><label for="idcWhy">Reason (optional)</label><input id="idcWhy" type="text" maxlength="200">`,

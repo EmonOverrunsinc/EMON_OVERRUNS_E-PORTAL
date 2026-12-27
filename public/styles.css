@@ -8280,7 +8280,7 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .nfc-st.none { border-color: #d5deee; background: #f5f7fb; color: #5b6b8c; cursor: default; } .ep-nfc > .nfc-tap.ok { color: #17794a; } .ep-nfc > .nfc-tap.bad { color: #b3261e; }
 /* 3.99.858: the ID card collection paper: the table reaches the QR code and a long name stays on one line */
 .page .idcol-top { gap: 3mm; grid-template-columns: minmax(0, 1fr) 32mm; } .page .idcol-t th { white-space: nowrap; } .page .idcol-t th:first-child { width: 17%; } .page .idcol-t td:nth-child(2) { width: 39%; } .page .idcol-t th:nth-child(3) { width: 20.5%; } .page .idcol-t td:nth-child(4) { width: 23.5%; }
-/* 3.99.861: the block window and the blocklist record */
+/* 3.99.862: the block window and the blocklist record */
 .bk-form { display: grid; gap: 10px; } .bk-form h3 { margin: 0; } .bk-form .ria-reasons { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .bk-form .ria-r span { height: 100%; } .bk-form textarea { width: 100%; }
 .bk-w { margin: 14px 0; } .bk:not(.waiting) .fbtns { display: none; }
 .bk { display: grid; gap: 8px; } .bk + .bk { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--panel-line); } .bk header { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--ink-soft); }

@@ -223,7 +223,7 @@
     const m = E.modal("New Application", `<div class="way three">${[["new", "user", "New Employee"], ["renewal", "clock", "Renewal"], ["reapply", "rotate", "Reapply"]].map(([k, i, l]) => `<button type="button" class="way-b" data-k="${k}">${ic(i)}<b>${l}</b></button>`).join("")}</div>`);
     $$("[data-k]", m.el).forEach((b) => (b.onclick = () => { m.close(); if (b.dataset.k === "new") location.hash = "newemployee"; else if (b.dataset.k === "reapply") reapply(); else E.cardApply({ after: () => { if (location.hash === "#applications") V.applications(); } }); }));
   }
-  // 3.99.861: REAPPLY: an employee whose card is cancelled or expired. A card in use is cancelled first, a freeze or a block is lifted first
+  // 3.99.862: REAPPLY: an employee whose card is cancelled or expired. A card in use is cancelled first, a freeze or a block is lifted first
   async function reapply() {
     const m = E.modal("Reapply", `<input type="search" id="raQ" placeholder="Search name or EOID" aria-label="Search employees" autocomplete="off"><div id="raRes">${busy()}</div>`), box = $("#raRes", m.el);
     const [em, cd, ap] = await Promise.all([sb.from("employees").select("*").neq("status", "terminated").order("first_name"), sb.from("employee_cards").select("*").order("issued_at", { ascending: false }), apps()]);
@@ -395,12 +395,12 @@
     if (!a || a.finished || !el?.isConnected) return;
     el.innerHTML = `<section class="ap-strip ap-mine ${esc(a.tone)}"><span class="ap-who"><small>MY APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a)}</section>`;
   }
-  // ---------- 3.99.861: BLOCK (SQL 351): a record with the reason, what was done and the proof; the Director's approval applies it ----------
+  // ---------- 3.99.862: BLOCK (SQL 352): a record with the reason, what was done and the proof; the Director's approval applies it ----------
   // The same window and record for every kind of person: { src: "employee", id, name, after }
   const BLOCK_WHY = [["THEFT", "lock"], ["FRAUD OR FAKE PAPERS", "doc"], ["VIOLENCE OR THREAT", "x"], ["CARD MISUSED", "idcard"], ["LEFT WITHOUT NOTICE", "clock"], ["OTHER", "edit"]];
   const BLOCK_ST = { waiting: ["pending", "WAITING FOR APPROVAL"], applied: ["rejected", "BLOCKED"], rejected: ["draft", "NOT APPROVED"], lifted: ["approved", "UNBLOCKED"] };
-  const no351 = (e) => /block_(file|decide|list)|PGRST202/.test(`${e?.code} ${e?.message}`);
-  const blockBad = (error, text) => (error.code === "AUTH_CANCELLED" ? null : no351(error) && error.code === "PGRST202" ? toast("Server update 351 is missing.", true) : fail(error, text));
+  const no352 = (e) => /block_(file|decide|list)|PGRST202/.test(`${e?.code} ${e?.message}`);
+  const blockBad = (error, text) => (error.code === "AUTH_CANCELLED" ? null : no352(error) && error.code === "PGRST202" ? toast("Server update 352 is missing.", true) : fail(error, text));
   function blockWindow({ src = "employee", id, name, after }) {
     const m = E.modal("Block", `<div class="bk-form"><h3>${esc(name)}</h3>
         <div class="ria-reasons" role="radiogroup" aria-label="Reason">${BLOCK_WHY.map(([r, i]) => `<label class="ria-r"><input type="radio" name="bkWhy" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>

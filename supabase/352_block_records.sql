@@ -1,4 +1,4 @@
--- 3.99.861: CANCEL FIRST, THEN REAPPLY; FREEZE IS TEMPORARY; A BLOCK IS A RECORD WITH A REASON AND PROOF.
+-- 3.99.862: CANCEL FIRST, THEN REAPPLY; FREEZE IS TEMPORARY; A BLOCK IS A RECORD WITH A REASON AND PROOF.
 --   ACTIVE CARD  no new application and no reissue: the card is cancelled first, then Reapply.
 --   FREEZE       temporary: card, sign in and applications stop; Unfreeze brings everything back.
 --   BLOCK        a record (BL no) with the reason, what was done and the proof. The Director's approval applies it at once:
@@ -257,4 +257,4 @@ select case when to_regprocedure('public.block_decide(uuid,text,text,text)') is 
     and (select count(*) from pg_trigger where tgname like 'ab_frozen_stop%') = 6
     and position('''block''' in (select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.attachments'::regclass and conname = 'attachments_owner_type_check')) > 0
     and position('Cancel it first, then reapply.' in pg_get_functiondef('public.application_start(uuid,text,int)'::regprocedure)) > 0
-  then '351 OK - cancel then reapply, freeze, and block with proof' else 'NOT READY - send this message to Claude' end as result;
+  then '352 OK - cancel then reapply, freeze, and block with proof' else 'NOT READY - send this message to Claude' end as result;

@@ -1164,7 +1164,7 @@ test("an employee verifies the own NFC card, and changes nothing on it", { skip 
   for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
 });
 
-// SQL 351: cancel first then reapply; a freeze is temporary; a block has a reason, details and proof, and is applied by the approval
+// SQL 352: cancel first then reapply; a freeze is temporary; a block has a reason, details and proof, and is applied by the approval
 const BL = `reset role; set local session_replication_role = replica; insert into auth.users (id, email) values ('${U.boss}', 'boss@example.test'), ('${U.waiting}', 'rico@example.test') on conflict (id) do nothing; update auth.users set encrypted_password = extensions.crypt('Secret-1', extensions.gen_salt('bf', 4)) where id = '${U.boss}';
     update public.employees set status = 'active', profile_id = '${U.waiting}' where id = '${EMP}'; update public.profiles set status = 'active' where id = '${U.waiting}'; set local session_replication_role = origin; set local role authenticated;`;
 const FILE = `select public.block_file('employee', '${EMP}', 'Theft', 'Took cash from the drawer') as bl \\gset\n`;

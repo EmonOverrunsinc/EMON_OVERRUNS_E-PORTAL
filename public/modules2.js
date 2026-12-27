@@ -382,7 +382,7 @@
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
     // the Manage menu closes when something in it is pressed, or a press lands outside it
     if ($("#emBlock")) $("#emBlock").onclick = () => E.blockWindow({ src: "employee", id: em.id, name: fullName(em), after: () => V.employee(id) });
-    E.blockRecords(em.id, $(".ep-hero"), () => V.employee(id)); // 3.99.861: the blocklist record (SQL 351)
+    E.blockRecords(em.id, $(".ep-hero"), () => V.employee(id)); // 3.99.862: the blocklist record (SQL 352)
     if (gone || em.frozen_at) E.blacklistTries(em.id, $(".ep-hero")); // 3.99.759: the tries to come back (SQL 318)
     const menu = $("#emMore");
     if (menu) {
