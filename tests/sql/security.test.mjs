@@ -990,3 +990,58 @@ test("an ID card of each type and validity gets its own bill", { skip }, () => {
   assert.equal(as("boss", `${setup} ${issue(", 12, 'nfc'")} select public.cv_pay_key(:'cv') as k \\gset
     select r.status || ' ' || r.amount from public.cv_receive(:'cv', 290, 'cash', '', 'BOSS', null, :'k') r`), "paid 290.00");
 });
+
+// SQL 344: one application, 5 steps: each step waits for the one before it
+const APP = `reset role; set local session_replication_role = replica; delete from public.employee_applications where employee_id = '${EMP}'; delete from public.employee_cards where employee_id = '${EMP}';
+    update public.employees set photo_path = 'x.jpg', signature_path = 's.png', position = 'SALES', middle_name = 'M', approval_status = 'pending' where id = '${EMP}';
+    insert into public.attachments (owner_type, owner_id, kind, storage_path, file_name) values ('employee', '${EMP}', 'valid_id', 'employee/x/id.jpg', 'UMID');
+    set local session_replication_role = origin; set local role authenticated;`;
+const START = `select public.application_start('${EMP}', 'pvc', 12) as app \\gset\n`;
+const PAID = `reset role; update public.collection_vouchers set status = 'paid' where id = (select bill_id from public.employee_applications where id = :'app'); set local role authenticated;`;
+const CALL = (fn) => `select public.${fn}(:'app') \\g /dev/null\n`;
+const NOW = "select x ->> 'step' || ' ' || (x ->> 'status') from jsonb_array_elements(public.application_list(:'app')) x;";
+test("the employee application goes through its 5 steps in order", { skip }, () => {
+  assert.equal(as("boss", `${APP} ${START} ${NOW} ${PAID} ${NOW} ${CALL("application_verify")} ${NOW} ${CALL("application_generate")} ${NOW} ${CALL("application_proof_ok")} ${NOW}
+    select card_id as card from public.employee_applications where id = :'app' \\gset
+    select public.card_send_printing(:'card') \\g /dev/null
+    ${NOW} select public.card_arrived(:'card') \\g /dev/null
+    select public.card_received_office(:'card') \\g /dev/null
+    ${NOW} select e.approval_status || ' ' || (c.application_no = a.application_no) || ' ' || (c.fee_cv_id = a.bill_id) || ' ' || c.valid_months || ' ' || v.amount || ' ' || (select count(*) from public.collection_vouchers x where x.employee_id = e.id)
+      from public.employee_applications a join public.employees e on e.id = a.employee_id join public.employee_cards c on c.id = a.card_id join public.collection_vouchers v on v.id = a.bill_id where a.id = :'app'`),
+  ["1 WAITING FOR PAYMENT", "2 READY TO VERIFY", "3 READY FOR PROOF", "3 PROOF TO APPROVE", "4 READY TO PRINT", "4 PRINTING", "5 READY TO RELEASE", "approved true true 12 240.00 1"].join("\n"));
+  // no step before its turn
+  assert.throws(() => as("boss", `${APP} ${START} ${CALL("application_verify")}`), /WAITING FOR PAYMENT/);
+  assert.throws(() => as("boss", `${APP} ${START} ${PAID} ${CALL("application_generate")}`), /READY TO VERIFY/);
+  assert.throws(() => as("boss", `${APP} ${START} ${PAID} ${CALL("application_verify")} ${CALL("application_generate")} select public.card_send_printing((select card_id from public.employee_applications where id = :'app'))`), /Approve the proof first/);
+  for (const [col, say] of [["photo_path", "PHOTO NEEDED"], ["signature_path", "SIGNATURE NEEDED"]]) {
+    assert.equal(as("boss", `${APP} ${START} ${PAID} reset role; set local session_replication_role = replica; update public.employees set ${col} = null where id = '${EMP}'; set local role authenticated; ${NOW}`), `2 ${say}`);
+  }
+  assert.equal(as("boss", `${APP} ${START} ${PAID} reset role; set local session_replication_role = replica; delete from public.attachments where owner_id = '${EMP}'; set local role authenticated; ${NOW}`), "2 ID NEEDED");
+  // a new name before the printing: the proof is approved again
+  assert.equal(as("boss", `${APP} ${START} ${PAID} ${CALL("application_verify")} ${CALL("application_generate")} ${CALL("application_proof_ok")} select public.director_edit_employee('${EMP}', '{"first_name":"Benny"}') \\g /dev/null\n ${NOW}`), "3 PROOF TO APPROVE");
+});
+test("an employee has one open application, one bill, and staff see none of it", { skip }, () => {
+  // the same choice twice: the same bill; another choice: the first bill ends
+  assert.equal(as("boss", `${APP} ${START} ${START} select public.application_start('${EMP}', 'nfc', 24) = :'app';
+    select string_agg(amount || ' ' || (pay_by >= (now() at time zone 'Asia/Manila')::date), ', ' order by amount) from public.collection_vouchers where employee_id = '${EMP}'`), "t\n240.00 false, 290.00 true");
+  assert.throws(() => as("boss", `${APP} ${START} ${PAID} select public.application_start('${EMP}', 'nfc', 24)`), /already paid/);
+  assert.throws(() => as("boss", `${APP} ${START} reset role; insert into public.card_reissue_requests (ref_no, employee_id, reason, kind) values ('EOE-T-2', '${EMP}', 'LOST', 'reissue')`), /already open/);
+  assert.throws(() => as("boss", `${APP} ${START} reset role; update public.collection_vouchers set amount = 1 where id = (select bill_id from public.employee_applications where id = :'app')`), /ID card fee is PHP 240/);
+  assert.equal(as("boss", `${APP} ${START} ${CALL("application_cancel")} ${NOW} select pay_by < (now() at time zone 'Asia/Manila')::date from public.collection_vouchers where employee_id = '${EMP}'`), "1 CANCELLED\nt");
+  // a new employee gets the application by itself
+  assert.equal(as("boss", "insert into public.employees (first_name, last_name, position, approval_status) values ('NEW', 'PERSON', 'SALES', 'pending') returning id as e \\gset\n select x ->> 'step' || ' ' || (x ->> 'status') || ' ' || (x ->> 'kind') from jsonb_array_elements(public.application_list(null, :'e')) x"), "1 CHOOSE THE CARD new");
+  assert.throws(() => as("money", "select public.application_list()"), /Only the Director/);
+  for (const f of [`application_start('${EMP}', 'pvc', 12)`, `application_verify('${EMP}')`, `application_generate('${EMP}')`, `application_proof_ok('${EMP}')`, `application_cancel('${EMP}')`]) {
+    assert.throws(() => as("money", `select public.${f}`), /Only the Director/); assert.throws(() => as(null, `select public.${f}`), /permission denied/);
+  }
+  assert.equal(as("money", "select count(*) from public.employee_applications"), "0");
+});
+test("a renewal keeps the old card working until the new one is made", { skip }, () => {
+  const old = `reset role; set local session_replication_role = replica; insert into public.employee_cards (employee_id, card_no, valid_until, status, stage, application_no, activated_at) values ('${EMP}', 'EOID-2025-9001', (now() at time zone 'Asia/Manila')::date + 10, 'active', 'active', '2025EOE01001', now());
+    insert into public.employee_applications (application_no, employee_id, card_id, old_card) select application_no, employee_id, id, true from public.employee_cards where card_no = 'EOID-2025-9001'; set local session_replication_role = origin;
+    insert into public.card_reissue_requests (ref_no, employee_id, reason, kind, status, decided_at) values ('2026EOE99001', '${EMP}', 'RENEWAL', 'renewal', 'approved', now()); set local role authenticated;`;
+  const state = "select status from public.employee_cards where card_no = 'EOID-2025-9001';";
+  assert.equal(as("boss", `${APP} ${old} ${START} ${PAID} ${CALL("application_verify")} ${state} ${CALL("application_generate")} ${state}
+    select a.kind || ' ' || a.application_no || ' ' || q.status from public.employee_applications a join public.card_reissue_requests q on q.id = a.request_id where a.id = :'app'`), "active\nreplaced\nrenewal 2026EOE99001 done");
+  assert.throws(() => as("boss", `${APP} ${old.replace(/insert into public.card_reissue_requests.*?;/, "")} ${START}`), /still in use/);
+});

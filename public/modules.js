@@ -54,7 +54,7 @@
   const slug = (t) => String(t).replace(/[^\w\-]+/g, "_");
   const KIND = {
     photo: "Profile Photo", requirement: "Requirement", signed_form: "Signed Copy", receipt: "Payment Receipt", delivery_receipt: "Delivery Receipt",
-    purchase_order: "Lot Purchase", proof: "Proof", application: "Application Form", signature: "Signature Form", report: "Report", approval: "Approved Document", other: "Other",
+    purchase_order: "Lot Purchase", proof: "Proof", application: "Application Form", signature: "Signature Form", report: "Report", approval: "Approved Document", other: "Other", valid_id: "Valid ID",
     bill: "E-Bill Copy", shipping_bill: "Shipping Fee Receipt", sales_report: "Sales Report", contract: "Contract of Lease"
   };
   async function autoName(ownerType, ownerId, kind, extraIndex = 0) {
@@ -982,7 +982,7 @@
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
     const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked, blackl] = await Promise.all([
       cnt(sb.from("customers").select("id", head).in("status", ["pending", "verified"])),
-      cnt(sb.from("job_applications").select("id", head).eq("status", "submitted")),
+      isAdmin() && E.applicationList ? E.applicationList().then((r) => r.rows.filter((a) => a.tone === "wait" && a.status !== "FOR REVIEW").length) : 0, // 3.99.848 (SQL 344): what waits for the office; a review is on Requests
       cnt(sb.from("change_requests").select("id", head).eq("status", "pending")),
       cnt(sb.from("credit_memos").select("id", head).eq("status", "pending")),
       cnt(sb.from("contact_messages").select("id", head).eq("status", "new")),
@@ -1002,7 +1002,7 @@
       isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0 // 3.99.759 (SQL 318)
     ]);
     const mine = (k, n) => (asked ? asked[k] || 0 : n);
-    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "ID card request", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Job application", "#jobapps"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
+    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
       [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
@@ -1036,10 +1036,13 @@
     if (error) { $("#prqRes").innerHTML = `<div class="empty">Server update 069 is missing.</div>`; return; }
     const ST = { pending: ["pending", "WAITING"], approved: ["approved", "APPROVED"], used: ["active", "PRINTED"], rejected: ["rejected", "NOT APPROVED"] };
     const rows = data || [];
-    $("#prqRes").innerHTML = E.grid({ cols: [{ label: "Asked", get: (r) => E.dateTime(r.created_at) }, { label: "Employee", get: (r) => r.requested_by_name || "" }, { label: "Document", get: (r) => r.label },
-      { label: "Status", html: (r) => pill(...(ST[r.status] || ["pending", r.status])) },
-      { label: "", html: (r) => (r.status === "pending" ? `<button type="button" class="btn small ok" data-prq="${r.id}" data-ok="1">Approve</button> <button type="button" class="btn small danger" data-prq="${r.id}" data-ok="0">Reject</button>` : esc(r.decided_by_name || "")) }],
-      rows, empty: "No print request yet." });
+    const line = (r) => { const wait = r.status === "pending";
+      return `<article class="prq${wait ? " wait" : ""}"><span class="prq-i">${ic("print")}</span><div><b>${esc(r.label)}</b><small>${esc(r.requested_by_name || "")} · ${esc(E.dateTime(r.created_at))}</small></div>
+        ${wait ? `<div class="btnrow"><button type="button" class="btn small ok" data-prq="${r.id}" data-ok="1">${ic("check")} Approve</button><button type="button" class="btn small danger" data-prq="${r.id}" data-ok="0">${ic("x")} Reject</button></div>`
+          : `<div class="prq-s">${pill(...(ST[r.status] || ["pending", r.status]))}${r.decided_by_name ? `<small>${esc(r.decided_by_name)}</small>` : ""}</div>`}</article>`; };
+    const n = (s) => rows.filter((r) => r.status === s).length;
+    $("#prqRes").innerHTML = `${E.figures([["Waiting", n("pending"), "for your answer", n("pending") ? "warn" : ""], ["Approved", n("approved"), "not printed yet"], ["Printed", n("used"), ""], ["Not Approved", n("rejected"), ""]])}
+      ${rows.length ? `<div class="prqs">${[...rows].sort((a, b) => (b.status === "pending") - (a.status === "pending")).slice(0, 100).map(line).join("")}</div>` : `<div class="empty">No print request yet.</div>`}`;
     $$("[data-prq]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
       const r = await sb.rpc("decide_print", { p_id: b.dataset.prq, p_ok: b.dataset.ok === "1" });
@@ -3190,7 +3193,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       isStaff() && H("eooffice") ? sb.from("qc_tests").select("*").or(`qc_no.ilike.%${w}%,serial_no.ilike.%${w}%,item.ilike.%${w}%,brand.ilike.%${w}%,batch.ilike.%${w}%`).limit(30) : none,
       isStaff() && H("eooffice") ? sb.from("collection_vouchers").select("*").or(`cv_no.ilike.%${w}%,received_from.ilike.%${w}%,reference_no.ilike.%${w}%`).limit(30) : none,
       H("customers") ? sb.from("customers").select("id, application_no, application_date, first_name, middle_name, last_name, account_no, status, created_at").ilike("application_no", `%${w}%`).limit(30) : none, // 3.99.294: applications by number
-      H("employees") ? sb.from("job_applications").select("id, application_no, full_name, position_title, company_name, status, created_at, approved_at, approval_no, employee_id").or(`application_no.ilike.%${w}%,full_name.ilike.%${w}%`).limit(30) : none
+      H("employees") ? sb.from("job_applications").select("id, application_no, full_name, position_title, company_name, status, created_at, approved_at, approval_no, employee_id").or(`application_no.ilike.%${w}%,full_name.ilike.%${w}%`).limit(30) : none,
+      isAdmin() && E.applicationList ? E.applicationList().then((r) => ({ data: r.rows })) : none // 3.99.848 (SQL 344)
     ]);
     // a number: only the records that really have it (with or without its dashes)
     return one ? got.map((r) => ({ ...r, data: (r.data || []).filter((x) => E.finds(Object.values(x).filter((v) => typeof v === "string"), t)) })) : got;
@@ -3234,7 +3238,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (findAll !== t && dcFirst.length === 1) { const k = DOC_KIND[dcFirst[0].kind]; if (k && here()) { done(); location.replace("#" + (k[1].endsWith("/") ? k[1] + dcFirst[0].record_id : k[1])); return; } }
     if (findAll === t) findAll = ""; else if (!appNo && !dcFirst.length && isStaff() && (await findBoxes(t, here))) { done(); return; } // 3.99.35: a box serial no or batch no // a QC form code opens that form (if there is none, the search goes on) // a typed or pasted QC form code opens the (locked) QC form
     // 3.99.415: the number alone (2026-0001, 20260001, 0001) or a full code finds the papers by their document code (SQL 177)
-    const [cs, iv, py, vo, em, qc, cv, r7, r8] = await recP;
+    const [cs, iv, py, vo, em, qc, cv, r7, r8, ea] = await recP;
     const [ca, ja] = [r7, r8].map((x) => x || { data: [] });
     if (!here()) return; // another search or page came after this one
     done();
@@ -3249,8 +3253,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // 3.99.294: APPLICATIONS: the number, whose, and where it is now (status and position)
     const CU_NOW = { pending: "WAITING FOR APPROVAL", active: "APPROVED · ACCOUNT OPEN", suspended: "APPROVED · SUSPENDED", closed: "CLOSED", rejected: "NOT APPROVED" };
     const JA_NOW = { submitted: "WAITING FOR REVIEW", approved: "APPROVED · HIRED", rejected: "NOT APPROVED" };
+    const eas = (ea?.data || []).filter((a) => E.finds([a.no, a.name], t)), eaNos = new Set(eas.map((a) => a.no));
     const apps = [...(ca.data || []).map((r) => ({ id: r.id, no: r.application_no, kind: "CUSTOMER", name: fullName(r), at: r.application_date || r.created_at, st: r.status, now: CU_NOW[r.status] || String(r.status || "").toUpperCase(), pos: r.account_no ? `ACCOUNT ${r.account_no}` : "—", link: "customer/" + r.id })),
-      ...(ja.data || []).map((r) => ({ id: r.id, no: r.application_no, kind: "JOB", name: String(r.full_name || "").toUpperCase(), at: r.created_at, st: r.status === "submitted" ? "pending" : r.status, now: JA_NOW[r.status] || String(r.status || "").toUpperCase(), pos: `${String(r.position_title || "").toUpperCase()}${r.company_name ? " · " + String(r.company_name).toUpperCase() : ""}`, link: r.employee_id ? "employee/" + r.employee_id : "jobapp/" + r.id }))].filter((a) => a.no);
+      ...eas.map((a) => ({ id: a.id, no: a.no, kind: "EMPLOYEE", name: a.name, at: a.created_at, st: { ok: "approved", bad: "rejected", go: "ongoing" }[a.tone] || "pending", now: a.status, pos: `STEP ${a.step} OF 5`, link: "application/" + a.id })),
+      ...(ja.data || []).filter((r) => !eaNos.has(r.application_no)).map((r) => ({ id: r.id, no: r.application_no, kind: "EMPLOYEE", name: String(r.full_name || "").toUpperCase(), at: r.created_at, st: r.status === "submitted" ? "pending" : r.status, now: JA_NOW[r.status] || String(r.status || "").toUpperCase(), pos: `${String(r.position_title || "").toUpperCase()}${r.company_name ? " · " + String(r.company_name).toUpperCase() : ""}`, link: r.employee_id ? "employee/" + r.employee_id : "jobapp/" + r.id }))].filter((a) => a.no);
     if (apps.length) sections.push(["Applications", apps, [{ label: "Application No", html: (r) => `<b class="mono">${esc(r.no)}</b>` }, { label: "Type", get: (r) => r.kind }, { label: "Name", get: (r) => r.name },
       { label: "Applied", get: (r) => mdy(String(r.at || "").slice(0, 10)) }, { label: "Current Status", html: (r) => pill(r.st, r.now) }, { label: "Now", get: (r) => r.pos }], (r) => r.link]);
     if (H("invoices")) sections.push(["Invoices", iv.data || [], INV_COLS, (r) => "invoice/" + r.id]);
@@ -3393,6 +3399,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           ${emp ? `<div class="ch-ids">${idBox("Employee No", emp.employee_no)}${idBox("Position", emp.position)}${idBox("Date Hired", mdy(emp.date_hired))}${idBox("Monthly Salary", peso(emp.monthly_salary))}</div>` : ""}
         </div>
       </section>
+      ${emp ? `<div id="mpApp"></div>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
@@ -3420,6 +3427,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="btnrow"><button type="button" class="btn danger" id="mpDel">${ic("trash")} Request Account Deletion</button></div>
         <div id="mpDelDone"></div></fieldset>`}`;
     E.profileBadgeMotion($(".me-hero"), emp);
+    if (emp) E.myApplication?.($("#mpApp"));
     E.documentCards?.($(".stamp-show"));
     S.hideMoney = hid;
     if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }

@@ -34,7 +34,7 @@
   // ======================================================================
 
   // 3.99.529: the Employees list is the new Employees dashboard (modules18.js); its helpers are shared from here
-  Object.assign(E, { accessText, verifiedBadge, accessFields: (role, mods) => accessFields(role, mods), readAccess: () => readAccess() });
+  Object.assign(E, { uploadPhoto, DOC_TYPES, accessText, verifiedBadge, accessFields: (role, mods) => accessFields(role, mods), readAccess: () => readAccess() });
 
   const EXP_COLS = ["Company", "Position", "From", "To"];
   const expRow = (r = {}) => `<tr><td><input type="text" class="x1" value="${esc(r.company || "")}"></td><td><input type="text" class="x2" value="${esc(r.position || "")}"></td><td><input type="text" class="x3" value="${esc(r.from || "")}" placeholder="2022"></td><td><input type="text" class="x4" value="${esc(r.to || "")}" placeholder="2024"></td><td><button type="button" class="btn danger" aria-label="Remove row">✕</button></td></tr>`;
@@ -62,8 +62,9 @@
     const F = E.fields, AP = (ed && x.address_parts) || {};
     const preL = F.addrLine(AP.present) || String(x.address || "").trim().toUpperCase(), perL = F.addrLine(AP.permanent) || String(x.permanent_address || "").trim().toUpperCase();
     const sameAddr = !ed || preL === perL;
-    E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Employee", `
-      <form class="window" id="neForm" novalidate><div class="wtitle">Employee Details</div><div class="wbody">
+    E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Application", `
+      <form class="window" id="neForm" novalidate><div class="wtitle">${ed ? "Employee Details" : "Employee Registration Application"}</div><div class="wbody">
+        ${ed ? "" : E.appStepBar({ step: 1, tone: "wait", status: "APPLY & PAY" })}
         <div class="summary-box"><div class="fields wide"><span>EOID</span><b>${ed ? esc(E.eoidNo(x.employee_no) || "Given with the ID card") : "Given with the ID card"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
         <fieldset class="opt"><legend>Personal Details</legend><div class="formgrid">
           <div class="fields wide">
@@ -81,7 +82,6 @@
             <label for="neSssAmt">SSS Contribution / Month</label><input type="number" id="neSssAmt" min="0" step="0.01" inputmode="decimal" placeholder="taken off each salary payslip" value="${ed && num(x.sss_amount) ? num(x.sss_amount) : ""}">
             <label for="neWork">Assigned Location</label><input type="text" id="neWork" maxlength="200" placeholder="Where the employee works, e.g. Warehouse · Pasay City" value="${val("work_location")}">
             <label for="neHrs">Duty Hours</label><input type="text" id="neHrs" placeholder="e.g. 9:00 AM - 6:00 PM" value="${val("duty_hours")}">
-            ${ed ? "" : `<label for="nePhoto">Photo</label><input type="file" id="nePhoto" accept="image/*">`}
           </div></div>${linked ? `<small class="muted">The email is the login and stays the same.</small>` : ""}</fieldset>
         <fieldset class="opt"><legend>Family</legend><div class="formgrid">
           <div class="fields wide">
@@ -113,12 +113,10 @@
             <label for="neEmPhone">Contact No</label><input type="tel" id="neEmPhone" value="${val("emergency_phone")}">
             <label for="neEmAddr">Address</label><input type="text" id="neEmAddr" value="${val("emergency_address")}">
           </div></div></fieldset>
-        ${ed ? "" : `<fieldset class="opt"><legend>Documents</legend><div class="fields wide">
-          ${E.fileField("neApp", "Application Form", 'multiple accept="image/*,application/pdf"')}
-          ${E.fileField("neSig", "Signature Form", 'accept="image/*,application/pdf"')}
-          </div></fieldset>
+        ${ed ? "" : `<fieldset class="opt"><legend>Valid ID</legend><div id="neIds"></div></fieldset>
+        <fieldset class="opt"><legend>Requirements</legend><div id="neReqs"></div></fieldset>
         <fieldset class="opt"><legend>Access</legend><div class="fields wide">${accessFields("staff", ["customers"])}</div></fieldset>`}
-      </div><div class="wfoot"><a class="btn" href="#${ed ? "employee/" + x.id : "employees"}">Cancel</a><button type="submit" class="btn primary">${ed ? "Save Changes" : "Save Employee"}</button></div></form>`);
+      </div><div class="wfoot"><a class="btn" href="#${ed ? "employee/" + x.id : "applications"}">Cancel</a><button type="submit" class="btn primary">${ed ? "Save Changes" : "Next: ID Card and Bill"}</button></div></form>`);
     // work experience rows (as on the paper job application; 3.29: no education)
     const bindRemove = () => $$("#neExp button").forEach((b) => (b.onclick = () => b.closest("tr").remove()));
     bindRemove();
@@ -128,8 +126,9 @@
     F.bindAddr(nf, "nePre", () => dirty.add("addr")); F.bindAddr(nf, "nePer", () => dirty.add("addr"));
     F.bindDob(nf, "neDob", () => dirty.add("dob")); F.bindIdField(nf, "neId", () => dirty.add("id"));
     $("#neSame").onchange = (ev) => { $("#nePerBox").hidden = ev.target.checked; dirty.add("addr"); };
-    if (typed) { E.formWake(nf); toast("Approved. Check the form, add the photo and files again, then save."); }
+    if (typed) { E.formWake(nf); toast("Approved. Check the form and add the files again, then continue."); }
     $("#neExpAdd").onclick = () => { $("#neExp").insertAdjacentHTML("beforeend", expRow()); bindRemove(); };
+    const idFiles = ed ? [] : E.paperPicker($("#neIds"), { title: "Valid ID" }), reqFiles = ed ? [] : E.paperPicker($("#neReqs"), { title: "Requirement", types: DOC_TYPES });
     $("#neForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (id) => $("#" + id).value.trim();
@@ -168,11 +167,12 @@
         if (moved.length) {
           const { data: act } = await sb.from("employee_cards").select("*").eq("employee_id", x.id).eq("status", "active").limit(1).then((r) => r, () => ({ data: [] }));
           const cur = (act || [])[0];
-          if (cur) {
-            const go = await E.confirmBox(`<b>${esc(cur.card_no)}</b> is active. Its details cannot be edited.<br><br>Changed: <b>${esc(moved.map((k) => E.fieldLabel?.("employees", k) || k.replace(/_/g, " ")).join(", "))}</b><br><br>After you authorize, the details are saved, <b>${esc(cur.card_no)}</b> is cancelled and a <b>new EOID card</b> is made. You choose its type and months next.`, { title: "Change EOID Details", ok: "Authorize" });
+          if (cur && (cur.stage === "generated" || !cur.stage && !cur.activated_at && cur.card_type)) { /* not printed yet: the proof is made again from the new details */ }
+          else if (cur) {
+            const go = await E.confirmBox(`<b>${esc(cur.card_no)}</b> is active. Its details cannot be edited.<br><br>Changed: <b>${esc(moved.map((k) => E.fieldLabel?.("employees", k) || k.replace(/_/g, " ")).join(", "))}</b><br><br>After you authorize, the details are saved, <b>${esc(cur.card_no)}</b> is cancelled and an application for a <b>new EOID card</b> opens. You choose its type and months next.`, { title: "Change EOID Details", ok: "Authorize" });
             if (!go || !(await E.directorAuth?.("Change EOID Details"))) { E.setBusy(e.target, false); return; }
             // 3.99.806 (SQL 337): the type and months of the new card (and its bill), before anything is saved
-            cardPick = await E.cardChoice({ ...x, ...rec }, { title: "New EOID Card", lastType: cur.card_type || "" });
+            cardPick = await E.cardChoice({ ...x, ...rec }, { title: "New ID Card", go: "Make the Bill", lastType: cur.card_type || "" });
             if (!cardPick) { E.setBusy(e.target, false); return; }
             cardNew = cur;
           }
@@ -186,23 +186,26 @@
           // 3.99.658 (SQL 237): the card in use is cancelled first
           const { error: xe } = await sb.rpc("end_employee_card", { p_card: cardNew.id, p_how: "cancelled", p_note: "DETAILS CHANGED" });
           if (xe && !/not in use/i.test(xe.message || "")) { E.setBusy(e.target, false); toast(`Details saved. Card ${cardNew.card_no} could not be cancelled: ${xe.message || "error"}. Cancel it in the ID Card tab.`, true); location.hash = "employee/" + x.id; return; }
-          const { data: nc, error: ce } = await sb.rpc("issue_employee_card", { p_employee: x.id, p_months: cardPick.months, p_type: cardPick.type });
-          if (ce) { E.setBusy(e.target, false); toast(`Details saved. The new EOID card could not be made: ${ce.message || "error"}. Make it in the ID Card tab.`, true); location.hash = "employee/" + x.id; return; }
-          toast(`Saved. New EOID card ${nc?.card_no || ""} made · ${cardNew.card_no} cancelled.`); location.hash = "employee/" + x.id; return;
+          const { data: app, error: ce } = await sb.rpc("application_start", { p_employee: x.id, p_type: cardPick.type, p_months: cardPick.months });
+          if (ce) { E.setBusy(e.target, false); toast(`Details saved. The application could not be started: ${E.whyText(ce)}. Start it in the ID Card tab.`, true); location.hash = "employee/" + x.id; return; }
+          toast(`Saved. Card ${cardNew.card_no} cancelled, the new application is open.`); location.hash = "application/" + app; return;
         }
         toast(`${x.employee_no} saved.`); location.hash = "employee/" + x.id; return;
       }
       if (!(await E.blacklistOk("employee", rec, e.target))) return E.setBusy(e.target, false); // 3.99.759 (SQL 318)
+      // 3.99.848 (SQL 344): the card and its bill are chosen with the application, before anything is saved
+      const pick = await E.cardChoice(rec, { title: "ID Card", go: "Submit", first: true });
+      if (!pick) return E.setBusy(e.target, false);
       const id = E.uuid();
-      const photo_path = await uploadPhoto("employee", id, $("#nePhoto").files[0]);
-      let { data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" /* 3.25: EMON HASAN approves it next; then the ID card is generated (3.99.390) */ }).select().single();
-      if (error && /middle_name/.test(error.message || "")) { delete rec.middle_name; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); }
-      if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, photo_path, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
+      let { data, error } = await sb.from("employees").insert({ id, ...rec, ...readAccess(), approval_status: "pending" /* 3.25: EMON HASAN approves it next; then the ID card is generated (3.99.390) */ }).select().single();
+      if (error && /middle_name/.test(error.message || "")) { delete rec.middle_name; ({ data, error } = await sb.from("employees").insert({ id, ...rec, ...readAccess(), approval_status: "pending" }).select().single()); }
+      if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
       if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Server update 035 is missing" : "Could not save the employee"); }
-      let f = await E.uploadRecords("employee", id, "application", E.filesOf("neApp"));
-      f += await E.uploadRecords("employee", id, "signature", E.filesOf("neSig"));
-      toast(`Submitted ${data.employee_no}: waiting for approval.${f ? ` ${E.many(f, "file")} failed to upload.` : ""}`, f > 0);
-      location.hash = "employee/" + id;
+      const f = (await E.savePapers(data, "valid_id", idFiles)) + (await E.savePapers(data, "requirement", reqFiles));
+      const { data: app, error: ae } = await sb.rpc("application_start", { p_employee: id, p_type: pick.type, p_months: pick.months });
+      if (ae) { fail(ae, ae.code === "PGRST202" ? "Server update 344 is missing" : "The employee is saved, but the bill could not be made"); location.hash = "employee/" + id; return; }
+      toast(f ? `Application submitted. ${E.many(f, "file")} failed to upload.` : "Application submitted. Next: receive the payment.", f > 0);
+      location.hash = "application/" + app;
     };
   }
   V.newemployee = async (back) => {
@@ -293,7 +296,7 @@
     const photo = em.photo_path ? await E.signedUrl(em.photo_path) : "";
     if (!here()) return; // another page was opened while this one loaded
     const slips = withBalance(ps.data || [], bal);
-    const verified = em.status === "active" && (!!em.job_application_id || att.some((a) => ["signature", "signed_form", "application"].includes(a.kind)));
+    const verified = em.status === "active" && (!!em.job_application_id || att.some((a) => ["signature", "signed_form", "application"].includes(a.kind)) || !!em.approved_at);
     const canPay = E.canWrite("employees") && em.status !== "terminated";
     const st = salaryTotals(slips, pays.rows), acct = salaryAccount(slips, pays.rows);
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
@@ -304,7 +307,7 @@
     const fact = (icon, k, v) => (v ? `<div class="ep-fact">${ic(icon)}<span><small>${k}</small><b>${esc(String(v).replace(/\u00a0/g, " "))}</b></span></div>` : "");
     const more = [
       admin ? `<a class="ep-mi" href="#editemployee/${em.id}">${ic("edit")} Edit Employee</a>` : "",
-      admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} EOID Application Form</button>` : "",
+      admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} Application Form</button>` : "",
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
@@ -314,12 +317,12 @@
     $("#main").innerHTML = `
       ${gone ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login disabled</div>` : ""}
       ${em.status === "suspended" ? `<div class="banner warn">SUSPENDED · Login blocked until the employee is reactivated</div>` : ""}
-      ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Check the details, then press <b>Approve Employee</b>." : "EMON HASAN approves it."}</div>` : ""}
+      ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Approved with step 2 of the application." : "EMON HASAN approves it."}</div>` : ""}
       ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · made at the first sign in with the ID card</div>` : ""}
       <section class="ep-hero st-${esc(em.status)}">
         <div class="ep-cover"></div>
         <div class="ep-top">
-          <div class="ep-photo">${photoBox(photo, (em.first_name?.[0] || "") + (em.last_name?.[0] || ""))}${admin ? `<label class="ep-cam" for="emPhoto" title="Change photo" aria-label="Change photo">${ic("camera")}</label><input type="file" id="emPhoto" accept="image/*" hidden>` : ""}</div>
+          <div class="ep-photo">${photoBox(photo, (em.first_name?.[0] || "") + (em.last_name?.[0] || ""))}${admin ? `<button type="button" class="ep-cam" id="emPhoto" title="Change photo" aria-label="Change photo">${ic("camera")}</button>` : ""}</div>
           <div class="ep-who"><h2>${esc(fullName(em))}${verifiedBadge(verified)}</h2>
             <div class="ep-title">${E.titleHtml(em.role, em.position)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
             <div class="ep-place" id="emPlace"></div></div>
@@ -329,8 +332,8 @@
             ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}</div>
         </div>
         <div class="ep-facts">${fact("idcard", "EOID", E.eoidNo(em.employee_no) || "With the ID card")}${fact("clock", "Duty Hours", em.duty_hours)}${fact("okc", "Date Hired", mdy(em.date_hired))}${fact("device", "Phone", em.phone)}${fact("mail", "Email", em.email)}</div>
+        ${admin ? `<div id="emApp" class="ep-app"></div>` : ""}
         <div class="ep-acts">
-          ${admin && em.approval_status === "pending" ? `<button type="button" class="btn ok" id="emApprove">${ic("check")} Approve Employee</button>` : ""}
           ${canPay ? `<button type="button" class="btn primary" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}
           ${canPay && st.unpaid > 0 ? `<button type="button" class="btn ok" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}
           ${more ? `<details class="ep-more" id="emMore"><summary class="btn">${ic("gear")} Manage</summary><div class="ep-pop">${more}</div></details>` : ""}
@@ -342,7 +345,7 @@
             <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
           <div class="emx">${sec("t_id_card", "Job", [["Position", em.position], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
             ${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
-          ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><label class="btn small primary" for="emSig" id="emSigL">${ic("upload")} Upload Signature</label><input type="file" id="emSig" accept="image/*" hidden data-save-now="preview">`}</div></div>
+          ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><button type="button" class="btn small primary" id="emSig">${ic("edit")} Add Signature</button>`}</div></div>
             <div class="sig-show" id="emSigPic"><span class="spin sm"></span></div></section>` : ""}
           ${admin ? `<div class="ep-lang"><span>${ic("chat")} <b>Message language</b></span>${langSel}</div>` : ""}
         </div>
@@ -432,28 +435,9 @@
     // 3.58: the salary shows what is unpaid first; Payslips, Payments, and All (both with the running balance)
     $$("#emAcctF button").forEach((b) => (b.onclick = () => { $$("#emAcctF button").forEach((x) => x.classList.toggle("on", x === b)); $$("#emPanes [data-pf]").forEach((x) => (x.hidden = x.dataset.pf !== b.dataset.f)); }));
     E.bindGrid($("#emAcctU"), slips.filter((p) => num(p.balance) > 0), (r) => (location.hash = "payslip/" + r.id));
-    // 3.25: the Director approves a new employee: the login opens (the ID card is generated after, 3.99.390)
-    if ($("#emApprove")) $("#emApprove").onclick = async () => {
-      if (!(await E.confirmBox(`Approve <b>${esc(fullName(em))}</b> (${esc(em.employee_no)}) with the access <b>${esc(accessText(em.role, em.modules))}</b>?<br><br>The login opens. Then generate the ID card in the <b>ID Card</b> tab.`, { ok: "Approve Employee" }))) return;
-      const { data, error } = await sb.rpc("approve_employee", { p_id: id });
-      if (error) return fail(error, "Could not approve the employee");
-      toast(`${data.employee_no} approved. Next: ID Card tab → Generate New ID.`);
-      V.employee(id);
-    };
-    // 3.23: the Director adds or changes the employee photo (it is also the photo on the ID card)
-    if ($("#emPhoto")) $("#emPhoto").onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const path = await uploadPhoto("employee", id, f); if (!path) return;
-      const { error } = await sb.rpc("set_employee_photo", { p_id: id, p_path: path });
-      if (error) return fail(error, /set_employee_photo/.test(error.message || "") ? "Server update 033 is missing" : "Could not save the photo");
-      // the same photo in the login (Messages and the top bar), SQL 281
-      if (em.profile_id) await (async () => {
-        const small = await E.slimFile(f, "avatar"), to = `${em.profile_id}/Photo_${Date.now()}.${E.extOf(small)}`;
-        const put = await sb.storage.from("avatars").upload(to, small, { contentType: small.type });
-        if (!put.error) await sb.rpc("set_employee_avatar", { p_employee: id, p_path: to });
-      })().catch(() => {});
-      toast("Photo saved successfully."); V.employee(id);
-    };
+    // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
+    if ($("#emPhoto")) $("#emPhoto").onclick = () => E.askWay("photo", em, () => V.employee(id));
+    if (admin) E.appStrip(em, $("#emApp"));
     // 3.99.733: THE SIGNATURE OF AN EMPLOYEE: only here and only by the Director (SQL 207, 281)
     if ($("#emSigPic")) (async () => {
       const sp = em.profile_id ? (await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle()).data : null;
@@ -461,7 +445,7 @@
       const pic = waits || sp?.signature_status === "approved" ? await E.signaturePic(sp.signature_path, fullName(em)) : await E.empSignature(em);
       const el = $("#emSigPic"); if (!el || !here()) return;
       el.innerHTML = pic ? `<img src="${esc(pic)}" alt="Signature">${waits ? pill("pending", "WAITING FOR APPROVAL") : ""}` : `<span class="muted">No signature yet</span>`;
-      if (pic && $("#emSigL")) $("#emSigL").innerHTML = `${ic("upload")} Change Signature`;
+      if (pic && $("#emSig")) $("#emSig").innerHTML = `${ic("edit")} Change Signature`;
       if (waits) {
         const ok = $("#emSigOk"); ok.hidden = false;
         ok.onclick = async () => {
@@ -472,11 +456,7 @@
         };
       }
     })().catch(() => { if ($("#emSigPic")) $("#emSigPic").textContent = "The signature could not be loaded."; });
-    if ($("#emSig")) E.pickSignature($("#emSig"), id, `Signature · ${fullName(em)}`, async (path) => {
-      const { error } = await sb.rpc("set_employee_signature", { p_employee: id, p_path: path });
-      if (error) { fail(error, "Could not save the signature"); return false; }
-      toast("Signature saved successfully."); V.employee(id); return true;
-    });
+    if ($("#emSig")) $("#emSig").onclick = () => E.askWay("signature", em, () => V.employee(id));
     // 3.0: an employee linked to a login account cannot be deleted (no Delete button)
     if (em.profile_id) $$("[data-rt-del]").forEach((b) => b.remove());
     // 3.99.458: the language of this employee's notices (SQL 190)
@@ -616,11 +596,8 @@
   };
   const payGrid = (rows, slips, empty, extra = [], edit = (c) => c) => E.grid({ cols: [...extra, ...payCols(slips).map(edit).filter(Boolean)], rows, onRow: true, foot: { amount: sum(rows, "amount") }, empty });
   // the top of the employee page: this month's estimated salary, the unpaid salary, paid and deductions this month
-  const salaryTiles = (em, st) => `<div class="tiles sal-tiles">
-      <div class="tile"><div class="k">Salary</div><div class="v">PHP ${peso(em.monthly_salary)}</div><div class="s">${esc(monthText(nowMonth() + "-01"))}</div></div>
-      <div class="tile ${st.unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid</div><div class="v">PHP ${peso(st.unpaid)}</div><div class="s">Not paid yet</div></div>
-      <div class="tile ok"><div class="k">Paid</div><div class="v">PHP ${peso(st.paidMonth)}</div><div class="s">This month</div></div>
-      <div class="tile ${st.dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions</div><div class="v">PHP ${peso(st.dedMonth)}</div><div class="s">This month</div></div></div>`;
+  const salaryTiles = (em, st) => E.figures([["Salary", `PHP ${peso(em.monthly_salary)}`, "each month"], ["Paid", `PHP ${peso(st.paidMonth)}`, "this month"],
+    ["Deductions", `PHP ${peso(st.dedMonth)}`, "this month"], ["Unpaid", `PHP ${peso(st.unpaid)}`, "not paid yet", st.unpaid > 0 ? "bad" : ""]]);
   // 3.99.841: every line on one row (short words, the numbers never broken) and the place where EMON HASAN signs
   async function salaryStatement(em, acct, st) {
     await E.loadSignatures?.().catch(() => {});
@@ -927,13 +904,12 @@
 
   V.payroll = async () => {
     E.shell("payroll", "Payroll", `${(E.empTabs || E.eoTabs)("payroll")}
-      <div class="options"><fieldset class="opt"><legend>Month</legend><div class="fields"><label for="prMonth">For Month</label><input type="month" id="prMonth" value="${nowMonth()}"></div></fieldset></div>
-      <div class="btnrow act-tiles">${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn ok" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></div>
+      <div id="prTiles">${busy()}</div>
+      <section class="emd-bar pr-bar"><label class="pr-month" for="prMonth">${ic("clock")}<input type="month" id="prMonth" aria-label="Month" value="${nowMonth()}"></label><span class="grow"></span>${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn ok" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></section>
       <div id="prNote"></div>
-      <div class="tiles" id="prTiles"></div>
-      <h3 class="sec-h">Employees</h3><div id="prActive">${busy()}</div>
-      <h3 class="sec-h">Paid This Month</h3><div id="prPays">${busy()}</div>
-      <h3 class="sec-h">Payslips</h3><div id="prRes">${busy()}</div>`);
+      <section class="panel"><h3>Employees</h3><div id="prActive">${busy()}</div></section>
+      <section class="panel"><h3>Paid This Month</h3><div id="prPays">${busy()}</div></section>
+      <section class="panel"><h3>Payslips</h3><div id="prRes">${busy()}</div></section>`);
     let rows = [], staff = [], payRows = [], missing = false;
     const fresh = E.loadGuard();
     const load = async () => {
@@ -963,14 +939,11 @@
       const paidMonth = payRows.reduce((t, x) => t + num(x.amount), 0) + legacyPaid.reduce((t, x) => t + num(x.net_pay), 0);
       const dedMonth = (allSlips.data || []).reduce((t, x) => t + deductionsOf(x), 0);
       const unpaid = bal.rows.reduce((t, b) => t + num(b.balance), 0);
-      $("#prTiles").innerHTML = `<div class="tile ok"><div class="k">Paid · ${esc(monthText(m))}</div><div class="v">PHP ${peso(paidMonth)}</div><div class="s">${E.many(payRows.length + legacyPaid.length, "payment")}</div></div>
-        <div class="tile ${dedMonth > 0 ? "warn" : ""}"><div class="k">Deductions · ${esc(monthText(m))}</div><div class="v">PHP ${peso(dedMonth)}</div><div class="s">On payslips</div></div>
-        <div class="tile ${unpaid > 0 ? "bad" : "ok"}"><div class="k">Unpaid</div><div class="v">PHP ${peso(unpaid)}</div><div class="s">All months</div></div>
-        <div class="tile"><div class="k">Salary Payslips · ${esc(monthText(m))}</div><div class="v">${salBy.size} of ${staff.length}</div><div class="s">Employees with the month's payslip</div></div>`;
-      const notIn = staff.filter((e) => !e.slip).length;
-      $("#prNote").innerHTML = missing ? (isAdmin() ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : "")
-        : notIn ? `<div class="banner warn">${notIn} employee${notIn === 1 ? "" : "s"}: no salary payslip for ${esc(monthText(m))} yet. Press <b>Issue Payslip</b>.</div>`
-        : staff.length ? `<div class="banner ok">✔ Every employee has the salary payslip of ${esc(monthText(m))}.</div>` : "";
+      const no = staff.length - salBy.size;
+      $("#prTiles").innerHTML = E.figures([["Payslips", `${salBy.size} of ${staff.length}`, no > 0 ? `${no} to issue` : "all issued", no > 0 ? "warn" : ""],
+        ["Paid", `PHP ${peso(paidMonth)}`, E.many(payRows.length + legacyPaid.length, "payment")], ["Deductions", `PHP ${peso(dedMonth)}`, "on payslips"],
+        ["Unpaid", `PHP ${peso(unpaid)}`, "all months", unpaid > 0 ? "bad" : ""]]);
+      $("#prNote").innerHTML = missing && isAdmin() ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : "";
       // 3.99.659: the name first and the EOID next; on a phone the payslip no and the net salary stay in the payslip
       $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", get: (r) => r.position || "" },
         { label: "Estimated Salary", key: "monthly_salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Payslip", phone: false, get: (r) => r.slip_no || "—" },
@@ -1048,32 +1021,7 @@
   };
 
   // ---------- job applications ----------
-  const JA_COLS = [
-    { label: "Application No", get: (r) => r.application_no }, { label: "Date", get: (r) => mdy(r.created_at) }, { label: "Applicant", get: (r) => r.full_name },
-    { label: "Position", get: (r) => r.position_title }, { label: "Company", get: (r) => r.company_name }, { label: "Phone", get: (r) => r.phone || "" },
-    { label: "Status", html: (r) => pill(r.status) }, { label: "Approval No", get: (r) => r.approval_no || "" }
-  ];
-  V.jobapps = async () => {
-    E.shell("jobapps", "Job Applications", `${(E.empTabs || E.eoTabs)("jobapps")}
-      <div class="tabs" id="jaF"><button type="button" class="on" data-f="submitted">Waiting for Review</button><button type="button" data-f="approved">Approved</button><button type="button" data-f="rejected">Rejected</button><button type="button" data-f="">All</button></div>
-      <div id="jaRes">${busy()}</div>`);
-    const fresh = E.loadGuard();
-    const run = async (f) => {
-      const ok = fresh(); // 3.35: the tab chosen last wins
-      $("#jaRes").innerHTML = busy();
-      let q = sb.from("job_applications").select("*").order("created_at", { ascending: false });
-      if (f) q = q.eq("status", f);
-      const { data, error } = await q;
-      if (!ok()) return;
-      if (error) return fail(error, "Could not load job applications");
-      const rows = data || [];
-      $("#jaRes").innerHTML = E.grid({ cols: JA_COLS, rows, onRow: true, empty: f === "submitted" ? "No applications waiting." : "No applications here." });
-      E.bindGrid($("#jaRes"), rows, (r) => (location.hash = "jobapp/" + r.id));
-      E.setRecords(`Applications: ${rows.length}`);
-    };
-    $$("#jaF button").forEach((b) => (b.onclick = () => { $$("#jaF button").forEach((x) => x.classList.toggle("on", x === b)); run(b.dataset.f); }));
-    run("submitted");
-  };
+
 
   // The printed job application (laid out like the company's paper template), on one A4 page: the application
   // number, name, phone and email sit under the company name, beside the QR code and the photo.
@@ -1100,7 +1048,7 @@
             ${a.status === "approved" ? `<div class="ja-appr">( APPROVED ) ${esc(a.approval_no || "")} ${esc(E.mdy(a.approved_at))}</div>` : ""}</div></div>
         ${a.blank || !a.application_no ? "" : `<div class="ja-qr"><img class="ja-bar" src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt=""></div>`}
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>
-      <div class="ph-title">${a.blank ? "EMPLOYEE JOB APPLICATION FORM" : "JOB APPLICATION FORM"}</div>`}
+      <div class="ph-title">${a.blank ? "EMPLOYEE REGISTRATION APPLICATION" : "JOB APPLICATION FORM"}</div>`}
       ${E.box("Address Details", `<div class="pgrid2">${E.cell("Present Address", a.present_address)}${E.cell("Permanent Address", a.permanent_address)}
         ${E.cell("Emergency Contact", [a.emergency_name, a.emergency_relation && `(${a.emergency_relation})`].filter(Boolean).join(" "))}${E.cell("Emergency Contact No · Address", [a.emergency_phone, a.emergency_address].filter(Boolean).join(" · "))}</div>`)}
       ${E.box("Personal Information", `<div class="pgrid2">${E.cell("Full Name", a.full_name, "hl")}${E.cell("Father's Name", a.father_name)}${E.cell("Mother's Name", a.mother_name)}${E.cell("Wife's / Husband's Name", a.spouse_name)}
@@ -1140,7 +1088,7 @@
     const chip = (k, v) => (has(v) ? `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>` : "");
     const chips = [chip("EOID No", card?.card_no), chip("Date Hired", mdy(em.date_hired)), chip("Status", up(em.status))].join("");
     const idDoc = [em.id_type, em.id_number].filter(has).join(" · ");
-    const head = E.printHead("EOID APPLICATION FORM", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
+    const head = E.printHead("EMPLOYEE REGISTRATION APPLICATION", appNo ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(appNo)}</b>${a?.created_at ? `<small>${esc(mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + appNo)}" alt="" class="ph-bar"><div class="mono">${esc(appNo)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"');
     // 3.99.697: no Date line beside the applicant's signature (asked by EMON HASAN)
     const sigs = E.sigs(`<b class="eoa-sn">${esc(nm)}</b>Applicant's Signature`, sign ? "Authorized Signature" : `Authorized Signature (${esc(C.company.name)}) / Date`, sign, sig ? { esig: sig } : null).replace('class="psig"', 'class="psig eoa-sigs"');
     return `<div class="eoa">${head}
@@ -1160,20 +1108,20 @@
       ${sigs}
       ${appNo ? `<div class="doc-qr"><img src="${E.qrDataUrl("EMONJA|" + appNo)}" alt="QR code"><small>${esc(appNo)}</small></div>` : ""}</div>`;
   }
-  async function printEoidApp(emOrId, auto = "") {
+  async function printEoidApp(emOrId, auto = "", app = null) {
     const em = emOrId && typeof emOrId === "object" ? emOrId : await Promise.resolve(sb.from("employees").select("*").eq("id", emOrId).maybeSingle()).then((r) => r.data, () => null);
     if (!em) return toast("The employee could not be loaded.", true);
     const [a, cards] = await Promise.all([
       em.job_application_id ? Promise.resolve(sb.from("job_applications").select("*").eq("id", em.job_application_id).maybeSingle()).then((r) => r.data, () => null) : null,
       Promise.resolve(sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: true })).then((r) => r.data || [], () => [])]);
-    const appNo = a?.application_no || cards.find((c) => c.application_no)?.application_no || "";
+    const appNo = app?.no || a?.application_no || cards.find((c) => c.application_no)?.application_no || "";
     const card = [...cards].reverse().find((c) => c.status === "active") || cards[cards.length - 1] || null;
     const [photo, sig] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.empSignature ? E.empSignature(em).catch(() => "") : "", E.loadSignatures?.().catch(() => {})]);
-    E.openPreview(`EOID Application ${appNo || up0(fullName(em))}`, [eoidAppPage(em, a, card, appNo, photo, sig)], { date: a?.created_at || card?.issued_at, file: appNo || up0(fullName(em)), auto, recId: em.id });
+    E.openPreview(`Employee Application ${appNo || up0(fullName(em))}`, [eoidAppPage(em, a, card, appNo, photo, sig)], { date: app?.created_at || a?.created_at || card?.issued_at, file: appNo || up0(fullName(em)), auto, recId: em.id });
   }
   const up0 = (v) => String(v || "").toUpperCase();
   // 3.24: the empty Employee Job Application Form (Download Forms)
-  const printBlankJobApp = () => E.openPreview("Employee Job Application Form", [jobAppPage({ blank: true, company_name: C.company.name }, "")], { undated: true });
+  const printBlankJobApp = () => E.openPreview("Employee Registration Application", [jobAppPage({ blank: true, company_name: C.company.name }, "")], { undated: true });
   async function printJobApp(a, auto = "") { // 3.99.586: auto "pdf": downloads at once; the PDF named by the application no
     const [photo] = await Promise.all([a.photo_path ? E.signedUrl(a.photo_path, 900) : "", E.loadSignatures()]);
     E.openPreview(`${a.form_title ? "EOID Application" : "Job Application"} ${a.application_no || a.full_name || ""}`.trim(), [jobAppPage(a, photo)], { date: a.created_at, file: a.application_no || a.full_name || "", auto });
@@ -1184,7 +1132,7 @@
     const here = E.stillHere();
     const [{ data: a }, att] = await Promise.all([sb.from("job_applications").select("*").eq("id", id).maybeSingle(), E.attachmentsOf("job_application", id)]);
     if (!here()) return; // 3.35: not drawn over the page the person went to
-    if (!a) { $("#main").innerHTML = `<div class="empty">Job application not found. <a href="#jobapps">Back</a></div>`; return; }
+    if (!a) { $("#main").innerHTML = `<div class="empty">Job application not found. <a href="#applications">Back</a></div>`; return; }
     const photo = a.photo_path ? await E.signedUrl(a.photo_path) : "";
     if (!here()) return;
     const signed = att.some((x) => x.kind === "signed_form");
@@ -1199,7 +1147,6 @@
           <div class="ch-ids">${E.idBox("Application No", a.application_no)}${E.idBox("Submitted", mdy(a.created_at))}${E.idBox("Phone", a.phone)}${E.idBox("Email", a.email)}</div></div></section>
       <div class="docgrid">${E.docCard({ key: "ja", title: `Job Application Form ${a.application_no}`, sub: "Print, have the applicant sign it, then upload the signed copy", ownerType: "job_application", ownerId: a.id, att, print: () => printJobApp(a), canUpload: isAdmin(),
         approved: jaApproved(a) ? { name: a.approved_by_name, at: a.approved_at } : null })}</div>
-      ${isAdmin() ? `<div id="jaCard"></div>` : ""}
       ${isAdmin() && a.status === "submitted" ? `<fieldset class="opt review"><legend>EMON HASAN's Approval</legend><ol class="steps">
         <li><b>Print</b> · applicant signs</li>
         <li><b>Upload the form signed by the applicant:</b> ${signed ? `<span class="ok-txt">✔ Uploaded.</span>` : `<span class="bad-txt">not uploaded yet</span> — press <b>Upload Signed Copy</b> on the form card.`}</li>
@@ -1215,8 +1162,7 @@
       </div>
       <h3>Work Experience</h3>${E.grid({ cols: [{ label: "Company", get: (r) => r.company || "" }, { label: "Position", get: (r) => r.position || "" }, { label: "From", get: (r) => r.from || "" }, { label: "To", get: (r) => r.to || "" }], rows: exp, empty: "No previous experience." })}
       <h3>Files</h3>${E.filesHtml(att.filter((x) => x.kind !== "signed_form"), "No requirements uploaded.")}
-      <div class="btnrow rec-foot">${tools("job_applications", a, `Job application ${a.application_no}`, { reload: () => V.jobapp(id), afterDelete: () => (location.hash = "jobapps") })}${E.closeBtns("#jobapps")}</div>`;
-    E.cardJourneyBox?.(a, $("#jaCard")); // 3.99.450: the new employee's ID card, step by step
+      <div class="btnrow rec-foot">${tools("job_applications", a, `Job application ${a.application_no}`, { reload: () => V.jobapp(id), afterDelete: () => (location.hash = "applications") })}${E.closeBtns("#applications")}</div>`;
     E.bindFiles($("#main"));
     E.bindDocCards($("#main"), () => V.jobapp(id));
     bindTools($("#main"));

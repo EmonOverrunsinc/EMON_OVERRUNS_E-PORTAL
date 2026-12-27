@@ -318,42 +318,6 @@
   // (the employee is told to collect it) → collected (signed record uploaded) → active (the Director). Older cards: activate directly.
   const STEPS = [["generated", "GENERATED"], ["waiting_print", "WAITING FOR PRINTING"], ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]];
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
-  // 3.99.450: THE ID CARD JOURNEY, step by step, from the job application to the employee's own PIN (done: green with the
-  // date; the next step: gold with NEXT)
-  // 3.99.662: no PHOTO & SIGNATURE, GENERATED or ARRIVED OFFICE rows: after PRINTING the office marks RECEIVED OFFICE at once
-  const JSTEPS = [["sub", "APPLICATION"], ["appr", "APPROVED"], ["waiting_print", "PRINTING"],
-    ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]]; // 3.99.578: no PIN step (one login password)
-  const JICON = { sub: "doc", appr: "verified", ready: "camera", generated: "idcard", waiting_print: "print", arrived: "building", received: "inbox", collected: "handshake", active: "taskalt" };
-  const shortDay = (iso) => { const [, m, d] = String(iso || "").slice(0, 10).split("-"); return m ? `${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][+m - 1]} ${+d}` : ""; };
-  function journeyHtml({ sub, appr, ready, card, pin }) {
-    const at = stepOf(card), k = !card ? -1 : at === "old" ? 4 : STEPS.findIndex(([v]) => v === at), log = Array.isArray(card?.steps) ? card.steps : [];
-    const when = { sub: sub?.at, appr: appr?.at, pin: pin?.set ? pin.set_at : null }, done = { sub: !!sub, appr: !!appr, ready: !!card || !!ready, pin: !!pin?.set };
-    STEPS.forEach(([v], i) => { done[v] = k >= i; const e = log.filter((x) => x.step === v).pop(); if (e) when[v] = e.at; });
-    if (card && !when.generated) when.generated = card.issued_at;
-    const next = JSTEPS.findIndex(([v]) => !done[v]);
-    // 3.99.627: a progress bar and a timeline: each step with its own icon, done = green with the date, the next step = gold
-    // 3.99.661: no progress box on top (the timeline and the NEXT STEP box show it)
-    return `<ol class="idj">${JSTEPS.map(([v, l], i) => `<li class="${done[v] ? "done" : i === next ? "next" : ""}"><span class="idj-dot">${ic(done[v] ? "check" : JICON[v] || "doc")}</span><b>${l}</b>
-      <small>${done[v] && when[v] ? esc(shortDay(when[v])) : done[v] ? "DONE" : v === "pin" && pin?.one_time ? "ONE-TIME PIN GIVEN" : i === next ? "NEXT" : "WAITING"}</small></li>`).join("")}</ol>`;
-  }
-  // 3.99.460: the card's SYSTEM LOG, small, newest first: every step with when and who
-  const pinStateOf = (empId) => Promise.resolve(sb.rpc("employee_pin_state", { p_employee: empId })).then((r) => (r.error ? null : r.data), () => null);
-  // the job application page: where the new employee's ID card is
-  async function cardJourneyBox(a, el) {
-    if (!el || !isAdmin()) return;
-    let em = null, card = null, sig = null, pin = null;
-    if (a.employee_id) {
-      const [e, c] = await Promise.all([sb.from("employees").select("*").eq("id", a.employee_id).maybeSingle(),
-        sb.from("employee_cards").select("*").eq("employee_id", a.employee_id).eq("status", "active").maybeSingle()]);
-      em = e.data; card = c.data;
-      if (em?.profile_id) sig = (await sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle()).data;
-      pin = await pinStateOf(a.employee_id);
-    }
-    if (!el.isConnected) return;
-    const ready = !!(em && em.photo_path && (sig?.signature_status === "approved" || em.signature_path));
-    el.innerHTML = `<section class="idj-box"><div class="idj-h"><h3>${ic("idcard")} ID Card</h3>${em ? `<a class="btn small" href="#employee/${esc(em.id)}">Open ID Card</a>` : ""}</div>
-      ${journeyHtml({ sub: { at: a.created_at }, appr: a.status === "approved" ? { at: a.approved_at } : null, ready, card, pin })}</section>`;
-  }
   // the paper the employee signs when the card is handed over: all the card data, a coded QR, front and back
   async function collectionRecord(em, card, d) {
     const qr = E.qrDataUrl(`EMONIDC|${card.card_no}|${card.id.replace(/-/g, "").slice(0, 16).toUpperCase()}`);
@@ -427,7 +391,7 @@
             ${ok ? `<div class="ja-appr">( APPROVED ) ${esc(mdy(r.decided_at))}</div>` : ""}</div></div>
         <div class="ja-pcol"><div class="ja-photo">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div>
           <div class="ja-sig">${sig ? `<img src="${esc(sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div></div>
-      <div class="ph-title">EMPLOYEE ID CARD APPLICATION FORM</div>
+      <div class="ph-title">EMPLOYEE REGISTRATION APPLICATION</div>
       ${E.box("Employee Details", `<div class="pgrid2">${E.cell("Full Name", nm, "hl")}${E.cell("Employee No", em.employee_no)}${E.cell("Position", pos)}${E.cell("Date Hired", mdy(em.date_hired))}
         ${E.cell("Phone", em.phone)}${E.cell("Email", em.email)}</div>`)}
       ${E.box(nw ? "EOID Card Issued" : "Current ID Card", `<div class="pgrid2">${E.cell("Card No", card?.card_no)}${E.cell("Card Status", r.status === "pending" && !rn ? "ON HOLD" : String(STATE[card?.status] || card?.status || "").toUpperCase())}
@@ -451,28 +415,16 @@
     // 3.99.527: the PDF is named by the application no (e.g. 2026EOE12001, 3.99.565)
     E.openPreview(`ID Card Application ${r.ref_no} ${fullName(em).toUpperCase()}`, [reissueAppPage(r, em, card, photo, sig, trx)], { trx: trx || (noCode ? "is on the applicant's copy" : r.id), recId: r.id, date: r.filed_at, file: r.ref_no, auto, locked: ["approved", "done", "rejected"].includes(r.status) });
   }
-  const RI_ST = [["sub", "SUBMITTED"], ["hold", "CARD ON HOLD"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]];
-  const RN_ST = [["sub", "SUBMITTED"], ["review", "DIRECTOR REVIEW"], ["appr", "APPROVED"], ["new", "NEW CARD"]]; // 3.99.529: a renewal: the card is not on hold
-  function reissueTrack(r, em) {
-    if (!r) return "";
-    const rn = r.kind === "renewal", L = rn ? RN_ST : RI_ST, rej = r.status === "rejected";
-    const k = r.status === "approved" ? L.length - 1 : r.status === "done" ? L.length : L.length - 3;
-    return `<div class="ri-track${rej ? " rej" : ""}${rn ? " rn" : ""}"><div class="ri-th"><b>${ic(rn ? "clock" : "user")} ${rn ? "Renewal" : "Reissue"} ${esc(r.ref_no || "")}</b><span>${rn ? "RENEWAL OF THE EOID CARD" : esc(r.reason)}${r.details ? ` · ${esc(r.details)}` : ""} · ${esc(mdy(String(r.filed_at).slice(0, 10)))}</span>
-        <button type="button" class="btn small" data-riprint>${ic("print")} Application Form</button></div>
-      ${rej ? `<div class="ri-res bad">${ic("x")} NOT APPROVED${r.decision_note ? ` · ${esc(r.decision_note)}` : ""}${rn ? "" : " · the card works again"}</div>`
-        : `<ol class="ri-steps" style="grid-template-columns:repeat(${L.length},minmax(0,1fr))">${L.map(([, l], i) => `<li class="${i < k ? "done" : i === k ? "now" : ""}"><i>${i < k ? ic("check") : i + 1}</i><b>${l}</b></li>`).join("")}</ol>`}
-      ${em && E.cardChanges ? E.cardChanges(r, em) : ""}</div>`;
-  }
   // ---------- 3.99.806 (SQL 337): the card type, how long it is valid, and the bill ----------
   const TYPES = { nfc: ["NFC Card", "With a chip"], pvc: ["PVC Card", "Hard plastic"], laminated: ["Laminated Card", "Paper, laminated"] };
   const MONTHS = { 3: "3 Months", 6: "6 Months", 12: "1 Year", 24: "2 Years" };
   const plusMonths = (n) => { const [y, m, d] = E.isoToday().split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); if (t.getUTCDate() !== d) t.setUTCDate(0); return t.toISOString().slice(0, 10); };
   const canWriteChip = () => ["app", "web"].includes(E.nfcKind?.());
   // The window of every new card. It resolves to { type, months } or null; the prices come from the server
-  async function cardChoice(em, { title = "Generate New ID", text = "", first = false, lastType = "" } = {}) {
+  async function cardChoice(em, { title = "ID Card", text = "", first = false, lastType = "", lastMonths = 0, go = "Generate" } = {}) {
     const [{ data: P, error }, photo] = await Promise.all([sb.rpc("card_prices"), em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", E.needLib("bwip").catch(() => {})]);
     if (error || !P) { fail(error || new Error("no prices"), /card_prices|PGRST202/.test(error?.message || "") ? "Server update 337 is missing" : "Could not load the ID card prices"); return null; }
-    const pick = { type: TYPES[lastType] ? lastType : "pvc", months: first ? 3 : 12 };
+    const pick = { type: TYPES[lastType] ? lastType : "pvc", months: MONTHS[lastMonths] ? lastMonths : first ? 3 : 12 };
     const opt = (name, value, label, small, price) => `<label class="cch-o"><input type="radio" name="${name}" value="${value}"${String(pick[name]) === String(value) ? " checked" : ""}><span><b>${label}</b>${small ? `<small>${small}</small>` : ""}<em>PHP ${E.peso(price)}</em></span></label>`;
     return new Promise((done) => {
       let out = null;
@@ -488,7 +440,7 @@
         $("#cchBill", m.el).innerHTML = `${lines.map(([l, a]) => `<span>${esc(l)}</span><b>${E.peso(a)}</b>`).join("")}<span class="t">Total</span><b class="t">PHP ${E.peso(total)}</b><small>Valid until ${esc(mdy(until))}</small>`;
         $("#cchCard", m.el).innerHTML = front({ em, photo, card: { card_no: "EOID-NEW", valid_until: until, card_type: pick.type, valid_months: pick.months } });
         $("#cchName", m.el).textContent = pick.months === 3 ? "Temporary Employee ID" : "Employee ID Card";
-        $("#cchGo", m.el).innerHTML = `${ic("plus")} Generate · PHP ${E.peso(total)}`;
+        $("#cchGo", m.el).innerHTML = `${ic("check")} ${esc(go)} · PHP ${E.peso(total)}`;
       };
       m.el.querySelectorAll(".cch input").forEach((i) => (i.onchange = () => { pick[i.name] = i.name === "months" ? Number(i.value) : i.value; paint(); }));
       $("[data-x]", m.el).onclick = () => m.close();
@@ -502,29 +454,20 @@
     if (error || !code) return fail(error || new Error("no code"), "Could not read the card code");
     E.nfcWrite(code, () => toast(`The chip of card ${card.card_no} is written. Print ${card.card_no} on this same card.`));
   }
-  // after a new card is made: its bill, and the chip of an NFC card
-  function cardMade(card) {
-    const nfc = card.card_type === "nfc", can = canWriteChip();
-    const m = E.modal("ID Card Generated", `<div class="ria-done"><span class="ria-done-ic">${ic("check")}</span><small>${esc((TYPES[card.card_type] || [""])[0].toUpperCase())} · ${esc((MONTHS[card.valid_months] || "").toUpperCase())}</small><b class="mono">${esc(card.card_no)}</b>
-        <p>The bill is ready. Next: Send to Printing.${nfc ? `<br>${can ? "Hold a new NFC card on this phone to write its chip." : "To write the chip, open this ID card on an Android phone and press <b>Write NFC Chip</b>."}` : ""}</p></div>`,
-      `<button type="button" class="btn" data-x>Close</button><a class="btn" id="cmBill" href="#collection/${esc(card.fee_cv_id || "")}">${ic("print")} Open Bill</a>${nfc && can ? `<button type="button" class="btn primary" id="cmNfc">${ic("nfc")} Write NFC Chip</button>` : ""}`, { cls: "ria-done-m" });
-    $("[data-x]", m.el).onclick = () => m.close();
-    $("#cmBill", m.el).onclick = () => m.close();
-    if ($("#cmNfc", m.el)) $("#cmNfc", m.el).onclick = () => { m.close(); writeNewChip(card); };
-  }
-  async function idCardTab(em, el, reload) {
+  // Two uses, one code: on the profile (the card in use: print, freeze, cancel, renew, its history) and, with `app`, inside
+  // the application (3.99.848): the picture of the card and the buttons of its steps, from the proof to the activation
+  async function idCardTab(em, el, reload, { app = null } = {}) {
     if (!isAdmin() || !el) return;
-    if (em.approval_status === "pending") { el.innerHTML = `<div class="empty">Approve the employee first.</div>`; return; }
+    if (!app && em.approval_status === "pending") { el.innerHTML = `<div id="idcApp"></div>`; $("#idcApp", el).innerHTML = `<div class="empty">The ID card is made with the application.</div>`; return; }
     el.innerHTML = busy("Loading the ID card");
-    const [cards, prof, ri, pin] = await Promise.all([sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: false }),
-      em.profile_id ? sb.from("profiles").select("signature_status").eq("id", em.profile_id).maybeSingle() : { data: null },
-      sb.from("card_reissue_requests").select("*").eq("employee_id", em.id).order("filed_at", { ascending: false }).limit(1).then((r) => (r.data || [])[0] || null, () => null), pinStateOf(em.id)]);
+    const [cards, ri] = await Promise.all([sb.from("employee_cards").select("*").eq("employee_id", em.id).order("issued_at", { ascending: false }),
+      sb.from("card_reissue_requests").select("*").eq("employee_id", em.id).order("filed_at", { ascending: false }).limit(1).then((r) => (r.data || [])[0] || null, () => null)]);
     if (cards.error) { el.innerHTML = `<div class="hint err">The ID cards could not be loaded. ${/employee_cards/.test(cards.error.message || "") ? "Server update 032 is missing." : esc(E.whyText(cards.error))}</div>`; return; }
     const list = cards.data || [], card = list.find((c) => c.status === "active"), at = stepOf(card);
     const riOpen = ri && ri.status === "pending", riApproved = ri && ri.status === "approved";
     // 3.99.658 (SQL 237): one card at a time: a card in use is CANCELLED first; the new card after a cancel keeps its valid date
     const real = list.filter((c) => c.ended_note !== "MADE BY MISTAKE · UNDONE"), prevCard = real[0];
-    const mayGenerate = !card && (!list.length || riApproved || list.every((c) => c.valid_until < E.isoToday()) || prevCard?.status === "cancelled");
+    const mayApply = em.status !== "terminated" && !riOpen && (!card || card.valid_until < E.isoToday()); // no card in use: a new application
     if (card) saveApprovedCard(em.id);
     await E.needLib("bwip").catch(() => {});
     const [d, bill] = await Promise.all([card ? cardData(em, card) : null, // 3.99.806: and the card's bill (SQL 337)
@@ -534,16 +477,7 @@
     // 3.99.529: RENEWAL opens 1 month before the valid until date; an approved renewal opens Generate New ID (the card works till then)
     const left = card?.valid_until ? Math.round((Date.parse(card.valid_until + "T00:00:00Z") - Date.parse(E.isoToday() + "T00:00:00Z")) / 86400000) : null;
     const renewOpen = !!card && left != null && left <= 30 && !riOpen && !riApproved && em.status !== "terminated";
-    const remake = !!card && riApproved && em.status !== "terminated";
     const live = !!card && !expired; // a card in use: cancel it first, then generate the new one
-    // what Generate New ID needs: a photo, an approved signature, the name and the position
-    // 3.99.505: no login needed: the signature of the login, or the one the Director adds here (SQL 207)
-    const hasSig = prof.data?.signature_status === "approved" || !!em.signature_path;
-    const need = [[!!em.photo_path, "Photo"], [hasSig, "Signature"], [!!(em.first_name && em.last_name), "Name"], [!!em.position, "Position"]];
-    const ready = need.every(([ok]) => ok);
-    // 3.99.733: a photo or signature still missing: the buttons of the profile page itself (one place to change them)
-    const upBtn = { Photo: (ok) => (ok ? "" : `<label class="btn small primary" for="emPhoto">${ic("camera")} Upload Photo</label>`),
-      Signature: (ok) => (ok ? "" : `<label class="btn small primary" for="emSig">${ic("upload")} Upload Signature</label>`) };
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
     // RELEASE prints the release paper; after it, Scan or Upload the signed paper (1 to 3 pages). 3.99.577: the ID card is free (no fee)
@@ -558,17 +492,12 @@
       received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
       old: relBtns }[at] || "";
-    const relText = released ? "Scan or upload the signed paper · 1 to 3 pages" : "Release the card";
-    const riName = ri?.kind === "renewal" ? "Renewal" : "Reissue";
-    const nextText = riOpen ? `${riName} ${ri.ref_no} · ${ri.kind === "renewal" ? "renew the EOID card" : ri.reason} · review it` : remake ? (live ? `${riName} ${ri.ref_no} APPROVED · cancel card ${card.card_no} first, then generate the new ID card` : `${riName} ${ri.ref_no} APPROVED · generate the new ID card`) : renewOpen && (at === "active" || at === "old") ? `EOID card ${left < 0 ? `expired ${-left} day${left === -1 ? "" : "s"} ago` : `ends in ${left} day${left === 1 ? "" : "s"}`} · renew it` : !card ? (!mayGenerate ? "" : riApproved ? `Reissue ${ri.ref_no} APPROVED · generate the new ID card` : ready ? "Generate the ID card" : "Add the photo and the signature, then generate the ID card")
-      : { generated: "Send the card to printing", waiting_print: "Mark the printed card received at the office", arrived: "Mark the card received at the office",
-        received: relText, collected: "Scan the back of the card to activate it", old: relText }[at] || "";
-    const nextBtns = riOpen ? `${act("riOk", "Approve", "check", "primary")}${act("riNo", "Reject", "x")}` : remake ? (live ? act("idcCancel2", "Cancel Card", "x", "danger") : ready ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
-      : renewOpen && (at === "active" || at === "old") ? act("riRenew2", "Renew EOID Card", "clock", "primary") : !card ? (em.status !== "terminated" && ready && mayGenerate ? `<button type="button" class="btn primary" id="idcNew2">${ic("plus")} Generate New ID</button>` : "")
-      : stepBtns;
-    const journey = `${journeyHtml({ sub: { at: em.created_at }, appr: em.approval_status !== "pending" ? { at: em.approved_at || em.created_at } : null, ready, card, pin })}
-      ${nextText ? `<div class="idj-next"><div><small>NEXT STEP</small><b>${esc(nextText)}</b></div><div class="btnrow">${nextBtns}</div></div>` : ""}`;
-    el.innerHTML = `${ri && ri.status !== "done" ? reissueTrack(ri, em) : ""}${journey}${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
+    const nfcBtn = card && (!card.card_type || card.card_type === "nfc") && canWriteChip() ? act("idcNfc", "Write NFC Chip", "nfc") : "";
+    if (app) {
+      if (!card || card.id !== app.card_id) { el.innerHTML = ""; return; }
+      const proof = app.status === "PROOF TO APPROVE", print = proof || at === "active" ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
+      el.innerHTML = `<div class="ap-card"><div class="idc-pair screen">${front(d)}${back(d)}</div></div>${at === "active" ? "" : `<div class="btnrow ap-steps">${proof ? "" : nfcBtn}${print}${proof ? "" : stepBtns}</div>`}`;
+    } else el.innerHTML = `<div id="idcApp"></div>${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>ACCESS FROZEN</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note ? ` · ${esc(em.frozen_note)}` : ""}. The card does not work and the employee cannot sign in.</small></div></div>` : ""}<div class="idc-panel">
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : "No ID card yet."}</div>`}
         <div class="idc-side">
           ${card ? (() => { // 3.99.659: the valid time at a glance (locked; the rule it was made with)
@@ -584,12 +513,10 @@
               ${late ? `<button type="button" class="btn small" id="idcBill">${ic("clock")} Open the Bill for 30 More Days</button>` : ""}`; })() : ""}
               <div class="icl-bar"><i style="width:${pct}%"></i></div>
               <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(String(card.issued_at).slice(0, 10)))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
-          ${!card && em.status !== "terminated" ? `<ul class="idf-need">${need.map(([ok, l]) => `<li class="${ok ? "ok" : "no"}">${ic(ok ? "check" : "x")} <span>${l}</span>${upBtn[l] ? upBtn[l](ok) : ""}</li>`).join("")}</ul>` : ""}
           <div class="btnrow">
-            ${card && (!card.card_type || card.card_type === "nfc") && canWriteChip() ? act("idcNfc", "Write NFC Chip", "nfc") : ""}
-            ${card ? act("idcPrint", at === "generated" ? "Print File (ZIP)" : "Print / Download ID Card", "lock") : ""}
-            ${em.status !== "terminated" && ((!card && mayGenerate) || expired) ? `<button type="button" class="btn primary" id="idcNew"${!ready ? " disabled" : ""}>${ic("plus")} Generate New ID</button>` : ""}
-            ${renewOpen && !(at === "active" || at === "old") ? act("riRenew", "Renew", "clock") : ""}
+            ${at === "active" || at === "old" ? `${nfcBtn}${act("idcPrint", "Print / Download ID Card", "lock")}` : ""}
+            ${mayApply ? act("idcNew", "New Application", "plus", "primary") : ""}
+            ${renewOpen ? act("riRenew", "Renew", "clock", "primary") : ""}
             ${card && !riOpen && !riApproved && em.status !== "terminated" ? act("riApply", "Reissue", "plus") : ""}
             ${card && em.status !== "terminated" && em.profile_id !== E.S.profile.id ? (em.frozen_at ? `<button type="button" class="btn ok" id="idcUnfreeze">${ic("check")} Unfreeze Card</button>` : `<button type="button" class="btn danger" id="idcFreeze">${ic("lock")} Freeze Card</button>`) : ""}
             ${live ? act("idcCancel", "Cancel Card", "x", "danger") : ""}
@@ -599,16 +526,11 @@
       ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Type", get: (r) => (TYPES[r.card_type] || [""])[0] }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
         { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
         { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
-    const again = () => idCardTab(em, el, reload);
-    if ($("#idcNew2", el)) $("#idcNew2", el).onclick = () => $("#idcNew", el)?.click();
-    if ($("#idcCancel2", el)) $("#idcCancel2", el).onclick = () => $("#idcCancel", el)?.click();
+    const again = app ? reload : () => idCardTab(em, el, reload); // a step done in the application: its page shows the next one
+    if (!app) E.appStrip?.(em, $("#idcApp", el), false).then((now) => { if (now) $("#idcNew", el)?.remove(); }); // one application at a time: the open one goes on
     const apply = (kind) => E.cardApply?.({ kind, ...eoidOf(em), after: again }); // 3.99.529: opens with the employee's details
     if ($("#riApply", el)) $("#riApply", el).onclick = () => apply("reissue");
-    ["#riRenew", "#riRenew2"].forEach((b) => { if ($(b, el)) $(b, el).onclick = () => apply("renewal"); });
-    if (ri && $("[data-riprint]", el)) $("[data-riprint]", el).onclick = () => printReissueApp(ri); // 3.99.523
-    const decide = (a) => E.cardDecide?.(ri, a, em, again); // 3.99.529: the changed details are saved on approval
-    if ($("#riOk", el)) $("#riOk", el).onclick = () => decide("approve");
-    if ($("#riNo", el)) $("#riNo", el).onclick = () => decide("reject");
+    if ($("#riRenew", el)) $("#riRenew", el).onclick = () => apply("renewal");
     // 3.99.470: a new card made by mistake: back to the earlier card, ACTIVE (SQL 195)
     if ($("#idfUndo", el)) $("#idfUndo", el).onclick = async () => {
       if (!(await E.confirmBox(`Undo new card <b>${esc(card.card_no)}</b>? The earlier card comes back <b>ACTIVE</b>.`, { title: "Undo New ID", ok: "Undo" }))) return;
@@ -705,12 +627,6 @@
       }
       again();
     };
-    if ($("#idcBlock", el)) $("#idcBlock", el).onclick = async () => {
-      if (!(await E.confirmBox(`Block ID card <b>${esc(card.card_no)}</b> of <b>${esc(fullName(em))}</b>?<br><br>It stops signing in at once and shows <b>BLOCKED</b> when scanned. Then press <b>Generate New ID</b> for a new card.`, { title: "Block Card", ok: "Block Card", danger: true }))) return;
-      const { error } = await sb.rpc("block_employee_card", { p_card: card.id });
-      if (error) return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Server update 111 is missing" : "Could not block the card");
-      toast(`Card ${card.card_no} blocked.`); again();
-    };
     // 3.99.393: freeze (all on hold, no sign-in), unfreeze, blacklist, cancel (SQL 172)
     const why = (title, text, okLabel) => new Promise((resolve) => {
       let done = false;
@@ -724,17 +640,13 @@
     if ($("#idcUnfreeze", el)) $("#idcUnfreeze", el).onclick = async () => { if (!(await E.confirmBox(`Unfreeze <b>${esc(fullName(em))}</b>? The employee can sign in again.`, { title: "Unfreeze Access", ok: "Unfreeze" }))) return; run("unfreeze_employee", { p_employee: em.id }, `${fullName(em)} is unfrozen.`); };
     if ($("#idcBlack", el)) $("#idcBlack", el).onclick = async () => { const n = await why("Blacklist Card", `Blacklist card <b>${esc(card.card_no)}</b>? It can never be used again.`, "Blacklist"); if (n === null) return; run("end_employee_card", { p_card: card.id, p_how: "blacklisted", p_note: n }, `Card ${card.card_no} blacklisted.`); };
     if ($("#idcCancel", el)) $("#idcCancel", el).onclick = async () => {
-      const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops working at once.<br><br>Then press <b>Generate New ID</b> and choose the type and months of the new card.`, "Cancel Card");
+      const n = await why("Cancel Card", `Cancel card <b>${esc(card.card_no)}</b>? It stops working at once. A new card needs a new application.`, "Cancel Card");
       if (n === null || !(await E.directorAuth?.(`Cancel card ${card.card_no}`))) return;
-      run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled. Now generate the new ID card.`);
+      run("end_employee_card", { p_card: card.id, p_how: "cancelled", p_note: n }, `Card ${card.card_no} cancelled.`);
     };
     if ($("#idcNew", el)) $("#idcNew", el).onclick = async () => {
-      if (!ready) return toast(`Needed first: ${need.filter(([ok]) => !ok).map(([, l]) => l).join(", ")}.`, true);
-      const pick = await cardChoice(em, { first: !prevCard, lastType: prevCard?.card_type || "", text: `${card ? `Card <b>${esc(card.card_no)}</b> has expired. ` : ""}New card for <b>${esc(fullName(em))}</b>, with the details as they are now.` });
-      if (!pick) return;
-      const { data, error } = await sb.rpc("issue_employee_card", { p_employee: em.id, p_months: pick.months, p_type: pick.type });
-      if (error) return fail(error, /p_type|PGRST202/.test(error.message || "") ? "Server update 337 is missing" : "Could not generate the ID card");
-      E.eoidsReady?.(true); again(); cardMade(data); // 3.99.553: the new EOID
+      const id = await E.startApp(em, { first: !prevCard, lastType: prevCard?.card_type || "" });
+      if (id) location.hash = "application/" + id;
     };
   }
 
@@ -911,5 +823,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { cardChoice, appSubmitted, cardJourneyBox, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();

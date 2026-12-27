@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.846"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.848"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.846"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.848"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2020,7 +2020,7 @@
     // 2.9: staff who record invoices also record payments (the server allows both)
     payments: ["payments", "invoices"], newpayment: ["payments", "invoices"], payment: ["payments", "invoices"],
     creditmemos: "creditmemos", newcreditmemo: "creditmemos", creditmemo: "creditmemos",
-    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", jobapps: "employees", jobapp: "employees", positions: "employees", payroll: "employees", cardapps: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
+    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", applications: "employees", application: "employees", jobapp: "employees", positions: "employees", payroll: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
     projects: "projects", newproject: "projects", project: "projects",
     billing: "billing", newpaycompany: "billing", paycompany: "billing", newvoucher: "billing", voucher: "billing", ebill: ["billing", "inventory"],
     modina: ["billing", "inventory"],
@@ -2050,9 +2050,9 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", jobapps: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
-  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings" };
+  const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings", jobapps: "applications", cardapps: "applications", newapplication: "newemployee" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
   const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   // 3.99.730: the width is read once and again only when the window changes (reading it in the middle of drawing made
@@ -2931,6 +2931,11 @@
         const { data } = await Promise.resolve(sb.from(tb).select("id").eq(col, dm[2].trim()).limit(1).maybeSingle()).then((r) => r, () => ({ data: null }));
         if (data) { location.hash = `${route}/${data.id}`; return true; }
       }
+    }
+    const ja = /^EMONJA\|(.{1,40})$/i.exec(t); // 3.99.848: the paper of an employee application opens it (Director); all others: Verification
+    if (ja && isAdmin()) {
+      const { rows } = (await window.EO.applicationList?.()) || {}, a = rows?.find((x) => x.no === ja[1].trim().toUpperCase());
+      if (a) { location.hash = "application/" + a.id; return; }
     }
     if (/^EMON[A-Z]*\|/.test(t)) { location.hash = "verify/" + encodeURIComponent(t); return; }
     // 3.99.60: a box sticker (the serial no with QTY, STYLE, BATCH … in its code) opens that box, not a search of all its words
@@ -4880,7 +4885,7 @@
         act: paperBtns("fmSgPrint"), run: () => window.EO.printSignatureForm2() },
       { key: "retform", title: "RETURN RECORD FORM", note: "Returned boxes and items · fill by hand · A4",
         act: paperBtns("fmRtPrint"), run: () => window.EO.printReturnForm2() },
-      { key: "jobapp", title: "EMPLOYEE JOB APPLICATION FORM", note: "New employee · fill by hand · A4",
+      { key: "jobapp", title: "EMPLOYEE REGISTRATION APPLICATION", note: "New employee · fill by hand · A4",
         act: paperBtns("fmJaPrint"), run: () => window.EO.printBlankJobApp() },
       { key: "qc", title: "QC TEST FORM", note: "QC check by hand · A4",
         act: paperBtns("fmQcPrint"), run: () => window.EO.printBlankQc() }
@@ -5263,7 +5268,7 @@
   // 3.99.635: EVERY APPROVAL IS AN AUTHORIZATION: a Director's Approve asks for the login password or the fingerprint
   // first (no approval by pressing a button only). Cancelled: nothing is sent.
   const rpcRaw = sb.rpc.bind(sb);
-  const approving = (name, a) => !!a && (name === "approve_employee" || a.p_ok === true || a.p_action === "approve");
+  const approving = (name, a) => !!a && (name === "approve_employee" || name === "application_verify" || a.p_ok === true || a.p_action === "approve");
   sb.rpc = (name, args, opts) => {
     const auth = window.EO?.directorAuth;
     if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);

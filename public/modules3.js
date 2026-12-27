@@ -384,7 +384,7 @@
     $("#main").innerHTML = waiting ? `<section class="welcome-card"><h2>Welcome, ${esc(S.profile.full_name || "")}!</h2>
       <p>Your employee profile <b>${esc(mine.data.employee_no || "")}</b> is <b>waiting for EMON HASAN's approval</b>. This page opens the portal by itself once it is approved.</p>
       <div class="btnrow"><button type="button" class="btn" id="apCheck">Check Again</button></div></section>` : `<section class="welcome-card"><h2>Welcome, ${esc(S.profile.full_name || "")}!</h2>
-      <p>Your account <b>${esc(S.session.user.email)}</b> is ready. To work with ${esc(C.company.name)}, fill in the paper Employee Job Application Form at the office.
+      <p>Your account <b>${esc(S.session.user.email)}</b> is ready. To work with ${esc(C.company.name)}, apply at the office.
         EMON HASAN adds you as an employee with this email (or links this account to your employee profile). This page opens the portal by itself once that is done.</p>
       <div class="btnrow"><button type="button" class="btn" id="apCheck">Check Again</button></div></section>`;
     $("#apCheck").onclick = () => { S.profile = null; E.route(); };
