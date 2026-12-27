@@ -8231,3 +8231,44 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .page .eoa .eoa-decl { padding-block: 1mm; font-size: 9.6pt; line-height: 1.28; }
 .page .eoa .psig.eoa-sigs { margin-top: 15mm; } .page .eoa .eoa-sn { font-size: 10.4pt; }
 .page .eoa .eoa-end { margin-top: 2mm; }
+
+/* 3.99.855: SMALLER, CLEANER DASHBOARD TOP (EMON HASAN: "Minimize them, clean, clear, little theme"): the greeting, the
+   closed shops, Waiting for you, the numbers and the quick actions are slim white boxes with one thin edge. The theme stays
+   in the letters, the icons and the small badge (computer; on a phone the menu has it); no lights or fireworks inside this page (the menu keeps them) */
+#main.home-pg > * { margin-bottom: 12px !important; }
+#main.home-pg > .home-h { margin: 18px 2px 8px !important; font-size: 11px; letter-spacing: .1em; }
+#main.home-pg > .home-hero, #main.home-pg > .home-hero.xm { gap: 12px; padding: 10px 14px !important; border: 1px solid #e3e9f4; border-radius: 12px; background: #fff; box-shadow: none; color: #0c2f73; flex-wrap: nowrap; align-items: center; }
+#main.home-pg > .home-hero > :is(.xm-lights, .xm-fw) { display: none; }
+#main.home-pg > .home-hero .hero-logo { width: 38px; height: 38px; padding: 3px; border-radius: 10px; box-shadow: 0 0 0 1px #ecd48a; }
+#main.home-pg > .home-hero > div { flex: 1 1 0; min-width: 0; }
+#main.home-pg > .home-hero h2 { display: inline-block; margin: 0 10px 0 0 !important; font-size: 17px !important; color: #1d4fb0; }
+#main.home-pg > .home-hero .hero-date { font-size: 10.5px !important; font-weight: 600; letter-spacing: .06em; color: #5b6b8c; }
+#main.home-pg > .home-hero .welcome { display: inline-block; vertical-align: 2px; }
+#main.home-pg > .home-hero > .xm-badge { flex: none; margin: 0; padding: 3px 10px; font-size: 11.5px; }
+#main.home-pg > .nwd-notice { gap: 10px; align-items: center; padding: 8px 14px; border: 1px solid #f0e2b8; border-radius: 12px; background: #fffdf6; font-size: 13px; line-height: 1.45; }
+#main.home-pg > .nwd-notice[hidden] { display: none; }
+#main.home-pg > .nwd-notice .nwd-ic { width: 24px; height: 24px; background: none; color: #a07a00; } #main.home-pg > .nwd-notice .nwd-ic .ic { width: 18px; height: 18px; }
+#main.home-pg > .nwd-notice b { margin-right: 6px; font-size: 13px; letter-spacing: 0; } #main.home-pg > .nwd-notice p { display: inline; margin: 0; } #main.home-pg > .nwd-notice a { font-weight: 600; text-decoration: none; }
+#main.home-pg > .todo { display: flex; align-items: center; gap: 8px 14px; padding: 8px 14px; border: 1px solid #e3e9f4 !important; border-radius: 12px; box-shadow: none; }
+#main.home-pg > .todo[hidden] { display: none; }
+#main.home-pg > .todo .todo-h { flex: none; margin: 0; font-size: 13.5px; font-weight: 700; }
+#main.home-pg > .todo .todo-h b { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; background: #1d4fb0; }
+#main.home-pg > .todo .todo-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#main.home-pg > .todo .todo-chip { min-height: 34px; gap: 7px; padding: 4px 9px 4px 5px; border: 1px solid #e3e9f4; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 600; }
+#main.home-pg > .todo .todo-chip b { min-width: 22px; height: 22px; border-radius: 7px; font-size: 12px; background: #fdf1c9; color: #0c2f73; }
+#main.home-pg > .todo .todo-chip .ic { width: 13px; height: 13px; }
+#main.home-pg > .tiles { gap: 10px !important; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+#main.home-pg > .tiles .tile { padding: 10px 14px; border: 1px solid #e3e9f4; border-radius: 12px; box-shadow: none; background-image: none !important; }
+#main.home-pg > .tiles .tile .k { font-size: 12px; }
+#main.home-pg > .tiles .tile .v { margin: 0; font-size: 19px; font-weight: 700; }
+#main.home-pg > .tiles .tile .tile-ic { width: 26px; height: 26px; border-radius: 8px; background: #eef3fc; color: #1d4fb0; } #main.home-pg > .tiles .tile .tile-ic .ic { width: 15px; height: 15px; }
+#main.home-pg > .quick:not(.my-work) { gap: 8px; }
+#main.home-pg > .quick:not(.my-work) .qa { min-height: 48px; padding: 7px 10px; border-radius: 12px; box-shadow: none; }
+#main.home-pg > .quick:not(.my-work) .qa-ic { width: 30px; height: 30px; border-radius: 9px; background: #eef3fc; color: #1d4fb0; } #main.home-pg > .quick:not(.my-work) .qa-ic .ic { width: 16px; height: 16px; }
+@media (max-width: 700px) {
+  #main.home-pg > .home-hero, #main.home-pg > .home-hero.xm { padding: 10px 12px !important; gap: 10px; }
+  #main.home-pg > .home-hero h2 { font-size: 16px !important; }
+  #main.home-pg > .home-hero > .xm-badge { display: none; }
+  #main.home-pg > .todo { flex-direction: column; align-items: stretch; }
+  #main.home-pg > .tiles .tile { padding: 9px 11px; } #main.home-pg > .tiles .tile .v { font-size: 16px; }
+}

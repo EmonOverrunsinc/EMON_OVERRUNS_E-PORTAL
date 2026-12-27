@@ -874,7 +874,7 @@
       const el = $("#dClosed");
       if (error || !data?.length || !el) return;
       const one = data.length === 1;
-      el.innerHTML = `<span class="nwd-ic">${ic("clock")}</span><div><b>NON-WORKING DAY TODAY</b><p>${data.map((c) => `<a href="#outlet/${esc(c.outlet_id)}">${esc(c.outlets?.code || "Shop")}${c.outlets?.name && c.outlets.name !== c.outlets.code ? ` · ${esc(c.outlets.name)}` : ""}</a>`).join(", ")} ${one ? "is" : "are"} closed today and ${one ? "opens" : "open"} again tomorrow.</p>${isAdmin() ? "" : `<small>For questions, please call Sir Emon Hasan.</small>`}</div>`;
+      el.innerHTML = `<span class="nwd-ic">${ic("clock")}</span><div><b>Closed today</b><p>${data.map((c) => `<a href="#outlet/${esc(c.outlet_id)}">${esc(c.outlets?.code || "Shop")}${c.outlets?.name && c.outlets.name !== c.outlets.code ? ` · ${esc(c.outlets.name)}` : ""}</a>`).join(", ")} <span>· ${one ? "opens" : "open"} again tomorrow</span></p>${isAdmin() ? "" : `<small>For questions, please call Sir Emon Hasan.</small>`}</div>`;
       el.hidden = false;
     }, () => {});
     const ym = isoToday().slice(0, 7);
