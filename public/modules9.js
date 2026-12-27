@@ -318,6 +318,14 @@
   // (the employee is told to collect it) → collected (signed record uploaded) → active (the Director). Older cards: activate directly.
   const STEPS = [["generated", "GENERATED"], ["waiting_print", "WAITING FOR PRINTING"], ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]];
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
+  // PVC · 6 MONTHS. A card made before the card types (SQL 337) has neither saved: the months come from its two dates, and
+  // it is a PVC card unless its chip was written
+  async function typeLine(card) {
+    let type = card.card_type, months = Number(card.valid_months);
+    if (!type) type = (await sb.rpc("card_chip_state", { p_card: card.id }).then((r) => r.data?.state, () => "")) ? "nfc" : "pvc";
+    if (!months) { const a = new Date(card.issued_at), b = new Date(card.valid_until); months = Math.max(1, Math.round((b - a) / 2629746000)); }
+    return `${{ nfc: "NFC", pvc: "PVC", laminated: "LAMINATED" }[type] || type} · ${(MONTHS[months] || E.many(months, "month")).toUpperCase()}`;
+  }
   // the paper the employee signs when the card is handed over: all the card data, a coded QR, front and back
   async function collectionRecord(em, card, d) {
     const qr = E.qrDataUrl(`EMONIDC|${card.card_no}|${card.id.replace(/-/g, "").slice(0, 16).toUpperCase()}`);
@@ -332,9 +340,9 @@
     const bs = E.stampOf?.(did, "EMON HASAN", "", true) || {};
     const boss = E.stampHtml?.({ ...bs, name: "EMON HASAN", eoid: bs.eoid || "EO-20260601", boss: true, date: mdy(card.collected_at || E.isoToday()).toUpperCase() }) || `<b>EMON HASAN</b>`;
     // 3.99.394: a one-time TEMPORARY PIN for the employee, printed on this paper (SQL 173)
-    const page = `<div class="idcol">${E.printHead ? E.printHead("EMPLOYEE IDENTIFICATION CARD", `<div class="soa-no"><small>CARD NO</small><b class="mono">${esc(card.card_no)}</b><small>${esc(mdy(E.isoToday()).toUpperCase())}</small></div>`).replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="ph-sub">COLLECTION · PHYSICAL CARD</div>') : `<h2>COLLECTION · EMPLOYEE IDENTIFICATION CARD</h2>`}
+    const page = `<div class="idcol">${E.printHead ? E.printHead("EMPLOYEE IDENTIFICATION CARD", "").replace('<i class="ph-gl"></i>', '<i class="ph-gl"></i><div class="ph-sub">COLLECTION · PHYSICAL CARD</div>') : `<h2>COLLECTION · EMPLOYEE IDENTIFICATION CARD</h2>`}
       <div class="idcol-top"><table class="idcol-t"><tbody>
-        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName)])}</tbody></table>
+        ${pairRows([cell("APPLICATION NO", card.application_no || app?.application_no || d.appNo, 1), cell("APPLICATION DATE", mdy(app?.created_at || em.created_at).toUpperCase()), cell("NAME", nm), cell("POSITION", String(em.position || "").toUpperCase()), cell("CARD NO", card.card_no, 1), cell("ISSUED", mdy(card.issued_at).toUpperCase()), cell("VALID UNTIL", mdy(card.valid_until).toUpperCase()), cell("RECEIVED AT OFFICE", card.received_at ? mdy(card.received_at).toUpperCase() : "—"), cell("STATUS", stepName), cell("CARD TYPE", await typeLine(card))])}</tbody></table>
         <div class="idcol-qr">${qr ? `<img src="${qr}" alt="">` : ""}<small>SCAN TO VERIFY</small></div></div>
       <div class="idcol-cards">${front(d)}${back(d)}</div>
       <div class="idcol-terms"><h4>IMPORTANT</h4><ol>
@@ -346,7 +354,7 @@
       <div class="idcol-stampbox"><div class="idcol-agree"><b>☑ I HAVE READ AND I AGREE</b><span>I, ${esc(nm)}, have read and agree to all the rules above, and I received my Employee ID card ${esc(card.card_no)} in good condition.</span></div><div class="idcol-rstamp"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>RELEASED</b><small>${esc(E.shopDate ? E.shopDate(card.collected_at || E.isoToday()) : mdy(card.collected_at || E.isoToday()).toUpperCase())}</small><i>EMON OVERRUNS OFFICE</i></div></div>
       <div class="idcol-sign"><div><div class="sl"></div><small>RECEIVED BY · SIGNATURE</small></div>
         <div><div class="sl"></div><small class="idcol-by">ISSUED BY</small><div class="idcol-boss">${boss}</div></div></div></div>`;
-    E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { date: card.received_at || card.issued_at, trx: card.id, locked: true }); // 3.99.555: locked
+    E.openPreview(`ID CARD COLLECTION ${nm} ${card.card_no}`, [page], { date: card.received_at || card.issued_at, trx: card.id, locked: true, topLeft: `${card.card_no} · NAME ${nm}` }); // 3.99.555: locked
   }
   // 3.99.471: ID CARD REISSUE APPLICATION; 3.99.529: the EOID CARD APPLICATION (renewal / reissue, with the employee's details,
   // Next · Next · Submit) is in modules18.js (E.cardApply); this name stays for the pages that call it
@@ -471,7 +479,50 @@
       const { data, error } = await sb.rpc("card_chip_check", { p_card: card.id, p_code: code, p_chip: chip, p_new: written });
       if (error) return fail(error, error.code === "PGRST202" ? "Server update 345 is missing" : "Could not check the chip");
       toast(data.state === "ok" ? `NFC match OK · ${card.card_no}` : `This chip does not match card ${card.card_no}.`, data.state !== "ok"); after?.();
-    }, { title: "Check NFC Chip", hint: `Hold card ${card.card_no} on the back of the phone again.`, any: true });
+    }, { title: "Check NFC Chip", hint: `Hold card ${card.card_no} on the back of the phone again.`, any: true,
+      ask: written ? null : async (_chip, code) => { const no = String(code || "").split("|")[1]; return no && no !== card.card_no ? `This is card ${no}, not card ${card.card_no}. Nothing was changed.` : ""; } });
+  }
+  // The status of a chip, one look everywhere: on the card, on the employee page and in My Profile
+  const chipDate = (at) => (at ? mdy(new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })) : "");
+  const chipPill = (chip, id, press) => { const good = chip.state === "ok", day = chipDate(chip.at);
+    return `<button type="button" class="nfc-st ${good ? "ok" : "bad"}" id="${id}"${press ? ' title="Check the chip again"' : " disabled"}>${ic(good ? "check" : "x")}<b>${good ? "VERIFIED · NFC MATCH OK" : "NFC REVOKED"}</b>${day ? `<small>${ic("lock")} ${esc(day)}</small>` : ""}</button>`; };
+  // 3.99.858 (SQL 349): My Profile, once the chip is written: the employee holds the own card on the phone and sees VERIFIED
+  async function myNfcCard(before) {
+    const { data: c } = await sb.rpc("my_card_chip"); // before SQL 349, or no chip yet: nothing shows
+    if (!c?.state || !before?.isConnected) return;
+    const old = $("#mpNfc"), box = document.createElement("section"), good = c.state === "ok";
+    box.className = "me-tile"; box.id = "mpNfc";
+    box.innerHTML = `<span class="pin-ic">${ic("nfc")}</span><div class="pin-m"><b>NFC Card ${good ? (c.verified_at ? E.pill("approved", "VERIFIED") : E.pill("pending", "NOT VERIFIED")) : E.pill("rejected", "REVOKED")}</b>
+        <small><span class="mono">${esc(c.card_no)}</span>${!good ? " · Ask the Director to check your ID card." : c.verified_at ? ` · Last verified ${esc(E.dateTime(c.verified_at))}` : ""}</small>${good && !canWriteChip() ? "<small>Verify it in the Android app.</small>" : ""}</div>
+      ${good && canWriteChip() ? `<div class="pin-act"><button type="button" class="btn ${c.verified_at ? "" : "primary"}" id="mpNfcGo">${ic("nfc")} Verify NFC Card</button></div>` : ""}`;
+    if (old) old.replaceWith(box); else before.before(box);
+    if ($("#mpNfcGo")) $("#mpNfcGo").onclick = () => E.nfcScan(() => { toast("VERIFIED · NFC match OK"); myNfcCard(box); }, { title: "Verify NFC Card", hint: "Hold your ID card on the back of the phone.",
+      ask: async (chip, code) => {
+        const { data, error } = await sb.rpc("my_card_verify", { p_code: code, p_chip: chip, p_name: E.deviceName?.() || "" });
+        return error ? E.whyText(error) : data?.ok ? "" : data?.why || "The card was not verified.";
+      } });
+  }
+  // The employee page of the Director shows the status of the card's chip, whatever it is, and checks a card: held on the
+  // phone, or on the USB reader of a computer. That reader gives a part of the number only: it says whose card it is, not VERIFIED
+  async function empNfc(em, el, tapped = "") {
+    if (!el) return;
+    const { data: card } = await sb.from("employee_cards").select("id, card_no, card_type").eq("employee_id", em.id).eq("status", "active").order("issued_at", { ascending: false }).limit(1).maybeSingle();
+    const nfc = card && (!card.card_type || card.card_type === "nfc");
+    const { data: chip, error } = nfc ? await sb.rpc("card_chip_state", { p_card: card.id }) : {};
+    if (!el.isConnected) return;
+    if (error) { el.innerHTML = ""; return; }
+    const phone = canWriteChip(), reader = E.nfcKind?.() === "reader", again = (t) => empNfc(em, el, t);
+    const none = (t) => `<span class="nfc-st none">${ic("nfc")}<b>${t}</b></span>`;
+    if (!chip?.state) { el.innerHTML = none(!card ? "NO ID CARD IN USE" : !nfc ? "CARD WITHOUT NFC" : "NFC NOT WRITTEN YET"); return; }
+    el.innerHTML = `${chipPill(chip, "emNfcSt")}${phone || reader ? `<button type="button" class="btn small" id="emNfcChk">${ic("nfc")} Check Card</button>` : ""}
+      ${tapped || (chip.verified_at ? `<small>Verified by the employee ${esc(chipDate(chip.verified_at))}</small>` : "")}`;
+    if (phone) $("#emNfcChk", el).onclick = () => checkChip(card, () => again());
+    else if (reader) $("#emNfcChk", el).onclick = () => E.nfcScan(() => {}, { title: "Check Card", onNumber: async (n) => {
+      const { data, error: bad } = await sb.rpc("card_by_reader", { p_number: n, p_name: E.deviceName?.() || "" });
+      if (bad) return fail(bad, "Could not check the card");
+      const mine = data?.state === "ok" && data.card_no === card.card_no;
+      again(`<small class="nfc-tap ${mine ? "ok" : "bad"}">${mine ? `Card ${esc(card.card_no)} of this employee. Check for a copy with the phone.` : data?.state === "ok" ? `This is card ${esc(data.card_no)}, not of this employee.` : data?.state === "many" ? "More than one card fits. Check it with the phone." : "This card is not known."}</small>`);
+    } });
   }
   // Two uses, one code: on the profile (the card in use: print, freeze, cancel, renew, its history) and, with `app`, inside
   // the application (3.99.848): the picture of the card and the buttons of its steps, from the proof to the activation
@@ -513,8 +564,7 @@
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
       old: relBtns }[at] || "";
     // written and matched: only its status (press it to check the chip again); not matched: REVOKED and Write Again
-    const st = chip?.state || "", chipDay = chip?.at ? mdy(new Date(chip.at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })) : "";
-    const nfcSt = !hasChip || !st ? "" : `<button type="button" class="nfc-st ${st === "ok" ? "ok" : "bad"}" id="idcChk"${canWriteChip() ? ' title="Check the chip again"' : " disabled"}>${ic(st === "ok" ? "check" : "x")}<b>${st === "ok" ? "VERIFIED · NFC MATCH OK" : "NFC REVOKED"}</b>${chipDay ? `<small>${ic("lock")} ${esc(chipDay)}</small>` : ""}</button>`;
+    const st = chip?.state || "", nfcSt = !hasChip || !st ? "" : chipPill(chip, "idcChk", canWriteChip());
     const nfcBtn = nfcSt + (hasChip && st !== "ok" && canWriteChip() ? act("idcNfc", st ? "Write NFC Again" : "Write NFC Chip", "nfc") : "");
     // the stamp on the screen: DRAFT ONLY until the card is given, then RELEASED, then ACTIVE (the print has none)
     const stamp = expired || em.frozen_at ? "" : at === "collected" ? " st-rel" : at === "active" ? " st-act" : "";
@@ -866,5 +916,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { empSignPath, cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { myNfcCard, empNfc, empSignPath, cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, reissueForm, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();
