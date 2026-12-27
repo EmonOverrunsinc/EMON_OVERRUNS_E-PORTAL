@@ -1088,3 +1088,15 @@ test("the code of a card in another chip is a copy", { skip }, () => {
   assert.throws(() => as("boss", `${CARD345} ${check("08112233", true)}`), /can be copied/);
   assert.throws(() => as("boss", `${CARD345} ${check("", true)}`), /Update the app/);
 });
+test("a USB card reader fills in the EOID, and nothing more", { skip }, () => {
+  const save = (chip) => `reset role; insert into private.employee_card_chips (card_id, key_hash, chip_id, matched_at) values (:'card', 'x', '${chip}', now()) on conflict (card_id) do update set chip_id = excluded.chip_id, revoked_at = null;`;
+  const anon = `select set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('request.jwt.claim.sub', '', true) \\g /dev/null
+    set local role anon;`;
+  const tap = (n) => `select r ->> 'state' || coalesce(' ' || (r ->> 'card_no'), '') from public.card_by_reader('${n}', 'pc') r;`;
+  // 2124547208 = 7EA20488 (his reader), 2282005118 = 8804A27E (the other way around); another card, a short number, a text, too big
+  assert.equal(as("boss", `${CARD345} ${save("04A27E11223344")} ${anon} ${["2124547208", "2282005118", "2124547209", "12345678", "hello", "9999999999"].map(tap).join(" ")}
+    reset role; update public.employee_cards set status = 'blocked' where id = :'card'; ${anon} ${tap("2124547208")}`),
+  "ok EOID-2026-9345\nok EOID-2026-9345\nunknown\nunknown\nunknown\nunknown\nunknown");
+  assert.equal(as("boss", `${CARD345} ${save("04A27E11223344")} reset role; select coalesce(max(id), 0) as was from public.login_log \\gset
+    ${anon} ${tap("2124547208")} reset role; select event || ' ' || note || ' ' || device_name from public.login_log where id > :was;`), "ok EOID-2026-9345\nnfc_used EOID-2026-9345 · USB READER PC");
+});
