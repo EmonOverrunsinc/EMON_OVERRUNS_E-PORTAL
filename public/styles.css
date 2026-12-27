@@ -8232,7 +8232,7 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .page .eoa .psig.eoa-sigs { margin-top: 15mm; } .page .eoa .eoa-sn { font-size: 10.4pt; }
 .page .eoa .eoa-end { margin-top: 2mm; }
 
-/* 3.99.855: SMALLER, CLEANER DASHBOARD TOP (EMON HASAN: "Minimize them, clean, clear, little theme"): the greeting, the
+/* 3.99.857: SMALLER, CLEANER DASHBOARD TOP (EMON HASAN: "Minimize them, clean, clear, little theme"): the greeting, the
    closed shops, Waiting for you, the numbers and the quick actions are slim white boxes with one thin edge. The theme stays
    in the letters, the icons and the small badge (computer; on a phone the menu has it); no lights or fireworks inside this page (the menu keeps them) */
 #main.home-pg > * { margin-bottom: 12px !important; }
@@ -8272,3 +8272,6 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
   #main.home-pg > .todo { flex-direction: column; align-items: stretch; }
   #main.home-pg > .tiles .tile { padding: 9px 11px; } #main.home-pg > .tiles .tile .v { font-size: 16px; }
 }
+/* 3.99.856: after the papers are checked only the photo and the signature stand on the application */
+.cps.two { grid-template-columns: 1fr 1fr; }
+@media (min-width: 761px) { #main .cps.two .cp:nth-child(-n+2) .cp-b { grid-auto-flow: column; } }
