@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.850"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.851"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.850"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.851"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1404,7 +1404,7 @@
       if (/EO[0-9A-F]{40}/i.test(v)) return toast("Customers cannot sign in. Only employees sign in, with their ID card.", true); // 3.99.640
       toast("This QR code is not an EMON OVERRUNS employee ID card.", true);
     }, { title: "Scan Your EOID Card", hint: "Hold your employee ID card (the QR code on the back) in front of the camera.", photo: false });
-    if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code, chip) => renderCardLogin(code, true, chip));
+    if ($("#lgNfc")) $("#lgNfc").onclick = () => nfcScan((code, chip) => renderCardLogin(code, true, chip), { onNumber: readerCard });
     // 3.99.11: Sign In says why it did not work in a box that stays under the button (and that it worked)
     const lgSay = (cls, html) => {
       $("#lgProblem")?.remove();
@@ -1412,12 +1412,35 @@
     };
     // 3.99.93: shown ONCE: in the box under the button (onlyBox), or there and as a note at the top
     const lgFail = (say, server, onlyBox) => { lgSay("err", `<b>${esc(say)}</b>${server && server !== true ? `<br><span class="muted">Server: ${esc(server)}</span>` : ""}`); if (!(onlyBox || server === true)) toast(say, true); };
+    // 3.99.851: the card on a USB card reader fills in the EOID; the password is always typed
+    const readerCard = async (n) => {
+      const form = $("#lgForm");
+      if (!form || $("button[type=submit]", form).disabled) return;
+      fieldErr("lgId", ""); fieldErr("lgPass", "");
+      lgSay("info", `<span class="spin sm"></span> Reading the ID card…`);
+      await window.EO.placeReady;
+      const { data, error } = await within(30000, sb.rpc("card_by_reader", { p_number: n, p_name: thisDevice() }), { error: { message: "No answer" } });
+      if (!form.isConnected) return;
+      if (error) {
+        console.error(error.message);
+        return lgFail(error.code === "PGRST202" ? "The card reader is not ready yet: server update 347 is missing. Type your EOID." : /too many/i.test(error.message || "") ? "Too many tries. Wait 1 minute, then try again." : "The ID card could not be checked. Check your internet, then try again.", "", true);
+      }
+      if (data?.state !== "ok") {
+        $("#lgId").focus();
+        return lgFail(data?.state === "many" ? "This reader cannot tell this card from another one. Type your EOID." : "This card is not saved in the BMS. Type your EOID, or use the QR code of the card.", "", true);
+      }
+      $("#lgId").value = data.card_no;
+      lgSay("ok", `<b>✔ ${esc(data.card_no)}</b> Type your password.`);
+      $("#lgPass").focus(); $("#lgPass").select();
+    };
+    onReader = (n) => { if ($("#lgForm")) readerCard(n); else onReader = null; };
     $("#lgId").oninput = () => fieldErr("lgId", "");
     $("#lgPass").oninput = () => fieldErr("lgPass", "");
     $("#lgForm").onsubmit = async (e) => {
       e.preventDefault();
       $("#lgProblem")?.remove();
       const form = e.target, id = recNo($("#lgId").value), password = $("#lgPass").value;
+      if (nfcKind() === "reader" && /^\d{8,10}$/.test(id)) { $("#lgId").value = ""; return readerCard(id); } // a slow card reader
       if (!id) fieldErr("lgId", "Type your login.");
       if (!password) fieldErr("lgPass", "Type your password.");
       if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
@@ -1491,19 +1514,45 @@
     return m ? `EMONID|${m[1]}|${m[2]}`.toUpperCase() : CARD_CODE.test(t) ? t.toUpperCase() : "";
   }
   // how this device reads a chip: app (the Android app 3.8), oldapp, web (Chrome on Android), iphone (by itself), other
-  // (another Android browser), "" = none (computers, iPad)
+  // (another Android browser),
+  // reader = a computer: a USB card reader, "" = none (iPad)
   function nfcKind() {
     if (window.EOAndroid) return window.EOAndroid.nfcState ? (window.EOAndroid.nfcState() === "none" ? "" : "app") : "oldapp";
     const ua = navigator.userAgent;
     if (/iPhone/.test(ua)) return "iphone";
-    return !/Android/.test(ua) ? "" : "NDEFReader" in window ? "web" : "other";
+    if (/Android/.test(ua)) return "NDEFReader" in window ? "web" : "other";
+    return /iPad|Mobi/.test(ua) || navigator.maxTouchPoints > 1 && /Macintosh/.test(ua) ? "" : "reader";
+  }
+  // 3.99.851 (SQL 347): A USB CARD READER on a computer works like a keyboard: it types the number of the card (8 to 10
+  // digits) and Enter, in whatever box is open. Nobody types that fast, so the number is caught here and taken out of the
+  // box again: in the Password box it would count as a wrong password. onReader: the open Sign In page or NFC window.
+  let onReader = null, readerKeys = "", readerAt = 0, readerWait = 0, readerDone = 0;
+  document.addEventListener("keydown", (e) => {
+    if (!onReader || e.ctrlKey || e.altKey || e.metaKey) return;
+    const now = e.timeStamp, fast = now - readerAt < 60;
+    if (/^\d$/.test(e.key)) {
+      clearTimeout(readerWait);
+      readerKeys = fast ? readerKeys + e.key : e.key; readerAt = now;
+      if (/^\d{8,10}$/.test(readerKeys)) readerWait = setTimeout(readerTake, 150); // a reader without Enter
+    } else if (e.key === "Enter" && (now - readerDone < 600 || fast && /^\d{8,10}$/.test(readerKeys))) {
+      e.preventDefault(); e.stopPropagation(); readerTake();
+    } else { clearTimeout(readerWait); readerKeys = ""; }
+  }, true);
+  function readerTake() {
+    clearTimeout(readerWait);
+    const n = readerKeys, box = document.activeElement;
+    readerKeys = "";
+    if (!n || !onReader) return;
+    readerDone = window.performance.now();
+    if (box?.tagName === "INPUT" && box.value.endsWith(n)) box.value = box.value.slice(0, -n.length);
+    onReader(n);
   }
   // One NFC window for both: scan (onCode gets the card code) and write (the chip of a new card gets its code)
-  function nfcWindow({ title, hint, write = "", onText, onDone }) {
-    const kind = nfcKind(), stopper = new AbortController();
+  function nfcWindow({ title, hint, write = "", onText, onDone, onNumber }) {
+    const kind = nfcKind(), stopper = new AbortController(), before = onReader;
     let done = false, asking = false;
     const m = modal(title, `<div class="nfc-view"><span class="nfc-ic">${wayArt("nfc")}</span></div><div class="scan-msg" id="nfMsg" role="status">${esc(hint)}</div>`,
-      `<button type="button" class="btn primary" id="nfAgain" hidden>Try Again</button><button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
+      `<button type="button" class="btn primary" id="nfAgain" hidden>Try Again</button><button type="button" class="btn" data-close>Close</button>`, { cls: "nfc-modal", onClose: () => { done = true; stopper.abort(); if (kind === "reader") onReader = before; if (kind === "app") { window.__eoNfc = null; window.EOAndroid.nfcStop(); } } });
     $("[data-close]", m.el).onclick = m.close;
     const msg = (t, bad) => { const e = $("#nfMsg", m.el); if (!e) return; e.textContent = t; e.classList.toggle("bad", !!bad); m.el.classList.toggle("nfc-off", !!bad); };
     const ok = (fn) => { if (done) return; try { navigator.vibrate?.(60); } catch (_) {} m.close(); fn(); };
@@ -1528,6 +1577,9 @@
         nfc.onreading = (e) => read(Array.from(e.message.records, (r) => (r.data ? new TextDecoder().decode(r.data) : "")).find(chipCode) || "", e.serialNumber);
         nfc.scan({ signal: stopper.signal }).catch(fail);
       }
+    } else if (kind === "reader" && onNumber) {
+      msg("Put your ID card on the USB card reader of this computer.");
+      onReader = (n) => ok(() => onNumber(n));
     } else {
       msg({ oldapp: "Please update the app first: NFC needs version 3.8 of the Android app.",
         iphone: write ? "An iPhone cannot write the chip. Use an Android phone." : "Hold the ID card at the top of the iPhone, then press the notice that shows. Your sign-in opens by itself.",
@@ -1536,7 +1588,7 @@
   }
   // any: the check of a chip (3.99.849) takes an empty or strange chip too, as ""
   // ask: the server is asked about the chip first (3.99.850): its reason stays in the window, and another card can be held
-  const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false, ask = null } = {}) => nfcWindow({ title, hint,
+  const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false, ask = null, onNumber } = {}) => nfcWindow({ title, hint, onNumber,
     onText: async (t, ok, chip) => { const code = chipCode(t); if (!code && !any) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; const why = ask ? await ask(chip, code) : ""; if (why) return why; ok(() => onCode(code, chip)); return ""; } });
   // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
   const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
