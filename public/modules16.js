@@ -533,7 +533,7 @@
   const EV = { started: "RECORD STARTED", signed_in: "SIGNED IN", new_ip: "NEW IP ADDRESS", wrong_password: "WRONG PASSWORD", blocked: "BLOCKED", opened: "OPENED", closed: "DEVICE CLOSED", not_confirmed: "NOT CONFIRMED", history_opened: "WORK HISTORY OPENED",
     device_asked: "ASKED THE TRUSTED DEVICE", device_yes: "SAID YES TO A NEW DEVICE", device_no: "SAID NO TO A NEW DEVICE", device_code_wrong: "WRONG DEVICE CODE", trust_asked: "TRUSTED DEVICE REQUEST", trusted: "TRUSTED DEVICE",
     otp_on: "AUTHENTICATOR APP LINKED", otp_off: "AUTHENTICATOR APP REMOVED", otp_codes: "NEW RECOVERY CODES", passcode_on: "PASSCODE SAVED", passcode_off: "PASSCODE REMOVED",
-    nfc_used: "NFC CARD USED", nfc_login: "SIGNED IN WITH NFC", nfc_match: "NFC MATCH OK", nfc_revoked: "NFC REVOKED", nfc_unknown: "UNKNOWN NFC CARD", nfc_copy: "COPIED NFC CARD" };
+    nfc_used: "NFC CARD USED", nfc_login: "SIGNED IN WITH NFC", nfc_match: "NFC MATCH OK", nfc_authorized: "AUTHORIZED WITH NFC", nfc_revoked: "NFC REVOKED", nfc_unknown: "UNKNOWN NFC CARD", nfc_copy: "COPIED NFC CARD" };
   E.loginEvents = EV;
   const dayOf = (t) => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10); // the day in Manila
   const logRow = (x, who) => `<a class="lr-row ${x.suspicious ? "bad" : ""}" href="#tracking/logins/${dayOf(x.at)}" title="Show this day on the map"><b>${esc(EV[x.event] || x.event)}</b><time>${esc(fmt(x.at))}</time>

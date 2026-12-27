@@ -1083,8 +1083,45 @@ test("the code of a card in another chip is a copy", { skip }, () => {
   assert.equal(as("boss", `${CARD345} ${check(A, true)} ${check(A, false)} ${check(B, false)} ${check(A, false)} ${anon} ${use("04:a1:b2:c3:d4:e5:f6")} ${use(B)} ${use("08112233")} ${use("")}
     reset role; select count(*) from public.login_log where event = 'nfc_copy' and note like 'EOID-2026-9345%'; select count(*) from public.notifications where title = 'LOGIN BLOCKED: COPIED NFC CARD';`),
   "ok\nok\nrevoked\nok\nfine\ncopy\ncopy\nfine\n2\n2");
-  // a new chip for the card: the old one is the copy now
-  assert.equal(as("boss", `${CARD345} ${check(A, true)} ${check(B, true)} ${anon} ${use(A)} ${use(B)}`), "ok\nok\ncopy\nfine");
   assert.throws(() => as("boss", `${CARD345} ${check("08112233", true)}`), /can be copied/);
   assert.throws(() => as("boss", `${CARD345} ${check("", true)}`), /Update the app/);
+});
+test("the scan of the Director's own NFC card authorizes one time, and only approvals", { skip }, () => {
+  const S = "50000000-0000-4000-8000-000000000001", A = "04A1B2C3D4E5F6", o = { session: S, headers: JSON.stringify({ "x-client-info": "supabase-js-web/2 eo-device/boss-device-0123456789" }) };
+  const GOOD = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))", ok = (f) => `select coalesce(${f} ->> 'why', 'ok');`, scan = (chip = A, code = GOOD) => ok(`public.card_authorize(${code}, '${chip}', 'phone')`);
+  const mine = (who, stage = "active") => `${CARD345} reset role; set local session_replication_role = replica; update public.employees set profile_id = '${U[who]}' where id = '${EMP}'; update public.employee_cards set stage = '${stage}' where id = :'card'; update private.employee_card_keys set secret = upper(secret) where card_id = :'card'; set local session_replication_role = origin;
+    insert into private.employee_card_chips (card_id, key_hash, chip_id, matched_at) values (:'card', private.card_key_hash(:'card'), '${A}', now()); set local role authenticated;`;
+  const approve = ok("public.director_authorize('', '')"), NO = /^Fingerprint not confirmed/;
+  let r = as("boss", `${mine("boss")} ${approve} ${scan()} ${ok("public.vault_open('')")} ${approve} ${approve} ${scan()} reset role; update private.card_passes set until = now() - interval '1 second'; set local role authenticated; ${approve}
+    reset role; select event || ' ' || note from public.login_log where event = 'nfc_authorized' order by id desc limit 1;`, o).split("\n");
+  assert.match(r[0], NO); assert.equal(r[1], "ok"); assert.match(r[2], NO, "Settings asks for the password"); assert.equal(r[3], "ok"); assert.match(r[4], NO, "one scan, one time");
+  assert.equal(r[5], "ok"); assert.match(r[6], NO, "too late"); assert.equal(r[7], "nfc_authorized EOID-2026-9345");
+  r = as("boss", `${mine("boss")} ${scan("04FFFFFFFFFFFF")} ${scan("")} ${scan(A, "'EMONID|EOID-2026-9345|' || upper(repeat('cd', 20))")} ${approve}`, o).split("\n");
+  assert.deepEqual(r.slice(0, 3), ["COPIED CARD. It cannot authorize.", "This phone did not read the number of the chip. Update the app, then try again.", "This ID card is not valid."]); assert.match(r[3], NO);
+  assert.equal(as("boss", `${mine("boss", "collected")} ${scan()}`, o), "This ID card is not active yet.");
+  assert.equal(as("boss", `${mine("money")} ${scan()}`, o), "Only a Director's ID card can authorize.");
+  // a staff login: the Director's card authorizes there, the scan of another sign in does not count
+  const staff = { session: S, ...from("good") };
+  r = as("money", `${mine("boss")} ${ok(`public.director_authorize(${GOOD}, '')`)} ${scan()} ${ok(`public.director_authorize(${GOOD}, '')`)}`, staff).split("\n");
+  assert.match(r[0], NO); assert.deepEqual(r.slice(1), ["ok", "ok"]);
+  assert.throws(() => as("boss", `${mine("boss")} ${scan()}`, { ...o, session: "" }), /Sign in first/);
+  assert.throws(() => as(null, `select public.card_authorize('', '')`), /permission denied/);
+});
+test("a chip belongs to one ID card for good", { skip }, () => {
+  const A = "04A1B2C3D4E5F6", B = "04FFFFFFFFFFFF", code = (no, k) => `'EMONID|${no}|' || upper(repeat('${k}', 20))`;
+  const check = (card, no, k, chip) => `select public.card_chip_check(:'${card}', ${code(no, k)}, '${chip}', true) ->> 'state';`;
+  const free = (card, chip) => `select coalesce(nullif(public.card_chip_free(:'${card}', '${chip}'), ''), 'free');`;
+  // the first card has chip A; then it ends and the employee gets a second card
+  const two = (note) => `${CARD345} ${free("card", A)} ${check("card", "EOID-2026-9345", "ab", A)} reset role; set local session_replication_role = replica;
+    update public.employee_cards set status = 'replaced', ended_note = ${note} where id = :'card';
+    insert into public.employee_cards (employee_id, card_no, valid_until, status, stage) values ('${EMP}', 'EOID-2026-9346', (now() at time zone 'Asia/Manila')::date + 90, 'active', 'collected') returning id as next \\gset
+    insert into private.employee_card_keys (card_id, secret) values (:'next', repeat('cd', 20)) on conflict (card_id) do update set secret = excluded.secret; set local session_replication_role = origin; set local role authenticated;`;
+  assert.equal(as("boss", `${two("null")} ${free("next", A)} ${free("next", B)} ${check("next", "EOID-2026-9346", "cd", B)} ${free("next", B)} ${free("next", "04111111111111")}`),
+    ["free", "ok", "LOCKED. This chip belongs to card EOID-2026-9345. Use a new card.", "free", "ok", "free", "LOCKED. Card EOID-2026-9346 has its own chip already. Lost or damaged: make a new application."].join("\n"));
+  assert.throws(() => as("boss", `${two("null")} ${check("next", "EOID-2026-9346", "cd", A)}`), /belongs to card EOID-2026-9345/);
+  assert.throws(() => as("boss", `${CARD345} ${check("card", "EOID-2026-9345", "ab", A)} ${check("card", "EOID-2026-9345", "ab", B)}`), /has its own chip already/);
+  assert.throws(() => as("boss", `${CARD345} ${check("card", "EOID-2026-9345", "ab", A)} reset role; update private.employee_card_chips set chip_id = null where card_id = :'card'`), /locked for good/);
+  // undone before the printing: nobody had that card, its chip is free
+  assert.equal(as("boss", `${two("'MADE BY MISTAKE · UNDONE'")} ${free("next", A)} ${check("next", "EOID-2026-9346", "cd", A)}`), "free\nok\nfree\nok");
+  assert.throws(() => as("money", `select public.card_chip_free('${EMP}', '${A}')`), /Only the Director/);
 });

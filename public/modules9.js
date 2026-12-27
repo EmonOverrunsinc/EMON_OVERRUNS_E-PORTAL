@@ -454,7 +454,16 @@
   async function writeNewChip(card, after) {
     const { data: code, error } = await sb.rpc("employee_card_code", { p_card: card.id });
     if (error || !code) return fail(error || new Error("no code"), "Could not read the card code");
-    E.nfcWrite(code, () => checkChip(card, after, true));
+    writeChip(card, code, after);
+  }
+  // 3.99.850 (SQL 346): one chip, one ID card, for good. The server is asked before the writing, so the card of another
+  // employee is never written over; then the chip is written and checked, with the card held on the phone all the time
+  function writeChip(card, code, after) {
+    const ask = async (chip) => {
+      const { data, error } = await sb.rpc("card_chip_free", { p_card: card.id, p_chip: chip });
+      return error ? (error.code === "PGRST202" ? "Server update 346 is missing." : E.whyText(error)) : String(data || "").replace(/EOID-[\d-]+/g, (n) => n.replace(/-/g, "\u2011")); // the number stays on one line
+    };
+    E.nfcScan(() => E.nfcWrite(code, () => checkChip(card, after, true)), { title: "Write NFC Chip", hint: "Hold the card on the back of the phone and keep it there.", any: true, ask });
   }
   // 3.99.849 (SQL 345): the chip is read again and the server compares it with the card: NFC MATCH OK or NFC REVOKED
   function checkChip(card, after, written = false) { // written: this chip becomes the only one of the card
@@ -618,7 +627,7 @@
       const code = String(t || "").trim();
       if (!/^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);
       if (code.split("|")[1].toUpperCase() !== String(card.card_no).toUpperCase()) return toast(`This is card ${code.split("|")[1]}, not ${card.card_no}. Scan the right card.`, true);
-      E.nfcWrite(code, () => checkChip(card, again, true));
+      writeChip(card, code, again);
     }, { title: "Scan the ID Card", hint: `First scan the QR code on the back of card ${card.card_no}.`, photo: false }));
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
@@ -766,6 +775,7 @@
       // 3.99.512: the word is AUTHORIZATION only; after the card scan the card holder's name shows
       const m = E.modal("Authorization", `<div class="vp"><span class="vp-ic">${ic("lock")}</span>
         <p>${esc(what)}.<br>${me ? "Enter your <b>login password</b>." : "Scan the Director's ID card and type the Director's <b>login password</b>."}</p>
+        ${canWriteChip() ? `<button type="button" class="btn fp-btn" id="daNfc">${ic("nfc")} Scan NFC Card</button>` : ""}
         ${me ? "" : `<div class="btnrow"><button type="button" class="btn" id="daScan">${ic("camera")} Scan ID Card</button><span id="daCard" class="muted">No card scanned</span></div>`}
         <input id="daPin" class="vp-in vp-pw" type="password" autocomplete="${me ? "current-password" : "off"}" placeholder="Login password" aria-label="Login password">
         ${me ? E.fpButton?.("daFp") || "" : ""}
@@ -791,6 +801,17 @@
         if (!f.ok) return say(f.why);
         go(true);
       };
+      // 3.99.850 (SQL 346): the Director's own NFC card is the authorization: the scan alone, no password
+      const NFC_KEY = "eoAuthNfc", nfcFirst = (v) => { try { if (v) localStorage.setItem(NFC_KEY, "1"); return !!localStorage.getItem(NFC_KEY); } catch (_) { return false; } };
+      const scanCard = () => {
+        let got = null;
+        E.nfcScan((c) => { code = c; nfcFirst(true); authorized(got, ""); }, { title: "Authorization", hint: "Hold your ID card on the back of the phone.", ask: async (chip, c) => {
+          const { data, error } = await sb.rpc("card_authorize", { p_code: c, p_chip: chip, p_name: E.deviceName?.() || "" });
+          got = data;
+          return error ? (error.code === "PGRST202" ? "Server update 346 is missing." : "Could not check the card. Try again.") : data?.ok ? "" : data?.why || "Not authorized.";
+        } });
+      };
+      if ($("#daNfc", m.el)) { $("#daNfc", m.el).onclick = scanCard; if (nfcFirst()) scanCard(); } // used here before: it opens at once
       const go = async (fp = false) => {
         const pin = fp === true ? "" : $("#daPin", m.el).value;
         if (!me && !code) return say("Scan the ID card first.");
@@ -801,6 +822,10 @@
         if (error) { say(""); return fail(error, /function|schema cache|PGRST202/.test(error.message || "") ? "Server update 208 is missing" : "Could not check the authorization"); }
         if (!data?.ok) { say(fp === true && /Wrong password/.test(data?.why || "") ? "Type your password." : data?.why || "Not authorized."); $("#daPin", m.el).value = ""; return; }
         if (me) E.vaultOpened?.(); // the same PIN: Settings stays open for 10 minutes too
+        authorized(data, pin);
+      };
+      const authorized = (data, pin) => {
+        if (!m.el.isConnected) return;
         // 3.99.512: AUTHORIZED with the person's name, then the window closes
         $(".vp", m.el).innerHTML = `<div class="da-ok">${ic("check")}<b>AUTHORIZED</b><span>${esc(String(data.name || "").toUpperCase())}</span><em class="mono" id="daEoid">${esc(data.card_no || "")}</em></div>`;
         if (!data.card_no && E.S.empId) Promise.resolve(sb.from("employee_cards").select("card_no").eq("employee_id", E.S.empId).eq("status", "active").order("issued_at", { ascending: false }).limit(1).maybeSingle())
