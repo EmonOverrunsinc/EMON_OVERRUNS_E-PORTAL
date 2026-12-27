@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.857"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.858"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.857"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.858"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -958,15 +958,9 @@
   // while a printed page stays clear. A photo keeps about 1.2 million pixels, a profile picture about 0.5. It is saved as JPEG on
   // white, or, for a clean PNG scan that JPEG would not make smaller, as a smaller PNG. Other files are kept as they are,
   // and so is a picture that is already small or would not get smaller. A PDF: see slimPdf.
-  // 3.99.725: a document (a receipt, a bank slip, an ID, a signed form) is saved in BLACK AND WHITE (shades of grey) with about
-  // 2.4 million pixels: sharp on an A4 page, and far smaller. Real shades of grey, never the old pure black-or-white
-  // "scan" that broke phone screenshots into dark smudges (3.99.690). Photos of people and goods stay in colour.
+  // 3.99.858: every document (a receipt, a bank slip, an ID, a signed form) is saved in COLOUR, with about 2.4 million pixels:
+  // sharp on an A4 page (from 3.99.725 to 3.99.857 it was saved in shades of grey; those files stay grey).
   const SLIM = { doc: 2.4e6, photo: 1.2e6, avatar: 0.5e6, logo: 0.4e6 };
-  function greyCanvas(g, w, h) { // the shade of each point as the eye sees it (made here: Safari has no canvas filter)
-    const px = g.getImageData(0, 0, w, h), d = px.data;
-    for (let p = 0; p < d.length; p += 4) d[p] = d[p + 1] = d[p + 2] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
-    g.putImageData(px, 0, 0);
-  }
   async function openPdf(data) {
     const lib = await import("./vendor/pdfjs-4.10.38/pdf.min.mjs");
     lib.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs-4.10.38/pdf.worker.min.mjs", document.baseURI).href;
@@ -974,7 +968,7 @@
   }
   // 3.99.795: a SCANNED PDF (only pictures of pages) is made smaller, page by page, like a picture. A PDF with real text, a
   // form, a password or a digital signature is never touched: it is small and sharp already, and its signature stays good.
-  async function slimPdf(file, grey) {
+  async function slimPdf(file, doc) {
     if (file.size < 400 * 1024 || file.size > 50 * 1048576) return file;
     let task;
     try {
@@ -992,15 +986,14 @@
       const { jsPDF } = await need("jspdf");
       let out = null;
       for (const page of pages) {
-        const one = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.sqrt((grey ? SLIM.doc : SLIM.photo) / (one.width * one.height)) });
+        const one = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.sqrt((doc ? SLIM.doc : SLIM.photo) / (one.width * one.height)) });
         const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-        const g = c.getContext("2d", { willReadFrequently: grey });
+        const g = c.getContext("2d");
         g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: g, viewport: vp }).promise;
-        if (grey) greyCanvas(g, c.width, c.height);
         const size = [one.width, one.height], way = one.width > one.height ? "landscape" : "portrait";
         if (out) out.addPage(size, way); else out = new jsPDF({ unit: "pt", format: size, orientation: way });
-        out.addImage(c.toDataURL("image/jpeg", grey ? 0.72 : 0.82), "JPEG", 0, 0, one.width, one.height);
+        out.addImage(c.toDataURL("image/jpeg", 0.82), "JPEG", 0, 0, one.width, one.height);
         c.width = c.height = 0; // the memory is free for the next page
       }
       const small = out.output("blob");
@@ -1015,24 +1008,22 @@
     if (file && /pdf/i.test(file.type || "")) return slimPdf(file, !["photo", "avatar", "logo"].includes(kind));
     if (!file || !/^image\/(jpeg|png|webp|bmp)$/i.test(file.type || "")) return file;
     if (!SLIM[kind]) kind = "doc"; // receipt, color: the older names of a document
-    const grey = kind === "doc";
-    if (file.size < (grey ? 80 : 300) * 1024) return file;
+    if (file.size < 300 * 1024) return file;
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) return file;
       const k = Math.min(1, Math.sqrt(SLIM[kind] / (w * h)));
-      if (!grey && k === 1 && /jpeg/i.test(file.type) && file.size <= 1.5 * 1048576) return file; // small enough already
+      if (kind !== "doc" && k === 1 && /jpeg/i.test(file.type) && file.size <= 1.5 * 1048576) return file; // small enough already
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
       const g = c.getContext("2d");
       if (kind !== "logo") { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); } // a logo keeps its clear background
       g.imageSmoothingQuality = "high";
       g.drawImage(img, 0, 0, c.width, c.height);
-      if (grey) greyCanvas(g, c.width, c.height);
       const encode = (type, q) => new Promise((res) => c.toBlob(res, type, q));
-      let best = kind === "logo" ? null : await encode("image/jpeg", grey ? 0.72 : 0.82);
+      let best = kind === "logo" ? null : await encode("image/jpeg", 0.82);
       // a PNG picture (a clean scan) stays a PNG when that file is smaller (3.35: also when it keeps its size)
       if (/png/i.test(file.type)) { const png = await encode("image/png"); if (png && (!best || png.size < best.size)) best = png; }
       if (!best || best.size >= file.size) return file;
