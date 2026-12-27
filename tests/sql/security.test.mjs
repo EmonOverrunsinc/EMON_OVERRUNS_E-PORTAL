@@ -1163,3 +1163,36 @@ test("an employee verifies the own NFC card, and changes nothing on it", { skip 
   assert.match(as("money", `${mine()} reset role; update private.employee_card_chips set revoked_at = now(); set local role authenticated; ${scan()} ${see}`, staff), /^NFC REVOKED\..*\nrevoked false$/);
   for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
 });
+test("a purchase order is delivered and completed only with its person: a verified active employee, or a Director", { skip }, () => {
+  const E2 = "40000000-0000-4000-8000-000000000002", E3 = "40000000-0000-4000-8000-000000000003";
+  // MONEY STAFF is the employee Ben Reyes and may write orders; E2 waits for approval, E3 is frozen
+  const SET = `reset role; set local session_replication_role = replica;
+    update public.profiles set modules = '{eooffice}' where id in ('${U.money}', '${U.shop}'); update public.employees set profile_id = null where profile_id in ('${U.money}', '${U.boss}');
+    update public.employees set profile_id = '${U.money}', approval_status = 'approved', work_location = '11 Manila Office' where id = '${EMP}';
+    insert into public.employees (id, employee_no, first_name, last_name, status, approval_status, frozen_at) values ('${E2}', 'EOID-2026-0002', 'Not', 'Approved', 'active', 'pending', null), ('${E3}', 'EOID-2026-0003', 'Is', 'Frozen', 'inactive', 'approved', now());
+    update public.customer_orders set order_date = current_date, total_boxes = 1, total_pcs = 10, total_amount = 100, payment_terms = '30 DAYS', delivery_code = 'abcdef012345' where id = '${ORD}'; set local session_replication_role = origin;`;
+  const who = (u) => `select set_config('request.jwt.claims', '${u ? JSON.stringify({ sub: U[u], role: "authenticated" }) : ""}', true) \\g /dev/null\nset local role ${u ? "authenticated" : "anon"};`;
+  const assign = (...ids) => `select public.order_assign('${ORD}', array[${ids.map((x) => `'${x}'`).join(",")}]::uuid[]);`;
+  const send = "select public.delivery_complete('PO-202601-0001', 'abcdef012345');", state = `reset role; select status || ' ' || (delivery_request_at is not null) from public.customer_orders where id = '${ORD}';`;
+  const go = (sql) => as("boss", SET + sql);
+  // the list: the Director first, then the approved and active employees only
+  assert.equal(go(`${who("boss")} select full_name || ' ' || is_director from public.delivery_people();`), "THE BOSS true\nBen Reyes false");
+  // nobody assigned: no way to send or complete it, not even for the Director
+  for (const [u, sql] of [["boss", send], ["money", send], [null, send], ["boss", `select public.complete_customer_order('${ORD}');`]]) assert.throws(() => go(`${who(u)} ${sql}`), /has no delivery person/);
+  assert.throws(() => go(`${who("boss")} ${assign()}`), /Choose who delivers/);
+  for (const x of [E2, E3, CUST]) assert.throws(() => go(`${who("boss")} ${assign(EMP, x)}`), /Only a verified and active employee/);
+  // an employee: only that person sends it, then the Director approves it
+  for (const u of ["shop", null]) assert.throws(() => go(`${who("boss")} ${assign(EMP)} ${who(u)} ${send}`), /Only the (person|employees) assigned/);
+  assert.throws(() => go(`${who("boss")} ${assign(EMP)} ${who("money")} select public.complete_customer_order('${ORD}');`), /completed by the Director/);
+  assert.equal(go(`${who("boss")} ${assign(EMP)} ${who("money")} ${send} ${state} ${who("boss")} select (public.decide_delivery('${ORD}', 'approve')).status; reset role;
+    select t.step || ' ' || t.employee_name || ' BY ' || t.by_name from public.order_tracking t where t.order_id = '${ORD}';`), "1\nsubmitted\napproved true\ncompleted\nassigned Ben Reyes BY THE BOSS");
+  // left after the assignment: another person is needed; left after sending it: the Director can still approve
+  const left = `reset role; set local session_replication_role = replica; update public.employees set status = 'suspended' where id = '${EMP}'; set local session_replication_role = origin;`;
+  assert.throws(() => go(`${who("boss")} ${assign(EMP)} ${left} ${who("boss")} ${send}`), /not a verified and active employee now/);
+  assert.equal(go(`${who("boss")} ${assign(EMP)} ${who("money")} ${send} ${left} ${who("boss")} select (public.decide_delivery('${ORD}', 'approve')).status;`), "1\nsubmitted\ncompleted");
+  // the Director's own delivery, without an employee record: saved in the same way
+  assert.equal(go(`${who("boss")} ${assign(U.boss)} ${assign(U.boss)} ${send} select (x ->> 'full_name') || ' ' || (x ->> 'is_director') || ' ' || (x ->> 'ok') || ' ' || (x ->> 'mine') from jsonb_array_elements(public.order_team('${ORD}')) x;
+    reset role; select t.step || ' ' || t.employee_name from public.order_tracking t where t.order_id = '${ORD}'; select status from public.customer_orders where id = '${ORD}';`), "1\n1\ncompleted\nTHE BOSS true true true\nassigned THE BOSS\ncompleted");
+  assert.throws(() => as(null, `select public.order_team('${ORD}')`), /permission denied/);
+  assert.throws(() => as(null, "select public.delivery_team('PO-202601-0001', 'wrong')"), /not known/);
+});
