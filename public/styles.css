@@ -8231,3 +8231,6 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .page .eoa .eoa-decl { padding-block: 1mm; font-size: 9.6pt; line-height: 1.28; }
 .page .eoa .psig.eoa-sigs { margin-top: 15mm; } .page .eoa .eoa-sn { font-size: 10.4pt; }
 .page .eoa .eoa-end { margin-top: 2mm; }
+/* 3.99.856: after the papers are checked only the photo and the signature stand on the application */
+.cps.two { grid-template-columns: 1fr 1fr; }
+@media (min-width: 761px) { #main .cps.two .cp:nth-child(-n+2) .cp-b { grid-auto-flow: column; } }
