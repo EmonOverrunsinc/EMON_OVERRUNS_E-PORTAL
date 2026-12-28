@@ -1,4 +1,4 @@
-/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — COLLECTION AREA (3.99.860, SQL 350).
+/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — HOLD ACCOUNT, inside Analysis (3.99.860, SQL 350; named Collection Area before 3.99.866).
    Every account with an overdue invoice is here by itself, and only here it is followed up (not on the customer's page any more):
    * FOLLOW UP: call or send the message, then write what the customer said and what was done. The account comes back by itself
      on the next follow-up day, again and again, until nothing is overdue.
@@ -20,14 +20,14 @@
   const marks = (r) => `${r.status && r.status !== "active" ? E.pill(r.status) : ""}${E.markPill(r.state)}`;
   const promise = (r) => (r.promise_date ? `${r.promise_amount ? `${php(r.promise_amount)} ` : ""}on ${mdy(r.promise_date)}` : "");
   const notReady = (error) => { const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
-    return `<div class="empty">${old ? "The Collection Area is not ready: server update 350 is missing." : esc(E.whyText(error))}</div>`; };
+    return `<div class="empty">${old ? "Hold Account is not ready: server update 350 is missing." : esc(E.whyText(error))}</div>`; };
   const due = (r, day) => num(r.overdue) > 0 && r.next_on && r.next_on <= day;
 
   // ---------- the list ----------
   V.collectarea = async (id) => {
     if (!E.collects()) { location.hash = "dashboard"; return; }
     if (id) return account(id);
-    E.shell("collectarea", "Collection Area", `<div id="caBody">${busy()}</div>`);
+    E.shell("collectarea", "Hold Account", `<div id="caBody">${busy()}</div>`);
     const here = E.stillHere();
     const { data: d, error } = await sb.rpc("collection_list");
     if (!here()) return;
@@ -59,12 +59,12 @@
 
   // ---------- one account ----------
   async function account(id) {
-    E.shell("collectarea", "Collection Area", `<div id="caBody">${busy()}</div>`);
+    E.shell("collectarea", "Hold Account", `<div id="caBody">${busy()}</div>`);
     const here = E.stillHere();
     const [{ data: d, error }, c, invs, pays] = await Promise.all([sb.rpc("collection_account", { p_customer: id }), E.getCustomer(id),
       sb.from("invoice_balances").select("*").eq("customer_id", id).order("invoice_date", { ascending: false }), sb.from("payments_received").select("*").eq("customer_id", id).order("paid_date", { ascending: false }).order("created_at", { ascending: false }).limit(1)]);
     if (!here()) return;
-    if (error || !d || !c) { $("#caBody").innerHTML = c || error ? notReady(error) : `<div class="empty">Customer not found. <a href="#collectarea">Back to the Collection Area</a></div>`; return; }
+    if (error || !d || !c) { $("#caBody").innerHTML = c || error ? notReady(error) : `<div class="empty">Customer not found. <a href="#collectarea">Back to Hold Account</a></div>`; return; }
     const r = d.row || {}, log = d.log || [], reqs = d.requests || [], waiting = reqs.find((q) => q.status === "waiting"), late = num(r.overdue) > 0, now = due(r, d.day), name = E.fullName(c);
     const open = reqs.find((q) => q.kind === "limit" && q.status === "approved" && !q.used_at && q.open_until >= d.day);
     const fu = E.followCard(c, invs.data, pays.data, true), limit = num(c.credit_limit), used = num(d.balance) + num(d.orders);
@@ -162,12 +162,12 @@
     E.openPreview(`${q.kind === "return" ? "Account Return Request" : "Over Credit Limit Request"} ${q.request_no}`, [requestPage(q, c, trx)], { trx: trx || `is on the copy of ${q.requested_by_name || "the person who asked"}`, recId: q.id, date: q.created_at, file: q.request_no });
   }
 
-  // the Collection Area on the Analysis page (EMON HASAN): the counts, each opens the area
+  // Hold Account on the Analysis page (EMON HASAN): the counts, each opens the area
   E.collectionCard = async (el) => {
     const { data: d } = await Promise.resolve(sb.rpc("collection_list")).catch(() => ({}));
     if (!el?.isConnected || !d) return;
     const all = d.rows || [], late = all.filter((r) => num(r.overdue) > 0), n = (l, label) => `<span><b>${l.length}</b><small>${label}</small></span>`;
-    el.innerHTML = `<a class="box an-box ca-card" href="#collectarea"><h3>Collection Area</h3><div class="in">${n(late.filter((r) => due(r, d.day)), "follow up today")}${n(all.filter((r) => r.state === "hold"), "on hold")}${n(all.filter((r) => r.state === "monitoring"), "under monitoring")}${n(all.filter((r) => r.request), "requests waiting")}${ic("next")}</div></a>`;
+    el.innerHTML = `<a class="box an-box ca-card" href="#collectarea"><h3>Hold Account</h3><div class="in">${n(late.filter((r) => due(r, d.day)), "follow up today")}${n(all.filter((r) => r.state === "hold"), "on hold")}${n(all.filter((r) => r.state === "monitoring"), "under monitoring")}${n(all.filter((r) => r.request), "requests waiting")}${ic("next")}</div></a>`;
   };
   E._docs = { ...(E._docs || {}), accountRequestPage: requestPage };
 })();

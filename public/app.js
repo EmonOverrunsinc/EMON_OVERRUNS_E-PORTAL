@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.865"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.866"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.865"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.866"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -678,7 +678,8 @@
     [/\[object Object\]/, "Something went wrong. Please try again."],
   ];
   function plainError(m) {
-    let t = String(m || "Something went wrong. Please try again.").replace(/\b(?:TypeError|Error|AuthApiError|AuthRetryableFetchError|PostgrestError|StorageApiError):\s*/g, "");
+    let t = String(m || "Something went wrong. Please try again.").replace(/\b(?:TypeError|Error|AuthApiError|AuthRetryableFetchError|PostgrestError|StorageApiError):\s*/g, "")
+      .replace(/\b(?:the )?Collection Area\b/gi, "Hold Account"); // 3.99.866: the old name in the messages of a server that ran the first SQL 350
     for (const [re, to] of PLAIN) {
       const x = t.match(re);
       if (!x) continue;
@@ -2047,8 +2048,8 @@
 
   // ---------- shell: company header, top bar, slide-out menu ----------
   // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
-  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen) || (k === "collectarea" && collects());
-  // 3.99.860: who works on the Collection Area: Customers and "See Balances & History" (the server checks the same, SQL 350)
+  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen);
+  // 3.99.860: who works on Hold Account (inside Analysis; the employees open it from their notice or the mark on the customer): Customers and "See Balances & History" (the server checks the same, SQL 350)
   const collects = () => canWrite("customers") && !S.hideMoneyBase;
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
@@ -2059,7 +2060,6 @@
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
     { k: "payments", icon: "wallet", label: "Payments", g: "Sales" },
-    { k: "collectarea", icon: "clock", label: "Collection Area", g: "Sales", main: true }, // 3.99.860
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
@@ -2105,7 +2105,7 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "collectarea", blacklist: "analysis", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "analysis", blacklist: "analysis", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings", jobapps: "applications", cardapps: "applications", newapplication: "newemployee" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);

@@ -8324,7 +8324,7 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 #anCredit:empty { display: none; }
 .cn-btns { display: inline-flex; gap: 6px; }
 
-/* ---------- 3.99.860: the Collection Area ---------- */
+/* ---------- 3.99.860: Hold Account ---------- */
 .pill.hold { color: #fff; border-color: #b3261e; background: #b3261e; } .pill.monitoring { color: #7a5800; border-color: #d9a400; background: #fff7e0; }
 .mark-a { text-decoration: none; } .pk-mark small { color: #b3261e; }
 .ca-row { padding: 11px 8px; border-radius: 0; border-top: 1px solid #e9edf5; } .ca-row:first-child { border-top: 0; }
