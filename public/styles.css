@@ -8280,15 +8280,27 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .nfc-st.none { border-color: #d5deee; background: #f5f7fb; color: #5b6b8c; cursor: default; } .ep-nfc > .nfc-tap.ok { color: #17794a; } .ep-nfc > .nfc-tap.bad { color: #b3261e; }
 /* 3.99.858: the ID card collection paper: the table reaches the QR code and a long name stays on one line */
 .page .idcol-top { gap: 3mm; grid-template-columns: minmax(0, 1fr) 32mm; } .page .idcol-t th { white-space: nowrap; } .page .idcol-t th:first-child { width: 17%; } .page .idcol-t td:nth-child(2) { width: 39%; } .page .idcol-t th:nth-child(3) { width: 20.5%; } .page .idcol-t td:nth-child(4) { width: 23.5%; }
+/* 3.99.863: the A4 invoice: larger letters, two boxes side by side, the amounts down to the balance at the right */
+.page .iv-doc { display: grid; gap: 3mm; } .page .iv-doc .pbox { margin: 0; }
+.page .iv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; } .page .iv-two > .pbox { display: flex; flex-direction: column; }
+.page .iv-row { display: grid; } .page .iv-row > .pcell + .pcell { border-left: 1px solid var(--doc-line); }
+.page .iv-doc .pcell { padding: 1.3mm 2.2mm; } .page .iv-doc .pbox > :last-child, .page .iv-doc .pbox > .iv-row:last-child > .pcell { border-bottom: 0; }
+.page .iv-doc .pcell .pv { font-size: 9.6pt; line-height: 1.25; }
+.page .iv-who { flex: 1; display: flex; align-items: center; padding: 1.3mm 2.2mm; border-bottom: 1px solid var(--doc-line); font-size: 11.5pt; line-height: 1.2; text-transform: uppercase; }
+.page .iv-doc table.ptl :is(th, td) { padding: 1.5mm 2.2mm; } .page .iv-doc table.ptl td { font-size: 9.2pt; } .page .iv-doc table.ptl :is(.num, .nw) { white-space: nowrap; }
+.page .iv-doc table.ptl tr.ptl-tot td { background: var(--doc-soft); color: var(--nv); }
+.page .iv-doc.many table.pg-flow :is(th, td) { padding-block: .7mm; }
+.page .iv-last { display: grid; gap: 3mm; break-inside: avoid; } .page .iv-doc .prow3:has(> :only-child) { grid-template-columns: 1fr; } .page .iv-end .pbox > .iv-row { flex: 1; } .page .iv-end .pbox > .pcell:last-child { flex: 2; } .page .iv-end .pbox .pcell { display: flex; flex-direction: column; justify-content: center; }
+.page .iv-sum { flex: 1; display: flex; flex-direction: column; } .page .iv-sum > div { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 4mm; min-height: 7.4mm; padding: 0 2.2mm; border-bottom: 1px solid var(--doc-line); font-size: 9.6pt; }
+.page .iv-sum > .bal { min-height: 11mm; border-bottom: 0; background: #e4ecfa; color: #1d4fb0; font-size: 13pt; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.iv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 14px; padding: 8px 10px; } .iv-facts small { display: block; } @media (max-width: 600px) { .iv-facts { grid-template-columns: 1fr 1fr; } }
+.page .iv-doc .iv-fix { table-layout: fixed; } .page .iv-doc .iv-fix td { width: 23%; } .page .iv-doc .iv-fix td:first-child { width: 33%; } .page .iv-doc .iv-fix td + td { border-left: 1px solid var(--doc-line); }
+.page .iv-doc .iv-fix .iv-b td { font-weight: 800; } .page .iv-doc .iv-fix td:nth-child(2) { color: #1d4fb0; font-weight: 700; } .page .iv-doc .iv-fix tr:last-child td { background: var(--doc-soft); color: var(--nv); }
 /* 3.99.864: Credit Notes: the card on Analysis, the list, the paper */
 .cn-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-1); color: var(--ink); text-decoration: none; } .cn-card:hover { background: #f4f7fd; }
 .cn-card > span:nth-child(2) { flex: 1; min-width: 0; } .cn-card b { display: block; color: #1d4fb0; } .cn-card small { color: var(--ink-soft); font-size: 13px; } .cn-card > .ic { width: 18px; height: 18px; color: #1d4fb0; }
 .cn-wait { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #fff7e0; color: #7a5800; font-weight: 600; text-decoration: none; } .cn-wait .ic { width: 18px; height: 18px; flex: none; }
 #cnList { margin-top: 14px; }
 .page .cn-items td { vertical-align: top; } .page .cn-items th:first-child { width: 8mm; } .page .cn-items small { display: block; font-size: 9px; color: #333; overflow-wrap: anywhere; }
-.page .cn-sum { display: grid; grid-template-columns: 1fr 76mm; } .page .cn-sum > div:first-child { border-right: 1px solid var(--doc-line); } .page .cn-sum .pcell:last-child { border-bottom: 0; }
-.page .cn-calc { display: grid; align-content: end; } .page .cn-calc > div { display: flex; align-items: center; justify-content: space-between; gap: 4mm; padding: 1.3mm 3mm; border-bottom: 1px solid var(--doc-line); font-size: 11px; }
-.page .cn-calc b { white-space: nowrap; font-variant-numeric: tabular-nums; } .page .cn-calc .tot { border-bottom: 0; border-top: .4mm solid #1d4fb0; color: #1d4fb0; font-weight: 800; } .page .cn-calc .tot b { font-size: 14px; }
 #anCredit:empty { display: none; }
 .cn-btns { display: inline-flex; gap: 6px; }
-.page .cn-calc.one { align-content: stretch; } .page .cn-calc.one .tot { border-top: 0; }

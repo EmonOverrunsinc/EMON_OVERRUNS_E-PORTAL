@@ -8,11 +8,11 @@ const memo = { id: "m1", memo_no: "RPT-1", memo_date: "2026-12-01", approved_at:
 const words = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 test("the corrected invoice amount takes off the earlier credits and this one", () => {
-  const t = words(E._docs.creditPage({ ...memo, is_return: true, return_lines: [{ item: "A1", boxes: 1, pcs: 10, amount: 300 }] }, { invoice_no: "CU-1", invoice_date: "2026-11-01", total_amount: 1000 }, 200));
-  assert.match(t, /Invoice Amount 1000\.00 Earlier Credits − 200\.00 This Credit − 300\.00 Corrected Invoice Amount 500\.00/);
+  const t = words(E._docs.creditPage({ ...memo, is_return: true, return_lines: [{ item: "A1", boxes: 1, pcs: 10, amount: 300 }] }, { invoice_no: "CU-1", invoice_date: "2026-11-01", total_amount: 1000 }, [{ ...memo, id: "m0", memo_no: "RPT-0", requested_action: "discount", request_amount: 200 }]));
+  assert.match(t, /INVOICE AMOUNT INVOICE 2026-11-01 1000\.00 RPT-0 DISCOUNT 2026-12-02 − 200\.00 RPT-1 RETURN 2026-12-02 − 300\.00 NEW INVOICE AMOUNT CORRECTION 2026-12-02 500\.00/);
 });
 
 test("a credit is taken off the balance, money given back in cash is not", () => {
-  assert.match(words(E._docs.creditPage({ ...memo, settle_by: "account_credit" }, null, 0)), /TAKEN OFF THE CUSTOMER&#39;S BALANCE Credit Amount PHP 300\.00/);
-  assert.doesNotMatch(words(E._docs.creditPage({ ...memo, requested_action: "refund", settle_by: "cash" }, null, 0)), /TAKEN OFF/);
+  assert.match(words(E._docs.creditPage({ ...memo, settle_by: "account_credit" }, null)), /TAKEN OFF THE CUSTOMER&#39;S BALANCE Amount in Words WORDS 300\.00/);
+  assert.doesNotMatch(words(E._docs.creditPage({ ...memo, requested_action: "refund", settle_by: "cash" }, null)), /TAKEN OFF/);
 });

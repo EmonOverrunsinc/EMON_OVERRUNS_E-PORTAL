@@ -2146,7 +2146,7 @@
     const inv = ib.data;
     if (!inv) { $("#main").innerHTML = `<div class="empty">Invoice not found. <a href="#invoices">Back to Invoices</a></div>`; return; }
     // an older invoice without the order's link: the order is found by its Order No
-    if (!ord && /^(CO|OR|PO)-\d{6}-\d+$/.test(inv.po_number || "")) { ord = await invOrder(null, inv.po_number); if (!here()) return; }
+    if (!ord && orderNos(inv.po_number).length) { ord = await invOrder(null, inv.po_number, inv.customer_id); if (!here()) return; }
     const rets = (rt.data || []).filter((m) => m.is_return);
     // 3.14: what was taken off this invoice: approved returns and credit / discount memos of this invoice
     const deds = (rt.data || []).filter((m) => ["approved", "paid"].includes(m.status) && offBalance(m));
@@ -2171,7 +2171,7 @@
       <div class="fields wide"><span>Total Boxes</span><b>${qtyText(inv.total_boxes)}</b><span>Total Pcs</span><b>${qtyText(inv.total_pcs)}</b>
         ${returned > 0 ? `<span>Returned</span><b>− PHP ${peso(returned)}</b>` : ""}
         <span>Payment Status</span><span>${payPill(inv)}${isOverdue(inv) ? ` <small class="muted">${E.many(daysOver(inv), "day")} overdue</small>` : ""}${bal < 0 ? ` <small class="muted">overpaid PHP ${peso(-bal)}</small>` : ""}</span></div></div>
-      ${ord ? `<div class="linked-pays"><div class="lp-head"><b>Order Items · ${esc(ord.order_no)}</b></div>${orderItems(ord, false)}</div>` : ""}
+      ${ord ? `<div class="linked-pays"><div class="lp-head"><b>Purchase Order</b></div><div class="iv-facts">${[...orderFacts(ord), ...(ord.note ? [["Note", ord.note]] : [])].map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>${orderItems(ord, false)}</div>` : ""}
 ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${retList(rets, canReturn, returned)}
       <div class="linked-pays"><div class="lp-head"><b>Linked Payments</b>${canLink && need > 0.004 ? `<button type="button" class="btn small" id="ivLink">${ic("plus")} Link a Payment</button>` : ""}</div>
@@ -2359,10 +2359,17 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   };
   // The invoice print. links: the payments linked to it (2.9), listed with the amount each one paid.
   // 3.99.141: the purchase order an invoice was made from (its items show on the invoice page and the printed invoice)
-  async function invOrder(invId, orderNo) {
-    const f = "id, order_no, lines, extra_columns, total_boxes, total_pcs, total_amount";
+  // The order numbers an invoice's Order No can mean: typed with or without dashes; OR- numbers were renamed PO- (SQL 133)
+  const orderNos = (v) => {
+    const m = String(v || "").trim().toUpperCase().match(/^(CO|OR|PO)[-\s]?(\d{6})[-\s]?(\d+)$/);
+    return m ? [...new Set([m[1], m[1] === "OR" ? "PO" : m[1]])].map((k) => `${k}-${m[2]}-${m[3]}`) : [];
+  };
+  // custId: an order found by its number only must be the order of the invoice's own customer
+  async function invOrder(invId, orderNo, custId) {
     try {
-      const { data } = await sb.from("customer_orders").select(f).eq(invId ? "invoice_id" : "order_no", invId || orderNo).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
+      let q = sb.from("customer_orders").select("*").neq("status", "cancelled");
+      q = invId ? q.eq("invoice_id", invId) : q.in("order_no", orderNos(orderNo)).eq("customer_id", custId);
+      const { data } = await q.order("created_at", { ascending: false }).limit(1);
       const o = (data || [])[0];
       if (!o || !(o.lines || []).length) return null;
       // 3.99.549: BOXES of each line: the boxes found with the line's batch no and code (the line's own count when it has one)
@@ -2378,12 +2385,16 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       return o;
     } catch { return null; }
   }
+  // What the invoice tells of its purchase order, besides the items (only what the order has)
+  const orderFacts = (o) => [["Order No", o.order_no], ["Order Date", mdy(o.order_date)], ["Batch No", o.reference], ["Terms of Payment", o.payment_terms],
+    ["Delivered", o.delivered_at && E.dateTime(o.delivered_at)], ["Car", [o.vehicle_type, o.plate_no].filter(Boolean).join(" · ")]].filter(([, v]) => v);
   function orderItems(o, print) {
-    const cols = o.extra_columns || [];
-    return `${print ? "" : `<div class="grid-wrap co-wrap">`}<table class="${print ? "ptl" : "grid co-lines"}"><thead><tr><th>#</th><th class="num">Boxes</th><th class="num">Pcs</th><th>Code</th><th>Lot No.</th><th>Product</th>${cols.map((x) => `<th>${esc(x)}</th>`).join("")}<th class="num">Price</th><th class="num">Amount</th></tr></thead>
-      <tbody>${(o.lines || []).map((l, i) => `<tr><td>${i + 1}</td><td class="num">${l.boxes ? qtyText(l.boxes) : ""}</td><td class="num">${qtyText(l.qty)}</td><td>${esc(l.code || "-")}</td><td>${esc(l.lot || "")}</td><td>${esc(l.product || "")}</td>
-        ${cols.map((x) => `<td>${esc(l.extra?.[x] || "")}</td>`).join("")}<td class="num">${peso(l.price)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody>
-      <tfoot><tr><td></td><td class="num"><b>${qtyText(o.total_boxes)}</b></td><td class="num"><b>${qtyText(o.total_pcs)}</b></td><td colspan="${4 + cols.length}"><b>TOTAL AMOUNT</b></td><td class="num"><b>${peso(o.total_amount)}</b></td></tr></tfoot></table>${print ? "" : "</div>"}`;
+    const cols = o.extra_columns || [], has = (k) => (o.lines || []).some((l) => l[k]);
+    const code = has("code"), lot = has("lot"), boxes = num(o.total_boxes) || has("boxes");
+    return `${print ? "" : `<div class="grid-wrap co-wrap">`}<table class="${print ? "ptl pg-flow" : "grid co-lines"}"><thead><tr><th>#</th><th>Product</th>${code ? "<th>Code</th>" : ""}${lot ? `<th class="nw">Lot No.</th>` : ""}${cols.map((x) => `<th class="nw">${esc(x)}</th>`).join("")}${boxes ? `<th class="num">Boxes</th>` : ""}<th class="num">Pcs</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+      <tbody>${(o.lines || []).map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.product || "")}</td>${code ? `<td class="nw">${esc(l.code || "")}</td>` : ""}${lot ? `<td class="nw">${esc(l.lot || "")}</td>` : ""}
+        ${cols.map((x) => `<td${String(l.extra?.[x] || "").length < 13 ? ' class="nw"' : ""}>${esc(l.extra?.[x] || "")}</td>`).join("")}${boxes ? `<td class="num">${l.boxes ? qtyText(l.boxes) : ""}</td>` : ""}<td class="num">${qtyText(l.qty)}</td><td class="num">${peso(l.price)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}
+      <tr class="ptl-tot"><td></td><td colspan="${1 + (code ? 1 : 0) + (lot ? 1 : 0) + cols.length}"><b>TOTAL</b></td>${boxes ? `<td class="num"><b>${qtyText(o.total_boxes)}</b></td>` : ""}<td class="num"><b>${qtyText(o.total_pcs)}</b></td><td></td><td class="num"><b>${peso(o.total_amount)}</b></td></tr></tbody></table>${print ? "" : "</div>"}`;
   }
 
   // 3.99.143: the invoice is signed like the ID card back: the Director's signature, EMON HASAN, OPERATIONAL DIRECTOR (all black)
@@ -2397,30 +2408,43 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   function sysRecord(rows, id, code = "") { // code: a TRX ID that is known already
     const all = [...rows, ["Printed", E.dateTime(new Date().toISOString())], ["Printed By", S.profile?.full_name]].filter(([, v]) => v);
     return `<div class="sys-rec">${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span>${code ? `<span>${esc(code)}</span>` : `<span data-trx="${esc(id || "")}"></span>`}
-      <span class="sr-ver">Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}/verify</span></div>`;
+      <span class="sr-ver">Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}</span></div>`;
   }
+  // The A4 invoice: who is billed and the invoice, the purchase order with its items (when the invoice has one), then the
+  // payments at the left and the amounts at the right, down to the balance
   function invoicePage(inv, links = [], deds = [], ins = null, ord = null) {
-    const bal = num(inv.balance);
+    const bal = num(inv.balance), back = num(inv.amount_returned);
     const off = deds.reduce((t, m) => t + num(m.request_amount), 0), corrected = Math.max(0, num(inv.total_amount) - off);
+    const kind = (m) => (m.is_return ? "RETURN" : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO");
+    // cells side by side, n in a row; the last row is always full
+    const rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n))
+      .map((r) => `<div class="iv-row" style="grid-template-columns:repeat(${r.length},1fr)">${r.map(([k, v]) => cell(k, v)).join("")}</div>`).join("");
+    const same = ord && num(ord.total_boxes) === num(inv.total_boxes) && num(ord.total_pcs) === num(inv.total_pcs);
+    const status = ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : "");
     // 3.14: a return or credit memo taken off this invoice: the invoice shows what was taken off and the corrected amount
-    const fix = deds.length ? box("Corrected Invoice", `<table class="ptl"><thead><tr><th>Taken Off By</th><th>Date</th><th>Type</th><th class="num">Amount</th></tr></thead><tbody>
-        <tr><td colspan="3"><b>Original Invoice Amount</b></td><td class="num"><b>${peso(inv.total_amount)}</b></td></tr>
-        ${deds.map((m) => `<tr><td>${esc(m.memo_no || "")}</td><td>${esc(mdy(m.approved_at || m.memo_date))}</td><td>${m.is_return ? "RETURN" : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO"}</td><td class="num">− ${peso(m.request_amount)}</td></tr>`).join("")}
-        <tr><td colspan="3"><b>Corrected Invoice Amount</b></td><td class="num"><b>${peso(corrected)}</b></td></tr></tbody></table>
-        <div class="pcell"><div class="pl">Corrected Amount in Words</div><div class="pv words">${esc(words(corrected))}</div></div>`) : "";
+    // each line with its type and date: the invoice, every discount or return, then the new amount (EMON HASAN, December 28 2026)
+    const dayOf = (m) => m.approved_at || m.memo_date, last = deds.reduce((d, m) => (!d || new Date(dayOf(m)) > new Date(d) ? dayOf(m) : d), null);
+    const line = (what, type, date, amount, bold) => `<tr${bold ? ` class="iv-b"` : ""}><td>${what}</td><td>${type}</td><td>${esc(mdy(date))}</td><td class="num">${amount}</td></tr>`;
+    const fix = deds.length ? box("Corrected Invoice", `<table class="ptl iv-fix"><tbody>
+        ${line("INVOICE AMOUNT", "INVOICE", inv.invoice_date, peso(inv.total_amount), true)}
+        ${deds.map((m) => line(esc(m.memo_no || ""), kind(m), dayOf(m), `− ${peso(m.request_amount)}`)).join("")}
+        ${line("NEW INVOICE AMOUNT", "CORRECTION", last, peso(corrected), true)}</tbody></table>`) : "";
+    const sum = (k, v, cls = "") => `<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
     return `${printHead("INVOICE", `<img src="${E.pdf417DataUrl("EMONINV|" + inv.invoice_no)}" alt="" class="ph-bar"><div class="mono">${esc(inv.invoice_no)}</div>`)}
-      ${box("Customer", `<div class="pgrid2">${cell("Customer Name", fullName(inv))}${cell("Account No", inv.account_no)}</div>`)}
-      ${box("Invoice", `<div class="prow3">${cell("Invoice No", inv.invoice_no)}${cell("Invoice Date", mdy(inv.invoice_date))}${cell("Total Boxes", qtyText(inv.total_boxes))}</div>
-        <div class="prow3">${cell("Total Pcs", qtyText(inv.total_pcs))}${cell("Terms of Payment", inv.payment_terms || "—")}${cell("Due Date", (mdy(inv.due_date) || "—") + "")}</div>
-        ${inv.po_number ? `<div class="pcell"><div class="pl">Order No</div><div class="pv">${esc(inv.po_number)}</div></div>` : ""}
-        <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(inv.total_amount))}</div></div>`)}
-      ${ord ? box(`Order Items · ${esc(ord.order_no)}`, orderItems(ord, true)) : ""}
+      <div class="iv-doc${(ord?.lines || []).length > 14 ? " many" : ""}"><div class="iv-two">
+        ${box("Billed To", `<div class="iv-who"><b>${esc(fullName(inv))}</b></div>${rows([["Account No", inv.account_no]], 1)}`)}
+        ${box("Invoice", rows([["Invoice No", inv.invoice_no], ["Invoice Date", mdy(inv.invoice_date)], ["Terms of Payment", inv.payment_terms || "—"], ["Due Date", mdy(inv.due_date) || "—"]], 2))}</div>
+      ${ord ? `${box("Purchase Order", rows(orderFacts(ord), orderFacts(ord).length === 4 ? 2 : 3) + (ord.note ? rows([["Note", ord.note]], 1) : ""))}${box("Order List", orderItems(ord, true))}` : ""}
+      ${same ? "" : box("Quantity", rows([...(inv.po_number && !ord ? [["Order No", inv.po_number]] : []), ["Total Boxes", qtyText(inv.total_boxes)], ["Total Pcs", qtyText(inv.total_pcs)]], 3))}
       ${fix}
       ${ins && E.insPrintBox ? E.insPrintBox(ins) : ""}
-      ${box("Payment", `<div class="pgrid2">${cell("Payment Status", ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : ""))}${cell("Total Amount", peso(inv.total_amount))}${num(inv.amount_returned) > 0 ? cell("Returned", peso(inv.amount_returned)) : ""}${cell("Paid", peso(inv.amount_paid))}${cell("Balance", peso(bal))}</div>
-        ${links.length ? `<table class="ptl"><thead><tr><th>Linked Payment (Receipt No)</th><th>Date Paid</th><th class="num">Amount Linked</th></tr></thead><tbody>
-          ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}`)}
-      <div class="inv-sealsig sys-end">${sysRecord([["Invoice No", inv.invoice_no], ["Customer", fullName(inv)], ["Account No", inv.account_no]], inv.id)}<div class="sys-code"></div>${invDirector()}</div>`;
+      <div class="iv-last"><div class="iv-two iv-end">
+        ${box("Payment", `${rows([["Payment Status", status]], 1)}${links.length ? `<table class="ptl"><thead><tr><th>Receipt No</th><th>Date Paid</th><th class="num">Amount</th></tr></thead><tbody>
+          ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}
+          <div class="pcell"><div class="pl">${deds.length ? "New Amount in Words" : "Amount in Words"}</div><div class="pv">${esc(words(deds.length ? corrected : inv.total_amount))}</div></div>`)}
+        ${box("Amount (PHP)", `<div class="iv-sum">${sum("Total Amount", peso(inv.total_amount))}${back > 0 ? sum(!deds.length || deds.every((m) => m.is_return) ? "Returned" : deds.every((m) => kind(m) === "DISCOUNT") ? "Discount" : "Less", `− ${peso(back)}`) : ""}${sum("Paid", num(inv.amount_paid) > 0 ? `− ${peso(inv.amount_paid)}` : peso(0))}${sum("Balance", peso(bal), "bal")}</div>`)}</div>
+      <div class="inv-sealsig sys-end">${sysRecord([["Invoice No", inv.invoice_no], ["Customer", fullName(inv)], ["Account No", inv.account_no]], inv.id)}<div class="sys-code"></div>${invDirector()}</div></div></div>
+      <template class="pg-cont">${printHead("INVOICE", "")}</template>`;
   }
 
   // ======================================================================
