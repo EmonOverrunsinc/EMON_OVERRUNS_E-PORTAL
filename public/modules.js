@@ -2408,7 +2408,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   function sysRecord(rows, id, code = "") { // code: a TRX ID that is known already
     const all = [...rows, ["Printed", E.dateTime(new Date().toISOString())], ["Printed By", S.profile?.full_name]].filter(([, v]) => v);
     return `<div class="sys-rec">${all.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(String(v).toUpperCase())}</span>`).join("")}<span>TRX ID</span>${code ? `<span>${esc(code)}</span>` : `<span data-trx="${esc(id || "")}"></span>`}
-      <span class="sr-ver">Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}/verify</span></div>`;
+      <span class="sr-ver">Verify</span><span>${esc((E.siteName?.() || "emonoverruns.online").toUpperCase())}/VERIFY</span></div>`;
   }
   // The A4 invoice: who is billed and the invoice, the purchase order with its items (when the invoice has one), then the
   // payments at the left and the amounts at the right, down to the balance
@@ -2422,10 +2422,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const same = ord && num(ord.total_boxes) === num(inv.total_boxes) && num(ord.total_pcs) === num(inv.total_pcs);
     const status = ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : "");
     // 3.14: a return or credit memo taken off this invoice: the invoice shows what was taken off and the corrected amount
-    const fix = deds.length ? box("Corrected Invoice", `<table class="ptl"><thead><tr><th>Taken Off By</th><th>Date</th><th>Type</th><th class="num">Amount</th></tr></thead><tbody>
-        <tr><td colspan="3"><b>Original Invoice Amount</b></td><td class="num"><b>${peso(inv.total_amount)}</b></td></tr>
-        ${deds.map((m) => `<tr><td>${esc(m.memo_no || "")}</td><td>${esc(mdy(m.approved_at || m.memo_date))}</td><td>${kind(m)}</td><td class="num">− ${peso(m.request_amount)}</td></tr>`).join("")}
-        <tr><td colspan="3"><b>Corrected Invoice Amount</b></td><td class="num"><b>${peso(corrected)}</b></td></tr></tbody></table>`) : "";
+    // each line with its own date: the invoice, every discount or correction, then the new amount (EMON HASAN, December 28 2026)
+    const dayOf = (m) => m.approved_at || m.memo_date, last = deds.reduce((d, m) => (!d || new Date(dayOf(m)) > new Date(d) ? dayOf(m) : d), null);
+    const line = (what, label, date, amount, bold) => `<tr${bold ? ` class="iv-b"` : ""}><td>${what}</td><td>${label}</td><td>${esc(mdy(date))}</td><td class="num">${amount}</td></tr>`;
+    const fix = deds.length ? box("Corrected Invoice", `<table class="ptl iv-fix"><tbody>
+        ${line("INVOICE AMOUNT", "INVOICE DATE", inv.invoice_date, peso(inv.total_amount), true)}
+        ${deds.map((m) => line(`${kind(m)} · ${esc(m.memo_no || "")}`, kind(m) === "CREDIT MEMO" ? "CREDIT DATE" : `${kind(m)} DATE`, dayOf(m), `− ${peso(m.request_amount)}`)).join("")}
+        ${line("NEW INVOICE AMOUNT", "CORRECTION DATE", last, peso(corrected), true)}</tbody></table>`) : "";
     const sum = (k, v, cls = "") => `<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
     return `${printHead("INVOICE", `<img src="${E.pdf417DataUrl("EMONINV|" + inv.invoice_no)}" alt="" class="ph-bar"><div class="mono">${esc(inv.invoice_no)}</div>`)}
       <div class="iv-doc${(ord?.lines || []).length > 14 ? " many" : ""}"><div class="iv-two">
@@ -2438,8 +2441,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="iv-last"><div class="iv-two iv-end">
         ${box("Payment", `${rows([["Payment Status", status]], 1)}${links.length ? `<table class="ptl"><thead><tr><th>Receipt No</th><th>Date Paid</th><th class="num">Amount</th></tr></thead><tbody>
           ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}
-          <div class="pcell"><div class="pl">${deds.length ? "Corrected Amount in Words" : "Amount in Words"}</div><div class="pv">${esc(words(deds.length ? corrected : inv.total_amount))}</div></div>`)}
-        ${box("Amount (PHP)", `<div class="iv-sum">${sum("Total Amount", peso(inv.total_amount))}${back > 0 ? sum(deds.length && deds.every((m) => !m.is_return) ? "Less" : "Returned", `− ${peso(back)}`) : ""}${sum("Paid", num(inv.amount_paid) > 0 ? `− ${peso(inv.amount_paid)}` : peso(0))}${sum("Balance", peso(bal), "bal")}</div>`)}</div>
+          <div class="pcell"><div class="pl">${deds.length ? "New Amount in Words" : "Amount in Words"}</div><div class="pv">${esc(words(deds.length ? corrected : inv.total_amount))}</div></div>`)}
+        ${box("Amount (PHP)", `<div class="iv-sum">${sum("Total Amount", peso(inv.total_amount))}${back > 0 ? sum(!deds.length || deds.every((m) => m.is_return) ? "Returned" : deds.every((m) => kind(m) === "DISCOUNT") ? "Discount" : "Less", `− ${peso(back)}`) : ""}${sum("Paid", num(inv.amount_paid) > 0 ? `− ${peso(inv.amount_paid)}` : peso(0))}${sum("Balance", peso(bal), "bal")}</div>`)}</div>
       <div class="inv-sealsig sys-end">${sysRecord([["Invoice No", inv.invoice_no], ["Customer", fullName(inv)], ["Account No", inv.account_no]], inv.id)}<div class="sys-code"></div>${invDirector()}</div></div></div>
       <template class="pg-cont">${printHead("INVOICE", "")}</template>`;
   }

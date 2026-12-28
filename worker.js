@@ -130,6 +130,8 @@ export default {
     if (url.pathname === "/api/mail") return request.method === "POST" ? mail(request, env) : json({ ok: true });
     if (url.pathname === "/app-push.json") return appPush(); // 3.99.680: the Android app's Firebase details
     if (url.pathname === "/api/where") return where(request.cf);
+    // the papers print the address in capitals: EMONOVERRUNS.ONLINE/VERIFY opens the same page
+    if (/^\/verify\/?$/i.test(url.pathname) && !url.pathname.startsWith("/verify")) return Response.redirect(`${url.origin}/verify${url.search}`, 301);
     return env.ASSETS.fetch(request);
   }
 };
