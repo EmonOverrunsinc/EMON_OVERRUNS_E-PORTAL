@@ -7874,7 +7874,10 @@ input.g-ck { width: 20px; height: 20px; margin: 0 10px 0 0; vertical-align: midd
 table.grid tr.g-on > td { background: #eaf1ff !important; }
 @media (max-width: 600px) { table.grid.cards tr.g-on { border-color: #1d4fb0 !important; background: #eaf1ff !important; } table.grid.cards tr.g-on > td { background: transparent !important; } .g-sel > .g-pick { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } table.grid.cards input.g-ck { float: right; margin: 0; width: 24px; height: 24px; } }
 @media print { .g-pick { display: none; } }
-.page .lst-t { table-layout: auto; width: 100%; } .page .lst-t td { max-width: 60mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page .lst-t { table-layout: auto; width: 100%; } .page .lst-t :is(th, td) { white-space: nowrap; font-size: calc(10.5px * var(--fit, 1)); padding: 3px calc(6px * var(--fit, 1)); } .page .lst-t th { font-size: calc(9.5px * var(--fit, 1)); } .page .lst-t td.long { white-space: normal; min-width: 50mm; }
+.page.lst-probe { position: absolute; left: 0; top: 0; visibility: hidden; min-height: 0; } .page.lst-probe > .lst-t { width: max-content; }
+/* 3.99.866: a wide list prints on an A4 page on its side, not made small on an upright one */
+.page.landscape { page: a4l; } @media print { .page.landscape { width: 297mm !important; min-height: 209mm; height: 209mm; } }
 @media (max-width: 600px) { .g-sel > .g-pick { width: calc(100vw - 24px); } .g-sel > .g-pick .btn { padding-left: 9px; padding-right: 9px; font-size: 13px; } .g-sel > .g-pick b { font-size: 13px; } .g-sel > .g-pick .ic { display: none; } }
 /* 3.99.777: the Budget page. 3.99.822: the office and each store have their own budget: every card reads the same */
 .bg-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; } .bg-month { display: flex; align-items: center; gap: 10px; } .bg-month b { display: block; font-size: 17px; color: #1d4fb0; } .bg-month small { display: block; font-size: 12.5px; color: var(--ink-soft); }
