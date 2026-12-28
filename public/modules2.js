@@ -328,7 +328,7 @@
             <div class="ep-title">${E.titleHtml(em.role, em.position)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
             <div class="ep-place" id="emPlace"></div></div>
           <div class="ep-links">
-            ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("device")}<span>Call</span></a>` : ""}
+            ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("call")}<span>Call</span></a>` : ""}
             ${em.email ? `<a class="ep-link" href="mailto:${esc(em.email)}">${ic("mail")}<span>Email</span></a>` : ""}
             ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}</div>
         </div>
@@ -380,6 +380,8 @@
         ${admin ? `<div data-p="card" hidden id="emCard"></div>` : ""}
       </div>`;
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
+    // 3.99.847: the short number of the office phone (free, Linphone)
+    if (!gone) E.officeCall?.(em.profile_id, "ep-link", (p) => `<span>${esc(p.number)}</span>`).then((h) => { const box = $(".ep-links"); if (h && here() && box && !$('[href^="sip:"]', box)) box.insertAdjacentHTML("afterbegin", h); });
     // the Manage menu closes when something in it is pressed, or a press lands outside it
     if ($("#emBlock")) $("#emBlock").onclick = () => E.blockWindow({ src: "employee", id: em.id, name: fullName(em), after: () => V.employee(id) });
     E.blockRecords(em.id, $(".ep-hero"), () => V.employee(id)); // 3.99.862: the blocklist record (SQL 352)

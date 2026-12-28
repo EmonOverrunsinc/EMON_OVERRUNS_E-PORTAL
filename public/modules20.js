@@ -437,7 +437,7 @@
     const fb = E.fbUrl(r.fb), tel = String(r.phone || "").replace(/[^\d+]/g, "");
     const m = E.modal(r.name, `<label class="rc-l" for="rcText">Message</label><textarea id="rcText" rows="5" maxlength="1000">${esc(reachText(r))}</textarea>
       <div class="btnrow">${fb ? `<a class="btn primary" id="rcOpen" href="${esc(fb)}" target="_blank" rel="noopener noreferrer">${ic("copy")} Copy and Open Facebook</a>` : `<button type="button" class="btn primary" id="rcOpen">${ic("copy")} Copy Message</button>`}
-        ${tel ? `<a class="btn" href="tel:${esc(tel)}">${ic("device")} Call</a>` : ""}<a class="btn" href="#customer/${esc(r.id)}" id="rcProfile">${ic("user")} Profile</a></div>
+        ${tel ? `<a class="btn" href="tel:${esc(tel)}">${ic("call")} Call</a>` : ""}<a class="btn" href="#customer/${esc(r.id)}" id="rcProfile">${ic("user")} Profile</a></div>
       ${fb ? "" : `<p class="muted">No Facebook link is saved for this customer${r.fb_name ? `. Facebook name: <b>${esc(r.fb_name)}</b>` : ""}.</p>`}
       <fieldset class="opt"><legend>The customer's answer</legend><div class="checks rc-ans">${REACH[r.kind][3].map((a) => `<label><input type="radio" name="rcA" value="${a}"> ${a === "problem" && r.kind === "problem" ? "Still a Problem" : ANSWER[a]}</label>`).join("")}</div>
         <input type="text" id="rcNote" maxlength="300" aria-label="Note" placeholder="Note"></fieldset>`,
