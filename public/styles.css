@@ -4267,6 +4267,9 @@ body.os-info-open > .band-back { display: none !important; }
 .asg-row input { width: 18px; height: 18px; flex: 0 0 auto; }
 .asg-row span { display: grid; gap: 2px; min-width: 0; } .asg-row small { color: var(--muted, #6b7487); font-size: 11.5px; }
 .asg-row:has(input:checked) { border-color: var(--nv, #1d4fb0); background: var(--soft, #eef3fd); }
+/* 3.99.861: every order needs its delivery person */
+.asg-part { display: grid; gap: 6px; } .asg-part h4 { margin: 4px 0 0; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #6b7487); } .asg-part[hidden], .asg-row[hidden] { display: none; }
+.trk-asg span i.mono { border: 0 !important; background: none !important; padding: 0 !important; } .trk-asg em.asg-none { font-style: normal; color: #b42318; font-weight: 700; font-size: 12px; letter-spacing: .04em; } .trk-asg span.asg-off { border-color: #f3b4ad; } .trk-asg span.asg-off i { color: #b42318; }
 .my-dlv h3 { display: flex; align-items: center; gap: 8px; } .dlv-n { background: var(--nv, #1d4fb0); color: #fff; border-radius: 999px; font-size: 11px; padding: 1px 8px; }
 .dlv-list { display: grid; gap: 6px; } .dlv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line, #d9e1f2); border-radius: 12px; color: inherit; text-decoration: none; }
 .dlv-row span:first-child { display: grid; gap: 2px; min-width: 0; } .dlv-row small { color: var(--muted, #6b7487); font-size: 11.5px; }

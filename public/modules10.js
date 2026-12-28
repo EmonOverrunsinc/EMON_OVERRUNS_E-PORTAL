@@ -432,6 +432,16 @@
   // The page of an order: details, lines, boxes, the Director's decision, delivery, invoice, prints
   // ======================================================================
   // id: the order's id, or its number (OR-202610-0001: from an invoice or a scanned order; 3.38.1: CO- before, both are found)
+  // 3.99.861: who delivers it: [{ id, full_name, employee_no, is_director, ok }]; ok false: no longer a verified active employee.
+  // A server without 351 gives the saved rows only. null: not known.
+  const teamOf = async (oid) => {
+    const { data, error } = await sb.rpc("order_team", { p_order: oid }).then((r) => r, () => ({ error: true }));
+    if (!error && Array.isArray(data)) return data;
+    return sb.from("order_assignees").select("*").eq("order_id", oid).order("assigned_at").then((r) => (r.error ? null : (r.data || []).map((a) => ({ ...a, id: a.employee_id, ok: true }))), () => null);
+  };
+  const teamOk = (o) => o._asg === null || (o._asg || []).some((a) => a.ok !== false); // someone can deliver it
+  const canAssign = (o) => o._asg !== null && canW() && (o.status === "pending" || (o.status === "approved" && (!o.delivery_request_at || !(o._asg || []).length)));
+  const personHtml = (a) => `<span${a.ok === false ? ` class="asg-off"` : ""}>${esc(a.full_name)}${a.is_director ? ` · <i>DIRECTOR</i>` : a.employee_no ? ` · <i class="mono">${esc(a.employee_no)}</i>` : ""}${a.ok === false ? ` · <i>NOT ACTIVE</i>` : ""}</span>`;
   V.custorder = async (id) => {
     E.shell("custorder", "Purchase Order", busy());
     const here = E.stillHere(), m = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(id || ""), nos = m ? [`PO-${m[1]}`, `OR-${m[1]}`, `CO-${m[1]}`] : null;
@@ -440,7 +450,7 @@
     const moreOf = (oid) => Promise.all([
       sb.rpc("co_delivered", { p_order: oid }).then((r) => (r.error ? null : r.data), () => null), // 3.56: what is charged as delivered
       sb.from("order_tracking").select("*").eq("order_id", oid).order("at").then((r) => (r.error ? null : r.data || []), () => null), // 3.88
-      sb.from("order_assignees").select("*").eq("order_id", oid).order("assigned_at").then((r) => (r.error ? null : r.data || []), () => null)]); // 3.99.233
+      teamOf(oid)]); // 3.99.233
     const [{ data: o, error }, bx0, more0] = await Promise.all([
       (nos ? sb.from("customer_orders").select("*, customers(*)").in("order_no", nos) : sb.from("customer_orders").select("*, customers(*)").eq("id", id)).maybeSingle(), nos ? null : boxesOf(id), nos ? null : moreOf(id)]);
     if (!here()) return;
@@ -496,33 +506,44 @@
     if (o.status === "cancelled") add(o.cancelled_at || o.updated_at || o.created_at, "Order cancelled", [by(o.cancelled_by_name), o.cancel_note ? esc(o.cancel_note) : ""], "tl-bad");
     const open = o.status === "approved" && !o.delivery_request_at, sorted = trk.some((t) => t.step === "sorting");
     const next = o.status === "pending" ? "Waiting for EMON HASAN's approval" : waiting ? "EMON HASAN approves the delivery"
+      : open && !teamOk(o) ? "Assign the delivery person"
       : !open ? "" : !ser.length ? "Add the box serials" : !sorted ? "Mark as sorting" : "Complete the delivery";
-    const asg = o._asg || [], canAsg = o._asg !== null && canW() && (o.status === "pending" || open);
+    const asg = o._asg || [], canAsg = canAssign(o);
     const asgBtn = canAsg ? `<button type="button" class="btn small" data-asg>${ic("user")} ${asg.length ? "Delivery By" : "Assign Delivery"}</button>` : "";
-    const asgLine = asg.length ? `<div class="trk-asg">${ic("user")} <b>DELIVERY BY</b> ${asg.map((a) => `<span>${esc(a.full_name)}${a.employee_no ? ` · <i class="mono">${esc(a.employee_no)}</i>` : ""}</span>`).join("")}</div>` : "";
+    const asgLine = asg.length ? `<div class="trk-asg">${ic("user")} <b>DELIVERY BY</b> ${asg.map(personHtml).join("")}</div>` : "";
     const btns = asgBtn + (!(open && w) ? "" : `${!ser.length ? `<button type="button" class="btn primary small" data-trk-go="1">${ic("box")} Add Box Serials</button>` : ""}
         ${!sorted && o._trkOn ? `<button type="button" class="btn ${ser.length ? "primary" : ""} small" data-trk="sorting">${ic("next")} Mark as Sorting</button>` : ""}
         ${ser.length && (sorted || !o._trkOn) ? goBtn || `<button type="button" class="btn ok small" data-trk-go="2">${ic("check")} Complete Delivery</button>` : ""}`);
     return `<section class="trk"><div class="trk-head"><b>${ic("box")} TRACKING</b><span class="grow"></span>${btns}</div>${asgLine}${timelineHtml(ev, next)}</section>`;
   }
-  // 3.99.233: who delivers the order: tick employees (the Manila office first). Only they can mark it delivered.
+  // 3.99.233: who delivers the order. 3.99.861: every order needs at least one person: a Director (his own delivery) or a
+  // verified, active employee; the server gives only those. Only they (or a Director) can complete the delivery.
   async function assignDialog(o, done) {
     const { data: ppl, error } = await sb.rpc("delivery_people");
     if (error) return fail(error, /delivery_people|PGRST202|schema cache/.test(error.message || "") ? "Server update 140 is missing" : "Could not load the employees");
-    const on = new Set((o._asg || []).map((a) => a.employee_id));
+    const on = new Set((o._asg || []).map((a) => a.id)), all = ppl || [];
     const row = (p) => `<label class="asg-row"><input type="checkbox" value="${esc(p.id)}" ${on.has(p.id) ? "checked" : ""}><span><b>${esc(String(p.full_name || "").toUpperCase())}</b>
-      <small>${[p.employee_no, p.position, E.officeText(p.work_location)].filter(Boolean).map(esc).join(" · ")}${p.has_login ? "" : " · NO PORTAL LOGIN"}</small></span></label>`;
+      <small>${(p.is_director ? [p.employee_no, "OWN DELIVERY"] : [p.employee_no, p.position, E.officeText(p.work_location)]).filter(Boolean).map(esc).join(" · ")}${p.has_login ? "" : " · NO PORTAL LOGIN"}</small></span></label>`;
+    const part = (title, list) => (list.length ? `<div class="asg-part"><h4>${esc(title)}</h4>${list.map(row).join("")}</div>` : "");
     const m = E.modal(`Delivery By · ${o.order_no}`, `<input type="search" class="asg-q" placeholder="Search name or EOID" aria-label="Search employees">
-      <div class="asg-list">${(ppl || []).map(row).join("") || `<div class="empty">No active employees.</div>`}</div>`,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
-    $(".asg-q", m.el).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$(".asg-row", m.el).forEach((r) => (r.hidden = !E.finds([r.textContent], q))); };
+      <div class="asg-list">${part("Director", all.filter((p) => p.is_director)) + part("Verified Active Employees", all.filter((p) => !p.is_director)) || `<div class="empty">No active employees.</div>`}</div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
+    const picked = () => $$(".asg-row input:checked", m.el).map((x) => x.value), ok = $("[data-ok]", m.el);
+    const check = () => { ok.disabled = !picked().length; };
+    $$(".asg-row input", m.el).forEach((x) => (x.onchange = check)); check();
+    $(".asg-q", m.el).oninput = (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      $$(".asg-row", m.el).forEach((r) => (r.hidden = !E.finds([r.textContent], q)));
+      $$(".asg-part", m.el).forEach((x) => (x.hidden = !$(".asg-row:not([hidden])", x)));
+    };
     $("[data-x]", m.el).onclick = m.close;
-    $("[data-ok]", m.el).onclick = async (e) => {
-      E.setBusy(e.currentTarget, true);
-      const ids = $$(".asg-row input:checked", m.el).map((x) => x.value);
+    ok.onclick = async () => {
+      E.setBusy(ok, true);
+      const ids = picked();
       const { error: er } = await sb.rpc("order_assign", { p_order: o.id, p_employees: ids });
-      if (er) { E.setBusy(e.currentTarget, false); return fail(er, "Could not save"); }
-      m.close(); toast(ids.length ? `${o.order_no}: ${E.many(ids.length, "delivery employee")}. They were told.` : `${o.order_no}: no delivery employee.`); done();
+      if (er) { E.setBusy(ok, false); return fail(er, "Could not save"); }
+      const names = all.filter((p) => ids.includes(p.id)).map((p) => p.full_name);
+      m.close(); toast(`${o.order_no}: delivery by ${names.join(", ")}.`); done();
     };
   }
   // a tracking step pressed
@@ -596,12 +617,16 @@
     else if (o.status === "pending") {
       if (isAdmin()) { title = "Approve Order"; say = "Check lines"; btn = big('data-og="#coApprove"', "Approve Order", "ok") + `<button type="button" class="btn og-more" data-og="#coCancelO">Cancel Order</button>`; }
       else { title = "Waiting"; say = "Approval · EMON HASAN"; }
+    } else if (waiting && !(o._asg || []).length && canAssign(o)) { // sent before every order needed its person
+      title = "Assign Delivery"; say = "Who delivered it? Then approve"; btn = big("data-asg", "Assign", "primary", "user") + (isAdmin() ? `<button type="button" class="btn og-more" data-og="#coDvNo">Send Back</button>` : "");
     } else if (waiting) {
       if (isAdmin()) { title = "Approve Delivery"; say = `Sent by ${esc(o.delivery_request_by || "order paper")}`; btn = big('data-og="#coDvOk"', "Approve Delivery", "ok") + `<button type="button" class="btn og-more" data-og="#coDvNo">Send Back</button>`; }
       else { title = "Waiting"; say = "Delivery approval · EMON HASAN"; }
     } else if (!w) { title = steps[at][0]; say = "Office"; }
     else if (!ser) { title = "Add Boxes"; say = `<b>0 BOX</b> Added · Scan / Type`; btn = big('data-trk-go="1"', "Add Boxes", "primary", "box"); }
     else if (o._trkOn && !sorted) { title = "Sorting"; say = `<b>${ser} BOX</b> Added${o.boxes_verified_at ? ` · 🔒 ${o.bill_as === "order" ? "Bill as order" : "Bill as boxes"}` : ""}`; btn = big('data-trk="sorting"', "Mark as Sorting", "primary", "next") + lockBtn + more; }
+    else if (!teamOk(o)) { title = "Assign Delivery"; say = (o._asg || []).length ? "The person is not active now · assign another" : "Employee or Director";
+      btn = (canAssign(o) ? big("data-asg", "Assign", "primary", "user") : "") + lockBtn + more; }
     else { title = "Delivery"; say = `<b>${ser} BOX</b> · Ready for delivery${o.boxes_verified_at ? ` · 🔒 ${o.bill_as === "order" ? "Bill as order" : "Bill as boxes"}` : ""}`;
       btn = (go || big('data-trk-go="2"', "Complete Delivery", "ok")) + lockBtn + more; }
     return `<section class="og${done ? " og-done" : cancelled ? " og-bad" : ""}">${bar}
@@ -667,8 +692,8 @@
     // 3.99.31: no Delivery tab while it would only repeat the guide's Complete Delivery button (or has nothing to show)
     const noDelTab = o.status === "pending" || o.status === "cancelled" || (deliverNow && !o.delivery_request_at && !(o.delivery_photos || []).length);
     // 3.99.233: who delivers it, and the button to choose them, under the guide
-    const asgs = o._asg || [], asgOk = o._asg !== null && w && (o.status === "pending" || (o.status === "approved" && !o.delivery_request_at));
-    const asgBar = asgs.length || asgOk ? `<div class="trk-asg co-asg coh-asg">${ic("user")} <b>DELIVERY BY</b> ${asgs.length ? asgs.map((a) => `<span>${esc(a.full_name)}${a.employee_no ? ` · <i class="mono">${esc(a.employee_no)}</i>` : ""}</span>`).join("") : `<em>Not assigned</em>`}
+    const asgs = o._asg || [], asgOk = canAssign(o);
+    const asgBar = asgs.length || asgOk ? `<div class="trk-asg co-asg coh-asg">${ic("user")} <b>DELIVERY BY</b> ${asgs.length ? asgs.map(personHtml).join("") : `<em class="asg-none">NOT ASSIGNED</em>`}
       ${asgOk ? `${asgs.length ? `<button type="button" class="btn small ico" data-asg title="Change" aria-label="Change the assigned employees">${ic("edit")}</button>` : `<button type="button" class="btn small" data-asg>${ic("plus")} Assign</button>`}` : ""}</div>` : "";
     $("#main").innerHTML = `<div class="co2">${head(asgBar)}${guide}<div id="coIns"></div><div class="og-old">
       ${isAdmin() && o.status === "approved" && o.delivery_request_at ? `<fieldset class="opt review"><legend>Delivery Approval</legend><p class="muted" style="margin:0 0 8px">${vsText(o.total_boxes, nBoxes(boxes), false)} · ${E.many((o.delivery_photos || []).length, "photo")}: see the Boxes and Delivery tabs.</p><div class="btnrow"><button type="button" class="btn ok" id="coDvOk">${ic("check")} Approve Delivery · COMPLETE</button><button type="button" class="btn danger" id="coDvNo">Reject</button></div></fieldset>` : ""}
@@ -676,7 +701,7 @@
       </div>
       <div class="actionbar">
         <button type="button" class="btn primary" id="coAll">${ic("download")} Download All Details (PDF)</button>
-        ${deliverNow ? deliverBtn() : ""}
+        ${deliverNow && teamOk(o) ? deliverBtn() : ""}
         ${E.paperBtns("coPdf", "Print Order", "")}<button type="button" class="btn" id="coSheet">${ic("print")} Delivery Sheet</button>
         ${canEdit(o) ? `<a class="btn" href="#editcustorder/${o.id}">${ic("edit")} Edit</a>` : ""}
         <span class="grow"></span>
@@ -1362,7 +1387,7 @@
   const codesHtml = (o) => `<img src="${E.pdf417DataUrl("EMONCO|" + o.order_no + (o.delivery_code ? "|" + o.delivery_code : ""))}" alt="" class="ph-bar"><div class="mono">${esc(o.order_no)}</div>`;
   // 3.99.28: the QR code (it opens the paper's Complete Delivery page) is at the bottom left, not in the header
   const qrFoot = (o) => (o.delivery_code ? `<div class="doc-qr"><img src="${E.qrDataUrl(deliveryUrl(o.order_no, o.delivery_code))}" alt="QR code: verification"></div>` : "<div></div>");
-  const asgCell = (o) => ((o._asg || []).length ? E.cell("Delivery By", o._asg.map((a) => `${a.full_name || ""}${a.employee_no ? ` (${a.employee_no})` : ""}`.trim()).filter(Boolean).join(", "), "span2") : ""); // 3.99.233
+  const asgCell = (o) => ((o._asg || []).length ? E.cell("Delivery By", o._asg.map((a) => `${a.full_name || ""}${a.is_director ? " (DIRECTOR)" : a.employee_no ? ` (${a.employee_no})` : ""}`.trim()).filter(Boolean).join(", "), "span2") : ""); // 3.99.233
   function orderPages(o, inv) {
     const c = o.customers || {}, cols = o.extra_columns || [];
     const sign = o.approved_by ? E.approvedBy(o.approved_by, o.approved_by_name, o.approved_at) : null;
@@ -1457,9 +1482,11 @@
     if (inside) E.shell("delivery", "Delivery", body); else E.miniShell("Complete Delivery", body, { home: "#verify" });
     const here = E.stillHere();
     const args = { p_no: String(no || "").toUpperCase(), p_code: String(code || "").toLowerCase() };
-    const { data: d, error } = await sb.rpc("delivery_order", args);
+    const [{ data: d, error }, team] = await Promise.all([sb.rpc("delivery_order", args),
+      sb.rpc("delivery_team", args).then((r) => (r.error ? null : r.data), () => null)]); // 3.99.861: who delivers it (null: a server without 351)
     if (!here() || !$("#pdBody")) return;
     if (error) { $("#pdBody").innerHTML = `<div class="empty">${notSet(error) ? "The Complete Delivery page is not ready: server update 048 is missing." : esc(E.whyText(error))}</div>`; return; }
+    if (d) d._team = team;
     if (!d) { $("#pdBody").innerHTML = `<div class="empty">This delivery link is not valid. Check the order no and the code on the paper.</div>`; return; } // 3.99.518
     const photos = d.delivery_photos || [];
     const urls = photos.length && d.status === "approved" ? await E.signedMap(photos).catch(() => new Map()) : new Map();
@@ -1483,18 +1510,25 @@
         <div class="btnrow">${orderLink}</div>`;
       return;
     }
-    if (d.request_at && !d.can_complete) { // 3.45: submitted: EMON HASAN approves it
+    if (d.request_at && !(d._team ? d._team.director : d.can_complete)) { // 3.45: submitted: EMON HASAN approves it
       $("#pdBody").innerHTML = `${head}<div class="banner warn">${ic("clock")} DELIVERY SUBMITTED — ${esc(E.dateTime(d.request_at))}. Waiting for EMON HASAN's approval.</div>
         <div class="pgrid2 qc-head">${E.cell("Submitted By", d.request_by || "")}${d.plate_no ? E.cell("License Plate Number", d.plate_no) : ""}${d.vehicle_type ? E.cell("Type of Car", d.vehicle_type) : ""}${E.cell("Boxes", vsText(d.total_boxes, nBoxes(boxes), d.status === "completed"))}${E.cell("Pcs", vsText(d.total_pcs, pcs, d.status === "completed", "PCS"))}${E.cell("Photos", String(photos.length))}</div>
         <div class="btnrow">${orderLink}</div>`;
       return;
     }
-    const submitOnly = d.can_complete === false; // not signed in with EO-Office: EMON HASAN approves the delivery
+    // 3.99.861: only the person assigned sends the delivery (EMON HASAN approves it); a Director completes it at once
+    const T = d._team, team = T?.team || [], director = !!T?.director, ready = !T || team.some((a) => a.ok);
+    const may = !T || (ready && (director || team.some((a) => a.mine && a.ok)));
+    const submitOnly = T ? !director : d.can_complete === false; // not signed in with EO-Office: EMON HASAN approves the delivery
+    const byLine = T ? `<div class="trk-asg">${ic("user")} <b>DELIVERY BY</b> ${team.length ? team.map(personHtml).join("") : `<em class="asg-none">NOT ASSIGNED</em>`}</div>` : "";
+    const whyNot = may ? "" : !team.length ? "No delivery person yet. Assign an employee or a Director on the order first."
+      : !ready ? "The person assigned is not active now. Assign another one on the order first."
+      : S.session ? "Only the person assigned can complete this delivery." : "Sign in as the person assigned to complete this delivery.";
     // 3.98: the car plate no (optional; a server without 095 has no box for it)
     const needPlate = "plate_no" in d;
     const tick = (on, label) => `<li class="${on ? "ok" : ""}">${on ? "✔" : "○"} ${esc(label)}</li>`;
     $("#pdBody").innerHTML = `${head}
-      <div class="banner">${ic("box")} CONFIRMED · ready for delivery</div>
+      <div class="banner">${ic("box")} CONFIRMED · ${ready ? "ready for delivery" : "delivery person needed"}</div>${byLine}
       <section class="pd-step"><h3><span class="pd-n">1</span> Boxes <small>${vsText(d.total_boxes, nBoxes(boxes), false)} · ${vsText(d.total_pcs, pcs, false, "PCS")}</small></h3>
         ${boxCheck(lines, boxes)}
         <div class="btnrow"><button type="button" class="btn primary" id="pdScan">${ic("scan")} Scan Boxes</button><label class="btn" for="pdLabel">${ic("image")} Box Label Photo</label><input type="file" id="pdLabel" accept="image/*" multiple hidden>
@@ -1512,10 +1546,10 @@
       </section>
       <section class="pd-step"><h3><span class="pd-n">3</span> Complete Delivery</h3>
         <ul class="pd-check">${tick(nBoxes(boxes) > 0, `Boxes: ${vsText(d.total_boxes, nBoxes(boxes), false)}`)}${needPlate ? tick(!!d.plate_no, d.plate_no ? `Car plate no: ${d.plate_no}${d.vehicle_type ? " · " + d.vehicle_type : ""}` : "Car plate no and type of car (optional)") : ""}${tick(photos.length > 0, photos.length ? `Proof of delivery: ${E.many(photos.length, "photo")}` : "Proof of delivery photo (optional)")}</ul>
-        <div class="co-done"><button type="button" class="btn ok big" id="pdDone">${ic("check")} ${submitOnly ? "Submit Delivery for Approval" : "Complete Delivery"}</button><small>${submitOnly
-          ? "Not signed in · needs approval"
-          : "Invoice made by itself"}</small></div>
-        ${submitOnly && !S.session ? `<div class="banner warn pd-signin">${ic("key")} <b>Invoice now:</b> sign in first
+        ${!may ? `<div class="banner warn">${ic("user")} ${esc(whyNot)}</div>${!S.session && ready ? `<div class="btnrow"><button type="button" class="btn primary" id="pdSignIn">${ic("user")} Sign In</button></div>` : ""}` : `<div class="co-done"><button type="button" class="btn ok big" id="pdDone">${ic("check")} ${submitOnly ? "Submit Delivery for Approval" : "Complete Delivery"}</button><small>${submitOnly
+          ? T ? "EMON HASAN approves it" : "Not signed in · needs approval"
+          : "Invoice made by itself"}</small></div>`}
+        ${!T && submitOnly && !S.session ? `<div class="banner warn pd-signin">${ic("key")} <b>Invoice now:</b> sign in first
           <div class="btnrow"><button type="button" class="btn primary" id="pdSignIn">${ic("user")} Sign In to Complete Now</button></div></div>` : ""}
       </section>
       <div class="btnrow">${orderLink}</div>`;
@@ -1582,7 +1616,7 @@
     }));
     // step 3: COMPLETE DELIVERY
     if ($("#pdPlateSave")) $("#pdPlateSave").onclick = (e) => savePlate(e, "pd", (plate, type) => rpc("delivery_car", { p_plate: plate, p_type: type }), (plate) => rpc("delivery_plate", { p_plate: plate }), reload);
-    $("#pdDone").onclick = async (e) => {
+    if ($("#pdDone")) $("#pdDone").onclick = async (e) => {
       const short = nBoxes(boxes) !== num(d.total_boxes);
       // 3.59: no box - the invoice is the ORDER AMOUNT; with boxes (serial no) it charges the boxes delivered
       const amt = inside && !nBoxes(boxes) ? await sb.from("customer_orders").select("total_amount").eq("id", d.id).maybeSingle().then((r) => r.data?.total_amount, () => null) : null;

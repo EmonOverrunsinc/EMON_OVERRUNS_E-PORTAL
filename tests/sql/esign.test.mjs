@@ -39,6 +39,7 @@ before(() => {
     insert into public.profiles (id, email, username, full_name, role, status) values ('${BOSS}', 'boss@example.test', 'boss', 'THE BOSS', 'admin', 'active');
     insert into public.employees (id, profile_id, first_name, last_name, email) values ('20000000-0000-4000-8000-000000000001', '${BOSS}', 'THE', 'BOSS', 'boss@example.test');
     insert into public.customers (id, first_name, last_name, status, address, location_check) values ('${CUST}', 'TEST', 'CUSTOMER', 'active', 'X', 'ok');
+    ${[1, 2].map((n) => `insert into public.order_assignees (order_id, employee_id, profile_id, full_name) values ('${ORDER(n)}', '20000000-0000-4000-8000-000000000001', '${BOSS}', 'THE BOSS');`).join("\n")}
     ${[1, 2].map((n) => `insert into public.customer_orders (id, order_no, customer_id, status, rider_name, delivery_photos, total_boxes, total_pcs, total_amount, payment_terms, order_date)
       values ('${ORDER(n)}', 'ORD-${n}', '${CUST}', 'approved', 'RIDER', array['x'], 30, 300, 5000, '60 DAYS', current_date);`).join("\n")}`);
   complete(1); // signed the old way, before 330
