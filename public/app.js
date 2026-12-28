@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.864"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.865"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.864"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.865"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -302,7 +302,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "collectarea", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -2046,7 +2046,9 @@
 
   // ---------- shell: company header, top bar, slide-out menu ----------
   // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
-  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen);
+  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen) || (k === "collectarea" && collects());
+  // 3.99.860: who works on the Collection Area: Customers and "See Balances & History" (the server checks the same, SQL 350)
+  const collects = () => canWrite("customers") && !S.hideMoneyBase;
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
@@ -2056,6 +2058,7 @@
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
     { k: "payments", icon: "wallet", label: "Payments", g: "Sales" },
+    { k: "collectarea", icon: "clock", label: "Collection Area", g: "Sales", main: true }, // 3.99.860
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
     { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
@@ -2066,7 +2069,7 @@
   const EO_MODULES = ["eooffice", "creditmemos", "projects", "billing", "purchase", "inventory", "outlets"]; // SQL 270: with Lot Purchases, Billing and E-Bills
   // Which menu item (module) each page belongs to; pages a user has no access to are blocked.
   const MODULE_OF = {
-    customers: "customers", newcustomer: "customers", customer: "customers", reach: "customers", statements: "customers", order: "customers",
+    customers: "customers", newcustomer: "customers", customer: "customers", reach: "customers", statements: "customers", order: "customers", collectarea: "customers",
     invoices: "invoices", newinvoice: "invoices", invoice: "invoices",
     // 2.9: staff who record invoices also record payments (the server allows both)
     payments: ["payments", "invoices"], newpayment: ["payments", "invoices"], payment: ["payments", "invoices"],
@@ -2101,7 +2104,7 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { creditnotes: "analysis", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "collectarea", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings", jobapps: "applications", cardapps: "applications", newapplication: "newemployee" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
@@ -3264,6 +3267,7 @@
     [/partial/i, "t_pie_chart"],
     [/overdue/i, "t_event_busy"],
     [/follow/i, "t_notifications_active"],
+    [/^on hold/i, "t_block"], [/monitoring/i, "shield"], [/^report\b/i, "t_summarize"], // 3.99.860
     [/waiting|pending|request/i, "t_hourglass_top"],
     [/approved by month|monthly record/i, "t_calendar_month"],
     [/approved/i, "t_check_circle"],
@@ -5467,7 +5471,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, closeBtns, vaultBox, vaultOpened, niceTicks, kNum, festive, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, festive, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

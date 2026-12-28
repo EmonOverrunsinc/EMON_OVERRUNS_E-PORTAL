@@ -1163,3 +1163,58 @@ test("an employee verifies the own NFC card, and changes nothing on it", { skip 
   assert.match(as("money", `${mine()} reset role; update private.employee_card_chips set revoked_at = now(); set local role authenticated; ${scan()} ${see}`, staff), /^NFC REVOKED\..*\nrevoked false$/);
   for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
 });
+test("Collection Area: follow up until paid, HOLD after 3 tries, back only with a signed request, the limit is strict", { skip }, () => {
+  const D = "(now() at time zone 'Asia/Manila')::date";
+  const ORD_ID = "30000000-0000-4000-8000-000000000077", root = (sql) => ` reset role; set local session_replication_role = replica; ${sql} set local session_replication_role = origin; set local role authenticated; `;
+  const why = (sql) => `do $x$ begin ${sql}; perform set_config('t.w', 'ok', true); exception when others then perform set_config('t.w', sqlerrm, true); end $x$; select current_setting('t.w');`;
+  const state = `select coalesce(public.account_marks() ->> '${CUST}', 'none');`;
+  const inv = (n) => why(`insert into public.customer_invoices (customer_id, invoice_date, total_amount) values ('${CUST}', ${D}, ${n})`);
+  const order = (n) => ` reset role; ${why(`insert into public.customer_orders (id, order_no, customer_id, status, total_amount) values ('${ORD_ID}', 'PO-T77', '${CUST}', 'approved', 0); update public.customer_orders set total_amount = ${n} where id = '${ORD_ID}'`)} set local role authenticated; `; // the portal saves an order through its own function
+  const lines = (s) => s.split("\n").filter(Boolean);
+  const staff = (sql) => as("money", `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local role authenticated; ${sql}`); // an employee with a signature
+  // who may open it
+  for (const who of ["shop", "waiting", null]) for (const f of ["collection_list()", `collection_account('${CUST}')`, `collection_save('${CUST}', '{}')`]) assert.throws(() => as(who, `select public.${f}`), /Not allowed|permission denied/, `${f} ${who}`);
+  assert.throws(() => as("money", `select public.collection_set('${CUST}', 'hold', 'x')`), /Only EMON HASAN/);
+  assert.equal(as("shop", "select public.account_marks()"), "{}");
+  // the next day to follow up follows the answer; what is missing is asked
+  const next = (o) => `select (public.collection_save('${CUST}', '${JSON.stringify({ done: "CALLED", said: "WAIT", ...o })}') ->> 'next_on')::date - ${D};`, bad = (o) => why(`perform public.collection_save('${CUST}', '${JSON.stringify(o)}')`);
+  assert.deepEqual(lines(staff(`select x ->> 'overdue' || ' ' || (x ->> 'tries') || ' ' || ((x ->> 'next_on')::date = ${D}) from jsonb_array_elements(public.collection_list() -> 'rows') x;
+    ${next({ answer: "no_answer", said: "" })} ${next({ answer: "says_paid" })} ${next({ answer: "refused" })} ${bad({ answer: "promised", said: "x", done: "x" })} ${bad({ answer: "refused", done: "x" })} ${bad({ answer: "no_answer" })} ${bad({ done: "x" })}`)),
+  ["5000.00 0 true", "2", "1", "3", "Choose the promised date: today up to 31 days from now.", "Write what the customer said.", "Write what you did.", "Choose what the customer answered."]);
+  // three tries, the day has come: HOLD by itself, once; two tries: not yet; the Director and the employee are told
+  const three = (k = 3) => next({ answer: "refused" }).repeat(k) + root(`update private.collection_log set next_on = ${D};`);
+  const morning = ` reset role; select set_config('t.me', current_setting('request.jwt.claims'), true), set_config('request.jwt.claims', '', true) \\g /dev/null
+    select private.collection_morning(); select set_config('request.jwt.claims', current_setting('t.me'), true) \\g /dev/null
+    set local role authenticated; `;
+  assert.equal(lines(staff(`${three(2)} ${morning} ${state}`)).pop(), "none");
+  const hold = `${three()} ${morning}`;
+  assert.deepEqual(lines(staff(`${hold} ${morning} ${state} ${inv(10)} ${order(10)} reset role;
+    select count(*) from private.collection_log where kind = 'hold'; select count(*) from public.notifications where title = 'ON HOLD · ANA CRUZ'; select count(*) from public.notifications where user_id = '${U.boss}' and title like 'REFUSES OR HAS A PROBLEM%';`)).slice(-6),
+  ["hold", ...Array(2).fill("ON HOLD: this account is under collection. Nothing new can be recorded until it is paid and EMON HASAN approves its return."), "1", "2", "3"]);
+  // a payment is always taken; a part payment starts the three tries again
+  const pay = (n, at = "now()") => `insert into public.payments_received (receipt_no, customer_id, amount, method, paid_date) values ('R-C${n}', '${CUST}', ${n}, 'cash', ${D});`;
+  assert.deepEqual(lines(staff(`${hold} ${pay(100)} ${root("update public.payments_received set created_at = now() + interval '1 minute' where amount = 100;")} select (x ->> 'tries') || ' ' || ((x ->> 'next_on')::date - ${D}) from jsonb_array_elements(public.collection_list() -> 'rows') x;
+    reset role; select count(*) from public.notifications where title = 'PAYMENT AFTER FOLLOW-UP · ANA CRUZ' and user_id = '${U.boss}';`)).slice(-2), ["0 3", "1"]);
+  // the return: only when nothing is overdue, only through the signed paper
+  const ret = why(`perform public.account_request('${CUST}', 'return', null, 'PAID IN FULL')`);
+  assert.match(lines(staff(`${hold} ${ret}`)).pop(), /overdue balance PHP 5,000.00 must be paid first/);
+  const decide = (yes = "approve") => ` reset role; select private.req_account_decide((select id from private.account_requests where status = 'waiting'), '${yes}', null); set local role authenticated; `;
+  assert.throws(() => as("money", "select private.req_account_decide(gen_random_uuid(), 'approve', null)"), /permission denied/);
+  const back = (limit = 1000) => `${hold} ${pay(5000)} ${morning} ${ret} ${ret} ${decide()} ${root(`update public.customers set credit_limit = ${limit} where id = '${CUST}'; update public.customer_orders set status = 'cancelled' where id = '${ORD}';`)}`;
+  assert.deepEqual(lines(staff(`${hold} ${pay(5000)} ${morning} ${ret} ${ret} ${state} ${decide()} ${state} reset role; select count(*) from public.notifications where title = 'PAID · ANA CRUZ';`)).slice(-5), ["ok", "A request of this account is already waiting.", "hold", "monitoring", "2"]);
+  // under monitoring: up to the limit is free; above it one approved request opens one record, up to its amount
+  const last = (n, sql) => lines(staff(`${back()} ${sql}`)).slice(-n), over = /^OVER THE CREDIT LIMIT/;
+  assert.deepEqual(last(1, inv(1000)), ["ok"]);
+  assert.match(last(1, inv(1001))[0], over);
+  assert.match(last(1, `${order(900)} ${inv(200)}`)[0], over, "an open purchase order counts");
+  const ask = (n) => `${why(`perform public.account_request('${CUST}', 'limit', ${n}, 'BIG ORDER')`)} ${decide()}`;
+  const two = last(2, `${ask(3000)} ${inv(3000)} ${inv(10)}`); assert.equal(two[0], "ok"); assert.match(two[1], over, "one approval, one record");
+  assert.match(last(1, `${ask(3000)} ${inv(3001)}`)[0], over);
+  assert.match(last(1, `${why(`perform public.account_request('${CUST}', 'limit', 3000, 'BIG ORDER')`)} ${decide("reject")} ${inv(3000)}`)[0], over);
+  // a purchase order that was accepted: its invoice is written at the delivery, also when the account is on HOLD since
+  assert.deepEqual(last(3, `${ask(3000)} ${order(3000)} ${root(`update private.collection_accounts set state = 'hold'; update public.profiles set modules = modules || '{eooffice}' where id = '${U.money}';`)} select status from public.complete_customer_order('${ORD_ID}'); select count(*) from public.customer_invoices where po_number = 'PO-T77';`), ["ok", "completed", "1"]);
+  // no limit written: every new amount needs the request
+  assert.match(lines(staff(`${back("null")} ${inv(1)}`)).pop(), over);
+  // the monitoring ends: a normal account
+  assert.deepEqual(lines(as("boss", `${root(`insert into private.collection_accounts (customer_id, state) values ('${CUST}', 'monitoring');`)} select public.collection_set('${CUST}', 'end', 'GOOD PAYER'); ${state}`)), ["none"]);
+});
