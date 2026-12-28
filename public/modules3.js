@@ -219,12 +219,21 @@
       <button type="button" class="btn small primary" data-pick-save="excel"${n ? "" : " disabled"}>${ic("download")} Excel</button><button type="button" class="btn small primary" data-pick-save="pdf"${n ? "" : " disabled"}>${ic("print")} PDF</button>`;
     $$("tr[data-i]", w).forEach((tr) => tr.classList.toggle("g-on", !!$("input.g-ck", tr)?.checked));
   };
+  // 3.99.866: a saved list is named by what it lists (PAYMENT RECORD, INVOICE RECORD), not by the page it is on (CUSTOMER)
+  const LIST_NAME = { "Receipt No": "Payment Record", "Payment No": "Payment Record", "Invoice No": "Invoice Record", "Order No": "Purchase Order Record", "Report No": "Credit Memo Record", "Return No": "Return Record", "Payslip No": "Payslip Record" };
+  const listName = (cols) => LIST_NAME[cols[cols[0]?.label === "Date" ? 1 : 0]?.label] || ($(".band h1")?.textContent || "Records").replace(/\s*›.*/, "").trim();
   // the list as a paper: as many pages as it needs, the columns of the list
+  // 3.99.866: A4 upright like the other papers; a list too wide for it is an A4 page on its side, its words a little smaller if needed,
+  // so no column is cut at the edge
   function listPaper(title, cols, rows) {
-    const per = 24, pages = [];
+    const table = (part) => `<table class="soa-t lst-t"><thead><tr>${cols.map((c) => `<th${c.num ? ` class="num"` : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${part.map((r) => `<tr>${cols.map((c) => { const t = plain(c, r); return `<td${c.num ? ` class="num"` : t.length > 38 ? ` class="long"` : ""}>${esc(t)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    const probe = document.createElement("div");
+    probe.className = "page lst-probe"; probe.innerHTML = table(rows); document.body.append(probe);
+    const wide = probe.firstChild.offsetWidth, mm = probe.offsetWidth / 210; probe.remove();
+    const landscape = wide > 182 * mm, fit = landscape ? Math.max(0.6, Math.min(1, (268 * mm) / wide)) : 1, per = landscape ? 24 : 38, pages = [];
     for (let i = 0; i < rows.length; i += per) pages.push(`${E.printHead(esc(title.toUpperCase()), `<div class="mono">${rows.length} RECORD${rows.length === 1 ? "" : "S"}</div>`)}
-      <table class="soa-t lst-t"><thead><tr>${cols.map((c) => `<th${c.num ? ` class="num"` : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.slice(i, i + per).map((r) => `<tr>${cols.map((c) => `<td${c.num ? ` class="num"` : ""}>${esc(plain(c, r))}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
-    E.openPreview(`${title} ${E.isoToday()}`, pages, { landscape: true });
+      <div class="lst-fit"${fit < 1 ? ` style="--fit:${fit.toFixed(3)}"` : ""}>${table(rows.slice(i, i + per))}</div>`);
+    E.openPreview(`${title} ${E.isoToday()}`, pages, { landscape });
   }
   // 3.99.792: the saved change as it is: field: "before" > "after"; never the value of a password, PIN or secret key
   const SECRET = /pass(word|code)|(^|_)pin($|_)|secret|token|hash|(^|_)key($|_)/i;
@@ -244,7 +253,7 @@
     if (b?.matches("[data-pick-all]")) { const all = $$("input.g-ck", w), v = all.some((x) => !x.checked); all.forEach((x) => (x.checked = v)); return pickBar(w); }
     if (b?.matches("[data-pick-save]")) {
       const g = E.gridKept.get(Number(w.dataset.g)); if (!g) return toast("Open this page again, then select.", true);
-      const rows = picked(w).map((i) => g.rows[i]).filter(Boolean), cols = g.cols.filter((c) => c.label), title = ($(".band h1")?.textContent || "Records").replace(/\s*›.*/, "").trim(), kind = b.dataset.pickSave;
+      const rows = picked(w).map((i) => g.rows[i]).filter(Boolean), cols = g.cols.filter((c) => c.label), title = listName(cols), kind = b.dataset.pickSave;
       return ledgerSave(title, kind, rows.length, rows.map((r) => String(r.id || r.serial_no || plain(cols[0], r))), async () => {
         if (kind === "pdf") return listPaper(title, cols, rows);
         const cell = (c, r) => { const t = plain(c, r); return c.num && /^-?[\d,]+(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, "")) : t; };
