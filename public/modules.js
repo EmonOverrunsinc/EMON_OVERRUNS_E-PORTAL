@@ -1973,7 +1973,7 @@
   };
 
   // 3.99.682: what a customer owes now (overdue and not yet due) and the last payment, on the customer's page. 3.99.860: the
-  // buttons (call, the message to copy, the email, the printed PAYMENT NOTICE) are only in the Collection Area (tools)
+  // buttons (call, the message to copy, the email, the printed PAYMENT NOTICE) are only in Hold Account (tools)
   function fuGroup(c, invs, pays) {
     const open = (invs || []).filter((r) => r.pay_status !== "paid" && num(r.balance) > 0.004).sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9")));
     const inv = open.filter(isOverdue), notYet = open.filter((r) => !isOverdue(r));

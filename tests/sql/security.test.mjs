@@ -1163,7 +1163,7 @@ test("an employee verifies the own NFC card, and changes nothing on it", { skip 
   assert.match(as("money", `${mine()} reset role; update private.employee_card_chips set revoked_at = now(); set local role authenticated; ${scan()} ${see}`, staff), /^NFC REVOKED\..*\nrevoked false$/);
   for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
 });
-test("Collection Area: follow up until paid, HOLD after 3 tries, back only with a signed request, the limit is strict", { skip }, () => {
+test("Hold Account: follow up until paid, HOLD after 3 tries, back only with a signed request, the limit is strict", { skip }, () => {
   const D = "(now() at time zone 'Asia/Manila')::date";
   const ORD_ID = "30000000-0000-4000-8000-000000000077", root = (sql) => ` reset role; set local session_replication_role = replica; ${sql} set local session_replication_role = origin; set local role authenticated; `;
   const why = (sql) => `do $x$ begin ${sql}; perform set_config('t.w', 'ok', true); exception when others then perform set_config('t.w', sqlerrm, true); end $x$; select current_setting('t.w');`;

@@ -1,5 +1,5 @@
 -- =====================================================================
--- 350: THE COLLECTION AREA (3.99.860). Safe to run again. It changes no saved record.
+-- 350: HOLD ACCOUNT (3.99.860; first named Collection Area). Safe to run again. It changes no saved record.
 -- 1. FOLLOW UP: every customer with an overdue invoice is in the list by itself. After each contact the employee writes what
 --    the customer answered and what was done. The account comes back by itself on the next day to follow up, until it is paid:
 --    no answer 2 days · promised to pay: the day after that date · asks for more time 3 days · says it is paid 1 day ·
@@ -109,7 +109,7 @@ language sql volatile security definer set search_path = '' as $$
   insert into private.collection_log (customer_id, kind, said, done, by_name)
   values (p_customer, p_kind, left(p_said, 500), left(p_done, 500), coalesce((select upper(p.full_name) from public.profiles p where p.id = auth.uid()), 'THE SYSTEM')) $$;
 
--- the logins that work on the Collection Area, without the Director
+-- the logins that work on Hold Account, without the Director
 create or replace function private.collection_people() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select p.id from public.profiles p where p.status = 'active' and (p.role = 'coadmin' or (p.role = 'staff' and p.modules @> array['customers', 'money']))
@@ -241,7 +241,7 @@ begin
   if t is null then raise exception 'Write the reason.' using errcode = '22023'; end if;
   if p_state = 'hold' then
     if now_is = 'hold' then return; end if;
-    if not exists (select 1 from private.collection_rows() r where r.id = p_customer) then raise exception 'This account is not in the Collection Area.' using errcode = '22023'; end if;
+    if not exists (select 1 from private.collection_rows() r where r.id = p_customer) then raise exception 'This account is not in Hold Account.' using errcode = '22023'; end if;
     perform private.collection_to_hold(p_customer, t);
   elsif p_state = 'end' then
     if now_is is distinct from 'monitoring' then raise exception 'This account is not under monitoring.' using errcode = '22023'; end if;
@@ -341,7 +341,7 @@ begin
   select q.id into pass from private.account_requests q where q.customer_id = p_customer and q.kind = 'limit' and q.status = 'approved' and q.amount >= p_amount - 0.004
       and (q.used_for = p_record or (q.used_for is null and q.decided_at > now() - interval '14 days')) order by (q.used_for is not null) desc, q.amount limit 1 for update;
   if pass is null then
-    raise exception 'OVER THE CREDIT LIMIT: this account is under monitoring. With this amount it would owe more than its limit. Open the Collection Area and make an Over the Limit request for EMON HASAN.' using errcode = '22023'; end if;
+    raise exception 'OVER THE CREDIT LIMIT: this account is under monitoring. With this amount it would owe more than its limit. Open Hold Account and make an Over the Limit request for EMON HASAN.' using errcode = '22023'; end if;
   update private.account_requests set used_for = p_record, used_at = coalesce(used_at, now()) where id = pass;
 end $$;
 
@@ -411,6 +411,6 @@ end $$;
 commit;
 
 notify pgrst, 'reload schema';
-select '350 OK - Collection Area ready: ' || (select count(*) from private.collection_rows()) || ' accounts to follow up, '
+select '350 OK - Hold Account ready: ' || (select count(*) from private.collection_rows()) || ' accounts to follow up, '
   || (select count(*) from private.collection_accounts where state = 'hold') || ' on HOLD'
   || case when exists (select 1 from pg_extension where extname = 'pg_cron') then ' (every morning at 8:05 AM)' else ' (no pg_cron: nothing happens by itself in the morning)' end as result;
