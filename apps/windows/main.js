@@ -11,6 +11,8 @@ const updater = require("./updater");
 const LINUX = process.platform === "linux";
 // Linux 1.1: scanning with SANE (apps/linux/sane.js, packaged by apps/linux/build.sh)
 const sane = LINUX ? require("./sane").sane : null;
+// Linux 1.2: PRINT goes straight to the printer, without the print window (apps/linux/print.js)
+const printer = LINUX ? require("./print") : null;
 
 // 1.8.2: the BMS is on Cloudflare (the old host stopped); the Cloudflare address works even while the domain moves
 const HOME = process.env.EO_URL || "https://www.emonoverruns.online/#dashboard";
@@ -444,8 +446,38 @@ function scanPercent(stage, ms, expected) {
 
 // 1.8: the BMS page opens the app menu (its profile menu has "App Menu")
 // 1.9: PRINT opens the Windows print window at once (printer, copies, pages); no PDF viewer or browser in between
-function printNow(wc) {
+// Linux 1.2: the paper goes straight to the printer; the print window opens only when that is not possible, or when
+// it is asked for (App Menu › Printer › Always Show the Print Window, or BMS › Print with Window)
+function printWindow(wc) {
   return new Promise((resolve) => wc.print({ silent: false, printBackground: true }, (ok, why) => resolve(ok || why === "cancelled" ? { ok: true } : { error: why || "print failed" })));
+}
+const printFile = () => path.join(app.getPath("userData"), "printer.json");
+function printSettings() {
+  try { return JSON.parse(fs.readFileSync(printFile(), "utf8")) || {}; } catch { return {}; }
+}
+function savePrintSettings(change) {
+  try { fs.writeFileSync(printFile(), JSON.stringify({ ...printSettings(), ...change })); } catch {}
+}
+let printing = false; // a second press while a paper is on its way does not print it twice
+async function printNow(wc) {
+  const s = printSettings();
+  if (!LINUX || s.window) return printWindow(wc);
+  if (printing) return { ok: true };
+  printing = true;
+  try {
+    const r = await printer.printDirect(wc, s.printer).catch((err) => ({ error: String((err && err.message) || err) }));
+    logScan(r.ok ? `printed on ${r.printer}${r.paused ? " (paused)" : ""}` : `direct print did not work: ${r.error}`);
+    if (!r.ok) return await printWindow(wc);
+    if (r.paused) tell(wc, `The printer ${r.printer} is paused. The paper prints when the printer is on again (Ubuntu Settings, Printers).`, true);
+    else tell(wc, `Sent to the printer: ${r.printer}`);
+    return { ok: true };
+  } finally { setTimeout(() => { printing = false; }, 1500); }
+}
+// Ctrl+P: the open paper, as its Print button does. Any other page has nothing made for paper: the print window.
+async function printKey(wc) {
+  const pressed = LINUX && inApp(wc.getURL()) && await wc.executeJavaScript(
+    "(() => { const b = document.querySelector('.preview #pvPrint'); if (b) b.click(); return !!b; })()", true).catch(() => false);
+  if (!pressed) await printWindow(wc);
 }
 ipcMain.handle("eo-print", async (e) => {
   if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "not allowed" };
@@ -618,6 +650,19 @@ async function chooseLinuxScanner() {
   buildMenu();
 }
 
+// Linux 1.2: the printer of the Print button; "Default" follows the default printer of Ubuntu
+async function choosePrinter() {
+  const { names, main } = await printer.printers();
+  const box = (o) => dialog.showMessageBox(current(), { title: "Printer", icon: ICON, noLink: true, ...o });
+  if (!names.length) { box({ type: "warning", message: "No printer was found. Add it in Ubuntu Settings, Printers, then try again." }); return; }
+  const some = names.slice(0, 6);
+  const { response } = await box({ type: "question", message: "Which printer does the Print button use?",
+    buttons: [`Default${main ? ` (${main})` : ""}`, ...some, "Cancel"], cancelId: some.length + 1 });
+  if (response > some.length) return;
+  savePrintSettings({ printer: response ? some[response - 1] : "" });
+  buildMenu();
+}
+
 const current = () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
 const history = (w) => w && w.webContents.navigationHistory;
 
@@ -630,7 +675,9 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: "BMS", submenu: [
       { label: "Dashboard", accelerator: "Alt+Home", click: () => current() && current().loadURL(HOME) },
-      { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => { const w = current(); if (w) printNow(w.webContents); } },
+      { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => { const w = current(); if (w) printKey(w.webContents); } },
+      // copies, pages or another paper for one time
+      ...(LINUX ? [{ label: "Print with Window…", accelerator: "CmdOrCtrl+Shift+P", click: () => { const w = current(); if (w) printWindow(w.webContents); } }] : []),
       { label: "Open Downloads Folder", click: () => shell.openPath(app.getPath("downloads")).catch(() => {}) },
       { label: "Reload", accelerator: "F5", click: () => current() && current().webContents.reload() },
       { label: "Reload", accelerator: "CmdOrCtrl+R", visible: false, click: () => current() && current().webContents.reload() },
@@ -659,6 +706,11 @@ function buildMenu() {
         click: (m) => saveScanSettings({ useWindow: m.checked }) },
       { type: "separator" }]),
       { label: "Open Scan Log", click: () => { logScan("log opened"); shell.openPath(scanLog()).catch(() => {}); } },
+    ] }]),
+    ...(!LINUX ? [] : [{ label: "Printer", submenu: [
+      { label: `Choose Printer…  (${printSettings().printer || "Ubuntu's default printer"})`, click: () => choosePrinter() },
+      { type: "separator" },
+      { label: "Always Show the Print Window", type: "checkbox", checked: !!printSettings().window, click: (m) => savePrintSettings({ window: m.checked }) },
     ] }]),
     { label: "Help", submenu: [
       { label: "Check for Updates…", click: () => updater.check() },
