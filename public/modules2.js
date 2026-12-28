@@ -310,6 +310,7 @@
       admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} Application Form</button>` : "",
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
+      E.canWrite("employees") && !gone && !self && em.approval_status !== "pending" && !/^BLOCKED/.test(em.frozen_note || "") ? `<button type="button" class="ep-mi bad" id="emBlock">${ic("lock")} Block</button>` : "",
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
     const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Private Details"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
@@ -380,6 +381,8 @@
       </div>`;
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
     // the Manage menu closes when something in it is pressed, or a press lands outside it
+    if ($("#emBlock")) $("#emBlock").onclick = () => E.blockWindow({ src: "employee", id: em.id, name: fullName(em), after: () => V.employee(id) });
+    E.blockRecords(em.id, $(".ep-hero"), () => V.employee(id)); // 3.99.862: the blocklist record (SQL 352)
     if (gone || em.frozen_at) E.blacklistTries(em.id, $(".ep-hero")); // 3.99.759: the tries to come back (SQL 318)
     const menu = $("#emMore");
     if (menu) {

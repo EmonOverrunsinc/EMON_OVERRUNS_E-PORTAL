@@ -12,7 +12,7 @@
   const { sb, S, esc, peso, mdy, $, $$, isAdmin, ic, busy, fullName, toast, fail } = E;
 
   const STEPS = [["Apply & Pay", "wallet"], ["Verify & Capture", "camera"], ["Approve Proof", "idcard"], ["Print Card", "print"], ["Release & Activate", "verified"]];
-  const KIND = { new: "NEW EMPLOYEE", renewal: "RENEWAL", reissue: "NEW CARD" };
+  const KIND = { new: "NEW EMPLOYEE", renewal: "RENEWAL", reissue: "REAPPLY" };
   const TONE = { wait: "pending", go: "ongoing", ok: "approved", bad: "rejected" };
   const MONTHS = { 3: "3 MONTHS", 6: "6 MONTHS", 12: "1 YEAR", 24: "2 YEARS" };
   const TYPE = { nfc: "NFC CARD", pvc: "PVC CARD", laminated: "LAMINATED CARD" };
@@ -220,8 +220,31 @@
 
   // ---------- the list ----------
   function newApp() {
-    const m = E.modal("New Application", `<div class="way three">${[["new", "user", "New Employee"], ["renewal", "clock", "Renewal"], ["reissue", "idcard", "Lost or Damaged Card"]].map(([k, i, l]) => `<button type="button" class="way-b" data-k="${k}">${ic(i)}<b>${l}</b></button>`).join("")}</div>`);
-    $$("[data-k]", m.el).forEach((b) => (b.onclick = () => { m.close(); if (b.dataset.k === "new") location.hash = "newemployee"; else E.cardApply({ kind: b.dataset.k, after: () => { if (location.hash === "#applications") V.applications(); } }); }));
+    const m = E.modal("New Application", `<div class="way three">${[["new", "user", "New Employee"], ["renewal", "clock", "Renewal"], ["reapply", "rotate", "Reapply"]].map(([k, i, l]) => `<button type="button" class="way-b" data-k="${k}">${ic(i)}<b>${l}</b></button>`).join("")}</div>`);
+    $$("[data-k]", m.el).forEach((b) => (b.onclick = () => { m.close(); if (b.dataset.k === "new") location.hash = "newemployee"; else if (b.dataset.k === "reapply") reapply(); else E.cardApply({ after: () => { if (location.hash === "#applications") V.applications(); } }); }));
+  }
+  // 3.99.862: REAPPLY: an employee whose card is cancelled or expired. A card in use is cancelled first, a freeze or a block is lifted first
+  async function reapply() {
+    const m = E.modal("Reapply", `<input type="search" id="raQ" placeholder="Search name or EOID" aria-label="Search employees" autocomplete="off"><div id="raRes">${busy()}</div>`), box = $("#raRes", m.el);
+    const [em, cd, ap] = await Promise.all([sb.from("employees").select("*").neq("status", "terminated").order("first_name"), sb.from("employee_cards").select("*").order("issued_at", { ascending: false }), apps()]);
+    if (!m.el.isConnected) return;
+    if (em.error || cd.error) { box.innerHTML = `<div class="empty">${esc(E.whyText(em.error || cd.error))}</div>`; return; }
+    const today = E.isoToday(), list = (em.data || []).map((e) => {
+      const own = (cd.data || []).filter((c) => c.employee_id === e.id && c.ended_note !== "MADE BY MISTAKE · UNDONE"), use = own.find((c) => c.status === "active" && c.valid_until >= today), open = ap.rows.find((a) => a.employee_id === e.id && !a.finished);
+      const st = /^BLOCKED/.test(e.frozen_note || "") ? ["BLOCKED", "rejected"] : e.frozen_at ? ["FROZEN", "rejected"] : open ? ["APPLICATION OPEN", "ongoing"] : use ? ["CARD IN USE", "approved"] : ["REAPPLY", "pending"];
+      return own.length ? { e, last: own[0], open, st, go: st[0] === "REAPPLY" } : null;
+    }).filter(Boolean).sort((a, b) => b.go - a.go);
+    const draw = () => {
+      const rows = list.filter((x) => E.finds([fullName(x.e), x.e.employee_no, x.last.card_no], $("#raQ", m.el).value.trim())).slice(0, 60);
+      box.innerHTML = rows.length ? `<div class="ap-list">${rows.map((x) => `<button type="button" class="ap-row ra-row" data-i="${list.indexOf(x)}"><span class="ap-who"><b>${esc(fullName(x.e))}</b><small class="mono">${esc(x.last.card_no)}</small></span>${E.pill(x.st[1], x.st[0])}</button>`).join("")}</div>` : `<div class="empty">No employee found.</div>`;
+      $$("[data-i]", box).forEach((b) => (b.onclick = async () => {
+        const x = list[+b.dataset.i]; m.close();
+        if (x.open) { location.hash = "application/" + x.open.id; return; }
+        if (!x.go) { location.hash = "employee/" + x.e.id; return; }
+        const id = await startApp(x.e, { lastType: x.last.card_type || "" }); if (id) location.hash = "application/" + id;
+      }));
+    };
+    $("#raQ", m.el).oninput = draw; draw();
   }
   const faces = (rows) => { const p = [...new Set(rows.map((r) => r.photo_path).filter(Boolean))]; return p.length ? E.signedMap(p).catch(() => new Map()) : Promise.resolve(new Map()); };
   const face = (url, name) => `<span class="ap-pic">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<span>${esc(String(name || "?").split(/\s+/).map((w) => w[0]).filter((_, i, l) => !i || i === l.length - 1).join(""))}</span>`}</span>`;
@@ -372,8 +395,88 @@
     if (!a || a.finished || !el?.isConnected) return;
     el.innerHTML = `<section class="ap-strip ap-mine ${esc(a.tone)}"><span class="ap-who"><small>MY APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a)}</section>`;
   }
+  // ---------- 3.99.862: BLOCK (SQL 352): a record with the reason, what was done and the proof; the Director's approval applies it ----------
+  // The same window and record for every kind of person: { src: "employee", id, name, after }
+  const BLOCK_WHY = [["THEFT", "lock"], ["FRAUD OR FAKE PAPERS", "doc"], ["VIOLENCE OR THREAT", "x"], ["CARD MISUSED", "idcard"], ["LEFT WITHOUT NOTICE", "clock"], ["OTHER", "edit"]];
+  const BLOCK_ST = { waiting: ["pending", "WAITING FOR APPROVAL"], applied: ["rejected", "BLOCKED"], rejected: ["draft", "NOT APPROVED"], lifted: ["approved", "UNBLOCKED"] };
+  const no352 = (e) => /block_(file|decide|list)|PGRST202/.test(`${e?.code} ${e?.message}`);
+  const blockBad = (error, text) => (error.code === "AUTH_CANCELLED" ? null : no352(error) && error.code === "PGRST202" ? toast("Server update 352 is missing.", true) : fail(error, text));
+  function blockWindow({ src = "employee", id, name, after }) {
+    const m = E.modal("Block", `<div class="bk-form"><h3>${esc(name)}</h3>
+        <div class="ria-reasons" role="radiogroup" aria-label="Reason">${BLOCK_WHY.map(([r, i]) => `<label class="ria-r"><input type="radio" name="bkWhy" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>
+        <label for="bkText">What happened</label><textarea id="bkText" rows="4" maxlength="2000" placeholder="What was done, when and where"></textarea>
+        ${E.fileField("bkFiles", "Proof and Documents", 'multiple accept="image/*,application/pdf"')}</div>`,
+      `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" data-ok>${ic("lock")} ${isAdmin() ? "Block" : "Send for Approval"}</button>`);
+    $("[data-x]", m.el).onclick = m.close;
+    $("[data-ok]", m.el).onclick = async (ev) => {
+      const why = $("input[name=bkWhy]:checked", m.el)?.value || "", text = $("#bkText", m.el).value.trim(), files = Array.from($("#bkFiles", m.el).files || []), b = ev.currentTarget;
+      if (!why) return toast("Choose the reason.", true);
+      if (text.length < 10) return toast("Write what happened.", true);
+      if (!files.length) return toast("Add the proof.", true);
+      b.disabled = true;
+      const { data: rec, error } = await sb.rpc("block_file", { p_src: src, p_id: id, p_reason: why, p_details: text });
+      if (error) { b.disabled = false; return blockBad(error, "Could not save"); }
+      const failed = await E.uploadRecords("block", rec, "proof", files, `PROOF - ${name}`);
+      m.close();
+      if (failed) toast(`${failed} file${failed === 1 ? "" : "s"} could not be uploaded. Add the proof again.`, true);
+      if (isAdmin() && failed < files.length) await blockDecide({ id: rec, src, person: name }, "approve"); else if (!failed) toast("Sent to the Director.");
+      after?.();
+    };
+  }
+  // approve (applied at once), reject or unblock. true: saved
+  async function blockDecide(b, act) {
+    let note = "";
+    if (act !== "approve" && !(await E.confirmBox(`${act === "unblock" ? `Unblock <b>${esc(b.person)}</b>?${b.src === "employee" ? " The sign in works again. The old card stays cancelled, so the employee must reapply." : ""}` : `Reject the block of <b>${esc(b.person)}</b>?`}<label class="ria-full" for="bkNote" style="margin-top:12px">Reason${act === "unblock" ? "" : " (optional)"}<textarea id="bkNote" rows="2" maxlength="300"></textarea></label>`,
+      { title: act === "unblock" ? "Unblock" : "Reject", ok: act === "unblock" ? "Unblock" : "Reject", danger: act !== "unblock", validate: (el) => { note = $("#bkNote", el)?.value.trim() || ""; if (act === "unblock" && !note) { toast("Write the reason.", true); return false; } return true; } }))) return false;
+    const { data, error } = await sb.rpc("block_decide", { p_id: b.id, p_action: act, p_note: note || null });
+    if (error) { blockBad(error, "Not saved"); return false; }
+    if (!data?.ok) { toast(data?.why || "Not saved.", true); return !!data?.gone; }
+    toast({ approve: `${b.person} is blocked.`, reject: "Not approved.", unblock: `${b.person} is unblocked.` }[act]);
+    E.todoItems?.(true); E.refreshNotifications?.();
+    return true;
+  }
+  const blockLine = (l, who, at, note) => (at ? `<div><small>${l}</small><b>${esc(String(who || "").toUpperCase())}</b><span>${esc(E.dateTime(at))}${note ? ` · ${esc(note)}` : ""}</span></div>` : "");
+  async function blockCard(b) {
+    const files = await E.attachmentsOf("block", b.id), [tone, label] = BLOCK_ST[b.status] || BLOCK_ST.waiting, boss = isAdmin();
+    return `<article class="bk ${esc(b.status)}" data-bk="${esc(b.id)}"><header><span class="mono">${esc(b.no)}</span>${E.pill(tone, label)}</header>
+      <h4>${esc(b.reason)}</h4><p>${esc(b.details)}</p>${E.filesHtml(files, "No proof yet.")}
+      <div class="bk-by">${b.card_no ? `<div><small>CARD</small><b class="mono">${esc(b.card_no)}</b></div>` : ""}${blockLine("FILED BY", b.filed_by_name, b.created_at)}${blockLine(b.status === "rejected" ? "REJECTED BY" : "APPROVED BY", b.decided_by_name, b.decided_at, b.decision_note)}${blockLine("UNBLOCKED BY", b.lifted_by_name, b.lifted_at, b.lift_note)}</div>
+      ${b.status === "waiting" ? `<div class="btnrow">${boss ? `<button type="button" class="btn ok" data-act="approve"${files.length ? "" : " disabled"}>${ic("check")} Approve</button><button type="button" class="btn danger" data-act="reject">${ic("x")} Reject</button>` : ""}<label class="btn">${ic("upload")} Add Proof<input type="file" data-add multiple accept="image/*,application/pdf" data-save-now hidden></label></div>`
+        : b.status === "applied" && boss ? `<div class="btnrow"><button type="button" class="btn" data-act="unblock">${ic("rotate")} Unblock</button></div>` : ""}</article>`;
+  }
+  function blockBind(root, list, after) {
+    E.bindFiles(root);
+    $$("[data-bk]", root).forEach((el) => {
+      const b = list.find((x) => x.id === el.dataset.bk);
+      $$("[data-act]", el).forEach((x) => (x.onclick = async () => { x.disabled = true; const ok = await blockDecide(b, x.dataset.act); x.disabled = false; if (ok) after?.(); }));
+      if ($("[data-add]", el)) $("[data-add]", el).onchange = async (e) => { const f = Array.from(e.target.files || []); if (f.length && (await E.uploadRecords("block", b.id, "proof", f, `PROOF - ${b.person}`)) < f.length) after?.(); };
+    });
+  }
+  // the records of one person, under the top of the page
+  async function blockRecords(id, before, after) {
+    const { data } = await Promise.resolve(sb.rpc("block_list", { p_person: id })).catch(() => ({}));
+    if (!Array.isArray(data) || !data.length) return;
+    const html = (await Promise.all(data.map(blockCard))).join("");
+    if (!before?.isConnected) return;
+    before.insertAdjacentHTML("afterend", `<section class="window bk-w"><div class="wtitle">Blocklist Record</div><div class="wbody">${html}</div></section>`);
+    blockBind(before.nextElementSibling, data, after);
+  }
+  // one record in a window (Requests)
+  async function blockOpen(b, after) {
+    const m = E.modal(b.person, `<div class="bk-one">${busy()}</div>`, `<a class="btn" href="#${esc(b.src)}/${esc(b.src_id)}" data-x>Open Profile</a><button type="button" class="btn" data-x>Close</button>`);
+    $$("[data-x]", m.el).forEach((x) => x.addEventListener("click", () => m.close()));
+    const draw = async () => { $(".bk-one", m.el).innerHTML = await blockCard(b); blockBind($(".bk-one", m.el), [b], async () => {
+      const { data } = await sb.rpc("block_list", { p_person: b.src_id }).then((r) => r, () => ({})), now = (data || []).find((x) => x.id === b.id);
+      if (now && now.status === "waiting") { b = now; return draw(); }
+      m.close(); after?.();
+    }); };
+    await draw();
+  }
+  // a record as a row of the Requests list
+  const blockRequest = (b) => ({ kind: "block", label: "Block", block: b, id: b.id, no: b.no, at: b.created_at, person: b.person, what: b.reason, details: [["Proof", b.files ? `${b.files} file${b.files === 1 ? "" : "s"}` : "NONE"], ["Filed by", b.filed_by_name]],
+    status: b.status, decided_at: b.lifted_at || b.decided_at, decided_by: b.lifted_by_name || b.decided_by_name });
   // the figures at the top of the employee pages: one panel, the same on every page
   const figures = (list) => `<section class="figs">${list.filter(Boolean).map(([l, v, sub, tone, href]) => `<${href ? `a href="${href}"` : "div"} class="fig ${tone || ""}"><small>${l}</small><b>${v}</b><span>${sub || ""}</span></${href ? "a" : "div"}>`).join("")}</section>`;
 
-  Object.assign(E, { applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, askWay, paperPicker, savePapers, figures, appPill: statusPill });
+  Object.assign(E, { blockWindow, blockRecords, blockOpen, blockRequest, applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, askWay, paperPicker, savePapers, figures, appPill: statusPill });
 })();

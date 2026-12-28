@@ -1905,9 +1905,9 @@
     const lock = await Promise.resolve(sb.rpc("my_access_lock")).then((r) => r.data, () => null);
     if (lock?.frozen) {
       authFrame("Access Locked", `<div class="wbody login-form">${brandBlock()}
-        <div class="banner closed">${ic("lock")} YOUR ACCESS IS LOCKED</div>
-        <p>Your access to the ${esc(C.company.name)} BMS and your ID card are on hold.</p>
-        <p><b>Contact the EMON OVERRUNS Office to unfreeze.</b></p>
+        <div class="banner closed">${ic("lock")} YOUR ACCESS IS ${lock.blocked ? "BLOCKED" : "LOCKED"}</div>
+        <p>${lock.blocked ? "Your ID card is cancelled and you cannot sign in." : `Your access to the ${esc(C.company.name)} BMS and your ID card are on hold.`}</p>
+        <p><b>Contact the EMON OVERRUNS Office${lock.blocked ? "" : " to unfreeze"}.</b></p>
         <button class="btn big" id="dsOut">Sign Out</button></div>`);
       $("#dsOut").onclick = signOut; return;
     }
@@ -5339,11 +5339,11 @@
   // 3.99.635: EVERY APPROVAL IS AN AUTHORIZATION: a Director's Approve asks for the login password or the fingerprint
   // first (no approval by pressing a button only). Cancelled: nothing is sent.
   const rpcRaw = sb.rpc.bind(sb);
-  const approving = (name, a) => !!a && (name === "approve_employee" || name === "application_verify" || a.p_ok === true || a.p_action === "approve");
+  const approving = (name, a) => !!a && (name === "approve_employee" || name === "application_verify" || (name === "block_decide" && a.p_action === "unblock") || a.p_ok === true || a.p_action === "approve");
   sb.rpc = (name, args, opts) => {
     const auth = window.EO?.directorAuth;
     if (!auth || !approving(name, args) || !["admin", "coadmin"].includes(S.profile?.role)) return rpcRaw(name, args, opts);
-    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, ["request_decide", "blacklist_decide"].includes(name) ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
+    return (async () => { const a = await auth("Approve"); return a ? rpcRaw(name, ["request_decide", "blacklist_decide", "block_decide"].includes(name) ? { ...args, p_pin: a.pin || "" } : args, opts) : { data: null, error: { message: "Authorization cancelled.", code: "AUTH_CANCELLED" } }; })();
   };
   const SID_KEY = "eoSid";
   function showKick() { if (!kickNote) return; $("#lgForm .brand")?.insertAdjacentHTML("afterend", `<div class="hint err small" id="lgKick"><b>${esc(kickNote)}</b></div>`); kickNote = ""; }
