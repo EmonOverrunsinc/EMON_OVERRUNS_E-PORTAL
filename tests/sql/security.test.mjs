@@ -1212,7 +1212,9 @@ test("Collection Area: follow up until paid, HOLD after 3 tries, back only with 
   assert.match(last(1, `${ask(3000)} ${inv(3001)}`)[0], over);
   assert.match(last(1, `${why(`perform public.account_request('${CUST}', 'limit', 3000, 'BIG ORDER')`)} ${decide("reject")} ${inv(3000)}`)[0], over);
   // a purchase order that was accepted: its invoice is written at the delivery, also when the account is on HOLD since
-  assert.deepEqual(last(3, `${ask(3000)} ${order(3000)} ${root(`update private.collection_accounts set state = 'hold'; update public.profiles set modules = modules || '{eooffice}' where id = '${U.money}';`)} select status from public.complete_customer_order('${ORD_ID}'); select count(*) from public.customer_invoices where po_number = 'PO-T77';`), ["ok", "completed", "1"]);
+  assert.deepEqual(last(3, `${ask(3000)} ${order(3000)} ${root(`update private.collection_accounts set state = 'hold'; update public.profiles set modules = modules || '{eooffice}' where id = '${U.money}'; insert into public.order_assignees (order_id, profile_id, full_name, is_director) values ('${ORD_ID}', '${U.boss}', 'THE BOSS', true);`)}
+    select set_config('request.jwt.claims', '${JSON.stringify({ sub: U.boss, role: "authenticated" })}', true) \\g /dev/null
+    select status from public.complete_customer_order('${ORD_ID}'); select count(*) from public.customer_invoices where po_number = 'PO-T77';`), ["ok", "completed", "1"]);
   // no limit written: every new amount needs the request
   assert.match(lines(staff(`${back("null")} ${inv(1)}`)).pop(), over);
   // the monitoring ends: a normal account
