@@ -264,7 +264,7 @@
   const qcSticker = (t, res) => `<div class="qc-card qc-sec qc-l">${qcMicro(t)}
     <div class="qc-card-h" data-lock-slot>${E.logoHtml("qc-card-logo")}<b>QUALITY REPORT</b></div>
     <div class="qc-l-body"><div class="qc-l-left"><div class="qc-card-code"><img src="${E.pdf417DataUrl("EMONQC|" + t.qc_no)}" alt="" class="ph-bar"><div class="mono">${esc(t.qc_no)}</div></div>
-        <div class="qc-l-trx"><small>TRX ID</small><b data-trx="${esc(t.id || "")}"></b><small>${esc((E.siteName?.() || "emonoverruns.online").toUpperCase())}/VERIFY</small></div>
+        <div class="qc-l-trx"><small>TRX ID</small><b data-trx="${esc(t.id || "")}"></b><small>${esc((E.siteName?.() || "emonoverruns.online").toLowerCase())}</small></div>
         <div class="qc-l-sign"><i></i><small>SIGNATURE</small></div></div>
       <div class="qc-l-right"><div class="qc-card-row"><span>Checked Date</span><b>${res ? esc(mdy(res.when)) : ""}</b></div>
         <div class="qc-card-row"><span>Issue Found</span><b>${res ? esc(res.issue || (res.fail ? "" : "NONE")) : ""}</b></div>
