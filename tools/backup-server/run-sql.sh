@@ -42,7 +42,7 @@ done
 echo "2/3  Backup of this PC's database..."
 out=$BASE/before-sql-$(TZ=Asia/Manila date +%Y-%m-%d_%H%M%S); mkdir -p "$out"; chmod 700 "$out"
 docker exec supabase-db pg_dump -U supabase_admin -d postgres --format=custom > "$out/everything.dump" 2>"$out/messages.txt" || die "the backup failed: $(tail -n1 "$out/messages.txt")"
-docker exec -i supabase-db pg_restore -l < "$out/everything.dump" | grep -q 'TABLE DATA public customers ' || die "the backup is not complete"
+docker exec -i supabase-db pg_restore -l < "$out/everything.dump" > "$tmp/list.txt" && grep -q 'TABLE DATA public customers ' "$tmp/list.txt" || die "the backup is not complete"
 echo "     saved: $out ($(du -sh "$out" | cut -f1))"
 
 echo "3/3  Running the SQL files..."
