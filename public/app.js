@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE";
-  const VERSION = "3.99.863"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.864"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.863"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.864"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -302,7 +302,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -2101,7 +2101,7 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { creditnotes: "analysis", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings", jobapps: "applications", cardapps: "applications", newapplication: "newemployee" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);

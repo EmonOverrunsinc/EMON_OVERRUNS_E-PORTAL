@@ -125,6 +125,7 @@
     const best = wk.length > 1 ? wk.reduce((x, y) => (y.v > x.v ? y : x)) : null;
     $("#anBody").innerHTML = `
       ${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
+      <div id="anCredit"></div>
       <div class="an-kpis">${kpi("Money in this month", now.in, change(now.in, total(was, IN)))}${kpi("Money out this month", now.out, change(now.out, total(was, OUT), false))}
         ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
       ${box("Money in and out", `<i class="an-key an-in"></i>Money in <i class="an-key an-out"></i>Money out`, `<div id="anMoney"><div class="an-month" aria-live="polite"></div></div>
@@ -145,6 +146,7 @@
     const go = (id, rows, page) => { const el = $(id); if (el) E.bindGrid(el, rows, (r) => (location.hash = `${page}/${r.id}`)); };
     go("#anStores", st, "outlet"); go("#anTop", d.top_customers || [], "customer"); go("#anQuiet", d.quiet || [], "customer");
     $$(".an-more").forEach((b) => (b.onclick = () => { $$("[hidden]", b.parentElement).forEach((x) => (x.hidden = false)); b.remove(); }));
+    creditCard($("#anCredit"), here);
     const plot = $("#anMoney");
     if (months.length) {
       moneyChart(plot, months);
@@ -495,4 +497,93 @@
     $$("#stTabs button").forEach((t) => (t.onclick = () => { $$("#stTabs button").forEach((x) => x.classList.toggle("on", x === t)); show(t.dataset.k); }));
     show("");
   };
+
+  // ---------- CREDIT NOTES (3.99.864, no SQL): every approved credit memo and return of a customer, printed as a CREDIT NOTE ----------
+  // Nothing is saved here: the record stays the credit memo (#creditmemo). A replacement gives no money back, so it has no credit note;
+  // a memo that waits for approval or was rejected cannot be printed as one.
+  const isCredit = (m) => E.memo.memoApproved(m) && m.requested_action !== "replacement" && num(m.request_amount) > 0;
+  const creditDay = (m) => (m.approved_at ? E.isoDay(new Date(m.approved_at)) : m.memo_date); // the day it counts, as on the statement
+  const creditKind = (m) => (m.is_return ? E.memo.RET_KIND[m.return_kind] || "Return of Items" : { credit: "Credit", discount: "Discount", refund: "Refund" }[m.requested_action] || "Credit");
+  const readCredits = () => E.allRows(() => sb.from("credit_memos").select("*, customers(first_name,middle_name,last_name,account_no)").order("created_at", { ascending: false }).order("id"));
+  const creditSum = (list) => list.reduce((t, m) => t + num(m.request_amount), 0);
+
+  // the card on the Analysis page; without the records the page stays as it is
+  async function creditCard(el, here) {
+    const { data, error } = await readCredits().catch((e) => ({ error: e }));
+    if (error || !here() || !el) return;
+    const month = E.isoToday().slice(0, 7), now = (data || []).filter((m) => isCredit(m) && creditDay(m).startsWith(month));
+    el.innerHTML = `<a class="cn-card" href="#creditnotes"><span class="an-ic">${ic("receipt")}</span><span><b>Credit Notes</b><small>${now.length ? `${now.length} this month · ${php(creditSum(now))}` : "None this month"}</small></span>${ic("next")}</a>`;
+  }
+
+  V.creditnotes = async () => {
+    if (!E.S.mainDirector) { location.hash = "dashboard"; return; }
+    E.shell("creditnotes", "Credit Notes", `<div id="cnBody">${busy()}</div>`);
+    const here = E.stillHere(), { data, error } = await readCredits();
+    if (!here()) return;
+    if (error) { $("#cnBody").innerHTML = `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
+    const rows = (data || []).filter(isCredit).sort((a, b) => creditDay(b).localeCompare(creditDay(a))), wait = (data || []).filter((m) => m.status === "pending");
+    const today = E.isoToday(), part = (from) => rows.filter((m) => creditDay(m).startsWith(from));
+    const kpi = (k, list) => `<div class="an-kpi"><small>${k}</small><b>${php(creditSum(list))}</b><span class="an-ch">${E.many(list.length, "credit note")}</span></div>`;
+    $("#cnBody").innerHTML = `<div class="an-kpis">${kpi("This month", part(today.slice(0, 7)))}${kpi("This year", part(today.slice(0, 4)))}</div>
+      ${wait.length ? `<a class="cn-wait" href="#creditmemos">${ic("clock")} ${E.many(wait.length, "credit memo")} waiting for your approval</a>` : ""}
+      <div id="cnList">${E.grid({ cols: [{ label: "Date", get: (m) => mdy(creditDay(m)) }, { label: "Credit Note No", html: (m) => `<b>${esc(m.memo_no)}</b>` },
+        { label: "Customer", wrap: true, get: (m) => E.fullName(m.customers) }, { label: "Type", get: creditKind }, { label: "Amount", num: true, get: (m) => peso(m.request_amount) },
+        { label: "", html: (m) => `<span class="cn-btns">${[["view", "eye", "View"], ["print", "print", "Print"], ["pdf", "download", "Download"]].map(([how, icon, word]) => `<button type="button" class="btn small${how === "print" ? "" : " icon"}" data-cn="${esc(m.id)}" data-paper="${how}" title="${word}" aria-label="${word} credit note ${esc(m.memo_no)}">${ic(icon)}${how === "print" ? " Print" : ""}</button>`).join("")}</span>` }],
+        rows, onRow: true, empty: "No approved credit memo or return yet." })}</div>`;
+    E.bindGrid($("#cnList"), rows, (m) => (location.hash = `creditmemo/${m.id}`));
+    $$("[data-cn]", $("#cnList")).forEach((b) => (b.onclick = async () => { b.disabled = true; try { await printCredit(b.dataset.cn); } finally { b.disabled = false; } }));
+    E.setRecords(`Credit notes: ${rows.length}`);
+  };
+
+  // read again at the moment of printing, with its invoice and what was taken off that invoice before
+  async function printCredit(id) {
+    const { data: m, error } = await sb.from("credit_memos").select("*, customers(*)").eq("id", id).maybeSingle();
+    if (error || !m) return E.fail(error || new Error("This record was deleted."), "Could not open the credit note");
+    if (!isCredit(m)) return E.toast("This credit memo is not approved any more.", true);
+    let inv = null, before = [];
+    if (m.invoice_id && E.memo.offBalance(m)) {
+      const [i, all] = await Promise.all([sb.from("customer_invoices").select("invoice_no, invoice_date, total_amount").eq("id", m.invoice_id).maybeSingle(), sb.from("credit_memos").select("*").eq("invoice_id", m.invoice_id)]);
+      if (i.error || all.error) return E.fail(i.error || all.error, "Could not open the credit note");
+      inv = i.data;
+      const when = (x) => `${x.approved_at || x.memo_date} ${x.id}`;
+      before = (all.data || []).filter((x) => x.id !== m.id && ["approved", "paid"].includes(x.status) && E.memo.offBalance(x) && when(x) < when(m)).sort((a, b) => (when(a) < when(b) ? -1 : 1));
+    }
+    await E.loadSignatures().catch(() => {});
+    E.openPreview(`Credit Note ${m.memo_no}`, [creditPage(m, inv, before)], { customerId: m.customer_id, recId: m.id, trx: m.id, date: creditDay(m) });
+  }
+
+  // the paper, in the form of the A4 Invoice (its .iv-* styles): customer and credit note side by side, the reason, the items, the
+  // corrected invoice with each credit up to this one, then the amount
+  function creditPage(m, inv, before = []) {
+    const { box: pbox, cell } = E, { DEFECT, SETTLE, settleOf, offBalance, serialsOf, retLines } = E.memo, amount = num(m.request_amount);
+    const how = offBalance(m) ? "Account Credit" : SETTLE[settleOf(m)] || "Given Back"; // an old refund has no way saved
+    const reason = m.is_return ? m.inspection_notes : m.defect_category === "other" ? m.defect_detail || "Other" : [DEFECT[m.defect_category], m.defect_detail].filter(Boolean).join(": ");
+    const row = (list) => `<div class="iv-row" style="grid-template-columns:repeat(${list.length},1fr)">${list.map(([k, v]) => cell(k, v)).join("")}</div>`;
+    // a credit memo is one line of goods; a discount by the piece shows its rate
+    const goods = [m.article, m.brand, m.style, m.batch_no && `Batch ${m.batch_no}`].filter(Boolean).join(" · ") || creditKind(m), sns = m.is_return ? [] : serialsOf(m);
+    const items = m.is_return ? retLines(m).map((l) => ({ name: l.item || l.desc, more: l.item ? l.desc : "", boxes: l.boxes, pcs: l.pcs, amount: l.amount }))
+      : [{ name: goods, more: sns.length ? `Serial No ${sns.join(", ")}` : "", boxes: sns.length, pcs: m.qty, rate: m.rate, amount }];
+    const n = (v) => (num(v) ? qtyText(v) : ""), sum = (k) => items.reduce((t, l) => t + num(l[k]), 0), rate = sum("rate") > 0; // a column with nothing in it is left out
+    const cols = [["boxes", "Boxes"], ["pcs", "Pcs"]].filter(([k]) => sum(k));
+    const type = (x) => (x.is_return ? "RETURN" : x.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO"); // the same words as on the Invoice
+    const line = (what, t, date, v, bold) => `<tr${bold ? ` class="iv-b"` : ""}><td>${what}</td><td>${t}</td><td>${esc(mdy(date))}</td><td class="num">${v}</td></tr>`;
+    const ref = inv?.invoice_no || m.po_number;
+    return `${E.printHead("CREDIT NOTE", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`)}
+      <div class="iv-doc${items.length > 14 ? " many" : ""}"><div class="iv-two">
+        ${pbox("Credit To", `<div class="iv-who"><b>${esc(E.fullName(m.customers))}</b></div>${row([["Account No", m.customers?.account_no]])}`)}
+        ${pbox("Credit Note", row([["Credit Note No", m.memo_no], ["Date Approved", mdy(creditDay(m))]]) + row([["Type", creditKind(m).toUpperCase()], ["Given As", how.toUpperCase()]]))}</div>
+      ${pbox("Details", row([...(ref ? [[m.is_return || inv ? "Invoice No" : "Order No", ref]] : []), ["Date Reported", mdy(m.memo_date)]]) + (reason ? row([["Reason", reason.toUpperCase()]]) : ""))}
+      ${pbox("Items", `<table class="ptl cn-items pg-flow"><thead><tr><th>#</th><th>Item</th>${cols.map(([, l]) => `<th class="num">${l}</th>`).join("")}${rate ? `<th class="num">Rate</th>` : ""}<th class="num">Amount</th></tr></thead>
+        <tbody>${items.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name || "")}${l.more ? `<small>${esc(l.more)}</small>` : ""}</td>${cols.map(([k]) => `<td class="num">${n(l[k])}</td>`).join("")}${rate ? `<td class="num">${peso(l.rate)}</td>` : ""}<td class="num">${peso(l.amount)}</td></tr>`).join("")}
+        <tr class="ptl-tot"><td></td><td>TOTAL</td>${cols.map(([k]) => `<td class="num">${n(sum(k))}</td>`).join("")}${rate ? "<td></td>" : ""}<td class="num">${peso(amount)}</td></tr></tbody></table>`)}
+      ${inv ? pbox("Corrected Invoice", `<table class="ptl iv-fix"><tbody>${line("INVOICE AMOUNT", "INVOICE", inv.invoice_date, peso(inv.total_amount), true)}
+        ${[...before, m].map((x) => line(esc(x.memo_no || ""), type(x), creditDay(x), `− ${peso(x.request_amount)}`)).join("")}
+        ${line("NEW INVOICE AMOUNT", "CORRECTION", creditDay(m), peso(Math.max(0, num(inv.total_amount) - creditSum(before) - amount)), true)}</tbody></table>`) : ""}
+      <div class="iv-last"><div class="iv-two iv-end">
+        ${pbox("Credit", cell("Effect", offBalance(m) ? "TAKEN OFF THE CUSTOMER'S BALANCE" : "GIVEN BACK, SAME BALANCE") + cell("Amount in Words", E.words(amount)))}
+        ${pbox("Amount (PHP)", `<div class="iv-sum"><div class="bal"><span>Credit Amount</span><b>${peso(amount)}</b></div></div>`)}</div>
+      <div class="inv-sealsig sys-end">${E.sysRecord([["Credit Note No", m.memo_no], ["Customer", E.fullName(m.customers)], ["Account No", m.customers?.account_no]], m.id)}<div class="sys-code"></div>${E.invDirector()}</div></div></div>
+      <template class="pg-cont">${E.printHead("CREDIT NOTE", "")}</template>`;
+  }
+  E._docs = { ...(E._docs || {}), creditPage }; // for the print checks
 })();

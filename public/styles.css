@@ -8296,3 +8296,11 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .iv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 14px; padding: 8px 10px; } .iv-facts small { display: block; } @media (max-width: 600px) { .iv-facts { grid-template-columns: 1fr 1fr; } }
 .page .iv-doc .iv-fix { table-layout: fixed; } .page .iv-doc .iv-fix td { width: 23%; } .page .iv-doc .iv-fix td:first-child { width: 33%; } .page .iv-doc .iv-fix td + td { border-left: 1px solid var(--doc-line); }
 .page .iv-doc .iv-fix .iv-b td { font-weight: 800; } .page .iv-doc .iv-fix td:nth-child(2) { color: #1d4fb0; font-weight: 700; } .page .iv-doc .iv-fix tr:last-child td { background: var(--doc-soft); color: var(--nv); }
+/* 3.99.864: Credit Notes: the card on Analysis, the list, the paper */
+.cn-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-1); color: var(--ink); text-decoration: none; } .cn-card:hover { background: #f4f7fd; }
+.cn-card > span:nth-child(2) { flex: 1; min-width: 0; } .cn-card b { display: block; color: #1d4fb0; } .cn-card small { color: var(--ink-soft); font-size: 13px; } .cn-card > .ic { width: 18px; height: 18px; color: #1d4fb0; }
+.cn-wait { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #fff7e0; color: #7a5800; font-weight: 600; text-decoration: none; } .cn-wait .ic { width: 18px; height: 18px; flex: none; }
+#cnList { margin-top: 14px; }
+.page .cn-items td { vertical-align: top; } .page .cn-items th:first-child { width: 8mm; } .page .cn-items small { display: block; font-size: 9px; color: #333; overflow-wrap: anywhere; }
+#anCredit:empty { display: none; }
+.cn-btns { display: inline-flex; gap: 6px; }
