@@ -58,7 +58,8 @@
   const MONEY = ["customer_invoices", "payments_received", "credit_memos", "payslips", "pay_vouchers", "project_payments", "order_letters", "stock_bills", "stock_bill_entries"];
   // Customer accounts are never deleted (closed or suspended instead).
   // Records the Director can delete — must match deletable_table() in the database.
-  const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "order_letters", "employees", "payslips", "projects", "project_payments", "pay_companies", "pay_accounts", "pay_vouchers", "job_applications", "job_positions", "stock_bills", "stock_bill_entries"];
+  // 3.99.863 (SQL 353): only an entry with an amount can be deleted (typed wrong; its copy stays in the ledger). People, companies and papers are kept
+  const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "payslips", "project_payments", "pay_vouchers", "stock_bills", "stock_bill_entries"];
   const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Payslip", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line", office_expenses: "Office Expense" };
   const ROUTE_OF = { customers: "customer", customer_invoices: "invoice", payments_received: "payment", credit_memos: "creditmemo", employees: "employee", payslips: "payslip", projects: "project", pay_companies: "paycompany", pay_vouchers: "voucher", job_applications: "jobapp", order_letters: "order", stock_bills: "stockbill" };
   // What can be changed on an order waiting for approval (see update_pending_order in the database).
@@ -857,6 +858,95 @@
   const BMS_NAME = `EMON OVERRUNS<br>BUSINESS MANAGEMENT SOFTWARE<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
   const xmLine = () => (E.festive() ? '<i class="xm-lights" aria-hidden="true"></i>' : "");
   const BMS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp" alt=""></span>';
+  // ======================================================================
+  // 3.99.847: OFFICE PHONES (SQL 343). A Call button opens Linphone with the short number of the person (sip:102@the
+  // Ubuntu PC, free, inside the office network), or the phone's own dialler with a normal number (tel:, the SIM of the
+  // phone makes the call). The passwords of the phones are only on the Ubuntu PC (tools/phone-system).
+  // ======================================================================
+  const OP = { at: 0, ask: null };
+  E.officePhones = (again) => {
+    if (!E.isStaff()) return Promise.resolve(null);
+    if (again || !OP.ask || Date.now() - OP.at > 300000) {
+      OP.at = Date.now();
+      OP.ask = sb.rpc("office_phones").then(({ data, error }) => { if (error) OP.ask = null; return error ? null : data; }, () => { OP.ask = null; return null; });
+    }
+    return OP.ask;
+  };
+  const simNo = (n) => String(n || "").replace(/[^\d+]/g, "");
+  const sipHref = (o, p) => `sip:${p.number}@${o.address}`;
+  // the link of one person's office phone, "" when there is none
+  E.officeCall = async (profileId, cls, inner) => {
+    const o = profileId && profileId !== meId() ? await E.officePhones() : null;
+    const p = o?.address ? (o.phones || []).find((x) => x.profile_id === profileId) : null;
+    return p ? `<a class="${cls}" href="${esc(sipHref(o, p))}" title="Office phone ${esc(p.number)}" aria-label="Call office phone ${esc(p.number)}">${ic("call")}${inner ? inner(p) : ""}</a>` : "";
+  };
+  // the Windows and Ubuntu apps have no Linphone link: say it instead of doing nothing
+  document.addEventListener("click", (e) => {
+    if (!window.EOApp || !e.target.closest?.('a[href^="sip:"]')) return;
+    e.preventDefault(); toast("Open the BMS on your phone to call. Linphone makes the call.", true);
+  });
+
+  E.openPhones = async () => {
+    const m = E.modal("Phone Calls", busy(), "", { cls: "op-modal" }), body = $(".wbody", m.el);
+    const o = await E.officePhones(true), boss = isAdmin(), list = o?.phones || [];
+    if (!body.isConnected) return;
+    const row = (p) => `<li><span class="op-no">${esc(p.number)}</span><b>${esc(p.name)}</b>${p.profile_id === meId() ? '<small>Your number</small>' : o.address ? `<a class="btn small primary" href="${esc(sipHref(o, p))}" aria-label="Call ${esc(p.name)}">${ic("call")} Call</a>` : ""}</li>`;
+    body.innerHTML = `
+      <section class="op-sec"><h4>Office phones</h4>
+        ${!o ? `<p class="muted">${boss ? "Run SQL 343 first." : "Not ready yet."}</p>` : `
+        ${o.address ? "" : `<p class="op-note">${boss ? "Press Edit and write the address of the Ubuntu PC. The Call buttons then appear." : "Not ready yet."}</p>`}
+        <ul class="op-list">${list.map(row).join("") || '<li><small>No numbers yet.</small></li>'}</ul>
+        <p class="muted">Free. Linphone must be open on both phones, on the office WiFi.</p>
+        ${boss ? `<button type="button" class="btn small" id="opEdit">${ic("edit")} Edit</button>` : ""}`}</section>
+      <section class="op-sec"><h4>Any other number</h4>
+        <form class="op-dial" id="opDial"><input type="tel" id="opNum" inputmode="tel" placeholder="0917 123 4567" aria-label="Phone number" autocomplete="off"><button type="submit" class="btn primary">${ic("call")} Call</button></form>
+        <p class="muted">The SIM of your phone makes the call.</p></section>`;
+    if ($("#opEdit", body)) $("#opEdit", body).onclick = () => { m.close(); editPhones(o); };
+    $("#opDial", body).onsubmit = (e) => {
+      e.preventDefault();
+      const n = simNo($("#opNum", body).value);
+      if (!/^\+?\d{3,15}$/.test(n)) return toast("Type the phone number first.", true);
+      location.href = "tel:" + n;
+    };
+  };
+
+  // the Director: the address of the Ubuntu PC, and who has which number
+  async function editPhones(o) {
+    const { data } = await sb.rpc("chat_contacts");
+    const people = [{ id: meId(), full_name: S.profile.full_name }, ...(data || []).filter((c) => c.role !== "viewer")];
+    const m = E.modal("Edit Office Phones", `
+      <div class="fields wide"><label for="opAddr">Address of the Ubuntu PC</label><input type="text" id="opAddr" inputmode="decimal" placeholder="192.168.1.200" autocomplete="off" value="${esc(o.address)}"></div>
+      <small>It is the Domain shown by: sudo emon-phone cards</small>
+      <div class="op-rows"></div><button type="button" class="btn small" id="opAdd">${ic("plus")} Add Number</button>
+      <p class="muted">A new number must also be made on the Ubuntu PC: sudo emon-phone add 104 NAME</p>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="opSave">${ic("check")} Save</button>`, { cls: "op-modal" });
+    const rows = $(".op-rows", m.el);
+    const add = (p) => {
+      const d = document.createElement("div"); d.className = "op-row";
+      d.innerHTML = `<input type="text" class="op-n" inputmode="numeric" maxlength="3" aria-label="Number" placeholder="104" value="${esc(p.number || "")}">
+        <input type="text" class="op-t" maxlength="60" aria-label="Name" placeholder="Name" value="${esc(p.name || "")}">
+        <select class="op-p" aria-label="Employee"><option value="">A place, not a person</option>${people.map((c) => `<option value="${esc(c.id)}"${c.id === p.profile_id ? " selected" : ""}>${esc(c.full_name || "")}</option>`).join("")}</select>
+        <button type="button" class="op-x" aria-label="Remove this number">${ic("trash")}</button>`;
+      $(".op-x", d).onclick = () => d.remove();
+      $(".op-p", d).onchange = (e) => { const t = $(".op-t", d); if (e.target.value && !t.value.trim()) t.value = e.target.selectedOptions[0].textContent; };
+      rows.append(d); return d;
+    };
+    (o.phones || []).forEach(add);
+    $("#opAdd", m.el).onclick = () => {
+      const used = $$(".op-n", rows).map((x) => Number(x.value)); let n = 101; while (used.includes(n)) n++;
+      $(".op-t", add({ number: n })).focus();
+    };
+    $("[data-x]", m.el).onclick = m.close;
+    $("#opSave", m.el).onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const { error } = await sb.rpc("office_phones_save", { p_address: $("#opAddr", m.el).value.trim(),
+        p_phones: $$(".op-row", rows).map((d) => ({ number: $(".op-n", d).value.trim(), name: $(".op-t", d).value, profile_id: $(".op-p", d).value })) });
+      b.disabled = false;
+      if (error) return fail(error, "Could not save the office phones");
+      m.close(); toast("Office phones saved."); E.openPhones();
+    };
+  }
+
   const markingRead = new Set();
   let contactsLoad = 0;
   function openChat(withId) {
@@ -869,11 +959,12 @@
       p.setAttribute("role", "dialog");
       p.setAttribute("aria-label", "Messages");
       const xm = E.festive(); // 3.99.836: the lights, the badge and the fireworks of the Dashboard also on the list
-      p.innerHTML = `<div class="cp-body"><aside class="cp-list${xm ? " xm" : ""}">${xm.replace(/<span class="xm-badge">.*$/, "")}<div class="cp-head"><div class="cp-title">Messages</div><button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
+      p.innerHTML = `<div class="cp-body"><aside class="cp-list${xm ? " xm" : ""}">${xm.replace(/<span class="xm-badge">.*$/, "")}<div class="cp-head"><div class="cp-title">Messages</div>${E.isStaff() ? `<button type="button" class="cp-call" aria-label="Phone calls" title="Phone calls">${ic("call")}</button>` : ""}<button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
           ${xm.match(/<span class="xm-badge">.*$/)?.[0] || ""}${E.alertBar?.() || ""}<input type="search" class="cp-q" placeholder="Search people" aria-label="Search people"><div class="cp-contacts">${busy()}</div></aside>
           <section class="cp-conv"><div class="cp-empty">${ic("chat")}<p>Select a conversation.</p></div></section></div>`;
       document.body.appendChild(p);
       $(".cp-x", p).onclick = closeChat;
+      if ($(".cp-call", p)) $(".cp-call", p).onclick = E.openPhones;
       $(".cp-q", p).oninput = () => renderContacts();
       bubbleOffer(p);
     }
@@ -1085,6 +1176,7 @@
         <button type="submit" class="cv-send" aria-label="Send">${ic("send")}</button></form>`;
     $(".cv-back", p).onclick = backToList;
     headState(c);
+    E.officeCall(c.id, "cv-call").then((h) => { if (h && CH.other === c.id && !$(".cv-call", p)) $(".cv-head", p)?.insertAdjacentHTML("beforeend", h); }); // 3.99.847
     $("#cvText").oninput = (e) => $("#cvForm").classList.toggle("has", Boolean(e.target.value.trim()));
     $$("#cvForm .cv-send, #cvForm .cv-like").forEach((b) => (b.onmousedown = (e) => e.preventDefault())); // the keyboard stays open
     $("#cvForm .cv-like").onclick = () => sendText("👍");

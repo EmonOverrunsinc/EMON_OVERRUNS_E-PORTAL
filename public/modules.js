@@ -118,9 +118,9 @@
     att.pending = all.filter((a) => a.pending);
     return att;
   }
-  // A wrong upload can be removed and the right file uploaded again: the Director removes any file,
-  // the person who uploaded it within 24 hours. The removal is written in the record's history.
-  const canRemove = (f) => !!f && (isAdmin() || (S.profile?.status === "active" && f.uploaded_by === S.profile?.id && Date.now() - new Date(f.created_at).getTime() < 864e5));
+  // A wrong upload can be removed in its first 24 hours, by the person who uploaded it or the Director. After that every
+  // file is kept (3.99.863, SQL 353). The removal is written in the record's history.
+  const canRemove = (f) => !!f && Date.now() - new Date(f.created_at).getTime() < 864e5 && (isAdmin() || (S.profile?.status === "active" && f.uploaded_by === S.profile?.id));
   const rmBtn = (f) => canRemove(f) ? `<button type="button" class="btn danger small ico" data-rm="${esc(f.id)}" data-path="${esc(f.storage_path)}" data-name="${esc(f.file_name)}" title="Remove" aria-label="Remove ${esc(f.file_name)}">${ic("trash")}</button>` : "";
   async function removeFile(b) {
     const ok = await E.confirmBox(`Remove <b>${esc(b.dataset.name)}</b>? You can upload the correct file again afterwards.`, { title: "Remove File", ok: "Remove", danger: true });
@@ -525,6 +525,16 @@
   const fileField = (id, label, opts = "") => `<label for="${id}">${label}</label><input type="file" id="${id}" ${opts}>`;
   const filesOf = (id) => Array.from(($("#" + id) || {}).files || []);
 
+  // 3.99.860 (SQL 350): ON HOLD (under collection, nothing new is recorded) and UNDER MONITORING (the credit limit is strict) beside
+  // the customer's name. Kept for one minute; before the server update nothing is marked
+  let marksKept = null;
+  const accountMarks = (force) => {
+    if (!isStaff()) return Promise.resolve({});
+    if (force || !marksKept || Date.now() - marksKept.at > 60000) marksKept = { at: Date.now(), p: Promise.resolve(sb.rpc("account_marks")).then((r) => r.data || {}, () => ({})) };
+    return marksKept.p;
+  };
+  const markPill = (state) => (state === "hold" ? pill("hold", "ON HOLD") : state === "monitoring" ? pill("monitoring", "UNDER MONITORING") : "");
+
   // ---------- customer picker ----------
   // statuses: which account statuses may be chosen.
   function customerPicker(holder, { statuses, onPick, preset }) {
@@ -536,8 +546,10 @@
     let timer = null;
     const choose = (c) => {
       list.hidden = true; q.value = fullName(c); // 2.9: the chosen name stays in the box
-      chosen.innerHTML = `<div class="chosen"><b class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</b> <span class="mono">${esc(c.account_no)}</span> ${pill(c.status)}
+      chosen.innerHTML = `<div class="chosen"><b class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</b> <span class="mono">${esc(c.account_no)}</span> ${pill(c.status)} <span class="pk-mark"></span>
         ${c.business_name ? `<small>${esc(c.business_name)}</small>` : ""}</div>`;
+      const el = $(".pk-mark", chosen); // 3.99.860: ON HOLD or UNDER MONITORING
+      accountMarks().then((m) => { if (el.isConnected) el.innerHTML = `${markPill(m[c.id])}${m[c.id] === "hold" && String(statuses) === "active" ? " <small>Under collection: nothing new can be recorded.</small>" : ""}`; });
       onPick(c);
     };
     const search = async () => {
@@ -594,13 +606,13 @@
   // Why a match stops the application (the database says the same when the form is sent).
   const blockReason = (r) => `This person cannot open an account: ${/Facebook link/.test(r.matched_on || "")
     ? `the same Facebook link is on account ${r.account_no || ""} (${String(r.status || "").toUpperCase()})`
-    : `account ${r.account_no || ""} with the same ${r.matched_on} was CLOSED`}.`;
-  // The accounts that may be the same person: BLOCKED (the same Facebook link, or the same name or Facebook name as a
-  // CLOSED account), or only similar (the same name, Facebook name or phone as an open account; 3.36: the phone).
+    : `account ${r.account_no || ""} has the same ${r.matched_on} (${String(r.status || "").toUpperCase()})`}.`;
+  // The accounts that may be the same person: BLOCKED (the same Facebook link, the same name with the same phone (SQL 353),
+  // or the same name or Facebook name as a CLOSED account), or only similar (the same name, Facebook name or phone as an open account; 3.36: the phone).
   function personCheckHtml(rows) {
     if (!rows.length) return "";
     const first = rows.find((r) => r.blocked);
-    const head = first && first.status === "closed" ? `<div class="addr-msg bad">✖ BLACKLIST · same ${esc(first.matched_on)} as closed account ${esc(first.account_no || "")}. The Director reviews it after you submit.</div>`
+    const head = first && first.status === "closed" ? `<div class="addr-msg bad">✖ BLACKLIST · same ${esc(first.matched_on)} as closed account ${esc(first.account_no || "")}. The Director reviews it after you press Verify.</div>`
       : first ? `<div class="addr-msg bad">✖ BLOCKED — ${esc(blockReason(first))}</div>`
       : `<div class="addr-msg warn">⚠ ${E.many(rows.length, "similar account")} · check</div>`;
     return head + E.grid({ cols: [{ label: "Account No", get: (r) => r.account_no || "" }, { label: "Name", get: fullName }, { label: "Facebook Name", get: (r) => r.facebook_name || "" },
@@ -619,12 +631,17 @@
   });
   const formWake = (f) => $$("select, input[type=checkbox], input[type=radio]:checked", f).forEach((x) => x.dispatchEvent(new Event("change")));
   const approvedForm = (id) => (/^[0-9a-f-]{36}$/i.test(id || "") ? Promise.resolve(sb.rpc("blacklist_form", { p_id: id })).then((r) => r.data || null, () => null) : null);
-  // true: go on and save. false: stopped, and the reason is on the screen
+  // the answer (true before SQL 318): go on and save. false: stopped, and the reason is on the screen
   async function blacklistOk(kind, data, form) {
     const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === "string" && v.trim()));
     const { data: r, error } = await Promise.resolve(sb.rpc("blacklist_check", { p_kind: kind, p_data: clean, p_form: formRead(form) })).catch((e) => ({ error: e }));
     if (error) { if (error.code === "PGRST202") return true; fail(error, "The blacklist could not be checked"); return false; } // before SQL 318: as before
-    if (r?.ok) return true;
+    if (r?.ok) return r;
+    if (r?.double) { // 3.99.863 (SQL 353): the same person has an open account
+      const d = E.modal("Duplicate Account", `<div class="blk bad"><i>${ic("x")}</i><b>BLOCKED</b><h3>${esc(r.name || "")}</h3><p>This person already has an account: same <b>${esc(r.same || "details")}</b>.</p><span class="mono">${esc(r.no || "")}</span> ${pill(r.status)}</div>`, `<button type="button" class="btn" data-x>Close</button>`);
+      $("[data-x]", d.el).onclick = d.close;
+      return false;
+    }
     const no = r.status === "refused", boss = isAdmin();
     const m = E.modal("Blacklist Check", `<div class="blk ${no || r.sure ? "bad" : "wait"}"><i>${ic(no || r.sure ? "x" : "clock")}</i><b>${no ? "NOT APPROVED" : r.sure ? "BLOCKED" : "WAIT FOR REVIEW"}</b>
         <h3>${esc(r.name || "")}</h3><p>${no ? "The Director did not approve this person." : `Same <b>${esc(r.same || "details")}</b> as a person on the blacklist.`}</p>
@@ -980,7 +997,7 @@
     const cnt = (q) => q.then((r) => (r.error ? 0 : r.count || 0), () => 0);
     const head = { count: "exact", head: true };
     // 3.60: no payslip reminder here (the Payroll page shows the employees without the month's payslip)
-    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked, blackl] = await Promise.all([
+    const [apps, jobs, changes, memos, contacts, copies, pos, cords, prints, dlv, insr, devs, nwd, salesWait, cardReqs, devReqs, asked, blackl, acctReqs, blocks] = await Promise.all([
       cnt(sb.from("customers").select("id", head).in("status", ["pending", "verified"])),
       isAdmin() && E.applicationList ? E.applicationList().then((r) => r.rows.filter((a) => a.tone === "wait" && a.status !== "FOR REVIEW").length) : 0, // 3.99.848 (SQL 344): what waits for the office; a review is on Requests
       cnt(sb.from("change_requests").select("id", head).eq("status", "pending")),
@@ -999,10 +1016,12 @@
       cnt(sb.from("card_reissue_requests").select("id", head).eq("status", "pending")), // 3.99.745
       cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")), // SQL 322
       sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null), // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
-      isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0 // 3.99.759 (SQL 318)
+      isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.759 (SQL 318)
+      S.mainDirector ? sb.rpc("account_requests_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.860 (SQL 350)
+      isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.862 (SQL 352)
     ]);
     const mine = (k, n) => (asked ? asked[k] || 0 : n);
-    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
+    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
       [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
@@ -1082,7 +1101,7 @@
       let q = sb.from("customers").select("*").order("created_at", { ascending: false }).limit(1000);
       if (st) q = q.eq("status", st);
       if (t) { const w = E.isNo(t) ? E.likeNo(t) : t.split(/\s+/)[0]; q = q.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,account_no.ilike.%${w}%,business_name.ilike.%${w}%,phone.ilike.%${w}%,public_id.ilike.%${w}%,public_ident.ilike.%${w}%`); }
-      const [{ data, error }, bal, rk, shops] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks(), E.shopAccounts()]);
+      const [{ data, error }, bal, rk, shops, marks] = await Promise.all([q, E.allRows(() => sb.from("customer_balances").select("customer_id,balance_due").order("customer_id")), E.customerRanks(), E.shopAccounts(), accountMarks()]);
       if (!ok()) return;
       if (error) return fail(error, "Could not load customers");
       const bm = new Map((bal.data || []).map((b) => [b.customer_id, b]));
@@ -1103,9 +1122,9 @@
         { label: ws.length ? "No." : "Rank", num: true, get: (r) => r._no, html: (r) => { const x = !ws.length && rk.get(r.id); return x ? E.rankNo(x.rank, x.rank <= 10 ? "customer-rank-live" : "", x.tier || null) : String(r._no); } },
         { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.fullName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.fullName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the shop ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
-        { label: "Status", html: (r) => pill(r.status) },
+        { label: "Status", html: (r) => (r.status === "active" && markPill(marks[r.id])) || pill(r.status) },
         { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
-        rows, onRow: true, foot: { due: peso(rows.reduce((s, r) => s + r.due, 0)) }, empty: "No customers found." });
+        rows, onRow: true, rowCls: (r) => (r.status === "closed" ? "cu-closed" : ""), foot: { due: peso(rows.reduce((s, r) => s + r.due, 0)) }, empty: "No customers found." });
       E.bindGrid($("#cuRes"), rows, (r) => (location.hash = "customer/" + r.id));
       E.setRecords(`Customers: ${rows.length}`);
     };
@@ -1163,7 +1182,7 @@
             <div class="fields wide">${fileField("ncReq", "Upload Requirements", 'multiple accept="image/*,application/pdf"')}</div>
             <small>Valid ID · permit · proof of address</small></fieldset>
         </div>
-        <div class="wfoot"><button type="button" class="btn" id="ncCancel">Cancel</button><button type="submit" class="btn primary">Submit Application</button></div>
+        <div class="wfoot"><div id="ncVer" class="nc-ver" aria-live="polite"></div><button type="button" class="btn" id="ncCancel">Cancel</button><button type="button" class="btn primary" id="ncVerify">${ic("shield")} Verify</button><button type="submit" class="btn" id="ncSubmit" disabled>Submit Application</button></div>
       </form>`);
     // Preview of the account number and application number (the final numbers are given on submit).
     let pvTimer = null, pvSeq = 0;
@@ -1203,25 +1222,45 @@
       $("#ncPhotoPrev").innerHTML = f ? `<img src="${photoUrl}" alt="Profile photo preview">` : "No photo";
     };
     $("#ncCancel").onclick = () => (location.hash = "customers");
-    $("#ncForm").onsubmit = async (e) => {
-      e.preventDefault();
-      clearTimeout(pvTimer);
-      const v = (id) => $("#" + id).value.trim();
+    // 3.99.863: first VERIFY (this person against all records, SQL 353), then Submit. Another name, phone, email or
+    // Facebook after it needs a new check.
+    const v = (id) => $("#" + id).value.trim(), extraFb = () => $("input[name=ncFbx]:checked").value === "yes";
+    const who = () => ({ first_name: v("ncFirst"), middle_name: $("#ncNoMid").checked ? "" : v("ncMiddle"), last_name: v("ncLast"), phone: v("ncPhone"), email: v("ncEmail"), facebook_name: v("ncFb"), facebook_link: v("ncFbLink"), extra_facebook_name: extraFb() ? v("ncFb2") : "" });
+    let verified = "";
+    const ready = (r) => {
+      verified = r ? JSON.stringify(who()) : "";
+      $("#ncSubmit").disabled = !r; $("#ncSubmit").classList.toggle("primary", !!r); $("#ncVerify").hidden = !!r;
+      $("#ncVer").innerHTML = r ? `<span class="nc-ok">${ic("check")} <b>VERIFIED</b>${r.check ? ` <span class="mono">${esc(r.check)}</span>` : ""}</span>` : "";
+    };
+    const changed = () => { if (verified && verified !== JSON.stringify(who())) ready(null); };
+    $("#ncForm").addEventListener("input", changed); $("#ncForm").addEventListener("change", changed);
+    $("#ncVerify").onclick = async (e) => {
+      if (!filled()) return;
+      const b = e.currentTarget, was = JSON.stringify(who()); b.disabled = true;
+      const r = await blacklistOk("customer", who(), $("#ncForm"));
+      b.disabled = false;
+      if (r && $("#ncVer") && was === JSON.stringify(who())) ready(r === true ? {} : r);
+    };
+    const filled = () => {
       if (!v("ncFirst") || !v("ncLast")) return toast("Please enter the first and last name.", true);
-      const noMid = $("#ncNoMid").checked;
-      if (!noMid && !v("ncMiddle")) { toast("Please enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
+      if (!$("#ncNoMid").checked && !v("ncMiddle")) { toast("Please enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
       if (!v("ncPhone")) return toast("Please enter the phone number.", true);
       if (!v("ncAddr")) return toast("Please enter the full address.", true);
       if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Please enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
       if (blockedWhy) return toast(blockedWhy, true);
       if (num(v("ncCredit")) < 0 || num(v("ncOpen")) < 0) return toast("The credit limit and opening balance cannot be negative.", true);
-      const extra = $("input[name=ncFbx]:checked").value === "yes";
-      if (extra && !v("ncFb2")) return toast("Please enter the additional Facebook name, or choose No.", true);
+      if (extraFb() && !v("ncFb2")) return toast("Please enter the additional Facebook name, or choose No.", true);
+      return true;
+    };
+    $("#ncForm").onsubmit = async (e) => {
+      e.preventDefault();
+      clearTimeout(pvTimer);
+      if (!filled()) return;
+      if (!verified) return toast("Press Verify first.", true);
+      const noMid = $("#ncNoMid").checked, extra = extraFb();
       E.setBusy(e.target, true, "Submitting");
       let c;
       try {
-        const who = { first_name: v("ncFirst"), middle_name: noMid ? "" : v("ncMiddle"), last_name: v("ncLast"), phone: v("ncPhone"), email: v("ncEmail"), facebook_name: v("ncFb"), facebook_link: v("ncFbLink"), extra_facebook_name: extra ? v("ncFb2") : "" };
-        if (!(await blacklistOk("customer", who, e.target))) return E.setBusy(e.target, false);
         const id = uuid();
         let photo_path = null;
         const photo = await E.slimFile($("#ncPhoto").files[0], "photo");
@@ -1241,7 +1280,7 @@
         let ins = await sb.from("customers").insert(row).select().single();
         // the server has not 089 yet: saved without the middle name
         if (ins.error && /middle_name/.test(ins.error.message || "")) { delete row.middle_name; delete row.no_middle_name; ins = await sb.from("customers").insert(row).select().single(); }
-        if (ins.error) { E.setBusy(e.target, false); return fail(ins.error, "Could not submit the application"); }
+        if (ins.error) { E.setBusy(e.target, false); if (/VERIFY FIRST|DUPLICATE/.test(ins.error.message || "")) ready(null); return fail(ins.error, "Could not submit the application"); }
         c = ins.data;
         if (photo_path) await sb.from("attachments").insert({ owner_type: "customer", owner_id: c.id, kind: "photo", storage_path: photo_path, file_name: `${c.account_no || c.application_no} Profile Photo`, mime: photo.type, size: photo.size });
       } catch (err) { E.setBusy(e.target, false); return fail(err, "Could not submit the application"); } // 3.35: the form never stays disabled
@@ -1250,7 +1289,7 @@
       location.hash = `customer/${c.id}/submitted`;
     };
     const f = $("#ncForm"), old = await approvedForm(back);
-    if (old && f.isConnected) { formFill(f, old); formWake(f); preview(); personCheck(); toast("Approved. Check the form, add the photo and files again, then submit."); }
+    if (old && f.isConnected) { formFill(f, old); formWake(f); preview(); personCheck(); toast("Approved. Check the form, add the photo and files again, then verify and submit."); }
   };
 
   // 3.80: no location check on a customer (the address only)
@@ -1327,7 +1366,7 @@
   function closedInfo(c, orders = [], evs = []) {
     const no = closeNo(c), at = closedAt(c, orders, evs);
     const bl = no ? no.replace(/^[A-Z]{2,4}-/, "BL-") : `BL-${String(c.account_no || "").replace(/^[A-Z]+-/, "")}`;
-    return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
+    return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no && !no.startsWith("BL-") ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
   }
   // Suspended / closed accounts are marked for everyone who opens them.
   function statusBanner(c, orders = [], evs = []) {
@@ -1354,7 +1393,7 @@
     E.shell("customer", "Customer", busy());
     const here = E.stillHere();
     // 3.0: the customer and everything on the page are asked for at the same time (all need only the id)
-    const [c, att, bal, invs, pays, memos, ev, ords, shops] = await Promise.all([
+    const [c, att, bal, invs, pays, memos, ev, ords, shops, marks] = await Promise.all([
       getCustomer(id),
       attachmentsOf("customer", id),
       sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
@@ -1363,16 +1402,20 @@
       sb.from("credit_memos").select("*").eq("customer_id", id).order("memo_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("customer_events").select("*").eq("customer_id", id).order("created_at"),
       sb.from("order_letters").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
-      E.shopAccounts()
+      E.shopAccounts(), accountMarks()
     ]);
     if (!here()) return; // another page was opened while this one loaded
     if (!c) { $("#main").innerHTML = `<div class="empty">Customer not found. <a href="#customers">Back to Customers</a></div>`; return; }
     if (extra === "submitted") return renderSubmitted(c);
+    // 3.99.863: a closed account shows its blacklist record in place of the profile; the full profile opens from there (the Director)
+    if (c.status === "closed" && isStaff() && !(extra === "full" && isAdmin()) && await E.closedCustomer(c, { b: bal.data || {}, invs: invs.data || [], orders: ords.data || [] }, here)) return;
+    if (!here()) return;
     const b = bal.data || { total_invoiced: 0, total_paid: 0, total_credits: 0, balance_due: 0, total_charges: 0, total_settlement: 0 };
     if (!here()) return;
     const signed = att.filter((a) => a.kind === "signed_form" || a.kind === "application");
     const orders = ords.data || [];
-    const canInvoice = c.status === "active" && E.canWrite("invoices");
+    const mark = marks[c.id], held = mark === "hold"; // 3.99.860
+    const canInvoice = c.status === "active" && !held && E.canWrite("invoices");
     // 3.99.528: A CLOSED ACCOUNT makes nothing new (no invoice, credit memo, order or request): it takes only payments, and
     // only until its balance is paid
     const closed = c.status === "closed";
@@ -1407,7 +1450,7 @@
         <div class="ch-pic ch-pic-qr"><div class="ch-photo ch-qrbox"><canvas id="pfQr" aria-label="Customer QR code"></canvas></div>
           <div class="ch-qrid">${E.vipBox(c.credit_limit)}<b class="mono key" id="pfKey" title="Public Identification">${esc(c.public_ident || "—")}</b><button type="button" class="linkbtn" id="pfCopy">${ic("copy")} Copy</button></div>${isApprovedAccount(c) && isStaff() ? `<div class="ch-tags"></div>` : ""}</div>
         <div class="ch-main">
-          <div class="ch-name"><h2 class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</h2>${pill(c.status)}${isStaff() ? `<span class="pf-rank" id="pfRank" data-cid="${esc(c.id)}" hidden></span><span class="pf-mmedal" id="pfMonthMedal" data-cid="${esc(c.id)}" hidden></span>` : ""}${c.hide_identity ? `<span class="hid-chip" title="Printed and downloaded papers show ${esc(c.public_ident || "")} instead of the name">${ic("lock")} IDENTITY HIDDEN</span>` : ""}</div>
+          <div class="ch-name"><h2 class="${num(c.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(fullName(c))}</h2>${pill(c.status)}${mark ? (E.collects() ? `<a class="mark-a" href="#collectarea/${esc(c.id)}">${markPill(mark)}</a>` : markPill(mark)) : ""}${isStaff() ? `<span class="pf-rank" id="pfRank" data-cid="${esc(c.id)}" hidden></span><span class="pf-mmedal" id="pfMonthMedal" data-cid="${esc(c.id)}" hidden></span>` : ""}${c.hide_identity ? `<span class="hid-chip" title="Printed and downloaded papers show ${esc(c.public_ident || "")} instead of the name">${ic("lock")} IDENTITY HIDDEN</span>` : ""}</div>
           <div class="ch-sub">${c.email ? `<span class="ch-mail">${esc(c.email)}</span>` : ""}</div>
           <div class="ch-ids">
             ${idBox("Account No", c.account_no)}${E.uidBox(c.uid)}${idBox("Application No", c.application_no)}${idBox("Opened", mdy(c.application_date))}${c.credit_limit != null ? idBox("Credit Limit", "PHP " + peso(c.credit_limit)) : ""}
@@ -1419,9 +1462,10 @@
       ${fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
+        ${isStaff() && c.phone && !fu.html ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
-        ${c.status === "active" && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
+        ${c.status === "active" && !held && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
         ${isApprovedAccount(c) && isStaff() && !closed ? `<button type="button" class="btn" id="pfRequest">${ic("stamp")} Request</button>` : ""}
         ${E.canWrite("customers") ? `<button type="button" class="btn${c.hide_identity ? " ok" : ""}" id="pfHide">${ic("lock")} ${c.hide_identity ? "Identity Hidden on Papers" : "Hide Identity on Papers"}</button>` : ""}
         <span class="grow"></span>
@@ -1538,7 +1582,7 @@
     if ($("#pfRequest")) $("#pfRequest").onclick = () => E.customerRequest(c, gctx);
     E.bindRequests(c, orders);
     E.standingBadge($("#pfStanding"), c, gctx);
-    if (c.status === "closed") blacklistTries(c.id, $(".cust-hero")); // 3.99.759
+    if (isStaff()) E.blockRecords?.(c.id, $(".cust-hero"), () => V.customer(c.id)); // SQL 353: waiting, or an account that is active again
     if ($("#pfRank")) E.customerRanks().then((rk) => { // original lifetime net rank, fixed at Monday; only the Top 10 badge animates
       const el = $("#pfRank"), r = rk.get(c.id);
       if (!r || !el || el.dataset.cid !== c.id) return;
@@ -1555,15 +1599,6 @@
     if ($("#pfAchTab") || $("#pfMedals")) E.achievements("customer", c.id).then((a) => {
       const m = $("#pfMedals"); if (m && a) m.innerHTML = E.medalMini(a); // only medal types actually won, beside the account standing
       const p = $("#pfAchTab"); if (p && p.dataset.cid === c.id) { p.innerHTML = E.achHtml(a, "customer"); E.bindAch(p, c.id, () => V.customer(c.id)); } });
-    // 3.12: the Director deletes a history line
-    $$("[data-hdel]").forEach((b) => (b.onclick = async () => {
-      const [src, hid] = b.dataset.hdel.split(":");
-      const row = history.find((h) => h.src === src && String(h.id) === hid);
-      if (!(await E.confirmBox(`Delete this history line?<br><b>${esc(row?.action || "")}</b> ${esc(row?.note || "")}<br>It cannot be brought back.`, { ok: "Delete", danger: true }))) return;
-      const { error } = await sb.rpc("delete_history_line", { p_source: src, p_id: Number(hid) });
-      if (error) return fail(error, /delete_history_line|schema cache/i.test(error.message || "") ? "Server update 030 is missing" : "Could not delete the history line");
-      toast("History line deleted successfully."); V.customer(c.id);
-    }));
     if ($("#pvShow")) $("#pvShow").onclick = () => { const el = $("#pvCode"); const hidden = el.textContent.startsWith("•"); el.textContent = hidden ? el.dataset.code || "(none)" : "••••••••"; $("#pvShow").textContent = hidden ? "Hide" : "Show"; };
     if ($("#pfAdd")) $("#pfAdd").onchange = async (e) => { const here = E.stillHere(), f = await uploadRecords("customer", c.id, "requirement", Array.from(e.target.files)); toast(f ? `${E.many(f, "file")} failed to upload.` : "Uploaded.", f > 0); if (here()) V.customer(c.id); };
     if (isAdmin() && ["pending", "verified"].includes(c.status)) bindReview(c);
@@ -1937,15 +1972,15 @@
     run("");
   };
 
-  // 3.99.682: PAYMENT FOLLOW-UP on every customer's page (was a tab of Invoices): what is due now (overdue and not yet
-  // due), how late, the last payment, a tap to call, the message to copy and the printable PAYMENT NOTICE
+  // 3.99.682: what a customer owes now (overdue and not yet due) and the last payment, on the customer's page. 3.99.860: the
+  // buttons (call, the message to copy, the email, the printed PAYMENT NOTICE) are only in the Collection Area (tools)
   function fuGroup(c, invs, pays) {
     const open = (invs || []).filter((r) => r.pay_status !== "paid" && num(r.balance) > 0.004).sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9")));
     const inv = open.filter(isOverdue), notYet = open.filter((r) => !isOverdue(r));
     const late = inv.reduce((s, r) => s + num(r.balance), 0), soon = notYet.reduce((s, r) => s + num(r.balance), 0);
     return { id: c.id, c, inv, notYet, late, soon, total: late + soon, head: open[0], last: (pays || [])[0], days: inv.length ? Math.max(...inv.map(daysOver)) : 0 };
   }
-  E.followCard = (c, invs, pays) => {
+  E.followCard = (c, invs, pays, tools = false) => {
     const g = fuGroup(c, invs, pays);
     if (!g.head) return { html: "", bind: () => {} };
     const band = g.days > 60 ? "bad" : g.days > 30 ? "warn" : g.days ? "ok" : "soon";
@@ -1956,9 +1991,10 @@
         ${g.late > 0.004 ? `<span class="fu-tag">${g.soon > 0.004 ? "Partly overdue" : "Overdue"}</span>` : `<span class="fu-tag soon">Not yet due</span>`}</div>
       ${g.late > 0.004 && g.soon > 0.004 ? `<div class="fu-split"><span>Overdue <b>PHP ${peso(g.late)}</b></span><span>Not yet due <b>PHP ${peso(g.soon)}</b></span></div>` : ""}
       <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div>
-      <div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("chat")} Call</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
-      <div class="fu-hist" id="fuHist" hidden></div></section>`;
+      ${!tools ? "" : `<div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}${E.fbUrl(c.facebook_link) ? `<a class="btn small" href="${esc(E.fbUrl(c.facebook_link))}" target="_blank" rel="noopener noreferrer">${ic("chat")} Facebook</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
+      <div class="fu-hist" id="fuHist" hidden></div>`}</section>`;
     const bind = () => {
+      if (!tools) return;
       const after = () => noticeHist(g);
       if ($("#fuRem")) $("#fuRem").onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "notice"); bt.disabled = false; after(); reminder(g); };
       // 3.99.689: COPY MESSAGE: the whole message is shown first; Confirm gives the NOTICE ref no, keeps the record (who,
@@ -3562,7 +3598,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
-        ${tool("logins", "key", "Login & Access")}${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
+        ${tool("logins", "key", "Login & Access")}<button type="button" class="set-tool" id="stPhones"><span class="set-ic">${ic("call")}</span><b>Office Phones</b>${ic("next")}</button>${S.mainDirector ? tool("tracking/logins", "lock", "Login History") + tool("tracking", "pin", "Locations") : ""}</div></div>
       <div class="window"><div class="wtitle">Company Logo</div><div class="wbody">
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
@@ -3579,6 +3615,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
         <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
     $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
+    $("#stPhones").onclick = () => E.openPhones(); // 3.99.847
     // 3.99.680: PHONE ALERTS of the Android app: the Director picks the two Firebase files here (SQL 241); nothing to paste
     const faShow = async () => {
       const el = $("#faState"); if (!el) return;
@@ -3660,7 +3697,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // shared with modules2.js and modules3.js
   Object.assign(E, {
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
-    docCard, bindDocCards, paper, forgetPaper, customerPicker, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
+    docCard, bindDocCards, paper, forgetPaper, customerPicker, accountMarks, markPill, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer,
     invDirector, memo: { ACTION, DEFECT, SETTLE, RET_KIND, settleOf, offBalance, memoApproved, serialsOf, retLines } // 3.99.864: for the Credit Notes page (modules20.js)
   });

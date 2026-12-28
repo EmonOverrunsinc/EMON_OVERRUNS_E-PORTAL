@@ -30,7 +30,7 @@
       if (!rows.length) return "";
       const sum = rows.reduce((t, r) => t + num(r.amount), 0);
       return `<details class="an-fu"${k === "overdue" ? " open" : ""}><summary><span class="an-ic">${ic(icon)}</span><b>${esc(label)}</b><i>${rows.length}</i>${sum && k !== "limit" ? `<em>${php(sum)}</em>` : ""}</summary>
-        ${rows.map((r, i) => `<a class="an-row" href="#${esc(r.link)}"${i >= 8 ? " hidden" : ""}><span><b>${esc(r.title)}</b><small>${esc(r.detail)}</small></span>
+        ${rows.map((r, i) => `<a class="an-row" href="#${esc(k === "overdue" ? r.link.replace(/^customer\//, "collectarea/") : r.link)}"${i >= 8 ? " hidden" : ""}><span><b>${esc(r.title)}</b><small>${esc(r.detail)}</small></span>
           <span class="an-r">${r.amount == null ? "" : `<b>${php(r.amount)}</b>`}${r.days > 0 && k !== "report" ? `<small>${r.days} day${r.days === 1 ? "" : "s"} late</small>` : k === "limit" ? "<small>over</small>" : ""}</span></a>`).join("")}
         ${rows.length > 8 ? `<button type="button" class="btn small an-more">Show All ${rows.length}</button>` : ""}</details>`;
     }).join("");
@@ -124,7 +124,7 @@
     const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], wk = (d.weekdays || []).map((w) => ({ l: WD[w.d - 1], v: num(w.avg) }));
     const best = wk.length > 1 ? wk.reduce((x, y) => (y.v > x.v ? y : x)) : null;
     $("#anBody").innerHTML = `
-      ${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
+      <div id="anCollect"></div><div id="anBlack"></div>${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
       <div id="anCredit"></div>
       <div class="an-kpis">${kpi("Money in this month", now.in, change(now.in, total(was, IN)))}${kpi("Money out this month", now.out, change(now.out, total(was, OUT), false))}
         ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
@@ -147,6 +147,7 @@
     go("#anStores", st, "outlet"); go("#anTop", d.top_customers || [], "customer"); go("#anQuiet", d.quiet || [], "customer");
     $$(".an-more").forEach((b) => (b.onclick = () => { $$("[hidden]", b.parentElement).forEach((x) => (x.hidden = false)); b.remove(); }));
     creditCard($("#anCredit"), here);
+    E.collectionCard($("#anCollect")); E.blacklistCard($("#anBlack")); // 3.99.860, 3.99.863
     const plot = $("#anMoney");
     if (months.length) {
       moneyChart(plot, months);
@@ -436,7 +437,7 @@
     const fb = E.fbUrl(r.fb), tel = String(r.phone || "").replace(/[^\d+]/g, "");
     const m = E.modal(r.name, `<label class="rc-l" for="rcText">Message</label><textarea id="rcText" rows="5" maxlength="1000">${esc(reachText(r))}</textarea>
       <div class="btnrow">${fb ? `<a class="btn primary" id="rcOpen" href="${esc(fb)}" target="_blank" rel="noopener noreferrer">${ic("copy")} Copy and Open Facebook</a>` : `<button type="button" class="btn primary" id="rcOpen">${ic("copy")} Copy Message</button>`}
-        ${tel ? `<a class="btn" href="tel:${esc(tel)}">${ic("device")} Call</a>` : ""}<a class="btn" href="#customer/${esc(r.id)}" id="rcProfile">${ic("user")} Profile</a></div>
+        ${tel ? `<a class="btn" href="tel:${esc(tel)}">${ic("call")} Call</a>` : ""}<a class="btn" href="#customer/${esc(r.id)}" id="rcProfile">${ic("user")} Profile</a></div>
       ${fb ? "" : `<p class="muted">No Facebook link is saved for this customer${r.fb_name ? `. Facebook name: <b>${esc(r.fb_name)}</b>` : ""}.</p>`}
       <fieldset class="opt"><legend>The customer's answer</legend><div class="checks rc-ans">${REACH[r.kind][3].map((a) => `<label><input type="radio" name="rcA" value="${a}"> ${a === "problem" && r.kind === "problem" ? "Still a Problem" : ANSWER[a]}</label>`).join("")}</div>
         <input type="text" id="rcNote" maxlength="300" aria-label="Note" placeholder="Note"></fieldset>`,

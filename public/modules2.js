@@ -310,6 +310,7 @@
       admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} Application Form</button>` : "",
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
+      E.canWrite("employees") && !gone && !self && em.approval_status !== "pending" && !/^BLOCKED/.test(em.frozen_note || "") ? `<button type="button" class="ep-mi bad" id="emBlock">${ic("lock")} Block</button>` : "",
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
     const TABS = [["over", "user", "Overview"], ["pay", "wallet", "Salary"], ...(main ? [["info", "lock", "Private Details"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
@@ -327,7 +328,7 @@
             <div class="ep-title">${E.titleHtml(em.role, em.position)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
             <div class="ep-place" id="emPlace"></div></div>
           <div class="ep-links">
-            ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("device")}<span>Call</span></a>` : ""}
+            ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("call")}<span>Call</span></a>` : ""}
             ${em.email ? `<a class="ep-link" href="mailto:${esc(em.email)}">${ic("mail")}<span>Email</span></a>` : ""}
             ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}</div>
         </div>
@@ -379,7 +380,11 @@
         ${admin ? `<div data-p="card" hidden id="emCard"></div>` : ""}
       </div>`;
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
+    // 3.99.847: the short number of the office phone (free, Linphone)
+    if (!gone) E.officeCall?.(em.profile_id, "ep-link", (p) => `<span>${esc(p.number)}</span>`).then((h) => { const box = $(".ep-links"); if (h && here() && box && !$('[href^="sip:"]', box)) box.insertAdjacentHTML("afterbegin", h); });
     // the Manage menu closes when something in it is pressed, or a press lands outside it
+    if ($("#emBlock")) $("#emBlock").onclick = () => E.blockWindow({ src: "employee", id: em.id, name: fullName(em), after: () => V.employee(id) });
+    E.blockRecords(em.id, $(".ep-hero"), () => V.employee(id)); // 3.99.862: the blocklist record (SQL 352)
     if (gone || em.frozen_at) E.blacklistTries(em.id, $(".ep-hero")); // 3.99.759: the tries to come back (SQL 318)
     const menu = $("#emMore");
     if (menu) {
