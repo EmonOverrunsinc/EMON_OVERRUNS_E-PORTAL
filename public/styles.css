@@ -8280,3 +8280,15 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .nfc-st.none { border-color: #d5deee; background: #f5f7fb; color: #5b6b8c; cursor: default; } .ep-nfc > .nfc-tap.ok { color: #17794a; } .ep-nfc > .nfc-tap.bad { color: #b3261e; }
 /* 3.99.858: the ID card collection paper: the table reaches the QR code and a long name stays on one line */
 .page .idcol-top { gap: 3mm; grid-template-columns: minmax(0, 1fr) 32mm; } .page .idcol-t th { white-space: nowrap; } .page .idcol-t th:first-child { width: 17%; } .page .idcol-t td:nth-child(2) { width: 39%; } .page .idcol-t th:nth-child(3) { width: 20.5%; } .page .idcol-t td:nth-child(4) { width: 23.5%; }
+/* 3.99.864: Credit Notes: the card on Analysis, the list, the paper */
+.cn-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-1); color: var(--ink); text-decoration: none; } .cn-card:hover { background: #f4f7fd; }
+.cn-card > span:nth-child(2) { flex: 1; min-width: 0; } .cn-card b { display: block; color: #1d4fb0; } .cn-card small { color: var(--ink-soft); font-size: 13px; } .cn-card > .ic { width: 18px; height: 18px; color: #1d4fb0; }
+.cn-wait { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #fff7e0; color: #7a5800; font-weight: 600; text-decoration: none; } .cn-wait .ic { width: 18px; height: 18px; flex: none; }
+#cnList { margin-top: 14px; }
+.page .cn-items td { vertical-align: top; } .page .cn-items th:first-child { width: 8mm; } .page .cn-items small { display: block; font-size: 9px; color: #333; overflow-wrap: anywhere; }
+.page .cn-sum { display: grid; grid-template-columns: 1fr 76mm; } .page .cn-sum > div:first-child { border-right: 1px solid var(--doc-line); } .page .cn-sum .pcell:last-child { border-bottom: 0; }
+.page .cn-calc { display: grid; align-content: end; } .page .cn-calc > div { display: flex; align-items: center; justify-content: space-between; gap: 4mm; padding: 1.3mm 3mm; border-bottom: 1px solid var(--doc-line); font-size: 11px; }
+.page .cn-calc b { white-space: nowrap; font-variant-numeric: tabular-nums; } .page .cn-calc .tot { border-bottom: 0; border-top: .4mm solid #1d4fb0; color: #1d4fb0; font-weight: 800; } .page .cn-calc .tot b { font-size: 14px; }
+#anCredit:empty { display: none; }
+.cn-btns { display: inline-flex; gap: 6px; }
+.page .cn-calc.one { align-content: stretch; } .page .cn-calc.one .tot { border-top: 0; }
