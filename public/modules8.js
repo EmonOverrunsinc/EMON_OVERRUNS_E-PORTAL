@@ -149,11 +149,13 @@
   // ======================================================================
   const docNo = (pre, c) => `${pre}-${isoToday().replace(/-/g, "")}-${c.account_no || c.application_no}`;
   const php2 = (n) => `PHP ${peso(n)}`;
+  // 3.99.863: an account is closed and made active again by its blacklist record (E.blockWindow, SQL 353); "closure" stays for
+  // the older requests, and "reopen" for a store account that was never used
   // the status requests: what it is called, who it is for, and what the account becomes
   const STATUS_REQ = {
     suspension: { title: "Restrict Account", sub: "No new invoices until lifted", from: ["active"], to: "SUSPENDED (RESTRICTED)", icon: "shield" },
     reactivation: { title: "Lift Restriction", sub: "Active again", from: ["suspended"], to: "ACTIVE", icon: "check" },
-    closure: { title: "Close Account", sub: "Blacklist · no new invoices or deliveries", from: ["active", "suspended"], to: "CLOSED", icon: "x" },
+    closure: { title: "Close Account", sub: "", from: [], to: "CLOSED", icon: "x" },
     reopen: { title: "Reopen Account", sub: "Make the closed account active again", from: ["closed"], to: "ACTIVE", icon: "check" }
   };
   const reqTitle = (o) => STATUS_REQ[o.subject_type].title;
@@ -217,9 +219,10 @@
     const wait = pendingOf(ctx.orders)[0];
     const opts = [
       ["balance", "wallet", "Account Balance", "Balance today, with the unpaid invoices", true],
-      ...Object.entries(STATUS_REQ).filter(([, x]) => x.from.includes(c.status)).map(([k, x]) => [k, x.icon, x.title,
+      ...Object.entries(STATUS_REQ).filter(([k, x]) => x.from.includes(c.status) && !(k === "reopen" && ctx.record)).map(([k, x]) => [k, x.icon, x.title,
         wait ? `${wait.order_no} (${STATUS_REQ[wait.subject_type].title}) is waiting for EMON HASAN` : !canRequest() ? "You have no access to make this request" : `${x.sub}. ${isAdmin() ? "As EMON HASAN it is done at once." : "EMON HASAN approves it."}`,
         !wait && canRequest()]),
+      ...(["active", "suspended"].includes(c.status) && E.canWrite("customers") ? [["close", "x", "Close Account", `Blacklist: reason, details and proof. ${isAdmin() ? "It is closed at once." : "EMON HASAN approves it."}`, !wait]] : []),
       ...(c.status === "closed" ? [["closurecert", "doc", "Certificate of Account Closure", "Print the certificate of this closed account", true]] : [])
     ];
     const m = E.modal(`Request — ${fullName(c)} (${c.account_no || ""})`, `<div class="rq-list">${opts.map(([k, icon, t, sub, on]) =>
@@ -230,8 +233,9 @@
       const k = b.dataset.rq; m.close();
       await E.loadSignatures().catch(() => {});
       if (k === "balance") { const no = docNo("AB", c); return E.openPreview(`Account Balance ${no}`, [balancePage(c, ctx, no)], { customerId: c.id }); } // 3.97: only generated (not recorded)
+      if (k === "close") return E.blockWindow({ src: "customer", id: c.id, name: fullName(c), after: () => V.customer(c.id) });
       if (k === "closurecert") {
-        const ord = (ctx.orders || []).filter((o) => o.subject_type === "closure" && o.status === "applied").sort((x, y) => String(y.applied_at || y.created_at).localeCompare(String(x.applied_at || x.created_at)))[0];
+        const ord = ctx.record ? { applied_at: ctx.record.decided_at } : (ctx.orders || []).filter((o) => o.subject_type === "closure" && o.status === "applied").sort((x, y) => String(y.applied_at || y.created_at).localeCompare(String(x.applied_at || x.created_at)))[0];
         const no = docNo("CA", c);
         return issueDoc(c, "Certificate of Account Closure", no, closurePage(c, ctx, no, ord));
       }
@@ -243,7 +247,7 @@
     const x = STATUS_REQ[kind], bal = num(ctx.b?.balance_due);
     const m = E.modal(`${x.title} — ${fullName(c)}`, `<div class="summary-box"><div class="fields wide"><span>Account</span><b>${esc(c.account_no || "")} · ${esc(String(c.status).toUpperCase())}</b>
         <span>Becomes</span><b>${esc(x.to)}</b><span>Balance Due</span><b class="${bal < 0 ? "neg" : ""}">PHP ${peso(bal)}</b></div></div>
-      <div class="fields wide" style="margin-top:10px"><label for="rqWhy">Reason *</label><input type="text" id="rqWhy" maxlength="200" placeholder="${kind === "suspension" ? "e.g. overdue invoices not paid" : kind === "closure" ? "e.g. customer asked to close the account" : "e.g. balance settled"}">
+      <div class="fields wide" style="margin-top:10px"><label for="rqWhy">Reason *</label><input type="text" id="rqWhy" maxlength="200" placeholder="${kind === "suspension" ? "e.g. overdue invoices not paid" : "e.g. balance settled"}">
         <label for="rqNote">Note</label><textarea id="rqNote" rows="2" maxlength="600" placeholder="Optional"></textarea></div>
       <p class="muted" style="margin:8px 0 0">${isAdmin() ? "The account changes as soon as you send it." : "EMON HASAN approves it."}</p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("send")} ${isAdmin() ? `${esc(x.title)} Now` : "Send Request"}</button>`);
@@ -252,7 +256,7 @@
       const why = $("#rqWhy", m.el).value.trim(), note = $("#rqNote", m.el).value.trim();
       if (!why) { $("#rqWhy", m.el).focus(); return toast("Please enter the reason.", true); }
       const btn = e.currentTarget; btn.disabled = true;
-      const row = { customer_id: c.id, subject_type: kind, subject: `${x.title}: ${why}`, details: note || null, order_date: isoToday(), closure_reason: kind === "closure" ? why : null };
+      const row = { customer_id: c.id, subject_type: kind, subject: `${x.title}: ${why}`, details: note || null, order_date: isoToday() };
       const { data: o, error } = await sb.from("order_letters").insert(row).select().single();
       if (error) { btn.disabled = false; return fail(error, "Could not send the request"); }
       if (isAdmin()) {

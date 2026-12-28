@@ -124,7 +124,7 @@
     const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], wk = (d.weekdays || []).map((w) => ({ l: WD[w.d - 1], v: num(w.avg) }));
     const best = wk.length > 1 ? wk.reduce((x, y) => (y.v > x.v ? y : x)) : null;
     $("#anBody").innerHTML = `
-      <div id="anCollect"></div>${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
+      <div id="anCollect"></div><div id="anBlack"></div>${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
       <div id="anCredit"></div>
       <div class="an-kpis">${kpi("Money in this month", now.in, change(now.in, total(was, IN)))}${kpi("Money out this month", now.out, change(now.out, total(was, OUT), false))}
         ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
@@ -147,7 +147,7 @@
     go("#anStores", st, "outlet"); go("#anTop", d.top_customers || [], "customer"); go("#anQuiet", d.quiet || [], "customer");
     $$(".an-more").forEach((b) => (b.onclick = () => { $$("[hidden]", b.parentElement).forEach((x) => (x.hidden = false)); b.remove(); }));
     creditCard($("#anCredit"), here);
-    E.collectionCard($("#anCollect")); // 3.99.860
+    E.collectionCard($("#anCollect")); E.blacklistCard($("#anBlack")); // 3.99.860, 3.99.863
     const plot = $("#anMoney");
     if (months.length) {
       moneyChart(plot, months);

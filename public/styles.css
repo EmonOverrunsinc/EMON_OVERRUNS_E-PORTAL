@@ -8350,3 +8350,12 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .bk h4, .bk p { margin: 0; } .bk h4 { font-size: 1.05rem; } .bk.applied h4 { color: var(--bad); } .bk p { white-space: pre-line; overflow-wrap: anywhere; }
 .bk-by { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; padding-top: 8px; border-top: 1px solid var(--panel-line); } .bk-by small, .bk-by span { display: block; font-size: 12px; color: var(--ink-soft); }
 .ra-row { width: 100%; grid-template-columns: minmax(0, 1fr) auto; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; } #raQ { width: 100%; margin-bottom: 10px; } #raRes { max-height: 56vh; overflow: auto; }
+
+/* 3.99.863: Blacklist Customers, the closed rows of the customer list, and Verify on a new account */
+tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity: 1; }
+.bl-head { padding: 16px 20px 18px; border-radius: 16px; background: linear-gradient(100deg, #7d1a14, #b3261e); color: #fff; } .bl-head h2 { margin: 10px 0 14px; font-size: 22px; line-height: 1.25; color: #fff; }
+.bl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .bl-head small { display: block; font-size: 11px; letter-spacing: .06em; opacity: .85; } .bl-head .pill { color: #b3261e; background: #fff; border-color: #fff; }
+.bl-ids { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 20px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .3); } .bl-ids b { overflow-wrap: anywhere; }
+#anBlack:empty { display: none; } .bl-try { color: var(--bad); }
+#blRec + .bk-w .bk.applied header { display: none; } .nc-ver { margin-right: auto; align-self: center; } .nc-ver:empty { display: none; } .nc-ok { display: inline-flex; align-items: center; gap: 6px; color: #1e8e4e; } .nc-ok .ic { width: 18px; height: 18px; } #ncVerify[hidden] { display: none; }
+@media (max-width: 640px) { .bl-ids { grid-template-columns: 1fr 1fr; } #main .actionbar.bl-foot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .bl-foot .grow { display: none; } .bl-foot .btn { min-width: 0; width: auto; padding-left: 4px; padding-right: 4px; } }

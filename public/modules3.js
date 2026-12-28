@@ -58,7 +58,8 @@
   const MONEY = ["customer_invoices", "payments_received", "credit_memos", "payslips", "pay_vouchers", "project_payments", "order_letters", "stock_bills", "stock_bill_entries"];
   // Customer accounts are never deleted (closed or suspended instead).
   // Records the Director can delete — must match deletable_table() in the database.
-  const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "order_letters", "employees", "payslips", "projects", "project_payments", "pay_companies", "pay_accounts", "pay_vouchers", "job_applications", "job_positions", "stock_bills", "stock_bill_entries"];
+  // 3.99.863 (SQL 353): only an entry with an amount can be deleted (typed wrong; its copy stays in the ledger). People, companies and papers are kept
+  const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "payslips", "project_payments", "pay_vouchers", "stock_bills", "stock_bill_entries"];
   const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Payslip", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line", office_expenses: "Office Expense" };
   const ROUTE_OF = { customers: "customer", customer_invoices: "invoice", payments_received: "payment", credit_memos: "creditmemo", employees: "employee", payslips: "payslip", projects: "project", pay_companies: "paycompany", pay_vouchers: "voucher", job_applications: "jobapp", order_letters: "order", stock_bills: "stockbill" };
   // What can be changed on an order waiting for approval (see update_pending_order in the database).

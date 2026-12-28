@@ -397,16 +397,21 @@
   }
   // ---------- 3.99.862: BLOCK (SQL 352): a record with the reason, what was done and the proof; the Director's approval applies it ----------
   // The same window and record for every kind of person: { src: "employee", id, name, after }
-  const BLOCK_WHY = [["THEFT", "lock"], ["FRAUD OR FAKE PAPERS", "doc"], ["VIOLENCE OR THREAT", "x"], ["CARD MISUSED", "idcard"], ["LEFT WITHOUT NOTICE", "clock"], ["OTHER", "edit"]];
+  const BLOCK_WHY = { employee: [["THEFT", "lock"], ["FRAUD OR FAKE PAPERS", "doc"], ["VIOLENCE OR THREAT", "x"], ["CARD MISUSED", "idcard"], ["LEFT WITHOUT NOTICE", "clock"], ["OTHER", "edit"]],
+    customer: [["DID NOT PAY", "wallet"], ["FAKE PAYMENT", "receipt"], ["FRAUD OR FAKE PAPERS", "doc"], ["VIOLENCE OR THREAT", "x"], ["ASKED TO CLOSE", "user"], ["OTHER", "edit"]] };
+  // 3.99.863: a customer's block is a CLOSED ACCOUNT on the blacklist (SQL 353): the same record, in its own words
+  const BLOCK_SAY = { employee: { title: "Block", act: "Block", lift: "Unblock", card: "CARD", record: "Blocklist Record", liftBy: "UNBLOCKED BY" },
+    customer: { title: "Close Account · Blacklist", act: "Close Account", lift: "Make Active Again", card: "ACCOUNT NO", record: "Blacklist Record", liftBy: "MADE ACTIVE AGAIN BY" } };
   const BLOCK_ST = { waiting: ["pending", "WAITING FOR APPROVAL"], applied: ["rejected", "BLOCKED"], rejected: ["draft", "NOT APPROVED"], lifted: ["approved", "UNBLOCKED"] };
+  const blockSt = (b) => (b.src === "customer" && { applied: ["closed", "CLOSED"], lifted: ["approved", "ACTIVE AGAIN"] }[b.status]) || BLOCK_ST[b.status] || BLOCK_ST.waiting;
   const no352 = (e) => /block_(file|decide|list)|PGRST202/.test(`${e?.code} ${e?.message}`);
   const blockBad = (error, text) => (error.code === "AUTH_CANCELLED" ? null : no352(error) && error.code === "PGRST202" ? toast("Server update 352 is missing.", true) : fail(error, text));
   function blockWindow({ src = "employee", id, name, after }) {
-    const m = E.modal("Block", `<div class="bk-form"><h3>${esc(name)}</h3>
-        <div class="ria-reasons" role="radiogroup" aria-label="Reason">${BLOCK_WHY.map(([r, i]) => `<label class="ria-r"><input type="radio" name="bkWhy" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>
+    const say = BLOCK_SAY[src], m = E.modal(say.title, `<div class="bk-form"><h3>${esc(name)}</h3>
+        <div class="ria-reasons" role="radiogroup" aria-label="Reason">${BLOCK_WHY[src].map(([r, i]) => `<label class="ria-r"><input type="radio" name="bkWhy" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>
         <label for="bkText">What happened</label><textarea id="bkText" rows="4" maxlength="2000" placeholder="What was done, when and where"></textarea>
         ${E.fileField("bkFiles", "Proof and Documents", 'multiple accept="image/*,application/pdf"')}</div>`,
-      `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" data-ok>${ic("lock")} ${isAdmin() ? "Block" : "Send for Approval"}</button>`);
+      `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" data-ok>${ic("lock")} ${isAdmin() ? say.act : "Send for Approval"}</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (ev) => {
       const why = $("input[name=bkWhy]:checked", m.el)?.value || "", text = $("#bkText", m.el).value.trim(), files = Array.from($("#bkFiles", m.el).files || []), b = ev.currentTarget;
@@ -426,23 +431,23 @@
   // approve (applied at once), reject or unblock. true: saved
   async function blockDecide(b, act) {
     let note = "";
-    if (act !== "approve" && !(await E.confirmBox(`${act === "unblock" ? `Unblock <b>${esc(b.person)}</b>?${b.src === "employee" ? " The sign in works again. The old card stays cancelled, so the employee must reapply." : ""}` : `Reject the block of <b>${esc(b.person)}</b>?`}<label class="ria-full" for="bkNote" style="margin-top:12px">Reason${act === "unblock" ? "" : " (optional)"}<textarea id="bkNote" rows="2" maxlength="300"></textarea></label>`,
-      { title: act === "unblock" ? "Unblock" : "Reject", ok: act === "unblock" ? "Unblock" : "Reject", danger: act !== "unblock", validate: (el) => { note = $("#bkNote", el)?.value.trim() || ""; if (act === "unblock" && !note) { toast("Write the reason.", true); return false; } return true; } }))) return false;
+    if (act !== "approve" && !(await E.confirmBox(`${act === "unblock" ? b.src === "customer" ? `Make the account of <b>${esc(b.person)}</b> active again? The record stays.` : `Unblock <b>${esc(b.person)}</b>?${b.src === "employee" ? " The sign in works again. The old card stays cancelled, so the employee must reapply." : ""}` : `Reject the block of <b>${esc(b.person)}</b>?`}<label class="ria-full" for="bkNote" style="margin-top:12px">Reason${act === "unblock" ? "" : " (optional)"}<textarea id="bkNote" rows="2" maxlength="300"></textarea></label>`,
+      { title: act === "unblock" ? BLOCK_SAY[b.src].lift : "Reject", ok: act === "unblock" ? BLOCK_SAY[b.src].lift : "Reject", danger: act !== "unblock", validate: (el) => { note = $("#bkNote", el)?.value.trim() || ""; if (act === "unblock" && !note) { toast("Write the reason.", true); return false; } return true; } }))) return false;
     const { data, error } = await sb.rpc("block_decide", { p_id: b.id, p_action: act, p_note: note || null });
     if (error) { blockBad(error, "Not saved"); return false; }
     if (!data?.ok) { toast(data?.why || "Not saved.", true); return !!data?.gone; }
-    toast({ approve: `${b.person} is blocked.`, reject: "Not approved.", unblock: `${b.person} is unblocked.` }[act]);
+    toast(act === "reject" ? "Not approved." : b.src === "customer" ? `The account of ${b.person} is ${act === "approve" ? "closed" : "active again"}.` : `${b.person} is ${act === "approve" ? "blocked" : "unblocked"}.`);
     E.todoItems?.(true); E.refreshNotifications?.();
     return true;
   }
   const blockLine = (l, who, at, note) => (at ? `<div><small>${l}</small><b>${esc(String(who || "").toUpperCase())}</b><span>${esc(E.dateTime(at))}${note ? ` · ${esc(note)}` : ""}</span></div>` : "");
   async function blockCard(b) {
-    const files = await E.attachmentsOf("block", b.id), [tone, label] = BLOCK_ST[b.status] || BLOCK_ST.waiting, boss = isAdmin();
+    const files = await E.attachmentsOf("block", b.id), [tone, label] = blockSt(b), say = BLOCK_SAY[b.src], boss = isAdmin();
     return `<article class="bk ${esc(b.status)}" data-bk="${esc(b.id)}"><header><span class="mono">${esc(b.no)}</span>${E.pill(tone, label)}</header>
       <h4>${esc(b.reason)}</h4><p>${esc(b.details)}</p>${E.filesHtml(files, "No proof yet.")}
-      <div class="bk-by">${b.card_no ? `<div><small>CARD</small><b class="mono">${esc(b.card_no)}</b></div>` : ""}${blockLine("FILED BY", b.filed_by_name, b.created_at)}${blockLine(b.status === "rejected" ? "REJECTED BY" : "APPROVED BY", b.decided_by_name, b.decided_at, b.decision_note)}${blockLine("UNBLOCKED BY", b.lifted_by_name, b.lifted_at, b.lift_note)}</div>
+      <div class="bk-by">${b.card_no ? `<div><small>${say.card}</small><b class="mono">${esc(b.card_no)}</b></div>` : ""}${blockLine("FILED BY", b.filed_by_name, b.created_at)}${blockLine(b.status === "rejected" ? "REJECTED BY" : "APPROVED BY", b.decided_by_name, b.decided_at, b.decision_note)}${blockLine(say.liftBy, b.lifted_by_name, b.lifted_at, b.lift_note)}</div>
       ${b.status === "waiting" ? `<div class="btnrow">${boss ? `<button type="button" class="btn ok" data-act="approve"${files.length ? "" : " disabled"}>${ic("check")} Approve</button><button type="button" class="btn danger" data-act="reject">${ic("x")} Reject</button>` : ""}<label class="btn">${ic("upload")} Add Proof<input type="file" data-add multiple accept="image/*,application/pdf" data-save-now hidden></label></div>`
-        : b.status === "applied" && boss ? `<div class="btnrow"><button type="button" class="btn" data-act="unblock">${ic("rotate")} Unblock</button></div>` : ""}</article>`;
+        : b.status === "applied" && boss ? `<div class="btnrow"><button type="button" class="btn" data-act="unblock">${ic("rotate")} ${say.lift}</button></div>` : ""}</article>`;
   }
   function blockBind(root, list, after) {
     E.bindFiles(root);
@@ -458,7 +463,7 @@
     if (!Array.isArray(data) || !data.length) return;
     const html = (await Promise.all(data.map(blockCard))).join("");
     if (!before?.isConnected) return;
-    before.insertAdjacentHTML("afterend", `<section class="window bk-w"><div class="wtitle">Blocklist Record</div><div class="wbody">${html}</div></section>`);
+    before.insertAdjacentHTML("afterend", `<section class="window bk-w"><div class="wtitle">${BLOCK_SAY[data[0].src].record}</div><div class="wbody">${html}</div></section>`);
     blockBind(before.nextElementSibling, data, after);
   }
   // one record in a window (Requests)

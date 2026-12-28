@@ -302,7 +302,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "collectarea", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "collectarea", "blacklist", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -2105,7 +2105,7 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, data backup, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "collectarea", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "collectarea", blacklist: "analysis", mfglot: "manufacturing", storestock: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings", jobapps: "applications", cardapps: "applications", newapplication: "newemployee" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
@@ -3012,7 +3012,7 @@
   // ---------- grid ----------
   // 3.99.771: EMON HASAN selects records in any list and saves them (modules3.js): the rows of the newest lists are kept for it
   const gridKept = new Map(); let gridNo = 0;
-  function grid({ cols, rows, onRow, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
+  function grid({ cols, rows, onRow, rowCls, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
     if (!rows.length) return `<div class="grid-wrap"><div class="empty">${esc(empty)}</div></div>`;
     // 3.83: a column can be left out on a phone (phone: false) or let its words go on 2 lines there (wrap: true)
     const cls = (c) => [c.num ? "num" : "", c.phone === false ? "no-phone" : "", c.wrap ? "wrap" : ""].filter(Boolean).join(" ");
@@ -3023,7 +3023,7 @@
     const hide = (i) => cap && (latest === "end" ? i < rows.length - limit : i >= limit);
     // 3.99.622: each cell carries its column's name: on a phone a row is shown as a card ("LABEL ··· value")
     const lab = (c) => (c.label ? ` data-label="${esc(c.label)}"` : "");
-    const rowHtml = (r, i) => `<tr class="${onRow ? "click" : ""}${hide(i) ? " g-more" : ""}" data-i="${i}"${hide(i) ? " hidden" : ""}>${cols.map((c) => `<td class="${cls(c)}"${lab(c)}>${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`;
+    const rowHtml = (r, i) => `<tr class="${onRow ? "click" : ""}${rowCls ? ` ${rowCls(r)}` : ""}${hide(i) ? " g-more" : ""}" data-i="${i}"${hide(i) ? " hidden" : ""}>${cols.map((c) => `<td class="${cls(c)}"${lab(c)}>${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`;
     let bodyHtml = "";
     if (group) {
       const groups = new Map();

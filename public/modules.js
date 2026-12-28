@@ -118,9 +118,9 @@
     att.pending = all.filter((a) => a.pending);
     return att;
   }
-  // A wrong upload can be removed and the right file uploaded again: the Director removes any file,
-  // the person who uploaded it within 24 hours. The removal is written in the record's history.
-  const canRemove = (f) => !!f && (isAdmin() || (S.profile?.status === "active" && f.uploaded_by === S.profile?.id && Date.now() - new Date(f.created_at).getTime() < 864e5));
+  // A wrong upload can be removed in its first 24 hours, by the person who uploaded it or the Director. After that every
+  // file is kept (3.99.863, SQL 353). The removal is written in the record's history.
+  const canRemove = (f) => !!f && Date.now() - new Date(f.created_at).getTime() < 864e5 && (isAdmin() || (S.profile?.status === "active" && f.uploaded_by === S.profile?.id));
   const rmBtn = (f) => canRemove(f) ? `<button type="button" class="btn danger small ico" data-rm="${esc(f.id)}" data-path="${esc(f.storage_path)}" data-name="${esc(f.file_name)}" title="Remove" aria-label="Remove ${esc(f.file_name)}">${ic("trash")}</button>` : "";
   async function removeFile(b) {
     const ok = await E.confirmBox(`Remove <b>${esc(b.dataset.name)}</b>? You can upload the correct file again afterwards.`, { title: "Remove File", ok: "Remove", danger: true });
@@ -606,13 +606,13 @@
   // Why a match stops the application (the database says the same when the form is sent).
   const blockReason = (r) => `This person cannot open an account: ${/Facebook link/.test(r.matched_on || "")
     ? `the same Facebook link is on account ${r.account_no || ""} (${String(r.status || "").toUpperCase()})`
-    : `account ${r.account_no || ""} with the same ${r.matched_on} was CLOSED`}.`;
-  // The accounts that may be the same person: BLOCKED (the same Facebook link, or the same name or Facebook name as a
-  // CLOSED account), or only similar (the same name, Facebook name or phone as an open account; 3.36: the phone).
+    : `account ${r.account_no || ""} has the same ${r.matched_on} (${String(r.status || "").toUpperCase()})`}.`;
+  // The accounts that may be the same person: BLOCKED (the same Facebook link, the same name with the same phone (SQL 353),
+  // or the same name or Facebook name as a CLOSED account), or only similar (the same name, Facebook name or phone as an open account; 3.36: the phone).
   function personCheckHtml(rows) {
     if (!rows.length) return "";
     const first = rows.find((r) => r.blocked);
-    const head = first && first.status === "closed" ? `<div class="addr-msg bad">✖ BLACKLIST · same ${esc(first.matched_on)} as closed account ${esc(first.account_no || "")}. The Director reviews it after you submit.</div>`
+    const head = first && first.status === "closed" ? `<div class="addr-msg bad">✖ BLACKLIST · same ${esc(first.matched_on)} as closed account ${esc(first.account_no || "")}. The Director reviews it after you press Verify.</div>`
       : first ? `<div class="addr-msg bad">✖ BLOCKED — ${esc(blockReason(first))}</div>`
       : `<div class="addr-msg warn">⚠ ${E.many(rows.length, "similar account")} · check</div>`;
     return head + E.grid({ cols: [{ label: "Account No", get: (r) => r.account_no || "" }, { label: "Name", get: fullName }, { label: "Facebook Name", get: (r) => r.facebook_name || "" },
@@ -631,12 +631,17 @@
   });
   const formWake = (f) => $$("select, input[type=checkbox], input[type=radio]:checked", f).forEach((x) => x.dispatchEvent(new Event("change")));
   const approvedForm = (id) => (/^[0-9a-f-]{36}$/i.test(id || "") ? Promise.resolve(sb.rpc("blacklist_form", { p_id: id })).then((r) => r.data || null, () => null) : null);
-  // true: go on and save. false: stopped, and the reason is on the screen
+  // the answer (true before SQL 318): go on and save. false: stopped, and the reason is on the screen
   async function blacklistOk(kind, data, form) {
     const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === "string" && v.trim()));
     const { data: r, error } = await Promise.resolve(sb.rpc("blacklist_check", { p_kind: kind, p_data: clean, p_form: formRead(form) })).catch((e) => ({ error: e }));
     if (error) { if (error.code === "PGRST202") return true; fail(error, "The blacklist could not be checked"); return false; } // before SQL 318: as before
-    if (r?.ok) return true;
+    if (r?.ok) return r;
+    if (r?.double) { // 3.99.863 (SQL 353): the same person has an open account
+      const d = E.modal("Duplicate Account", `<div class="blk bad"><i>${ic("x")}</i><b>BLOCKED</b><h3>${esc(r.name || "")}</h3><p>This person already has an account: same <b>${esc(r.same || "details")}</b>.</p><span class="mono">${esc(r.no || "")}</span> ${pill(r.status)}</div>`, `<button type="button" class="btn" data-x>Close</button>`);
+      $("[data-x]", d.el).onclick = d.close;
+      return false;
+    }
     const no = r.status === "refused", boss = isAdmin();
     const m = E.modal("Blacklist Check", `<div class="blk ${no || r.sure ? "bad" : "wait"}"><i>${ic(no || r.sure ? "x" : "clock")}</i><b>${no ? "NOT APPROVED" : r.sure ? "BLOCKED" : "WAIT FOR REVIEW"}</b>
         <h3>${esc(r.name || "")}</h3><p>${no ? "The Director did not approve this person." : `Same <b>${esc(r.same || "details")}</b> as a person on the blacklist.`}</p>
@@ -1119,7 +1124,7 @@
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
         { label: "Status", html: (r) => (r.status === "active" && markPill(marks[r.id])) || pill(r.status) },
         { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
-        rows, onRow: true, foot: { due: peso(rows.reduce((s, r) => s + r.due, 0)) }, empty: "No customers found." });
+        rows, onRow: true, rowCls: (r) => (r.status === "closed" ? "cu-closed" : ""), foot: { due: peso(rows.reduce((s, r) => s + r.due, 0)) }, empty: "No customers found." });
       E.bindGrid($("#cuRes"), rows, (r) => (location.hash = "customer/" + r.id));
       E.setRecords(`Customers: ${rows.length}`);
     };
@@ -1177,7 +1182,7 @@
             <div class="fields wide">${fileField("ncReq", "Upload Requirements", 'multiple accept="image/*,application/pdf"')}</div>
             <small>Valid ID · permit · proof of address</small></fieldset>
         </div>
-        <div class="wfoot"><button type="button" class="btn" id="ncCancel">Cancel</button><button type="submit" class="btn primary">Submit Application</button></div>
+        <div class="wfoot"><div id="ncVer" class="nc-ver" aria-live="polite"></div><button type="button" class="btn" id="ncCancel">Cancel</button><button type="button" class="btn primary" id="ncVerify">${ic("shield")} Verify</button><button type="submit" class="btn" id="ncSubmit" disabled>Submit Application</button></div>
       </form>`);
     // Preview of the account number and application number (the final numbers are given on submit).
     let pvTimer = null, pvSeq = 0;
@@ -1217,25 +1222,45 @@
       $("#ncPhotoPrev").innerHTML = f ? `<img src="${photoUrl}" alt="Profile photo preview">` : "No photo";
     };
     $("#ncCancel").onclick = () => (location.hash = "customers");
-    $("#ncForm").onsubmit = async (e) => {
-      e.preventDefault();
-      clearTimeout(pvTimer);
-      const v = (id) => $("#" + id).value.trim();
+    // 3.99.863: first VERIFY (this person against all records, SQL 353), then Submit. Another name, phone, email or
+    // Facebook after it needs a new check.
+    const v = (id) => $("#" + id).value.trim(), extraFb = () => $("input[name=ncFbx]:checked").value === "yes";
+    const who = () => ({ first_name: v("ncFirst"), middle_name: $("#ncNoMid").checked ? "" : v("ncMiddle"), last_name: v("ncLast"), phone: v("ncPhone"), email: v("ncEmail"), facebook_name: v("ncFb"), facebook_link: v("ncFbLink"), extra_facebook_name: extraFb() ? v("ncFb2") : "" });
+    let verified = "";
+    const ready = (r) => {
+      verified = r ? JSON.stringify(who()) : "";
+      $("#ncSubmit").disabled = !r; $("#ncSubmit").classList.toggle("primary", !!r); $("#ncVerify").hidden = !!r;
+      $("#ncVer").innerHTML = r ? `<span class="nc-ok">${ic("check")} <b>VERIFIED</b>${r.check ? ` <span class="mono">${esc(r.check)}</span>` : ""}</span>` : "";
+    };
+    const changed = () => { if (verified && verified !== JSON.stringify(who())) ready(null); };
+    $("#ncForm").addEventListener("input", changed); $("#ncForm").addEventListener("change", changed);
+    $("#ncVerify").onclick = async (e) => {
+      if (!filled()) return;
+      const b = e.currentTarget, was = JSON.stringify(who()); b.disabled = true;
+      const r = await blacklistOk("customer", who(), $("#ncForm"));
+      b.disabled = false;
+      if (r && $("#ncVer") && was === JSON.stringify(who())) ready(r === true ? {} : r);
+    };
+    const filled = () => {
       if (!v("ncFirst") || !v("ncLast")) return toast("Please enter the first and last name.", true);
-      const noMid = $("#ncNoMid").checked;
-      if (!noMid && !v("ncMiddle")) { toast("Please enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
+      if (!$("#ncNoMid").checked && !v("ncMiddle")) { toast("Please enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
       if (!v("ncPhone")) return toast("Please enter the phone number.", true);
       if (!v("ncAddr")) return toast("Please enter the full address.", true);
       if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Please enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
       if (blockedWhy) return toast(blockedWhy, true);
       if (num(v("ncCredit")) < 0 || num(v("ncOpen")) < 0) return toast("The credit limit and opening balance cannot be negative.", true);
-      const extra = $("input[name=ncFbx]:checked").value === "yes";
-      if (extra && !v("ncFb2")) return toast("Please enter the additional Facebook name, or choose No.", true);
+      if (extraFb() && !v("ncFb2")) return toast("Please enter the additional Facebook name, or choose No.", true);
+      return true;
+    };
+    $("#ncForm").onsubmit = async (e) => {
+      e.preventDefault();
+      clearTimeout(pvTimer);
+      if (!filled()) return;
+      if (!verified) return toast("Press Verify first.", true);
+      const noMid = $("#ncNoMid").checked, extra = extraFb();
       E.setBusy(e.target, true, "Submitting");
       let c;
       try {
-        const who = { first_name: v("ncFirst"), middle_name: noMid ? "" : v("ncMiddle"), last_name: v("ncLast"), phone: v("ncPhone"), email: v("ncEmail"), facebook_name: v("ncFb"), facebook_link: v("ncFbLink"), extra_facebook_name: extra ? v("ncFb2") : "" };
-        if (!(await blacklistOk("customer", who, e.target))) return E.setBusy(e.target, false);
         const id = uuid();
         let photo_path = null;
         const photo = await E.slimFile($("#ncPhoto").files[0], "photo");
@@ -1255,7 +1280,7 @@
         let ins = await sb.from("customers").insert(row).select().single();
         // the server has not 089 yet: saved without the middle name
         if (ins.error && /middle_name/.test(ins.error.message || "")) { delete row.middle_name; delete row.no_middle_name; ins = await sb.from("customers").insert(row).select().single(); }
-        if (ins.error) { E.setBusy(e.target, false); return fail(ins.error, "Could not submit the application"); }
+        if (ins.error) { E.setBusy(e.target, false); if (/VERIFY FIRST|DUPLICATE/.test(ins.error.message || "")) ready(null); return fail(ins.error, "Could not submit the application"); }
         c = ins.data;
         if (photo_path) await sb.from("attachments").insert({ owner_type: "customer", owner_id: c.id, kind: "photo", storage_path: photo_path, file_name: `${c.account_no || c.application_no} Profile Photo`, mime: photo.type, size: photo.size });
       } catch (err) { E.setBusy(e.target, false); return fail(err, "Could not submit the application"); } // 3.35: the form never stays disabled
@@ -1264,7 +1289,7 @@
       location.hash = `customer/${c.id}/submitted`;
     };
     const f = $("#ncForm"), old = await approvedForm(back);
-    if (old && f.isConnected) { formFill(f, old); formWake(f); preview(); personCheck(); toast("Approved. Check the form, add the photo and files again, then submit."); }
+    if (old && f.isConnected) { formFill(f, old); formWake(f); preview(); personCheck(); toast("Approved. Check the form, add the photo and files again, then verify and submit."); }
   };
 
   // 3.80: no location check on a customer (the address only)
@@ -1341,7 +1366,7 @@
   function closedInfo(c, orders = [], evs = []) {
     const no = closeNo(c), at = closedAt(c, orders, evs);
     const bl = no ? no.replace(/^[A-Z]{2,4}-/, "BL-") : `BL-${String(c.account_no || "").replace(/^[A-Z]+-/, "")}`;
-    return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
+    return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no && !no.startsWith("BL-") ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
   }
   // Suspended / closed accounts are marked for everyone who opens them.
   function statusBanner(c, orders = [], evs = []) {
@@ -1382,6 +1407,9 @@
     if (!here()) return; // another page was opened while this one loaded
     if (!c) { $("#main").innerHTML = `<div class="empty">Customer not found. <a href="#customers">Back to Customers</a></div>`; return; }
     if (extra === "submitted") return renderSubmitted(c);
+    // 3.99.863: a closed account shows its blacklist record in place of the profile; the full profile opens from there (the Director)
+    if (c.status === "closed" && isStaff() && !(extra === "full" && isAdmin()) && await E.closedCustomer(c, { b: bal.data || {}, invs: invs.data || [], orders: ords.data || [] }, here)) return;
+    if (!here()) return;
     const b = bal.data || { total_invoiced: 0, total_paid: 0, total_credits: 0, balance_due: 0, total_charges: 0, total_settlement: 0 };
     if (!here()) return;
     const signed = att.filter((a) => a.kind === "signed_form" || a.kind === "application");
@@ -1554,7 +1582,7 @@
     if ($("#pfRequest")) $("#pfRequest").onclick = () => E.customerRequest(c, gctx);
     E.bindRequests(c, orders);
     E.standingBadge($("#pfStanding"), c, gctx);
-    if (c.status === "closed") blacklistTries(c.id, $(".cust-hero")); // 3.99.759
+    if (isStaff()) E.blockRecords?.(c.id, $(".cust-hero"), () => V.customer(c.id)); // SQL 353: waiting, or an account that is active again
     if ($("#pfRank")) E.customerRanks().then((rk) => { // original lifetime net rank, fixed at Monday; only the Top 10 badge animates
       const el = $("#pfRank"), r = rk.get(c.id);
       if (!r || !el || el.dataset.cid !== c.id) return;
@@ -1571,15 +1599,6 @@
     if ($("#pfAchTab") || $("#pfMedals")) E.achievements("customer", c.id).then((a) => {
       const m = $("#pfMedals"); if (m && a) m.innerHTML = E.medalMini(a); // only medal types actually won, beside the account standing
       const p = $("#pfAchTab"); if (p && p.dataset.cid === c.id) { p.innerHTML = E.achHtml(a, "customer"); E.bindAch(p, c.id, () => V.customer(c.id)); } });
-    // 3.12: the Director deletes a history line
-    $$("[data-hdel]").forEach((b) => (b.onclick = async () => {
-      const [src, hid] = b.dataset.hdel.split(":");
-      const row = history.find((h) => h.src === src && String(h.id) === hid);
-      if (!(await E.confirmBox(`Delete this history line?<br><b>${esc(row?.action || "")}</b> ${esc(row?.note || "")}<br>It cannot be brought back.`, { ok: "Delete", danger: true }))) return;
-      const { error } = await sb.rpc("delete_history_line", { p_source: src, p_id: Number(hid) });
-      if (error) return fail(error, /delete_history_line|schema cache/i.test(error.message || "") ? "Server update 030 is missing" : "Could not delete the history line");
-      toast("History line deleted successfully."); V.customer(c.id);
-    }));
     if ($("#pvShow")) $("#pvShow").onclick = () => { const el = $("#pvCode"); const hidden = el.textContent.startsWith("•"); el.textContent = hidden ? el.dataset.code || "(none)" : "••••••••"; $("#pvShow").textContent = hidden ? "Hide" : "Show"; };
     if ($("#pfAdd")) $("#pfAdd").onchange = async (e) => { const here = E.stillHere(), f = await uploadRecords("customer", c.id, "requirement", Array.from(e.target.files)); toast(f ? `${E.many(f, "file")} failed to upload.` : "Uploaded.", f > 0); if (here()) V.customer(c.id); };
     if (isAdmin() && ["pending", "verified"].includes(c.status)) bindReview(c);

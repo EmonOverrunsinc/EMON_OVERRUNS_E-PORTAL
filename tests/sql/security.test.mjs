@@ -616,7 +616,7 @@ test("Blacklist check: a match is stopped by the server, saved and linked; it op
   const add = (o) => `insert into public.customers (first_name, last_name, phone, address, facebook_link) values ('${o.first_name}', '${o.last_name}', '${o.phone}', 'X', ${o.facebook_link ? `'${o.facebook_link}'` : "null"}) `;
   const decide = (ok = true, pin = "Secret-1") => `${me("boss")} select public.blacklist_decide((public.blacklist_list() -> 0 ->> 'id')::uuid, ${ok}, 'ok', '${pin}') `;
   // nobody else is stopped
-  assert.deepEqual(J(check({ first_name: "Maria", last_name: "Reyes", phone: "09175550000" })), { ok: true });
+  assert.equal(J(check({ first_name: "Maria", last_name: "Reyes", phone: "09175550000" })).ok, true);
   // two details: BLOCKED; one detail: not sure
   const a = J(check(lito)); assert.equal(a.ok, false); assert.equal(a.sure, true); assert.equal(a.status, "waiting"); assert.equal(a.same, "name, phone"); assert.match(a.no, /^BR-\d{6}-\d{3}$/);
   const b = J(check(name)); assert.equal(b.sure, false); assert.equal(b.same, "name");
@@ -632,8 +632,8 @@ test("Blacklist check: a match is stopped by the server, saved and linked; it op
   // the approval: with the password, for this person, once
   assert.equal(J(check(lito) + quiet + decide(true, "wrong")).ok, false);
   const fb = { ...lito, facebook_link: "https://facebook.com/lito.old" };
-  assert.equal(last(`${check(fb) + quiet + decide() + quiet + me("money") + add(fb)}; select count(*) from public.customers where phone = '${lito.phone}' and status = 'pending'`), "1", "also the older check of closed accounts lets this person in");
-  assert.throws(() => last(`${check(lito) + quiet + decide() + quiet + me("money") + add(lito)}; ${add(lito)}`), /BLACKLIST/, "once");
+  assert.equal(last(`${check(fb) + quiet + decide() + quiet + me("money") + check(fb) + quiet + add(fb)}; select count(*) from public.customers where phone = '${lito.phone}' and status = 'pending'`), "1", "also the older check of closed accounts lets this person in");
+  assert.throws(() => last(`${check(lito) + quiet + decide() + quiet + me("money") + check(lito) + quiet + add(lito)}; ${add(lito)}`), /BLACKLIST/, "once");
   assert.throws(() => last(`${check(lito) + quiet + decide() + quiet + me("money") + add({ ...name })}`), /BLACKLIST/, "not for another person");
   assert.throws(() => last(`${check(lito) + quiet + decide() + quiet} reset role; update private.blacklist_tries set decided_at = now() - interval '31 days'; set local role authenticated; ${me("money") + add(lito)}`), /BLACKLIST/, "30 days");
   const formOf = (who) => last(`${check(lito) + quiet + decide() + quiet} reset role; select set_config('test.id', (select id::text from private.blacklist_tries order by created_at desc limit 1), true)${quiet} set local role authenticated; ${me(who)} select coalesce(public.blacklist_form(current_setting('test.id')::uuid) ->> 'ncFirst', 'none')`);
@@ -1291,7 +1291,7 @@ test("the office files a block, only the Director decides", { skip }, () => {
   const staff = from("good"), off = `reset role; update public.profiles set modules = '{eooffice}' where id = '${U.money}'; set local role authenticated;`;
   assert.equal(as("money", `${BL} ${off} ${FILE} ${PROOF} select b ->> 'status' || ' ' || (b ->> 'files') from jsonb_array_elements(public.block_list('${EMP}')) b;
     reset role; select count(*) from public.notifications where title like 'Block request BL-%' and user_id = '${U.boss}'`, staff), "waiting 1\n1");
-  for (const [sql, say] of [[`${FILE} ${BDO("approve")}`, /Only the Director/], [`${FILE} ${FILE}`, /already open/], ["select public.block_list()", /Only the Director/], [`select public.block_file('customer', '${CUST}', 'Theft', 'Took cash from the drawer')`, /Only employees for now/],
+  for (const [sql, say] of [[`${FILE} ${BDO("approve")}`, /Only the Director/], [`${FILE} ${FILE}`, /already open/], ["select public.block_list()", /Only the Director/],
     [`select public.block_file('employee', '${EMP}', 'Theft', 'x')`, /Write what happened/], ["select * from public.block_records", /permission denied/]]) assert.throws(() => as("money", `${BL} ${off} ${sql}`, staff), say);
   assert.throws(() => as("shop", FILE), /Only the office/);
   for (const f of [`block_file('employee', '${EMP}', 'Theft', 'Took cash')`, "block_list()", `block_decide('${EMP}', 'reject')`]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
@@ -1313,4 +1313,62 @@ test("the office phones: read by the staff, written by the Director, on the offi
   assert.throws(() => as("boss", save("", [{ number: "104", name: "A" }, { number: "104", name: "B" }])), /two times/);
   assert.throws(() => as("boss", save("", [{ number: "104", name: "A", profile_id: U.shop }, { number: "105", name: "B", profile_id: U.shop }])), /already has another number/);
   assert.throws(() => as("boss", save("", [{ number: "104", name: "A", profile_id: U.waiting }])), /active employee/);
+});
+
+// SQL 353: a customer is closed only by a block record, only the Director brings the account back, and a new account is verified first
+test("Blacklist Customers: closed by the approval of a record with proof, active again only by the Director", { skip }, () => {
+  const lines = (s) => s.split("\n").filter(Boolean);
+  const st = `select status || ' ' || coalesce(status_note, '-') from public.customers where id = '${CUST}';`, me = (who) => `select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\n`;
+  const file = `select public.block_file('customer', '${CUST}', 'Did not pay', 'Three checks came back') as bl \\gset\n`;
+  const why = (sql) => `do $x$ begin ${sql}; perform set_config('t.w', 'ok', true); exception when others then perform set_config('t.w', sqlerrm, true); end $x$; select current_setting('t.w');`;
+  const root = (sql) => ` reset role; ${sql} set local role authenticated; `;
+  // the employee files it, the Director approves it, and nothing else closes or opens the account
+  const out = lines(as("money", `${BL} ${file} ${st} ${root(why(`update public.customers set status = 'closed' where id = '${CUST}'`))} ${me("boss")} ${BDO("approve")} ${PROOF} ${BDO("approve")} ${st}
+    ${root(why(`update public.customers set status = 'active' where id = '${CUST}'`))} select jsonb_array_length(public.blacklist_customers()); select x ->> 'status' || ' ' || (x ->> 'account') || ' ' || (x ->> 'balance') from jsonb_array_elements(public.blacklist_customers()) x;
+    ${why("perform public.remove_attachment((select id from public.attachments where owner_type = 'block' limit 1))")} ${BDO("unblock")} ${BDO("unblock", "'PAID'")} ${st} select action || ' ' || note from public.customer_events where customer_id = '${CUST}' order by id desc limit 1;`));
+  assert.match(out[1], /closed with a blacklist record/);
+  assert.equal(out[0], "active -"); assert.equal(out[2], "Add the proof first."); assert.equal(out[3], "ok");
+  assert.match(out[4], /^closed BL-\d{6}-\d{3}: DID NOT PAY$/); assert.match(out[5], /on the blacklist \(BL-/);
+  assert.equal(out[6], "1"); assert.equal(out[7], "applied A-2026-0001 5000.00"); assert.match(out[8], /kept for good/);
+  assert.equal(out[9], "Write why it is unblocked."); assert.deepEqual(out.slice(10, 12), ["ok", "active -"]); assert.match(out[12], /^active again, BL-.* lifted PAID$/);
+  // who may do and see what
+  assert.throws(() => as("shop", file), /Only the office/);
+  for (const who of ["money", "shop", null]) assert.throws(() => as(who, "select public.blacklist_customers()"), /Only EMON HASAN|permission denied/);
+  assert.throws(() => as("money", "select public.block_list()"), /Only the Director/);
+  assert.equal(as("money", `${BL} ${file} ${PROOF} select jsonb_array_length(public.block_list('${CUST}')); select count(*) from public.attachments where owner_type = 'block';`), "1\n1");
+  // an employee's record stays hidden from the customers menu
+  assert.equal(as("boss", `${BL} ${FILE} ${PROOF} ${me("money")} select jsonb_array_length(public.block_list('${EMP}')); select count(*) from public.attachments where owner_type = 'block';`).split("\n").slice(-2).join(), "0,0");
+  assert.throws(() => as("boss", `reset role; set local session_replication_role = replica; update public.customers set status = 'pending' where id = '${CUST}'; set local session_replication_role = origin; set local role authenticated; ${file}`), /Only an active or suspended/);
+});
+test("the accounts closed before get their record once, with the number they show", { skip }, () => {
+  const OLD = "b1000000-0000-4000-8000-0000000000a1", part = readFileSync(new URL("353_customer_blacklist.sql", SUPA), "utf8").split("-- ---------- 2.")[1].split("-- ---------- 3.")[0].replace(/^.*\n/, "");
+  const got = as("boss", `reset role; set local session_replication_role = replica;
+    insert into public.customers (id, first_name, last_name, account_no, status, status_note) values ('${OLD}', 'Old', 'Payer', 'OP-202606007', 'closed', 'EO-2026-06-0007: Close Account: no payment'), (gen_random_uuid(), 'Store', 'Account', 'SA-1', 'closed', 'Not used: x'), (gen_random_uuid(), 'No', 'Letter', 'NL-202606008', 'closed', null);
+    insert into public.order_letters (order_no, customer_id, subject_type, subject, closure_reason, status, applied_at, approved_by_name) values ('EO-2026-06-0007', '${OLD}', 'closure', 'Close Account: no payment', 'no payment', 'applied', '2026-06-09 10:00+08', 'THE BOSS');
+    set local session_replication_role = origin; ${part} ${part}
+    select no || ' ' || person || ' ' || reason || ' ' || status || ' ' || coalesce(decided_by_name, '-') from public.block_records order by no;`);
+  assert.equal(got, "BL-2026-06-0007 OLD PAYER NO PAYMENT applied THE BOSS\nBL-202606008 NO LETTER CLOSED ACCOUNT applied -");
+});
+test("a new account is verified against all records first, and the same person has one account", { skip }, () => {
+  const P = { first_name: "Nena", middle_name: "", last_name: "Villar", phone: "0917 555 0101", email: "", facebook_name: "", facebook_link: "" };
+  const check = (o = {}) => `select public.blacklist_check('customer', '${JSON.stringify({ ...P, ...o })}'::jsonb, null);`;
+  const add = (o = {}) => { const x = { ...P, ...o }; return `insert into public.customers (first_name, last_name, phone, address, facebook_link) values ('${x.first_name}', '${x.last_name}', '${x.phone}', 'X', nullif('${x.facebook_link}', ''));`; };
+  const quiet = (s) => s.replace(/;$/, " \\g /dev/null\n"), ok = "select count(*) from public.customers where last_name ilike 'villar';";
+  const run2 = (sql) => as("money", `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local role authenticated; ${sql}`);
+  const r = JSON.parse(run2(check())); assert.equal(r.ok, true); assert.match(r.check, /^VR-\d{6}-\d{3}$/);
+  assert.throws(() => run2(add()), /VERIFY FIRST/);
+  assert.throws(() => run2(`${quiet(check())} ${add({ phone: "09175550102" })}`), /VERIFY FIRST/, "another phone needs another check");
+  assert.equal(run2(`${quiet(check())} ${add({ first_name: "NENA", phone: "+639175550101" })} ${ok}`), "1", "the same person, written another way");
+  assert.equal(run2(`${quiet(check())} ${add()} select note ~ '^VR-' from public.customer_events where action = 'verified against all records';`), "t");
+  // the second account of the same person
+  const two = JSON.parse(run2(`${quiet(check())} ${add()} ${check()}`)); assert.deepEqual([two.ok, two.double, two.same], [false, true, "name, phone"]);
+  assert.throws(() => run2(`${quiet(check())} ${quiet(check({ first_name: "Villar", last_name: "Nena" }))} ${add()} ${add({ first_name: "Villar", last_name: "Nena" })}`), /DUPLICATE/, "both were checked before either was submitted");
+  assert.throws(() => run2(`${quiet(check())} ${add()} ${add({ phone: "09990001111" })}`), /VERIFY FIRST/, "one check, one application");
+  assert.equal(JSON.parse(run2(`${quiet(check())} ${add()} ${check({ phone: "09990001111" })}`)).ok, true, "only the same name: the Director looks at it");
+});
+test("people, papers and old files are not deleted any more", { skip }, () => {
+  for (const t of ["customers", "employees", "order_letters", "projects", "pay_companies", "pay_accounts", "job_applications", "job_positions"]) assert.throws(() => as("boss", `select public.delete_record('${t}', '${EMP}')`), /cannot be deleted/, t);
+  const f = (age) => `reset role; insert into public.attachments (id, owner_type, owner_id, kind, storage_path, file_name, created_at) values ('${ORD}', 'customer', '${CUST}', 'requirement', 'customer/x/a.jpg', 'A', now() - interval '${age}'); set local role authenticated; select public.remove_attachment('${ORD}');`;
+  assert.equal(as("boss", f("1 hour")), "customer/x/a.jpg");
+  assert.throws(() => as("boss", f("2 days")), /kept for good/);
 });
