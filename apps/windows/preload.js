@@ -13,6 +13,7 @@ const api = {
   overlay: true,
   menu: () => ipcRenderer.invoke("eo-menu"),
   // 1.9: print at once in the Windows print window (printer, copies, pages can be chosen there)
+  // Linux 1.2: straight to the printer, without a window
   print: () => ipcRenderer.invoke("eo-print"),
   // Scan one page with the scanner of this computer (an HP printer and others, through Windows). dialog: true opens
   // the scanner window, where the scanner, colour and size can be chosen. onProgress (1.5) gets { stage, text, pct }
