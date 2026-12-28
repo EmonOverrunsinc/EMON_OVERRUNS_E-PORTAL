@@ -8280,3 +8280,17 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .nfc-st.none { border-color: #d5deee; background: #f5f7fb; color: #5b6b8c; cursor: default; } .ep-nfc > .nfc-tap.ok { color: #17794a; } .ep-nfc > .nfc-tap.bad { color: #b3261e; }
 /* 3.99.858: the ID card collection paper: the table reaches the QR code and a long name stays on one line */
 .page .idcol-top { gap: 3mm; grid-template-columns: minmax(0, 1fr) 32mm; } .page .idcol-t th { white-space: nowrap; } .page .idcol-t th:first-child { width: 17%; } .page .idcol-t td:nth-child(2) { width: 39%; } .page .idcol-t th:nth-child(3) { width: 20.5%; } .page .idcol-t td:nth-child(4) { width: 23.5%; }
+/* 3.99.863: the A4 invoice: larger letters, two boxes side by side, the amounts down to the balance at the right */
+.page .iv-doc { display: grid; gap: 3mm; } .page .iv-doc .pbox { margin: 0; }
+.page .iv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; } .page .iv-two > .pbox { display: flex; flex-direction: column; }
+.page .iv-row { display: grid; } .page .iv-row > .pcell + .pcell { border-left: 1px solid var(--doc-line); }
+.page .iv-doc .pcell { padding: 1.3mm 2.2mm; } .page .iv-doc .pbox > :last-child, .page .iv-doc .pbox > .iv-row:last-child > .pcell { border-bottom: 0; }
+.page .iv-doc .pcell .pv { font-size: 9.6pt; line-height: 1.25; }
+.page .iv-who { flex: 1; display: flex; align-items: center; padding: 1.3mm 2.2mm; border-bottom: 1px solid var(--doc-line); font-size: 11.5pt; line-height: 1.2; text-transform: uppercase; }
+.page .iv-doc table.ptl :is(th, td) { padding: 1.5mm 2.2mm; } .page .iv-doc table.ptl td { font-size: 9.2pt; } .page .iv-doc table.ptl :is(.num, .nw) { white-space: nowrap; }
+.page .iv-doc table.ptl tr.ptl-tot td { background: var(--doc-soft); color: var(--nv); }
+.page .iv-doc.many table.pg-flow :is(th, td) { padding-block: .7mm; }
+.page .iv-last { display: grid; gap: 3mm; break-inside: avoid; } .page .iv-doc .prow3:has(> :only-child) { grid-template-columns: 1fr; } .page .iv-end .pbox > .iv-row { flex: 1; } .page .iv-end .pbox > .pcell:last-child { flex: 2; } .page .iv-end .pbox .pcell { display: flex; flex-direction: column; justify-content: center; }
+.page .iv-sum { flex: 1; display: flex; flex-direction: column; } .page .iv-sum > div { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 4mm; min-height: 7.4mm; padding: 0 2.2mm; border-bottom: 1px solid var(--doc-line); font-size: 9.6pt; }
+.page .iv-sum > .bal { min-height: 11mm; border-bottom: 0; background: #e4ecfa; color: #1d4fb0; font-size: 13pt; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.iv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 14px; padding: 8px 10px; } .iv-facts small { display: block; } @media (max-width: 600px) { .iv-facts { grid-template-columns: 1fr 1fr; } }
