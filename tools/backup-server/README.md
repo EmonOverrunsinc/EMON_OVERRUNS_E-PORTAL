@@ -92,6 +92,22 @@ Each day's last copy is in `/opt/emon-standby/backups/<date>/` (kept 30 days) an
 To change the 15 minutes, or to switch the automatic switch off (`AUTO_SWITCH=no`), edit `/opt/emon-standby/settings.txt`
 (`sudo nano /opt/emon-standby/settings.txt`).
 
+## Daily copy to the backup disk
+
+While staff work on this PC, its records are only on its internal disk. `bms-backup.sh` copies them every day at 10 PM
+(Manila) to the backup disk at `/srv/backup`: the whole database with the logins, and all uploaded files.
+```
+sudo bash bms-backup.sh install     # one time: daily timer and the first copy
+sudo emon-bms-backup status         # last good copy, copies kept, room left
+sudo emon-bms-backup now            # make a copy now
+```
+Each copy is a folder `/srv/backup/EMON-BMS-BACKUP/<date>` and the newest 60 are kept. It gets its date only after it was
+read back; when the disk is not connected or the PC stops halfway, no copy is counted and it is tried again.
+The copies are not encrypted: whoever has the disk can read the records, so keep it safe.
+
+To get something back: `everything.dump` is a `pg_dump` custom file (`pg_restore`, by schema or table), `files.tar` is
+`/opt/emon-standby/supabase/volumes/storage` (extract with `--xattrs --xattrs-include='user.*'`).
+
 ## How it works (for whoever maintains it)
 
 - `install.sh` installs Docker, the official self-hosted Supabase (`self-hosted/v0.8.6`, the same database system as
