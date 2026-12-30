@@ -3563,38 +3563,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
     draw();
   }
-  // 3.99.441: DATA BACKUP: every main table in one Excel file (one sheet each), read page by page (the Director sees all)
-  const BACKUP = [["Customers", "customers"], ["Invoices", "invoice_balances"], ["Payments", "payments_received"], ["Credit Memos", "credit_memos"],
-    ["Purchase Orders", "customer_orders"], ["Collection Vouchers", "collection_vouchers"], ["Cash Vouchers", "cash_vouchers"], ["Office Ledger", "office_expenses"], ["Coverage", "order_insurance"],
-    ["Lot Purchases", "purchase_orders"], ["Employees", "employees"], ["Payslips", "payslip_balances"], ["Salary Payments", "salary_payments"],
-    ["Stores", "outlets"], ["Store Sales", "outlet_sales"], ["Store Expenses", "outlet_expenses"], ["Statements", "statements"], ["Projects", "projects"],
-    ["Billing Companies", "pay_companies"], ["Payment Vouchers", "pay_vouchers"], ["E-Bills", "stock_bills"], ["Manufacturing", "mfg_entries"], ["Store Counts", "store_counts"], ["Box Batches", "box_batches"], ["Box Records", "box_records"], ["Open Boxes", "box_shares"]];
-  async function dataBackup(btn) {
-    if (btn.disabled) return;
-    btn.disabled = true; const msg = $("#bkMsg"), sheets = [], skipped = [];
-    try {
-      for (const [name, table] of BACKUP) {
-        if (msg) msg.textContent = `Reading ${name}…`;
-        // 3.99.630: read page by page in a fixed order (by id), so no row is skipped or read twice
-        let r = await E.allRows(() => sb.from(table).select("*").order("id")).catch((e) => ({ error: e }));
-        if (r.error) r = await E.allRows(() => sb.from(table).select("*")).catch((e) => ({ error: e })); // a table without id
-        if (r.error) { skipped.push(name); continue; }
-        const rows = r.data || [], keys = [...new Set(rows.flatMap((o) => Object.keys(o)))];
-        const cell = (v) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : typeof v === "number" ? v : /^-?\d+(\.\d+)?$/.test(String(v)) && String(v).length < 15 && !/^0\d/.test(String(v)) ? Number(v) : String(v));
-        sheets.push({ name: `${name} (${rows.length})`.slice(0, 31), rows: [keys.length ? keys.map((k) => k.toUpperCase()) : ["NO RECORDS"], ...rows.map((o) => keys.map((k) => cell(o[k])))] });
-      }
-      if (msg) msg.textContent = "Making the Excel file…";
-      const blob = await E.xlsxBlob(sheets), day = E.isoToday();
-      const count = sheets.reduce((t, x) => t + x.rows.length - 1, 0);
-      if (!(await E.ledgerSave("Full Backup", "excel", count, [], () => E.downloadFile(`EMON-OVERRUNS-Backup-${day}.xlsx`, blob)))) { if (msg) msg.textContent = ""; btn.disabled = false; return; }
-      if (msg) msg.textContent = `Downloaded · ${sheets.length} sheets · ${count} records${skipped.length ? ` · not included: ${skipped.join(", ")}` : ""}`;
-      toast("Backup downloaded successfully.");
-    } catch (e) { if (msg) msg.textContent = ""; fail(e, "Could not make the backup"); }
-    btn.disabled = false;
-  }
   V.settings = () => {
     if (!isAdmin()) { location.hash = "dashboard"; return; }
-    // 3.99.492: SETTINGS holds the sensitive Director tools: logins, devices, the logo, the data backup, the file clean-up.
+    // 3.99.492: SETTINGS holds the sensitive Director tools: logins, devices, the logo, the file clean-up.
     // The box sheet is in Billing, the print requests are in Employees, the terms and agreements in the employee profile.
     const tool = (href, icon, label) => `<a class="set-tool" href="#${href}"><span class="set-ic">${ic(icon)}</span><b>${label}</b>${ic("next")}</a>`;
     E.shell("settings", "Settings", `<div class="window"><div class="wtitle">Director Tools</div><div class="wbody set-tools">
@@ -3603,9 +3574,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="profile-photo logo">${E.logoHtml("hero-logo")}</div>
       <div class="fields wide"><label for="lgFile">Upload Logo</label><input type="file" id="lgFile" accept="image/*"></div>
       <small>PNG · transparent</small></div></div>
-      <div class="window bk-win"><div class="wtitle">Data Backup</div><div class="wbody">
-        <p class="muted" style="margin-top:0">All records · one Excel file</p>
-        <button type="button" class="btn primary" id="bkGo">${ic("download")} Download Backup (Excel)</button><div id="bkMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>
       <div class="window"><div class="wtitle">Phone Alerts · Android App</div><div class="wbody">
         <p class="muted" style="margin-top:0" id="faState" role="status">Checking…</p>
         <div class="fields wide"><label for="faApp">1 · App file (google-services.json)</label><input type="file" id="faApp"></div>
@@ -3614,7 +3582,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       <div class="window"><div class="wtitle">Clean Unused Files</div><div class="wbody">
         <p class="muted" style="margin-top:0">Old signatures and photos replaced by a newer one</p>
         <button type="button" class="btn" id="cuGo">${ic("search")} Check</button><div id="cuMsg" class="muted" role="status" style="margin-top:8px"></div></div></div>`);
-    $("#bkGo").onclick = (e) => dataBackup(e.currentTarget); // 3.99.441
     $("#stPhones").onclick = () => E.openPhones(); // 3.99.847
     // 3.99.680: PHONE ALERTS of the Android app: the Director picks the two Firebase files here (SQL 241); nothing to paste
     const faShow = async () => {

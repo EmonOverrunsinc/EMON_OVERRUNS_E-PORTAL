@@ -5259,7 +5259,6 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
   .cdl-plot.many .cdl-c em { writing-mode: vertical-rl; transform: rotate(180deg); bottom: -21px; font-size: 9px !important; line-height: 1; }
 }
 /* 3.99.440: a store row without sales today: code and name on one line, the balance under them (no empty space) */
-.bk-win { margin-top: 18px; } /* 3.99.441: Data Backup on Settings */
 /* 3.99.442: FASTER DAILY SALES ENTRY: big number boxes, Today / Yesterday buttons, a folded More */
 .sales-entry-form .os-amt { height: 52px; font-size: 21px; font-weight: 800; color: #1d4fb0; letter-spacing: .01em; }
 .sales-entry-form .os-amt.os-net { height: 60px; font-size: 26px; border-color: #1d4fb0; }

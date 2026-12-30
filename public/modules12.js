@@ -371,7 +371,7 @@
         done(n, `${qtyText(n)} boxes saved from ${urls.length} sheet${urls.length === 1 ? "" : "s"}.${dup ? ` ${qtyText(dup)} duplicate${dup === 1 ? "" : "s"} saved once.` : ""}`);
       } catch (err) { e.target.disabled = false; step(""); fail(err, "Could not read the sheet"); }
     };
-    // 3.99.38: the box database with the STATUS of each box, to copy back into the Google Sheet (or open in Excel)
+    // 3.99.38: the box database with the STATUS of each box, to copy back into the Google Sheet
     if ($("#bsOut")) $("#bsOut").onclick = async (e) => {
       e.target.disabled = true; step("Making the file…");
       try {
