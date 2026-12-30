@@ -578,6 +578,15 @@
       // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
       sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null)]);
     byId.catch(() => {}); // the page can close before it is read
+    // 3.99.871: the checks and the files of the days are asked as soon as the days are in, not after the monthly statement
+    const inWin = (d) => !week || d >= since;
+    const ofDays = byId.then(([, sales, exps]) => {
+      const sl = sales.filter((r) => inWin(r.sale_date)).map((r) => r.id), all = [...sl, ...exps.filter((r) => inWin(r.exp_date)).map((r) => r.id)];
+      return Promise.all([
+        sl.length ? sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sl).then((r) => (r.error ? [] : r.data || []), () => []) : [],
+        all.length ? sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", all).order("created_at", { ascending: false }).then((r) => r.data || []) : []]);
+    });
+    ofDays.catch(() => {});
     const { data: o, error } = await sb.from("outlets").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
     if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
@@ -594,13 +603,9 @@
     // 3.99.175: an employee without "13 See Balances & History": only the sales and expenses he or she recorded (with their
     // amounts); no totals, balance, customer account or monthly statement
     if (mine) { const me = E.meId(); sales.splice(0, sales.length, ...sales.filter((r) => r.created_by === me)); exps.splice(0, exps.length, ...exps.filter((r) => r.created_by === me)); }
-    const inWin = (d) => !week || d >= since;
     const sales7 = sales.filter((r) => inWin(r.sale_date)), exps7 = exps.filter((r) => inWin(r.exp_date)), pays7 = pays.filter((r) => inWin(r.paid_date));
     const peso = mine ? (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : E.peso;
-    const ids = [...sales7.map((r) => r.id), ...exps7.map((r) => r.id)];
-    const [checks, files] = await Promise.all([
-      sales7.length ? sb.from("sales_checks").select("sale_id, status, reason").in("sale_id", sales7.map((r) => r.id)).then((r) => (r.error ? [] : r.data || []), () => []) : [],
-      ids.length ? sb.from("attachments").select("*").in("owner_type", ["outlet_sales", "outlet_expense"]).in("owner_id", ids).order("created_at", { ascending: false }).then((r) => r.data || []) : []]);
+    const [checks, files] = await ofDays;
     if (!here()) return;
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
     const hasActivity = Boolean(sales7.length || exps7.length || pays7.length);

@@ -27,7 +27,7 @@ const where = (n) => { const c = []; for (let p = n.parent; p && p.type !== "roo
         const res = await r.fetch();
         const html = (await res.text())
           .replace(/<link rel="stylesheet" href="styles\.first\.min\.css[^>]*>/, "")
-          .replace(/<link rel="preload" as="style" href="(styles\.min\.css[^"]*)" id="cssFull">/, '<link rel="stylesheet" href="$1">');
+          .replace(/<link rel="preload" as="style"[^>]* href="(styles\.min\.css[^"]*)" id="cssFull">/, '<link rel="stylesheet" href="$1">');
         r.fulfill({ response: res, body: html });
       });
     } });
