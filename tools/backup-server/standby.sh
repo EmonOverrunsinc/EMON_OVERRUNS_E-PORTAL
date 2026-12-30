@@ -381,7 +381,7 @@ status() {
   echo "Standby data from: $(sed -n 's/^OK //p' "$BASE/last-copy-ok.txt" 2>/dev/null)"
   local newest; newest=$(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | tail -n1)
   echo "Newest copy      : $(basename "${newest:-none}") ($(ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | wc -l) kept)"
-  if [ -n "$newest" ]; then
+  if [ -n "$newest" ] && [ ! -f "$BASE/mirror/last.json" ]; then
     # Supabase Free includes 5 GB of downloads a month; each copy downloads about the size of the database copy
     local kb; kb=$(du -sk "$newest" | cut -f1)
     echo "Downloads/month  : about $(( kb * 8 * 30 / 1024 )) MB for the database copies (Supabase Free plan includes 5,000 MB)"
