@@ -101,7 +101,8 @@ From 1.4 the app opens **https://www.emonoverruns.online** (Android 16, API 36, 
 
 **Phones get at most one update a night, after 1:00 AM in Manila.** A merge only builds the app as a check. The night
 run of the same workflow publishes everything merged since the last update as one version, and does nothing when
-`versionCode` has not gone up. So when several changes are merged in one day:
+`versionCode` has not gone up. GitHub starts scheduled runs hours late, so a start is asked for every hour from 5:10 PM to
+5:10 AM; only one that really starts between 1:00 and 5:59 AM publishes, one time a night. So when several changes are merged in one day:
 
 - raise `versionCode` and `versionName` when the version in `build.gradle` was already published; the phones only ever
   see the newest one;
