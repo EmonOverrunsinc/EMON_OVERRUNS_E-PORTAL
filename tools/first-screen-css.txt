@@ -68,12 +68,7 @@
 @media (max-width: 700px)§#main.home-pg .dash-grid
 @media (max-width: 700px)§#main.home-pg > *
 @media (max-width: 700px)§#main.home-pg > .home-hero
-@media (max-width: 700px)§#main.home-pg > .home-hero > .xm-badge
-@media (max-width: 700px)§#main.home-pg > .home-hero > .xm-fw
-@media (max-width: 700px)§#main.home-pg > .home-hero > .xm-fw svg
-@media (max-width: 700px)§#main.home-pg > .home-hero > .xm-fw svg:nth-child(n+2)
 @media (max-width: 700px)§#main.home-pg > .home-hero h2
-@media (max-width: 700px)§#main.home-pg > .home-hero,#main.home-pg > .home-hero.xm
 @media (max-width: 700px)§#main.home-pg > .tiles .tile
 @media (max-width: 700px)§#main.home-pg > .tiles .tile .v
 @media (max-width: 700px)§#main.home-pg > .todo
@@ -169,14 +164,12 @@
 §#main.home-pg .tiles
 §#main.home-pg > *
 §#main.home-pg > .home-h
+§#main.home-pg > .home-hero
 §#main.home-pg > .home-hero .hero-date
 §#main.home-pg > .home-hero .hero-logo
 §#main.home-pg > .home-hero .welcome
-§#main.home-pg > .home-hero > .xm-badge
-§#main.home-pg > .home-hero > :is(.xm-lights, .xm-fw)
 §#main.home-pg > .home-hero > div
 §#main.home-pg > .home-hero h2
-§#main.home-pg > .home-hero,#main.home-pg > .home-hero.xm
 §#main.home-pg > .nwd-notice
 §#main.home-pg > .nwd-notice .nwd-ic
 §#main.home-pg > .nwd-notice .nwd-ic .ic
@@ -267,7 +260,6 @@
 §.drawer-sep
 §.drawer-x
 §.drawer-x .ic
-§.drawer.xm .drawer-head
 §.empty
 §.empty.small
 §.es-view
@@ -331,14 +323,6 @@
 §.login .brand b
 §.login .login-below
 §.login .window
-§.login .xm-fw svg
-§.login .xm-fw svg:nth-child(1)
-§.login .xm-fw svg:nth-child(2)
-§.login .xm-fw svg:nth-child(3)
-§.login .xm-fw svg:nth-child(4)
-§.login .xm-fw svg:nth-child(even)
-§.login .xm-fw svg:nth-child(odd)
-§.login > .login-card,.login > .login-below
 §.login-below
 §.login-below .contact-link
 §.login-below .verify-link .ic
@@ -479,16 +463,6 @@
 §.window .wbody
 §.window .wtitle
 §.wtitle
-§.xm-badge
-§.xm-fw
-§.xm-fw svg
-§.xm-fw svg:nth-child(2)
-§.xm-fw svg:nth-child(3)
-§.xm-fw svg:nth-child(4)
-§.xm-lights
-§.xm-menu
-§.xm-menu .xm-badge
-§.xm-menu > :is(.xm-lights, .xm-fw)
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
 §:is(#dTiles, .was-dTiles) .tile

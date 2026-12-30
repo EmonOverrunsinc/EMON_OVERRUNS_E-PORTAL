@@ -649,7 +649,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.17"; }
+        public String version() { return "3.18"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface
