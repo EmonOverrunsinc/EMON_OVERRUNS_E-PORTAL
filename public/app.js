@@ -1022,8 +1022,8 @@
 
   // ---------- company header (every page) ----------
   // Built-in company logo (an uploaded logo under Company Logo replaces the built-in one).
-  const DEFAULT_LOGO = "brand/logo.jpg";
-  const UI_LOGO = "brand/logo-ui.webp";
+  const DEFAULT_LOGO = "brand/logo.jpg?v=2";
+  const UI_LOGO = "brand/logo-ui.webp?v=2";
   const smallLogos = new Set(["login-logo", "hero-logo", "drawer-logo", "lg-logo", "cx-logo"]);
   S.logoUrl = DEFAULT_LOGO;
   const publicUrl = (bucket, path) => path ? sb.storage.from(bucket).getPublicUrl(path).data.publicUrl : "";
