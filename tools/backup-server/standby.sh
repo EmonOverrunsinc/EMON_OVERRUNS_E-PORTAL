@@ -311,6 +311,14 @@ SQL
   docker exec supabase-db sh -c "pg_restore -l $c/database.dump | grep -v -e ' SCHEMA - public ' -e ' DEFAULT ACL ' > $c/database.list"
   lrestore --no-owner --role=postgres -L "$c/database.list" "$c/database.dump" 2>>"$errs"
   # the app's own triggers and row security on logins and files (Supabase's own ones are there already)
+  # (first without the file rules from before: one that the live server took away must not stay here)
+  lsql <<'SQL' || return 1
+do $$ declare r record; begin
+  for r in select policyname, tablename from pg_policies where schemaname = 'storage' loop
+    execute format('drop policy %I on storage.%I', r.policyname, r.tablename);
+  end loop;
+end $$;
+SQL
   docker exec supabase-db sh -c "pg_restore -l $c/login-and-file-rules.dump | grep -E ' (TRIGGER|POLICY|ROW SECURITY|FUNCTION) ' > $c/rules.list"
   lrestore --no-owner -L "$c/rules.list" "$c/login-and-file-rules.dump" 2>>"$errs"
   lsql -c "grant usage on schema public to anon, authenticated, service_role; notify pgrst, 'reload schema';" || true
