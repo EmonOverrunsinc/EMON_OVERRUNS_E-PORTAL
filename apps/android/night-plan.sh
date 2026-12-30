@@ -11,7 +11,7 @@ if [ "$EVENT" = workflow_dispatch ] && [ "${PUBLISH_NOW:-}" = true ]; then say y
 if [ "$EVENT" != schedule ]; then say yes no "Only a check: phones get the update after 1 AM."; fi
 
 HOUR=$(TZ=Asia/Manila date -d "@$NOW" +%-H)
-if [ "$HOUR" -lt 1 ] || [ "$HOUR" -ge 6 ]; then say no no "GitHub started this run late (hour $HOUR in Manila): waiting for the next night."; fi
+if [ "$HOUR" -lt 1 ] || [ "$HOUR" -ge 6 ]; then say no no "It is hour $HOUR in Manila: updates go out between 1:00 and 5:59 AM only."; fi
 
 # A failed answer from GitHub stops the run here; the next run of the night tries again.
 ASSET=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/android-latest" --jq '.assets[] | select(.name == "android-update.json") | "\(.id) \(.updated_at)"')

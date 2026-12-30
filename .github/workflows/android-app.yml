@@ -9,7 +9,9 @@
 # publishes nothing. The night run takes everything merged since the last update and, only when versionCode is higher
 # than the one the phones were last offered, publishes the signed APK as the release android-v<version>:
 # https://github.com/<repo>/releases/download/android-v<version>/EMON-OVERRUNS-E-Portal-<version>.apk
-# The 2:10 and 3:10 runs are second chances: they do nothing when the 1:10 run published or there is nothing new.
+# GitHub starts scheduled runs late, often by 4 to 8 hours, so a start is asked for every hour from 5:10 PM to 5:10 AM
+# in Manila. night-plan.sh lets only a run that really starts between 1:00 and 5:59 AM publish, and only one a night;
+# the others do nothing. An update never goes out in the daytime by itself.
 # Urgent repair in the daytime: Actions > Android app > Run workflow on main, with "Publish now" ticked.
 name: Android app
 
@@ -18,9 +20,7 @@ on:
     branches: [main]
     paths: ["apps/android/**", ".github/workflows/android-app.yml"]
   schedule:
-    - cron: "10 17 * * *" # 17:10 UTC = 1:10 AM in Manila
-    - cron: "10 18 * * *"
-    - cron: "10 19 * * *"
+    - cron: "10 9-21 * * *" # UTC: every hour from 5:10 PM to 5:10 AM in Manila
   workflow_dispatch:
     inputs:
       publish_now:
@@ -30,6 +30,11 @@ on:
 
 permissions:
   contents: write
+
+# Runs that may publish go one after another, so two late starts at the same time can never send two updates
+concurrency:
+  group: android-${{ (github.event_name == 'schedule' || inputs.publish_now) && 'publish' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   plan:
