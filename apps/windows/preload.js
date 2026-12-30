@@ -1,6 +1,6 @@
-// EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE for Windows: what the BMS page may ask of the app. Only scanning; the app itself checks
-// that the request comes from the BMS.
-// The same file is used by the Linux app (apps/linux), which scans too from 1.1 (SANE). Without EOApp.scan the BMS
+// EMON OVERRUNS for Windows: what the portal page may ask of the app. Only scanning; the app itself checks
+// that the request comes from the portal.
+// The same file is used by the Linux app (apps/linux), which scans too from 1.1 (SANE). Without EOApp.scan the portal
 // shows no Scan buttons.
 const { contextBridge, ipcRenderer } = require("electron");
 const WIN = process.platform === "win32";
@@ -9,7 +9,7 @@ const SCANS = WIN || process.platform === "linux";
 const api = {
   windows: WIN,
   linux: process.platform === "linux",
-  // 1.8: the window has no Windows title bar; its buttons sit in the BMS top bar (the page leaves room for them)
+  // 1.8: the window has no Windows title bar; its buttons sit in the portal top bar (the page leaves room for them)
   overlay: true,
   menu: () => ipcRenderer.invoke("eo-menu"),
   // 1.9: print at once in the Windows print window (printer, copies, pages can be chosen there)

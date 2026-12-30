@@ -80,7 +80,6 @@
 @media (max-width: 760px)§.pf-copy,.pf-copy .nw
 @media (max-width: 760px)§footer .pf-copy,footer .pf-copy .nw,.pf-copy,.pf-copy .nw
 @media (max-width: 860px)§.dash-grid
-@media (max-width: 899px)§.dh-sw
 @media (max-width: 899px)§.drawer
 @media (max-width: 899px)§.drawer-head
 @media (max-width: 899px)§.drawer-x
@@ -232,7 +231,6 @@
 §.cx-top
 §.dash-grid
 §.dash-grid > .box:not([hidden]):nth-last-child(1 of .box:not([hidden])):nth-child(odd of .box:not([hidden]))
-§.dh-sw
 §.drawer
 §.drawer .drawer-sep
 §.drawer .num
@@ -245,7 +243,7 @@
 §.drawer-head
 §.drawer-head > div
 §.drawer-head b
-§.drawer-head b,.drawer-head small,.dh-sw
+§.drawer-head b,.drawer-head small
 §.drawer-head small
 §.drawer-logo
 §.drawer-sep

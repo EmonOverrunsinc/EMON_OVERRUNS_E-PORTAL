@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in the BMS or the apps does not work as it should
+about: Something in EMON OVERRUNS or the apps does not work as it should
 title: "[Bug] "
 labels: bug, enhancement
 assignees: ''

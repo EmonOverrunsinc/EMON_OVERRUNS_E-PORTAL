@@ -1,4 +1,4 @@
-/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — BLACKLIST CUSTOMERS (3.99.863, SQL 353), inside Analysis.
+/* EMON OVERRUNS — BLACKLIST CUSTOMERS (3.99.863, SQL 353), inside Analysis.
    * An account is closed only by a blacklist record (BL no): the reason, what they did and the proof. The approval of
      EMON HASAN closes it at once, and only EMON HASAN makes it active again. The record is never deleted.
    * A closed account leaves the normal profile: whoever opens it sees its blacklist record. It still takes payments.

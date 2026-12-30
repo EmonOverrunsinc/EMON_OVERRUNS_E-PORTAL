@@ -1,4 +1,4 @@
-/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — THE EMPLOYEE APPLICATION (3.99.848, needs the database update 344).
+/* EMON OVERRUNS — THE EMPLOYEE APPLICATION (3.99.848, needs the database update 344).
    There is ONE application for an employee: a new employee, a renewal or a new card in place of an old one. It goes
    through five steps, and the server says at which step it is and what it waits for:
      1 Apply & Pay · 2 Verify & Capture · 3 Generate & Approve Proof · 4 Print Card · 5 Release & Activate
