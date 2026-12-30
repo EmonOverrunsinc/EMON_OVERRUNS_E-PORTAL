@@ -290,9 +290,10 @@
     E.shell("officeledger", "Office Ledger", `<div id="olBody">${busy()}</div>`);
     const now = E.isoToday().slice(0, 7), first = nextMonth(now, -11), m = /^\d{4}-\d\d$/.test(month || "") && month <= now && month >= first ? month : now;
     const here = E.stillHere();
-    const [r, b, pay] = await Promise.all([
+    const [r, b, pay, fl] = await Promise.all([
       E.allRows(() => sb.from("office_expenses").select("*").gte("exp_date", `${m}-01`).lt("exp_date", `${nextMonth(m, 1)}-01`).order("exp_date").order("exp_no").order("id")),
-      sb.rpc("budget_month", { p_month: `${m}-01` }), boss ? salaryLines(`${m}-01`, `${nextMonth(m, 1)}-01`) : { rows: [] }]);
+      sb.rpc("budget_month", { p_month: `${m}-01` }), boss ? salaryLines(`${m}-01`, `${nextMonth(m, 1)}-01`) : { rows: [] },
+      E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id"))]);
     if (!here()) return;
     if (r.error) {
       const old = /PGRST20[25]|42P01|schema cache|does not exist/i.test(`${r.error.code} ${r.error.message}`);
@@ -305,8 +306,7 @@
     for (const x of live) kinds[x.category] = (kinds[x.category] || 0) + num(x.amount);
     for (const x of rows) { if (x.status !== "cancelled") run += num(x.amount); x.run = run; }
     rows.reverse(); // the newest first
-    const files = book.length ? (await E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id"))).data || [] : [];
-    if (!here()) return;
+    const files = fl.data || [];
     const filesOf = (x) => files.filter((f) => f.owner_id === x.id);
     const lines = b.data?.lines || [], mine = lines.find((l) => l.line === "expenses");
     const area = budgetArea("expenses", "Office Expenses", [{ line: "expenses", budget: mine?.budget, spent }]);

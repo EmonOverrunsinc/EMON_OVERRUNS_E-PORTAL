@@ -456,7 +456,7 @@
       paint();
     });
   }
-  // 3.99.871 (SQL 355): WRITE THE NFC, the first time and again. Every writing gets its own new code from the server, so the
+  // 3.99.872 (SQL 355): WRITE THE NFC, the first time and again. Every writing gets its own new code from the server, so the
   // one before is OLD and useless as soon as the new one is read back; the ID card and its QR code stay. The chip of another
   // card is refused before anything is written. A blank chip in a printed card: its QR code is scanned first.
   async function writeNfc(card, name, chip, after) {

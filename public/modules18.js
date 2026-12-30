@@ -236,7 +236,7 @@
     const pics = photoPaths.length ? await E.signedMap(photoPaths).catch(() => new Map()) : new Map();
     if (!here()) return;
     $("#icRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName === "IMG" && img.closest(".icl-pic")) img.outerHTML = "<span></span>"; }, true);
-    // 3.99.871 (SQL 355): every employee with the NFC of the ID card in use. New = written with its own code: no old NFC of that
+    // 3.99.872 (SQL 355): every employee with the NFC of the ID card in use. New = written with its own code: no old NFC of that
     // card works. The others stand first, so the Director writes them one after the other on the phone
     let nfcRows = null;
     const drawNfc = async (fresh) => {
