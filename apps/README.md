@@ -12,6 +12,7 @@ An Electron window with EMON OVERRUNS:
 - **Ubuntu 1.1.0**: scanning.
 - **Ubuntu 1.2.0**: **Print** sends the paper straight to the default printer, without the print window (App Menu > Printer
   chooses another printer or brings the window back; Ctrl+Shift+P opens the window one time, for copies or pages).
+- **1.9.6** (Ubuntu 1.2.2): the new clean app icon: flat colours, no thin black lines, no Christmas and New Year pictures.
 - **1.9.5** (Ubuntu 1.2.1): the name is only EMON OVERRUNS, also on the window, the shortcuts and Settings › Apps.
 - **1.9.4** (Ubuntu 1.0.3): the Christmas and New Year 2027 app icon.
 - **1.9.3**: the new name, EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE; the shortcuts say EMON OVERRUNS BMS.
