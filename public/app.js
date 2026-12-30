@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.870"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.872"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.870"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.872"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -112,6 +112,29 @@
     setTimeout(() => done(false), 10000); // a very slow connection: the page opens anyway
     return fullCss;
   }
+  // 3.99.871: HALF OF THE PROGRAM COMES AFTER THE FIRST SCREEN. index.html starts only the files the sign in screen and the
+  // dashboard use; the other sections (link class="later") download and start, one after another in the same order as
+  // before, right after the first screen is drawn (at once when the portal is opened on another page). Every other page waits for them (allReady). A file that did
+  // not come (the internet stopped) is asked again when the next page is opened.
+  let restRun = null;
+  const restLeft = () => [...document.querySelectorAll("link.later")];
+  function loadRest() {
+    return restRun ||= Promise.all(restLeft().map((l) => new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.async = false; // in their own order
+      s.onload = () => { l.remove(); resolve(true); };
+      s.onerror = () => { s.remove(); resolve(false); };
+      s.src = l.href;
+      document.head.appendChild(s);
+    }))).then((all) => { restRun = null; return all.every(Boolean); });
+  }
+  if (!/^#?(dashboard.*)?$/.test(location.hash)) loadRest();
+  const allReady = async () => { // the full stylesheet and every section
+    const css = loadFullCss();
+    if (restLeft().length && !(await loadRest())) await loadRest(); // once more
+    await css;
+    return !restLeft().length;
+  };
 
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1466,7 +1489,7 @@
   // 3.28: then the password of the portal account linked to the employee profile and Sign In (no PIN).
   // 3.30: the first scan (no login yet) makes the password right there: no email, no code; after that scan + password.
   const CARD_CODE = /^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i;
-  // 3.99.803: NFC SCAN. The chip of the ID card holds the same private code as the QR code on its back, as a link of the
+  // 3.99.803: NFC SCAN. The chip of the ID card holds a private code (3.99.872: its own, not the QR code's), as a link of the
   // portal, so an iPhone (which has no NFC for web pages) opens it by itself. The chip only says WHO is signing in: the
   // passcode or the password is asked after it, as after the QR code, so a copied chip opens nothing.
   const CARD_LINK = "https://www.emonoverruns.online/#card/";
@@ -1553,8 +1576,8 @@
   // ask: the server is asked about the chip first (3.99.850): its reason stays in the window, and another card can be held
   const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false, ask = null, onNumber } = {}) => nfcWindow({ title, hint, onNumber,
     onText: async (t, ok, chip) => { const code = chipCode(t); if (!code && !any) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; const why = ask ? await ask(chip, code) : ""; if (why) return why; ok(() => onCode(code, chip)); return ""; } });
-  // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
-  const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
+  // the code comes from the server, a new one for every writing (modules9.js: writeNfc)
+  const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
   // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
   window.__eoCard = (link) => { if (!S.session && chipCode(link)) location.hash = link.split("#")[1]; };
 
@@ -1628,6 +1651,13 @@
     bindEyes();
     let st = null;
     const nfcNote = () => (nfc && scanned ? sb.rpc("card_nfc_used", { p_code: scanned, p_name: thisDevice(), p_chip: chip }).then((x) => x.data, () => "") : "");
+    // 3.99.872 (SQL 355): the chip's own code is changed here for the code of the card; an OLD NFC stops
+    const nfcOpen = async () => {
+      const { data, error } = await sb.rpc("card_nfc_open", { p_code: scanned, p_name: thisDevice(), p_chip: chip }).then((x) => x, () => ({ error: {} }));
+      return error ? (error.code === "PGRST202" ? { state: await nfcNote() } : { state: "error" }) : data || {};
+    };
+    const NFC_NO = { copy: "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told.", old: "<b>OLD NFC.</b> It does not work any more. Use your card with the new NFC, or scan its QR code.",
+      unfinished: "<b>The new NFC is not finished.</b> Ask EMON HASAN to check your ID card, or scan its QR code.", error: "The ID card could not be checked. Check your internet connection and try again." };
     const show = (sel, on) => ($(sel).hidden = !on);
     const msg = (cls, html) => { const m = $("#clMsg"); m.className = "hint small " + cls; m.innerHTML = html; m.hidden = !html; };
     const showPad = (on) => { show("#clCode", on); show("#clUsePw", on); padSay(on ? "Enter Your Passcode" : ""); if (on) passPad($("#clPad"), passcode); else $("#clPad").innerHTML = ""; };
@@ -1654,14 +1684,19 @@
       return false;
     };
     const take = async (t) => {
-      const v = String(t || "").trim();
+      let v = String(t || "").trim();
       reset();
       if (!CARD_CODE.test(v)) { return toast("This is not an EMON OVERRUNS employee ID card. Scan the QR code on the back of your ID card.", true); }
       const r = $("#clRead"); r.hidden = false; r.innerHTML = `<span class="spin sm"></span> Reading the ID card…`;
       await window.EO.placeReady;
-      const [{ data, error }, pc, seen] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v }), nfcNote()]);
+      if (nfc && v === scanned) {
+        const x = await nfcOpen();
+        if (!r.isConnected) return;
+        if (NFC_NO[x.state]) { r.hidden = true; return msg("err", NFC_NO[x.state]); }
+        v = x.code || v;
+      }
+      const [{ data, error }, pc] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v })]);
       if (!r.isConnected) return;
-      if (seen === "copy") { r.hidden = true; return msg("err", "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told."); }
       if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check your internet connection and try again.", true); }
       st = { ...data, code: v };
       const no = esc(v.split("|")[1].toUpperCase()), who = data.name ? ` · ${esc(data.name)}` : "";
@@ -2173,7 +2208,8 @@
   // while the new page is drawn unseen with fresh data; then the new one takes its place in one step. The old picture is
   // only to look at: its links and its rows open, nothing else can be pressed. It is kept in the memory of this window only
   // (never saved), for this login only, and never for personal details (customer, employee), forms or the Vault pages.
-  const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock"]);
+  const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock",
+    "custorder", "stockbill", "ebill", "po", "projects", "qctests", "cvouchers", "soldboxes", "boxlist", "insurance", "stock", "analysis", "budget", "officeledger", "creditnotes"]); // 3.99.871
   const kept = new Map(); // "#page" -> { el, at, used }
   const forgetPages = () => kept.clear();
   const waiting = (main) => [...main.querySelectorAll(".loading, .spin")].some((x) => !x.closest("[hidden]"));
@@ -2187,7 +2223,7 @@
     kept.delete(h);
     if (!main?.firstElementChild || waiting(main) || main.querySelector(".hint.err")) return;
     kept.set(h, { el: main, at: Date.now(), used: !!main.dataset.used });
-    if (kept.size > 8) kept.delete(kept.keys().next().value);
+    if (kept.size > 12) kept.delete(kept.keys().next().value);
   }
   // puts the old picture under the new page (the new #main stays first, so the page's own code finds its own parts)
   function showKept(content, samePage) {
@@ -2255,6 +2291,12 @@
     }
     jobs?.forEach((added, t) => (added ? comeIn(t, added) : t.animate?.({ opacity: [0.15, 1] }, 260)));
   }).observe(document.body, { childList: true, subtree: true });
+  // 3.99.871: the filters and the sections slide sideways on the phone: the open one is brought into sight
+  const PHONE = window.matchMedia?.("(max-width: 600px)");
+  const showOpenTab = () => { if (PHONE?.matches) requestAnimationFrame(() => {
+    const rows = $$("#main .reg-nav, #main .tabs.tt-tabs").map((r) => [r, r.querySelector(":scope > .on")]).filter(([, on]) => on).map(([r, on]) => [r, on.offsetLeft + on.offsetWidth / 2 - r.clientWidth / 2]);
+    rows.forEach(([r, x]) => { r.scrollLeft = x; });
+  }); };
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -2297,6 +2339,7 @@
       if (!samePage && (top || scrolled)) window.scrollTo({ top });
       bindBack("#dashboard");
       refreshBadges();
+      showOpenTab();
       return;
     }
     app.dataset.frame = frame;
@@ -2341,6 +2384,7 @@
       </div>
       <div class="statusbar"><span>User: ${esc(who)}</span><span id="sbRecords">Records: –</span><span>Currency: ${currency}</span></div>`;
     wholePage(app);
+    showOpenTab();
     slideIn($(".layout > .content", app));
     let saved = null; try { saved = localStorage.getItem("eoDrawer"); } catch (_) {}
     document.body.classList.add("no-anim");
@@ -5050,7 +5094,7 @@
     if (back) trail.pop(); else if (trail[trail.length - 1] !== h) { trail.push(h); if (trail.length > 60) trail.shift(); }
     navDir = back ? "back" : "fwd";
     await routePage();
-    if (!cssStarted) requestAnimationFrame(() => setTimeout(loadFullCss, 0)); // 3.99.699: right after the first screen is drawn
+    if (!cssStarted || restLeft().length) requestAnimationFrame(() => setTimeout(() => { loadFullCss(); loadRest(); }, 0)); // 3.99.699: right after the first screen is drawn
     if (navigation !== navs || (location.hash || "#dashboard") !== h) return;
     esignAfterPage(h);
     const again = shownHash === h;
@@ -5195,7 +5239,11 @@
     try { if (id) arg = decodeURIComponent(id); } catch { /* A pasted link may contain a literal percent sign. */ }
     const V = window.EO_VIEWS || {};
     // 3.99.699: only the sign in screen and the dashboard are drawn with the small first stylesheet
-    if (!cssStarted && (S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key))) await loadFullCss();
+    // 3.99.871: any other page also waits for the sections that come after the first screen
+    if ((S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key)) && !(await allReady()) && key !== "dashboard") {
+      toast("A part of the portal did not load. Check the internet and open the page again.", true);
+      if (!V[key] && !BUILTIN[key] && S.session) { location.replace("#dashboard"); return; }
+    }
     if (!S.session) {
       stopTimers();
       forgetPages();
@@ -5211,7 +5259,7 @@
     if (recovering) { recovering = false; return renderSetPassword(true); }
     if (linkError) { toast(linkError + " You are already signed in."); linkError = ""; }
     if (!S.profile) await loadProfile();
-    if (!cssStarted && S.profile?.status !== "active") await loadFullCss(); // 3.99.699: the applicant / waiting pages
+    if (S.profile?.status !== "active") await allReady(); // 3.99.699: the applicant / waiting pages
     if (!S.profile) {
       authFrame("Sign In", `<div class="wbody login-form">${brandBlock()}<p>Your profile could not be loaded. Check your internet connection and try again.</p>
         <div class="login-links"><button class="btn" id="npRetry">Try Again</button><button class="btn" id="npOut">Sign Out</button></div></div>`);

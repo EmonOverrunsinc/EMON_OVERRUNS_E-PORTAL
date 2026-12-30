@@ -225,7 +225,7 @@
     if (!isAdmin()) { location.hash = "employees"; return; }
     let f = "all";
     E.shell("idcards", "ID Cards", `${empTabs("idcards")}<div id="icFig">${busy()}</div>
-      <section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="icQ" placeholder="Search name or card no" aria-label="Search ID cards" autocomplete="off"></label><div class="seg" id="icF" role="group" aria-label="Show">${[["all", "All Cards"], ["due", "To Renew"], ["expired", "Expired"], ["hold", "On Hold"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div></section>
+      <section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="icQ" placeholder="Search name or card no" aria-label="Search ID cards" autocomplete="off"></label><div class="seg" id="icF" role="group" aria-label="Show">${[["all", "All Cards"], ["due", "To Renew"], ["expired", "Expired"], ["hold", "On Hold"], ["nfc", "NFC"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div></section>
       <div id="icRes">${busy()}</div>`);
     const here = E.stillHere();
     const [cards, apps, emps] = await Promise.all([safe(sb.from("employee_cards").select("id, employee_id, card_no, status, valid_until, issued_at, issued_by_name").order("issued_at", { ascending: false })),
@@ -236,7 +236,29 @@
     const pics = photoPaths.length ? await E.signedMap(photoPaths).catch(() => new Map()) : new Map();
     if (!here()) return;
     $("#icRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName === "IMG" && img.closest(".icl-pic")) img.outerHTML = "<span></span>"; }, true);
+    // 3.99.872 (SQL 355): every employee with the NFC of the ID card in use. New = written with its own code: no old NFC of that
+    // card works. The others stand first, so the Director writes them one after the other on the phone
+    let nfcRows = null;
+    const drawNfc = async (fresh) => {
+      if (fresh || !nfcRows) {
+        const { data, error } = await sb.rpc("nfc_cards");
+        if (!here() || f !== "nfc") return;
+        if (error) { $("#icRes").innerHTML = `<div class="hint err">${error.code === "PGRST202" ? "Server update 355 is missing." : esc(E.whyText(error))}</div>`; return; }
+        nfcRows = data || [];
+      }
+      const has = (r) => !!r.card_id && (!r.card_type || r.card_type === "nfc"), done = (r) => r.chip?.state === "ok" && r.chip.own && !r.chip.unfinished;
+      const nfc = nfcRows.filter(has), left = nfc.filter((r) => !done(r)).length, phone = E.canWriteChip(), q = $("#icQ").value.trim();
+      $("#icFig").innerHTML = E.figures([["New NFC", nfc.length - left, `of ${nfc.length} NFC cards`], ["To Write", left, phone ? "" : "with the Android phone", left ? "warn" : ""], ["Card Without NFC", nfcRows.filter((r) => r.card_id && !has(r)).length, ""], ["No ID Card", nfcRows.filter((r) => !r.card_id).length, ""]]);
+      const rank = (r) => (!r.card_id ? 3 : !has(r) ? 2 : done(r) ? 1 : 0), rows = nfcRows.filter((r) => !q || E.finds([r.full_name, r.card_no], q)).sort((a, b) => rank(a) - rank(b));
+      const word = (r) => (rank(r) === 3 ? ["none", "NO ID CARD"] : rank(r) === 2 ? ["none", "CARD WITHOUT NFC"] : r.chip.unfinished ? ["bad", "NOT FINISHED"] : r.chip.state === "revoked" ? ["bad", "NFC REVOKED"] : !r.chip.state ? ["none", "NOT WRITTEN YET"] : r.chip.own ? ["ok", "NEW NFC OK"] : ["due", "WRITE AGAIN"]);
+      $("#icRes").innerHTML = rows.length ? `<div class="nfl${phone ? "" : " see"}">${rows.map((r, i) => { const [cls, t] = word(r), em = emOf.get(r.employee_id) || {}, u = pics.get(em.photo_path), day = has(r) && r.chip.state && r.chip.at ? mdy(new Date(r.chip.at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })) : "";
+        return `<div class="nfl-r"><a href="#employee/${esc(r.employee_id)}"><span class="icl-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(em))}</span>`}</span><span class="icl-id"><b>${esc(r.full_name)}</b><em class="mono">${esc(r.card_no || "")}</em></span></a>
+          <span class="nfl-s ${cls}"><b>${t}</b>${day ? `<small>${esc(day)}</small>` : ""}</span>${phone && has(r) ? `<button type="button" class="btn small ${done(r) ? "" : "primary"}" data-nfc="${i}">${ic("nfc")} ${E.writeWord(r.chip)}</button>` : ""}</div>`; }).join("")}</div>` : `<div class="empty">No employee matches.</div>`;
+      $$("#icRes [data-nfc]").forEach((b) => (b.onclick = () => { const r = rows[+b.dataset.nfc]; E.writeNfc({ id: r.card_id, card_no: r.card_no }, r.full_name, r.chip, () => drawNfc(true)); }));
+      E.setRecords(`NFC cards: ${nfc.length}`);
+    };
     const draw = () => {
+      if (f === "nfc") { if (!nfcRows) $("#icRes").innerHTML = busy(); return drawNfc(); }
       const latest = new Map(); cards.forEach((c) => { if (!latest.has(c.employee_id)) latest.set(c.employee_id, c); });
       let rows = [...latest.values()].map((c) => ({ ...c, em: emOf.get(c.employee_id) || {}, left: daysTo(c.valid_until) }));
       const live = rows.filter((c) => c.status === "active"), ends = live.filter((c) => c.left >= 0 && c.left <= 30).length, over = live.filter((c) => c.left < 0).length, held = rows.filter((c) => c.status === "blocked").length;

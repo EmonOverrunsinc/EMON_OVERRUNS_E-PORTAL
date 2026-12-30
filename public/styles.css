@@ -8249,3 +8249,96 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 }
 @media (max-width: 640px) { .po-lines.edit thead { display: none; } }
 @media screen and (max-width: 540px) { #app > .layout { min-height: calc(100dvh - 92px); } }
+/* 3.99.872: ID Cards > NFC: one line per employee: the name, the NFC and Write NFC */
+.nfl { display: grid; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; overflow: hidden; }
+.nfl-r { display: grid; grid-template-columns: minmax(0, 1fr) 150px 172px; align-items: center; gap: 8px 14px; padding: 10px 14px; } .nfl.see .nfl-r { grid-template-columns: minmax(0, 1fr) auto; } .nfl.see .nfl-s { text-align: right; } .nfl-r + .nfl-r { border-top: 1px solid #e9eef7; }
+.nfl-r > a { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; } .nfl-r .icl-pic { width: 40px; height: 40px; border-radius: 12px; }
+.nfl-s { display: grid; gap: 1px; font-size: 12px; color: #17794a; } .nfl-s small { color: #5b6b8c; font-size: 11.5px; } .nfl-s.due { color: #8a5a00; } .nfl-s.bad { color: #b3261e; } .nfl-s.none { color: #5b6b8c; }
+.nfl-r .btn { justify-content: center; white-space: nowrap; }
+@media (max-width: 760px) { .nfl-r { grid-template-columns: minmax(0, 1fr) auto; } .nfl:not(.see) .nfl-r > a { grid-column: 1 / -1; } .nfl:not(.see) .nfl-s { padding-left: 52px; } }
+
+/* ===================== 3.99.871: ONE CLEAN LOOK FOR EVERY PAGE (asked by EMON HASAN: upgrade all the UI) =====================
+   Blue and gold stay. What changed: the big square buttons and filters are now one slim line, so a list starts near the top
+   of the screen; number boxes are plain white cards in even rows; on the phone a record is a small card (its status at the top
+   right, two details in a line). Only sizes, places and colours: no movement, and nothing of the printed papers. */
+@media screen {
+  /* number boxes: white, no curved gold line on top, all in one row when they fit */
+  #main .tiles { gap: 10px; margin-bottom: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  #main .tiles .tile { border: 1px solid #e6ebf4; border-radius: 14px; padding: 12px 14px; background: #fff !important; box-shadow: 0 1px 2px rgba(16,32,72,.05); }
+  #main .tiles .tile-ic { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; margin: 0; border-radius: 8px; background: #eef3fc; color: #1d4fb0; } #main .tiles .tile-ic .ic { width: 16px; height: 16px; }
+  #main .tiles .tile:has(> .tile-ic) .k { padding-right: 32px; }
+  #main .tiles .tile .k { font-size: 12.5px; font-weight: 500; color: #66738a; }
+  #main .tiles .tile .v { margin-top: 2px; font-size: 20px; font-weight: 800; line-height: 1.25; }
+
+  /* the number boxes of a store and of a record: the same white card, the meaning is in the colour of the number */
+  #main :is(.os-kpi, .ol-kpi, .rec-tile) { border: 1px solid #e6ebf4 !important; background: #fff !important; box-shadow: 0 1px 2px rgba(16,32,72,.05) !important; }
+  #main .os-kpi.left { border-color: #f0d68a !important; background: #fffaf0 !important; }
+
+  /* one line to search */
+  #main .find-row { display: flex; gap: 8px; margin: 2px 0 10px; }
+  #main .find-row input { flex: 1; min-width: 0; min-height: 42px; padding: 0 14px; border-radius: 12px; border-color: #dfe6f2; }
+  #main .find-row .btn { flex: none; min-height: 42px; border-radius: 12px; }
+
+  /* the filters of a list: one slim line, the open one blue */
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs > :is(button, a) { flex: 0 0 auto; flex-direction: row; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #dfe6f2; box-shadow: none; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs > :is(button, a) > svg.ic { width: 17px; height: 17px; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs > :is(button, a).on { background: #1d4fb0; border-color: #1d4fb0; box-shadow: none; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs .tt-n { position: static; min-width: 20px; height: 20px; background: #eef3fc; color: #1d4fb0; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs > .on .tt-n { background: #f2b705; color: #143a86; }
+
+  /* the buttons of a page: logo and word side by side */
+  #main .actionbar, #main .btnrow.act-tiles, #main .os-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+  #main :is(.actionbar, .btnrow.act-tiles) .btn, #main .os-tiles > .os-tile { flex-direction: row; justify-content: center; gap: 8px; min-height: 42px; padding: 0 15px; border-radius: 12px; border: 1px solid #dfe6f2; box-shadow: 0 1px 2px rgba(16,32,72,.05); font-size: 13.5px; font-weight: 700; }
+  #main :is(.actionbar, .btnrow.act-tiles) .btn .ic, #main .os-tiles > .os-tile .ic { width: 18px; height: 18px; flex: none; }
+  #main :is(.actionbar, .btnrow.act-tiles) .btn > .ic { order: -1; }
+  #main .os-tiles > .os-tile small { display: inline; margin-left: 4px; }
+
+  /* the sections of the Manila Office: always one line, it slides sideways when it is longer than the screen */
+  #main .reg-nav { display: flex; flex-wrap: nowrap; gap: 2px; padding: 4px; overflow-x: auto; scrollbar-width: none; border: 1px solid #e6ebf4; border-radius: 12px; }
+  #main .reg-nav::-webkit-scrollbar { display: none; }
+  #main .reg-nav a { flex: 0 0 auto; min-height: 38px; padding: 0 10px; border-radius: 9px; white-space: nowrap; }
+  #main .reg-nav a.on { background: #1d4fb0; color: #fff; }
+
+  #qcScan { white-space: nowrap; flex: none; }
+
+  /* lists on a computer: a light blue head, more air, the pointed row blue */
+  #main .grid-wrap { border-color: #e6ebf4; border-radius: 14px; }
+}
+@media screen and (min-width: 601px) {
+  #main table.grid th { background: #f3f7fd; }
+  #main .grid-wrap > .g-pick { padding: 8px 10px; }
+}
+@media screen and (max-width: 600px) {
+  .band { margin-bottom: 0; }
+  /* filters and sections on one line that slides with the finger, to the edges of the screen */
+  :is(#main, body) .tabs.tt-tabs, #main .reg-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  :is(#main, body) .tabs.tt-tabs::-webkit-scrollbar { display: none; }
+  :is(#main, .modal, .os-info, body) .tabs.tt-tabs > :is(button, a) { min-height: 42px; font-size: 13.5px; }
+  #main .reg-nav a { min-height: 42px; }
+  #main .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #main .tiles .tile { padding: 10px 12px; } #main .tiles .tile .v { font-size: 18px; }
+  #main .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* two buttons in a line, the main one across */
+  #main .actionbar, #main .btnrow.act-tiles, #main .os-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main :is(.actionbar, .btnrow.act-tiles) .btn, #main .os-tiles > .os-tile { min-height: 46px; padding: 4px 10px; font-size: 13px; }
+  #main :is(.actionbar, .btnrow.act-tiles) > .btn.primary:first-child, #main .os-tiles > .os-tile.main:first-child { grid-column: 1 / -1; flex-direction: row; min-height: 48px; font-size: 14.5px; }
+  #main .os-tiles > .os-tile.main:first-child ~ .os-tile:last-child:nth-child(odd) { grid-column: auto; }
+  #main .os-tiles > .os-tile.main:first-child ~ .os-tile:last-child:nth-child(even) { grid-column: 1 / -1; }
+  /* a record of a list: a small card */
+  #main table.grid.cards tbody tr:not(.g-group) { position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 11px 13px; border-color: #e6ebf4; }
+  #main table.grid.cards tbody tr:not(.g-group) > td { display: block; padding: 0 !important; text-align: left; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
+  #main table.grid.cards tbody tr:not(.g-group) > td::before { display: block; max-width: none; margin: 0 0 1px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: #7a8499; }
+  #main table.grid.cards tbody tr:not(.g-group) > :is(td.no-phone, td:empty) { display: none; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:not([data-label]) { grid-column: 1 / -1; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:not([data-label])::before { display: none; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:first-child { grid-column: 1 / -1; margin: 0; padding: 0 104px 6px 0 !important; border-bottom: 1px solid #eef1f6 !important; font-size: 15px; font-weight: 800; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:first-child::before { display: none; }
+  #main table.grid.cards tbody tr:not(.g-group) > td[data-label="Status"]:not(:first-child) { position: absolute; top: 10px; right: 13px; max-width: 45%; }
+  #main table.grid.cards tbody tr:not(.g-group) > td[data-label="Status"]:not(:first-child)::before { display: none; }
+  /* a list that starts with a number: the name is the title of the card */
+  #main table.grid.cards tbody tr:not(.g-group) > td:is([data-label="Rank"], [data-label="No."]):first-child { grid-column: auto; padding: 0 !important; border: 0 !important; font-size: 13.5px; font-weight: 500; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:is([data-label="Rank"], [data-label="No."]):first-child::before { display: block; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:is([data-label="Rank"], [data-label="No."]):first-child ~ td:is([data-label="Name"], [data-label="Company"]) { order: -1; grid-column: 1 / -1; padding: 0 104px 6px 0 !important; border-bottom: 1px solid #eef1f6 !important; font-size: 15px; font-weight: 800; }
+  #main table.grid.cards tbody tr:not(.g-group) > td:is([data-label="Rank"], [data-label="No."]):first-child ~ td:is([data-label="Name"], [data-label="Company"])::before { display: none; }
+}

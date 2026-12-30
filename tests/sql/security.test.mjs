@@ -1163,6 +1163,51 @@ test("an employee verifies the own NFC card, and changes nothing on it", { skip 
   assert.match(as("money", `${mine()} reset role; update private.employee_card_chips set revoked_at = now(); set local role authenticated; ${scan()} ${see}`, staff), /^NFC REVOKED\..*\nrevoked false$/);
   for (const f of ["my_card_chip()", "my_card_verify('', '')"]) assert.throws(() => as(null, `select public.${f}`), /permission denied/);
 });
+// SQL 355: every writing has its own code, the one before is useless, the ID card and its QR code stay
+test("a new NFC on the same ID card stops the old one everywhere", { skip }, () => {
+  const A = "04A1B2C3D4E5F6", B = "04FFFFFFFFFFFF", QR = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))", o = { session: "50000000-0000-4000-8000-000000000001", headers: JSON.stringify({ "x-client-info": "supabase-js-web/2 eo-device/boss-device-0123456789" }) };
+  const mine = `${CARD345} reset role; set local session_replication_role = replica; update public.employees set profile_id = null where profile_id = '${U.boss}'; update public.employees set profile_id = '${U.boss}' where id = '${EMP}'; update public.employee_cards set stage = 'active' where id = :'card';
+    update private.employee_card_keys set secret = upper(secret) where card_id = :'card'; set local session_replication_role = origin; set local role authenticated;`;
+  const legacy = `${mine} select public.card_chip_check(:'card', ${QR}, '${A}', true) \\g /dev/null\n`; // written before 355: the chip holds the code of the QR
+  const ask = (v, chip, code = "''", qr = "''") => `select r ->> 'code' as ${v}, coalesce(r ->> 'why', case when (r ->> 'qr')::boolean then 'qr' else 'write' end) as said from public.card_nfc_new(:'card', '${chip}', ${code}, ${qr}) r \\gset\n select :'said';`;
+  const check = (code, chip) => `select concat_ws(' ', r ->> 'state', r ->> 'read', case when (r ->> 'unfinished')::boolean then 'unfinished' end, r ->> 'old') from public.card_chip_check(:'card', ${code}, '${chip}') r;`;
+  const auth = (code, chip) => `select coalesce(r ->> 'why', 'ok ' || (r ->> 'code' = ${QR})) from public.card_authorize(${code}, '${chip}', 'phone') r;`;
+  const verify = (code, chip) => `select coalesce(public.my_card_verify(${code}, '${chip}', 'phone') ->> 'why', 'ok');`;
+  const show = "select coalesce(public.card_show_amounts('2124547208', 'pc') ->> 'why', 'ok');";
+  const anon = `select set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('request.jwt.claim.sub', '', true) \\g /dev/null
+    set local role anon;`;
+  const open = (code, chip) => `select concat_ws(' ', r ->> 'state', r ->> 'code' = ${QR}) from public.card_nfc_open(${code}, 'phone', '${chip}') r;`;
+  const OLD = "OLD NFC. It does not work any more.";
+  // the same chip is written again: until it is read back the old one works, then only the new one
+  assert.equal(as("boss", `${legacy} ${ask("n1", A, QR)} ${check(QR, A)} ${ask("n1", A, QR)} ${auth(QR, A)} ${check(":'n1'", A)} ${auth(QR, A)} ${auth(":'n1'", A)} ${verify(QR, A)} ${verify(":'n1'", A)} ${check(QR, A)} ${check(":'n1'", A)}
+    ${anon} ${open(QR, A)} ${open(QR, "")} ${open(":'n1'", A)} ${open(":'n1'", "")} ${open(":'n1'", B)} select public.card_nfc_used(${QR}, 'phone', '${A}'); select public.card_state(${QR}) ->> 'state' <> 'invalid'; select public.card_state(:'n1') ->> 'state';`, o),
+  ["write", "ok 0", "write", "ok true", "ok 1", OLD, "ok true", OLD, "ok", "ok old 1", "ok 1", "old", "old", "ok t", "ok t", "copy", "copy", "t", "invalid"].join("\n"));
+  // again, on a new blank chip: the QR code of the printed card first; the chip and the code before are both useless
+  assert.equal(as("boss", `${legacy} ${ask("n1", A, QR)} ${check(":'n1'", A)} ${ask("x", B)} ${ask("x", B, "''", "'EMONID|EOID-2026-9346|' || upper(repeat('ab', 20))")} ${ask("n2", B, "''", QR)} ${auth(":'n2'", B)} ${check(":'n1'", A)} ${check(":'n2'", B)}
+    ${auth(":'n1'", A)} ${auth(":'n2'", B)} ${check("''", A)} ${check(":'n2'", A)} ${check(":'n2'", B)} select (public.card_chip_state(:'card') ->> 'state') || ' ' || (select chip ->> 'own' from public.nfc_cards() where card_no = 'EOID-2026-9345');
+    ${anon} ${open(":'n1'", "")} ${open(QR, "")} ${open(":'n2'", "")}`, o),
+  ["write", "ok 1", "qr", "This is not the QR code of card EOID-2026-9345. Nothing was changed.", "write", "The new NFC is not finished. Open the ID card page and press Check Card.", "ok unfinished 1", "ok 2", OLD, "ok true", "ok old 2", "ok old 2", "ok 2", "ok true", "old", "old", "ok t"].join("\n"));
+  // the USB reader takes the chip in use only
+  assert.equal(as("boss", `${mine} select public.card_chip_check(:'card', ${QR}, '04A27E11223344', true) \\g /dev/null\n ${show} ${ask("n1", B, "''", QR)} ${check(":'n1'", B)} ${show}`, o), "ok\nwrite\nok 1\nThis is not your ID card.");
+  // the code is not kept, and nobody else writes or sees the list
+  assert.equal(as("boss", `${legacy} ${ask("n1", A, QR)} reset role; select count(*) from private.employee_card_chips_new n where n.key_hash = private.nfc_hash(split_part(:'n1', '|', 3));`, o), "write\n1");
+  for (const f of [`card_nfc_new('${EMP}', '${A}')`, "nfc_cards()"]) { assert.throws(() => as("money", `select public.${f}`), /Only the Director/); assert.throws(() => as(null, `select public.${f}`), /permission denied/); }
+});
+test("a chip of another ID card is never written over, also an old chip", { skip }, () => {
+  const A = "04A1B2C3D4E5F6", B = "04FFFFFFFFFFFF", C = "04111111111111", QR = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))";
+  const ask = (card, chip, code = "''") => `select r ->> 'code' as n1, coalesce(r ->> 'why', 'write') as said from public.card_nfc_new(:'${card}', '${chip}', ${code}, ${QR}) r \\gset\n select :'said';`;
+  const next = `reset role; set local session_replication_role = replica; update public.employee_cards set status = 'replaced' where id = :'card';
+    insert into public.employee_cards (employee_id, card_no, valid_until, status, stage) values ('${EMP}', 'EOID-2026-9346', (now() at time zone 'Asia/Manila')::date + 90, 'active', 'generated') returning id as next \\gset
+    insert into private.employee_card_keys (card_id, secret) values (:'next', repeat('cd', 20)) on conflict (card_id) do update set secret = excluded.secret; set local session_replication_role = origin; set local role authenticated;`;
+  const NO = "LOCKED. This chip belongs to card EOID-2026-9345. Nothing was changed.";
+  // chip A then B on the first card; for the next card both stay locked, and so does an unknown chip that holds the first card's code
+  assert.equal(as("boss", `${CARD345} select public.card_chip_check(:'card', ${QR}, '${A}', true) \\g /dev/null\n ${ask("card", B)} select public.card_chip_check(:'card', :'n1', '${B}') ->> 'state'; ${next} ${ask("next", A)} ${ask("next", B)} ${ask("next", C, QR)} ${ask("next", C)}`),
+    ["write", "ok", NO, NO, NO, "write"].join("\n"));
+  assert.throws(() => as("boss", `${CARD345} ${next} ${ask("card", A)}`), /not in use/);
+  assert.throws(() => as("boss", `${CARD345} ${ask("card", A)} select public.card_chip_check(:'card', :'n1', '${B}')`), /not the card that was written/);
+  assert.throws(() => as("boss", `${CARD345} ${ask("card", A)} select public.card_chip_check(:'card', '', '${A}')`), /was not read/);
+  assert.throws(() => as("boss", `${CARD345} ${ask("card", A)} select public.card_chip_check(:'card', :'n1', '${A}') \\g /dev/null\n select public.card_chip_free(:'card', '${A}'); reset role; update private.employee_card_chips_old set ended_at = now() - interval '1 day'; update private.employee_card_chips set chip_id = '${C}' where card_id = :'card'`), /locked for good/);
+});
 test("Hold Account: follow up until paid, HOLD after 3 tries, back only with a signed request, the limit is strict", { skip }, () => {
   const D = "(now() at time zone 'Asia/Manila')::date";
   const ORD_ID = "30000000-0000-4000-8000-000000000077", root = (sql) => ` reset role; set local session_replication_role = replica; ${sql} set local session_replication_role = origin; set local role authenticated; `;
