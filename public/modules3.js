@@ -1011,6 +1011,8 @@
     renderContacts(); loadContacts();
   }
   V.chat = async (id) => { location.replace("#dashboard"); setTimeout(() => openChat(id), 0); }; // 3.99.290: #chat/<person> opens that chat
+  // 3.99.869: another page opened from the menu beside Messages: Messages closes, it stayed open over that page before
+  window.addEventListener("hashchange", (e) => { if ($(".chat-panel.open") && !/#chat\b/.test(e.oldURL) && !/#chat\b/.test(e.newURL)) closeChat(); });
   function chatKey(e) { if (e.key === "Escape" && !$(".modal") && $(".chat-panel.open")) closeChat(); }
   function closeChat() {
     const p = $(".chat-panel"); if (!p) return;

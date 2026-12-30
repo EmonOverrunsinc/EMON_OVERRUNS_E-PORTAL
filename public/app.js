@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.868"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.869"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.868"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.869"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -344,8 +344,8 @@
   // 3.99.815: MARKS IN PLACE OF :has(). A details box without any input is .ro, the row of a sold box is .bx-sold-row. The
   // styles asked this with :has() for every child, so one small change anywhere made the browser style the whole page again.
   const markBox = (f) => f.classList.toggle("ro", !f.querySelector("input, select, textarea"));
-  // 3.99.835: the Christmas lights and fireworks also on the cards (EMON HASAN): a store, a customer, an employee, the office.
-  // The fireworks of a card play 3 times when the card comes on the screen, so a long list has nothing moving out of sight.
+  // 3.99.869: one small gold burst on the cards (EMON HASAN: clean and clear): a store, a customer, an employee, the office.
+  // It plays once when the card comes on the screen, so a long list has nothing moving out of sight.
   const DRESS = "#main .os-hero, #main .cust-hero, #main .ep-hero > .ep-cover, #main .ol-card > .ol-card-top, #main .mnl-cards > .reg-card, #main .off-hours, #cuRes tbody > tr";
   const boom = "IntersectionObserver" in window ? new window.IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { boom.unobserve(e.target); e.target.classList.add("xm-go"); } }), { threshold: .3 }) : null;
   function dress(n) {
@@ -356,7 +356,7 @@
     if (!art) return;
     for (const c of cards) {
       if (c.tagName === "TR") c.classList.add("xm-row", ...(art.includes("xm-fw") ? ["xm-boom"] : [])); // a table row takes no other element: styles.css draws it
-      else if (!c.querySelector(":scope > .xm-lights")) { c.classList.add("xm-card"); c.insertAdjacentHTML("beforeend", art); }
+      else if (!c.querySelector(":scope > .xm-fw")) { c.classList.add("xm-card"); c.insertAdjacentHTML("beforeend", art); }
       else continue;
       boom?.observe(c);
     }
@@ -1135,7 +1135,7 @@
   // 3.99.825: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
   // and the Dashboard. It comes and goes by itself every year (the date in Manila): the lights December 1 to January 6, the
   // badge "Happy New Year" with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
-  // 3.99.837: the only wish is Happy New Year (EMON HASAN).
+  // 3.99.837: the only wish is Happy New Year (EMON HASAN). 3.99.869: all of it in gold, the line of lights is now a thin gold line.
   function festive(now = new Date(), kind = "") {
     const d = new Date(now.getTime() + 8 * 36e5), m = d.getUTCMonth() + 1, day = d.getUTCDate(), y = d.getUTCFullYear();
     const ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
@@ -1143,10 +1143,10 @@
     const rays = Array.from({ length: 12 }, (_, i) => `<g transform="rotate(${i * 30} 30 30)"><path d="M30 ${i % 2 ? 19 : 21}V${i % 2 ? 11 : 7}"/><circle cx="30" cy="${i % 2 ? 7 : 3}" r="1.7"/></g>`).join("");
     const burst = `<svg viewBox="0 0 60 60" aria-hidden="true">${rays}</svg>`;
     const lights = '<i class="xm-lights" aria-hidden="true"></i>', fire = (k) => (ny ? `<i class="xm-fw" aria-hidden="true">${burst.repeat(k)}</i>` : "");
-    if (kind === "card") return lights + fire(3);
+    if (kind === "card") return fire(1);
     return `${lights}${fire(4)}${ny ? `<span class="xm-badge">Happy New Year ${m === 12 ? y + 1 : y}</span>` : ""}`;
   }
-  festive.art = () => festive(undefined, "card"); // the lights and fireworks of a card, without the words
+  festive.art = () => festive(undefined, "card"); // the small burst of a card, without the words
   function authFrame(title, inner) {
     closePreview();
     window.EO.closeChat?.();

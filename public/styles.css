@@ -5154,16 +5154,16 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
 }
 @media screen and (min-width: 701px) { .cp-x { position: absolute; z-index: 6; right: 14px; top: calc(12px + env(safe-area-inset-top, 0px)); } .cv-head { padding-right: 66px; } }
 /* 3.99.836: the Christmas and New Year look (festive() in app.js) on the list and on the head of a chat */
-.cp-list.xm { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(#fff 45%, #fff6dd); }
-.cp-list.xm > .xm-lights, .cp-list.xm > .xm-fw { z-index: -1; }
-.cp-list.xm > .xm-fw { opacity: .38; } /* names stay easy to read over them */
-.cp-list.xm .cp-head { padding-top: 28px; }
+.cp-list.xm { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(#fff 60%, #fffbef); }
+.cp-list.xm > :is(.xm-lights, .xm-fw) { z-index: -1; }
+.cp-list.xm > .xm-fw { opacity: .4; } /* names stay easy to read over them */
+.cp-list.xm .cp-head { padding-top: 24px; }
 .cp-list.xm > .xm-badge { flex: none; margin: 2px 16px 6px; padding: 6px 12px; font-size: 13px; }
-.cp-list.xm > .xm-fw svg:nth-child(1) { color: #d6303c; left: 8%; bottom: 150px; width: 104px; height: 104px; }
-.cp-list.xm > .xm-fw svg:nth-child(2) { color: #e0a100; right: 6%; bottom: 210px; width: 128px; height: 128px; }
-.cp-list.xm > .xm-fw svg:nth-child(3) { color: #1d9a55; left: 34%; bottom: 34px; width: 116px; height: 116px; }
-.cp-list.xm > .xm-fw svg:nth-child(4) { color: #2f6fd6; right: 5%; bottom: 60px; width: 86px; height: 86px; }
-.cv-head.xm { position: relative; padding-top: 24px; } .cv-head.xm > .xm-lights { height: 17px; background-size: 72px 16.5px; }
+.cp-list.xm > .xm-fw svg:nth-child(1) { left: 8%; bottom: 120px; width: 84px; height: 84px; }
+.cp-list.xm > .xm-fw svg:nth-child(2) { right: 7%; bottom: 60px; width: 116px; height: 116px; }
+.cp-list.xm > .xm-fw svg:nth-child(4) { display: none; }
+.cp-list.xm > .xm-fw svg:nth-child(3) { left: 32%; bottom: 26px; width: 62px; height: 62px; }
+.cv-head.xm { position: relative; padding-top: 20px; }
 @media screen and (min-width: 701px) { .chat-panel.xm .cp-x { top: calc(26px + env(safe-area-inset-top, 0px)); } .cp-sys .cp-who b, .cp-sys.new .cp-who b { font-size: 11.5px; } }
 /* the New Year 2027 look and greeting (until January 1, 2027) */
 .chat-panel.ny .cv-msgs { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='340' fill='none' stroke-width='2.5' stroke-linecap='round'%3E%3Cg stroke='%23f2b705' stroke-opacity='.3'%3E%3Cpath d='M70 42v16M70 92v16M37 75h16M87 75h16M47 52l11 11M82 87l11 11M93 52 82 63M58 87 47 98'/%3E%3C/g%3E%3Cg stroke='%231d5fe0' stroke-opacity='.17'%3E%3Cpath d='M222 172v22M222 232v22M181 213h22M241 213h22M193 184l15 15M236 227l15 15M251 184l-15 15M208 227l-15 15'/%3E%3C/g%3E%3Cg stroke='%23f2b705' stroke-opacity='.26'%3E%3Cpath d='M84 272v11M84 305v11M62 294h11M95 294h11M69 279l7 7M92 302l7 7M99 279l-7 7M76 302l-7 7'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 300px 340px; }
@@ -7978,44 +7978,6 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page.dsr-page .soa-tiles.t4 { grid-template-columns: repeat(4, 1fr); }
 .page.dsr-page .soa-tiles.t4 .soa-tile b { font-size: 14px; }
 .page.dsr-page .soa-flow { break-inside: auto; page-break-inside: auto; }
-/* 3.99.825: CHRISTMAS AND NEW YEAR on the Sign In page and the Dashboard (festive() in app.js): the lights and the badge
-   stand still; the small fireworks (asked by EMON HASAN) only grow and fade (transform and opacity, light for the phone),
-   play 6 times and then stay as a still picture */
-/* 3.99.854: the badge is soft cream with a thin gold edge; the red one was too strong (EMON HASAN) */
-.xm-lights { position: absolute; left: 0; right: 0; top: 0; height: 22px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top; }
-.xm-badge { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: #fffaeb; border: 1px solid #ecd48a; color: #0c2f73; font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
-.xm-fw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.xm-fw svg { position: absolute; width: 60px; height: 60px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: .55; animation: xmburst 2.4s ease-out 6 backwards; }
-.xm-fw svg:nth-child(1) { color: #ffd23f; }
-.xm-fw svg:nth-child(2) { color: #ff7a7f; animation-delay: .6s; }
-.xm-fw svg:nth-child(3) { color: #7ff0b2; animation-delay: 1.2s; }
-.xm-fw svg:nth-child(4) { color: #9ad8ff; animation-delay: 1.8s; }
-@keyframes xmburst { 0% { transform: scale(.1); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: .55; } }
-.login { position: relative; }
-.login > .login-card, .login > .login-below { position: relative; z-index: 1; }
-.login .xm-fw svg:nth-child(1) { left: calc(50% - 178px); top: 22px; }
-.login .xm-fw svg:nth-child(2) { left: calc(50% + 118px); top: 18px; }
-.login .xm-fw svg:nth-child(3) { left: calc(50% - 330px); top: 170px; width: 90px; height: 90px; }
-.login .xm-fw svg:nth-child(4) { left: calc(50% + 250px); top: 130px; width: 90px; height: 90px; }
-html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 5px); }
-#main .home-hero > .xm-badge { align-self: center; margin-left: auto; margin-right: 120px; font-size: 14px; padding: 6px 16px; }
-#main .home-hero.xm { padding-top: 28px !important; }
-.home-hero > :is(.hero-logo, div) { position: relative; z-index: 1; }
-.home-hero .xm-fw svg:nth-child(1) { right: 40px; top: 26px; }
-.home-hero .xm-fw svg:nth-child(2) { right: 440px; top: 40px; }
-.home-hero .xm-fw svg:nth-child(3) { right: 10px; top: 62px; width: 44px; height: 44px; }
-.home-hero .xm-fw svg:nth-child(4) { right: 100px; top: 66px; width: 40px; height: 40px; }
-@media (max-width: 900px) {
-  #main .home-hero.xm { flex-wrap: wrap; }
-  #main .home-hero.xm > div { flex: 1 1 0; }
-  #main .home-hero > .xm-badge { flex: 1 1 100%; margin: 0; font-size: 12.5px; padding: 4px 8px; }
-  .home-hero .xm-fw svg:nth-child(1) { right: -14px; top: 20px; width: 52px; height: 52px; }
-  .home-hero .xm-fw svg:nth-child(2) { right: 56px; top: 62px; width: 36px; height: 36px; }
-  .home-hero .xm-fw svg:nth-child(3) { right: 8px; top: 68px; width: 30px; height: 30px; }
-  .home-hero .xm-fw svg:nth-child(4) { left: 6px; top: 66px; width: 34px; height: 34px; }
-}
-@media (max-height: 660px) { .login .xm-badge { display: none; } }
-@media print { .xm-lights, .xm-fw, .xm-badge { display: none; } }
 /* 3.99.830: the buttons at the end of a record page on the phone: ONE line, all the same size, a logo in place of the words
    (the words stay for screen readers); only Back and Close keep their word */
 @media (max-width: 600px) {
@@ -8051,63 +8013,6 @@ html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 
 @keyframes skPass { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .loading.sk, .loading.sk::after { animation: none !important; } }
 @media print { .loading.sk::after { display: none; } }
-/* 3.99.835: the same lights and fireworks on the cards (dress() in app.js): a store, a customer, an employee, the office.
-   .xm-go = the card is on the screen: only then its fireworks play, 3 times */
-#main .xm-card { position: relative; overflow: hidden; isolation: isolate; }
-#main .xm-card > .xm-lights { position: absolute; z-index: -1; height: 17px; background-size: 72px 16.5px; }
-#main .xm-card > .xm-fw { position: absolute; z-index: -1; }
-.xm-card > .xm-fw svg { animation-name: none; animation-iteration-count: 3; }
-.xm-card.xm-go > .xm-fw svg { animation-name: xmburst; }
-#main .xm-card > .xm-fw svg:nth-child(1) { right: 10px; top: 24px; width: 74px; height: 74px; }
-#main .xm-card > .xm-fw svg:nth-child(2) { right: 78px; top: 72px; width: 46px; height: 46px; }
-#main .xm-card > .xm-fw svg:nth-child(3) { right: 22px; top: 104px; width: 54px; height: 54px; }
-#main .os-hero.xm-card { padding-top: 28px; }
-#main .ol-card > .ol-card-top.xm-card { padding-top: 24px; }
-#main .cust-hero.me-hero.xm-card { padding-top: 32px !important; }
-#main .cust-hero.xm-card > .xm-fw svg:nth-child(1) { top: 44px; }
-#main .ep-cover.xm-card > .xm-fw svg:nth-child(1) { top: 16px; width: 60px; height: 60px; }
-#main .ep-cover.xm-card > .xm-fw svg:nth-child(2) { right: 90px; top: 30px; width: 40px; height: 40px; }
-#main .ep-cover.xm-card > .xm-fw svg:nth-child(3) { right: 150px; top: 16px; width: 48px; height: 48px; }
-#main .cust-hero.xm-card > .xm-fw svg:nth-child(2) { top: 116px; }
-#main .me-hero.xm-card > .xm-fw svg:nth-child(1) { right: 4px; top: 18px; width: 50px; height: 50px; }
-#main .me-hero.xm-card > .xm-fw svg:nth-child(2) { right: 74px; top: 118px; }
-@media (min-width: 761px) { #main .os-hero.xm-card > .xm-fw { right: 210px; } }
-@media (max-width: 760px) {
-  #main .os-hero.xm-card > .xm-fw svg:nth-child(1) { right: 4px; top: 20px; width: 64px; height: 64px; }
-  #main .os-hero.xm-card > .xm-fw svg:nth-child(2) { right: 64px; top: 18px; width: 34px; height: 34px; }
-  #main .os-hero.xm-card > .xm-fw svg:nth-child(3) { right: 6px; top: 118px; width: 44px; height: 44px; }
-}
-/* white cards: darker colors */
-#main :is(.reg-card, .off-hours).xm-card { padding-top: 24px; }
-:is(.reg-card, .off-hours).xm-card > .xm-fw svg:nth-child(1) { color: #d6303c; }
-:is(.reg-card, .off-hours).xm-card > .xm-fw svg:nth-child(2) { color: #e0a100; }
-:is(.reg-card, .off-hours).xm-card > .xm-fw svg:nth-child(3) { color: #1d9a55; }
-#main .reg-card.xm-card > .xm-fw svg:nth-child(1) { right: 40px; top: auto; bottom: 6px; width: 40px; height: 40px; }
-#main .reg-card.xm-card > .xm-fw svg:nth-child(2) { right: 10px; top: 20px; width: 28px; height: 28px; }
-#main .reg-card.xm-card > .xm-fw svg:nth-child(3) { display: none; }
-#main .off-hours.xm-card > .xm-fw svg:nth-child(1) { right: 66px; top: 18px; width: 34px; height: 34px; }
-#main .off-hours.xm-card > .xm-fw svg:nth-child(n+2) { display: none; }
-@media (max-width: 600px) {
-  #cuRes table.grid.cards tr.xm-row { position: relative; padding-top: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top / 72px 16.5px, #fff !important; }
-  #cuRes tr.xm-boom::after { content: ""; position: absolute; right: 14px; top: 20px; width: 46px; height: 46px; opacity: .55; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60' fill='%23d6303c' stroke='%23d6303c' stroke-width='1.8' stroke-linecap='round'%3E%3Cg transform='rotate(0 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(30 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(60 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(90 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(120 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(150 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(180 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(210 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(240 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(270 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(300 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(330 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
-  #cuRes tr.xm-boom.xm-go::after { animation: xmburst 2.4s ease-out 3 backwards; }
-}
-/* the side menu: a line of lights on top and between the groups, the badge, and the fireworks in the empty space on the
-   right of the words. On a phone they play twice after the menu has opened; on a computer they stand still */
-.drawer.xm { isolation: isolate; }
-.drawer.xm .drawer-head { padding-top: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top / 72px 16.5px; }
-.xm-menu { position: relative; margin: 0 12px 8px; text-align: center; }
-.xm-menu .xm-lights { display: none; }
-.xm-menu .xm-badge { width: 100%; box-sizing: border-box; font-size: 12px; padding: 5px 6px; }
-.xm-menu .xm-fw { z-index: -1; inset: 0 0 auto 0; height: 0; overflow: visible; }
-.xm-menu .xm-fw svg { animation-name: none; animation-iteration-count: 2; opacity: .5; }
-.xm-menu .xm-fw svg:nth-child(1) { animation-delay: .4s; color: #d6303c; right: 6px; top: 96px; width: 56px; height: 56px; }
-.xm-menu .xm-fw svg:nth-child(2) { color: #e0a100; right: 34px; top: 236px; width: 66px; height: 66px; }
-.xm-menu .xm-fw svg:nth-child(3) { color: #1d9a55; right: 4px; top: 384px; width: 54px; height: 54px; }
-.xm-menu .xm-fw svg:nth-child(4) { color: #2f6fd6; right: 40px; top: 540px; width: 60px; height: 60px; }
-.drawer.xm .drawer-sep { border-top: 0; padding-top: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 1Q12 11 24 1Q36 11 48 1Q60 11 72 1Q84 11 96 1' fill='none' stroke='%230c2f73' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23ff5a5f' opacity='.28'/%3E%3Cpath d='M10.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='12' cy='12.5' rx='3.3' ry='4.6' fill='%23ff5a5f'/%3E%3Ccircle cx='36' cy='13' r='7' fill='%23ffd23f' opacity='.28'/%3E%3Cpath d='M34.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='36' cy='12.5' rx='3.3' ry='4.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='13' r='7' fill='%2335d07f' opacity='.28'/%3E%3Cpath d='M58.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='60' cy='12.5' rx='3.3' ry='4.6' fill='%2335d07f'/%3E%3Ccircle cx='84' cy='13' r='7' fill='%236ec6ff' opacity='.28'/%3E%3Cpath d='M82.4 5h3.2v3h-3.2z' fill='%230c2f73'/%3E%3Cellipse cx='84' cy='12.5' rx='3.3' ry='4.6' fill='%236ec6ff'/%3E%3C/svg%3E") repeat-x center top / 72px 16.5px; }
-@media (min-width: 900px) { .xm-menu .xm-fw svg:nth-child(2) { right: 2px; top: 230px; } .xm-menu .xm-badge { white-space: normal; text-wrap: balance; border-radius: 14px; } }
-@media (max-width: 899px) { body.drawer-open .xm-menu .xm-fw svg { animation-name: xmburst; } }
 /* the rent mark of a store: a long line goes on to the next one, it is never cut */
 .os-chips > span[class*="r-"] { max-width: 100%; box-sizing: border-box; white-space: normal; }
 .os-chips > span[class*="r-"] > svg { flex: none; }
@@ -8360,3 +8265,64 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 #anBlack:empty { display: none; } .bl-try { color: var(--bad); }
 #blRec + .bk-w .bk.applied header { display: none; } .nc-ver { margin-right: auto; align-self: center; } .nc-ver:empty { display: none; } .nc-ok { display: inline-flex; align-items: center; gap: 6px; color: #1e8e4e; } .nc-ok .ic { width: 18px; height: 18px; } #ncVerify[hidden] { display: none; }
 @media (max-width: 640px) { .bl-ids { grid-template-columns: 1fr 1fr; } #main .actionbar.bl-foot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .bl-foot .grow { display: none; } .bl-foot .btn { min-width: 0; width: auto; padding-left: 4px; padding-right: 4px; } }
+/* 3.99.869: NEW YEAR IN GOLD (EMON HASAN: a clean, clear, happy new theme). festive() in app.js. One thin gold line with small
+   stars on the Sign In page, on top of the menu and of Messages; gold and blue fireworks on Sign In and Messages; ONE small
+   gold burst on a card, never over its words. It replaces the coloured lights of 3.99.825 and 3.99.835. The fireworks only
+   grow and fade (transform and opacity), play a few times and then stand still. The badge is cream with a thin gold edge. */
+.xm-lights { position: absolute; left: 0; right: 0; top: 0; height: 16px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='16'%3E%3Cpath d='M0 1Q28 15 56 1Q84 15 112 1' fill='none' stroke='%23e2b93b' stroke-width='1'/%3E%3Cg fill='%23e0a800'%3E%3Ccircle cx='14' cy='6.2' r='1.5'/%3E%3Ccircle cx='42' cy='6.2' r='1.5'/%3E%3Ccircle cx='70' cy='6.2' r='1.5'/%3E%3Ccircle cx='98' cy='6.2' r='1.5'/%3E%3Cpath d='M28 4.2l1.3 2.9 3.1.3-2.3 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.3-2.1 3.1-.3z'/%3E%3Cpath d='M84 4.2l1.3 2.9 3.1.3-2.3 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.3-2.1 3.1-.3z'/%3E%3C/g%3E%3C/svg%3E") repeat-x center top; }
+.xm-badge { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; padding: 4px 12px; border-radius: 999px; background: #fffaeb; border: 1px solid #ecd48a; color: #0c2f73; font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.xm-fw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.xm-fw svg { position: absolute; width: 60px; height: 60px; color: #e0a800; fill: currentColor; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; opacity: .6; animation: xmburst 2.4s ease-out 6 backwards; }
+.xm-fw svg:nth-child(2) { color: #1d4fb0; animation-delay: .6s; }
+.xm-fw svg:nth-child(3) { animation-delay: 1.2s; }
+.xm-fw svg:nth-child(4) { color: #1d4fb0; animation-delay: 1.8s; }
+@keyframes xmburst { 0% { transform: scale(.1); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: .6; } }
+.login { position: relative; }
+.login > .login-card, .login > .login-below { position: relative; z-index: 1; }
+.login .xm-fw svg { opacity: .8; } .login .xm-fw svg:nth-child(odd) { color: #ffd23f; } .login .xm-fw svg:nth-child(even) { color: #fff; }
+.login .xm-fw svg:nth-child(1) { left: calc(50% - 178px); top: 22px; }
+.login .xm-fw svg:nth-child(2) { left: calc(50% + 118px); top: 18px; }
+.login .xm-fw svg:nth-child(3) { left: calc(50% - 330px); top: 170px; width: 90px; height: 90px; }
+.login .xm-fw svg:nth-child(4) { left: calc(50% + 250px); top: 130px; width: 90px; height: 90px; }
+html.eo-overlay .login .xm-lights { top: calc(env(titlebar-area-height, 54px) + 5px); }
+@media (max-height: 660px) { .login .xm-badge { display: none; } }
+/* a card: one gold burst in its corner, played once when the card comes on the screen (.xm-go) */
+#main .xm-card { position: relative; isolation: isolate; }
+#main .xm-card > .xm-fw { position: absolute; z-index: -1; }
+.xm-card > .xm-fw svg { top: 10px; right: 12px; width: 44px; height: 44px; color: #ffd23f; animation-name: none; animation-iteration-count: 1; }
+.xm-card.xm-go > .xm-fw svg { animation-name: xmburst; }
+#main .cust-hero.xm-card > .xm-fw svg { top: auto; bottom: 10px; }
+.reg-card.xm-card > .xm-fw svg { top: 8px; right: 10px; width: 24px; height: 24px; color: #e0a800; opacity: .7; }
+.off-hours.xm-card > .xm-fw svg { display: none; }
+@media (max-width: 600px) {
+  #cuRes table.grid.cards tr.xm-row { position: relative; }
+  #cuRes tr.xm-boom::after { content: ""; position: absolute; right: 12px; top: 10px; width: 26px; height: 26px; opacity: .7; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60' fill='%23e0a800' stroke='%23e0a800' stroke-width='1.5' stroke-linecap='round'%3E%3Cg transform='rotate(0 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(30 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(60 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(90 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(120 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(150 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(180 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(210 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(240 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(270 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(300 30 30)'%3E%3Cpath d='M30 21V7'/%3E%3Ccircle cx='30' cy='3' r='1.7'/%3E%3C/g%3E%3Cg transform='rotate(330 30 30)'%3E%3Cpath d='M30 19V11'/%3E%3Ccircle cx='30' cy='7' r='1.7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+  #cuRes tr.xm-boom.xm-go::after { animation: xmburst 2.4s ease-out 1 backwards; }
+}
+/* the menu: the gold line on top and the badge; nothing behind the words */
+.drawer.xm .drawer-head { padding-top: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='16'%3E%3Cpath d='M0 1Q28 15 56 1Q84 15 112 1' fill='none' stroke='%23e2b93b' stroke-width='1'/%3E%3Cg fill='%23e0a800'%3E%3Ccircle cx='14' cy='6.2' r='1.5'/%3E%3Ccircle cx='42' cy='6.2' r='1.5'/%3E%3Ccircle cx='70' cy='6.2' r='1.5'/%3E%3Ccircle cx='98' cy='6.2' r='1.5'/%3E%3Cpath d='M28 4.2l1.3 2.9 3.1.3-2.3 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.3-2.1 3.1-.3z'/%3E%3Cpath d='M84 4.2l1.3 2.9 3.1.3-2.3 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.3-2.1 3.1-.3z'/%3E%3C/g%3E%3C/svg%3E") repeat-x center top; }
+.xm-menu { margin: 0 12px 8px; text-align: center; }
+.xm-menu > :is(.xm-lights, .xm-fw) { display: none; }
+.xm-menu .xm-badge { width: 100%; box-sizing: border-box; font-size: 12px; padding: 5px 6px; }
+/* the Dashboard on a phone: one small gold burst beside the greeting (a computer shows the badge there) */
+@media (max-width: 700px) {
+  #main.home-pg > .home-hero { position: relative; }
+  #main.home-pg > .home-hero > .xm-fw { display: block; }
+  #main.home-pg > .home-hero > .xm-fw svg { top: calc(50% - 17px); right: 12px; width: 34px; height: 34px; animation-iteration-count: 1; }
+  #main.home-pg > .home-hero > .xm-fw svg:nth-child(n+2) { display: none; }
+}
+@media print { .xm-lights, .xm-fw, .xm-badge { display: none; } }
+/* 3.99.869: CLEANUP of every page: boxes under each other keep a space; tiles that are links have no line under the words;
+   the last tile of an uneven pair fills its row; the section menus have even rows; Print has its logo on top like the others */
+#main > .window + .window { margin-top: 14px; }
+#main a.os-tile { text-decoration: none; }
+#main .actionbar .btn.log-print { flex-direction: column-reverse; }
+#main .cust-hero .btnrow .btn { white-space: nowrap; min-width: max-content; }
+@media (min-width: 1000px) { #main .reg-nav { gap: 0; } #main .reg-nav a { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 520px) { #main .os-tiles > .os-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media screen and (max-width: 700px) {
+  #main .reg-nav a:first-child:nth-last-child(even) { grid-column: auto; }
+  #main .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) { .po-lines.edit thead { display: none; } }
+@media screen and (max-width: 540px) { #app > .layout { min-height: calc(100dvh - 92px); } }
