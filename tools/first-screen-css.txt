@@ -111,13 +111,32 @@
 @media screen and (max-width: 540px)§#topbar .iconbtn,#topbar .avatar-btn
 @media screen and (max-width: 540px)§#topbar .tb-right
 @media screen and (max-width: 540px)§.content > .page-foot
+@media screen and (max-width: 600px)§#main .tiles
+@media screen and (max-width: 600px)§#main .tiles .tile
+@media screen and (max-width: 600px)§#main .tiles .tile .v
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group)
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td::before
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td:first-child
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td:first-child::before
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td[data-label="Status"]:not(:first-child)
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td[data-label="Status"]:not(:first-child)::before
+@media screen and (min-width: 601px)§#main table.grid th
 @media screen and (min-width: 900px)§.drawer
 @media screen and (min-width: 900px)§.drawer-head
 @media screen and (min-width: 900px)§.drawer-head .drawer-x
 @media screen and (min-width: 900px)§.drawer-head .drawer-x .ic
 @media screen and (min-width: 900px)§.drawer-head .drawer-x::before
 @media screen and (min-width: 900px)§.layout
+@media screen§#main .grid-wrap
 @media screen§#main .home-hero
+@media screen§#main .tiles
+@media screen§#main .tiles .tile
+@media screen§#main .tiles .tile .k
+@media screen§#main .tiles .tile .v
+@media screen§#main .tiles .tile-ic
+@media screen§#main .tiles .tile-ic .ic
+@media screen§#main :is(.os-kpi, .ol-kpi, .rec-tile)
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
 @media screen§.reg-cards .reg-card,:is(#dTiles, .was-dTiles) .tile

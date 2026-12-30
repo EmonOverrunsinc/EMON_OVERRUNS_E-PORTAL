@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.872"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.873"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.872"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.873"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -112,6 +112,29 @@
     setTimeout(() => done(false), 10000); // a very slow connection: the page opens anyway
     return fullCss;
   }
+  // 3.99.871: HALF OF THE PROGRAM COMES AFTER THE FIRST SCREEN. index.html starts only the files the sign in screen and the
+  // dashboard use; the other sections (link class="later") download and start, one after another in the same order as
+  // before, right after the first screen is drawn (at once when the portal is opened on another page). Every other page waits for them (allReady). A file that did
+  // not come (the internet stopped) is asked again when the next page is opened.
+  let restRun = null;
+  const restLeft = () => [...document.querySelectorAll("link.later")];
+  function loadRest() {
+    return restRun ||= Promise.all(restLeft().map((l) => new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.async = false; // in their own order
+      s.onload = () => { l.remove(); resolve(true); };
+      s.onerror = () => { s.remove(); resolve(false); };
+      s.src = l.href;
+      document.head.appendChild(s);
+    }))).then((all) => { restRun = null; return all.every(Boolean); });
+  }
+  if (!/^#?(dashboard.*)?$/.test(location.hash)) loadRest();
+  const allReady = async () => { // the full stylesheet and every section
+    const css = loadFullCss();
+    if (restLeft().length && !(await loadRest())) await loadRest(); // once more
+    await css;
+    return !restLeft().length;
+  };
 
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -662,7 +685,7 @@
   function plainError(m) {
     let t = String(m || "Something went wrong. Try again.").replace(/\b(?:TypeError|Error|AuthApiError|AuthRetryableFetchError|PostgrestError|StorageApiError):\s*/g, "")
       .replace(/\b(?:the )?Collection Area\b/gi, "Hold Account")
-      // 3.99.872: older messages of the server in the words the portal uses now
+      // 3.99.873: older messages of the server in the words the portal uses now
       .replace(/\bthe CEO\b/g, "the Director").replace(/\ban insurance\b/g, "a coverage").replace(/\bInsurance\b/g, "Coverage").replace(/\binsurance\b/g, "coverage").replace(/^Approve the proof first/, "Approve the card first"); // 3.99.866: the old name in the messages of a server that ran the first SQL 350
     for (const [re, to] of PLAIN) {
       const x = t.match(re);
@@ -2174,7 +2197,8 @@
   // while the new page is drawn unseen with fresh data; then the new one takes its place in one step. The old picture is
   // only to look at: its links and its rows open, nothing else can be pressed. It is kept in the memory of this window only
   // (never saved), for this login only, and never for personal details (customer, employee), forms or the Vault pages.
-  const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock"]);
+  const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock",
+    "custorder", "stockbill", "ebill", "po", "projects", "qctests", "cvouchers", "soldboxes", "boxlist", "insurance", "stock", "analysis", "budget", "officeledger", "creditnotes"]); // 3.99.871
   const kept = new Map(); // "#page" -> { el, at, used }
   const forgetPages = () => kept.clear();
   const waiting = (main) => [...main.querySelectorAll(".loading, .spin")].some((x) => !x.closest("[hidden]"));
@@ -2188,7 +2212,7 @@
     kept.delete(h);
     if (!main?.firstElementChild || waiting(main) || main.querySelector(".hint.err")) return;
     kept.set(h, { el: main, at: Date.now(), used: !!main.dataset.used });
-    if (kept.size > 8) kept.delete(kept.keys().next().value);
+    if (kept.size > 12) kept.delete(kept.keys().next().value);
   }
   // puts the old picture under the new page (the new #main stays first, so the page's own code finds its own parts)
   function showKept(content, samePage) {
@@ -2256,6 +2280,12 @@
     }
     jobs?.forEach((added, t) => (added ? comeIn(t, added) : t.animate?.({ opacity: [0.15, 1] }, 260)));
   }).observe(document.body, { childList: true, subtree: true });
+  // 3.99.871: the filters and the sections slide sideways on the phone: the open one is brought into sight
+  const PHONE = window.matchMedia?.("(max-width: 600px)");
+  const showOpenTab = () => { if (PHONE?.matches) requestAnimationFrame(() => {
+    const rows = $$("#main .reg-nav, #main .tabs.tt-tabs").map((r) => [r, r.querySelector(":scope > .on")]).filter(([, on]) => on).map(([r, on]) => [r, on.offsetLeft + on.offsetWidth / 2 - r.clientWidth / 2]);
+    rows.forEach(([r, x]) => { r.scrollLeft = x; });
+  }); };
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -2298,6 +2328,7 @@
       if (!samePage && (top || scrolled)) window.scrollTo({ top });
       bindBack("#dashboard");
       refreshBadges();
+      showOpenTab();
       return;
     }
     app.dataset.frame = frame;
@@ -2342,6 +2373,7 @@
       </div>
       <div class="statusbar"><span>User: ${esc(who)}</span><span id="sbRecords">Records: –</span><span>Currency: ${currency}</span></div>`;
     wholePage(app);
+    showOpenTab();
     slideIn($(".layout > .content", app));
     let saved = null; try { saved = localStorage.getItem("eoDrawer"); } catch (_) {}
     document.body.classList.add("no-anim");
@@ -5049,7 +5081,7 @@
     if (back) trail.pop(); else if (trail[trail.length - 1] !== h) { trail.push(h); if (trail.length > 60) trail.shift(); }
     navDir = back ? "back" : "fwd";
     await routePage();
-    if (!cssStarted) requestAnimationFrame(() => setTimeout(loadFullCss, 0)); // 3.99.699: right after the first screen is drawn
+    if (!cssStarted || restLeft().length) requestAnimationFrame(() => setTimeout(() => { loadFullCss(); loadRest(); }, 0)); // 3.99.699: right after the first screen is drawn
     if (navigation !== navs || (location.hash || "#dashboard") !== h) return;
     esignAfterPage(h);
     const again = shownHash === h;
@@ -5194,7 +5226,11 @@
     try { if (id) arg = decodeURIComponent(id); } catch { /* A pasted link may contain a literal percent sign. */ }
     const V = window.EO_VIEWS || {};
     // 3.99.699: only the sign in screen and the dashboard are drawn with the small first stylesheet
-    if (!cssStarted && (S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key))) await loadFullCss();
+    // 3.99.871: any other page also waits for the sections that come after the first screen
+    if ((S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key)) && !(await allReady()) && key !== "dashboard") {
+      toast("A part of the portal did not load. Check the internet and open the page again.", true);
+      if (!V[key] && !BUILTIN[key] && S.session) { location.replace("#dashboard"); return; }
+    }
     if (!S.session) {
       stopTimers();
       forgetPages();
@@ -5210,7 +5246,7 @@
     if (recovering) { recovering = false; return renderSetPassword(true); }
     if (linkError) { toast(linkError + " You are already signed in."); linkError = ""; }
     if (!S.profile) await loadProfile();
-    if (!cssStarted && S.profile?.status !== "active") await loadFullCss(); // 3.99.699: the applicant / waiting pages
+    if (S.profile?.status !== "active") await allReady(); // 3.99.699: the applicant / waiting pages
     if (!S.profile) {
       authFrame("Sign In", `<div class="wbody login-form">${brandBlock()}<p>Your profile could not be loaded. Check your internet connection and try again.</p>
         <div class="login-links"><button class="btn" id="npRetry">Try Again</button><button class="btn" id="npOut">Sign Out</button></div></div>`);

@@ -451,6 +451,7 @@
       sb.rpc("co_delivered", { p_order: oid }).then((r) => (r.error ? null : r.data), () => null), // 3.56: what is charged as delivered
       sb.from("order_tracking").select("*").eq("order_id", oid).order("at").then((r) => (r.error ? null : r.data || []), () => null), // 3.88
       teamOf(oid)]); // 3.99.233
+    const shares = E.sharedBoxes(); // 3.99.871: asked together with the order (it never fails: an error is an empty list)
     const [{ data: o, error }, bx0, more0] = await Promise.all([
       (nos ? sb.from("customer_orders").select("*, customers(*)").in("order_no", nos) : sb.from("customer_orders").select("*, customers(*)").eq("id", id)).maybeSingle(), nos ? null : boxesOf(id), nos ? null : moreOf(id)]);
     if (!here()) return;
@@ -461,7 +462,7 @@
     const [inv, urls, shared] = await Promise.all([
       o.invoice_id ? sb.from("invoice_balances").select("*").eq("id", o.invoice_id).maybeSingle().then((r) => r.data, () => null) : null,
       o.delivery_photos?.length ? E.signedMap(o.delivery_photos) : new Map(),
-      E.openBoxes((bx.data || []).map((b) => b.serial_no).filter(Boolean))]); // 3.99.742
+      E.openBoxes((bx.data || []).map((b) => b.serial_no).filter(Boolean), shares)]); // 3.99.742
     o._asg = asg;
     if (!here()) return;
     (bx.data || []).forEach((b) => { b._open = shared.get(b.serial_no) || null; });

@@ -1086,11 +1086,8 @@
     .then((r) => new Map((r.error ? [] : r.data || []).map((o) => [o.customer_id, o])), () => new Map());
   V.customers = async () => {
     E.shell("customers", "Customers", `
-      <div class="options"><fieldset class="opt" style="flex:1 1 320px"><legend>Search</legend>
-        <form id="cuForm" class="fields wide">
-          <label for="cuQ">Name / Account</label><input type="search" id="cuQ" placeholder="Name, account no, business or phone">
-        </form></fieldset></div>
-      <div class="btnrow"><button type="button" class="btn primary" id="cuGo">${ic("search")} Search</button>${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a><a class="btn" href="#reach">${ic("chat")} Reach Customers</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Store Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
+      <form id="cuForm" class="find-row" role="search"><input type="search" id="cuQ" placeholder="Name, account no, business or phone" aria-label="Search customers"><button type="submit" class="btn primary" id="cuGo">${ic("search")} Search</button></form>
+      <div class="btnrow act-tiles cu-acts">${E.canWrite("customers") ? `<a class="btn" href="#newcustomer">${ic("plus")} New Customer</a><a class="btn" href="#reach">${ic("chat")} Reach Customers</a>` : ""}<button type="button" class="btn" id="cuShops" aria-pressed="false">${ic("lock")} Store Accounts</button>${isStaff() ? `<button type="button" class="btn" id="cuTop">${ic("crown")} Rank</button>` : ""}
 </div>
       <div id="cuRes">${busy("Searching")}</div>`);
     const fresh = E.loadGuard();
@@ -1129,7 +1126,6 @@
       E.setRecords(`Customers: ${rows.length}`);
     };
     $("#cuForm").onsubmit = (e) => { e.preventDefault(); run(); };
-    $("#cuGo").onclick = run;
     if ($("#cuTop")) $("#cuTop").onclick = topCustomers;
     $("#cuShops").onclick = (e) => { const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); b.classList.toggle("on", on); run(); };
     run();
@@ -2998,8 +2994,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   // every box of that batch. 3.99.39: a summary on top (sold boxes, total amount sold, shipping, released, arrival and
   // sold dates, company) and a clean table; the print shows only the invoice no and the date sold of each sold box
   // 3.99.742: the OPEN BOXES (SQL 313) of these serial nos: a box shared by two or more orders, with the pcs that are left
-  E.openBoxes = async (serials) => {
-    const sh = await E.allRows(() => sb.from("box_shares").select("serial_no").order("serial_no")).then((r) => { E.openBoxOn = !r.error; return new Set((r.data || []).map((x) => x.serial_no)); }, () => { E.openBoxOn = false; return new Set(); });
+  // 3.99.871: sharedBoxes can be asked before the boxes of a page are known, so the page waits one time less
+  E.sharedBoxes = () => E.allRows(() => sb.from("box_shares").select("serial_no").order("serial_no")).then((r) => { E.openBoxOn = !r.error; return new Set((r.data || []).map((x) => x.serial_no)); }, () => { E.openBoxOn = false; return new Set(); });
+  E.openBoxes = async (serials, shared = E.sharedBoxes()) => {
+    const sh = await shared;
     const want = [...new Set(serials)].filter((x) => sh.has(x)), out = new Map();
     for (let i = 0; i < want.length; i += 150) {
       const { data } = await sb.from("box_book").select("serial_no, qty, state, is_open, pcs_out, pcs_left").eq("shared", true).in("serial_no", want.slice(i, i + 150)).then((r) => r, () => ({ data: [] }));

@@ -19,7 +19,7 @@
   const no344 = (e) => /application_|PGRST202|schema cache/i.test(`${e?.code} ${e?.message}`);
   const NEED = `<div class="empty">Applications are not ready. Server update 344 is missing.</div>`;
   const bad = (error, text) => fail(error, error?.code === "PGRST202" ? "Server update 344 is missing" : text);
-  // 3.99.872: the portal says "card", not "proof" (asked by EMON HASAN); the server (SQL 344) still sends its first words
+  // 3.99.873: the portal says "card", not "proof" (asked by EMON HASAN); the server (SQL 344) still sends its first words
   const SAY = { "READY FOR PROOF": "MAKE THE CARD", "PROOF TO APPROVE": "READY TO APPROVE" };
   const apps = (args = {}) => Promise.resolve(sb.rpc("application_list", args)).then((r) => (r.error ? { error: r.error, rows: [] } : { rows: (r.data || []).map((a) => ({ ...a, status: SAY[a.status] || a.status })) }), (error) => ({ error, rows: [] }));
   const statusPill = (a) => `<span class="pill ${TONE[a.tone] || "pending"}">${esc(a.status)}</span>`;
