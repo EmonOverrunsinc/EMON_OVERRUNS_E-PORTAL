@@ -168,6 +168,9 @@ update_portal() {
   fi
   [ "$changed" = 1 ] && [ -n "$(docker ps -q -f name=supabase-edge-functions)" ] && docker restart supabase-edge-functions >/dev/null
   # newer copies of these scripts, when main has them
+  if [ -f /usr/local/bin/emon-mirror ] && [ -f "$dir/tools/backup-server/move-to-main.py" ]; then
+    install -m 755 "$dir/tools/backup-server/move-to-main.py" /usr/local/bin/emon-mirror.new && mv /usr/local/bin/emon-mirror.new /usr/local/bin/emon-mirror
+  fi
   if [ -f "$dir/tools/backup-server/standby.sh" ]; then
     install -m 755 "$dir/tools/backup-server/standby.sh" "$BASE/bin/standby.sh.new" && mv "$BASE/bin/standby.sh.new" "$BASE/bin/standby.sh"
     install -m 644 "$dir/tools/backup-server/mirror-files.mjs" "$BASE/bin/mirror-files.mjs"
@@ -257,6 +260,23 @@ SQL
   } | docker exec -i supabase-db psql -U supabase_admin -d postgres -X -q 2>&1 >/dev/null | grep -E 'ERROR|WARNING' | sed 's/^/pg_restore: error: /'
 }
 
+# The regular copy (emon-mirror, every 5 minutes) sends only what changed. When a SQL file changed the live database
+# itself, it calls this: everything new, tables and functions too. It has checked first that this PC has nothing of its own.
+full_copy() {
+  exec 9>"$BASE/copy.lock"; flock -w 600 9 || die "a copy is running already"
+  [ -f "$LIVE_FLAG" ] && die "the standby is in use"
+  mkdir -p "$BASE/logs" "$BASE/backups"; start
+  local out; out=$BASE/backups/$(TZ=Asia/Manila date +%F)
+  rm -rf "$out.part"; mkdir -p "$out.part"
+  dump_cloud "$out.part" || { rm -rf "$out.part"; die "the live database did not answer"; }
+  rm -rf "$out"; mv "$out.part" "$out"
+  rm -f "$BASE/last-copy-ok.txt"   # while it loads, the standby may not take over with half a copy
+  load_local "$out" || die "the copy could not be loaded"
+  if grep -E '^pg_restore: error' "$BASE/logs/last-load-errors.txt" | grep -vq 'already exists'; then die "the copy loaded with problems (see $BASE/logs/last-load-errors.txt)"; fi
+  echo "OK $(TZ=Asia/Manila date '+%Y-%m-%d %H:%M')" | tee "$BASE/last-copy-ok.txt" > "$BASE/last-copy.txt"; write_status
+  ls -1d "$BASE"/backups/????-??-?? 2>/dev/null | sort | head -n "-$KEEP_DAYS" | while read -r d; do rm -rf "$d"; done
+}
+
 # 2. Load that copy into this PC's database, replacing what the standby had.
 load_local() {
   local out=$1 c=/tmp/emon-restore errs=$BASE/logs/last-load-errors.txt
@@ -344,6 +364,8 @@ copy() {
 
 status() {
   local up total
+  [ -f "$BASE/mirror/last.json" ] && emon-mirror status
+  [ -f "$STATUS_DIR/HOLD" ] && echo "PAUSED           : copies and the automatic switch are paused"
   total=$(dc ps -a --format '{{.Name}}' 2>/dev/null | wc -l)
   up=$(dc ps --status running --format '{{.Name}}' 2>/dev/null | wc -l)
   echo "Programs running : $up of $total"
@@ -430,6 +452,7 @@ go_live() {
 }
 
 go_back() {
+  if [ -f "$LIVE_FLAG" ] && [ -f "$BASE/mirror/last.json" ]; then die "use 'sudo emon-mirror back': it brings the last records over first"; fi
   start
   local stamp; stamp=$(TZ=Asia/Manila date +%Y-%m-%d_%H%M); local out=$BASE/used-standby-$stamp
   mkdir -p "$out"
@@ -550,7 +573,11 @@ resume() {
 
 case "${1:-status}" in
   status) status ;;
-  copy) if [ -f "$STATUS_DIR/HOLD" ]; then say "Copies are paused after a switch-over (run 'emon-standby resume' when the standby's work is on the live server)"; else copy; fi ;;
+  copy) if [ -f "$STATUS_DIR/HOLD" ]; then say "Copies are paused after a switch-over (run 'emon-standby resume' when the standby's work is on the live server)"
+        elif [ -f "$BASE/mirror/last.json" ]; then update_portal; emon-mirror sync
+        else copy; fi ;;
+  full-copy) full_copy ;;
+  write-status) write_status ;;
   go-live) go_live "by hand" "${2:-}" ;;
   go-back) go_back ;;
   resume) resume ;;
