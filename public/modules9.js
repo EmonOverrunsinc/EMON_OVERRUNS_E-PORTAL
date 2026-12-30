@@ -459,8 +459,7 @@
   // 3.99.872 (SQL 355): WRITE THE NFC, the first time and again. Every writing gets its own new code from the server, so the
   // one before is OLD and useless as soon as the new one is read back; the ID card and its QR code stay. The chip of another
   // card is refused before anything is written. A blank chip in a printed card: its QR code is scanned first.
-  async function writeNfc(card, name, chip, after) {
-    if (chip?.state && !(await E.confirmBox(`Write a new NFC for <b>${esc(name)}</b>, card <b>${esc(unbroken(card.card_no))}</b>? The old NFC stops. The ID card stays the same.`, { title: "Write NFC Again", ok: "Write NFC" }))) return;
+  function writeNfc(card, after) {
     let got = null, qr = "";
     const hold = () => E.nfcScan(() => (got.qr ? scanQr() : E.nfcWrite(got.code, () => checkChip(card, after, true))), { title: "Write NFC", hint: `Hold card ${unbroken(card.card_no)} on the back of the phone and keep it there.`, any: true, ask: async (id, code) => {
       const { data, error } = await sb.rpc("card_nfc_new", { p_card: card.id, p_chip: id, p_code: code, p_qr: qr });
@@ -470,6 +469,14 @@
     const scanQr = () => E.scanDialog((t) => { qr = String(t || "").trim(); hold(); }, { title: "Scan the ID Card", hint: `This chip is new. Scan the QR code on the back of card ${card.card_no}.`, photo: false });
     hold();
   }
+  // 3.99.875 (SQL 357): a written NFC shows its date, its status and Revoke, no Write; after Revoke it can be written again
+  const nfcDone = (chip) => chip?.state === "ok" && !chip.unfinished;
+  async function revokeNfc(card, name, after) {
+    if (!(await E.confirmBox(`Revoke the NFC of <b>${esc(name)}</b>, card <b>${esc(unbroken(card.card_no))}</b>? It stops at once. The ID card stays the same, and you can write the NFC again.`, { title: "Revoke NFC", ok: "Revoke", danger: true }))) return;
+    const { error } = await sb.rpc("card_nfc_revoke", { p_card: card.id });
+    if (error) return fail(error, error.code === "PGRST202" ? "Server update 357 is missing" : "Could not revoke the NFC");
+    toast(`NFC revoked · ${card.card_no}`); after?.();
+  }
   const unbroken = (t) => String(t || "").replace(/EOID-[\d-]+/g, (n) => n.replace(/-/g, "\u2011")); // the number stays on one line
   // 3.99.849 (SQL 345): the chip is read again and the server compares it with the card: NFC MATCH OK, OLD NFC or NFC REVOKED
   function checkChip(card, after, written = false) { // written: it was written just now, and it becomes the NFC of the card
@@ -477,15 +484,15 @@
       const { data, error } = await sb.rpc("card_chip_check", { p_card: card.id, p_code: code, p_chip: chip, p_new: false });
       if (error) return fail(error, error.code === "PGRST202" ? "Server update 345 is missing" : "Could not check the chip");
       const ok = data.state === "ok" && !data.read && !data.unfinished;
-      toast(ok ? (written ? `New NFC OK · ${card.card_no}${data.old ? " · the old NFC stopped" : ""}` : `NFC match OK · ${card.card_no}`)
+      toast(ok ? (written ? `NFC written · ${card.card_no}` : `NFC match OK · ${card.card_no}`)
         : data.read === "old" ? "OLD NFC. It does not work any more." : data.read === "copy" ? "COPIED CARD. This is not the chip of this ID card." : written ? "The new NFC is not finished. Write it again." : `This chip does not match card ${card.card_no}.`, !ok); after?.();
     }, { title: "Check NFC Chip", hint: `Hold card ${unbroken(card.card_no)} on the back of the phone again.`, any: true,
       ask: written ? null : async (_chip, code) => { const no = String(code || "").split("|")[1]; return no && no !== card.card_no ? unbroken(`This is card ${no}, not card ${card.card_no}. Nothing was changed.`) : ""; } });
   }
   // The status of a chip, one look everywhere: on the card, on the employee page and in My Profile
   const chipDate = (at) => (at ? mdy(new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })) : "");
-  const chipPill = (chip, id, press) => { const open = !!chip.unfinished, good = chip.state === "ok" && !open, day = open ? "" : chipDate(chip.at);
-    return `<button type="button" class="nfc-st ${good ? "ok" : "bad"}" id="${id}"${press ? ' title="Check the chip again"' : " disabled"}>${ic(good ? "check" : "x")}<b>${good ? "VERIFIED · NFC MATCH OK" : open ? "NEW NFC NOT FINISHED" : "NFC REVOKED"}</b>${day ? `<small>${ic("lock")} ${esc(day)}</small>` : ""}${good && chip.old ? "<small>OLD NFC STOPPED</small>" : ""}</button>`; };
+  const chipPill = (chip, id, press) => { const open = !!chip.unfinished, good = chip.state === "ok" && !open, day = open ? "" : chipDate(good && chip.written_at || chip.at);
+    return `<button type="button" class="nfc-st ${good ? "ok" : "bad"}" id="${id}"${press ? ' title="Check the chip again"' : " disabled"}>${ic(good ? "check" : "x")}<b>${good ? "VERIFIED · NFC MATCH OK" : open ? "NEW NFC NOT FINISHED" : "NFC REVOKED"}</b>${day ? `<small>${ic("lock")} ${good ? "WRITTEN " : ""}${esc(day)}</small>` : ""}</button>`; };
   const writeWord = (chip) => (chip?.state || chip?.unfinished ? "Write NFC Again" : "Write NFC");
   // 3.99.858 (SQL 349): My Profile, once the chip is written: the employee holds the own card on the phone and sees VERIFIED
   async function myNfcCard(before) {
@@ -514,8 +521,10 @@
     if (error) { el.innerHTML = ""; return; }
     const phone = canWriteChip(), reader = E.nfcKind?.() === "reader", again = (t) => empNfc(em, el, t);
     const none = (t) => `<span class="nfc-st none">${ic("nfc")}<b>${t}</b></span>`;
-    const put = phone && nfc ? `<button type="button" class="btn small" id="emNfcPut">${ic("nfc")} ${writeWord(chip)}</button>` : "";
-    const bindPut = () => { if (put) $("#emNfcPut", el).onclick = () => writeNfc(card, fullName(em).toUpperCase(), chip, () => again()); };
+    const put = !nfc ? "" : nfcDone(chip) ? `<button type="button" class="btn small danger" id="emNfcOff">${ic("x")} Revoke</button>` : phone ? `<button type="button" class="btn small" id="emNfcPut">${ic("nfc")} ${writeWord(chip)}</button>` : "";
+    const bindPut = () => { const on = $("#emNfcPut", el), off = $("#emNfcOff", el);
+      if (on) on.onclick = () => writeNfc(card, () => again());
+      if (off) off.onclick = () => revokeNfc(card, fullName(em).toUpperCase(), () => again()); };
     if (!chip?.state && !chip?.unfinished) { el.innerHTML = none(!card ? "NO ID CARD IN USE" : !nfc ? "CARD WITHOUT NFC" : "NFC NOT WRITTEN YET") + put; bindPut(); return; }
     el.innerHTML = `${chipPill(chip, "emNfcSt")}${phone || reader ? `<button type="button" class="btn small" id="emNfcChk">${ic("nfc")} Check Card</button>` : ""}${put}
       ${tapped || (chip.verified_at ? `<small>Verified by the employee ${esc(chipDate(chip.verified_at))}</small>` : "")}`;
@@ -569,9 +578,9 @@
       received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
       old: relBtns }[at] || "";
-    // its status (press it to check the chip again) and Write NFC, the first time or again
+    // its status (press it to check the chip again) and Revoke; not written or revoked: Write NFC
     const st = chip?.state || (chip?.unfinished ? "unfinished" : ""), nfcSt = !hasChip || !st ? "" : chipPill(chip, "idcChk", canWriteChip());
-    const nfcBtn = nfcSt + (hasChip && canWriteChip() ? act("idcNfc", writeWord(chip), "nfc") : "");
+    const nfcBtn = nfcSt + (!hasChip ? "" : nfcDone(chip) ? act("idcNfcOff", "Revoke NFC", "x", "danger") : canWriteChip() ? act("idcNfc", writeWord(chip), "nfc") : "");
     // the stamp on the screen: DRAFT ONLY until the card is given, then RELEASED, then ACTIVE (the print has none)
     const stamp = expired || em.frozen_at ? "" : at === "collected" ? " st-rel" : at === "active" ? " st-act" : "";
     if (app) {
@@ -675,7 +684,8 @@
       toast(`Bill ${bill.cv_no} can be paid until ${mdy(till)}.`); again();
     };
     if ($("#idcChk", el)) $("#idcChk", el).onclick = () => checkChip(card, again);
-    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => writeNfc(card, fullName(em).toUpperCase(), chip, again);
+    if ($("#idcNfc", el)) $("#idcNfc", el).onclick = () => writeNfc(card, again);
+    if ($("#idcNfcOff", el)) $("#idcNfcOff", el).onclick = () => revokeNfc(card, fullName(em).toUpperCase(), again);
     if ($("#idcPrint", el)) $("#idcPrint", el).onclick = async () => {
       // 3.99.391: printing / downloading needs the Director's ID card (scanned) and PIN
       const auth = await directorAuth(`Print / download ID card ${card.card_no}`); if (!auth) return;
@@ -913,5 +923,5 @@
     if (open) $("[data-open]", m.el).onclick = () => { m.close(); location.hash = "employee/" + r.data.employee_id; };
   }
 
-  Object.assign(E, { myNfcCard, empNfc, writeNfc, writeWord, chipPill, canWriteChip, empSignPath, cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, printReissueApp, empSignature }); // idCardSheet: for the print checks
+  Object.assign(E, { myNfcCard, empNfc, writeNfc, writeWord, nfcDone, revokeNfc, chipPill, canWriteChip, empSignPath, cardChoice, appSubmitted, saveApprovedCard, retryCardPdfs, idCardTab, cardCheck, showCardCheck, idCardSheet: sheet, resignCards, directorAuth, tempPinCheck, esignBox, printReissueApp, empSignature }); // idCardSheet: for the print checks
 })();

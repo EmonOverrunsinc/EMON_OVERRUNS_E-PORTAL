@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.874"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.875"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.874"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.875"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1658,7 +1658,7 @@
       const { data, error } = await sb.rpc("card_nfc_open", { p_code: scanned, p_name: thisDevice(), p_chip: chip }).then((x) => x, () => ({ error: {} }));
       return error ? (error.code === "PGRST202" ? { state: await nfcNote() } : { state: "error" }) : data || {};
     };
-    const NFC_NO = { copy: "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told.", old: "<b>OLD NFC.</b> It does not work any more. Use your card with the new NFC, or scan its QR code.",
+    const NFC_NO = { copy: "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told.", old: "<b>OLD NFC.</b> It does not work any more. Scan the QR code of your ID card, or ask EMON HASAN.",
       unfinished: "<b>The new NFC is not finished.</b> Ask EMON HASAN to check your ID card, or scan its QR code.", error: "The ID card could not be checked. Check your internet connection and try again." };
     const show = (sel, on) => ($(sel).hidden = !on);
     const msg = (cls, html) => { const m = $("#clMsg"); m.className = "hint small " + cls; m.innerHTML = html; m.hidden = !html; };

@@ -1193,6 +1193,25 @@ test("a new NFC on the same ID card stops the old one everywhere", { skip }, () 
   assert.equal(as("boss", `${legacy} ${ask("n1", A, QR)} reset role; select count(*) from private.employee_card_chips_new n where n.key_hash = private.nfc_hash(split_part(:'n1', '|', 3));`, o), "write\n1");
   for (const f of [`card_nfc_new('${EMP}', '${A}')`, "nfc_cards()"]) { assert.throws(() => as("money", `select public.${f}`), /Only the Director/); assert.throws(() => as(null, `select public.${f}`), /permission denied/); }
 });
+// SQL 357: Revoke stops the NFC without a new one; then it is written again
+test("a revoked NFC is useless at once, the ID card stays, and it can be written again", { skip }, () => {
+  const A = "04A1B2C3D4E5F6", QR = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))", o = { session: "50000000-0000-4000-8000-000000000001", headers: JSON.stringify({ "x-client-info": "supabase-js-web/2 eo-device/boss-device-0123456789" }) };
+  const mine = `${CARD345} reset role; set local session_replication_role = replica; update public.employees set profile_id = null where profile_id = '${U.boss}'; update public.employees set profile_id = '${U.boss}' where id = '${EMP}'; update public.employee_cards set stage = 'active' where id = :'card';
+    update private.employee_card_keys set secret = upper(secret) where card_id = :'card'; set local session_replication_role = origin; set local role authenticated; select public.card_chip_check(:'card', ${QR}, '${A}', true) \\g /dev/null
+`;
+  const write = (v) => `select public.card_nfc_new(:'card', '${A}') ->> 'code' as ${v} \\gset\n select public.card_chip_check(:'card', :'${v}', '${A}') ->> 'state';`, off = "select public.card_nfc_revoke(:'card') ->> 'state';";
+  const auth = (code) => `select coalesce(public.card_authorize(${code}, '${A}') ->> 'why', 'ok');`, open = (code) => `select public.card_nfc_open(${code}, 'phone', '${A}') ->> 'state';`, OLD = "OLD NFC. It does not work any more.";
+  const anon = "select set_config('request.jwt.claims', '{\"role\":\"anon\"}', true), set_config('request.jwt.claim.sub', '', true) \\g /dev/null\n set local role anon;";
+  // written before 355 (the code of the QR), revoked, written, revoked again, written again
+  assert.equal(as("boss", `${mine} ${auth(QR)} ${off} ${auth(QR)} ${off} select coalesce(public.card_chip_check(:'card', ${QR}, '${A}') ->> 'read', ''); ${write("n1")} ${auth(":'n1'")} ${off} ${auth(":'n1'")} ${write("n2")} ${auth(":'n2'")} ${auth(":'n1'")}
+    ${anon} ${open(":'n1'")} ${open(QR)} ${open(":'n2'")} select public.card_state(${QR}) ->> 'state' <> 'invalid';`, o),
+  ["ok", "revoked", OLD, "revoked", "old", "ok", "ok", "revoked", OLD, "ok", "ok", OLD, "old", "old", "ok", "t"].join("\n"));
+  // the status REVOKED of a check stops the sign in too, until the card is checked again; the written date stays at a check
+  assert.equal(as("boss", `${mine} ${write("n1")} select public.card_chip_check(:'card', '', '${A}') ->> 'state'; ${anon} ${open(":'n1'")}`, o), "ok\nrevoked\nold");
+  assert.equal(as("boss", `${mine} reset role; update private.employee_card_chips set written_at = '2026-12-01'; set local role authenticated; select (public.card_chip_check(:'card', ${QR}, '${A}') ->> 'written_at')::date;`, o), "2026-12-01");
+  assert.throws(() => as("boss", `${CARD345} ${off}`), /not written yet/);
+  assert.throws(() => as("money", `select public.card_nfc_revoke('${EMP}')`), /Only the Director/); assert.throws(() => as(null, `select public.card_nfc_revoke('${EMP}')`), /permission denied/);
+});
 test("a chip of another ID card is never written over, also an old chip", { skip }, () => {
   const A = "04A1B2C3D4E5F6", B = "04FFFFFFFFFFFF", C = "04111111111111", QR = "'EMONID|EOID-2026-9345|' || upper(repeat('ab', 20))";
   const ask = (card, chip, code = "''") => `select r ->> 'code' as n1, coalesce(r ->> 'why', 'write') as said from public.card_nfc_new(:'${card}', '${chip}', ${code}, ${QR}) r \\gset\n select :'said';`;
