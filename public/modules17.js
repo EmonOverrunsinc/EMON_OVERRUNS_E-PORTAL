@@ -219,16 +219,16 @@
       try {
         const me = await where(), d = distM(me, pin), near = d <= pin.radius_m + Math.min(Math.max(me.acc || 0, 0), 100);
         btn.hidden = !near;
-        say(near ? "" : `${ic("pin")} You are ${kmText(d)} from the shop. <b>${btn.dataset.door === "open" ? "Open Now" : "Closed Now"}</b> shows at the shop. <button type="button" class="linkbtn" id="osDoorAgain">Check again</button>`);
-      } catch (er) { btn.hidden = true; say(`${esc(er.message)} <button type="button" class="linkbtn" id="osDoorAgain">Check again</button>`); }
+        say(near ? "" : `${ic("pin")} You are ${kmText(d)} from the store. <b>${btn.dataset.door === "open" ? "Open Now" : "Closed Now"}</b> shows at the store. <button type="button" class="linkbtn" id="osDoorAgain">Check Again</button>`);
+      } catch (er) { btn.hidden = true; say(`${esc(er.message)} <button type="button" class="linkbtn" id="osDoorAgain">Check Again</button>`); }
       if ($("#osDoorAgain")) $("#osDoorAgain").onclick = () => { say("Checking your location…"); check(); };
     };
     Promise.resolve(sb.rpc("outlet_door_pin", { p_outlet: o.id })).then(({ data, error }) => {
       if (error) return say(/outlet_door_pin|PGRST202|schema cache|function/i.test(`${error.code} ${error.message}`) ? "OPEN NOW is not ready: server updates 252 and 324 are missing." : esc(E.whyText(error)));
       pin = Array.isArray(data) ? data[0] : data;
-      if (!pin) return say("The shop is not marked on the map yet. EMON HASAN marks it in Settings > Locations > Mark Places.");
+      if (!pin) return say("The store is not marked on the map yet. EMON HASAN marks it in Settings > Locations > Mark Places.");
       check(); timer = setInterval(check, 60000);
-    }, () => say("Could not check the shop's location."));
+    }, () => say("Could not check the store's location."));
     btn.onpointerdown = doorClick;
     btn.onclick = async () => {
       if (btn.disabled) return;
@@ -486,7 +486,7 @@
       <!-- 3.99.650: no money boxes at the top of the Stores page -->
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3>${busy()}</section>` : ""}${storeBars(act, m)}`}
       ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a>${E.S.mainDirector ? `<a class="os-tile" href="#salescheck">${ic("check")}<span>Verify Sales</span></a>` : ""}</nav>` : ""}
-      <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your shop is closed." : "No shop is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
+      <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your store is closed." : "No store is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
       ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden · records kept</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
     rankCards($("#olBody"), m);
     if (isAdmin()) storeFlow($("#olFlow"), act.map((r) => r.o)).catch(() => {}); // 3.99.500 · 3.99.536: the Director only
@@ -517,12 +517,12 @@
   // ---------- add or change a shop ----------
   async function editOutlet(o, count = 0, code = "") {
     const v = (k, d = "") => esc(o?.[k] ?? d);
-    const m = E.modal(o ? `${o.code} · Edit Shop Details` : `Add Store · ${code || `SHOP-${count + 1}`}`, `<div class="formgrid ol-form shop-details-form">
+    const m = E.modal(o ? `${o.code} · Edit Store Details` : `Add Store · ${code || `SHOP-${count + 1}`}`, `<div class="formgrid ol-form shop-details-form">
         ${o?.branch_id ? `<div class="span2"><label>Branch ID</label><input value="${esc(String(o.branch_id).replace(/^EO-/, ""))}" readonly class="ro" title="Made by the system, never changed"></div>` : ""}
         <div><label for="olCode">Branch Code</label><input id="olCode" maxlength="30" value="${esc(o ? o.code : code || `SHOP-${count + 1}`)}" readonly class="ro" title="Given by the system"></div>
         <div><label for="olName">Store Name *</label><input id="olName" maxlength="120" value="${v("name", "RETAIL OUTLET")}" required></div>
         <div class="span2"><label for="olAddr">Address</label><input id="olAddr" maxlength="300" value="${v("address")}"></div>
-        <div class="span2"><label for="olMap">Google Maps Location <button type="button" class="linkbtn" id="olMapTry">Check on Google Maps</button></label><input id="olMap" maxlength="1000" data-case="keep" placeholder="Paste the Google Maps link of the shop" value="${v("map_url")}"></div>
+        <div class="span2"><label for="olMap">Google Maps Location <button type="button" class="linkbtn" id="olMapTry">Check on Google Maps</button></label><input id="olMap" maxlength="1000" data-case="keep" placeholder="Paste the Google Maps link of the store" value="${v("map_url")}"></div>
         <div><label for="olOpen">Opens at</label><input id="olOpen" type="time" step="300" value="${esc(to24(o?.opens) || (o ? "" : "09:00"))}"></div>
         <div><label for="olClose">Closes at</label><input id="olClose" type="time" step="300" value="${esc(to24(o?.closes) || (o ? "" : "21:00"))}"></div>
         <div><label for="olRent">Monthly Rental</label><input id="olRent" type="number" min="0" step="0.01" value="${v("monthly_rent", "0")}"></div>
@@ -537,9 +537,9 @@
         opens: hourText($("#olOpen", m.el).value) || null, closes: hourText($("#olClose", m.el).value) || null, monthly_rent: num($("#olRent", m.el).value),
         rent_day: Number($("#olDay", m.el).value) || null, notes: $("#olNote", m.el).value.trim() || null }; // 3.99.714: no Open / Closed option (a store without sales is hidden by itself)
       const mapUrl = $("#olMap", m.el)?.value.trim() || null;
-      if (mapUrl && !/^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)\//i.test(mapUrl)) return toast("Please paste a Google Maps link (https://maps.google.com/… or https://maps.app.goo.gl/…).", true);
+      if (mapUrl && !/^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)\//i.test(mapUrl)) return toast("Paste a Google Maps link (https://maps.google.com/… or https://maps.app.goo.gl/…).", true);
       if (mapUrl || o?.map_url) row.map_url = mapUrl;
-      if (!row.code || !row.name) return toast("Please enter a shop name.", true);
+      if (!row.code || !row.name) return toast("Enter the store name.", true);
       if (!$("#olRent", m.el).reportValidity() || !$("#olDay", m.el).reportValidity()) return;
       e.target.disabled = true;
       let r = o ? await sb.from("outlets").update(row).eq("id", o.id).select().single() : await sb.from("outlets").insert(row).select().single();
@@ -548,7 +548,7 @@
         r = o ? await sb.from("outlets").update(row).eq("id", o.id).select().single() : await sb.from("outlets").insert(row).select().single();
       }
       e.target.disabled = false;
-      if (r.error) return fail(r.error, /duplicate|unique/i.test(r.error.message) ? `The code ${row.code} is already used.` : "Could not save the outlet");
+      if (r.error) return fail(r.error, /duplicate|unique/i.test(r.error.message) ? `The code ${row.code} is already used.` : "Could not save the store");
       const lease = o ? [] : Array.from($("#olLease", m.el)?.files || []);
       // 3.99.649: a new store starts with no Store Account: the Director chooses it (Store Account window)
       m.close(); toast(o ? "Store saved." : `${row.code} added. Choose its Store Account on the store page.`);
@@ -677,7 +677,7 @@
       boss && rs.k === "paid" && rs.next ? act("olNextRent", "receipt", `Next Rent <small>${dDay(rs.next)}</small>`, " is-info") : "", // 3.99.731
       boss || edit ? act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Others"),
-      boss ? act("olEdit", "edit", "Edit Shop") : ""].join("");
+      boss ? act("olEdit", "edit", "Edit Store") : ""].join("");
     const door = doorOk && (boss || canDoor) ? doorLine(o, canDoor) : "";
     $("#olBody").innerHTML = `
       <section class="os-hero">
@@ -690,7 +690,7 @@
       </section>
       ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store opens again tomorrow.</span></div>` : ""}
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
-      <nav class="os-tiles" aria-label="Shop actions">${tiles}</nav>${door}
+      <nav class="os-tiles" aria-label="Store actions">${tiles}</nav>${door}
       <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${E.many(cos.length, "time")}`)}${box("left", "Cash Left", drawer, week ? "Last 7 days" : "This month")}
         <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Used ${inP} PHP ${peso(usedM)} (rent · bank · bills · account payments)</span></div></div>
       ${mine || week || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
@@ -759,14 +759,14 @@
     (E.outletWeekRanks || E.outletRanks)(m).then((rk) => { // 3.99.226: the rank of THIS WEEK (Monday to Sunday) under the store logo
       const el = $("#osRank"), r = rk.get(o.id);
       if (!r || !el || el.dataset.oid !== o.id) return;
-      el.innerHTML = E.rankTag(r.rank); el.title = `Rank ${r.rank} of ${r.shops} shops · this week (Monday to Sunday)`; el.hidden = false;
+      el.innerHTML = E.rankTag(r.rank); el.title = `Rank ${r.rank} of ${r.shops} stores · this week (Monday to Sunday)`; el.hidden = false;
     });
     E.achievements("outlet", o.id).then((a) => { const p = $("#osAchTab"); if (p && p.dataset.oid === o.id) p.innerHTML = E.achHtml(a, "outlet"); });
     $$("[data-del]").forEach((b) => (b.onclick = async () => {
       const [tbl, rid] = b.dataset.del.split(":");
       if (!(await E.confirmBox("Remove this record? This cannot be undone.", { title: "Remove", ok: "Remove", danger: true }))) return;
       const r = await sb.from(tbl).delete().eq("id", rid);
-      if (r.error) return fail(r.error, "Could not remove"); toast("Removed successfully."); E.route();
+      if (r.error) return fail(r.error, "Could not remove"); toast("Removed."); E.route();
     }));
     $$("[data-files]").forEach((b) => (b.onclick = () => {
       const list = filesOf(b.dataset.files);
@@ -819,7 +819,7 @@
           <div class="os-dr-row main" role="status"><span>Cash in the drawer</span><b id="osDrShould">PHP 0.00</b></div></section>
         <div><label for="osOut">Cash Out <button type="button" class="linkbtn os-all" id="osAll">All</button></label><input id="osOut" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
-        <div class="span2 ol-left"><span>Cash Left in the Shop</span><b id="osLeft">PHP 0.00</b></div>`}
+        <div class="span2 ol-left"><span>Cash Left in the Store</span><b id="osLeft">PHP 0.00</b></div>`}
         <div class="span2 os-pcs-f"><label for="osPcs">Quantity <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
         ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
@@ -904,7 +904,7 @@
       if (r.error && "pcs_sold" in data && /pcs_sold|PGRST204|schema cache/i.test(r.error.message || "")) { delete data.pcs_sold; r = await put(); } // no pcs column: saved without it
       if (r.error || !r.data) {
         button.disabled = false;
-        return showError(r.error?.code === "23505" ? occupied : r.error && E.refused?.(r.error) ? `Not saved: ${E.refusedText()}` : r.error ? "Could not save the sales report. Check your connection and try again." : "This report changed or you no longer have permission to edit it. Reopen it and try again.");
+        return showError(r.error?.code === "23505" ? occupied : r.error && E.refused?.(r.error) ? `Not saved: ${E.refusedText()}` : r.error ? "Could not save the sales report. Check your connection and try again." : "This report was changed, or you may not edit it. Open it again.");
       }
       // 3.99.140: the day's expenses and the cash taken out, saved with the sales
       const outs = row ? [] : [["daily", val("osExp"), null, "DAILY OPERATION COST"], ["cashout", val("osOut"), $("#osOutN", m.el).value.trim().toUpperCase() || null, null]].filter((x) => x[1] > 0);
@@ -951,7 +951,7 @@
     const kinds = Object.entries(KIND).filter(([k]) => k !== "cashout");
     const m = E.modal(`${o.code} · ${isCash ? (row ? "Edit Cash Out" : "Cash Out") : row ? "Edit Expense" : "Expense / Bill"}`, `<div class="formgrid ol-form">
         <div><label for="oxDate">Date *</label><input id="oxDate" type="date" value="${row ? v("exp_date") : esc(pre?.date || today())}"></div>
-        ${isCash ? `<input type="hidden" id="oxKind" value="cashout">${!row && pre?.cashNow != null ? `<div class="span2 ol-prev">${ic("wallet")} Cash in the Shop <b>PHP ${peso(pre.cashNow)}</b><small>less than all: the rest goes on to the next day</small></div>` : ""}<div><label for="oxAmt">Amount *</label>${row && pre?.suggested > 0 ? `<button type="button" class="linkbtn" id="oxSuggest">Use that day’s remaining sales cash (PHP ${peso(pre.suggested)})</button>` : ""}<input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
+        ${isCash ? `<input type="hidden" id="oxKind" value="cashout">${!row && pre?.cashNow != null ? `<div class="span2 ol-prev">${ic("wallet")} Cash in the Store <b>PHP ${peso(pre.cashNow)}</b><small>less than all: the rest goes on to the next day</small></div>` : ""}<div><label for="oxAmt">Amount *</label>${row && pre?.suggested > 0 ? `<button type="button" class="linkbtn" id="oxSuggest">Use that day’s remaining sales cash (PHP ${peso(pre.suggested)})</button>` : ""}<input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
         <div class="span2"><label for="oxPayee">Cash Out To *</label><input id="oxPayee" maxlength="120" placeholder="e.g. EMON HASAN / bank deposit" value="${v("payee")}"></div>`
         : `<div><label for="oxKind">Type *</label><select id="oxKind">${kinds.map(([k, l]) => `<option value="${k}"${row?.kind === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
         <div><label for="oxPayee">Paid To</label><input id="oxPayee" maxlength="120" placeholder="Supplier / landlord / company" value="${v("payee")}"></div>
@@ -973,9 +973,9 @@
     $("#oxSave", m.el).onclick = async (e) => {
       const data = { outlet_id: o.id, exp_date: $("#oxDate", m.el).value, kind: $("#oxKind", m.el).value, payee: $("#oxPayee", m.el).value.trim().toUpperCase() || null,
         amount: num($("#oxAmt", m.el).value), note: $("#oxNote", m.el).value.trim() || null, ...(row ? {} : { created_by_name: me() }) };
-      if (!data.exp_date) return toast("Please select the date.", true);
-      if (!(data.amount > 0)) return toast("Please enter the amount.", true);
-      if (isCash && !data.payee) return toast("Please enter who took the cash (Cash Out To).", true);
+      if (!data.exp_date) return toast("Choose the date.", true);
+      if (!(data.amount > 0)) return toast("Enter the amount.", true);
+      if (isCash && !data.payee) return toast("Enter who took the cash (Cash Out To).", true);
       e.target.disabled = true;
       const once = !!row; // 3.99.285: a change goes through the Director's safe edit (every field)
       const r = once ? await sb.rpc("outlet_expense_edit", { p_id: row.id, p_date: data.exp_date, p_kind: data.kind, p_payee: data.payee, p_amount: data.amount, p_note: data.note })
@@ -1050,7 +1050,7 @@
   const STAFF_SEL = "employee_id, employees(id, first_name, middle_name, last_name, employee_no, position, profile_id)"; // 3.99.702: + middle name
   const need114 = (er, word) => (new RegExp(word).test((er && er.message) || "") ? "Server update 114 is missing" : null);
   function staffHtml(st, outlet) {
-    return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, x.employees?.position].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}${outlet ? `<button type="button" class="btn small" data-stoff="${esc(x.employee_id)}">${ic("clock")} Day Off</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Change work place" aria-label="Change work place">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
+    return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, x.employees?.position].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}${outlet ? `<button type="button" class="btn small" data-stoff="${esc(x.employee_id)}">${ic("clock")} Day Off</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Change Workplace" aria-label="Change Workplace">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
       ${outlet ? `<div class="do-list" data-offs="${esc(outlet.id)}" hidden></div>` : ""}
       ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn small" data-stadd>${ic("plus")} Assign Employee</button></div>` : ""}`;
   }
@@ -1065,10 +1065,10 @@
       el.hidden = false;
     }, () => {}));
     $$("[data-stdel]", root).forEach((b) => (b.onclick = async () => {
-      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>The portal is closed for them until you assign a new one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
+      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>EMON OVERRUNS is closed for them until you assign a new one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
       const r = await sb.from(k.tbl).delete().eq(k.col, place.id).eq("employee_id", b.dataset.stdel);
       if (r.error) return fail(r.error, "Could not remove");
-      toast("Removed successfully. The employee has been notified."); E.route();
+      toast("Removed. The employee has been notified."); E.route();
     }));
     $$("[data-stmove]", root).forEach((b) => (b.onclick = () => E.placeDialog(st.find((x) => x.employee_id === b.dataset.stmove)?.employees, () => E.route())));
     $$("[data-strole]", root).forEach((b) => (b.onclick = async () => { // 3.99.326: a company's AUTHORIZER or EMPLOYEE (SQL 152)
@@ -1083,7 +1083,7 @@
     const list = (data || []).filter((x) => !have.includes(x.id) && !["closed", "suspended", "rejected", "terminated"].includes(x.status));
     if (!list.length) return toast("No eligible employees are available.");
     const m = E.modal(`${place.label} · Assign Employee`, `<label for="oaEmp">Employee</label><select id="oaEmp">${list.map((x) => `<option value="${esc(x.id)}">${esc(empName(x))}${x.employee_no ? ` · ${esc(x.employee_no)}` : ""}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>
-      <small class="muted">Replaces the old work place.</small>`,
+      <small class="muted">Replaces the old workplace.</small>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="oaSave">${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = () => m.close();
     $("#oaSave", m.el).onclick = async (e) => {
@@ -1196,7 +1196,7 @@
     el.querySelector("#nwdFrom").onchange = (e) => { const to = el.querySelector("#nwdTo"); to.min = e.target.value; if (to.value < e.target.value) to.value = e.target.value; };
     el.querySelector("#nwdGo").onclick = async (e) => {
       const a = el.querySelector("#nwdFrom").value, b = el.querySelector("#nwdTo").value || a, btn = e.currentTarget;
-      if (!a) return toast("Please select the day.", true);
+      if (!a) return toast("Choose the day.", true);
       const days = [];
       for (let d = new Date(`${a}T00:00:00`); E.isoDay(d) <= b && days.length < 32; d.setDate(d.getDate() + 1)) days.push(E.isoDay(d));
       if (days.length > 31) return toast("At most 31 days at a time.", true);
@@ -1217,7 +1217,7 @@
       const { error } = await sb.rpc("outlet_closure_cancel", { p_id: b.dataset.ndel });
       if (error) return fail(error, "Could not take it back");
       E.refreshNotifications();
-      toast("Undone successfully."); reload();
+      toast("Undone."); reload();
     }));
   }
   // 3.99.219: the sales reports end with ISSUED BY (the name only) and APPROVED BY: a signature line, the name, the
@@ -1508,7 +1508,7 @@
     };
     $("#skSave", m.el).onclick = async (e) => {
       const v = $("#skPcs", m.el).value.trim(), btn = e.currentTarget;
-      if (!/^\d+$/.test(v)) return toast("Please enter the pcs counted (a whole number).", true);
+      if (!/^\d+$/.test(v)) return toast("Enter the pcs counted (a whole number).", true);
       btn.disabled = true;
       const { error } = await sb.rpc("store_count_save", { p_outlet: o.id, p_day: $("#skDay", m.el).value || null, p_pcs: Number(v), p_note: $("#skNote", m.el).value });
       btn.disabled = false;

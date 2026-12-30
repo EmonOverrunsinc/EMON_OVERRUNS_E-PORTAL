@@ -1,7 +1,7 @@
 /* EMON OVERRUNS — THE EMPLOYEE APPLICATION (3.99.848, needs the database update 344).
    There is ONE application for an employee: a new employee, a renewal or a new card in place of an old one. It goes
    through five steps, and the server says at which step it is and what it waits for:
-     1 Apply & Pay · 2 Verify & Capture · 3 Generate & Approve Proof · 4 Print Card · 5 Release & Activate
+     1 Apply & Pay · 2 Verify & Capture · 3 Approve · 4 Print Card · 5 Release & Activate
    * #applications       every application, the open ones first (tap a step: only its applications)
    * #application/<id>   one application: its steps, the one thing to do now, and the photo, signature, ID and requirements
    A photo, a signature or a paper is uploaded or taken here with the camera (a signature is drawn), as the user likes.
@@ -11,7 +11,7 @@
   const E = window.EO, V = window.EO_VIEWS;
   const { sb, S, esc, peso, mdy, $, $$, isAdmin, ic, busy, fullName, toast, fail } = E;
 
-  const STEPS = [["Apply & Pay", "wallet"], ["Verify & Capture", "camera"], ["Approve Proof", "idcard"], ["Print Card", "print"], ["Release & Activate", "verified"]];
+  const STEPS = [["Apply & Pay", "wallet"], ["Verify & Capture", "camera"], ["Approve", "idcard"], ["Print Card", "print"], ["Release & Activate", "verified"]];
   const KIND = { new: "NEW EMPLOYEE", renewal: "RENEWAL", reissue: "REAPPLY" };
   const TONE = { wait: "pending", go: "ongoing", ok: "approved", bad: "rejected" };
   const MONTHS = { 3: "3 MONTHS", 6: "6 MONTHS", 12: "1 YEAR", 24: "2 YEARS" };
@@ -19,7 +19,9 @@
   const no344 = (e) => /application_|PGRST202|schema cache/i.test(`${e?.code} ${e?.message}`);
   const NEED = `<div class="empty">Applications are not ready. Server update 344 is missing.</div>`;
   const bad = (error, text) => fail(error, error?.code === "PGRST202" ? "Server update 344 is missing" : text);
-  const apps = (args = {}) => Promise.resolve(sb.rpc("application_list", args)).then((r) => (r.error ? { error: r.error, rows: [] } : { rows: r.data || [] }), (error) => ({ error, rows: [] }));
+  // 3.99.873: the portal says "card", not "proof" (asked by EMON HASAN); the server (SQL 344) still sends its first words
+  const SAY = { "READY FOR PROOF": "MAKE THE CARD", "PROOF TO APPROVE": "READY TO APPROVE" };
+  const apps = (args = {}) => Promise.resolve(sb.rpc("application_list", args)).then((r) => (r.error ? { error: r.error, rows: [] } : { rows: (r.data || []).map((a) => ({ ...a, status: SAY[a.status] || a.status })) }), (error) => ({ error, rows: [] }));
   const statusPill = (a) => `<span class="pill ${TONE[a.tone] || "pending"}">${esc(a.status)}</span>`;
 
   // the five steps with the place of this application; small: only the line of dots (on a list or a profile)
@@ -114,7 +116,7 @@
       const put = await sb.storage.from("avatars").upload(to, small, { contentType: small.type });
       if (!put.error) await sb.rpc("set_employee_avatar", { p_employee: em.id, p_path: to });
     })().catch(() => {});
-    toast("Photo saved successfully."); return true;
+    toast("Photo saved."); return true;
   }
   async function photoBy(how, em, after) {
     for (;;) {
@@ -136,7 +138,7 @@
   const saveSign = (em, after) => async (path) => {
     const { error } = await sb.rpc("set_employee_signature", { p_employee: em.id, p_path: path });
     if (error) { fail(error, "Could not save the signature"); return false; }
-    toast("Signature saved successfully."); after?.(); return true;
+    toast("Signature saved."); after?.(); return true;
   };
   // the signature written on the screen: with a finger, a pen or the mouse
   function signPad(em, after) {
@@ -164,7 +166,7 @@
     $("[data-ok]", m.el).onclick = async (e) => {
       const btn = e.currentTarget, xs = lines.flat().map((p) => p[0]), ys = lines.flat().map((p) => p[1]), pad = 8 * K;
       const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
-      if (w < 60 * K) return toast("The signature is too small. Please sign again.", true);
+      if (w < 60 * K) return toast("The signature is too small. Sign again.", true);
       const o = document.createElement("canvas"); o.width = Math.ceil(w); o.height = Math.ceil(h); paint(o.getContext("2d"), x0, y0);
       btn.disabled = true;
       const blob = await new Promise((ok) => o.toBlob(ok, "image/png")), path = `signature/${em.id}/Signature_${Date.now()}_captured.png`;
@@ -283,8 +285,8 @@
     "BILL EXPIRED": ["The bill has expired", "Open it for 30 more days, or choose the card again."],
     "PHOTO NEEDED": ["Add the photo", ""], "SIGNATURE NEEDED": ["Add the signature", ""], "ID NEEDED": ["Add the valid ID", ""],
     "READY TO VERIFY": ["Verify the application", "Compare the details with the ID, the photo and the signature."],
-    "READY FOR PROOF": ["Generate the proof", "The proof shows the card as it will be printed."],
-    "PROOF TO APPROVE": ["Approve the proof", "Check the name, position, photo and signature on both sides."],
+    "MAKE THE CARD": ["Make the card", "You see the card before it is printed."],
+    "READY TO APPROVE": ["Approve the card", "Check the name, position, photo and signature on both sides."],
     "READY TO PRINT": ["Print the card", ""], PRINTING: ["The card is at the printer", ""],
     "READY TO RELEASE": ["Release the card", "Print the release paper, have it signed, then add the signed paper."],
     RELEASED: ["The card is released", "Scan the QR code on the back of the card to make it active."],
@@ -315,8 +317,8 @@
       "WAITING FOR PAYMENT": btn("card", "idcard", "Change Card") + (b ? `<a class="btn primary" href="#collection/${esc(b.id)}">${ic("receipt")} Open Bill</a>` : ""),
       "BILL EXPIRED": btn("card", "idcard", "Change Card") + btn("days", "clock", "30 More Days", "primary"),
       "READY TO VERIFY": btn("verify", "check", "Verify & Approve", "primary"),
-      "READY FOR PROOF": btn("proof", "idcard", "Generate Proof", "primary"),
-      "PROOF TO APPROVE": `<a class="btn" href="#editemployee/${esc(em.id)}">${ic("edit")} Edit Details</a>` + btn("proofok", "check", "Approve Proof", "primary")
+      "MAKE THE CARD": btn("proof", "idcard", "Make Card", "primary"),
+      "READY TO APPROVE": `<a class="btn" href="#editemployee/${esc(em.id)}">${ic("edit")} Edit Details</a>` + btn("proofok", "check", "Approve", "primary")
     }[a.status] || "";
     // 3.99.856: the ID and the requirements are uploaded while applying (steps 1 and 2). From the proof on they are not shown
     // here (asked by EMON HASAN); the files stay in the employee's Information tab
@@ -357,8 +359,8 @@
         const news = em.approval_status === "pending" ? "<br><br>The employee is approved and the login opens." : "";
         if (await E.confirmBox(`The details of <b>${esc(a.name)}</b> match the ID, the photo and the signature?${news}`, { title: "Verify & Approve", ok: "Verify & Approve" })) call(el, "application_verify", { p_id: id }, "Verified.", "Could not verify");
       },
-      proof: async (el) => { await call(el, "application_generate", { p_id: id }, "The proof is ready. Check both sides.", "Could not generate the proof"); E.eoidsReady?.(true); },
-      proofok: (el) => call(el, "application_proof_ok", { p_id: id }, "Approved. Print the card.", "Could not approve the proof"),
+      proof: async (el) => { await call(el, "application_generate", { p_id: id }, "The card is made. Check both sides.", "Could not make the card"); E.eoidsReady?.(true); },
+      proofok: (el) => call(el, "application_proof_ok", { p_id: id }, "Approved. Print the card.", "Could not approve the card"),
       cancel: async (el) => {
         let note = "";
         const yes = await E.confirmBox(`Cancel application <b>${esc(a.no)}</b> of <b>${esc(a.name)}</b>?<label class="ria-full" for="apWhy" style="margin-top:12px">Reason (optional)<textarea id="apWhy" rows="2" maxlength="300"></textarea></label>`,

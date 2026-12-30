@@ -254,7 +254,7 @@
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
       const why = $("#rqWhy", m.el).value.trim(), note = $("#rqNote", m.el).value.trim();
-      if (!why) { $("#rqWhy", m.el).focus(); return toast("Please enter the reason.", true); }
+      if (!why) { $("#rqWhy", m.el).focus(); return toast("Enter the reason.", true); }
       const btn = e.currentTarget; btn.disabled = true;
       const row = { customer_id: c.id, subject_type: kind, subject: `${x.title}: ${why}`, details: note || null, order_date: isoToday() };
       const { data: o, error } = await sb.from("order_letters").insert(row).select().single();

@@ -652,12 +652,12 @@
     // (✓ saved, ! a problem); a mark typed in the message itself is not shown twice
     // 3.99.630: Google icons (a green tick: done; a red alert: a problem), and a server's technical error in plain words
     const text = String(msg == null ? "" : msg).replace(/^\s*[✔✓✅✖⚠]\s*/u, "");
-    const info = !err && /^(Please|Uploading|Opening|Saving|Approved .*Saving|Note:)/.test(text); // an instruction or a wait: no "done" tick
+    const info = !err && /^(Please|Enter|Choose|Type|Scan|Add|Upload|Paste|Press|Tap|Tick|Fill in|Write|Use|Change|Update the|Check|Wait|Sign in|Uploading|Opening|Saving|Approved .*Saving|Note:)/.test(text); // an instruction or a wait: no "done" tick
     // 3.99.653: a clean white card: a coloured icon (green done · blue info · red problem), a title, the message, and a
     // thin bar that shows how long it stays; a tap closes it
     const ms = err ? 7000 : 3500, kind = err ? "bad" : info ? "inf" : "ok";
     t.classList.add("t2", "t-" + kind);
-    t.innerHTML = `<span class="toast-ic${info ? " info" : ""}" aria-hidden="true">${ic(err ? "alert" : info ? "info" : "okc")}</span><span class="toast-tx"><b class="toast-tt">${err ? "Something went wrong" : info ? "Please note" : "Done"}</b><span class="toast-msg"></span></span><i class="toast-bar" style="animation-duration:${ms}ms" aria-hidden="true"></i>`;
+    t.innerHTML = `<span class="toast-ic${info ? " info" : ""}" aria-hidden="true">${ic(err ? "alert" : info ? "info" : "okc")}</span><span class="toast-tx"><b class="toast-tt">${err ? "Something went wrong" : info ? "Note" : "Done"}</b><span class="toast-msg"></span></span><i class="toast-bar" style="animation-duration:${ms}ms" aria-hidden="true"></i>`;
     $(".toast-msg", t).textContent = err ? plainError(text) : text;
     document.body.insertBefore(t, $(".toast")); // the newest first (and highest on the screen)
     stackToasts();
@@ -668,24 +668,26 @@
   // 3.99.630: what a server or browser error means, in plain words. When a rule matches, the whole technical part
   // is replaced (the portal's own words before it, e.g. "Could not save.", stay)
   const PLAIN = [
-    [/\bfailed to fetch\b|\bnetworkerror\b|\bload failed\.?$|\bnetwork request failed\b|err_internet_disconnected/i, "No internet connection. Please check your connection and try again."],
+    [/\bfailed to fetch\b|\bnetworkerror\b|\bload failed\.?$|\bnetwork request failed\b|err_internet_disconnected/i, "No internet. Check your connection, then try again."],
     [/duplicate key value violates unique constraint/i, "This record already exists."],
-    [/violates foreign key constraint/i, "This record is linked to other records, so it cannot be changed or removed."],
-    [/null value in column "?(\w+)"?.*violates not-null constraint/i, (m) => `A required field is empty (${m[1].replace(/_/g, " ")}). Please fill in all required fields.`],
-    [/violates check constraint/i, "One of the values is not allowed. Please check the details and try again."],
-    [/invalid input syntax for type/i, "One of the values is not in the correct format."],
-    [/value too long for type/i, "One of the values is too long."],
+    [/violates foreign key constraint/i, "Other records use this one, so it cannot be changed or removed."],
+    [/null value in column "?(\w+)"?.*violates not-null constraint/i, (m) => `This field is empty (${m[1].replace(/_/g, " ")}). Fill it in.`],
+    [/violates check constraint/i, "A value is not allowed. Check the details, then try again."],
+    [/invalid input syntax for type/i, "A value is not written correctly."],
+    [/value too long for type/i, "A text is too long."],
     [/numeric field overflow/i, "A number is too large."],
-    [/jwt expired|invalid jwt|jwserror|token is expired/i, "Your session has expired. Please sign in again."],
-    [/canceling statement due to statement timeout/i, "The server took too long to respond. Please try again."],
-    [/could not find the function|in the schema cache/i, "Please tell EMON HASAN."],
-    [/invalid login credentials/i, "The login or password is incorrect."],
+    [/jwt expired|invalid jwt|jwserror|token is expired/i, "Your sign-in has ended. Sign in again."],
+    [/canceling statement due to statement timeout/i, "The server did not answer. Try again."],
+    [/could not find the function|in the schema cache/i, "Tell EMON HASAN."],
+    [/invalid login credentials/i, "Wrong login or password."],
     [/payload too large|exceeded the maximum allowed size|entity too large/i, "The file is too large."],
-    [/\[object Object\]/, "Something went wrong. Please try again."],
+    [/\[object Object\]/, "Something went wrong. Try again."],
   ];
   function plainError(m) {
-    let t = String(m || "Something went wrong. Please try again.").replace(/\b(?:TypeError|Error|AuthApiError|AuthRetryableFetchError|PostgrestError|StorageApiError):\s*/g, "")
-      .replace(/\b(?:the )?Collection Area\b/gi, "Hold Account"); // 3.99.866: the old name in the messages of a server that ran the first SQL 350
+    let t = String(m || "Something went wrong. Try again.").replace(/\b(?:TypeError|Error|AuthApiError|AuthRetryableFetchError|PostgrestError|StorageApiError):\s*/g, "")
+      .replace(/\b(?:the )?Collection Area\b/gi, "Hold Account")
+      // 3.99.873: older messages of the server in the words the portal uses now
+      .replace(/\bthe CEO\b/g, "the Director").replace(/\ban insurance\b/g, "a coverage").replace(/\bInsurance\b/g, "Coverage").replace(/\binsurance\b/g, "coverage").replace(/^Approve the proof first/, "Approve the card first"); // 3.99.866: the old name in the messages of a server that ran the first SQL 350
     for (const [re, to] of PLAIN) {
       const x = t.match(re);
       if (!x) continue;
@@ -710,16 +712,16 @@
   // 3.99.498: a save refused by the server's rules (row-level security) says WHY: without an active Digital Signature (the ID card
   // activated at the office) a login may view but not save (SQL 193)
   const refused = (e) => e && (e.code === "42501" || /row-level security|permission denied|^\s*not allowed\.?\s*$/i.test(String(e.message || "")));
-  const refusedText = () => (S.profile?.role === "admin" ? "The server refused it (no permission)." : "You can view but not save. Activate your ID card at the office.");
+  const refusedText = () => (S.profile?.role === "admin" ? "You have no permission for this." : "You can view but not save. Activate your ID card at the office.");
   function fail(error, what) {
     if (error?.code === "AUTH_CANCELLED") return; // 3.99.635: the Director closed the Authorization
     console.error(error);
     // a value used twice: which one (from the server's details, e.g. Key (phone)=(0917…) already exists)
     const dupKey = error?.code === "23505" && /Key \((.+?)\)=\(/.exec(String(error.details || ""));
     if (dupKey) dupKey[1] = dupKey[1].replace(/::\w+/g, "").replace(/\b(?:lower|upper|trim|btrim)\(/gi, "").replace(/[()]/g, "");
-    const why = timedOut(error) ? `The server did not respond in time (HTTP ${error.status}). Please try again in a few minutes.` : refused(error) ? refusedText()
-      : dupKey ? `This ${dupKey[1].replace(/_/g, " ").replace(/, /g, " and ")} is already used. Please use a different one.`
-      : error?.message || error?.error_description || (typeof error === "string" ? error : "Something went wrong. Please try again.");
+    const why = timedOut(error) ? `The server did not answer (HTTP ${error.status}). Try again in a few minutes.` : refused(error) ? refusedText()
+      : dupKey ? `This ${dupKey[1].replace(/_/g, " ").replace(/, /g, " and ")} is already used. Use another one.`
+      : error?.message || error?.error_description || (typeof error === "string" ? error : "Something went wrong. Try again.");
     toast(`${what}. ${why}`, true);
   }
 
@@ -750,7 +752,7 @@
     modalClose.set(d, close); modalPage.set(d, location.hash);
     return { el: d, close };
   }
-  function confirmBox(message, { title = "Please confirm", ok = "OK", danger = false, validate = null } = {}) {
+  function confirmBox(message, { title = "Confirm", ok = "OK", danger = false, validate = null } = {}) {
     return new Promise((resolve) => {
       let answered = false;
       const m = modal(title, `<div class="confirm-msg">${message}</div>`, // 3.59: a div, so a message may hold a block (a warning box)
@@ -801,7 +803,7 @@
       const s = document.createElement("script");
       s.src = src; s.async = true;
       s.onload = () => (window[global] ? resolve(window[global]) : reject(new Error(`Could not start ${src}.`)));
-      s.onerror = () => { delete libs[name]; s.remove(); reject(new Error("Could not load a part of the portal. Check the internet connection and try again.")); };
+      s.onerror = () => { delete libs[name]; s.remove(); reject(new Error("Could not load this page. Check your internet, then try again.")); };
       document.head.appendChild(s);
     }));
   }
@@ -1158,9 +1160,9 @@
   // SQL 290: a new password: 8 characters or more and not one of the first a robot tries ("" = good)
   const weakPassword = (p) => {
     const x = String(p || "").toLowerCase();
-    if (x.length < 8) return "Please use a password of at least 8 characters.";
-    if (/^\d+$/.test(x)) return "Please use letters too, not only numbers.";
-    if (new Set(x).size < 4 || /^(password|passw0rd|qwerty|abcdef|iloveyou|welcome|admin|emon(hasan|overruns)?)[\d!@#$%.]*$/.test(x)) return "This password is too easy to guess. Please choose another one.";
+    if (x.length < 8) return "Use a password of at least 8 characters.";
+    if (/^\d+$/.test(x)) return "Use letters too, not only numbers.";
+    if (new Set(x).size < 4 || /^(password|passw0rd|qwerty|abcdef|iloveyou|welcome|admin|emon(hasan|overruns)?)[\d!@#$%.]*$/.test(x)) return "This password is too easy to guess. Choose another one.";
     return "";
   };
   function bindEyes(root = document) {
@@ -1235,7 +1237,7 @@
     const c = String(err?.code || err?.error_code || ""), m = String(err?.message || err || "");
     if (/passkey_disabled/.test(c + m)) return "Passkeys are not turned on yet. EMON HASAN turns them on in Supabase: Authentication › Passkeys.";
     if (/NotAllowed|abort|cancel|timed out/i.test(c + m + (err?.name || ""))) return "";
-    if (!window.EOAndroid && /webauthn_verification_failed/.test(c + m)) return "This device's passkey is old and no longer works. Sign in with your password: the portal then asks you to save a new passkey.";
+    if (!window.EOAndroid && /webauthn_verification_failed/.test(c + m)) return "This passkey no longer works. Sign in with your password, then save a new passkey.";
     if (/credential_not_found/.test(c + m)) return "This passkey is not saved for any account. Sign in with your password, then save a new passkey.";
     if (/credential_exists/.test(c + m)) return "This device already has a passkey for your account.";
     if (/email_not_confirmed/.test(c + m)) return "Your email is not confirmed yet.";
@@ -1316,7 +1318,7 @@
   async function askPasskey() {
     if (!PK_OK() || pkMem.get("eoPasskey") === "1" || Date.now() - Number(pkMem.get("eoPasskeyNo") || 0) < 30 * 864e5) return;
     const m = modal("Save a Passkey?", `<p>Sign in next time with <b>Face ID, your fingerprint or your phone PIN</b>, with no password to type.</p>`,
-      `<button type="button" class="btn" data-no>Not now</button><button type="button" class="btn primary" data-yes>${ic("key")} Save Passkey</button>`);
+      `<button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>${ic("key")} Save Passkey</button>`);
     $("[data-no]", m.el).onclick = () => { pkMem.set("eoPasskeyNo", String(Date.now())); m.close(); };
     $("[data-yes]", m.el).onclick = async (e) => {
       e.target.disabled = true;
@@ -1347,7 +1349,7 @@
       <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-0001" value="${esc(preset)}" required>
       ${pwField("lgPass", "Password", "current-password")}
       <button class="btn primary big" type="submit">Sign In</button>
-      <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot password?</button></div>
+      <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot Password?</button></div>
       <div class="lg-or"><span>or sign in with</span></div>
       <div class="lg-ways">
         ${PK_OK() ? wayBtn("lgPasskey", "finger", "Fingerprint", "Sign in with your fingerprint, Face ID or phone PIN") : ""}
@@ -1358,7 +1360,7 @@
     bindEyes();
     if (kickNote) showKick();
     if (linkError) {
-      $("#lgForm .brand").insertAdjacentHTML("afterend", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below — if your email is not confirmed yet, we will email you a new code. If you forgot your password, press <b>Forgot password?</b>.</div>`);
+      $("#lgForm .brand").insertAdjacentHTML("afterend", `<div class="hint err small" id="lgLinkMsg"><b>${esc(linkError)}</b><br>Sign in below. If your email is not confirmed yet, we email you a new code.</div>`);
       linkError = "";
     }
     $(preset ? "#lgPass" : "#lgId").focus();
@@ -1372,7 +1374,7 @@
         const desk = window.EOApp?.windows || !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
         lgSay("info", desk ? "<b>A passkey window is open.</b> Use your PIN, fingerprint or phone in the <b>Windows Security</b> window (it can be behind this window)." : "<b>A passkey window is open.</b> Use Face ID, your fingerprint or your PIN.");
         const ok = await p;
-        if (ok && pkBtn.isConnected) { pkBtn.innerHTML = `<span class="lg-wic"><span class="spin sm"></span></span><b>Opening…</b>`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
+        if (ok && pkBtn.isConnected) { pkBtn.innerHTML = `<span class="lg-wic"><span class="spin sm"></span></span><b>Opening…</b>`; lgSay("ok", "<b>✔ Signed in.</b> Opening…"); }
         if (!ok && pkBtn.isConnected) { pkBtn.innerHTML = pkIdle; if ($("#lgProblem")?.classList.contains("info") && /passkey window is open/.test($("#lgProblem").textContent)) $("#lgProblem").remove(); }
       };
       // 3.99.95: no passkey used (none on this device, the window closed): a short grey line, the password form stays
@@ -1459,9 +1461,9 @@
       const { error } = await within(30000, sb.auth.signInWithPassword({ email, password }), { error: late });
       if (!error) {
         // the auth listener opens the portal (or the Waiting for Approval page of a new account)
-        if (form.isConnected) { $("button[type=submit]", form).innerHTML = `<span class="spin sm light"></span> Opening the portal`; lgSay("ok", "<b>✔ Signed in.</b> Opening the portal…"); }
+        if (form.isConnected) { $("button[type=submit]", form).innerHTML = `<span class="spin sm light"></span> Opening`; lgSay("ok", "<b>✔ Signed in.</b> Opening…"); }
         try { sessionStorage.setItem("eoAskPasskey", "1"); } catch (_) {} // 3.99.75: offer a passkey once the portal is open
-        return toast("Signed in successfully. Welcome!");
+        return toast("Signed in. Welcome!");
       }
       setBusy(form, false);
       const m = String(error.message || error);
@@ -1475,7 +1477,7 @@
         const w = await wrongPassword(id);
         if (!form.isConnected) return;
         if (w.stopped) return lgFail(w.stopped, "", true);
-        return lgFail(`Wrong login or password.${w.left} Check Caps Lock, or press “Forgot password?”.`);
+        return lgFail(`Wrong login or password.${w.left} Check Caps Lock, or press “Forgot Password?”.`);
       }
       const why = timedOut(error) ? "The server did not answer. Check your internet, then press Sign In again."
         : error.status === 429 || /rate limit|too many|security purposes/i.test(m) ? "Too many tries. Wait 5 minutes, then sign in again."
@@ -1567,9 +1569,9 @@
       msg("Put your ID card on the USB card reader of this computer.");
       onReader = (n) => ok(() => onNumber(n));
     } else {
-      msg({ oldapp: "Please update the app first: NFC needs version 3.8 of the Android app.",
+      msg({ oldapp: "Update the app first. NFC needs version 3.8.",
         iphone: write ? "An iPhone cannot write the chip. Use an Android phone." : "Hold the ID card at the top of the iPhone, then press the notice that shows. Your sign-in opens by itself.",
-        other: "This browser cannot read NFC. Open the portal in the Android app or in Chrome." }[kind] || "This device has no NFC. Use an Android phone.", kind !== "iphone" || !!write);
+        other: "This browser cannot read NFC. Open EMON OVERRUNS in the Android app or in Chrome." }[kind] || "This device has no NFC. Use an Android phone.", kind !== "iphone" || !!write);
     }
   }
   // any: the check of a chip (3.99.849) takes an empty or strange chip too, as ""
@@ -1708,7 +1710,7 @@
         msg("ok", `<b>Welcome${data.name ? ", " + esc(data.name) : ""}!</b> This is your first sign-in: make your password. Next time, scan your ID card and type this password.`);
         show("#clNew", true); return $("#clNew1").focus();
       }
-      if (data.state === "account_exists") return msg("warn", `<b>You already have a portal account with your email ${esc(data.email_hint || "")}.</b> Sign in with your email and password, and ask EMON HASAN to link it to your employee profile.`);
+      if (data.state === "account_exists") return msg("warn", `<b>You already have an account with your email ${esc(data.email_hint || "")}.</b> Sign in with your email and password, and ask EMON HASAN to link it to your employee profile.`);
       const why = { no_account: "The first sign-in with the ID card is not ready: server update 039 is missing. Ask EMON HASAN.", blocked: "Your login is blocked. Ask EMON HASAN.",
         replaced: "This ID card was replaced by a newer card. Use your new ID card.", ended: "This ID card is no longer valid.", inactive: "This ID card is not activated yet. Ask EMON HASAN.", frozen: "Your access is locked. Contact the EMON OVERRUNS Office to unfreeze.", blacklisted: "This ID card is blacklisted.",
         expired: `This ID card expired on ${esc(mdy(data.valid_until))}. Ask EMON HASAN for a new card.`, invalid: "This ID card is not valid." }[data.state] || "This ID card cannot sign in.";
@@ -1721,7 +1723,7 @@
     if (scanned) take(scanned); // 3.90: already scanned on Sign In
     $("#clForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!st) return toast("Please scan your ID card first.", true);
+      if (!st) return toast("Scan your ID card first.", true);
       if (st.state === "set_password") {
         const p1 = $("#clNew1").value, p2 = $("#clNew2").value;
         if (weakPassword(p1)) { toast(weakPassword(p1), true); return $("#clNew1").focus(); }
@@ -1736,7 +1738,7 @@
       }
       if (!st.email) return toast($("#clMsg").textContent || "This ID card cannot sign in.", true);
       const password = $("#clPass").value;
-      if (!password) { toast("Please enter your password.", true); return $("#clPass").focus(); }
+      if (!password) { toast("Enter your password.", true); return $("#clPass").focus(); }
       setBusy(e.target, true, "Signing in");
       const stop = await loginStopped(st.email);
       if (stop) { setBusy(e.target, false); $("#clPass").value = ""; return msg("err", esc(stop)); }
@@ -1773,7 +1775,7 @@
       <label class="fl center" for="cdCode">Enter the code</label>
       <input type="text" id="cdCode" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" required>
       <button class="btn primary big" type="submit">Confirm</button>
-      <div class="login-links"><button type="button" class="linkbtn" id="cdResend">Resend code</button><button type="button" class="linkbtn" id="cdBack">Back to Sign In</button></div>
+      <div class="login-links"><button type="button" class="linkbtn" id="cdResend">Send Again</button><button type="button" class="linkbtn" id="cdBack">Back to Sign In</button></div>
       <small class="center muted">No email? Check the Spam folder. You can also tap the link inside the email.</small>
     </form>`);
     $("#cdCode").focus();
@@ -1794,11 +1796,11 @@
     $("#cdForm").onsubmit = async (e) => {
       e.preventDefault();
       const token = $("#cdCode").value.trim();
-      if (token.length < 6) return toast("Please enter the code from the email.", true);
+      if (token.length < 6) return toast("Enter the code from the email.", true);
       setBusy(e.target, true, "Checking");
       let { error } = await sb.auth.verifyOtp({ email, token, type: "signup" });
       if (error) ({ error } = await sb.auth.verifyOtp({ email, token, type: "email" }));
-      if (error) { setBusy(e.target, false); return fail(/expired|invalid/i.test(error.message) ? "That code is wrong or has expired. Press Resend code." : error, "Could not confirm"); }
+      if (error) { setBusy(e.target, false); return fail(/expired|invalid/i.test(error.message) ? "That code is wrong or has expired. Press Send Again." : error, "Could not confirm"); }
       toast("Email confirmed. Welcome to " + APP + "!");
     };
   }
@@ -1836,7 +1838,7 @@
       ${pwField("rsPass", "New Password", "new-password")}
       ${pwField("rsPass2", "Confirm New Password", "new-password")}
       <button class="btn primary big" type="submit">Save New Password</button>
-      <div class="login-links"><button type="button" class="linkbtn" id="rsResend">Resend code</button><button type="button" class="linkbtn" id="rsBack">Back to Sign In</button></div>
+      <div class="login-links"><button type="button" class="linkbtn" id="rsResend">Send Again</button><button type="button" class="linkbtn" id="rsBack">Back to Sign In</button></div>
     </form>`);
     bindEyes();
     $("#rsCode").focus();
@@ -1852,13 +1854,13 @@
     $("#rsForm").onsubmit = async (e) => {
       e.preventDefault();
       const token = $("#rsCode").value.trim(), p1 = $("#rsPass").value, p2 = $("#rsPass2").value;
-      if (token.length < 6) return toast("Please enter the code from the email.", true);
+      if (token.length < 6) return toast("Enter the code from the email.", true);
       if (weakPassword(p1)) return toast(weakPassword(p1), true);
       if (p1 !== p2) return toast("The two passwords do not match.", true);
       setBusy(e.target, true, "Saving");
       S.resetting = true;
       const { error } = await sb.auth.verifyOtp({ email, token, type: "recovery" });
-      if (error) { S.resetting = false; setBusy(e.target, false); return fail(/expired|invalid/i.test(error.message) ? "That code is wrong or has expired. Press Resend code." : error, "Could not check the code"); }
+      if (error) { S.resetting = false; setBusy(e.target, false); return fail(/expired|invalid/i.test(error.message) ? "That code is wrong or has expired. Press Send Again." : error, "Could not check the code"); }
       const r = await sb.auth.updateUser({ password: p1 });
       S.resetting = false;
       if (r.error) fail(r.error, "Signed in, but the new password was not saved");
@@ -1891,14 +1893,14 @@
       // 3.23: a change from My Profile needs the old password (a reset from the email link does not)
       if (!fromEmail) {
         const old = $("#pw0").value;
-        if (!old) { setBusy(e.target, false); toast("Please enter your old password.", true); return $("#pw0").focus(); }
+        if (!old) { setBusy(e.target, false); toast("Enter your old password.", true); return $("#pw0").focus(); }
         const chk = await sb.auth.signInWithPassword({ email: S.session.user.email, password: old });
         if (chk.error) { setBusy(e.target, false); toast(/invalid login/i.test(chk.error.message) ? "The old password is wrong." : chk.error.message, true); return $("#pw0").focus(); }
       }
       const { error } = await sb.auth.updateUser({ password: p1 });
       setBusy(e.target, false);
       if (error) return fail(error, "Could not save the password");
-      toast("Password saved successfully.");
+      toast("Password saved.");
       recovering = false; // 3.35: the email link is used up, so the next page is not this form again
       history.replaceState(null, "", location.pathname + "#dashboard");
       route();
@@ -2578,17 +2580,17 @@
     if (!supportsPush()) {
       const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       if (androidWeb()) return ""; // alerts come from the portal app
-      message = appPush() ? "Phone alerts are not set up yet. EMON HASAN finishes the setup." : apple ? "For background alerts, add the portal to your Home Screen, then open it there." : "For background alerts, open the portal in a browser that supports push notifications.";
+      message = appPush() ? "Phone alerts are not set up yet. EMON HASAN finishes the setup." : apple ? "To get alerts, add EMON OVERRUNS to your Home Screen, then open it there." : "This browser cannot get alerts. Use Chrome or the Android app.";
     } else if (notifyPerm() === "denied") {
-      message = "To receive alerts, allow notifications for this portal in your device or browser settings.";
+      message = "To get alerts, allow notifications for EMON OVERRUNS in your phone or browser settings.";
     } else if (notifyPerm() === "granted" && pushUser === meId()) {
       return "";
     } else {
       // 3.99.692: alerts already allowed but this device not connected yet (the phone's address came late): connect it by
       // itself (at most every 30 seconds), the bar goes away when it is done
       if (notifyPerm() === "granted" && Date.now() - autoConnectAt > 30000) { autoConnectAt = Date.now(); setTimeout(() => pushSubscribe().catch(() => {}), 0); }
-      message = "Get alerts for new messages and notifications when the portal is closed.";
-      action = notifyPerm() === "granted" ? "Connect device" : "Enable alerts";
+      message = "Get alerts when EMON OVERRUNS is closed.";
+      action = notifyPerm() === "granted" ? "Connect This Phone" : "Turn On Alerts";
     }
     return `<div class="al-bar${action ? "" : " off"}">${ic("bell")}<span>${message}</span>${action ? `<button type="button" class="btn small primary" data-allow-alerts>${action}</button>` : ""}</div>`;
   }
@@ -2619,7 +2621,7 @@
       if (setup.error) throw setup.error;
       pub = setup.data;
     }
-    if (!pub) throw new Error("A director needs to enable portal alerts first.");
+    if (!pub) throw new Error("The Director must turn on alerts first.");
     await navigator.serviceWorker.register("sw.js");
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
@@ -2654,13 +2656,13 @@
       const permission = notifyPerm() === "granted" ? "granted" : await askNotify();
       if (permission === "granted") {
         await pushSubscribe();
-        if (pushUser && pushUser === meId()) toast("Background alerts are on for this device.");
+        if (pushUser && pushUser === meId()) toast("Alerts are on for this device.");
       } else {
-        toast("Permission is needed for background alerts.", true);
+        toast("Allow notifications to get alerts.", true);
       }
     } catch (err) {
-      if (pushUser && pushUser === meId()) toast("Background alerts are on for this device."); // connected meanwhile (the app sends its address when ready)
-      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Alerts could not be turned on. Tap Enable alerts again.", true);
+      if (pushUser && pushUser === meId()) toast("Alerts are on for this device."); // connected meanwhile (the app sends its address when ready)
+      else toast(appPush() && err?.message ? `Could not connect this phone: ${err.message}` : "Could not turn on alerts. Tap Turn On Alerts again.", true);
     } finally { refreshAlertBars(); }
   });
   const refreshBadge = () => refreshBadges(true);
@@ -2744,7 +2746,7 @@
     const { rows } = data;
     if (!rows.length) { box.innerHTML = '<div class="empty">No notifications yet.</div>'; return; }
     const unread = rows.filter((n) => !n.is_read).length;
-    box.innerHTML = `${alertBar()}<div class="mail-top"><span>${unread ? `${unread} unread` : "All read"}</span><button type="button" class="btn small" id="mailAllRead"${unread ? "" : " disabled"}>${ic("check")} Mark all as read</button></div>`
+    box.innerHTML = `${alertBar()}<div class="mail-top"><span>${unread ? `${unread} unread` : "All read"}</span><button type="button" class="btn small" id="mailAllRead"${unread ? "" : " disabled"}>${ic("check")} Mark All as Read</button></div>`
       + rows.map((n) => {
         const content = `${noteFrom(n)}<b>${esc(n.title)}</b><span>${esc(n.body || "")}</span><small>${esc(timeAgo(n.created_at))}</small>`;
         const item = n.link || savedNote(n) ? `<a class="mail-item ${n.is_read ? "" : "unread"}" href="#${esc(n.link || "dashboard")}"${savedNote(n) ? ` data-note-read="${esc(n.id)}"` : ""}>${content}</a>`
@@ -3218,7 +3220,7 @@
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".trx-copy"); if (!b) return;
-    navigator.clipboard?.writeText(b.closest(".trx-line")?.querySelector("b")?.textContent || "").then(() => toast("TRX ID copied to the clipboard."), () => {});
+    navigator.clipboard?.writeText(b.closest(".trx-line")?.querySelector("b")?.textContent || "").then(() => toast("TRX ID copied."), () => {});
   });
   const markWide = () => {
     markTrx();
@@ -3511,7 +3513,7 @@
       ui.setFiles([...inp.files].filter((x) => x !== f));
       fireChange(inp);
       ui.render();
-      toast("Scanned page deleted successfully.");
+      toast("Scanned page deleted.");
     }
     return ui;
   }
@@ -3602,7 +3604,7 @@
     const w = area?.querySelector?.(".scan-wrap.scanning");
     if (!w) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (window.EOApp?.cancelScan) return toast("Please wait until the scan has finished (or press Cancel on it), then save.", true);
+    if (window.EOApp?.cancelScan) return toast("Wait until the scan is done, then save.", true);
     if (await confirmBox("A page is still being scanned. Save without that page?", { title: "Scan", ok: "Save Without It" })) {
       w.dataset.abandoned = "1"; w.classList.remove("scanning");
       again();
@@ -4996,7 +4998,7 @@
     if ($("#fmForm")) $("#fmForm").onsubmit = async (e) => {
       e.preventDefault();
       const title = $("#fmTitle").value.trim(), category = $("#fmCat").value.trim() || "General";
-      if (!title || !$("#fmFile").files[0]) return toast("Please enter a title and choose a file.", true);
+      if (!title || !$("#fmFile").files[0]) return toast("Enter a title and choose a file.", true);
       setBusy(e.target, true, "Uploading"); // 3.35: before the picture is made smaller, so a second press cannot upload it twice
       try {
         const file = await slimFile($("#fmFile").files[0]);
@@ -5188,7 +5190,7 @@
           const { error: e1 } = await sb.rpc("vault_set", { p_pin: a, p_old: null });
           btn.disabled = false;
           if (e1) return msg(String(e1.message || "Could not save the PIN."));
-          toast("Settings PIN created successfully.");
+          toast("Settings PIN created.");
         } else {
           const { data, error: e2 } = await sb.rpc("vault_open", { p_pin: a });
           btn.disabled = false;
@@ -5447,7 +5449,7 @@
       used();
       closePreview(); $$(".modal, .legal-ov").forEach((m) => m.remove());
       if (cust) cust.click(); else signOut();
-      setTimeout(() => toast(`Signed out: the portal was not used for ${IDLE_MIN} minutes. Sign in again.`, true), 400);
+      setTimeout(() => toast(`Signed out: not used for ${IDLE_MIN} minutes. Sign in again.`, true), 400);
       return;
     }
     if (idle >= IDLE_MS - WARN_MS) {

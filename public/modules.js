@@ -727,12 +727,12 @@
         business_name: val("ecBiz") || null, facebook_name: val("ecFb") || null, facebook_link: val("ecFbLink") || null,
         has_extra_facebook: radio("ecFbx") === "yes", extra_facebook_name: radio("ecFbx") === "yes" ? val("ecFb2") || null : null,
         facebook_verified: radio("ecFbv") === "yes" };
-      if (!now.first_name || !now.last_name) return toast("Please enter the first name and the last name.", true);
-      if (!now.address) return toast("Please enter the address.", true);
-      if (!now.application_date) return toast("Please enter the opening date.", true);
+      if (!now.first_name || !now.last_name) return toast("Enter the first name and the last name.", true);
+      if (!now.address) return toast("Enter the address.", true);
+      if (!now.application_date) return toast("Enter the opening date.", true);
       if (now.application_date > isoToday()) return toast("The opening date cannot be after today.", true);
-      if ((now.credit_limit ?? 0) < 0 || now.opening_balance < 0 || Number.isNaN(now.credit_limit) || Number.isNaN(now.opening_balance)) return toast("Please enter amounts of zero or more.", true);
-      if (now.facebook_link && !FB_LINK.test(now.facebook_link)) return toast("Please enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
+      if ((now.credit_limit ?? 0) < 0 || now.opening_balance < 0 || Number.isNaN(now.credit_limit) || Number.isNaN(now.opening_balance)) return toast("An amount cannot be below 0.", true);
+      if (now.facebook_link && !FB_LINK.test(now.facebook_link)) return toast("Enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
       // only what changed is sent
       const same = (k) => {
         const a = c[k], b = now[k];
@@ -847,7 +847,7 @@
       return `<${tag} class="tile"${tag === "a" ? ` href="#${page}"` : ""}><div class="tile-top"><span class="k">${k}</span><span class="tile-ic">${ic(icon)}</span></div>
         <div class="v"><span class="spin sm"></span></div><div class="s">${esc(sub)}</div></${tag}>`;
     };
-    const box = (id, title, page, attrs = "") => `<div class="box"${attrs}><h3>${title}${page && E.canOpen(page) ? `<a href="#${page}" class="box-link">View all ${ic("next")}</a>` : ""}</h3><div class="in" id="${id}">${busy()}</div></div>`;
+    const box = (id, title, page, attrs = "") => `<div class="box"${attrs}><h3>${title}${page && E.canOpen(page) ? `<a href="#${page}" class="box-link">View All ${ic("next")}</a>` : ""}</h3><div class="in" id="${id}">${busy()}</div></div>`;
     const qa = (q, cls, more = "") => { // a page, or without an address: the New Device QR button
       const inner = `<span class="qa-ic">${ic(q[3])}</span><span class="qa-l">${esc(q[2])}${more}</span>`;
       return q[1] ? `<a class="qa${cls}" href="${q[1]}">${inner}</a>` : `<button type="button" class="qa${cls}" id="dNewDev">${inner}</button>`;
@@ -866,7 +866,7 @@
       ${mine ? "" : `<h3 class="home-h">Quick Actions</h3>
       <div class="quick">${quick.map((q) => qa(q, ` qa-${q[4]}`)).join("")}</div>`}
       ${H("outlets") && isAdmin() ? `<section class="box cx" id="dFlow"><h3>Emon Overruns Retail Store</h3>${busy()}</section>` : ""}
-      ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View all ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
+      ${H("outlets") ? `<div class="box ol-dash-box"><h3>${ic("building")} Retail Stores<a href="#outlets" class="box-link">View All ${ic("next")}</a></h3><div class="in" id="dOutlets">${busy()}</div></div>` : ""}
       <div class="dash-grid">
         ${H("invoices") ? box("dInv", "Recent Invoices", "invoices") : ""}
         ${H("payments") ? box("dPay", "Recent Collections", "payments") : ""}
@@ -918,7 +918,7 @@
     if (!here()) return;
     const sources = [activeN, waitN, bal, month];
     if ([...sources, cust, inv, pay].some((result) => result.error)) {
-      $("#main").insertAdjacentHTML("afterbegin", '<div class="hint err" role="status">Some dashboard data could not be loaded. <button type="button" class="linkbtn" id="retryDashboard">Try again</button></div>');
+      $("#main").insertAdjacentHTML("afterbegin", '<div class="hint err" role="status">Some of this page did not load. <button type="button" class="linkbtn" id="retryDashboard">Try Again</button></div>');
       $("#retryDashboard").onclick = () => E.route();
     }
     const cs = cust.data || [];
@@ -1117,7 +1117,7 @@
       rows.forEach((r, i) => (r._no = i + 1));
       $("#cuRes").innerHTML = E.grid({ cols: [
         { label: ws.length ? "No." : "Rank", num: true, get: (r) => r._no, html: (r) => { const x = !ws.length && rk.get(r.id); return x ? E.rankNo(x.rank, x.rank <= 10 ? "customer-rank-live" : "", x.tier || null) : String(r._no); } },
-        { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.fullName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.fullName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the shop ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
+        { label: "Account No", get: (r) => r.account_no }, { label: "Name", get: (r) => E.fullName(r), html: (r) => `<span class="${num(r.credit_limit) >= 1000000 ? "vip-customer-name" : ""}">${esc(E.fullName(r))}</span>${r._shop ? ` <span class="cu-shop" title="The customer account of the store ${esc(r._shop.code)} (locked)">${ic("lock")} ${esc(r._shop.code)}</span>` : ""}` }, // VIP is shown by the name colour/motion only; CLOSED appears once in Status
         { label: "Phone", phone: false, get: (r) => r.phone || "" }, // 3.83: a phone shows Account No, Name, Status and Balance Due
         { label: "Status", html: (r) => (r.status === "active" && markPill(marks[r.id])) || pill(r.status) },
         { label: "Balance Due", key: "due", num: true, get: (r) => peso(r.due), html: (r) => (r.status === "closed" && num(r.due) > 0.004 ? `<b class="due-red">${esc(peso(r.due))}</b>` : esc(peso(r.due))) }], // 3.99.528: a closed account's balance in red
@@ -1238,14 +1238,14 @@
       if (r && $("#ncVer") && was === JSON.stringify(who())) ready(r === true ? {} : r);
     };
     const filled = () => {
-      if (!v("ncFirst") || !v("ncLast")) return toast("Please enter the first and last name.", true);
-      if (!$("#ncNoMid").checked && !v("ncMiddle")) { toast("Please enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
-      if (!v("ncPhone")) return toast("Please enter the phone number.", true);
-      if (!v("ncAddr")) return toast("Please enter the full address.", true);
-      if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Please enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
+      if (!v("ncFirst") || !v("ncLast")) return toast("Enter the first and last name.", true);
+      if (!$("#ncNoMid").checked && !v("ncMiddle")) { toast("Enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
+      if (!v("ncPhone")) return toast("Enter the phone number.", true);
+      if (!v("ncAddr")) return toast("Enter the full address.", true);
+      if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
       if (blockedWhy) return toast(blockedWhy, true);
       if (num(v("ncCredit")) < 0 || num(v("ncOpen")) < 0) return toast("The credit limit and opening balance cannot be negative.", true);
-      if (extraFb() && !v("ncFb2")) return toast("Please enter the additional Facebook name, or choose No.", true);
+      if (extraFb() && !v("ncFb2")) return toast("Enter the additional Facebook name, or choose No.", true);
       return true;
     };
     $("#ncForm").onsubmit = async (e) => {
@@ -1502,7 +1502,7 @@
     const dropOld = (old) => { if (old && isAdmin()) sb.storage.from("records").remove([old]).catch(() => {}); };
     if ($("#pfPhotoFile")) $("#pfPhotoFile").onchange = async (e) => {
       if (!e.target.files[0]) return;
-      if (!/^image\//.test(e.target.files[0].type)) return toast("Please select a photo (an image file).", true);
+      if (!/^image\//.test(e.target.files[0].type)) return toast("Choose a photo (an image file).", true);
       const f = await E.slimFile(e.target.files[0], "photo");
       const path = `customer/${c.id}/Profile_Photo_${Date.now()}.${extOf(f)}`;
       const up = await sb.storage.from("records").upload(path, f, { contentType: f.type });
@@ -1511,24 +1511,24 @@
       if (error) return fail(error, "Could not save the photo");
       await sb.from("attachments").insert({ owner_type: "customer", owner_id: c.id, kind: "photo", storage_path: path, file_name: `${c.account_no || c.application_no} Profile Photo`, mime: f.type, size: f.size });
       dropOld(c.photo_path);
-      toast("Photo saved successfully."); V.customer(c.id);
+      toast("Photo saved."); V.customer(c.id);
     };
     if ($("#pfPhotoDel")) $("#pfPhotoDel").onclick = async () => {
       if (!(await E.confirmBox(`Remove the photo of <b>${esc(fullName(c))}</b>? The profile will show no photo.`, { ok: "Remove Photo", danger: true }))) return;
       const { error } = await sb.rpc("set_customer_photo", { p_id: c.id, p_path: null });
       if (error) return fail(error, "Could not remove the photo");
       dropOld(c.photo_path);
-      toast("Photo removed successfully."); V.customer(c.id);
+      toast("Photo removed."); V.customer(c.id);
     };
     if ($("#pfHide")) $("#pfHide").onclick = async () => { // 3.99.199: HIDE IDENTITY on the printed / downloaded papers
       const on = !c.hide_identity;
-      if (!(await E.confirmBox(on ? `Hide the real name on this customer's printed and downloaded papers? They will show the Public Identification <b>${esc(c.public_ident || "")}</b> instead. The portal screens stay the same.` : "Show the real name on this customer's papers again?", { title: on ? "Hide Identity on Papers" : "Show Identity on Papers", ok: on ? "Hide Identity" : "Show Identity" }))) return;
+      if (!(await E.confirmBox(on ? `Hide the real name on this customer's printed and downloaded papers? They will show the Public Identification <b>${esc(c.public_ident || "")}</b> instead. The screens stay the same.` : "Show the real name on this customer's papers again?", { title: on ? "Hide Identity on Papers" : "Show Identity on Papers", ok: on ? "Hide Identity" : "Show Identity" }))) return;
       const { error } = await sb.rpc("customer_hide_identity", { p_customer: c.id, p_on: on });
       if (error) return fail(error, /customer_hide_identity|schema cache|PGRST202/.test(error.message || "") ? "Server update 129 is missing" : "Could not save");
       toast(on ? "Identity hidden on papers." : "Identity shown on papers."); V.customer(c.id);
     };
     $("#pfCopy").onclick = async () => {
-      try { await navigator.clipboard.writeText(c.public_ident || ""); toast("Public Identification copied to the clipboard."); }
+      try { await navigator.clipboard.writeText(c.public_ident || ""); toast("Public Identification copied."); }
       catch (_) { getSelection().selectAllChildren($("#pfKey")); toast("Press Ctrl+C (or tap Copy on a phone) to copy the selected Public Identification."); }
     };
     $$("#pfTabs button").forEach((t) => (t.onclick = () => {
@@ -1686,7 +1686,7 @@
         <li><b>Check records</b><span class="rv-say">Same name · Facebook · phone</span>
           <div class="btnrow"><button type="button" class="btn primary" id="rvCheck">Check &amp; Verify</button>
           <button type="button" class="btn" id="rvFb">${c.facebook_verified ? "Mark Facebook NOT verified" : "Mark Facebook verified"}</button>
-</div><div id="rvResult">${verified ? `<div class="addr-msg ok">✔ Verification successful (already verified).</div>` : ""}</div></li>
+</div><div id="rvResult">${verified ? `<div class="addr-msg ok">✔ Already verified.</div>` : ""}</div></li>
         <li><b>Decide</b><span class="rv-say">Approve to open the account, or reject the application.</span>
           <div class="fields wide"><label for="rvNote">Note</label><input type="text" id="rvNote" placeholder="Optional note (shown in history)"></div>
           <div class="btnrow"><button type="button" class="btn ok" id="rvApprove"${verified ? "" : ' disabled title="Press Check &amp; Verify first"'}>Approve — Activate Account</button>
@@ -1706,7 +1706,7 @@
       if (c.status !== "verified") {
         const r = await sb.rpc("customer_action", { p_id: c.id, p_action: "verify", p_note: null });
         if (r.error) { fail(r.error, "Could not verify"); return false; }
-        c.status = "verified"; toast("Verified successfully.");
+        c.status = "verified"; toast("Verified.");
         // the status at the top shows VERIFIED at once
         $(".cust-hero")?.classList.replace("st-pending", "st-verified");
         const p = $(".cust-hero .ch-name .pill"); if (p) p.outerHTML = pill("verified");
@@ -1723,7 +1723,7 @@
         if (error) { out.innerHTML = ""; return fail(error, "Could not check records"); }
         if (!data.length) {
           out.innerHTML = busy("Verifying");
-          out.innerHTML = (await verify()) ? `<div class="addr-msg ok">✔ VERIFICATION SUCCESSFUL — no matching record found.</div>` : "";
+          out.innerHTML = (await verify()) ? `<div class="addr-msg ok">✔ VERIFIED. No other record is the same.</div>` : "";
         } else if (data.some((r) => r.blocked)) {
           out.innerHTML = personCheckHtml(data);
           E.bindGrid(out, data, (r) => (location.hash = "customer/" + r.id));
@@ -1761,7 +1761,7 @@
   function renderSubmitted(c) {
     $(".band h1").textContent = "Application Submitted";
     $("#main").innerHTML = `<div class="window submitted">
-      <div class="wtitle">✔ The application has been submitted — waiting for review</div>
+      <div class="wtitle">✔ Submitted. Waiting for review.</div>
       <div class="wbody"><div class="sub-grid">
         <div class="fields wide">
           <span>Account Name</span><b>${esc(fullName(c))}</b>
@@ -2061,7 +2061,7 @@
       ...(g.inv.length ? [`This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "", ...g.inv.map(line), ""] : [`This is ${C.company.name}. A friendly reminder of the open invoice${g.notYet.length === 1 ? "" : "s"} on your account:`, "", ...g.notYet.map(line), ""]),
       ...(g.inv.length && g.soon > 0.004 ? [`OVERDUE: PHP ${peso(g.late)}`, "", "Not yet due:", ...g.notYet.map(line), ""] : []),
       `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${preview ? g.next || "(given when you confirm)" : noticeNo(g)}`, "",
-      "Kindly settle this amount at your earliest convenience. If you have already paid, please send us the payment details and disregard this notice.", "",
+      "Please pay as soon as you can. If you have already paid, please send us the payment details.", "",
       "Thank you.", C.company.name].join("\n");
   }
   // the PAYMENT NOTICE paper for one customer: the overdue invoices, the total, a short polite note
@@ -2133,9 +2133,9 @@
     $("#niCancel").onclick = () => history.back();
     $("#niForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Please select an ACTIVE customer first.", true);
+      if (!cust) return toast("Choose an ACTIVE customer first.", true);
       const amt = num($("#niAmt").value);
-      if (!$("#niAmt").value || amt < 0) return toast("Please enter the total amount.", true);
+      if (!$("#niAmt").value || amt < 0) return toast("Enter the total amount.", true);
       const t = terms();
       if (!t) return toast($("#niTerms").value === "OTHER" ? "Type the terms of payment." : "Choose the terms of payment.", true);
       E.setBusy(e.target, true, "Saving");
@@ -2338,10 +2338,10 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       $("#rtCancel", m.el).onclick = m.close;
       $("#rtSave", m.el).onclick = async () => {
         const ls = lines(), amt = num($("#rtAmt", m.el).value);
-        if (!ls.length) return toast(src.length ? "Please select the boxes returned, or add an item by hand." : "Please enter the items returned.", true);
-        if (typed().some((l) => !l.item && !l.desc)) return toast("Please enter the item or description on every item by hand.", true);
-        if (ls.length > 20) return toast("A return has up to 20 lines. Please record the rest in a second return.", true);
-        if (!(amt > 0)) return toast("Please enter the return amount.", true);
+        if (!ls.length) return toast(src.length ? "Choose the boxes returned, or add an item by hand." : "Enter the items returned.", true);
+        if (typed().some((l) => !l.item && !l.desc)) return toast("Enter the item or description on every item by hand.", true);
+        if (ls.length > 20) return toast("A return has up to 20 lines. Record the rest in a second return.", true);
+        if (!(amt > 0)) return toast("Enter the return amount.", true);
         if (amt > left + 0.001) return toast(`The return cannot be more than PHP ${peso(left)}.`, true);
         const b = $("#rtSave", m.el); b.disabled = true;
         const items = ls.map((l) => l.item || l.desc).join(", ");
@@ -2378,7 +2378,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         : `<div class="empty">No payment to link</div>`);
       $$("[data-go]", m.el).forEach((b) => (b.onclick = async () => {
         const p = opts.find((x) => x.id === b.dataset.go), amt = num($(`#lpA${p.id}`, m.el).value);
-        if (!(amt > 0)) return toast("Please enter the amount to link.", true);
+        if (!(amt > 0)) return toast("Enter the amount to link.", true);
         if (amt > num(p.available) + 0.004) return toast(`Only PHP ${peso(p.available)} of ${p.receipt_no} is available.`, true);
         if (amt > need + 0.004) return toast(`This invoice needs only PHP ${peso(need)}.`, true);
         b.disabled = true;
@@ -2560,9 +2560,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     $("#npCancel").onclick = () => history.back();
     $("#npForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Please select the customer first.", true);
+      if (!cust) return toast("Choose the customer first.", true);
       const amt = num($("#npAmt").value);
-      if (amt <= 0) return toast("Please enter the amount received.", true);
+      if (amt <= 0) return toast("Enter the amount received.", true);
       if (cust.status === "closed" && cust._due != null) { // 3.99.528
         if (cust._due <= 0.004) return toast("This account is CLOSED and fully paid. Nothing more can be recorded.", true);
         if (amt > cust._due + 0.004) return toast(`This account is CLOSED: it takes only up to its balance due, PHP ${peso(cust._due)}.`, true);
@@ -2650,7 +2650,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const links = lk.data || [], linked = links.reduce((s, l) => s + num(l.amount), 0);
     $(".band h1").textContent = `Payment › ${p.receipt_no}`;
     $("#main").innerHTML = `
-      ${extra === "done" ? `<div class="banner ok">✔ Payment successfully recorded — Receipt No <b>${esc(p.receipt_no)}</b>. It has been added to ${esc(fullName(p.customers))}'s account.</div>` : ""}
+      ${extra === "done" ? `<div class="banner ok">✔ Payment recorded. Receipt No <b>${esc(p.receipt_no)}</b>. Added to ${esc(fullName(p.customers))}'s account.</div>` : ""}
       <div class="window"><div class="wtitle">${esc(p.receipt_no)}</div><div class="wbody">
       <div class="formgrid"><div class="fields wide">
         <span>Customer</span><span><a href="#customer/${p.customer_id}"><b>${esc(fullName(p.customers))}</b> (${esc(p.customers.account_no)})</a> ${p.customers.status !== "active" ? pill(p.customers.status) : ""}</span>
@@ -2774,7 +2774,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     $("#rbForm", m.el).onsubmit = async (e) => {
       e.preventDefault();
       const q = cleanQ($("#rbNo", m.el).value).toUpperCase();
-      if (!q) return toast("Please type the invoice no.", true);
+      if (!q) return toast("Type the invoice no.", true);
       $("#rbRes", m.el).innerHTML = busy();
       const { data, error } = await sb.from("invoice_balances").select("*")
         .ilike("invoice_no", `%${E.likeNo(q)}%`).order("invoice_date", { ascending: false }).limit(10);
@@ -2858,7 +2858,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     $("#cmCancel").onclick = () => history.back();
     $("#cmForm").onsubmit = async (e) => {
       e.preventDefault();
-      if (!cust) return toast("Please select the customer first.", true);
+      if (!cust) return toast("Choose the customer first.", true);
       const v = (id) => $("#" + id).value.trim();
       E.setBusy(e.target, true, "Submitting");
       const { data: m, error } = await sb.from("credit_memos").insert({
@@ -3385,7 +3385,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     input.onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = "";
       if (!f) return;
-      if (f.size > 15 * 1024 * 1024) return toast("Please select a photo under 15 MB.", true);
+      if (f.size > 15 * 1024 * 1024) return toast("Choose a photo under 15 MB.", true);
       let blob;
       try { blob = await cleanSignature(f); } catch (err) { return toast(err.message || "This picture could not be used.", true); }
       const url = URL.createObjectURL(blob);
@@ -3514,18 +3514,18 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const r = await sb.rpc("set_my_signature", { p_path: null });
       if (r.error) return fail(r.error, "Could not remove the signature");
       await loadSignatures(true);
-      toast("Signature removed successfully."); V.profile();
+      toast("Signature removed."); V.profile();
     };
     if ($("#mpFile")) $("#mpFile").onchange = async (e) => {
       if (!e.target.files[0]) return;
       const f = await E.slimFile(e.target.files[0], "avatar"); // 2.2.2: a large phone photo is made small first
-      if (f.size > 5 * 1024 * 1024) return toast("Please select a photo under 5 MB.", true);
+      if (f.size > 5 * 1024 * 1024) return toast("Choose a photo under 5 MB.", true);
       const path = `${S.session.user.id}/Photo_${Date.now()}.${extOf(f)}`;
       const up = await sb.storage.from("avatars").upload(path, f, { contentType: f.type });
       if (up.error) return fail(up.error, "Upload failed");
       const r = await sb.rpc("set_my_avatar", { p_path: path });
       if (r.error) return fail(r.error, "Could not save the photo");
-      S.profile.avatar_path = path; toast("Photo saved successfully."); V.profile();
+      S.profile.avatar_path = path; toast("Photo saved."); V.profile();
     };
     E.setRecords(emp ? `Employee: ${emp.employee_no}` : "My Profile");
     passkeyBox(); // 3.99.75
@@ -3550,13 +3550,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         e.target.disabled = true;
         const r = await sb.auth.registerPasskey();
         if (r.error) { e.target.disabled = false; const x = E.pkWhy(r.error); console.warn("passkey save:", r.error.name || r.error.code, r.error.message); return toast(x || "The passkey was not saved. Try again.", true); }
-        E.pkMem.set("eoPasskey", "1"); E.passkeyKnown(); toast("Passkey saved successfully."); draw();
+        E.pkMem.set("eoPasskey", "1"); E.passkeyKnown(); toast("Passkey saved."); draw();
       };
       $$("[data-pkdel]").forEach((b) => (b.onclick = async () => {
         if (!(await E.confirmBox("Remove this passkey? You can still sign in with your password.", { title: "Remove Passkey", ok: "Remove", danger: true }))) return;
         const r = await sb.auth.passkey.delete({ passkeyId: b.dataset.pkdel });
         if (r.error) return toast(E.pkWhy(r.error) || "Could not remove it.", true);
-        toast("Passkey removed successfully."); draw();
+        toast("Passkey removed."); draw();
       }));
     };
     draw();
@@ -3588,8 +3588,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (error) { el.textContent = "Run SQL 241 first (Copy page)."; return; }
       const d = data || {};
       el.innerHTML = `App file: <b>${d.app ? esc(d.app) + " ✓" : "not added"}</b> · Key: <b>${d.key ? esc(d.key) + " ✓" : "not added"}</b> · Phones connected: <b>${Number(d.devices) || 0}</b>`
-        + (d.app && d.key ? "<br>Phone alerts are on. Each user opens the app and taps Enable alerts once." : "")
-        + (window.EOAndroid ? `<br><button type="button" class="btn small primary" id="faThis" style="margin-top:8px">${ic("bell")} Connect this phone</button><span id="faThisMsg" class="muted" role="status" style="display:block;margin-top:6px"></span>` : "");
+        + (d.app && d.key ? "<br>Phone alerts are on. Each user opens the app and taps Turn On Alerts once." : "")
+        + (window.EOAndroid ? `<br><button type="button" class="btn small primary" id="faThis" style="margin-top:8px">${ic("bell")} Connect This Phone</button><span id="faThisMsg" class="muted" role="status" style="display:block;margin-top:6px"></span>` : "");
       if ($("#faThis")) $("#faThis").onclick = async (ev) => { // 3.99.694: connects this phone now, or says why not
         const bt = ev.currentTarget, out = $("#faThisMsg"); bt.disabled = true; out.textContent = "Connecting… (up to 20 seconds)";
         const r = await E.pushCheck(); bt.disabled = false;
@@ -3656,7 +3656,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (up.error) return fail(up.error, "Upload failed");
       const r = await sb.from("company_settings").update({ logo_path: path, updated_at: new Date().toISOString() }).eq("id", 1);
       if (r.error) return fail(r.error, "Could not save the logo");
-      await E.loadBranding(); toast("Logo saved successfully."); V.settings();
+      await E.loadBranding(); toast("Logo saved."); V.settings();
     };
   };
   // shared with modules2.js and modules3.js

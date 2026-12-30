@@ -325,7 +325,7 @@
       $$("#qcDocs .qc-doc-rm").forEach((b) => (b.onclick = async () => {
         if (!(await E.confirmBox(`Remove this upload of <b>${esc(t.qc_no)}</b>? You can upload it again.`, { ok: "Remove", danger: true }))) return;
         const keep = docs.filter((_, i) => i !== Number(b.dataset.r));
-        if (busyUp) return toast("Please wait until the upload is finished.", true);
+        if (busyUp) return toast("Wait until the upload is finished.", true);
         const { data: d, error } = await sb.rpc("qc_set_docs", { p_id: t.id, p_docs: keep });
         if (error) return fail(error, "Could not remove the file");
         docs.splice(0, docs.length, ...keep);
@@ -354,7 +354,7 @@
       if (error) { sb.storage.from("records").remove(added).then(() => {}, () => {}); finish(); return fail(error, "Could not save the upload"); }
       docs.push(...added);
       finish();
-      toast("Upload saved successfully.");
+      toast("Upload saved.");
       if (here()) paintDocs();
     };
   }
@@ -404,7 +404,7 @@
       const { data: gone, error } = await sb.rpc("delete_qc", { p_id: t.id });
       if (error) return fail(error, "Could not delete");
       if (gone?.length) sb.storage.from("records").remove(gone).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "qctests";
+      toast("Deleted."); location.hash = "qctests";
     };
   }
 
@@ -511,9 +511,9 @@
     $("#qcSave").onclick = async (e) => {
       const v = read(); const s = Number(v.score);
       const open = CHECKS.filter(([k]) => !v.choice[k]);
-      if (open.length) { $(`#qcList [data-k="${open[0][0]}"]`)?.scrollIntoView({ block: "center" }); return toast(`Please select Pass or Fail for every check (${open.length} not checked).`, true); }
-      if (v.score === "" || !Number.isInteger(s) || s < 0 || s > 100) return toast("Please enter the total score from 0 to 100.", true);
-      if (busyUp) return toast("Please wait until the upload is finished.", true);
+      if (open.length) { $(`#qcList [data-k="${open[0][0]}"]`)?.scrollIntoView({ block: "center" }); return toast(`Choose Pass or Fail for every check (${open.length} not checked).`, true); }
+      if (v.score === "" || !Number.isInteger(s) || s < 0 || s > 100) return toast("Enter the total score from 0 to 100.", true);
+      if (busyUp) return toast("Wait until the upload is finished.", true);
       const result = { checks: v.checks, numbers: v.numbers, score: s, remarks: v.notes };
       const all = { ...v.goods, qty_lines: v.lines, qty: colorSum(v.lines) ?? pcs(v.qty), mending_max: v.mending, ...result };
       const btn = e.currentTarget; btn.disabled = true;
@@ -541,7 +541,7 @@
     $("#qcSticker").onclick = () => {
       if (t.status !== "done") return;
       const v = read();
-      if (v.score !== String(t.score) || CHECKS.some(([k]) => choice(k) !== start[k]) || (full && digits(colorSum(v.lines) ?? v.qty) !== digits(t.qty))) return toast("Please press Update first: the stickers print the saved result.", true);
+      if (v.score !== String(t.score) || CHECKS.some(([k]) => choice(k) !== start[k]) || (full && digits(colorSum(v.lines) ?? v.qty) !== digits(t.qty))) return toast("Press Update first: the stickers print the saved result.", true);
       openStickers(t, r);
     };
     qcDocs(t, docs, here, true, (b) => { busyUp = b; if ($("#qcSave")) $("#qcSave").disabled = b; });
@@ -691,11 +691,11 @@
     $("#cvoForm").onsubmit = async (e) => {
       e.preventDefault();
       const from = $("#cvFrom").value.trim(), amt = num($("#cvAmt").value);
-      if (!from) return toast("Please enter who the money was collected from.", true);
-      if (!(amt > 0)) return toast("Please enter the amount collected.", true);
+      if (!from) return toast("Enter who the money was collected from.", true);
+      if (!(amt > 0)) return toast("Enter the amount collected.", true);
       const w = who(), empId = $("#cvEmp").value;
-      if (w === "customer" && !cust) return toast("Please select the customer.", true);
-      if (w === "employee" && !empId) return toast("Please select the employee.", true);
+      if (w === "customer" && !cust) return toast("Choose the customer.", true);
+      if (w === "employee" && !empId) return toast("Choose the employee.", true);
       E.setBusy(e.target, true, "Saving");
       if (pending) await pending.catch(() => {}); // the receipt picture is ready before it is saved
       const pdata = { cv_date: $("#cvDate").value || null, received_from: from, amount: amt, method: $("#cvMethod").value, reference_no: $("#cvRef").value,
@@ -802,7 +802,7 @@
       const { data: gone, error: e2 } = await sb.rpc("delete_collection", { p_id: v.id });
       if (e2) return fail(e2, "Could not delete");
       if (gone) sb.storage.from("records").remove([gone]).then(() => {}, () => {});
-      toast("Deleted successfully."); location.hash = "cvouchers";
+      toast("Deleted."); location.hash = "cvouchers";
     };
     E.setRecords(`Collection voucher: ${v.cv_no}`);
   };
@@ -834,7 +834,7 @@
       const { data, error } = await sb.rpc("cv_check_key", { p_id: v.id, p_key: p[2] });
       if (error) return fail(error, /cv_check_key|schema cache|PGRST202/.test(error.message || "") ? "Server update 093 is missing" : "Could not check the QR code");
       if (!data) return toast("That QR code does not match this voucher. Scan the QR code of its newest print.", true);
-      key = p[2]; paint(); toast("QR code verified successfully.");
+      key = p[2]; paint(); toast("QR code verified.");
     }, { title: `Scan the QR Code of ${v.cv_no}`, hint: "Point the camera at the square QR code of the printed voucher." });
     const paint = () => {
       const need = needScan();
@@ -849,8 +849,8 @@
     $("[data-x]", m.el).onclick = m.close;
     okBtn.onclick = async (e) => {
       const btn = e.currentTarget, amt = num($("#rpAmt", m.el).value);
-      if (!(amt > 0)) return toast("Please enter the amount received.", true);
-      if (needScan() && !key) return toast("Please scan the QR code of the printed voucher first.", true);
+      if (!(amt > 0)) return toast("Enter the amount received.", true);
+      if (needScan() && !key) return toast("Scan the QR code of the printed voucher first.", true);
       btn.disabled = true;
       const { data: row, error } = await sb.rpc("cv_receive", { p_id: v.id, p_amount: amt, p_method: $("#rpMethod", m.el).value, p_ref: $("#rpRef", m.el).value,
         p_received_by: $("#rpBy", m.el).value, p_date: $("#rpDate", m.el).value || null, p_key: needScan() ? key : null });

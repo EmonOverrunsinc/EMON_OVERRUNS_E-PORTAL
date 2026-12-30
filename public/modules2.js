@@ -132,8 +132,8 @@
     $("#neForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (id) => $("#" + id).value.trim();
-      if (!v("neFirst") || !v("neLast")) return toast("Please enter the first and last name.", true);
-      if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return toast("Please enter a valid email. The employee signs in with it.", true);
+      if (!v("neFirst") || !v("neLast")) return toast("Enter the first and last name.", true);
+      if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return toast("Enter a valid email. The employee signs in with it.", true);
       const rec = {
         first_name: v("neFirst"), last_name: v("neLast"), position: v("nePos") || null, ...(linked ? {} : { email: v("neEmail") }),
         phone: v("nePhone") || null, date_hired: v("neHired") || null, monthly_salary: num(v("neSalary")),
@@ -229,18 +229,18 @@
     // 3.99.619: a company does not hire employees: only the offices and the shops
     const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORK PLACE", "The portal is closed for this employee")}</div>`,
+    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORKPLACE", "EMON OVERRUNS is closed for this employee")}</div>`,
       `<button type="button" class="btn" data-off>${ic("clock")} Day Off</button><span class="grow"></span><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-off]", m.el).onclick = () => { m.close(); dayOffDialog(em, done); };
     $("[data-ok]", m.el).onclick = async (e) => {
-      const v = $("input[name=wpTo]:checked", m.el)?.value; if (!v) return toast("Please select the workplace.", true);
+      const v = $("input[name=wpTo]:checked", m.el)?.value; if (!v) return toast("Choose the workplace.", true);
       const [k, to] = v.split(":");
       E.setBusy(e.currentTarget, true);
       const { data, error } = await sb.rpc("employee_place_set", { p_employee: em.id, p_kind: k, p_to: to || null });
       if (error) { E.setBusy($("[data-ok]", m.el), false); return fail(error, /Unknown place|employee_place_set|PGRST202|schema cache/.test(error.message || "") ? "Server update 270 is missing" : "Could not save"); }
       E.refreshNotifications();
-      m.close(); toast(k === "none" ? `${fullName(em)} has no work place now. The portal is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
+      m.close(); toast(k === "none" ? `${fullName(em)} has no workplace now. EMON OVERRUNS is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
     };
   }
   // SQL 270: DAY OFF: the employee does not work on that day (the portal is closed for them that day); another employee can
@@ -257,7 +257,7 @@
         <label for="doDay">Day</label><input type="date" id="doDay" min="${today}" value="${next}">
         ${shop ? `<label for="doWho">Who works at ${esc(shop)}</label><select id="doWho"><option value="">No replacement</option>${others.map((x) => `<option value="${esc(x.id)}">${esc(fullName(x))}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>` : ""}
         <label for="doNote">Note</label><input type="text" id="doNote" maxlength="200" placeholder="Optional"></div>
-      <p class="muted">On that day the portal is closed for ${esc(name)}.${shop ? ` The replacement gets a letter and opens ${esc(shop)} for that day only.` : ""}</p>
+      <p class="muted">On that day EMON OVERRUNS is closed for ${esc(name)}.${shop ? ` The replacement gets a letter and opens ${esc(shop)} for that day only.` : ""}</p>
       ${rows.length ? `<h4 class="do-h">Coming days</h4><div class="do-list">${rows.map((r) => `<div class="do-row"><span><b>${esc(mdy(r.day))}</b><small>${r.employee_id === em.id ? `Day off${r.cover_name ? ` · ${esc(r.cover_name)} works at ${esc(r.outlet_code || "")}` : r.outlet_code ? " · no replacement" : ""}` : `Works at ${esc(r.outlet_code || "")} for ${esc(r.employee_name)}`}</small></span><button type="button" class="btn small ico danger-ico" data-rm="${esc(r.id)}" title="Remove" aria-label="Remove">${ic("x")}</button></div>`).join("")}</div>` : ""}`,
       `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("check")} Save Day Off</button>`);
     $("[data-x]", m.el).onclick = m.close;
@@ -269,7 +269,7 @@
     }));
     $("[data-ok]", m.el).onclick = async (e) => {
       const day = $("#doDay", m.el).value, who = $("#doWho", m.el)?.value || null, btn = e.currentTarget;
-      if (!day) return toast("Please choose the day.", true);
+      if (!day) return toast("Choose the day.", true);
       E.setBusy(btn, true);
       const { error } = await sb.rpc("staff_off_set", { p_employee: em.id, p_day: day, p_cover: who, p_note: $("#doNote", m.el).value.trim() || null });
       if (error) { E.setBusy(btn, false); return fail(error, "Could not save the day off"); }
@@ -316,8 +316,8 @@
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
     const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
-      ${gone ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login disabled</div>` : ""}
-      ${em.status === "suspended" ? `<div class="banner warn">SUSPENDED · Login blocked until the employee is reactivated</div>` : ""}
+      ${gone ? `<div class="banner closed">TERMINATED · ${mdy(em.termination_date)}${em.termination_reason ? ` · ${esc(em.termination_reason)}` : ""} · Login stopped</div>` : ""}
+      ${em.status === "suspended" ? `<div class="banner warn">SUSPENDED · Login stopped until the employee is active again</div>` : ""}
       ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Approved with step 2 of the application." : "EMON HASAN approves it."}</div>` : ""}
       ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · made at the first sign in with the ID card</div>` : ""}
       <section class="ep-hero st-${esc(em.status)}">
@@ -477,14 +477,14 @@
       toast(f ? `${E.many(f, "file")} failed to upload.` : `${type} uploaded.`, f > 0); if (here()) V.employee(id);
     };
     if ($("#emTerm")) $("#emTerm").onclick = () => {
-      const m = E.modal(`Terminate ${fullName(em)}`, `<div class="banner closed">The employee's login will be disabled immediately. Payslips and records are kept.</div>
+      const m = E.modal(`Terminate ${fullName(em)}`, `<div class="banner closed">The login stops at once. Payslips and records stay.</div>
         <div class="fields wide"><label for="tmDate">Termination Date</label><input type="date" id="tmDate" value="${isoToday()}">
         <label for="tmReason">Reason *</label><textarea id="tmReason" rows="3" placeholder="e.g. End of contract, resignation, misconduct"></textarea></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary danger-fill" data-ok>Terminate Employee</button>`);
       $("[data-x]", m.el).onclick = m.close;
       $("[data-ok]", m.el).onclick = async (e) => {
         const reason = $("#tmReason", m.el).value.trim();
-        if (!reason) return toast("Please enter the reason for termination.", true);
+        if (!reason) return toast("Enter the reason for termination.", true);
         const btn = e.currentTarget; btn.disabled = true; // 3.35: sent once
         const { error } = await sb.rpc("terminate_employee", { p_id: id, p_date: $("#tmDate", m.el).value || isoToday(), p_reason: reason });
         if (error) { btn.disabled = false; return fail(error, "Could not terminate"); }
@@ -492,7 +492,7 @@
       };
     };
     if ($("#emRehire")) $("#emRehire").onclick = async () => {
-      if (!(await E.confirmBox(`Re-hire <b>${esc(fullName(em))}</b>? Their login will be enabled again with the same access.`, { ok: "Re-hire" }))) return;
+      if (!(await E.confirmBox(`Re-hire <b>${esc(fullName(em))}</b>? The login works again with the same access.`, { ok: "Re-hire" }))) return;
       const { error } = await sb.rpc("rehire_employee", { p_id: id });
       if (error) return fail(error, "Could not re-hire");
       toast(`${fullName(em)} re-hired.`); V.employee(id);
@@ -682,7 +682,7 @@
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
       const e = emp();
-      if (!e) return toast("Please select the employee.", true);
+      if (!e) return toast("Choose the employee.", true);
       const net = calc();
       if (net <= 0) return toast("The net salary must be more than zero.", true);
       const btn = $("[data-save]", d); btn.disabled = true;
@@ -772,7 +772,7 @@
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
       const amt = num($("#paAmt", d).value), total = due();
-      if (!(amt > 0)) return toast("Please enter the amount to pay.", true);
+      if (!(amt > 0)) return toast("Enter the amount to pay.", true);
       if (amt > total + 0.001) return toast(`Only PHP ${peso(total)} is unpaid.`, true);
       const btn = $("[data-save]", d); btn.disabled = true;
       const args = { p_date: $("#paDate", d).value || isoToday(), p_method: $("#paMethod", d).value, p_ref: $("#paRef", d).value.trim(), p_notes: $("#paNotes", d).value.trim(), p_card: card?.code || "" };
@@ -1015,7 +1015,7 @@
     if ($("#poForm")) $("#poForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (i) => $("#" + i).value.trim();
-      if (!v("poTitle")) return toast("Please enter the position title.", true);
+      if (!v("poTitle")) return toast("Enter the position title.", true);
       E.setBusy(e.target, true, "Adding"); // 3.35: added once
       const { error } = await sb.from("job_positions").insert({ title: v("poTitle"), company_name: v("poCo") || C.company.name, company_code: v("poCode") || "EO", monthly_salary: num(v("poSal")), duty_hours: v("poHrs") || null, description: v("poDesc") || null });
       E.setBusy(e.target, false);
@@ -1176,7 +1176,7 @@
       const { data, error } = await sb.rpc("review_job_application", { p_id: id, p_action: "approve", p_role: acc.role, p_modules: acc.modules, p_note: $("#jaNote").value.trim() || null });
       if (error) { btn.disabled = false; return fail(error, "Could not approve"); }
       toast(`Approved ${data.approval_no}. Saving the ID card PDF…`);
-      if (await E.saveApprovedCard(data.employee_id)) toast("ID card PDF saved successfully.");
+      if (await E.saveApprovedCard(data.employee_id)) toast("ID card PDF saved.");
       V.jobapp(id);
     };
     if ($("#jaReject")) $("#jaReject").onclick = async () => {
@@ -1254,12 +1254,12 @@
     $("#pjForm").onsubmit = async (e) => {
       e.preventDefault();
       const title = $("#pjTitle").value.trim();
-      if (!title) return toast("Please enter the project title.", true);
+      if (!title) return toast("Enter the project title.", true);
       const all = $$("#pjLines tr").map((tr) => ({ description: $(".d", tr).value.trim(), q: $(".q", tr).value.trim(), amount: num($(".a", tr).value) }));
       const lines = all.filter((l) => l.description || l.q || l.amount);
-      if (!lines.length) return toast("Please add at least one budget line with its description and amount.", true);
-      if (lines.some((l) => !l.description)) return toast("Please enter the description of each budget line.", true);
-      if (lines.some((l) => !(l.amount > 0))) return toast("Please enter the amount of each budget line.", true);
+      if (!lines.length) return toast("Add at least one budget line with its description and amount.", true);
+      if (lines.some((l) => !l.description)) return toast("Enter the description of each budget line.", true);
+      if (lines.some((l) => !(l.amount > 0))) return toast("Enter the amount of each budget line.", true);
       if (lines.some((l) => l.q !== "" && !(num(l.q) > 0))) return toast("The qty must be more than 0, or leave it empty.", true);
       const total = lines.reduce((s, l) => s + l.amount, 0);
       E.setBusy(e.target, true, "Submitting");
@@ -1309,7 +1309,7 @@
         <div class="tiles"><div class="tile"><div class="k">Project Cost</div><div class="v">PHP ${peso(pr.total_cost)}</div></div>
           <div class="tile ok"><div class="k">Paid</div><div class="v">PHP ${peso(pr.total_paid)}</div></div>
           <div class="tile ${num(pr.remaining) > 0 ? "warn" : "ok"}"><div class="k">Remaining</div><div class="v">PHP ${peso(pr.remaining)}</div></div></div>
-        <div class="docgrid">${E.docCard({ key: "prj", title: `Project Application ${pr.project_no}`, sub: "Check it, then EMON HASAN approves it in the portal", ownerType: "project", ownerId: pr.id, att, print: printApp, canUpload: false, kind: "approval", copyName: "Approved Document",
+        <div class="docgrid">${E.docCard({ key: "prj", title: `Project Application ${pr.project_no}`, sub: "Check it, then EMON HASAN approves it", ownerType: "project", ownerId: pr.id, att, print: printApp, canUpload: false, kind: "approval", copyName: "Approved Document",
           approved: signed ? { name: pr.approved_by_name, at: pr.approved_at } : null })}</div>
         <div><b>Project Budget</b>${E.grid({ cols: [{ label: "Description", get: (r) => r.description }, { label: "Qty", num: true, get: qtyOf }, { label: "Amount", key: "amount", num: true, get: (r) => peso(r.amount) }], rows: lines, foot: { amount: peso(pr.total_cost) } })}</div>
         ${pr.status === "pending" ? `<fieldset class="opt review"><legend>Approval</legend>
@@ -1341,8 +1341,8 @@
     if ($("#ppForm")) $("#ppForm").onsubmit = async (e) => {
       e.preventDefault();
       const amt = num($("#ppAmt").value), by = $("#ppBy").value.trim();
-      if (amt <= 0) return toast("Please enter the amount.", true);
-      if (!by) return toast("Please enter who received the payment.", true);
+      if (amt <= 0) return toast("Enter the amount.", true);
+      if (!by) return toast("Enter who received the payment.", true);
       if (amt > num(pr.remaining)) toast(`Note: this is more than the remaining PHP ${peso(pr.remaining)}.`, true);
       E.setBusy(e.target, true, "Saving");
       const { data: p, error } = await sb.from("project_payments").insert({ project_id: id, pay_date: $("#ppDate").value || isoToday(), amount: amt, received_by: by, method: $("#ppMethod").value, reference_no: $("#ppRef").value.trim() || null }).select().single();
@@ -1460,9 +1460,9 @@
     $("#pcForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (i) => $("#" + i).value.trim();
-      if (!v("pcName")) return toast("Please enter the company name.", true);
+      if (!v("pcName")) return toast("Enter the company name.", true);
       const currency = curPicked("pcCur");
-      if (!currency) return toast("Please tick PHP, BDT or both.", true);
+      if (!currency) return toast("Tick PHP, BDT or both.", true);
       E.setBusy(e.target, true, "Saving");
       const id = E.uuid();
       const photo_path = await uploadPhoto("pay_company", id, $("#pcPhoto").files[0]);
@@ -1510,7 +1510,7 @@
       ...(showPhp(cur) ? [["", "This Month (PHP)", "PHP " + peso(c.month_php)]] : []), ...(showBdt(cur) ? [["ok", "This Month (BDT)", bdt(c.month_bdt)]] : [])];
     $(".band h1").textContent = `Billing › ${c.name}`;
     $("#main").innerHTML = `
-      ${suspended ? `<div class="banner warn">⚠ SUSPENDED — new payments are blocked until the company is reactivated by an approved order.${c.status_note ? " " + esc(c.status_note) : ""}</div>` : ""}
+      ${suspended ? `<div class="banner warn">⚠ SUSPENDED. No new payments until the company is active again.${c.status_note ? " " + esc(c.status_note) : ""}</div>` : ""}
       <section class="cust-hero">${photoBox(photo, E.initials(c.name))}
         <div class="ch-main"><div class="ch-name"><h2>${esc(c.name)}</h2>${pill(c.status || "active")}</div>
           <div class="ch-sub">${esc([c.address || c.country, c.contact].filter(Boolean).join(" · ") || "—")}</div>
@@ -1562,12 +1562,12 @@
       const path = await uploadPhoto("pay_company", id, f); if (!path) return;
       const { error } = await sb.rpc("set_company_photo", { p_id: id, p_path: path });
       if (error) return fail(error, "Could not save the photo");
-      toast("Photo saved successfully."); V.paycompany(id);
+      toast("Photo saved."); V.paycompany(id);
     };
     if ($("#paForm")) $("#paForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (i) => $("#" + i).value.trim();
-      if (!v("paName")) return toast("Please enter the account name.", true);
+      if (!v("paName")) return toast("Enter the account name.", true);
       E.setBusy(e.target, true, "Saving"); // 3.36: saved once
       const { error } = await sb.from("pay_accounts").insert({ company_id: id, account_name: v("paName"), account_number: v("paNo") || null, bank_name: v("paBank") || null, branch_name: v("paBranch") || null });
       if (error) { E.setBusy(e.target, false); return fail(error, "Could not save the account"); }
@@ -1670,11 +1670,11 @@
       e.preventDefault();
       const co = $("#nvCo").value, acc = $("#nvAcc").value, cur = curNow();
       const php = num($("#nvPhp").value), rate = num($("#nvRate").value), taka = num($("#nvTaka").value);
-      if (!co) return toast("Please select the company.", true);
-      if (!acc) return toast("Please select the account (add one in the company profile if the list is empty).", true);
-      if (cur !== "BDT" && php <= 0) return toast("Please enter the amount in PHP.", true);
-      if (cur === "BOTH" && rate <= 0) return toast("Please enter the exchange rate.", true);
-      if (cur === "BDT" && taka <= 0) return toast("Please enter the amount in BDT.", true);
+      if (!co) return toast("Choose the company.", true);
+      if (!acc) return toast("Choose the account (add one in the company profile if the list is empty).", true);
+      if (cur !== "BDT" && php <= 0) return toast("Enter the amount in PHP.", true);
+      if (cur === "BOTH" && rate <= 0) return toast("Enter the exchange rate.", true);
+      if (cur === "BDT" && taka <= 0) return toast("Enter the amount in BDT.", true);
       E.setBusy(e.target, true, "Saving");
       const amounts = cur === "PHP" ? { amount_php: php } : cur === "BDT" ? { amount_bdt: taka } : { amount_php: php, exchange_rate: rate };
       const { data: v, error: err } = await sb.from("pay_vouchers").insert({ company_id: co, account_id: acc, pay_date: $("#nvDate").value || isoToday(), ...amounts,
@@ -1727,7 +1727,7 @@
     $("[data-ok]", m.el).onclick = async (e) => {
       let acc = sel.value || null;
       const val = (k) => $(k, m.el).value.trim();
-      if (acc === "new" && !val("#vaName")) return toast("Please enter the account name.", true);
+      if (acc === "new" && !val("#vaName")) return toast("Enter the account name.", true);
       e.target.disabled = true;
       if (acc === "new") {
         const { data: na, error: e1 } = await sb.from("pay_accounts").insert({ company_id: v.company_id, account_name: val("#vaName"), account_number: val("#vaNo") || null, bank_name: val("#vaBank") || null, branch_name: val("#vaBranch") || null }).select("id").single();
@@ -1736,7 +1736,7 @@
       }
       const { error } = await sb.rpc("set_voucher_account", { p_voucher: v.id, p_account: acc });
       if (error) { e.target.disabled = false; return fail(error, /set_voucher_account/.test(error.message || "") ? "Server update 059 is missing" : "Could not save the account"); }
-      m.close(); toast("Account saved successfully."); reload();
+      m.close(); toast("Account saved."); reload();
     };
   }
   V.voucher = async (id) => {

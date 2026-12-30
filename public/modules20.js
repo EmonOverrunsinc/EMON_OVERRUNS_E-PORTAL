@@ -250,7 +250,7 @@
     $("[data-x]", m.el).onclick = m.close;
     $("#bgSave", m.el).onclick = async (e) => {
       const bad = lines.findIndex((l, i) => !$(`#bg${i}`, m.el).checkValidity() || !/^(\d{1,11}(\.\d{1,2})?)?$/.test(val(i)));
-      if (bad >= 0) { $(`#bg${bad}`, m.el).focus(); return E.toast("Please check this amount.", true); }
+      if (bad >= 0) { $(`#bg${bad}`, m.el).focus(); return E.toast("Check this amount.", true); }
       const btn = e.currentTarget; btn.disabled = true;
       const { error } = await sb.rpc("budget_save", { p_month: `${d.month}-01`, p_lines: Object.fromEntries(lines.map((l, i) => [l.line, val(i) || "0"])) });
       if (error) { btn.disabled = false; return E.fail(error, "Could not save"); }
@@ -348,7 +348,7 @@
     $("[data-x]", w.el).onclick = w.close;
     $("#oxYes", w.el).onclick = async (e) => {
       const why = $("#oxWhy", w.el).value.trim(), btn = e.currentTarget;
-      if (!why) { $("#oxWhy", w.el).focus(); return E.toast("Please write why it is cancelled.", true); }
+      if (!why) { $("#oxWhy", w.el).focus(); return E.toast("Write why it is cancelled.", true); }
       btn.disabled = true;
       const { error } = await sb.rpc("office_expense_cancel", { p_id: x.id, p_note: why });
       if (error) { btn.disabled = false; return E.fail(error, "Could not cancel"); }
@@ -371,10 +371,10 @@
     $("[data-x]", w.el).onclick = w.close;
     $("#oxSave", w.el).onclick = async (e) => {
       const btn = e.currentTarget, data = { date: val("#oxDate"), amount: val("#oxAmt"), category: val("#oxKind"), paid_to: val("#oxWho"), method: val("#oxHow"), reference_no: val("#oxRef"), note: val("#oxNote") };
-      if (!data.date) return stop("#oxDate", "Please select the date.");
-      if (!/^\d{1,11}(\.\d{1,2})?$/.test(data.amount) || !(num(data.amount) > 0)) return stop("#oxAmt", "Please check the amount.");
-      if (!data.category) return stop("#oxKind", "Please choose the type.");
-      if (!data.paid_to) return stop("#oxWho", "Please enter who was paid.");
+      if (!data.date) return stop("#oxDate", "Choose the date.");
+      if (!/^\d{1,11}(\.\d{1,2})?$/.test(data.amount) || !(num(data.amount) > 0)) return stop("#oxAmt", "Check the amount.");
+      if (!data.category) return stop("#oxKind", "Choose the type.");
+      if (!data.paid_to) return stop("#oxWho", "Enter who was paid.");
       btn.disabled = true;
       // a salary is in the book already; only EMON HASAN sees salaries, so only he is asked
       if (!x && E.S.mainDirector) {
@@ -453,8 +453,8 @@
     $("[data-x]", m.el).onclick = m.close;
     $("#rcSave", m.el).onclick = async (e) => {
       const a = picked(), note = $("#rcNote", m.el).value.trim();
-      if (!a) return E.toast("Please choose the answer.", true);
-      if (a === "problem" && !note) { $("#rcNote", m.el).focus(); return E.toast("Please write what the problem is.", true); }
+      if (!a) return E.toast("Choose the answer.", true);
+      if (a === "problem" && !note) { $("#rcNote", m.el).focus(); return E.toast("Write what the problem is.", true); }
       const btn = e.currentTarget; btn.disabled = true;
       const { error } = await sb.rpc("reach_save", { p_customer: r.id, p_answer: a, p_note: note || null });
       if (error) { btn.disabled = false; return E.fail(error, "Could not save"); }

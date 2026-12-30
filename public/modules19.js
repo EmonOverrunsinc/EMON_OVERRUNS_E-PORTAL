@@ -125,7 +125,7 @@
   // working hours in this phone's / computer's time
   const hrsText = (day, h) => `${showAt(day, h.op)} – ${showAt(day, h.cl)}`;
   function today(locs, pl, pin, H) {
-    if (!pl) return { k: "none", t: "NO WORK PLACE" };
+    if (!pl) return { k: "none", t: "NO WORKPLACE" };
     if (!pin) return { k: "nopin", t: "NO MAP POINT" };
     const tz = TZ, now = localOf(new Date(), tz), h = hoursOn(pl, now.day, H), hrs = hrsText(now.day, h);
     const pts = locs.filter((l) => onDuty(l, pl, H) && localOf(l.at, tz).day === now.day);
@@ -219,7 +219,7 @@
       $("#tkList").innerHTML = list.length ? `<div class="trk-cards">${list.map((r) => `<a class="trk-card" href="#tracking/${esc(r.e.id)}">
           <span class="trk-ph">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : esc(initials(fullName(r.e)))}</span>
           <span class="trk-cb"><b>${esc(up(fullName(r.e)))}</b><small>${esc(r.e.employee_no || "")}${r.e.position ? ` · ${esc(up(r.e.position))}` : ""}</small>
-            <span class="trk-pl">${ic(r.pl?.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(r.pl?.code || r.pl?.name)) || "NO WORK PLACE")}</span>
+            <span class="trk-pl">${ic(r.pl?.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(r.pl?.code || r.pl?.name)) || "NO WORKPLACE")}</span>
             <span class="trk-row">${chip(r.c)}<em>${r.c.first ? `IN AREA ${esc(tmOf(r, r.c.first))}${r.c.last !== r.c.first ? ` – ${esc(tmOf(r, r.c.last))}` : ""}` : r.c.hrs ? `HOURS ${esc(r.c.hrs)}` : ""}</em></span>
             <span class="trk-seen">${ic("pin")} ${r.last ? `LAST LOCATION ${esc(seenAt(r.last.at))}` : "NO LOCATION YET"}</span></span>${ic("next")}</a>`).join("")}</div>`
         : `<div class="empty">No employee matches.</div>`;
@@ -241,7 +241,7 @@
     // 3.99.579: every work place under the map (with its people): a tap shows it on the map; "All" fits them all again
     const many = (p) => rows.filter((r) => r.pin && r.pin.key === p.pin.key).length, atWork = (p) => rows.filter((r) => r.pin && r.pin.key === p.pin.key && r.c.k === "ok").length;
     $("#tkPlaces").innerHTML = marked.length || ppl.length ? `<button type="button" class="trk-place on" data-all>${ic("pin")} All <b>${marked.length + ppl.length}</b></button>${ppl.length ? `<button type="button" class="trk-place ppl" data-ppl>${ic("user")} Employees <b>${ppl.length}</b></button>` : ""}${marked.map((p, i) => `<button type="button" class="trk-place ${p.kind}" data-p="${i}">${ic(p.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(p.name)))} <b>${atWork(p)}/${many(p)}</b></button>`).join("")}`
-      : `<span class="muted">No work place is marked yet. <a href="#tracking/map">Mark them on Mark Places</a></span>`;
+      : `<span class="muted">No workplace is marked yet. <a href="#tracking/map">Mark them on Mark Places</a></span>`;
     $$("#tkPlaces button").forEach((b) => (b.onclick = () => { $$("#tkPlaces button").forEach((x) => x.classList.toggle("on", x === b));
       if (b.dataset.all != null) fitAll(L, map, pts); else if (b.dataset.ppl != null) fitAll(L, map, ppl.map((r) => [r.last.lat, r.last.lng])); else { const p = marked[+b.dataset.p]; map.setView([p.pin.lat, p.pin.lng], 17); } }));
     $("#tkMe").onclick = () => myLocation(L, map, $("#tkMeTxt"));
@@ -407,7 +407,7 @@
     const days = new Map();
     if (pl && pin) locs.filter((l) => onDuty(l, pl, P.H)).forEach((l) => { const d = localOf(l.at, tz).day; if (!days.has(d)) days.set(d, []); days.get(d).push(l); });
     const dayRows = [...days.entries()].slice(0, 14).map(([d, ls]) => { const h = hoursOn(pl, d, P.H), inA = ls.filter((l) => near(l, pin)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-      return `<li class="${inA.length ? "ok" : "away"}"><small>${esc(mdy(d))}</small><span>${chip(inA.length ? { k: "ok", t: "AT WORK" } : { k: "away", t: "NOT IN AREA" })}</span><b>${inA.length ? `In the area ${esc(tm(inA[0].at))}${inA.length > 1 ? ` – ${esc(tm(inA[inA.length - 1].at))}` : ""}` : "Not seen near the work place"}</b><em>HOURS ${esc(hrsText(d, h))}</em></li>`; });
+      return `<li class="${inA.length ? "ok" : "away"}"><small>${esc(mdy(d))}</small><span>${chip(inA.length ? { k: "ok", t: "AT WORK" } : { k: "away", t: "NOT IN AREA" })}</span><b>${inA.length ? `In the area ${esc(tm(inA[0].at))}${inA.length > 1 ? ` – ${esc(tm(inA[inA.length - 1].at))}` : ""}` : "Not seen near the workplace"}</b><em>HOURS ${esc(hrsText(d, h))}</em></li>`; });
     $("#tpBody").innerHTML = `
       <section class="box trk-head"><span class="trk-ph lg">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
         <div><h2>${esc(name)}</h2><small>${esc(e.employee_no || "")}${e.position ? ` · ${esc(up(e.position))}` : ""}</small><div class="trk-row">${chip(c)}${c.hrs ? `<em>WORKING HOURS ${esc(c.hrs)}</em>` : ""}</div></div>
@@ -416,13 +416,13 @@
         <section class="box trk-wp"><h3>${ic("building")} Workplace</h3>
           ${pl ? `${E.placeBadge(pl, "lg")}<div class="trk-line"><small>FULL ADDRESS</small><b id="tpWpAddr">${esc(up(pin?.address || pl.address || "")) || "—"}</b></div><div id="tpWpParts"></div>
             ${pin ? "" : `<div class="trk-warn">${ic("pin")} This place is not marked on the map yet. <a href="#tracking/map">Mark it</a></div>`}`
-            : `<div class="muted">No work place set. Set it on the employee's page.</div>`}</section>
+            : `<div class="muted">No workplace set. Set it on the employee's page.</div>`}</section>
         <section class="box trk-last"><h3>${ic("clock")} Today</h3>
-          <div class="trk-today ${esc(c.k)}">${chip(c)}<p>${{ ok: "Found in the work place area during working hours.", away: "Seen during working hours, but not near the work place.", none: "Working hours now. No location from the phone yet.", offduty: "Outside working hours. Nothing to check.", nopin: "Mark the work place on Mark Places first.", }[c.k] || ""}</p></div>
+          <div class="trk-today ${esc(c.k)}">${chip(c)}<p>${{ ok: "Found in the workplace area during working hours.", away: "Seen during working hours, but not near the workplace.", none: "Working hours now. No location from the phone yet.", offduty: "Outside working hours. Nothing to check.", nopin: "Mark the workplace on Mark Places first.", }[c.k] || ""}</p></div>
           <div class="trk-kv"><span><small>WORKING HOURS</small><b>${esc(c.hrs || "—")}</b></span><span><small>IN THE AREA</small><b>${c.first ? `${esc(tm(c.first))}${c.last !== c.first ? ` – ${esc(tm(c.last))}` : ""}` : "—"}</b></span></div>
           <p class="muted trk-how">Checked from 30 minutes before opening to 30 minutes after closing.</p></section>
       </div>
-      <section class="box trk-box"><div class="trk-lastloc" id="tpLast"><small>LAST LOCATION</small><b>No location from the phone yet.</b></div><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Work place</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
+      <section class="box trk-box"><div class="trk-lastloc" id="tpLast"><small>LAST LOCATION</small><b>No location from the phone yet.</b></div><div class="trk-map lg" id="tpMap"></div><div class="trk-maptools"><span class="trk-key"><i class="pl"></i>Workplace</span><span class="trk-key"><i class="me"></i>Last location</span><button type="button" class="btn small" id="tpMe">${ic("pin")} My Location</button><span class="muted" id="tpMeTxt"></span></div></section>
       <section class="box trk-hrs"><h3>${ic("clock")} Working Hours Check</h3>${dayRows.length ? `<ol class="trk-log">${dayRows.join("")}</ol>` : `<div class="muted">No location in working hours yet.</div>`}</section>`;
     if (pin) geocode(pin.lat, pin.lng).then((g) => { const b = $("#tpWpParts"); if (!b) return; b.innerHTML = addrBoxes(g.parts); if (!pin.address && g.line) $("#tpWpAddr").textContent = g.line; });
     // the map: the work place only
@@ -505,7 +505,7 @@
       navigator.geolocation.getCurrentPosition((g) => place({ lat: g.coords.latitude, lng: g.coords.longitude }), () => toast("Location access is not allowed on this device.", true), { enableHighAccuracy: true, timeout: 15000 });
     };
     $("#pmSave", el).onclick = async (ev) => {
-      if (!pt) return toast("Please tap the map to put the point first.", true);
+      if (!pt) return toast("Tap the map to put the point first.", true);
       const sv = ev.currentTarget; sv.disabled = true;
       const { error } = await sb.rpc("place_pin_set", { p_kind: p.kind, p_ref: p.ref, p_name: p.name, p_lat: pt.lat, p_lng: pt.lng, p_radius: rad(), p_address: $("#pmA", el).value.trim() });
       sv.disabled = false;
@@ -517,7 +517,7 @@
       if (!ok) return;
       const { error } = await sb.rpc("place_pin_delete", { p_key: p.key });
       if (error) return fail(error, "Could not remove the point");
-      m.close(); toast("Map point removed successfully."); mapPoints();
+      m.close(); toast("Map point removed."); mapPoints();
     };
   }
 
