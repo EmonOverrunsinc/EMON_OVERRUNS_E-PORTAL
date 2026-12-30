@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.869"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.871"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.869"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.871"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1465,7 +1465,7 @@
   // 3.28: then the password of the portal account linked to the employee profile and Sign In (no PIN).
   // 3.30: the first scan (no login yet) makes the password right there: no email, no code; after that scan + password.
   const CARD_CODE = /^EMONID\|EOID-\d{4}-\d{4,}\|[0-9A-F]{40}$/i;
-  // 3.99.803: NFC SCAN. The chip of the ID card holds the same private code as the QR code on its back, as a link of the
+  // 3.99.803: NFC SCAN. The chip of the ID card holds a private code (3.99.871: its own, not the QR code's), as a link of the
   // portal, so an iPhone (which has no NFC for web pages) opens it by itself. The chip only says WHO is signing in: the
   // passcode or the password is asked after it, as after the QR code, so a copied chip opens nothing.
   const CARD_LINK = "https://www.emonoverruns.online/#card/";
@@ -1552,8 +1552,8 @@
   // ask: the server is asked about the chip first (3.99.850): its reason stays in the window, and another card can be held
   const nfcScan = (onCode, { title = "NFC", hint = "Hold your ID card on the back of the phone.", any = false, ask = null, onNumber } = {}) => nfcWindow({ title, hint, onNumber,
     onText: async (t, ok, chip) => { const code = chipCode(t); if (!code && !any) return "This is not an EMON OVERRUNS ID card, or its chip is empty. Use the QR code of the card."; const why = ask ? await ask(chip, code) : ""; if (why) return why; ok(() => onCode(code, chip)); return ""; } });
-  // the chip of a card gets the code of the card's own QR code (modules9.js: Write NFC Chip)
-  const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC Chip", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
+  // the code comes from the server, a new one for every writing (modules9.js: writeNfc)
+  const nfcWrite = (code, onDone) => nfcWindow({ title: "Write NFC", hint: "Hold the card on the back of the phone until it says it is written.", write: cardLink(code), onText: () => "", onDone });
   // the app: a card held on the phone while the app is open (3.8). Signed in: nothing happens, the open page stays.
   window.__eoCard = (link) => { if (!S.session && chipCode(link)) location.hash = link.split("#")[1]; };
 
@@ -1627,6 +1627,13 @@
     bindEyes();
     let st = null;
     const nfcNote = () => (nfc && scanned ? sb.rpc("card_nfc_used", { p_code: scanned, p_name: thisDevice(), p_chip: chip }).then((x) => x.data, () => "") : "");
+    // 3.99.871 (SQL 355): the chip's own code is changed here for the code of the card; an OLD NFC stops
+    const nfcOpen = async () => {
+      const { data, error } = await sb.rpc("card_nfc_open", { p_code: scanned, p_name: thisDevice(), p_chip: chip }).then((x) => x, () => ({ error: {} }));
+      return error ? (error.code === "PGRST202" ? { state: await nfcNote() } : { state: "error" }) : data || {};
+    };
+    const NFC_NO = { copy: "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told.", old: "<b>OLD NFC.</b> It does not work any more. Use your card with the new NFC, or scan its QR code.",
+      unfinished: "<b>The new NFC is not finished.</b> Ask EMON HASAN to check your ID card, or scan its QR code.", error: "The ID card could not be checked. Check your internet connection and try again." };
     const show = (sel, on) => ($(sel).hidden = !on);
     const msg = (cls, html) => { const m = $("#clMsg"); m.className = "hint small " + cls; m.innerHTML = html; m.hidden = !html; };
     const showPad = (on) => { show("#clCode", on); show("#clUsePw", on); padSay(on ? "Enter Your Passcode" : ""); if (on) passPad($("#clPad"), passcode); else $("#clPad").innerHTML = ""; };
@@ -1653,14 +1660,19 @@
       return false;
     };
     const take = async (t) => {
-      const v = String(t || "").trim();
+      let v = String(t || "").trim();
       reset();
       if (!CARD_CODE.test(v)) { return toast("This is not an EMON OVERRUNS employee ID card. Scan the QR code on the back of your ID card.", true); }
       const r = $("#clRead"); r.hidden = false; r.innerHTML = `<span class="spin sm"></span> Reading the ID card…`;
       await window.EO.placeReady;
-      const [{ data, error }, pc, seen] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v }), nfcNote()]);
+      if (nfc && v === scanned) {
+        const x = await nfcOpen();
+        if (!r.isConnected) return;
+        if (NFC_NO[x.state]) { r.hidden = true; return msg("err", NFC_NO[x.state]); }
+        v = x.code || v;
+      }
+      const [{ data, error }, pc] = await Promise.all([sb.rpc("card_state", { p_code: v }), askGuard("card_passcode_state", { p_card: v })]);
       if (!r.isConnected) return;
-      if (seen === "copy") { r.hidden = true; return msg("err", "<b>This is a copy of an ID card.</b> Only the real card works. EMON HASAN was told."); }
       if (error || !data) { r.hidden = true; return toast("The ID card could not be checked. Check your internet connection and try again.", true); }
       st = { ...data, code: v };
       const no = esc(v.split("|")[1].toUpperCase()), who = data.name ? ` · ${esc(data.name)}` : "";

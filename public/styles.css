@@ -8250,3 +8250,10 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 }
 @media (max-width: 640px) { .po-lines.edit thead { display: none; } }
 @media screen and (max-width: 540px) { #app > .layout { min-height: calc(100dvh - 92px); } }
+/* 3.99.871: ID Cards > NFC: one line per employee: the name, the NFC and Write NFC */
+.nfl { display: grid; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; overflow: hidden; }
+.nfl-r { display: grid; grid-template-columns: minmax(0, 1fr) 150px 172px; align-items: center; gap: 8px 14px; padding: 10px 14px; } .nfl.see .nfl-r { grid-template-columns: minmax(0, 1fr) auto; } .nfl.see .nfl-s { text-align: right; } .nfl-r + .nfl-r { border-top: 1px solid #e9eef7; }
+.nfl-r > a { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; } .nfl-r .icl-pic { width: 40px; height: 40px; border-radius: 12px; }
+.nfl-s { display: grid; gap: 1px; font-size: 12px; color: #17794a; } .nfl-s small { color: #5b6b8c; font-size: 11.5px; } .nfl-s.due { color: #8a5a00; } .nfl-s.bad { color: #b3261e; } .nfl-s.none { color: #5b6b8c; }
+.nfl-r .btn { justify-content: center; white-space: nowrap; }
+@media (max-width: 760px) { .nfl-r { grid-template-columns: minmax(0, 1fr) auto; } .nfl:not(.see) .nfl-r > a { grid-column: 1 / -1; } .nfl:not(.see) .nfl-s { padding-left: 52px; } }
