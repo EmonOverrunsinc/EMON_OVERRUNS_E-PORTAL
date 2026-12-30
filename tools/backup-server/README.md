@@ -66,8 +66,10 @@ sudo emon-standby go-live
 ## When the live portal is back
 
 1. Message for help to bring the work done on the standby (sales, payments, returns …) over to the live portal.
-   Until then, everybody keeps working on the standby: that is safe, nothing is lost.
-2. When that is done, on the Ubuntu PC:
+   Until then, everybody keeps working on the standby: that is safe, nothing is lost. The tool for it is
+   `move-to-main.py`: first `check` (compares both servers and rehearses, nothing is changed), then `move`
+   (pauses the staff for some minutes, moves records, logins and files, checks every one, and runs `go-back` itself).
+2. Only when nothing has to be brought over, on the Ubuntu PC:
    ```
    sudo emon-standby go-back
    ```
@@ -118,7 +120,12 @@ To change the 15 minutes, or to switch the automatic switch off (`AUTO_SWITCH=no
   standby, reloads once, and shows the orange bar; when it says not active (or the key changes) it reloads back. When
   the PC can't be reached it changes nothing. The PC is the only judge, so all staff are on the same server.
 - `go-back` saves the standby (`used-standby-<date>`), removes `LIVE`, switches the jobs off and pauses copies
-  (`status/HOLD`) until `resume`. Bringing the standby's rows over to the live database is a manual step.
+  (`status/HOLD`) until `resume`.
+- `move-to-main.py check|move <commit>` brings the standby's rows over: a three-way comparison by primary key and column
+  (the copy the standby started from, the live database, this PC), then one transaction on the live database with the SQL
+  files in `SQL_FILES`, all rows (triggers off), row counts and a check of every foreign key. A value changed on both
+  sides stops it. `move` closes the API by renaming `status/LIVE` while `/standby-status` still says active, so no page
+  goes to the live server before it is ready. Both databases are saved first in `/opt/emon-standby/move-<date>`.
 - Without a fixed address, `go-live` falls back to a temporary `https://….trycloudflare.com` address that serves the
   whole portal from the PC; staff must be sent that address.
 - The standby's API port (8000) and pages (8080) only listen on the PC itself; the database pooler is not opened. Settings with the
