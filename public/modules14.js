@@ -86,7 +86,7 @@
     if (!canW()) return;
     const find = async () => {
       const no = E.recNo($("#insNo").value.trim().toUpperCase().replace(/^.*\|/, ""));
-      if (!no) return toast("Please type or scan the order number.", true);
+      if (!no) return toast("Type or scan the order number.", true);
       $("#insOrder").innerHTML = busy("Finding the order");
       const { data: o } = await sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)").eq("order_no", no).maybeSingle();
       if (!o) { $("#insOrder").innerHTML = `<div class="empty small">Order ${esc(no)} not found.</div>`; return; }
@@ -127,7 +127,7 @@
     $("#isSave").onclick = async () => {
       const r = await sb.from("company_settings").update({ ins_box_price: num($("#isBp").value), ins_rate_pct: num($("#isRate").value), pay_qr_note: $("#isNote").value.trim() || null, ...($("#isDue") ? { ins_due_days: Math.round(num($("#isDue").value)) } : {}), updated_at: new Date().toISOString() }).eq("id", 1);
       if (r.error) return fail(r.error, "Could not save");
-      toast("Coverage settings saved successfully."); V.insurance();
+      toast("Coverage settings saved."); V.insurance();
     };
     $("#isQr").onchange = async (e) => {
       if (!e.target.files[0]) return;
@@ -137,7 +137,7 @@
       if (up.error) return fail(up.error, "Upload failed");
       const r = await sb.from("company_settings").update({ pay_qr_path: path, updated_at: new Date().toISOString() }).eq("id", 1);
       if (r.error) return fail(r.error, "Could not save the QR code");
-      toast("Payment QR saved successfully."); V.insurance();
+      toast("Payment QR saved."); V.insurance();
     };
   }
 
@@ -218,7 +218,7 @@
     };
     if ($("#ipSend")) $("#ipSend").onclick = async (e) => {
       const raw = $("#ipFile").files[0];
-      if (!raw) { $("#ipFile").focus(); return toast("Please upload the payment slip.", true); }
+      if (!raw) { $("#ipFile").focus(); return toast("Upload the payment slip.", true); }
       const btn = e.currentTarget; btn.disabled = true; toast("Uploading the proof…");
       const f = await E.slimFile(raw);
       const path = `insurance/${i.id}/proof_${Date.now()}.${E.extOf(f)}`;
@@ -230,7 +230,7 @@
     };
     const decide = async (action) => {
       const note = $("#ipNote").value.trim();
-      if (action === "reject" && !note) { $("#ipNote").focus(); return toast("Please state why the payment is not accepted.", true); }
+      if (action === "reject" && !note) { $("#ipNote").focus(); return toast("Write why the payment is not accepted.", true); }
       if (action === "approve" && !(await E.confirmBox(`Payment of <b>PHP ${peso(i.amount)}</b> received for <b>${esc(i.ins_no)}</b>?<br><br>The coverage is issued now (certificate with your signature) and a collection voucher is made by itself.`, { title: "Issue Coverage", ok: "Issue Coverage" }))) return;
       const { error: e2 } = await sb.rpc("decide_insurance", { p_id: i.id, p_action: action, p_note: note || null });
       if (e2) return fail(e2, "Could not save");
@@ -244,7 +244,7 @@
       const { data: gone, error: e2 } = await sb.rpc("cancel_insurance", { p_id: i.id });
       if (e2) return fail(e2, "Could not cancel");
       if (gone) sb.storage.from("records").remove([gone]).then(() => {}, () => {});
-      toast("Cancelled successfully."); location.hash = "insurance";
+      toast("Cancelled."); location.hash = "insurance";
     };
     E.setRecords?.(`Coverage: ${i.ins_no}`);
   }

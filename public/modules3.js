@@ -353,7 +353,7 @@
           <div class="pos-meta">${num(p.monthly_salary) ? `<span>PHP ${peso(p.monthly_salary)} / month</span>` : ""}${p.duty_hours ? `<span>${esc(p.duty_hours)}</span>` : ""}</div>
           ${p.description ? `<p>${esc(p.description)}</p>` : "<p></p>"}<button type="button" class="btn primary" data-join="${p.id}">Apply Now</button></article>`).join("")}</div>`
       : `<div class="join-empty"><div class="je-ic">${ic("doc")}</div><h3>No open positions right now</h3>
-          <p>New jobs are posted here first. Please check again soon.</p>
+          <p>New jobs are posted here first. Check again soon.</p>
           <div class="btnrow center"><a class="btn primary" href="#contact">${ic("mail")} Contact Us</a><a class="btn" href="#dashboard">Back to Sign In</a></div></div>`}`;
     $$("[data-join]").forEach((b) => (b.onclick = () => {
       keepApply(b.dataset.join);
@@ -376,7 +376,7 @@
       if (data?.status === "active") { clearInterval(applicantTimer); S.profile = null; toast("Your application was approved. Welcome!"); E.route(); }
     }, 60000);
     const apps = await sb.from("job_applications").select("*").eq("profile_id", meId()).order("created_at", { ascending: false });
-    if (apps.error) { $("#main").innerHTML = `<div class="empty">Job applications are not available yet. Please try again later.</div>`; return; }
+    if (apps.error) { $("#main").innerHTML = `<div class="empty">Job applications are not available yet. Try again later.</div>`; return; }
     const last = (apps.data || [])[0];
     if (last && last.status !== "rejected") { keepApply(""); return applicantStatus(last); }
     // 3.24: no job applications on the portal any more: the Director adds the employee (or links this account)
@@ -386,10 +386,10 @@
     const mine = await sb.from("employees").select("employee_no, approval_status").eq("profile_id", meId()).maybeSingle();
     const waiting = mine.data?.approval_status === "pending";
     $("#main").innerHTML = waiting ? `<section class="welcome-card"><h2>Welcome, ${esc(S.profile.full_name || "")}!</h2>
-      <p>Your employee profile <b>${esc(mine.data.employee_no || "")}</b> is <b>waiting for EMON HASAN's approval</b>. This page opens the portal by itself once it is approved.</p>
+      <p>Your employee profile <b>${esc(mine.data.employee_no || "")}</b> is <b>waiting for EMON HASAN's approval</b>. This page opens by itself after approval.</p>
       <div class="btnrow"><button type="button" class="btn" id="apCheck">Check Again</button></div></section>` : `<section class="welcome-card"><h2>Welcome, ${esc(S.profile.full_name || "")}!</h2>
       <p>Your account <b>${esc(S.session.user.email)}</b> is ready. To work with ${esc(C.company.name)}, apply at the office.
-        EMON HASAN adds you as an employee with this email (or links this account to your employee profile). This page opens the portal by itself once that is done.</p>
+        EMON HASAN adds you as an employee with this email . This page then opens by itself.</p>
       <div class="btnrow"><button type="button" class="btn" id="apCheck">Check Again</button></div></section>`;
     $("#apCheck").onclick = () => { S.profile = null; E.route(); };
   };
@@ -411,8 +411,8 @@
       <section class="app-status st-${esc(a.status)}">
         <div class="as-ic">${a.status === "approved" ? ic("check") : ic("doc")}</div>
         <div><h2>${a.status === "approved" ? "Welcome to the Team!" : "Under Review"}</h2>
-          <p>${a.status === "approved" ? `Approval No <b>${esc(a.approval_no || "")}</b>. Sign out and sign in again to open the portal.`
-            : "Next: download the form, sign it and bring it to the office. The portal opens here after approval."}</p></div></section>
+          <p>${a.status === "approved" ? `Approval No <b>${esc(a.approval_no || "")}</b>. Sign out, then sign in again.`
+            : "Next: download the form, sign it and bring it to the office. EMON OVERRUNS opens here after approval."}</p></div></section>
       <div class="ch-ids big-ids">${E.idBox("Application No", a.application_no)}${E.idBox("Position", a.position_title)}${E.idBox("Company", a.company_name)}${E.idBox("Submitted", mdy(a.created_at))}${E.idBox("Status", a.status.toUpperCase())}</div>
       <div class="docgrid">${E.docCard({ key: "myja", title: `Job Application Form ${a.application_no}`, sub: "Download, print and sign", ownerType: "job_application", ownerId: a.id, att, print: () => E.printJobApp(a), canUpload: false, printLabel: "Download / Print Form",
         approved: a.status === "approved" && a.approved_by_name ? { name: a.approved_by_name, at: a.approved_at } : null })}</div>
@@ -490,7 +490,7 @@
         const btn = $("button", e.target); btn.disabled = true;
         const { data, error } = await sb.rpc("verify_amount", { p_no: no, p_amount: Number(typed) }).then((r) => r, (x) => ({ error: x }));
         btn.disabled = false;
-        if (error) return say("bad", esc(/Too many/.test(error.message || "") ? error.message : "The amount cannot be checked right now. Please try again later."));
+        if (error) return say("bad", esc(/Too many/.test(error.message || "") ? error.message : "The amount cannot be checked right now. Try again later."));
         if (!data?.found) return say("", "This record has no amount to check.");
         say(data.match ? "ok" : "bad", data.match ? `${ic("check")} CORRECT: ${esc(peso(typed))} is the amount on record.`
           : `${ic("x")} NOT THE SAME: ${esc(peso(typed))} is not the amount on record. The paper may have been changed. Do not accept it, and <a href="#contact">contact us</a>.`);
@@ -524,7 +524,7 @@
         }
         if (te || !no) {
           const out = $("#vfResult"); if (!out) return;
-          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">${te ? "!" : "✖"}</div><div class="vf-title">${te ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div><div class="vf-sub">${te ? "Please try again in a moment." : `TRX ID ${esc(trx.toUpperCase())} is not a record of ${esc(E.APP)}.`}</div></div>`;
+          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">${te ? "!" : "✖"}</div><div class="vf-title">${te ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div><div class="vf-sub">${te ? "Try again in a moment." : `TRX ID ${esc(trx.toUpperCase())} is not a record of ${esc(E.APP)}.`}</div></div>`;
           return;
         }
         t = String(no); E.vfTrx = trx.toUpperCase();
@@ -591,7 +591,7 @@
         const out = $("#vfResult"); if (!out) return;
         if (se || !sv?.found) {
           out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">${se ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div>
-            <div class="vf-sub">${se ? "Please try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the records of ${esc(E.APP)}. The paper may be a copy: contact us.`}</div></div>`;
+            <div class="vf-sub">${se ? "Try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the records of ${esc(E.APP)}. The paper may be a copy: contact us.`}</div></div>`;
           return;
         }
         await showPaper(sv);
@@ -778,11 +778,11 @@
     $("#ctForm").onsubmit = async (e) => {
       e.preventDefault();
       const name = $("#ctName").value.trim(), to = $("#ctTo").value.trim(), msg = $("#ctMsg").value.trim(), v = via();
-      if (name.length < 2) return toast("Please enter your name.", true);
-      if (v === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return toast("Please enter your email address.", true);
-      if (["call", "sms", "whatsapp", "viber"].includes(v) && !/^[0-9]{7,15}$/.test(to.replace(/[^0-9]/g, ""))) return toast("Please enter your mobile number.", true);
+      if (name.length < 2) return toast("Enter your name.", true);
+      if (v === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return toast("Enter your email address.", true);
+      if (["call", "sms", "whatsapp", "viber"].includes(v) && !/^[0-9]{7,15}$/.test(to.replace(/[^0-9]/g, ""))) return toast("Enter your mobile number.", true);
       if (to.length < 3) return toast(`Enter ${REPLY_TO[v].toLowerCase()}.`, true);
-      if (msg.length < 2) return toast("Please enter your message.", true);
+      if (msg.length < 2) return toast("Enter your message.", true);
       E.setBusy(e.target, true, "Sending");
       if ($("#ctWeb").value) { await new Promise((r) => setTimeout(r, 800)); E.setBusy(e.target, false); return; } // a robot filled the hidden box
       const { data: ref, error } = await sb.rpc("submit_contact_message", { p_name: name, p_reply_via: v, p_reply_to: to, p_message: msg });
@@ -795,7 +795,7 @@
         <div class="ct-ref-l">Your Reference No</div><div class="ct-ref mono" id="ctRef">${esc(ref)}</div>
         <p>Thank you, ${esc(name)}. Keep this number. We will reply by <b>${esc(REPLY_VIA[v])}</b> to <b>${esc(to)}</b>.</p>
         <div class="btnrow center"><button type="button" class="btn" id="ctCopy">${ic("copy")} Copy Reference No</button><button type="button" class="btn" id="ctAgain">${ic("mail")} Send Another Message</button>${inside ? "" : `<a class="btn primary" href="#dashboard">${ic("user")} Sign In</a>`}</div></div>`;
-      $("#ctCopy").onclick = () => navigator.clipboard?.writeText(ref).then(() => toast("Reference No copied to the clipboard."), () => {});
+      $("#ctCopy").onclick = () => navigator.clipboard?.writeText(ref).then(() => toast("Reference No copied."), () => {});
       $("#ctAgain").onclick = () => V.contact();
       $("h2", done.closest(".contact-hero"))?.scrollIntoView({ block: "start", behavior: "smooth" });
     };
@@ -989,7 +989,7 @@
     const bar = document.createElement("div");
     bar.className = "cp-bubble";
     bar.innerHTML = `<span class="cp-bubble-c">${ic("chat")}</span><span><b>Chat bubbles</b><small>New messages float on your screen as a circle, like Messenger.</small></span>
-      <button type="button" class="btn small primary cp-bubble-on">Turn on</button><button type="button" class="cp-bubble-x" aria-label="Not now">${ic("x")}</button>`;
+      <button type="button" class="btn small primary cp-bubble-on">Turn On</button><button type="button" class="cp-bubble-x" aria-label="Not Now">${ic("x")}</button>`;
     $(".cp-head", p).after(bar);
     $(".cp-bubble-on", bar).onclick = () => { toast("Choose \u201cAll conversations can bubble\u201d, then come back."); try { A.openBubbles(); } catch (e) {} bar.remove(); };
     $(".cp-bubble-x", bar).onclick = () => { localStorage.setItem("eo-bubble-offer", "no"); bar.remove(); };
@@ -1023,7 +1023,7 @@
     const box = $(".chat-panel.open .cp-contacts"); if (!box || load !== contactsLoad) return;
     if (error) {
       if (!CH.contacts.length) {
-        box.innerHTML = '<div class="empty small">Couldn’t load contacts. <button type="button" class="linkbtn">Try again</button></div>';
+        box.innerHTML = '<div class="empty small">Couldn’t load contacts. <button type="button" class="linkbtn">Try Again</button></div>';
         box.querySelector("button").onclick = loadContacts;
         box.renderedContacts = null;
       }

@@ -130,7 +130,7 @@
     $("[data-x]", m.el).onclick = m.close;
     $("#mfSave", m.el).onclick = async (e) => {
       const bill = $("#mfBill", m.el).value, btn = e.currentTarget;
-      if (!bill) return toast("Please choose the e-bill.", true);
+      if (!bill) return toast("Choose the e-bill.", true);
       btn.disabled = true;
       const { error } = await sb.rpc("mfg_bill", { p_entry: entryId, p_bill: bill });
       if (error) { btn.disabled = false; return fail(error, "Could not save"); }
@@ -160,8 +160,8 @@
     $("[data-x]", m.el).onclick = m.close;
     (cost ? $("#mfAmt", m.el) : box ? $("#mfBox", m.el) : $("#mfPcs", m.el)).focus();
     $("#mfSave", m.el).onclick = async (e) => {
-      if (cost ? !(num(v("mfAmt")) > 0) : !/^\d+$/.test(v("mfPcs")) || !+v("mfPcs")) return toast(cost ? "Please enter the amount." : "Please enter the pcs (a whole number).", true);
-      if (box && (!/^\d+$/.test(v("mfBox")) || !+v("mfBox"))) return toast("Please enter the number of boxes.", true);
+      if (cost ? !(num(v("mfAmt")) > 0) : !/^\d+$/.test(v("mfPcs")) || !+v("mfPcs")) return toast(cost ? "Enter the amount." : "Enter the pcs (a whole number).", true);
+      if (box && (!/^\d+$/.test(v("mfBox")) || !+v("mfBox"))) return toast("Enter the number of boxes.", true);
       const btn = e.currentTarget; btn.disabled = true;
       const { error } = await sb.rpc("mfg_save", { p_lot: l.id, p_kind: kind, p_data: { day: v("mfDay"), pcs: v("mfPcs"), boxes: v("mfBox"), amount: v("mfAmt"), label: v("mfLab"), bill: v("mfBill"), note: v("mfNote") } });
       if (error) { btn.disabled = false; return fail(error, "Could not save"); }
