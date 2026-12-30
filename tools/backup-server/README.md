@@ -47,6 +47,20 @@ and screen lock (Settings › Privacy › Screen Lock). The setup turns on the f
 cd ~/eportal && git pull && sudo bash tools/backup-server/install.sh
 ```
 
+## The regular copy (after the first `move`)
+
+Everybody works on Supabase, and every change there goes to this PC **every 5 minutes** (records, logins, files, and new
+tables or functions from a SQL file). If Supabase does not answer for 15 minutes, the portal and the apps switch to this PC by
+themselves; records of the last 5 minutes before that may be on Supabase only. When Supabase answers again, this PC sends
+its new records there every 5 minutes, and staff stay on this PC until you switch them back:
+```
+sudo emon-mirror status     # when was the last copy, and in which direction
+sudo emon-mirror sync       # copy now
+sudo emon-mirror back       # after a switch-over: last records to Supabase, then staff go back to it
+```
+A copy never overwrites a record that only the receiving server has: it stops, and `status` says so. Then ask for help.
+The older 2-hour copy, `go-back` and `resume` below are for a PC on which `move` has not run yet.
+
 ## Every day
 
 Nothing to do. Leave the PC switched on and connected. To check it, open Terminal and type:
@@ -68,7 +82,8 @@ sudo emon-standby go-live
 1. Message for help to bring the work done on the standby (sales, payments, returns …) over to the live portal.
    Until then, everybody keeps working on the standby: that is safe, nothing is lost. The tool for it is
    `move-to-main.py`: first `check` (compares both servers and rehearses, nothing is changed), then `move`
-   (pauses the staff for some minutes, moves records, logins and files, checks every one, and runs `go-back` itself).
+   (pauses the staff for some minutes, puts all records, logins and files on both servers, checks every one, switches
+   the staff to Supabase and starts the regular copy).
 2. Only when nothing has to be brought over, on the Ubuntu PC:
    ```
    sudo emon-standby go-back
@@ -142,6 +157,13 @@ To get something back: `everything.dump` is a `pg_dump` custom file (`pg_restore
   files in `SQL_FILES`, all rows (triggers off), row counts and a check of every foreign key. A value changed on both
   sides stops it. `move` closes the API by renaming `status/LIVE` while `/standby-status` still says active, so no page
   goes to the live server before it is ready. Both databases are saved first in `/opt/emon-standby/move-<date>`.
+  After that the joined rows are loaded here too, and `move` installs itself as `emon-mirror` with a 5-minute timer.
+- `emon-mirror sync` goes from the server in use to the other one. Each server makes one fingerprint per table, then per row
+  of the tables that differ, so only changed rows are sent. `mirror/last.json` holds the fingerprints of the last good
+  copy: a table that changed on the receiving side since then stops it. When functions, columns or rules on Supabase
+  changed, it runs `emon-standby full-copy` first.
+- Scheduled jobs (`pg_cron`) exist on both but run on one: `private.server_beat` on the copy is renewed at every sync, and
+  `private.jobs_here()` keeps the jobs of a server with a beat younger than 10 minutes off.
 - Without a fixed address, `go-live` falls back to a temporary `https://….trycloudflare.com` address that serves the
   whole portal from the PC; staff must be sent that address.
 - The standby's API port (8000) and pages (8080) only listen on the PC itself; the database pooler is not opened. Settings with the

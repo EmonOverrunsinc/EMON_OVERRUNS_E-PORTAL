@@ -2,13 +2,12 @@
 @media (hover: hover) and (pointer: fine)§body
 @media (hover: hover) and (pointer: fine)§html
 @media (hover: hover) and (pointer: fine)§input,textarea
-@media (max-height: 660px)§.login .xm-badge
 @media (max-width: 1024px)§table.grid th,table.grid td
 @media (max-width: 1100px)§.tiles .tile .v
 @media (max-width: 1180px)§:is(#dTiles, .was-dTiles)
 @media (max-width: 480px)§.login
 @media (max-width: 480px)§.login-below .verify-link
-@media (max-width: 480px)§.login-form
+@media (max-width: 480px)§.login-card .login-form
 @media (max-width: 480px)§.login-form .lg-or
 @media (max-width: 480px)§.login-form .login-links
 @media (max-width: 520px)§.statusbar
@@ -54,7 +53,6 @@
 @media (max-width: 640px)§#main .home-hero h2
 @media (max-width: 640px)§#main .ol-kpis,#main .ol-kpis:not(.four)
 @media (max-width: 640px)§.loading.sk .sk-k
-@media (max-width: 640px)§.loading.sk .sk-k i
 @media (max-width: 640px)§.tb-hits
 @media (max-width: 640px)§table.grid.cards td::before
 @media (max-width: 700px)§#main .home-hero
@@ -67,14 +65,19 @@
 @media (max-width: 700px)§#main .todo .todo-chip .ic
 @media (max-width: 700px)§#main .todo .todo-chip b
 @media (max-width: 700px)§#main .todo .todo-list
-@media (max-width: 700px)§#main:has(> .home-hero) .dash-grid
-@media (max-width: 700px)§#main:has(> .home-hero) > *
+@media (max-width: 700px)§#main.home-pg .dash-grid
+@media (max-width: 700px)§#main.home-pg > *
+@media (max-width: 700px)§#main.home-pg > .home-hero
+@media (max-width: 700px)§#main.home-pg > .home-hero h2
+@media (max-width: 700px)§#main.home-pg > .tiles .tile
+@media (max-width: 700px)§#main.home-pg > .tiles .tile .v
+@media (max-width: 700px)§#main.home-pg > .todo
 @media (max-width: 700px)§table.grid td .pill
 @media (max-width: 700px)§table.grid th,table.grid td
 @media (max-width: 760px)§#main .pill
-@media (max-width: 760px)§#main small
-@media (max-width: 760px)§#main small,#main .pill
-@media (max-width: 760px)§#main small,#main .pill,.pf-copy,.pf-copy .nw
+@media (max-width: 760px)§#main small:not(.idc-face small)
+@media (max-width: 760px)§#main small:not(.idc-face small),#main .pill
+@media (max-width: 760px)§#main small:not(.idc-face small),#main .pill,.pf-copy,.pf-copy .nw
 @media (max-width: 760px)§#tbScan
 @media (max-width: 760px)§.ol-kpis.k4
 @media (max-width: 760px)§.pf-copy,.pf-copy .nw
@@ -87,24 +90,12 @@
 @media (max-width: 899px)§.tb-search input::placeholder
 @media (max-width: 899px)§body.drawer-open .drawer
 @media (max-width: 899px)§body.drawer-open .scrim
-@media (max-width: 899px)§body.drawer-open .xm-menu .xm-fw svg
-@media (max-width: 900px)§#main .home-hero > .xm-badge
-@media (max-width: 900px)§#main .home-hero.xm
-@media (max-width: 900px)§#main .home-hero.xm > div
-@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(1)
-@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(2)
-@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(3)
-@media (max-width: 900px)§.home-hero .xm-fw svg:nth-child(4)
 @media (min-width: 701px)§#main .todo .todo-list
-@media (min-width: 900px)§.xm-menu .xm-badge
-@media (min-width: 900px)§.xm-menu .xm-fw svg:nth-child(2)
 @media (pointer: coarse)§.btn,button.btn,a.btn,label.btn
 @media (pointer: coarse)§.linkbtn
 @media (pointer: coarse)§.tb-search input::placeholder
 @media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input
-@media (prefers-reduced-motion: reduce)§.loading.sk,.loading.sk::after
-@media print§.loading.sk::after
-@media print§.xm-lights,.xm-fw,.xm-badge
+@media screen and (max-width: 540px)§#app > .layout
 @media screen and (max-width: 540px)§#app > .statusbar
 @media screen and (max-width: 540px)§#app > .statusbar span
 @media screen and (max-width: 540px)§#app > .statusbar span:nth-child(3)
@@ -126,8 +117,6 @@
 @media screen and (min-width: 900px)§.drawer-head .drawer-x .ic
 @media screen and (min-width: 900px)§.drawer-head .drawer-x::before
 @media screen and (min-width: 900px)§.layout
-@media screen and (prefers-reduced-motion: no-preference)§:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
-@media screen and (prefers-reduced-motion: no-preference)§:where(.grid tbody tr, .kv-table tr, .rank-row, .ach-row, .off-slot, .ol-emp)
 @media screen§#main .home-hero
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
@@ -145,9 +134,7 @@
 §#main .home-hero .hero-date
 §#main .home-hero .hero-logo
 §#main .home-hero .welcome
-§#main .home-hero > .xm-badge
 §#main .home-hero h2
-§#main .home-hero.xm
 §#main .home-hero::after
 §#main .home-hero::after,#main .home-hero::before
 §#main .my-work
@@ -173,18 +160,42 @@
 §#main .todo .todo-chip b
 §#main .todo .todo-h
 §#main .todo .todo-list
-§#main > *
-§#main > *,.content.page-in > .band,.band h1
-§#main > *:nth-child(2)
-§#main > *:nth-child(3)
-§#main > *:nth-child(4)
-§#main > *:nth-child(5)
-§#main > *:nth-child(n+6)
+§#main.home-pg .dash-grid
+§#main.home-pg .tiles
+§#main.home-pg > *
+§#main.home-pg > .home-h
+§#main.home-pg > .home-hero
+§#main.home-pg > .home-hero .hero-date
+§#main.home-pg > .home-hero .hero-logo
+§#main.home-pg > .home-hero .welcome
+§#main.home-pg > .home-hero > div
+§#main.home-pg > .home-hero h2
+§#main.home-pg > .nwd-notice
+§#main.home-pg > .nwd-notice .nwd-ic
+§#main.home-pg > .nwd-notice .nwd-ic .ic
+§#main.home-pg > .nwd-notice a
+§#main.home-pg > .nwd-notice b
+§#main.home-pg > .nwd-notice p
+§#main.home-pg > .nwd-notice[hidden]
+§#main.home-pg > .quick:not(.my-work)
+§#main.home-pg > .quick:not(.my-work) .qa
+§#main.home-pg > .quick:not(.my-work) .qa-ic
+§#main.home-pg > .quick:not(.my-work) .qa-ic .ic
+§#main.home-pg > .tiles
+§#main.home-pg > .tiles .tile
+§#main.home-pg > .tiles .tile .k
+§#main.home-pg > .tiles .tile .tile-ic
+§#main.home-pg > .tiles .tile .tile-ic .ic
+§#main.home-pg > .tiles .tile .v
+§#main.home-pg > .todo
+§#main.home-pg > .todo .todo-chip
+§#main.home-pg > .todo .todo-chip .ic
+§#main.home-pg > .todo .todo-chip b
+§#main.home-pg > .todo .todo-h
+§#main.home-pg > .todo .todo-h b
+§#main.home-pg > .todo .todo-list
+§#main.home-pg > .todo[hidden]
 §#main:has(.loading.sk)
-§#main:has(> .home-hero) .dash-grid
-§#main:has(> .home-hero) .tiles
-§#main:has(> .home-hero) > *
-§#main:has(> .home-hero) > .home-h
 §#staffWm
 §#topbar .avatar-btn
 §#topbar .avatar-btn > img,#topbar .avatar-btn > span
@@ -249,22 +260,12 @@
 §.drawer-sep
 §.drawer-x
 §.drawer-x .ic
-§.drawer.xm
-§.drawer.xm .drawer-head
-§.drawer.xm .drawer-sep
-§.emd-kpis > .loading.sk .sk-b
-§.emd-kpis > .loading.sk .sk-k
 §.empty
 §.empty.small
 §.es-view
 §.es-view b
 §.es-view svg
 §.fl
-§.grid tbody tr
-§.grid tbody tr:nth-child(2)
-§.grid tbody tr:nth-child(3)
-§.grid tbody tr:nth-child(4)
-§.grid tbody tr:nth-child(5)
 §.grid td .pill,.os-t td .pill
 §.grid td.num,.os-t td,.mv-t td
 §.grid th,table th
@@ -281,10 +282,6 @@
 §.home-hero .hero-logo
 §.home-hero .welcome
 §.home-hero .welcome b
-§.home-hero .xm-fw svg:nth-child(1)
-§.home-hero .xm-fw svg:nth-child(2)
-§.home-hero .xm-fw svg:nth-child(3)
-§.home-hero .xm-fw svg:nth-child(4)
 §.home-hero h2
 §.ic
 §.iconbtn
@@ -294,6 +291,7 @@
 §.layout .tb-search input,.topbar input
 §.layout a,.modal a,.mini-content a
 §.lb-row
+§.lb-row .verify-link
 §.legal-links a
 §.legal-ov
 §.legal-ov,.dev-ov
@@ -310,9 +308,7 @@
 §.loading
 §.loading.sk
 §.loading.sk .sk-b
-§.loading.sk .sk-b.s
 §.loading.sk .sk-k
-§.loading.sk .sk-k i
 §.loading.sk .sk-t
 §.loading.sk .sk-t.sk-q,.loading.sk .sk-k,.loading.sk .sk-b.sk-w
 §.loading.sk::after
@@ -325,13 +321,8 @@
 §.login
 §.login .brand
 §.login .brand b
-§.login .brand small
 §.login .login-below
 §.login .window
-§.login .xm-fw svg:nth-child(1)
-§.login .xm-fw svg:nth-child(2)
-§.login .xm-fw svg:nth-child(3)
-§.login .xm-fw svg:nth-child(4)
 §.login-below
 §.login-below .contact-link
 §.login-below .verify-link .ic
@@ -395,8 +386,6 @@
 §.pw-eye
 §.qa
 §.qa .qa-ic
-§.qa,.tile,.doccard,.todo-chip,.box,.due-card
-§.qa,.tiles .tile,.doccard,.due-card
 §.qa-blue
 §.qa-gray
 §.qa-green
@@ -409,22 +398,11 @@
 §.qa-teal
 §.qa:nth-child(even) .qa-ic
 §.quick
-§.quick .qa:nth-child(2)
-§.quick .qa:nth-child(3)
-§.quick .qa:nth-child(4)
-§.quick .qa:nth-child(5)
-§.quick .qa:nth-child(6)
-§.quick .qa:nth-child(7)
-§.quick .qa:nth-child(8)
-§.reg-card,.ol-card,.os-kpi,.ol-kpi,.mv-tile,.qcl-card,a.ol-li,.ol-emp,.os-tabs button,.subnav a,.grid tbody tr
 §.reg-card,.ol-card,.os-kpi,.ol-kpi,.tiles .tile,.mv-tile
 §.reg-cards,.mnl-cards,.ol-cards,.os-kpis,.ol-kpis,.tiles,.rec-tiles,.mv-tiles
 §.scanbtn
 §.scanbtn::after
 §.scrim
-§.sk-page > .loading.sk .sk-b.sk-w
-§.sk-page > .loading.sk .sk-k
-§.sk-page > .loading.sk .sk-t.sk-q
 §.spin
 §.spin.sm
 §.statusbar
@@ -432,7 +410,6 @@
 §.tb-gold
 §.tb-gold .ic
 §.tb-gold .ic.ms
-§.tb-gold::after
 §.tb-hits
 §.tb-hits[hidden]
 §.tb-plain
@@ -445,7 +422,6 @@
 §.tbadge
 §.tbadge b
 §.tbadge::after
-§.tbadge:not(.assigned-profile-badge),.tbadge:not(.assigned-profile-badge)::after,.tbadge:not(.assigned-profile-badge) .ic
 §.tile
 §.tile .k
 §.tile .s,.tile small
@@ -461,16 +437,10 @@
 §.tile.warn .v
 §.tile:not(.ok):not(.warn):not(.bad):not(.muted) .v
 §.tiles
-§.tiles .tile
-§.tiles .tile:nth-child(2)
-§.tiles .tile:nth-child(3)
-§.tiles .tile:nth-child(4)
 §.todo
-§.todo-chip
 §.todo-chip .ic
 §.todo-chip .ic,.todo-h .ic
 §.todo-chip b
-§.todo-chip,.doccard,.cust-hero,fieldset.opt
 §.todo-h
 §.todo-h .ic
 §.todo-h b
@@ -493,23 +463,6 @@
 §.window .wbody
 §.window .wtitle
 §.wtitle
-§.xm-badge
-§.xm-fw
-§.xm-fw svg
-§.xm-fw svg:nth-child(1)
-§.xm-fw svg:nth-child(2)
-§.xm-fw svg:nth-child(3)
-§.xm-fw svg:nth-child(4)
-§.xm-lights
-§.xm-menu
-§.xm-menu .xm-badge
-§.xm-menu .xm-fw
-§.xm-menu .xm-fw svg
-§.xm-menu .xm-fw svg:nth-child(1)
-§.xm-menu .xm-fw svg:nth-child(2)
-§.xm-menu .xm-fw svg:nth-child(3)
-§.xm-menu .xm-fw svg:nth-child(4)
-§.xm-menu .xm-lights
 §:focus-visible
 §:is(#dTiles, .was-dTiles)
 §:is(#dTiles, .was-dTiles) .tile
@@ -519,7 +472,6 @@
 §:is(#dTiles, .was-dTiles) .tile-ic
 §:is(#dTiles, .was-dTiles) .tile-top
 §:root
-§:where(*):not(.spin, .dl-bar i, .dl-ring, .scan-frame i, .scan-prog .ring > svg),*::before,*::after
 §:where(.btn, .iconbtn, .scanbtn, .qa, .todo-chip, .doccard, .ol-card, .reg-card, .tabs button, .subnav a)
 §:where(button, a, input, select, textarea, summary, [role="button"]):focus-visible
 §[hidden]
@@ -531,19 +483,15 @@
 §body.drawer-open .burger span:nth-child(2)
 §body.drawer-open .burger span:nth-child(3)
 §body.drawer-open .drawer
-§body.drawer-open .drawer a,body.drawer-drag .drawer a
-§body.no-anim .drawer,body.no-anim .drawer a,body.no-anim .scrim
+§body.no-anim .drawer,body.no-anim .scrim
 §body:has(.login)
-§body:not(.drawer-open) .drawer a
 §button,.btn,a.btn,.tabs button,.subnav a,#drawer a,.tile,.ol-card,.reg-card,.os-kpi,.ol-kpi,.blx-tile,.mv-tile,.pill,.qa,.todo-chip,.doccard,.iconbtn,.scanbtn,.seg button,.os-tabs button,.pg-more-list button,.statusbar,.band h1,.ch-name h2,label.btn,.store-logo,img,svg
 §button,a,input,select,label.btn
 §button,input,select,textarea
 §fieldset.opt legend,.box > h3,h3.sec
 §html
 §html,body
-§html.eo-overlay .login .xm-lights
 §img.co-logo,img.hero-logo,img.ph-logo,img.login-logo,img.drawer-logo
-§input,select,textarea
 §input,textarea,select,[contenteditable="true"],.grid td,.os-t td,.page,.preview .page *
 §input:focus-visible,select:focus-visible,textarea:focus-visible
 §input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],input[type=search],select,textarea
@@ -553,7 +501,6 @@
 §svg.ic.ms
 §svg.ic.ms path
 §table.grid
-§table.grid tbody tr
 §table.grid tbody tr.click
 §table.grid tbody tr:nth-child(even)
 §table.grid td.num,table.grid th.num

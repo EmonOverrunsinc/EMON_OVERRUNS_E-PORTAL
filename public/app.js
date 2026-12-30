@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.868"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.869"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.868"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.869"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -344,29 +344,11 @@
   // 3.99.815: MARKS IN PLACE OF :has(). A details box without any input is .ro, the row of a sold box is .bx-sold-row. The
   // styles asked this with :has() for every child, so one small change anywhere made the browser style the whole page again.
   const markBox = (f) => f.classList.toggle("ro", !f.querySelector("input, select, textarea"));
-  // 3.99.835: the Christmas lights and fireworks also on the cards (EMON HASAN): a store, a customer, an employee, the office.
-  // The fireworks of a card play 3 times when the card comes on the screen, so a long list has nothing moving out of sight.
-  const DRESS = "#main .os-hero, #main .cust-hero, #main .ep-hero > .ep-cover, #main .ol-card > .ol-card-top, #main .mnl-cards > .reg-card, #main .off-hours, #cuRes tbody > tr";
-  const boom = "IntersectionObserver" in window ? new window.IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { boom.unobserve(e.target); e.target.classList.add("xm-go"); } }), { threshold: .3 }) : null;
-  function dress(n) {
-    const cards = [...n.querySelectorAll(DRESS)], own = n.closest(DRESS);
-    if (own) cards.push(own);
-    if (!cards.length) return;
-    const art = festive.art();
-    if (!art) return;
-    for (const c of cards) {
-      if (c.tagName === "TR") c.classList.add("xm-row", ...(art.includes("xm-fw") ? ["xm-boom"] : [])); // a table row takes no other element: styles.css draws it
-      else if (!c.querySelector(":scope > .xm-lights")) { c.classList.add("xm-card"); c.insertAdjacentHTML("beforeend", art); }
-      else continue;
-      boom?.observe(c);
-    }
-  }
   function markIn(n) {
     if (n.matches(".fields")) markBox(n);
     n.querySelectorAll(".fields").forEach(markBox);
     (n.matches(".home-hero") ? [n] : n.querySelectorAll("#main > .home-hero")).forEach((h) => h.parentElement.classList.add("home-pg"));
     n.querySelectorAll("#fbGrid .pill.bx-sold").forEach((p) => p.closest("tr")?.classList.add("bx-sold-row"));
-    dress(n);
   }
   new MutationObserver((ms) => {
     const seen = new Set();
@@ -1040,8 +1022,8 @@
 
   // ---------- company header (every page) ----------
   // Built-in company logo (an uploaded logo under Company Logo replaces the built-in one).
-  const DEFAULT_LOGO = "brand/logo.jpg";
-  const UI_LOGO = "brand/logo-ui.webp";
+  const DEFAULT_LOGO = "brand/logo.jpg?v=2";
+  const UI_LOGO = "brand/logo-ui.webp?v=2";
   const smallLogos = new Set(["login-logo", "hero-logo", "drawer-logo", "lg-logo", "cx-logo"]);
   S.logoUrl = DEFAULT_LOGO;
   const publicUrl = (bucket, path) => path ? sb.storage.from(bucket).getPublicUrl(path).data.publicUrl : "";
@@ -1132,28 +1114,13 @@
     el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }
   const authRedirect = () => location.origin + location.pathname;
-  // 3.99.825: CHRISTMAS AND NEW YEAR (asked by EMON HASAN): a line of lights, a badge and small fireworks on the Sign In page
-  // and the Dashboard. It comes and goes by itself every year (the date in Manila): the lights December 1 to January 6, the
-  // badge "Happy New Year" with the fireworks December 26 to January 6. The fireworks play a few times, then stand still.
-  // 3.99.837: the only wish is Happy New Year (EMON HASAN).
-  function festive(now = new Date(), kind = "") {
-    const d = new Date(now.getTime() + 8 * 36e5), m = d.getUTCMonth() + 1, day = d.getUTCDate(), y = d.getUTCFullYear();
-    const ny = (m === 12 && day >= 26) || (m === 1 && day <= 6);
-    if (m !== 12 && !ny) return "";
-    const rays = Array.from({ length: 12 }, (_, i) => `<g transform="rotate(${i * 30} 30 30)"><path d="M30 ${i % 2 ? 19 : 21}V${i % 2 ? 11 : 7}"/><circle cx="30" cy="${i % 2 ? 7 : 3}" r="1.7"/></g>`).join("");
-    const burst = `<svg viewBox="0 0 60 60" aria-hidden="true">${rays}</svg>`;
-    const lights = '<i class="xm-lights" aria-hidden="true"></i>', fire = (k) => (ny ? `<i class="xm-fw" aria-hidden="true">${burst.repeat(k)}</i>` : "");
-    if (kind === "card") return lights + fire(3);
-    return `${lights}${fire(4)}${ny ? `<span class="xm-badge">Happy New Year ${m === 12 ? y + 1 : y}</span>` : ""}`;
-  }
-  festive.art = () => festive(undefined, "card"); // the lights and fireworks of a card, without the words
   function authFrame(title, inner) {
     closePreview();
     window.EO.closeChat?.();
     $$(".modal").forEach((x) => modalClose.get(x)?.());
     $$(".chat-panel, .modal").forEach((x) => x.remove());
     app.innerHTML = `
-      <div class="login">${title === "Sign In" ? festive() : ""}
+      <div class="login">
         <div class="login-card window">
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
@@ -2361,10 +2328,9 @@
         </div>
       </div>
       <div class="layout">
-        <nav class="drawer${festive() ? " xm" : ""}" id="drawer" aria-label="Main menu">
+        <nav class="drawer" id="drawer" aria-label="Main menu">
           <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>V ${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
-          ${festive() ? `<div class="xm-menu">${festive()}</div>` : ""}
           ${main}
           <div class="drawer-sep" style="--i:${items.length}">Other</div>
           ${other}
@@ -5472,7 +5438,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, festive, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {
