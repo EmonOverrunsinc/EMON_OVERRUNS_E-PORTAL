@@ -3,9 +3,14 @@
 
   sudo python3 move-to-main.py check  <commit>   compare the two servers and rehearse the move. Nothing is kept on the
                                                  main server (the rehearsal is rolled back), staff can keep working.
-  sudo python3 move-to-main.py move   <commit>   the real move: staff are paused for some minutes, then the portal and
-                                                 the apps use the main server again.
+  sudo python3 move-to-main.py move   <commit>   the real move: staff are paused for some minutes, all records are put
+                                                 on both servers, then the portal and the apps use Supabase
+                                                 and every change goes to this PC every 5 minutes.
                                                  (more SQL numbers may follow the commit, when the PC got more files)
+  sudo emon-mirror status                        after the move: when was the last regular copy (every 5 minutes)
+  sudo emon-mirror sync                          the regular copy now: the server in use -> the other one
+  sudo emon-mirror back                          the PC took over and Supabase is well again: bring the last records to
+                                                 Supabase and switch the staff back to it
   sudo python3 move-to-main.py unfreeze          only after a power cut in the middle of "move": staff work on the PC again
 
 How it works. Three sets of rows are compared, column by column: the last copy that the standby started from ("before"),
@@ -351,13 +356,13 @@ def build(path, sql, target, seqs, real):
         else: w("rollback;\n\\echo REHEARSED\n")
 
 
-def apply(path, real):
-    with open(path, "rb") as fh: r = cloud("psql", "-X", "-q", "-At", "-F", "\t", inp=fh, check=False)
+def apply(path, real, side=None):
+    with open(path, "rb") as fh: r = (side or cloud)("psql", "-X", "-q", "-At", "-F", "\t", inp=fh, check=False)
     out = r.stdout.decode("utf-8", "replace"); err = r.stderr.decode("utf-8", "replace").strip()
     if "NOT READY" in out: raise Stop("a SQL file says NOT READY: " + next(l for l in out.splitlines() if "NOT READY" in l))
     if r.returncode or ("COMMITTED" if real else "REHEARSED") not in out:
         # the message only, not the lines with the record's own values
-        raise Stop("the main server did not accept it: " + "\n".join(l for l in err.splitlines() if re.search("ERROR|FATAL|could not|CONTEXT: +COPY [^:]*$", l))[:600])
+        raise Stop(("the PC" if side is local else "the main server") + " did not accept it: " + "\n".join(l for l in err.splitlines() if re.search("ERROR|FATAL|could not|CONTEXT: +COPY [^:]*$", l))[:600])
     return {tuple(l.split("\t")) for l in out.split("SHAPE\n", 1)[1].split("SHAPE-END", 1)[0].splitlines() if l}
 
 
@@ -374,14 +379,259 @@ def files_todo(since, copied):
     return here, todo, both
 
 
-def send_files(here, todo):
+def files_back(since, copied):
+    """files that only the main server has, or that changed only there"""
+    s, c = ("'" + x.replace("'", "") + "+08'::timestamptz" for x in (since, copied))
+    here = {(r[0], r[1]): r[2:] for r in q(local, FILES_SQL.format(since=s), "files of the PC")}
+    there = {(r[0], r[1]): r[2:] for r in q(cloud, FILES_SQL.format(since=c), "files of the main server")}
+    return there, [k for k, r in there.items() if r[2] == "t" and (k not in here or (r[0] != here[k][0] and here[k][2] != "t"))]
+
+
+# ---------- the regular copy: the server in use -> the other one ----------
+MIRROR = BASE + "/mirror"
+BEAT = "private.server_beat"
+# The daily and monthly jobs run on one server only: every copy leaves the time here on the server that RECEIVES it, and
+# that server's jobs do nothing until it has not been the copy for 10 minutes.
+GATE = f"""create table if not exists {BEAT} (one boolean primary key default true check (one), at timestamptz not null);
+alter table {BEAT} enable row level security; revoke all on {BEAT} from public, anon, authenticated;
+create or replace function private.jobs_here() returns boolean language sql stable security definer set search_path = '' as
+  $f$ select not exists (select 1 from {BEAT} where at > now() - interval '10 minutes') $f$;
+revoke execute on function private.jobs_here() from public, anon, authenticated;"""
+GATE_JOBS = """select cron.alter_job(jobid, command := 'do $gate$ begin if private.jobs_here() then execute ' || quote_literal(command) || '; end if; end $gate$')
+  from cron.job where command not like '%private.jobs_here()%'"""
+BEAT_NOW = f"insert into {BEAT} (one, at) values (true, now()) on conflict (one) do update set at = excluded.at"
+
+
+STANDBY = os.environ.get("EMON_STANDBY_BIN", "/usr/local/bin/emon-standby")
+SHAPE_SUM = "set search_path = public, extensions; select md5(string_agg(x::text, '' order by x::text collate \"C\")) from (" + SHAPE + ") x"
+
+
+def stamp(t=None): return time.strftime("%Y-%m-%d %H:%M", time.gmtime((t or time.time()) + 8 * 3600))
+
+
+def one(side, sql, what): side("psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql, what=what)
+
+
+def files_list(side):
+    return {f"{r[0]}/{r[1]}": r for r in q(side, "select bucket_id, name, coalesce(metadata->>'size', ''), updated_at, coalesce(owner_id, ''), coalesce(metadata->>'mimetype', '') from storage.objects where metadata is not null", "the list of files")}
+
+
+def note(text):
+    with open(MIRROR + "/status.new", "w") as f: f.write(text + "\n")
+    os.replace(MIRROR + "/status.new", MIRROR + "/status.txt")
+
+
+def primary(side):
+    out = {}
+    for t, c in q(side, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisprimary", "keys"): out.setdefault(t, []).append(c)
+    return out
+
+
+PLAIN = "set timezone = 'UTC'; set datestyle = 'ISO, MDY'; set intervalstyle = 'postgres'; set extra_float_digits = 3; set statement_timeout = 0; "
+
+
+def columns(side):
+    out = {}
+    for t, c in q(side, f"select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attgenerated = '' and (n.nspname = 'auth' or (n.nspname !~ '^(pg_|_)' and n.nspname not in ({NOT_APP}))) order by a.attrelid, a.attnum", "columns"): out.setdefault(t, []).append(c)
+    return {t: c for t, c in out.items() if t != BEAT and (not t.startswith("auth.") or t[5:] in AUTH_TABLES)}
+
+
+def cell(t, c): return f"coalesce({c}, '')" if t.startswith("auth.") and c in EMPTY_IS_NULL else c
+def finger(t, cols): return "md5(row(" + ", ".join(cell(t, c) for c in cols) + ")::text)"
+
+
+def table_sums(side, shared, name):
+    """one fingerprint for each table, made on the server itself: almost nothing goes over the internet"""
+    sql = " union all ".join(f"select '{t}', count(*)::text, md5(coalesce(string_agg(h, '' order by h), '')) from (select {finger(t, c)} h from {t}) x" for t, c in shared.items())
+    return {r[0]: r[1:] for r in q(side, PLAIN + sql, name)}
+
+
+def row_sums(side, t, cols, key, name):
+    k = "row(" + ", ".join(key) + ")::text" if key else finger(t, cols)
+    return Counter((r[0], r[1]) for r in q(side, PLAIN + f"select {k}, {finger(t, cols)} from {t}", name))
+
+
+def feed(side, lines, what):
+    """a script for psql through a private file"""
+    with tempfile.TemporaryFile() as f:
+        f.write("".join(lines).encode("utf-8", "surrogateescape")); f.seek(0)
+        r = side("psql", "-X", "-q", "-At", inp=f, check=False)
+    if r.returncode:
+        err = r.stderr.decode("utf-8", "replace")
+        raise Stop(f"{what}: " + "\n".join(l for l in err.splitlines() if re.search("ERROR|FATAL|could not", l))[:400])
+    return r.stdout.decode("utf-8", "surrogateescape")
+
+
+def sync(paused=False):
+    """from the server in use to the other one. Only what differs goes over; a record that the copy has of its own is
+    never overwritten: the copy stops and says so."""
+    if not os.path.exists(MIRROR + "/last.json"): raise Stop("the regular copy is not started yet (the move comes first)")
+    if not paused:
+        if os.path.exists(STATUS + "/LIVE.paused"): return
+        lock = open(BASE + "/copy.lock", "w")  # the same lock as taking over: never a copy into a server that is taking over
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: return
+    pc_main = paused or os.path.exists(STATUS + "/LIVE")
+    if not pc_main and os.path.exists(STATUS + "/HOLD"): return
+    src, dst = (local, cloud) if pc_main else (cloud, local)
+    sname, dname = ("this PC", "Supabase") if pc_main else ("Supabase", "this PC")
+    one(src, f"delete from {BEAT}", f"{sname} does not answer"); one(dst, BEAT_NOW, f"{dname} does not answer")
+    began, last = time.time(), json.load(open(MIRROR + "/last.json"))
+    scol, dcol = columns(src), columns(dst)
+    shape = last.get("shape") if pc_main else q(cloud, SHAPE_SUM, "Supabase")[0][0]
+    if not pc_main and shape != last.get("shape"):  # a SQL file ran on Supabase: take everything, functions too
+        have = {t: dcol[t] for t in last["tables"] if t in dcol}
+        now = table_sums(local, have, dname)
+        if any(t in scol and set(scol[t]) >= set(c) and now[t] != last["tables"][t] and now[t] != table_sums(cloud, {t: c}, sname)[t] for t, c in have.items()):
+            raise Stop(f"{dname} has records of its own. Nothing was overwritten; they must be joined first")
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        r = subprocess.run([STANDBY, "full-copy"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode: raise Stop("the full copy did not work: " + (r.stdout.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1])
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.exists(STATUS + "/LIVE"): return
+        one(local, BEAT_NOW, dname); dcol, scol = columns(local), columns(cloud)
+        last["tables"] = table_sums(local, {t: [c for c in cols if c in dcol[t]] for t, cols in scol.items() if t in dcol}, dname); last["shape"] = shape
+        with open(MIRROR + "/last.new", "w") as f: json.dump(last, f)
+        os.replace(MIRROR + "/last.new", MIRROR + "/last.json")
+        say("This PC has the newest tables and functions of Supabase")
+    for t in scol:
+        if not t.startswith("auth.") and set(scol[t]) != set(dcol.get(t, ())): raise Stop(f"table {t} is not the same on both servers: a SQL file ran only on one of them")
+    shared = {t: [c for c in cols if c in dcol[t]] for t, cols in scol.items() if t in dcol}
+    a, b = table_sums(src, shared, sname), table_sums(dst, shared, dname)
+    keys, script, sent = primary(src), [], 0
+    for t in shared:
+        if b[t] != last["tables"].get(t) and b[t] != a[t]: raise Stop(f"{dname} has records of its own in {t}. Nothing was overwritten; they must be joined first")
+    todo = [t for t in shared if a[t] != b[t]]
+    for i, t in enumerate(todo):
+        cols, key = shared[t], keys.get(t); names = ", ".join(cols)
+        A, B = row_sums(src, t, cols, key, sname), row_sums(dst, t, cols, key, dname)
+        out, new = {k for k, _ in B - A}, {k for k, _ in A - B}; sent += len(out | new)
+        match = "row(" + ", ".join(key) + ")::text" if key else finger(t, cols)
+        esc = lambda k: k.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r") + "\n"
+        rows = ""
+        if new:
+            rows = feed(src, [PLAIN, "\\set ON_ERROR_STOP on\ncreate temp table k (k text primary key);\ncopy k from stdin;\n", *map(esc, sorted(new)), "\\.\n",
+                              f"copy (select {', '.join(cell(t, c) for c in cols)} from {t} where {match} in (select k from k)) to stdout;\n"], sname)
+        script += [f"create temp table k{i} (k text primary key) on commit drop;\ncopy k{i} from stdin;\n", *map(esc, sorted(out)), "\\.\n",
+                   f"delete from {t} where {match} in (select k from k{i});\ncopy {t} ({names}) from stdin;\n", rows, "\\.\n"]
+    seq_sql = f"select format('%I.%I', schemaname, sequencename), coalesce(last_value, start_value), last_value is not null from pg_sequences where schemaname !~ '^(pg_|_)' and schemaname not in ({NOT_APP})"
+    sa, sb = ({r[0]: r[1:] for r in q(x, seq_sql, n)} for x, n in ((src, sname), (dst, dname)))
+    seqs = [f"select 'seq' from pg_catalog.setval('{n}', {v[0]}, {'true' if v[1] == 't' else 'false'});\n" for n, v in sa.items() if n in sb and sb[n] != v]
+    if script or seqs:
+        out = feed(dst, ["\\set ON_ERROR_STOP on\nbegin;\n", PLAIN, "set local lock_timeout = '30s'; set client_min_messages = warning; set local session_replication_role = replica;\n",
+                         *script, *seqs, "commit;\n\\echo COMMITTED\n"], f"{dname} did not accept the copy")
+        if "COMMITTED" not in out: raise Stop(f"{dname} did not accept the copy")
+    fa, fb = files_list(src), files_list(dst)
+    send = [tuple(r[:2]) for k, r in fa.items() if k not in fb or (r[2] != fb[k][2]) or (k in last["files"] and last["files"][k] != r[3] and r[3] > fb[k][3])]
+    if send: send_files({tuple(r[:2]): [r[2], r[5], "", r[4]] for r in fa.values()}, send, back=not pc_main)
+    key_, url = (setting(BASE + "/settings.txt", "CLOUD_SERVICE_KEY"), setting(BASE + "/settings.txt", "CLOUD_URL").rstrip("/")) if pc_main else (setting(BASE + "/supabase/.env", "SERVICE_ROLE_KEY"), LOCAL_API)
+    for k, r in fb.items():  # deleted on the server in use (only files that both had)
+        if k in fa or k not in last["files"]: continue
+        try: urllib.request.urlopen(urllib.request.Request(f"{url}/storage/v1/object/{urllib.parse.quote(r[0])}/{urllib.parse.quote(r[1])}", method="DELETE", headers={"apikey": key_, "Authorization": "Bearer " + key_}), timeout=60).close()
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 404): raise
+    save_last(table_sums(dst, shared, dname), fa, shape)
+    note(f"OK {stamp(began)}, {sname} -> {dname}")
+    if not pc_main:  # the time that the standby shows, and that it needs before it may take over
+        for n in ("last-copy-ok.txt", "last-copy.txt"):
+            with open(f"{BASE}/{n}", "w") as f: f.write(f"OK {stamp(began)}\n")
+        subprocess.run([STANDBY, "write-status"], stdout=subprocess.DEVNULL)
+    say(f"Copied {sname} -> {dname}: {sent} records in {len(todo)} tables, {len(send)} files")
+
+
+def save_last(tables, files, shape=None):
+    with open(MIRROR + "/last.new", "w") as f: json.dump({"tables": tables, "files": {k: r[3] for k, r in files.items()}, "shape": shape}, f)
+    os.replace(MIRROR + "/last.new", MIRROR + "/last.json")
+
+
+UNITS = {"emon-mirror.service": """[Unit]
+Description=EMON OVERRUNS: copy the new records of the server in use to the other one
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/emon-mirror sync
+TimeoutStartSec=20min
+""", "emon-mirror.timer": """[Unit]
+Description=EMON OVERRUNS: copy between the two servers every 5 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+"""}
+
+
+def start_mirror():
+    if os.environ.get("EMON_NO_SYSTEMD"): return
+    with open(os.path.abspath(__file__), "rb") as f, open("/usr/local/bin/emon-mirror.new", "wb") as g: g.write(f.read())
+    os.chmod("/usr/local/bin/emon-mirror.new", 0o755); os.replace("/usr/local/bin/emon-mirror.new", "/usr/local/bin/emon-mirror")
+    for n, t in UNITS.items():
+        with open("/etc/systemd/system/" + n, "w") as f: f.write(t)
+        os.chmod("/etc/systemd/system/" + n, 0o644)
+    run(["systemctl", "daemon-reload"], what="timer"); run(["systemctl", "enable", "--now", "emon-mirror.timer"], what="timer")
+
+
+def switch_to_main():
+    """the staff are paused and both servers hold the same: the portal and the apps go to Supabase"""
+    global frozen
+    r = subprocess.run([STANDBY, "go-back"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    st = json.load(open(STATUS + "/standby-status.json"))
+    if r.returncode or st.get("active"): raise Stop("the records are on Supabase, but the switch did not work")
+    frozen = False
+    for n in ("LIVE.paused", "HOLD"):  # from now on the PC is the copy, and takes over when Supabase fails
+        if os.path.exists(f"{STATUS}/{n}"): os.unlink(f"{STATUS}/{n}")
+
+
+def back():
+    if not os.path.exists(MIRROR + "/last.json"): raise Stop("the regular copy is not started yet (the move comes first)")
+    if not os.path.exists(STATUS + "/LIVE"): raise Stop("staff are on Supabase already")
+    say("1/3  Bringing the records of this PC to Supabase..."); sync()
+    lock = open(BASE + "/copy.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
+    say("2/3  Staff are paused for a moment: the last records..."); freeze(); sync(paused=True)
+    say("3/3  Switching to Supabase..."); switch_to_main()
+    one(local, BEAT_NOW, "the jobs of this PC"); one(cloud, f"delete from {BEAT}", "the jobs of Supabase")
+    print("\nALL DONE. The website and the apps use Supabase again within a minute. Staff sign in again.")
+
+
+def pc_blocks(target, pc):
+    """the joined rows for the PC: the logins only with the columns that its own login system has"""
+    out = {}
+    for t, blocks in target.items():
+        have = pc[t][0]; out[t] = []
+        for cols, rows in blocks:
+            keep = [c for c in cols if c in have]; ix = [cols.index(c) for c in keep]
+            out[t].append((keep, rows if keep == cols else [tuple(r[i] for i in ix) for r in rows]))
+    return out
+
+
+def lost_rows(target, have):
+    lost = 0
+    for t, blocks in target.items():
+        cols, rows = have.get(t, ([], []))
+        for names, want in blocks:
+            if not all(c in cols for c in names): lost += len(want); print(f"  NOT THE SAME  {t}: other columns"); continue
+            ix = [cols.index(c) for c in names]
+            n = sum((Counter(want) - Counter(tuple(r[i] for i in ix) for r in rows)).values())
+            if n: print(f"  NOT THE SAME  {t}: {n}")
+            lost += n
+    return lost
+
+
+def send_files(here, todo, back=False):
+    """files of the PC to the main server; back: the other direction"""
+    if not todo: return
     lk, ck = setting(BASE + "/supabase/.env", "SERVICE_ROLE_KEY"), setting(BASE + "/settings.txt", "CLOUD_SERVICE_KEY")
-    url = setting(BASE + "/settings.txt", "CLOUD_URL").rstrip("/")
+    url, src = setting(BASE + "/settings.txt", "CLOUD_URL").rstrip("/"), LOCAL_API
+    if back: lk, ck, src, url = ck, lk, url, src
     for b, n in todo:
         p = f"/storage/v1/object/{urllib.parse.quote(b)}/{urllib.parse.quote(n)}"
         for attempt in range(4):
             try:
-                with urllib.request.urlopen(urllib.request.Request(LOCAL_API + p, headers={"apikey": lk, "Authorization": "Bearer " + lk}), timeout=120) as r: data = r.read()
+                with urllib.request.urlopen(urllib.request.Request(src + p, headers={"apikey": lk, "Authorization": "Bearer " + lk}), timeout=120) as r: data = r.read()
                 urllib.request.urlopen(urllib.request.Request(url + p, data=data, method="POST", headers={"apikey": ck, "Authorization": "Bearer " + ck,
                     "x-upsert": "true", "Content-Type": here[(b, n)][1] or "application/octet-stream"}), timeout=120).close()
                 break
@@ -391,7 +641,7 @@ def send_files(here, todo):
     own = [(b, n, here[(b, n)][3]) for b, n in todo if here[(b, n)][3]]
     if own:  # whose file it is (needed by the rule that people may change their own files)
         lit = lambda v: "'" + v.replace("'", "''") + "'"
-        cloud("psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", "update storage.objects o set owner_id = v.w, owner = v.w::uuid from (values " +
+        (local if back else cloud)("psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", "update storage.objects o set owner_id = v.w, owner = v.w::uuid from (values " +
               ",".join(f"({lit(b)},{lit(n)},{lit(w)})" for b, n, w in own) + ") v(b, n, w) where o.bucket_id = v.b and o.name = v.n", what="owners of the files")
 
 
@@ -417,8 +667,11 @@ def unfreeze():
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "unfreeze": unfreeze(); print("Staff work on this PC again."); return
+    if what == "status": print("Regular copy     : " + (open(MIRROR + "/status.txt").read().strip() if os.path.exists(MIRROR + "/status.txt") else "not started")); return
+    if what == "sync": return sync()
+    if what == "back": return back()
     if what not in ("check", "move") or len(sys.argv) < 3: print(__doc__); sys.exit(1)
-    real, commit = what == "move", sys.argv[2]
+    real, commit = what != "check", sys.argv[2]
     choice = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
     SQL_FILES.extend(n for n in sys.argv[3:] if "=" not in n and n not in SQL_FILES)  # later SQL files that also ran on the PC only
     if os.path.exists(STATUS + "/LIVE.paused"): raise Stop("a move was cut off before. Run the same line with the word unfreeze first")
@@ -434,17 +687,13 @@ def main():
     if q(cloud, "select 1", "the main server does not answer") != [["1"]]: raise Stop("the main server does not answer")
     sql = missing_sql(commit); bdir, copied = before_dir()
     out = f"{BASE}/move-{time.strftime('%Y-%m-%d_%H%M%S', time.gmtime(time.time() + 8 * 3600))}"
-    for d in ("", "/main", "/pc", "/main-after"): os.mkdir(out + d)
+    for d in ("", "/main", "/pc", "/main-after", "/pc-after"): os.mkdir(out + d)
     if real: say("     Staff are paused from now on."); freeze()
     say("2/6  Saving both servers to " + out)
     M, mseq = snapshot(cloud, "main server", out + "/main"); P, pseq = snapshot(local, "server PC", out + "/pc")
     B, _ = load(bdir + "/database.dump", bdir + "/logins.dump")
     say("3/6  Comparing...")
     times = set()
-    def primary(side):
-        out = {}
-        for t, c in q(side, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisprimary", "keys"): out.setdefault(t, []).append(c)
-        return out
     keys, main_keys = primary(local), primary(cloud)
     uniques = [(t, n, c.split("\x1f")) for t, n, c in q(local, "select format('%I.%I', n.nspname, c.relname), x.relname, string_agg(quote_ident(a.attname), E'\\x1f' order by a.attnum) from pg_index i join pg_class c on c.oid = i.indrelid join pg_class x on x.oid = i.indexrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisunique and i.indpred is null and i.indexprs is null group by 1, 2", "keys")]
     # tables whose key is a running number, and that no other table points to
@@ -492,26 +741,32 @@ def main():
         return
     say("6/6  Reading the main server again to check every record...")
     A, _ = snapshot(cloud, "main server", out + "/main-after")
-    lost = 0
-    for t, blocks in target.items():
-        cols, rows = A.get(t, ([], []))
-        for names, want in blocks:
-            if not all(c in cols for c in names): lost += len(want); continue
-            ix = [cols.index(c) for c in names]
-            n = sum((Counter(want) - Counter(tuple(r[i] for i in ix) for r in rows)).values())
-            if n: print(f"  NOT THE SAME  {t}: {n}")
-            lost += n
+    lost = lost_rows(target, A)
     if lost: raise Stop(f"{lost} records on the main server are not the same as they should be")
     _, left, _ = files_todo(since, copied)
     if left: raise Stop(f"{len(left)} uploaded files are missing on the main server")
-    say("Every record and file is on the main server. Switching back...")
-    # LIVE stays away: go-back closes the PC for the staff and pauses the copies (HOLD)
-    fcntl.flock(lock, fcntl.LOCK_UN)
-    r = subprocess.run([os.environ.get("EMON_STANDBY_BIN", "/usr/local/bin/emon-standby"), "go-back"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    st = json.load(open(STATUS + "/standby-status.json"))
-    if r.returncode or st.get("active"): raise Stop("the records are on the main server, but the switch back did not work")
-    globals()["frozen"] = False; os.unlink(STATUS + "/LIVE.paused")
-    print("\nALL DONE. EMON OVERRUNS uses the main server again within a minute. Staff sign in again.\nDo NOT run resume or copy yet. Send this whole message to Claude.")
+    say("Supabase has every record. Now the same on this PC...")
+    there, other = files_back(since, copied); send_files(there, other, back=True)
+    mine_t = pc_blocks(target, P)
+    build(plan, "", mine_t, seqs, True)
+    try: apply(plan, True, local)
+    finally: os.unlink(plan)
+    mine2, _ = snapshot(local, "server PC", out + "/pc-after")
+    if lost_rows(mine_t, mine2): raise Stop("this PC does not hold every record")
+    for side, n in ((cloud, "the jobs of Supabase"), (local, "the jobs of this PC")):
+        one(side, GATE, n); one(side, GATE_JOBS, n)
+    say("Both servers hold every record and file. Switching to Supabase...")
+    prog = fetch(f"{RAW}/{commit}/tools/backup-server/standby.sh")  # the standby program that knows the regular copy
+    if not prog.startswith(b"#!"): raise Stop("the new standby program could not be downloaded")
+    with open(BASE + "/bin/standby.sh.new", "wb") as f: f.write(prog)
+    os.chmod(BASE + "/bin/standby.sh.new", 0o755); os.replace(BASE + "/bin/standby.sh.new", BASE + "/bin/standby.sh")
+    switch_to_main()
+    one(local, BEAT_NOW, "the jobs of this PC"); one(cloud, f"delete from {BEAT}", "the jobs of Supabase")
+    os.makedirs(MIRROR, exist_ok=True)
+    ccol, lcol = columns(cloud), columns(local)
+    save_last(table_sums(local, {t: [c for c in cols if c in ccol[t]] for t, cols in lcol.items() if t in ccol}, "this PC"), files_list(local))
+    fcntl.flock(lock, fcntl.LOCK_UN); start_mirror()
+    print("\nALL DONE. The website and the apps use Supabase within a minute. Staff sign in again.\nEvery change on Supabase now goes to this PC every 5 minutes. See it with: sudo emon-mirror status\nSend this whole message to Claude.")
 
 
 if __name__ == "__main__":
@@ -521,6 +776,11 @@ if __name__ == "__main__":
     try: main()
     except Exception as e:
         msg = str(e) if isinstance(e, Stop) else f"{type(e).__name__}: {e}"
+        if sys.argv[1:2] == ["sync"]:
+            try: old = open(MIRROR + "/status.txt").read().strip().split("; last good copy ")[-1].replace("OK ", "")
+            except OSError: old = "none"
+            if os.path.isdir(MIRROR): note(f"FAILED: {msg}; last good copy {old}")
+            print("FAILED: " + msg); sys.exit(1)
         was = frozen
         if frozen: unfreeze()
         print(f"\nSTOPPED: {msg}\n" + ("Staff work on this PC again, nothing is lost. " if was else "") + "Do NOT run go-back, resume or copy. Send this whole message to Claude.")
