@@ -557,11 +557,11 @@
     const live = !!card && !expired; // a card in use: cancel it first, then generate the new one
     const pill = !card ? "" : expired ? `<span class="pill rejected">EXPIRED</span>` : at === "active" ? `<span class="pill approved">ACTIVE</span>` : `<span class="pill pending">NOT ACTIVE</span>`;
     const act = (id, label, icon, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${ic(icon)} ${label}</button>`;
-    // RELEASE prints the release paper; after it, Scan or Upload the signed paper (1 to 3 pages). 3.99.577: the ID card is free (no fee)
+    // RELEASE prints the release paper; after it, Scan or Upload the signed paper (1 to 3 pages), also on another device than the one that printed it. 3.99.577: the ID card is free (no fee)
     const relKey = `eo-rel-${card?.id || ""}`;
     const released = (() => { try { return localStorage.getItem(relKey) === "1"; } catch (_) { return false; } })();
-    const relBtns = `${act("idfRecord", "Release", "print", released ? "" : "primary")}${released ? `<label class="btn primary" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
-        <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>` : ""}`;
+    const relBtns = `${act("idfRecord", "Release", "print", released ? "" : "primary")}<label class="btn ${released ? "primary" : ""}" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
+        <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>`;
     const stepBtns = !card ? "" : {
       generated: `${act("idfPrint", "Send to Printing", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
       waiting_print: act("idfArrived", "Received at Office", "check", "primary"),
@@ -582,7 +582,7 @@
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : prevCard ? "No active ID card." : "No ID card yet."}</div>`}
         <div class="idc-side">
           ${card ? (() => { // 3.99.659: the valid time at a glance (locked; the rule it was made with)
-            const from = Date.parse(String(card.issued_at).slice(0, 10) + "T00:00:00Z"), to = Date.parse(card.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
+            const from = Date.parse(E.dayOf(card.issued_at) + "T00:00:00Z"), to = Date.parse(card.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
             const pct = to > from ? Math.max(0, Math.min(100, Math.round(((now - from) / (to - from)) * 100))) : 100;
             const rule = String((card.steps || []).find((x) => x?.step === "generated")?.note || "").replace(/ VALID$/, "");
             const tone = expired ? "bad" : left != null && left <= 30 ? "due" : "ok";
@@ -593,7 +593,7 @@
                 return `<div class="idc-vrow"><span><small><a href="#collection/${esc(bill.id)}">${paid ? "RECEIPT" : "BILL"} ${esc(bill.cv_no)}</a></small><b>PHP ${E.peso(bill.amount)}</b></span><span class="pill ${paid ? "approved" : late ? "rejected" : "pending"}">${paid ? `PAID ${esc(mdy(bill.cv_date))}` : late ? "BILL EXPIRED" : "UNPAID"}</span></div>
               ${late ? `<button type="button" class="btn small" id="idcBill">${ic("clock")} Open the Bill for 30 More Days</button>` : ""}`; })() : ""}
               <div class="icl-bar"><i style="width:${pct}%"></i></div>
-              <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(String(card.issued_at).slice(0, 10)))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
+              <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(card.issued_at))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
           <div class="btnrow">
             ${at === "active" || at === "old" ? `${nfcBtn}${act("idcPrint", "Print / Download ID Card", "lock")}` : ""}
             ${mayApply ? act("idcNew", prevCard ? "Reapply" : "New Application", "plus", "primary") : ""}

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.873"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.874"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.873"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.874"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -245,6 +245,7 @@
   const verifyUrl = (code) => `${location.origin}${location.pathname}#verify/${encodeURIComponent(code)}`;
   const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const isoToday = () => isoDay(new Date());
+  const dayOf = (t) => (t ? isoDay(new Date(t)) : ""); // the day of a saved time, where the user is (the server saves in UTC: before 8 AM in Manila that is the day before)
   const monthDay = (m) => { const [y, mo] = String(m).split("-").map(Number), end = `${y}-${String(mo).padStart(2, "0")}-${new Date(y, mo, 0).getDate()}`; return end < isoToday() ? end : isoToday(); }; // the date of a monthly paper
   // Every date shows as MONTH DD YYYY in capitals (AUGUST 01 2026, OCTOBER 09 2026); with the time: OCTOBER 09 2026
   // 3:15 PM. The parts are joined with no-break spaces, so a date is never split over two lines.
@@ -3940,7 +3941,9 @@
       const originals = $$("canvas", desk), copies = $$("canvas", capture);
       copies.forEach((canvas, i) => { canvas.width = originals[i].width; canvas.height = originals[i].height; canvas.getContext("2d").drawImage(originals[i], 0, 0); });
       const blob = await renderPdf(capture, { title, trx: capture.querySelector(".ph-trx b, .pg-trx .tx b")?.textContent || "" });
-      const name = (String(file || title).replace(/[\\/:*?"<>|·•–—]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
+      const nos = [...new Set(String(file || title).match(OLD_NO) || [])]; // the file has the number that is on the paper
+      const now = nos.length ? await Promise.resolve(sb.rpc("doc_codes_for", { p_numbers: nos })).then((r) => new Map((r.data || []).map((x) => [x.old_no, x.code])), () => new Map()) : new Map();
+      const name = (String(file || title).replace(OLD_NO, (x) => now.get(x) || x).replace(/[\\/:*?"<>|·•–—]+/g, "-").replace(/\s+/g, " ").trim() || "Document") + ".pdf";
       await downloadFile(name, blob); ok = true;
     } catch (e) {
       console.error(e);
@@ -5081,7 +5084,7 @@
     const ok = data.state === "VALID";
     // 3.99.493: one small line, like the mark on the papers: SIGNATURE ID VERIFIED · number · who · date
     const word = ok ? "SIGNATURE ID VERIFIED" : data.state === "CHANGED" ? "SIGNATURE ID · CHANGED AFTER SIGNING" : "SIGNATURE ID · INVALID";
-    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(String(data.at).slice(0, 10))} · ${many(data.count, "signature")}`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(String(data.at).slice(0, 10)))}</span></div>`;
+    const chip = `<div class="es-chip ${ok ? "ok" : "warn"}" id="esSig" title="${esc(`${String(data.by || "").toUpperCase()} · ${data.serial || ""} · ${mdy(data.at)} · ${many(data.count, "signature")}`)}">${ic(ok ? "check" : "x")}<b>${word}</b><span>${esc(data.serial || "")} · ${esc(String(data.by || "").toUpperCase())} · ${esc(mdy(data.at))}</span></div>`;
     const hero = $("#main .cust-hero, #main .os-hero, #main .ep-hero"); if (hero) hero.insertAdjacentHTML("afterend", chip); else $("#main")?.insertAdjacentHTML("afterbegin", chip);
   }
   async function route() {
@@ -5461,7 +5464,7 @@
   Object.assign(window.EO, { monthDay, gridKept, downloadFile, recMark, recordLock, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
-    APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
+    APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, dayOf, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,

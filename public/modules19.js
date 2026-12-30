@@ -454,7 +454,7 @@
     $("#mpList").innerHTML = `<div class="trk-sum"><span class="ok"><b>${set}</b>MARKED</span><span class="nopin"><b>${P.list.length - set}</b>NOT MARKED</span></div>
       <div class="mp-list">${P.list.map((p, i) => `<article class="mp-row${p.pin ? " on" : ""}"><span class="mp-ic ${p.kind}">${ic(p.kind === "office" ? "warehouse" : "building")}</span>
         <div><b>${esc(up(offName(p.name)))}</b><small>${KIND[p.kind]}${p.sub ? ` · ${esc(up(p.sub))}` : ""}</small><em>${p.pin ? esc(up(p.pin.address || "")) || `${p.pin.lat.toFixed(5)}, ${p.pin.lng.toFixed(5)}` : esc(up(p.address || "")) || "Not marked on the map yet"}</em>
-          ${p.pin ? `<small class="mp-by">${esc(p.pin.set_by_name || "")} · ${esc(mdy(String(p.pin.set_at).slice(0, 10)))}</small>` : ""}</div>
+          ${p.pin ? `<small class="mp-by">${esc(p.pin.set_by_name || "")} · ${esc(mdy(p.pin.set_at))}</small>` : ""}</div>
         <button type="button" class="btn small${p.pin ? "" : " primary"}" data-i="${i}">${ic("pin")} ${p.pin ? "Move" : "Mark on Map"}</button></article>`).join("")}</div>`;
     $$("#mpList [data-i]").forEach((b) => (b.onclick = () => pinModal(P.list[+b.dataset.i])));
     const mm = await makeMap($("#mpMap"), { lock: false, zoom: 12 }).catch(() => null);
@@ -554,7 +554,7 @@
       const list = people.filter((w) => (!f || w.type === f) && E.finds([w.name, w.no, ...w.files.map((x) => `${x.file_name} ${KINDS[x.kind] || x.kind}`)], q));
       const n = list.reduce((s, w) => s + w.files.length, 0);
       $("#pfList").innerHTML = list.length ? `<div class="pf-count">${list.length} PEOPLE · ${n} FILES</div><div class="pf-list">${list.map((w, wi) => `<article class="pf-card"><div class="pf-h"><span class="pf-t ${w.type}">${OWN[w.type]}</span><div><b>${esc(w.name)}</b><small>${esc(w.no)}</small></div><em>${w.files.length}</em></div>
-          <ul>${w.files.map((x, xi) => `<li><span class="pf-k">${esc(KINDS[x.kind] || up(x.kind))}</span><span class="pf-n">${esc(x.file_name || "")}</span>${x.created_at ? `<small>${esc(mdy(String(x.created_at).slice(0, 10)))}</small>` : "<small></small>"}<button type="button" class="btn small" data-v="${wi}:${xi}">${ic("eye")} View</button></li>`).join("")}</ul></article>`).join("")}</div>`
+          <ul>${w.files.map((x, xi) => `<li><span class="pf-k">${esc(KINDS[x.kind] || up(x.kind))}</span><span class="pf-n">${esc(x.file_name || "")}</span>${x.created_at ? `<small>${esc(mdy(x.created_at))}</small>` : "<small></small>"}<button type="button" class="btn small" data-v="${wi}:${xi}">${ic("eye")} View</button></li>`).join("")}</ul></article>`).join("")}</div>`
         : `<div class="empty">No file matches.</div>`;
       $$("#pfList [data-v]").forEach((b) => (b.onclick = () => { const [wi, xi] = b.dataset.v.split(":").map(Number); E.viewFile(list[wi].files[xi]); }));
       E.setRecords?.(`Private files: ${n}`);

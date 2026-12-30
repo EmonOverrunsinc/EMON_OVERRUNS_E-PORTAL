@@ -269,7 +269,7 @@
       rows.sort((a, b) => (a.left ?? 99999) - (b.left ?? 99999));
       // 3.99.659: a card per employee: the photo, the card no, the state and how much of the valid time is used
       const tone = (c) => (c.status === "blocked" || (c.status === "active" && c.left < 0) ? "bad" : c.status !== "active" ? "off" : c.left <= 30 ? "due" : "ok");
-      const used = (c) => { const from = Date.parse(String(c.issued_at).slice(0, 10) + "T00:00:00Z"), to = Date.parse(c.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
+      const used = (c) => { const from = Date.parse(E.dayOf(c.issued_at) + "T00:00:00Z"), to = Date.parse(c.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
         return to > from ? Math.max(0, Math.min(100, Math.round(((now - from) / (to - from)) * 100))) : 100; };
       const leftTxt = (c) => (c.left == null ? "" : c.left < 0 ? `Expired ${-c.left} day${c.left === -1 ? "" : "s"} ago` : c.left === 0 ? "Ends today" : `${c.left} day${c.left === 1 ? "" : "s"} left`);
       $("#icRes").innerHTML = rows.length ? `<div class="icl">${rows.map((c, i) => { const u = pics.get(c.em.photo_path);
@@ -278,7 +278,7 @@
             <span class="icl-id"><b>${esc(fullName(c.em) || "—")}</b><small>${esc(String(c.em.position || "").toUpperCase())}</small><em class="mono">${esc(c.card_no)}</em></span></div>
           <div class="icl-chip">${cardChip(c.status === "active" || c.status === "blocked" ? c : null, appOf.get(c.employee_id))}${c.status !== "active" && c.status !== "blocked" && !appOf.has(c.employee_id) ? `<span class="emc-chip none">${esc(String(c.status).toUpperCase())}</span>` : ""}${appOf.has(c.employee_id) ? "" : `<em class="icl-left">${esc(leftTxt(c))}</em>`}</div>
           ${c.status === "active" || c.status === "blocked" ? `<div class="icl-bar" role="img" aria-label="${used(c)}% of the valid time used"><i style="width:${used(c)}%"></i></div>` : ""}
-          <div class="icl-d"><span><small>ISSUED</small>${esc(mdy(String(c.issued_at).slice(0, 10)))}</span><span><small>VALID UNTIL</small>${esc(mdy(c.valid_until))}</span></div></a>`; }).join("")}</div>`
+          <div class="icl-d"><span><small>ISSUED</small>${esc(mdy(c.issued_at))}</span><span><small>VALID UNTIL</small>${esc(mdy(c.valid_until))}</span></div></a>`; }).join("")}</div>`
         : `<div class="empty">No card matches.</div>`;
       E.setRecords(`ID cards: ${rows.length}`);
     };

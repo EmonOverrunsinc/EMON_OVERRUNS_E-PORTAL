@@ -324,7 +324,7 @@
   };
 
   // 3.99.642: the payments of the shop's customer account, from the day the shop was made (paid from its cash out)
-  const acctPays = (o, pays) => (o.customer_id ? pays.filter((r) => r.customer_id === o.customer_id && r.paid_date >= String(o.created_at).slice(0, 10)) : []);
+  const acctPays = (o, pays) => (o.customer_id ? pays.filter((r) => r.customer_id === o.customer_id && r.paid_date >= E.dayOf(o.created_at)) : []);
   async function statementMonths(outlet, mine) {
     const id = outlet.id;
     const visible = (query) => mine ? query.eq("created_by", E.meId()) : query;
@@ -332,7 +332,7 @@
       E.allRows(() => visible(sb.from("outlet_sales").select("sale_date").eq("outlet_id", id)).order("sale_date")),
       E.allRows(() => visible(sb.from("outlet_expenses").select("exp_date").eq("outlet_id", id)).order("exp_date").order("id")),
       !mine && outlet.customer_id ? E.allRows(() => sb.from("payments_received").select("paid_date").eq("customer_id", outlet.customer_id)
-        .gte("paid_date", String(outlet.created_at).slice(0, 10)).order("paid_date").order("id")) : { data: [] }
+        .gte("paid_date", E.dayOf(outlet.created_at)).order("paid_date").order("id")) : { data: [] }
     ]);
     if (results.some((result) => result.error)) return null;
     return [...new Set(results.flatMap(({ data }) => (data || []).map((row) => String(row.sale_date || row.exp_date || row.paid_date || "").slice(0, 7)).filter(Boolean)))].sort().reverse();
@@ -409,7 +409,7 @@
     const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
     const stat = (t, v, s = "") => `<div><small>${t}</small><b>PHP ${peso(v)}</b>${s ? `<i>${esc(s)}</i>` : ""}</div>`;
     el.innerHTML = `${top}
-      <div class="cx-stats">${stat(`TOTAL · ${span} DAYS`, sum)}${stat("DAILY AVERAGE", sum / n, `${n} days with sales`)}${stat("BEST DAY", cv[hiI], mdy(cs[hiI].d))}${stat("LOWEST DAY", cv[loI], mdy(cs[loI].d))}</div>
+      <div class="cx-stats">${stat(`TOTAL · ${span} DAYS`, sum)}${stat("DAILY AVERAGE", sum / n, `${E.many(n, "day")} with sales`)}${stat("BEST DAY", cv[hiI], mdy(cs[hiI].d))}${stat("LOWEST DAY", cv[loI], mdy(cs[loI].d))}</div>
       <div class="cx-keys">${shops.map((o, si) => `<span><i style="background:${SHOP_COL[si % SHOP_COL.length]}"></i>${esc(o.code)} <b>PHP ${peso(cs.reduce((t, x) => t + x.parts[si], 0))}</b></span>`).join("")}<span><i class="ln"></i>7-day average (trend)</span></div>
       <svg class="cx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily sales of all the stores, last ${span} days">${grid}<rect class="cx-sel" x="0" y="${T}" width="${f1(cw)}" height="${HM}" visibility="hidden"/>${bars}${ma}${hits}</svg>
       <div class="cx-ohlc" id="cxOhlc"></div>`;
@@ -609,7 +609,7 @@
     if (!here()) return;
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
     const hasActivity = Boolean(sales7.length || exps7.length || pays7.length);
-    const rs = rentState(o, exps.filter((r) => r.exp_date.startsWith(m)), m), edit = canEdit();
+    const rs = mine || week ? { k: "none" } : rentState(o, exps.filter((r) => r.exp_date.startsWith(m)), m), edit = canEdit();
     const byPay = PAY.map(([k, l]) => [l, sum(sales7, k)]).filter(([, v]) => v > 0);
     const period = week ? "Last 7 Days" : E.monthText(m), inP = week ? "in the last 7 days" : "this month";
     const filesOf = (oid) => files.filter((f) => f.owner_id === oid);

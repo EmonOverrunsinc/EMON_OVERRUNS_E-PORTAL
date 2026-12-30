@@ -270,7 +270,7 @@
       const q = $("#apQ").value.trim(), list = (q ? rows : inStep(f)).filter((a) => E.finds([a.name, a.no, a.employee_no, a.card_no, a.position], q));
       $("#apRes").innerHTML = list.length ? `<div class="ap-list">${list.slice(0, 200).map((a) => `<a class="ap-row ${esc(a.tone)}" href="#application/${esc(a.id)}">${face(pics.get(a.photo_path), a.name)}
           <span class="ap-who"><b>${esc(a.name)}</b><small>${esc(KIND[a.kind] || "")} · <span class="mono">${esc(a.no)}</span></small></span>${stepBar(a, true)}
-          <span class="ap-st">${statusPill(a)}<small>${esc(mdy(String(a.created_at).slice(0, 10)))}</small></span></a>`).join("")}</div>` : `<div class="empty">${q ? "No application matches." : f === "all" ? "No applications yet." : "No application is at this step."}</div>`;
+          <span class="ap-st">${statusPill(a)}<small>${esc(mdy(a.created_at))}</small></span></a>`).join("")}</div>` : `<div class="empty">${q ? "No application matches." : f === "all" ? "No applications yet." : "No application is at this step."}</div>`;
       E.setRecords(`Applications: ${list.length}`);
     };
     $("#apQ").oninput = draw; draw();
@@ -327,7 +327,7 @@
     const ok = (yes, path = "") => `<em class="cp-ok ${yes ? "yes" : ""}">${yes ? `${ic("check")} ${/_captured\./.test(path) ? "CAPTURED" : "ADDED"}` : "NEEDED"}</em>`;
     const dated = (at) => (at ? `<span class="cp-d">${ic("lock")} ${esc(manilaDay(at))}</span>` : "");
     const fact = (l, v) => (v ? `<div><small>${l}</small><b>${esc(v)}</b></div>` : "");
-    const day = (v) => (v ? mdy(String(v).slice(0, 10)) : "");
+    const day = (v) => mdy(v);
     const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
     $(".band h1").textContent = `Application › ${a.no}`;
     $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face(photo, a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
