@@ -95,7 +95,7 @@
       ps.push(...r.data);
     }
     // a store's own account is not counted as income, so it cannot be counted twice
-    return paidTwice(vs.data, ps.filter((p) => !own.some((o) => o.customer_id === p.customer_id && p.paid_date >= String(o.created_at).slice(0, 10))));
+    return paidTwice(vs.data, ps.filter((p) => !own.some((o) => o.customer_id === p.customer_id && p.paid_date >= E.dayOf(o.created_at))));
   }
   const twiceHtml = (rows) => !rows.length ? `<p class="an-none">${ic("check")} No payment was found in both places in the last 12 months.</p>`
     : `<p class="an-sub"><b>${rows.length}</b> to check · ${php(rows.reduce((t, r) => t + num(r.p.amount), 0))} may be counted twice in Money In. Same customer and amount, at most 3 days apart.</p>${E.grid({ cols: [

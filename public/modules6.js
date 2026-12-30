@@ -917,7 +917,7 @@
     // 3.99.537: APPLICANT · EOID · APPLICATION, VALID UNTIL (no position, no application no); 3.99.553: no employee no
     const two = [["Applicant", k.name || v.received_from], k.app_no && !k.card_no ? ["Application No", k.app_no] : ["EOID", k.card_no], ["Application", `${k.kind || "NEW"} EOID CARD`],
       ["Valid Until", k.valid_until], ...(k.ref_no && k.reason ? [["Reason", String(k.reason).toUpperCase()]] : [])];
-    if (two.length % 2) two.push(["Card Issued", k.issued_at ? mdy(String(k.issued_at).slice(0, 10)) : ""]);
+    if (two.length % 2) two.push(["Card Issued", mdy(k.issued_at)]);
     return `<div class="cvr-eoid"><div class="cvr-eoid-me"><div class="cvr-eoid-pic">${k.photo ? `<img src="${esc(k.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
         <div class="cvr-eoid-sig">${k.sig ? `<img src="${esc(k.sig)}" alt="">` : ""}</div><small>SIGNATURE</small></div>
       <div><div class="cvr-eoid-h">APPLICANT · EOID CARD DETAILS</div><div class="cvr-f two" data-eo-raw>${two.map((x) => f(x[0], x[1])).join("")}</div></div></div>`; };

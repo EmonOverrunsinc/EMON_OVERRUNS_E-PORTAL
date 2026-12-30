@@ -422,7 +422,7 @@
       const h = $("#emWorkHist"); if (!h || error || !data?.length) return;
       data = data.filter((t) => t.to_place); if (!data.length) return; // 3.99.449: a row without a place is not shown (no "undefined")
       const more = data.length - 3; // 3.99.460: the last 3 moves; the rest behind Show all
-      h.innerHTML = `<h4>Transfer History</h4><ol class="wp-tl">${data.map((t, i) => `<li class="${i ? "" : "now"}${i > 2 ? " wp-old" : ""}"${i > 2 ? " hidden" : ""}><b>${esc(String(t.to_place || "").split(" · ")[0].toUpperCase())}</b>${t.from_place ? `<small>from ${esc(String(t.from_place).split(" · ")[0].toUpperCase())}</small>` : ""}<small>${t.moved_at ? esc(mdy(String(t.moved_at).slice(0, 10))) : ""}${t.moved_by_name ? ` · by ${esc(String(t.moved_by_name).toUpperCase())}` : ""}</small>${i ? "" : `<span class="pill ok">NOW</span>`}</li>`).join("")}</ol>${more > 0 ? `<button type="button" class="linkbtn" id="wpAll">Show all (${data.length})</button>` : ""}`;
+      h.innerHTML = `<h4>Transfer History</h4><ol class="wp-tl">${data.map((t, i) => `<li class="${i ? "" : "now"}${i > 2 ? " wp-old" : ""}"${i > 2 ? " hidden" : ""}><b>${esc(String(t.to_place || "").split(" · ")[0].toUpperCase())}</b>${t.from_place ? `<small>from ${esc(String(t.from_place).split(" · ")[0].toUpperCase())}</small>` : ""}<small>${t.moved_at ? esc(mdy(t.moved_at)) : ""}${t.moved_by_name ? ` · by ${esc(String(t.moved_by_name).toUpperCase())}` : ""}</small>${i ? "" : `<span class="pill ok">NOW</span>`}</li>`).join("")}</ol>${more > 0 ? `<button type="button" class="linkbtn" id="wpAll">Show all (${data.length})</button>` : ""}`;
       if ($("#wpAll")) $("#wpAll").onclick = (ev) => { h.querySelectorAll(".wp-old").forEach((x) => (x.hidden = false)); ev.currentTarget.remove(); };
     }, () => {});
     if ($("#emTransfer")) $("#emTransfer").onclick = () => placeDialog(em, () => V.employee(id));
@@ -1078,7 +1078,7 @@
   }
   const eoaSec = (title, body) => (body ? `<section class="eoa-sec"><h4>${esc(title)}</h4>${body}</section>` : "");
   // the days the EOID card is valid: from its issue date to its valid-until date (as printed beside it)
-  const validDays = (c) => { const a = String(c?.issued_at || "").slice(0, 10), b = String(c?.valid_until || "").slice(0, 10);
+  const validDays = (c) => { const a = c?.issued_at ? E.dayOf(c.issued_at) : "", b = String(c?.valid_until || "").slice(0, 10);
     const d = a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : NaN; return d > 0 ? `${d} DAYS` : ""; };
   const CARD_ST = { active: "ACTIVE", replaced: "REPLACED", revoked: "ENDED", blocked: "ON HOLD", blacklisted: "BLACKLISTED", cancelled: "CANCELLED" };
   function eoidAppPage(em, a, card, appNo, photo) {

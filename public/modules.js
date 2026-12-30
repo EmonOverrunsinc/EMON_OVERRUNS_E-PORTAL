@@ -909,7 +909,7 @@
       sb.from("customers").select("id,first_name,middle_name,last_name,account_no,application_no,status,application_date,business_name").in("status", ["pending", "verified"]).order("created_at", { ascending: false }).limit(8),
       // 3.95: this month's invoices still unpaid (not the whole balance of every customer)
       E.allRows(() => sb.from("invoice_balances").select("id,balance").gte("invoice_date", ym + "-01").lt("invoice_date", nextMonth(ym)).gt("balance", 0).order("id")),
-      sb.from("invoice_balances").select("id,invoice_no,first_name,last_name,balance,pay_status,due_date").order("invoice_date", { ascending: false }).order("invoice_no", { ascending: false }).limit(8),
+      sb.from("invoice_balances").select("id,customer_id,invoice_no,first_name,last_name,balance,pay_status,due_date").order("invoice_date", { ascending: false }).order("invoice_no", { ascending: false }).limit(8),
       sb.from("payments_received").select("id,receipt_no,amount,paid_date,customers(first_name,middle_name,last_name)").order("created_at", { ascending: false }).limit(8),
       E.allRows(() => sb.from("payments_received").select("id,amount").gte("paid_date", ym + "-01").lt("paid_date", nextMonth(ym)).order("id")),
       sb.from("customers").select("id", { count: "exact", head: true }).eq("status", "active"),
@@ -951,7 +951,7 @@
       // shows on a phone too: the invoice (with the customer under it), what is still due, and the status
       const rows = inv.data || [];
       $("#dInv").innerHTML = E.grid({ cols: [
-        { label: "Invoice / Customer", html: (r) => `<b>${esc(r.invoice_no)}</b><br><small>${esc(fullName(r))}</small>` },
+        { label: "Invoice / Customer", html: (r) => `<b>${esc(r.invoice_no)}</b><br><small>${esc(fullName({ ...r, id: r.customer_id }))}</small>` },
         { label: "Balance", num: true, get: (r) => peso(r.balance) },
         { label: "Status", html: payPill }],
         rows, onRow: true, empty: inv.error ? "Invoices could not be loaded." : "No invoices yet." });
@@ -3059,7 +3059,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const op = open.get(b.serial_no), st = op ? op.state : BX ? BX.key(b, o, sl, arr) : sl || o?.status === "completed" ? "sold" : o ? "order" : "stock";
       const price = num(sl?.price) || num(b.price);
       return { ...b, st, open: op?.is_open ? op : null, order: o, sale: sl, price, amount: op ? num(sl?.total) : st === "sold" ? num(sl?.total) || price * num(b.qty) : 0,
-        invoice: sl?.invoice_no || b.sheet_invoice || "", soldOn: sl?.sold_at ? String(sl.sold_at).slice(0, 10) : b.sold_date || "" };
+        invoice: sl?.invoice_no || b.sheet_invoice || "", soldOn: sl?.sold_at ? E.dayOf(sl.sold_at) : b.sold_date || "" };
     });
     const LBL = { prepared: "PREPARED", sold: "SOLD", order: "ON ORDER", shipped: "SHIPPED", stock: "WAREHOUSE" };
     const stPill = (k) => (BX ? BX.pill(k) : pill(k, LBL[k]));
@@ -3318,7 +3318,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ...eas.map((a) => ({ id: a.id, no: a.no, kind: "EMPLOYEE", name: a.name, at: a.created_at, st: { ok: "approved", bad: "rejected", go: "ongoing" }[a.tone] || "pending", now: a.status, pos: `STEP ${a.step} OF 5`, link: "application/" + a.id })),
       ...(ja.data || []).filter((r) => !eaNos.has(r.application_no)).map((r) => ({ id: r.id, no: r.application_no, kind: "EMPLOYEE", name: String(r.full_name || "").toUpperCase(), at: r.created_at, st: r.status === "submitted" ? "pending" : r.status, now: JA_NOW[r.status] || String(r.status || "").toUpperCase(), pos: `${String(r.position_title || "").toUpperCase()}${r.company_name ? " · " + String(r.company_name).toUpperCase() : ""}`, link: r.employee_id ? "employee/" + r.employee_id : "jobapp/" + r.id }))].filter((a) => a.no);
     if (apps.length) sections.push(["Applications", apps, [{ label: "Application No", html: (r) => `<b class="mono">${esc(r.no)}</b>` }, { label: "Type", get: (r) => r.kind }, { label: "Name", get: (r) => r.name },
-      { label: "Applied", get: (r) => mdy(String(r.at || "").slice(0, 10)) }, { label: "Current Status", html: (r) => pill(r.st, r.now) }, { label: "Now", get: (r) => r.pos }], (r) => r.link]);
+      { label: "Applied", get: (r) => mdy(r.at) }, { label: "Current Status", html: (r) => pill(r.st, r.now) }, { label: "Now", get: (r) => r.pos }], (r) => r.link]);
     if (H("invoices")) sections.push(["Invoices", iv.data || [], INV_COLS, (r) => "invoice/" + r.id]);
     if (H("payments")) sections.push(["Payments", pays, PAY_COLS, (r) => "payment/" + r.id]);
     if ((vo.data || []).length) sections.push(["Payment Vouchers", vo.data, [{ label: "Voucher No", get: (r) => r.voucher_no }, { label: "Company", get: (r) => r.pay_companies?.name || "" }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "PHP", num: true, get: (r) => r.amount_php == null ? "—" : peso(r.amount_php) }, { label: "BDT", num: true, get: (r) => r.amount_bdt == null ? "—" : peso(r.amount_bdt) }], (r) => "voucher/" + r.id]);

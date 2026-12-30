@@ -1374,3 +1374,30 @@ test("people, papers and old files are not deleted any more", { skip }, () => {
   assert.equal(as("boss", f("1 hour")), "customer/x/a.jpg");
   assert.throws(() => as("boss", f("2 days")), /kept for good/);
 });
+
+// SQL 356: files are added only to records the person may open, answered requests leave the unread list, the balance function is closed
+test("356: a file is added only to a kind of record the person may open", { skip }, () => {
+  const add = (who, kind, owner) => as(who, `insert into public.attachments (owner_type, owner_id, kind, file_name, storage_path) values ('${kind}', '${owner}', 'receipt', 'x', '${kind}/${owner}/x.jpg')`);
+  const put = (who, kind, owner) => as(who, `insert into storage.objects (bucket_id, name) values ('records', '${kind}/${owner}/x.jpg')`);
+  for (const f of [add, put]) {
+    assert.throws(() => f("shop", "customer", CUST), /row-level security/);
+    assert.throws(() => f("shop", "payslip", CUST), /row-level security/);
+    assert.throws(() => f("money", "employee", EMP), /row-level security/);
+    f("shop", "outlet_sales", CUST); f("money", "customer", CUST); f("boss", "employee", EMP);
+  }
+});
+test("356: the opening balance is not asked directly", { skip }, () => {
+  for (const who of [null, "shop", "money", "boss"]) assert.throws(() => as(who, `select public.balance_before('${CUST}', '2027-01-01')`), /permission denied/);
+});
+test("356: an answered application or credit memo is done in the notifications", { skip }, () => {
+  const out = run(at(NAME), `begin; set local session_replication_role = replica;
+    insert into public.customers (id, first_name, last_name, status) values ('20000000-0000-4000-8000-0000000000f5', 'New', 'One', 'pending');
+    insert into public.notifications (user_id, title, link) values ('${U.boss}', 'New customer application EO-1', 'customer/20000000-0000-4000-8000-0000000000f5'), ('${U.boss}', 'New customer application EO-2', 'customer/${CUST}');
+    set local session_replication_role = origin; select set_config('request.jwt.claims', '{"sub":"${U.boss}","role":"authenticated"}', true) \\g /dev/null
+    select public.allow_record_change() \\g /dev/null
+    update public.customers set status = 'verified' where id = '20000000-0000-4000-8000-0000000000f5';
+    select 'A' || count(*) from public.notifications where title like 'New customer application EO-_' and done_at is not null;
+    update public.customers set status = 'rejected' where id = '20000000-0000-4000-8000-0000000000f5';
+    select 'B' || string_agg(title, ',') from public.notifications where title like 'New customer application EO-_' and is_read and done_at is not null; rollback;`);
+  assert.match(out, /A0/); assert.match(out, /BNew customer application EO-1$/m);
+});
