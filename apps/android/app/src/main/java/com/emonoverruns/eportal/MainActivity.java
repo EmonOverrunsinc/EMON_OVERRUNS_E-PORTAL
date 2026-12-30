@@ -71,7 +71,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE for Android 3.0: the live BMS in the app's own browser (Android WebView), not in Chrome.
+ * EMON OVERRUNS for Android 3.0: the live portal in the app's own browser (Android WebView), not in Chrome.
  * No address bar, a loading circle while a page opens, PRINT opens the Android print window at once, DOWNLOAD saves the
  * file in Downloads at once, and uploads, the camera, the microphone and the location work inside the app.
  */
@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         box.addView(t);
         TextView d = new TextView(this);
-        d.setText("Check the Wi-Fi or mobile data. The BMS opens again by itself.");
+        d.setText("Check the Wi-Fi or mobile data. EMON OVERRUNS opens again by itself.");
         d.setTextSize(14);
         d.setTextColor(Color.parseColor("#5B667D"));
         d.setGravity(Gravity.CENTER);
@@ -341,7 +341,7 @@ public class MainActivity extends Activity {
         loader.animate().alpha(0f).setDuration(250).withEndAction(() -> loader.setVisibility(View.GONE)).start();
     }
 
-    // ---------- pages: the BMS and its files stay in the app; other sites open outside ----------
+    // ---------- pages: the portal and its files stay in the app; other sites open outside ----------
     private static String originOf(String u) {
         try { Uri x = Uri.parse(u); return x.getScheme() + "://" + x.getHost() + (x.getPort() > 0 ? ":" + x.getPort() : ""); }
         catch (Exception e) { return ""; }
@@ -381,7 +381,7 @@ public class MainActivity extends Activity {
             origin = originOf(url);
             if (SITE.equals(origin)) {
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) v.evaluateJavascript(pageScript, null);
-                // the files server of the BMS (uploads open from its signed links)
+                // the files server of the portal (uploads open from its signed links)
                 v.evaluateJavascript("(window.EMON_CONFIG && window.EMON_CONFIG.supabaseUrl) || ''", (res) -> {
                     String o = originOf(res == null ? "" : res.replace("\"", ""));
                     if (o.matches("https://[a-z0-9]{10,40}\\.supabase\\.co")) filesOrigin = o;
@@ -420,7 +420,7 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // the camera (scanning codes) and the microphone (voice notes), for the BMS only
+        // the camera (scanning codes) and the microphone (voice notes), for the portal only
         @Override
         public void onPermissionRequest(PermissionRequest r) {
             if (!SITE.equals(originOf(r.getOrigin().toString()))) { r.deny(); return; }
@@ -627,13 +627,13 @@ public class MainActivity extends Activity {
         return nm == null || nm.areNotificationsEnabled() ? "granted" : "denied";
     }
 
-    // ---------- what the BMS page can ask the app (only from the BMS itself) ----------
+    // ---------- what the portal page can ask the app (only from the portal itself) ----------
     private class Bridge {
         @JavascriptInterface
         public void print(String title) {
             if (!SITE.equals(origin)) return;
             ui.post(() -> {
-                String job = safeName(title == null || title.trim().isEmpty() ? "BMS" : title.trim());
+                String job = safeName(title == null || title.trim().isEmpty() ? "EMON OVERRUNS" : title.trim());
                 PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                 PrintAttributes a = new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                         .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
@@ -649,7 +649,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.16"; }
+        public String version() { return "3.17"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface

@@ -1,6 +1,6 @@
-// EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE for Windows: the live BMS in its own window.
+// EMON OVERRUNS for Windows: the live portal in its own window.
 // Records, prints and uploads all come from the live site, so the app does not need an update when the
-// BMS changes. This file only makes the window, the menu, the rules for links, files and the camera, and the
+// portal changes. This file only makes the window, the menu, the rules for links, files and the camera, and the
 // scanning with the scanner of the computer (1.4; 1.5: the scan ends as soon as the page is saved, with its progress).
 const { app, BrowserWindow, Menu, shell, dialog, session, clipboard, screen, ipcMain } = require("electron");
 const path = require("path");
@@ -14,15 +14,15 @@ const sane = LINUX ? require("./sane").sane : null;
 // Linux 1.2: PRINT goes straight to the printer, without the print window (apps/linux/print.js)
 const printer = LINUX ? require("./print") : null;
 
-// 1.8.2: the BMS is on Cloudflare (the old host stopped); the Cloudflare address works even while the domain moves
+// 1.8.2: the portal is on Cloudflare (the old host stopped); the Cloudflare address works even while the domain moves
 const HOME = process.env.EO_URL || "https://www.emonoverruns.online/#dashboard";
 const SITE = new URL(HOME).origin;
-// Uploaded files open from signed links of the BMS's Supabase server. Its address is read from the BMS page
-// itself (window.EMON_CONFIG.supabaseUrl) each time a page of the BMS loads, so a new server needs no new app (1.5.2).
+// Uploaded files open from signed links of the portal's Supabase server. Its address is read from the portal page
+// itself (window.EMON_CONFIG.supabaseUrl) each time a page of the portal loads, so a new server needs no new app (1.5.2).
 let FILES = "";
 const ICON = path.join(__dirname, "icon.png");
-// 1.8: the BMS's own light background (no white flash while a page loads) and its frosted top bar in place of the
-// Windows title bar: the minimize / maximize / close buttons sit in the BMS top bar, like an iPad or Mac app.
+// 1.8: the portal's own light background (no white flash while a page loads) and its frosted top bar in place of the
+// Windows title bar: the minimize / maximize / close buttons sit in the portal top bar, like an iPad or Mac app.
 const BG = "#f5f5f7";
 const TITLE_BAR = { color: "#113e93", symbolColor: "#ffffff", height: 54 }; // 1.8.5: the same blue as the top bar, white buttons
 app.commandLine.appendSwitch("enable-smooth-scrolling");
@@ -30,7 +30,7 @@ app.commandLine.appendSwitch("enable-gpu-rasterization");
 
 const originOf = (u) => { try { return new URL(u).origin; } catch { return ""; } };
 const inApp = (u) => { const o = originOf(u); return !!o && (o === SITE || o === FILES); };
-// The files server named by a BMS page (only an https://<project>.supabase.co address is taken).
+// The files server named by a portal page (only an https://<project>.supabase.co address is taken).
 function learnFiles(wc) {
   if (originOf(wc.getURL()) !== SITE) return;
   wc.executeJavaScript("(window.EMON_CONFIG && window.EMON_CONFIG.supabaseUrl) || ''", false)
@@ -59,12 +59,12 @@ function saveState(win) {
   try { fs.writeFileSync(stateFile(), JSON.stringify({ bounds: win.getNormalBounds(), maximized: win.isMaximized() })); } catch {}
 }
 
-// ---------- the rules every BMS window follows ----------
+// ---------- the rules every portal window follows ----------
 function wire(win) {
   const wc = win.webContents;
-  // Pages of the BMS and uploaded files open in a new app window; anything else in the browser.
+  // Pages of the portal and uploaded files open in a new app window; anything else in the browser.
   wc.setWindowOpenHandler(({ url }) => {
-    // 1.8.4: a BMS page opens in the same window (no extra window); only uploaded files open in their own window
+    // 1.8.4: a portal page opens in the same window (no extra window); only uploaded files open in their own window
     if (originOf(url) === SITE) { wc.loadURL(url).catch(() => {}); return { action: "deny" }; }
     if (inApp(url)) {
       return { action: "allow", overrideBrowserWindowOptions: { width: 1100, height: 800, icon: ICON, autoHideMenuBar: true, backgroundColor: BG } };
@@ -99,7 +99,7 @@ function wire(win) {
     if (p.mediaType === "image" && p.srcURL) items.push({ label: "Save Image As…", click: () => wc.downloadURL(p.srcURL) });
     // 1.8: the app menu (scanner, view, help) is here now that the window has no menu bar
     const appMenu = Menu.getApplicationMenu();
-    if (appMenu) { if (items.length) items.push({ type: "separator" }); items.push({ label: "BMS App", submenu: appMenu }); }
+    if (appMenu) { if (items.length) items.push({ type: "separator" }); items.push({ label: "EMON OVERRUNS App", submenu: appMenu }); }
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
 }
@@ -109,7 +109,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 860, ...(st ? st.bounds : {}),
     minWidth: 360, minHeight: 480,
-    title: "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE",
+    title: "EMON OVERRUNS",
     icon: ICON,
     backgroundColor: BG,
     autoHideMenuBar: true,
@@ -123,7 +123,7 @@ function createWindow() {
   win.show();
   win.on("close", () => saveState(win));
   wire(win);
-  // 1.9: a loading circle (the app's own page) shows until the BMS has opened; it is not kept in Back
+  // 1.9: a loading circle (the app's own page) shows until the portal has opened; it is not kept in Back
   win.loadFile(path.join(__dirname, "loading.html")).catch(() => {}).finally(() => {
     win.webContents.once("did-finish-load", () => { try { win.webContents.navigationHistory.clear(); } catch {} });
     win.loadURL(HOME).catch(() => {});
@@ -134,7 +134,7 @@ function createWindow() {
 // ---------- scanning with the scanner of this computer (an HP printer and others) ----------
 // Windows Image Acquisition (the scanner driver that comes with the printer, or the one Windows adds for a printer on
 // the same Wi-Fi) is used through PowerShell: no other program is needed. The page is saved as a JPEG and given to the
-// BMS page, which uploads it.
+// portal page, which uploads it.
 const scanFile = () => path.join(app.getPath("userData"), "scanner.json");
 const QUALITY = [
   { label: "Colour, 200 dpi (recommended)", dpi: 200, intent: 1 },
@@ -170,11 +170,11 @@ $burn = $null
 try {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
   $burn = New-Object System.Windows.Forms.Form
-  $burn.Text = 'BMS scan'; $burn.StartPosition = 'Manual'; $burn.Opacity = 0
+  $burn.Text = 'EMON OVERRUNS scan'; $burn.StartPosition = 'Manual'; $burn.Opacity = 0
   $burn.Location = New-Object System.Drawing.Point(-32000, -32000); $burn.Size = New-Object System.Drawing.Size(1, 1)
   $burn.Show(); $burn.Hide()
 } catch {}
-# A window of the scanner (its own prompt, or the scanner window) is brought in front of the BMS, and the app is
+# A window of the scanner (its own prompt, or the scanner window) is brought in front of the portal, and the app is
 # told while one is open.
 try {
   Add-Type -TypeDefinition @'
@@ -425,7 +425,7 @@ function scanResult(out) {
     code, offerDialog: !NO_WINDOW_HELP.has(code) };
 }
 
-// How far the scan is, for the circle on the BMS page. A scanner does not say how much of the page is done, so
+// How far the scan is, for the circle on the portal page. A scanner does not say how much of the page is done, so
 // the part while the scanner reads the page follows the time this scanner needed last time (kept per quality).
 const STAGE_TEXT = { START: "Starting the scanner", CONNECT: "Connecting to the scanner", SCAN: "Scanning the page",
   WAIT: "The scanner is warming up", WINDOW: "Use the scanner window", DIALOG: "Answer the scanner's window", CONVERT: "Preparing the page",
@@ -444,10 +444,10 @@ function scanPercent(stage, ms, expected) {
   }
 }
 
-// 1.8: the BMS page opens the app menu (its profile menu has "App Menu")
+// 1.8: the portal page opens the app menu (its profile menu has "App Menu")
 // 1.9: PRINT opens the Windows print window at once (printer, copies, pages); no PDF viewer or browser in between
 // Linux 1.2: the paper goes straight to the printer; the print window opens only when that is not possible, or when
-// it is asked for (App Menu › Printer › Always Show the Print Window, or BMS › Print with Window)
+// it is asked for (App Menu › Printer › Always Show the Print Window, or portal › Print with Window)
 function printWindow(wc) {
   return new Promise((resolve) => wc.print({ silent: false, printBackground: true }, (ok, why) => resolve(ok || why === "cancelled" ? { ok: true } : { error: why || "print failed" })));
 }
@@ -514,8 +514,8 @@ ipcMain.handle("eo-menu", (e) => {
 
 let scan = null; // the scan (or the scanner choice) that is running: { cancel }
 ipcMain.handle("eo-scan", async (e, opts) => {
-  if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "Scanning is only for the BMS." };
-  if (process.platform !== "win32" && !LINUX) return { error: "Scanning works in the BMS app for Windows and Linux." };
+  if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "Scanning is only for EMON OVERRUNS." };
+  if (process.platform !== "win32" && !LINUX) return { error: "Scanning works in the EMON OVERRUNS app for Windows and Linux." };
   if (scan) return { error: "Another scan is still running. Wait a moment until it has finished, then try again.", code: "RUNNING", offerDialog: false };
   // 1.7: the page is scanned at once, without the scanner window (no button to press). When that does not work, the
   // scanner window opens by itself. Scanner › Always Use the Scanner Window brings back the window first.
@@ -601,7 +601,7 @@ async function scanOnce(e, dialogMode) {
     fs.promises.unlink(file).catch(() => {});
   }
 }
-// Cancel on the BMS page: PowerShell is closed and the scan answers "cancelled".
+// Cancel on the portal page: PowerShell is closed and the scan answers "cancelled".
 ipcMain.handle("eo-scan-cancel", (e) => {
   if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return false;
   if (!scan) return false;
@@ -620,7 +620,7 @@ async function chooseScanner() {
   const m = out.match(/^DEVICE:([^|]*)\|(.*)$/);
   if (m) {
     saveScanSettings({ deviceId: m[1], deviceName: m[2] });
-    dialog.showMessageBox(current(), { type: "info", title: "Scanner", icon: ICON, message: `Scanner: ${m[2]}`, detail: "The Scan buttons of the BMS now use this scanner." });
+    dialog.showMessageBox(current(), { type: "info", title: "Scanner", icon: ICON, message: `Scanner: ${m[2]}`, detail: "The Scan buttons of EMON OVERRUNS now use this scanner." });
   } else {
     const r = scanResult(out);
     if (r.error) dialog.showMessageBox(current(), { type: "warning", title: "Scanner", icon: ICON, message: r.error });
@@ -669,11 +669,11 @@ const history = (w) => w && w.webContents.navigationHistory;
 function buildMenu() {
   const about = () => dialog.showMessageBox(current(), {
     type: "info", title: "About", icon: ICON, buttons: ["OK"],
-    message: "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE",
+    message: "EMON OVERRUNS",
     detail: `Version ${app.getVersion()}\nPasay City, Metro Manila\nemonoverruns@gmail.com\n\n${SITE}`,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: "BMS", submenu: [
+    { label: "EMON OVERRUNS", submenu: [
       { label: "Dashboard", accelerator: "Alt+Home", click: () => current() && current().loadURL(HOME) },
       { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => { const w = current(); if (w) printKey(w.webContents); } },
       // copies, pages or another paper for one time
@@ -715,12 +715,12 @@ function buildMenu() {
     { label: "Help", submenu: [
       { label: "Check for Updates…", click: () => updater.check() },
       { type: "separator" },
-      { label: "About BMS", click: about },
+      { label: "About EMON OVERRUNS", click: about },
     ] },
   ]));
 }
 
-// One BMS at a time: opening it again brings the open window to the front.
+// One portal at a time: opening it again brings the open window to the front.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -730,7 +730,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("web-contents-created", (e, wc) => wc.on("will-attach-webview", (ev) => ev.preventDefault()));
   app.whenReady().then(() => {
-    // The camera (scanning codes), the clipboard and full screen are allowed for the BMS only.
+    // The camera (scanning codes), the clipboard and full screen are allowed for the portal only.
     session.defaultSession.setPermissionRequestHandler((wc, permission, done, details) => done(inApp(details.requestingUrl || wc.getURL())));
     session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => inApp(origin));
     session.defaultSession.on("will-download", autoDownload);

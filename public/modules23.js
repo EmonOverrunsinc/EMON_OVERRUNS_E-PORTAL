@@ -1,4 +1,4 @@
-/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — HOLD ACCOUNT, inside Analysis (3.99.860, SQL 350; named Collection Area before 3.99.866).
+/* EMON OVERRUNS — HOLD ACCOUNT, inside Analysis (3.99.860, SQL 350; named Collection Area before 3.99.866).
    Every account with an overdue invoice is here by itself, and only here it is followed up (not on the customer's page any more):
    * FOLLOW UP: call or send the message, then write what the customer said and what was done. The account comes back by itself
      on the next follow-up day, again and again, until nothing is overdue.

@@ -1,4 +1,4 @@
-/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE — job applicant portal, Verification (public),
+/* EMON OVERRUNS — job applicant portal, Verification (public),
    Messages (chat), Corrections, and the Edit / Delete (Director) tools used on every record
    (saved records are never edited; only the Director deletes, permanently). */
 (function () {
@@ -530,7 +530,7 @@
         }
         if (te || !no) {
           const out = $("#vfResult"); if (!out) return;
-          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">${te ? "!" : "✖"}</div><div class="vf-title">${te ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div><div class="vf-sub">${te ? "Please try again in a moment." : `TRX ID ${esc(trx.toUpperCase())} is not a record in the ${esc(E.APP)}.`}</div></div>`;
+          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">${te ? "!" : "✖"}</div><div class="vf-title">${te ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div><div class="vf-sub">${te ? "Please try again in a moment." : `TRX ID ${esc(trx.toUpperCase())} is not a record of ${esc(E.APP)}.`}</div></div>`;
           return;
         }
         t = String(no); E.vfTrx = trx.toUpperCase();
@@ -597,7 +597,7 @@
         const out = $("#vfResult"); if (!out) return;
         if (se || !sv?.found) {
           out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">${se ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div>
-            <div class="vf-sub">${se ? "Please try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the ${esc(E.APP)}. The paper may be a copy: contact us.`}</div></div>`;
+            <div class="vf-sub">${se ? "Please try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the records of ${esc(E.APP)}. The paper may be a copy: contact us.`}</div></div>`;
           return;
         }
         await showPaper(sv);
@@ -625,13 +625,13 @@
         const paper = check._paper ? null : await sb.rpc("paper_check", { p_no: shown }).then((r) => r.data, () => null);
         if (paper?.found) return showPaper(paper);
         out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NO RECORD FOUND</div>
-          <div class="vf-sub">“${esc(shown)}” is not a record in the ${esc(E.APP)}. Check the number and try again.</div></div>`;
+          <div class="vf-sub">“${esc(shown)}” is not a record of ${esc(E.APP)}. Check the number and try again.</div></div>`;
         return;
       }
       const checked = new Date();
       if (E.vfTrx) setTimeout(() => { const o2 = $("#vfResult"); if (o2 && !o2.querySelector(".vf-trx")) o2.insertAdjacentHTML("afterbegin", `<div class="vf-trx">${ic("check")} TRX ID <b class="mono">${esc(E.vfTrx)}</b> · ${esc(shown)}</div>`); }, 0);
       // A found record shows on its own (no search box above it). Verification in the menu, or the
-      // BMS name on the public page, opens the search again.
+      // portal name on the public page, opens the search again.
       $(".verify-hero").hidden = true;
       window.scrollTo(0, 0);
       // Anyone can verify and view; only employees signed in to the portal get the VALIDATION.
@@ -864,9 +864,9 @@
   // 3.99.823: like Messenger: the list shows the last message of each chat, a message shows at once while it is being sent,
   // messages one after another stay together, a like in one tap, and the New Year greeting (NY below).
   const CH = { other: null, contacts: [], msgs: [], last: new Map(), lastKey: "", shown: null, sending: Promise.resolve(), timer: null, tick: 0, busy: false };
-  const BMS_NAME = `EMON OVERRUNS<br>BUSINESS MANAGEMENT SOFTWARE<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
+  const SYS_NAME = `EMON OVERRUNS<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
   const xmLine = () => (E.festive() ? '<i class="xm-lights" aria-hidden="true"></i>' : "");
-  const BMS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp" alt=""></span>';
+  const SYS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp" alt=""></span>';
   // ======================================================================
   // 3.99.847: OFFICE PHONES (SQL 343). A Call button opens Linphone with the short number of the person (sip:102@the
   // Ubuntu PC, free, inside the office network), or the phone's own dialler with a normal number (tel:, the SIM of the
@@ -892,7 +892,7 @@
   // the Windows and Ubuntu apps have no Linphone link: say it instead of doing nothing
   document.addEventListener("click", (e) => {
     if (!window.EOApp || !e.target.closest?.('a[href^="sip:"]')) return;
-    e.preventDefault(); toast("Open the BMS on your phone to call. Linphone makes the call.", true);
+    e.preventDefault(); toast("Open EMON OVERRUNS on your phone to call. Linphone makes the call.", true);
   });
 
   E.openPhones = async () => {
@@ -1094,7 +1094,7 @@
         ${c.unread ? `<span class="badge" aria-label="${c.unread} new">${c.unread}</span>` : ""}</button>`;
     }).join("");
     const portal = !q || "emon overruns bms business management software erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""} ${CH.sysUnread ? "new" : ""}" data-c="__portal">
-        ${BMS_LOGO}<span class="cp-who"><b>${BMS_NAME}</b><small>Notifications</small></span>
+        ${SYS_LOGO}<span class="cp-who"><b>${SYS_NAME}</b><small>Notifications</small></span>
         ${CH.sysUnread ? `<span class="badge">${CH.sysUnread}</span>` : ""}</button>` : "";
     const html = strip + portal + people || '<div class="empty small">No matching contacts.</div>';
     if (html === box.renderedContacts) return;
@@ -1102,15 +1102,15 @@
     box.innerHTML = html;
     $$("[data-c]", box).forEach((b) => (b.onclick = () => openConversation(b.dataset.c)));
   }
-  // 3.99.291: every notification also comes as a message from EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE (read only; press Open to go there)
+  // 3.99.291: every notification also comes as a message from EMON OVERRUNS (read only; press Open to go there)
   async function openPortalChat() {
     const p = $(".chat-panel"); if (!p) return;
     CH.other = "__portal"; CH.msgs = []; CH.sysLast = "";
     p.classList.add("in-conv");
     renderContacts();
-    $(".cp-conv", p).innerHTML = `<div class="cv-head${xmLine() ? " xm" : ""}">${xmLine()}<button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button>${BMS_LOGO}
-        <div><b>${BMS_NAME}</b><small>Notifications</small></div></div>
-      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only the BMS can post here.</div>`;
+    $(".cp-conv", p).innerHTML = `<div class="cv-head${xmLine() ? " xm" : ""}">${xmLine()}<button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button>${SYS_LOGO}
+        <div><b>${SYS_NAME}</b><small>Notifications</small></div></div>
+      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only EMON OVERRUNS can post here.</div>`;
     $(".cv-back", p).onclick = backToList;
     await loadPortalChat();
     // 3.99.428: no Mark read button: opening this chat marks its notifications read (the new ones stay marked a moment)
@@ -1444,12 +1444,12 @@
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   async function startVoice() {
     if (REC.mr || REC.starting || CH.busy) return;
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the BMS app.", true);
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the EMON OVERRUNS app.", true);
     const other = CH.other;
     REC.starting = true;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for the BMS (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
+    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for EMON OVERRUNS (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
     finally { REC.starting = false; }
     const form = $("#cvForm");
     if (!form || CH.other !== other) { stream.getTracks().forEach((t) => t.stop()); return; }

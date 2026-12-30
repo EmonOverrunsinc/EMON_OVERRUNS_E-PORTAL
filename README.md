@@ -1,15 +1,15 @@
 <div align="center">
 
-<img src="docs/images/banner.png" alt="EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE" width="100%">
+<img src="docs/images/banner.png" alt="EMON OVERRUNS" width="100%">
 
 <br>
 
 [![Website](https://img.shields.io/badge/Website-emonoverruns.online-1d4fb0?style=for-the-badge)](https://www.emonoverruns.online)
-[![Version](https://img.shields.io/badge/BMS-3.99.867-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
+[![Version](https://img.shields.io/badge/EMON%20OVERRUNS-3.99.868-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
 
-[![Android](https://img.shields.io/badge/Android-3.16-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.16)
-[![Windows](https://img.shields.io/badge/Windows-1.9.4-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.4)
-[![Ubuntu](https://img.shields.io/badge/Ubuntu-1.2.0-1d4fb0?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.0)
+[![Android](https://img.shields.io/badge/Android-3.17-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.17)
+[![Windows](https://img.shields.io/badge/Windows-1.9.5-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.5)
+[![Ubuntu](https://img.shields.io/badge/Ubuntu-1.2.1-1d4fb0?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.1)
 [![CodeQL](https://img.shields.io/badge/Security-CodeQL-1d4fb0?logo=github&logoColor=white)](.github/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/License-Proprietary-f2b705?labelColor=1d4fb0)](LICENSE)
 
@@ -25,7 +25,7 @@
 
 ## About
 
-**EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE** (**BMS**) is the business management software of **EMON OVERRUNS**, Pasay City, Metro Manila.
+**EMON OVERRUNS** is the website and the apps that run the business of EMON OVERRUNS, Pasay City, Metro Manila.
 It runs the company's daily work in one place: every customer, sale and payment is recorded, each account's balance
 and monthly statement stays up to date, and corrections and official orders go to the Director for approval before
 they take effect.
@@ -98,10 +98,10 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Download |
 |---|---|---|
-| 🌐 Web | 3.99.867 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
-| 🤖 Android | 3.16 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.16) |
-| 🪟 Windows 11 | 1.9.4 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.4) (updates itself) |
-| 🐧 Ubuntu | 1.2.0 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.0) |
+| 🌐 Web | 3.99.868 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
+| 🤖 Android | 3.17 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.17) |
+| 🪟 Windows 11 | 1.9.5 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.5) (updates itself) |
+| 🐧 Ubuntu | 1.2.1 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.1) |
 
 The apps open the live system, so every update reaches them at once. The Windows and Linux apps add document scanning with
 the computer's scanner. How the apps are built and signed: [apps/README.md](apps/README.md).

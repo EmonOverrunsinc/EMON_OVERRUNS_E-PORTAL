@@ -1,4 +1,4 @@
-/* EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE: desktop-accounting look (AutoCount style):
+/* EMON OVERRUNS: desktop-accounting look (AutoCount style):
    steel-blue window chrome, green module band, grey option panels, ruled report paper. */
 :root {
   --chrome-1: #dfe9f5;
@@ -1352,7 +1352,7 @@ button.qa { border: 0; font-family: inherit; text-align: left; cursor: pointer; 
 .page .psig .line { border-top: 1px solid #111; }
 .page .pdecl { font-style: italic; color: #222; }
 .page table.soa-table th { background: #1f1f1f; color: #fff; border-color: #1f1f1f; letter-spacing: .06em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-/* official foot line: issued through the BMS, website QR on the right */
+/* official foot line: issued through the portal, website QR on the right */
 .page > .pg-web { align-self: stretch; justify-content: flex-end; border-top: 1px solid #111; padding-top: 2mm; }
 
 /* 2.7: a new version is offered in the profile menu; a dot on the profile button shows it */
@@ -2633,7 +2633,7 @@ a.todo-chip { background: #fff7e0; border-color: #f2d27a; }
 .login-below small, .login-below small a { color: #dbe6ff; }
 .login-below .verify-link .ic { color: #1d4fb0; }
 .legal-head { border-bottom: 3px solid #f2b705; }
-/* the dashboard in the theme: navy greeting, a gold BMS tag and edge, the shortcuts navy and royal blue with gold icons */
+/* the dashboard in the theme: navy greeting, a gold portal tag and edge, the shortcuts navy and royal blue with gold icons */
 .home-hero h2 { color: #1d4fb0; }
 
 .todo { box-shadow: var(--shadow-1), inset 4px 0 0 #f2b705; }
@@ -4380,13 +4380,13 @@ body.os-info-open > .band-back { display: none !important; }
 .hist-fit th:nth-child(1), .hist-fit td:nth-child(1) { width: 27%; }
 /* 3.99.263: the Director's stamp in red ink on every paper */
 .eo-stamp.st-boss { --ink: #c0262d; }
-/* 3.99.265: "EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE" as one clean line (no box around BMS); the title badge a little smaller */
+/* 3.99.265: the title badge a little smaller */
 
 .welcome .tbadge { font-size: 11px; padding: 2px 8px; } .welcome .tbadge .ic { width: 13px; height: 13px; }
 
 /* 3.99.266: the credit limit box a little lower, clear of the tags (iPad and phone) */
 
-/* 3.99.269: EMON OVERRUNS BUSINESS MANAGEMENT SOFTWARE in one colour; the Download Log button */
+/* 3.99.269: the Download Log button */
 
 .log-row { justify-content: flex-end; margin: 0 0 8px; }
 
@@ -4554,7 +4554,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 #main .cust-hero > .ch-band-closed b { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 #main .cust-hero > .ch-band-closed span { font: 700 10px/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; opacity: .95; }
 /* 3.99.323: the Public ID in one line on the QR card (iPad / computer); the label under the QR, not over it */
-/* 3.99.324: unread stands out, read is quiet (notifications and the BMS chat) */
+/* 3.99.324: unread stands out, read is quiet (notifications and the portal chat) */
 .mail-item { border-left: 3px solid transparent; }
 .mail-item.unread { background: #e8f1ff !important; border-left-color: #1d4ed8; }
 .mail-item.unread b { color: #1d4fb0; font-weight: 800; }
@@ -4571,7 +4571,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 .push-alert .pa-t span { font-size: 12.5px; color: #42506b; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .push-alert .pa-x { flex: none; border: 0; background: none; color: #8a95ab; padding: 2px; cursor: pointer; }
 .push-alert .pa-x svg { width: 14px; height: 14px; }
-/* 3.99.326: company roles; BMS chat buttons */
+/* 3.99.326: company roles; portal chat buttons */
 .st-role { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; font-size: 9.5px; letter-spacing: .06em; background: #eef2f7; color: #5b6b8c; vertical-align: middle; }
 .st-role.auth { background: #fff3cd; color: #8a6400; }
 /* 3.99.331: Allow notifications bar */
@@ -5135,7 +5135,7 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
 .cv-line.them .cv-bar { background: #cfd9ec; }
 .cv-voice .cv-bar i { display: block; height: 100%; width: 0; background: currentColor; }
 .cv-voice .cv-dur { flex: none; min-width: 32px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; } .cv-voice .cv-dur svg { width: 16px; height: 16px; }
-/* the notifications of the BMS */
+/* the notifications of the portal */
 .cv-msg.cv-note { max-width: none; margin-top: 8px; padding: 12px 14px; border-radius: 16px; background: #f3f6fc; cursor: default; }
 .cv-note.new { background: #e3edff; }
 .cv-note .cv-text { font-size: 14px; line-height: 1.45; } .cv-note .cv-text b { display: block; margin-bottom: 2px; } .cv-note .cv-text br { display: none; }
@@ -7255,16 +7255,14 @@ html { touch-action: pan-x pan-y; }
 .page .fm-ret .fm-rt tbody td { height: 6.4mm; padding-top: 0; padding-bottom: 0; vertical-align: middle; }
 .page .fm-ret .fm-rt tfoot td { height: 7mm; }
 .page .fm-ret .fm-rem { height: 15mm; }
-/* 3.99.824: the top of the menu on 3 lines: the company, the full name of the software, the version; each stays on one line */
+/* 3.99.824: the top of the menu: the company and the version, each on one line */
 .drawer-head > div { min-width: 0; }
-.drawer-head b, .drawer-head small, .dh-sw { display: block; white-space: nowrap; }
-.dh-sw { margin: 2px 0 1px; font-size: 9px; line-height: 1.25; font-weight: 700; letter-spacing: 0; color: #a87b00; }
+.drawer-head b, .drawer-head small { display: block; white-space: nowrap; }
 .drawer-head small { letter-spacing: 0; font-size: 9.5px; line-height: 1.25; }
 @media (max-width: 899px) {
   .drawer { width: min(312px, 88vw); }
   .drawer-head { padding-left: 14px; padding-right: 10px; }
   .drawer-x { width: 36px; height: 36px; }
-  .dh-sw { font-size: min(10px, 2.65vw); }
 }
 @media screen and (min-width: 900px) {
   .drawer-head { padding-right: 8px; }
