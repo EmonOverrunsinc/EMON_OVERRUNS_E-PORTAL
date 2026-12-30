@@ -11,10 +11,14 @@
 How it works. Three sets of rows are compared, column by column: the last copy that the standby started from ("before"),
 the main server now, and the PC now. What changed on one side only is taken from that side. When both sides changed the
 same value of the same record, the later time wins for times; anything else is a CONFLICT and the move does not start.
+Running numbers (1, 2, 3 ... in logs and notifications) were given out on both servers: there the main server's own new
+records get the next free numbers, so both are kept. A shop's sales day entered on both servers is shown side by side,
+and the person chooses which one stays:  sales=pc | sales=main   and   expenses=pc | expenses=main | expenses=both
+(written after the commit; before the choice, check rehearses with sales=pc expenses=both). The record that does not stay is still in the saved copies of both servers.
 On the main server everything is ONE transaction: the missing SQL files, all rows, the checks. If anything fails, nothing
 of it stays. The portal is only switched back after the main server was read again and holds every record.
 """
-import fcntl, json, os, re, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import contextlib, fcntl, io, json, os, re, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter
 
 BASE = os.environ.get("EMON_STANDBY_DIR", "/opt/emon-standby")
@@ -134,7 +138,87 @@ def before_dir():
 
 
 # ---------- joining them ----------
-def merge(before, main, pc, keys, times):
+def renumber(before, main, pc, counters):
+    """records that got the same running number on both servers are two records: the main server's gets a free number.
+    {table: how many}; main is changed in place"""
+    done = {}
+    for t, k in counters.items():
+        if t not in main or t not in pc or k not in main[t][0] or k not in pc[t][0]: continue
+        (mc, mr), (pc_, pr) = main[t], pc[t]
+        bc, br = before.get(t, ([k], []))
+        im, ip, ib = mc.index(k), pc_.index(k), bc.index(k)
+        old = {r[ib] for r in br}; here = {r[ip]: r for r in pr if r[ip] not in old}
+        same = [c for c in mc if c in pc_]
+        free = max([int(r[ip]) for r in pr] + [int(r[im]) for r in mr] + [0]); out = []
+        for r in sorted(mr, key=lambda r: int(r[im])):
+            p = here.get(r[im])
+            if r[im] not in old and p and any(r[mc.index(c)] != p[pc_.index(c)] for c in same):
+                free += 1; r = r[:im] + (str(free),) + r[im + 1:]; done[t] = done.get(t, 0) + 1
+            out.append(r)
+        main[t] = (mc, out)
+    return done
+
+
+def shop_days(before, main, pc, choice):
+    """a shop's day that was entered on both servers. Shows both, and takes out the one that was not chosen.
+    Returns the conflicts that still need a choice"""
+    open_, S, X, A, C = [], "public.outlet_sales", "public.outlet_expenses", "public.attachments", "public.sales_checks"
+    if S not in main or S not in pc: return open_
+    dicts = lambda d, t: [dict(zip(d[t][0], r)) for r in d[t][1]] if t in d else []
+    names = {o["id"]: o.get("name", "?") for o in dicts(pc, "public.outlets")}
+    def new(d, t):
+        old = {r["id"] for r in dicts(before, t)}
+        return [r for r in dicts(d, t) if r["id"] not in old]
+    def drop(d, t, col, ids):
+        if t in d: i = d[t][0].index(col); d[t] = (d[t][0], [r for r in d[t][1] if r[i] not in ids])
+    def show(where, r, skip):
+        print(f"    {where}: " + ", ".join(f"{k} {v}" for k, v in r.items() if k not in skip and v not in ("\\N", "0.00", "")))
+    skip = {"id", "outlet_id", "sale_date", "exp_date", "created_by"}
+    day = lambda r: (r["outlet_id"], r.get("sale_date") or r.get("exp_date"))
+    here = {day(r): r for r in dicts(pc, S)}
+    for m in new(main, S):
+        p = here.get(day(m))
+        if not p or p["id"] == m["id"]: continue
+        print(f"\n  SALES DAY ON BOTH SERVERS: {names.get(m['outlet_id'], '?')}, {m['sale_date']}"); show("main server", m, skip); show("server PC  ", p, skip)
+        pick = choice.get("sales")
+        if pick not in ("pc", "main"): open_.append((S, "the same sales day on both, choose sales=pc or sales=main", 1)); continue
+        d, gone, stays = (main, m["id"], p["id"]) if pick == "pc" else (pc, p["id"], m["id"])
+        drop(d, S, "id", {gone}); drop(d, C, "sale_id", {gone})
+        if A in d:  # its photos go to the record that stays
+            cols, rows = d[A]; i = cols.index("owner_id")
+            d[A] = (cols, [r[:i] + (stays,) + r[i + 1:] if r[i] == gone else r for r in rows])
+        print(f"    stays: the one of the {'server PC' if pick == 'pc' else 'main server'}")
+    mine, theirs = new(pc, X), new(main, X)
+    twice = [m for m in theirs if any(day(p) == day(m) and p["kind"] == m["kind"] for p in mine)]
+    for d in sorted({day(m) for m in twice}):
+        print(f"\n  EXPENSES OF ONE DAY ON BOTH SERVERS: {names.get(d[0], '?')}, {d[1]}")
+        for m in theirs:
+            if day(m) == d: show("main server", m, skip)
+        for p in mine:
+            if day(p) == d: show("server PC  ", p, skip)
+    if twice:
+        pick = choice.get("expenses")
+        if pick not in ("pc", "main", "both"): open_.append((X, "maybe the same expense on both, choose expenses=pc, expenses=main or expenses=both", len(twice)))
+        elif pick == "pc": drop(main, X, "id", {m["id"] for m in twice})
+        elif pick == "main": drop(pc, X, "id", {p["id"] for p in mine if any(day(p) == day(m) and p["kind"] == m["kind"] for m in twice)})
+    return open_
+
+
+def twins(target, uniques):
+    """two different records with the same value where the database allows only one"""
+    out = []
+    for t, name, cols in uniques:
+        seen = Counter()
+        for names, rows in target.get(t, []):
+            if not all(c in names for c in cols): continue
+            ix = [names.index(c) for c in cols]
+            seen.update(k for k in (tuple(r[i] for i in ix) for r in rows) if "\\N" not in k)
+        n = sum(v - 1 for v in seen.values() if v > 1)
+        if n: out.append((t, f"the same {', '.join(cols)} on both ({name})", n))
+    return out
+
+
+def merge(before, main, pc, keys, times, main_keys):
     """rows the main server must hold: {table: [(columns, [row])]}, a report and the conflicts"""
     target, report, conflicts = {}, [], []
     for t, (pcols, prows) in pc.items():
@@ -142,17 +226,23 @@ def merge(before, main, pc, keys, times):
         if auth and t not in main: continue
         mcols, mrows = main.get(t, (pcols, [])); bcols, brows = before.get(t, (mcols, []))
         key = keys.get(t)
-        if not key or not all(k in pcols and k in mcols and k in bcols for k in key):
+        usable = lambda k: k and all(set(k) <= set(c) for c in (pcols, mcols, bcols)) and all(
+            len({tuple(r[c.index(x)] for x in k) for r in rows}) == len(rows) for c, rows in ((pcols, prows), (mcols, mrows), (bcols, brows)))
+        if not usable(key): key = main_keys.get(t) if usable(main_keys.get(t)) else None  # the key was changed by a later SQL file
+        if not key:
             # no key: whole rows, compared over the columns that all have
-            if mcols != pcols and mrows: conflicts.append((t, "table without a key has other columns", len(mrows)))
-            extra = list((Counter(mrows) - Counter(brows)).elements()) if mcols == bcols == pcols else []
-            gone = Counter(brows) - Counter(mrows) if mcols == bcols == pcols else Counter()
-            keep = list((Counter(prows) - gone).elements())
-            # a row added alike on both sides is one row
-            extra = list((Counter(extra) - Counter(keep)).elements())
-            target[t] = [(pcols, keep + extra)]
-            new = sum((Counter(prows) - Counter(brows)).values()) if pcols == bcols else len(prows)
-            if new or extra or gone: report.append((t, new, 0, 0, len(extra), 0, sum(gone.values())))
+            both_ = [c for c in pcols if c in mcols and c in bcols]
+            cut_ = lambda cols, r: tuple(r[cols.index(c)] for c in both_)
+            cp, cm, cb = (Counter(cut_(c, r) for r in rows) for c, rows in ((pcols, prows), (mcols, mrows), (bcols, brows)))
+            gone, add, keep, extra = cb - cm, (cm - cb) - (cp - cb), [], []
+            for r in prows:
+                if gone[cut_(pcols, r)] > 0: gone[cut_(pcols, r)] -= 1
+                else: keep.append(r)
+            for r in mrows:
+                if add[cut_(mcols, r)] > 0: add[cut_(mcols, r)] -= 1; extra.append(r)
+            target[t] = [(pcols, keep)] + ([(mcols, extra)] if extra else [])
+            new, dele = sum((cp - cb).values()), sum((cb - cp).values())
+            if new or dele or extra or cb - cm: report.append((t, new, 0, dele, len(extra), 0, sum((cb - cm).values())))
             continue
         def index(cols, rows): return {tuple(r[cols.index(k)] for k in key): r for r in rows}
         P, M, B = index(pcols, prows), index(mcols, mrows), index(bcols, brows)
@@ -178,6 +268,7 @@ def merge(before, main, pc, keys, times):
                 else: pa += 1
                 names = [c for c in cols if c in ip]; emit(names, [p[ip[c]] for c in names]); continue
             row, names, ch_p, ch_m = [], [], False, False
+            last = lambda r, i: max((r[i[c]] for c in i if (t, c) in times and r[i[c]] != "\\N"), default="")
             for c in cols:
                 if c not in ip and c not in im: continue
                 names.append(c)
@@ -189,6 +280,7 @@ def merge(before, main, pc, keys, times):
                 if mv == bv: row.append(pv); ch_p = True
                 elif pv == bv: row.append(mv); ch_m = True
                 elif (t, c) in times: row.append(max((v for v in (pv, mv) if v != "\\N"), default="\\N")); ch_p = ch_m = True
+                elif c == "ip_address": row.append(mv if last(m, im) > last(p, ip) else pv); ch_p = ch_m = True  # where it was seen last
                 else: conflicts.append((t, f"column {c} changed on both", 1)); row.append(pv); ch_p = ch_m = True
             pu += ch_p; mu += ch_m
             emit(names, row)
@@ -327,7 +419,8 @@ def main():
     if what == "unfreeze": unfreeze(); print("Staff work on this PC again."); return
     if what not in ("check", "move") or len(sys.argv) < 3: print(__doc__); sys.exit(1)
     real, commit = what == "move", sys.argv[2]
-    SQL_FILES.extend(n for n in sys.argv[3:] if n not in SQL_FILES)  # later SQL files that also ran on the PC only
+    choice = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
+    SQL_FILES.extend(n for n in sys.argv[3:] if "=" not in n and n not in SQL_FILES)  # later SQL files that also ran on the PC only
     if os.path.exists(STATUS + "/LIVE.paused"): raise Stop("a move was cut off before. Run the same line with the word unfreeze first")
     if not os.path.exists(STATUS + "/LIVE"): raise Stop("this PC is not in use now, so there is nothing to move")
     lock = open(BASE + "/copy.lock", "w")
@@ -347,16 +440,35 @@ def main():
     M, mseq = snapshot(cloud, "main server", out + "/main"); P, pseq = snapshot(local, "server PC", out + "/pc")
     B, _ = load(bdir + "/database.dump", bdir + "/logins.dump")
     say("3/6  Comparing...")
-    keys, times = {}, set()
-    for t, c in q(local, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisprimary", "keys"): keys.setdefault(t, []).append(c)
+    times = set()
+    def primary(side):
+        out = {}
+        for t, c in q(side, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisprimary", "keys"): out.setdefault(t, []).append(c)
+        return out
+    keys, main_keys = primary(local), primary(cloud)
+    uniques = [(t, n, c.split("\x1f")) for t, n, c in q(local, "select format('%I.%I', n.nspname, c.relname), x.relname, string_agg(quote_ident(a.attname), E'\\x1f' order by a.attnum) from pg_index i join pg_class c on c.oid = i.indrelid join pg_class x on x.oid = i.indexrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisunique and i.indpred is null and i.indexprs is null group by 1, 2", "keys")]
+    # tables whose key is a running number, and that no other table points to
+    counters = dict(q(local, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = i.indkey[0] where i.indisprimary and i.indnkeyatts = 1 and a.atttypid in ('int8'::regtype, 'int4'::regtype) and pg_get_serial_sequence(format('%I.%I', n.nspname, c.relname), a.attname) is not null and not exists (select 1 from pg_constraint f where f.contype = 'f' and f.confrelid = c.oid)", "keys"))
+    owned = {t: q_ for t, q_ in q(local, "select format('%I.%I', n.nspname, c.relname), pg_get_serial_sequence(format('%I.%I', n.nspname, c.relname), a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = i.indkey[0] where i.indisprimary and i.indnkeyatts = 1 and pg_get_serial_sequence(format('%I.%I', n.nspname, c.relname), a.attname) is not null", "keys")}
     for t, c in q(local, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and a.attnum > 0 and a.atttypid in ('timestamptz'::regtype, 'timestamp'::regtype)", "columns"): times.add((t, c))
-    target, report, conflicts = merge(B, M, P, keys, times)
+    print(f"\n  Both servers were the same at {copied}. This PC is in use since {since}.")
+    moved = renumber(B, M, P, counters)
+    choose = shop_days(B, M, P, choice)
+    if choose and not real:  # rehearse the rest already, as if the PC's sales day and every expense stay
+        with contextlib.redirect_stdout(io.StringIO()): shop_days(B, M, P, {"sales": "pc", "expenses": "both", **choice})
+    target, report, conflicts = merge(B, M, P, keys, times, main_keys)
+    conflicts += choose
+    conflicts += twins(target, uniques)
     seqs = {s: max(v, mseq.get(s, (0, "false"))) for s, v in pseq.items()}
+    for t in moved:
+        top = max(int(r[c.index(counters[t])]) for c, rows in target[t] for r in rows)
+        seqs[owned[t]] = max(seqs.get(owned[t], (0, "false")), (top, "true"))
     here, todo, both = files_todo(since, copied)
-    print(f"\n  Both servers were the same at {copied}. This PC is in use since {since}.\n")
+    print()
     print(f"  {'table':42}{'--- on this PC ---':>24}{'-- on the main server --':>28}\n  {'':42}{'new':>8}{'changed':>8}{'deleted':>8}{'new':>12}{'changed':>8}{'deleted':>8}")
     for r in sorted(report): print(f"  {r[0]:42}{r[1]:>8}{r[2]:>8}{r[3]:>8}{r[4]:>12}{r[5]:>8}{r[6]:>8}")
-    print(f"\n  Uploaded files to move: {len(todo)}")
+    print(f"\n  Records that get a new running number: {sum(moved.values())} ({', '.join(f'{t} {n}' for t, n in sorted(moved.items())) or 'none'})")
+    print(f"  Uploaded files to move: {len(todo)}")
     grouped = Counter()
     for t, w, n in conflicts: grouped[(t, w)] += n
     if both: grouped[("uploaded files", "changed on both")] += len(both)
