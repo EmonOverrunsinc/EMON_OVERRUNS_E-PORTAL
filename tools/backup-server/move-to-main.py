@@ -5,6 +5,7 @@
                                                  main server (the rehearsal is rolled back), staff can keep working.
   sudo python3 move-to-main.py move   <commit>   the real move: staff are paused for some minutes, then the portal and
                                                  the apps use the main server again.
+                                                 (more SQL numbers may follow the commit, when the PC got more files)
   sudo python3 move-to-main.py unfreeze          only after a power cut in the middle of "move": staff work on the PC again
 
 How it works. Three sets of rows are compared, column by column: the last copy that the standby started from ("before"),
@@ -101,7 +102,7 @@ def read_dump(path):
 
 def snapshot(side, name, out):
     schemas = [r[0] for r in q(side, f"select nspname from pg_namespace where nspname !~ '^(pg_|_)' and nspname not in ({NOT_APP})", name)]
-    if "public" not in schemas: raise Stop(f"{name}: the BMS tables were not found")
+    if "public" not in schemas: raise Stop(f"{name}: the tables of EMON OVERRUNS were not found")
     args = [f"--schema={s}" for s in schemas]
     for f, a in (("app", args), ("logins", ["--schema=auth", "--data-only", "--exclude-table-data=auth.audit_log_entries"])):
         with open(f"{out}/{f}.dump", "wb") as fh: side("pg_dump", *a, "--format=custom", "--no-owner", out=fh, what=name)
@@ -326,6 +327,7 @@ def main():
     if what == "unfreeze": unfreeze(); print("Staff work on this PC again."); return
     if what not in ("check", "move") or len(sys.argv) < 3: print(__doc__); sys.exit(1)
     real, commit = what == "move", sys.argv[2]
+    SQL_FILES.extend(n for n in sys.argv[3:] if n not in SQL_FILES)  # later SQL files that also ran on the PC only
     if os.path.exists(STATUS + "/LIVE.paused"): raise Stop("a move was cut off before. Run the same line with the word unfreeze first")
     if not os.path.exists(STATUS + "/LIVE"): raise Stop("this PC is not in use now, so there is nothing to move")
     lock = open(BASE + "/copy.lock", "w")
@@ -397,7 +399,7 @@ def main():
     st = json.load(open(STATUS + "/standby-status.json"))
     if r.returncode or st.get("active"): raise Stop("the records are on the main server, but the switch back did not work")
     globals()["frozen"] = False; os.unlink(STATUS + "/LIVE.paused")
-    print("\nALL DONE. The BMS uses the main server again within a minute. Staff sign in again.\nDo NOT run resume or copy yet. Send this whole message to Claude.")
+    print("\nALL DONE. EMON OVERRUNS uses the main server again within a minute. Staff sign in again.\nDo NOT run resume or copy yet. Send this whole message to Claude.")
 
 
 if __name__ == "__main__":
