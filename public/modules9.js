@@ -316,7 +316,7 @@
   const STATE = { active: "ACTIVE", replaced: "REPLACED", revoked: "ENDED", blocked: "BLOCKED", blacklisted: "BLACKLISTED", cancelled: "CANCELLED" };
   // 3.99.390: THE ID CARD STEPS (SQL 170): generated → waiting for printing → arrived office → received office
   // (the employee is told to collect it) → collected (signed record uploaded) → active (the Director). Older cards: activate directly.
-  const STEPS = [["generated", "GENERATED"], ["waiting_print", "WAITING FOR PRINTING"], ["arrived", "ARRIVED OFFICE"], ["received", "RECEIVED OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]];
+  const STEPS = [["generated", "GENERATED"], ["waiting_print", "WAITING FOR PRINTING"], ["arrived", "ARRIVED AT OFFICE"], ["received", "RECEIVED AT OFFICE"], ["collected", "COLLECTED"], ["active", "ACTIVE"]];
   const stepOf = (c) => c ? (c.stage || (c.activated_at ? "active" : "old")) : "";
   // PVC · 6 MONTHS. A card made before the card types (SQL 337) has neither saved: the months come from its two dates, and
   // it is a PVC card unless its chip was written
@@ -558,8 +558,8 @@
         <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>` : ""}`;
     const stepBtns = !card ? "" : {
       generated: `${act("idfPrint", "Send to Printing", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
-      waiting_print: act("idfArrived", "Received Office", "check", "primary"),
-      arrived: act("idfReceived", "Received Office", "check", "primary"),
+      waiting_print: act("idfArrived", "Received at Office", "check", "primary"),
+      arrived: act("idfReceived", "Received at Office", "check", "primary"),
       received: relBtns,
       collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
       old: relBtns }[at] || "";
@@ -570,7 +570,7 @@
     const stamp = expired || em.frozen_at ? "" : at === "collected" ? " st-rel" : at === "active" ? " st-act" : "";
     if (app) {
       if (!card || card.id !== app.card_id) { el.innerHTML = ""; return; }
-      const proof = app.status === "PROOF TO APPROVE", print = proof || !["generated", "waiting_print", "arrived"].includes(at) ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
+      const proof = app.status === "READY TO APPROVE", print = proof || !["generated", "waiting_print", "arrived"].includes(at) ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
       el.innerHTML = `<div class="ap-card"><div class="idc-pair screen${stamp}">${front(d)}${back(d)}</div></div>${at === "active" ? (nfcBtn ? `<div class="btnrow ap-steps">${nfcBtn}</div>` : "") : `<div class="btnrow ap-steps">${proof ? "" : nfcBtn}${print}${proof ? "" : stepBtns}</div>`}`;
     } else el.innerHTML = `<div id="idcApp"></div>${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>${blockNo ? `BLOCKED · ${esc(blockNo)}` : "FROZEN"}</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note && !blockNo ? ` · ${esc(em.frozen_note)}` : ""}. ${blockNo ? "The card is cancelled. Unblock first, then reapply." : "The card and the sign in stop until you press Unfreeze."}</small></div></div>` : ""}<div class="idc-panel">
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : prevCard ? "No active ID card." : "No ID card yet."}</div>`}
@@ -627,7 +627,7 @@
     };
     // 3.99.662: ONE step after printing: RECEIVED OFFICE (the card file is saved final, then arrived + received together)
     if ($("#idfArrived", el)) $("#idfArrived", el).onclick = async () => { // 3.99.515: the last copy of the card file (with the latest data), then it is final
-      if (!(await E.confirmBox(`The office received printed card <b>${esc(card.card_no)}</b>?<br><br>From now on the card cannot change. New data needs a new card.<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`, { title: "Received Office", ok: "Received" }))) return;
+      if (!(await E.confirmBox(`The office received printed card <b>${esc(card.card_no)}</b>?<br><br>From now on the card cannot change. New data needs a new card.<br><br>${esc(fullName(em))} gets a notification: <b>Please collect your Employee ID at the EMON OVERRUNS Office.</b>`, { title: "Received at Office", ok: "Received" }))) return;
       try { await storeIssuedCard(em.id, true); } catch (e) { return fail(e, "Could not save the card file"); }
       const a = await sb.rpc("card_arrived", { p_card: card.id });
       if (a.error) return fail(a.error, /function|schema cache|PGRST202/.test(a.error.message || "") ? "Server update 170 is missing" : "Could not save this step");
@@ -653,7 +653,7 @@
     if ($("#idfScan", el)) $("#idfScan", el).onchange = upSigned;
     // 3.99.458: ACTIVATE needs the card in hand: scan the QR on the back of the printed card; the server checks it is this card (SQL 190)
     if ($("#idfActivate", el)) $("#idfActivate", el).onclick = () => {
-      toast(`Please scan the QR code on the back of card ${card.card_no}.`);
+      toast(`Scan the QR code on the back of card ${card.card_no}.`);
       E.scanDialog(async (t) => {
         const code = String(t || "").trim();
         if (!/^EMONID\|EOID-/i.test(code)) return toast("This is not an EMON OVERRUNS ID card QR code. Scan the back of the card.", true);

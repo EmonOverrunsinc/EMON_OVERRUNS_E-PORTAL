@@ -509,9 +509,9 @@
     const off = reason === "off", ov = document.createElement("div");
     ov.className = "dev-ov day-ov";
     ov.innerHTML = `<div class="legal-win dev-win" role="dialog" aria-modal="true" aria-labelledby="dayT">
-      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dayT">${off ? "DAY OFF TODAY" : "NO WORK PLACE"}</b><small>${esc(E.APP)}</small></div></div>
+      <div class="legal-head">${E.logoHtml("lg-logo")}<div><b id="dayT">${off ? "DAY OFF TODAY" : "NO WORKPLACE"}</b><small>${esc(E.APP)}</small></div></div>
       <div class="dev-body"><div class="dev-ic">${ic(off ? "clock" : "building")}</div>
-        <p>${off ? "You do not work today. EMON OVERRUNS opens again on your next work day." : "You have no work place now. EMON OVERRUNS opens when EMON HASAN assigns you to one."}</p>
+        <p>${off ? "You do not work today. EMON OVERRUNS opens again on your next work day." : "You have no workplace now. EMON OVERRUNS opens when EMON HASAN assigns you to one."}</p>
         <small class="muted">Signed in as ${esc(S.profile?.full_name || S.profile?.email || "")}.</small></div>
       <div class="legal-foot"><div class="btnrow"><button type="button" class="btn" id="dayOut">${ic("out")} Sign Out</button><button type="button" class="btn primary" id="dayAgain">${ic("check")} Check Again</button></div></div></div>`;
     document.body.appendChild(ov);
@@ -519,7 +519,7 @@
     $("#dayAgain", ov).onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true;
       const { data } = await sb.rpc("my_workday"); b.disabled = false;
-      if (data?.ok) { ov.remove(); E.route(); } else toast(off ? "Today is still your day off." : "No work place yet.");
+      if (data?.ok) { ov.remove(); E.route(); } else toast(off ? "Today is still your day off." : "No workplace yet.");
     };
   }
 
@@ -572,7 +572,7 @@
     $("#laWatch").innerHTML = `<div class="btnrow"><button type="button" class="btn" id="laLog">${ic("lock")} Login History</button></div>
       ${(data.blocks || []).map((b) => `<div class="la-wait lr-block">${ic("x")}<span><b>BLOCKED</b> ${esc(b.why)}<small>${[b.person || "UNKNOWN LOGIN", b.device, b.place, b.ip && `IP ${b.ip}`, `until ${fmt(b.until)}`].filter(Boolean).map(esc).join(" · ")}</small></span>
         <button type="button" class="btn small" data-open="${esc(b.id)}">Open</button></div>`).join("")}
-      ${(data.outside || []).map((o) => `<div class="la-wait lr-block">${ic("x")}<span><b>SIGNED IN OUTSIDE THE PORTAL</b> ${esc(o.person || "")}<small>${esc(fmt(o.at))}${o.ip ? ` · IP ${esc(o.ip)}` : ""} · it saw no records. Change this person's password.</small></span></div>`).join("")}`;
+      ${(data.outside || []).map((o) => `<div class="la-wait lr-block">${ic("x")}<span><b>SIGNED IN OUTSIDE THE APP</b> ${esc(o.person || "")}<small>${esc(fmt(o.at))}${o.ip ? ` · IP ${esc(o.ip)}` : ""} · it saw no records. Change this person's password.</small></span></div>`).join("")}`;
     $("#laLog").onclick = () => E.loginRecord();
     $$("#laWatch [data-open]").forEach((b) => (b.onclick = async () => {
       if (!(await E.confirmBox("Open this block? Do it only if you know who it was.", { ok: "Open" }))) return;
@@ -691,21 +691,21 @@
     on("#laSave", async (e) => {
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
       const q = await saveReq();
-      if (q.error || self) { E.setBusy(btn, false); if (q.error) return fail(q.error, "Could not save"); toast("Saved successfully."); return done(); }
+      if (q.error || self) { E.setBusy(btn, false); if (q.error) return fail(q.error, "Could not save"); toast("Saved."); return done(); }
       const acc = E.readAccess();
       let r;
       if (emp) {
         r = await sb.rpc("set_employee_access", { p_id: emp.id, p_role: acc.role, p_modules: acc.modules, p_status: canStatus ? (active ? "active" : "inactive") : null });
       } else r = await sb.from("profiles").update({ role: acc.role, modules: acc.modules, status: active ? "active" : p.status === "pending" ? "pending" : "disabled" }).eq("id", p.id);
       if (r.error) { E.setBusy(btn, false); return fail(r.error, "Could not save"); }
-      toast("Saved successfully."); done();
+      toast("Saved."); done();
     });
     on("#laLinkGo", async () => {
-      const x = free.find((f) => f.id === $("#laLink", m.el).value); if (!x) return toast("Please select the login account.", true);
+      const x = free.find((f) => f.id === $("#laLink", m.el).value); if (!x) return toast("Choose the login account.", true);
       if (!(await E.confirmBox(`Link <b>${esc(E.fullName(emp))}</b> to the login account <b>${esc(x.full_name || "")}</b> (${esc(x.email || "")})?<br><br>This is done once: the link cannot be removed.`, { ok: "Link Account" }))) return;
       const { error } = await sb.rpc("link_employee_account", { p_employee: emp.id, p_profile: x.id });
       if (error) return fail(error, "Could not link the account");
-      toast("Login account linked successfully."); done();
+      toast("Login account linked."); done();
     });
     // 2.4: delete an account (when the person asks for it: Request Account Deletion arrives in Contact Messages)
     on("#laDel", async () => {
