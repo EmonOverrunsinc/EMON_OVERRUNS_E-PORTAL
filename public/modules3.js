@@ -198,7 +198,7 @@
   }
 
   // ======================================================================
-  // 3.99.771: SAVE MANY RECORDS: only EMON HASAN. Select in any list, then Excel or PDF. Every download asks the password or
+  // 3.99.771: SAVE MANY RECORDS: only EMON HASAN. Select in any list, then PDF. Every download asks the password or
   // passkey and is written down on the server (SQL 319)
   // ======================================================================
   const no319 = (e) => (/ledger_|PGRST202|schema cache/i.test(e?.message || e?.code || "") ? "This needs the database update <b>319</b>." : "");
@@ -216,7 +216,7 @@
   const pickBar = (w) => {
     const n = picked(w).length, all = $$("input.g-ck", w).length;
     $(".g-pick", w).innerHTML = `<b>${n} selected</b><button type="button" class="btn small" data-pick-all>${n === all ? "Clear" : `All ${all}`}</button><button type="button" class="btn small" data-pick-off>Cancel</button>
-      <button type="button" class="btn small primary" data-pick-save="excel"${n ? "" : " disabled"}>${ic("download")} Excel</button><button type="button" class="btn small primary" data-pick-save="pdf"${n ? "" : " disabled"}>${ic("print")} PDF</button>`;
+      <button type="button" class="btn small primary" data-pick-save${n ? "" : " disabled"}>${ic("print")} PDF</button>`;
     $$("tr[data-i]", w).forEach((tr) => tr.classList.toggle("g-on", !!$("input.g-ck", tr)?.checked));
   };
   // 3.99.866: a saved list is named by what it lists (PAYMENT RECORD, INVOICE RECORD), not by the page it is on (CUSTOMER)
@@ -253,14 +253,8 @@
     if (b?.matches("[data-pick-all]")) { const all = $$("input.g-ck", w), v = all.some((x) => !x.checked); all.forEach((x) => (x.checked = v)); return pickBar(w); }
     if (b?.matches("[data-pick-save]")) {
       const g = E.gridKept.get(Number(w.dataset.g)); if (!g) return toast("Open this page again, then select.", true);
-      const rows = picked(w).map((i) => g.rows[i]).filter(Boolean), cols = g.cols.filter((c) => c.label), title = listName(cols), kind = b.dataset.pickSave;
-      return ledgerSave(title, kind, rows.length, rows.map((r) => String(r.id || r.serial_no || plain(cols[0], r))), async () => {
-        if (kind === "pdf") return listPaper(title, cols, rows);
-        const cell = (c, r) => { const t = plain(c, r); return c.num && /^-?[\d,]+(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, "")) : t; };
-        const blob = await E.xlsxBlob([{ name: title.slice(0, 31), rows: [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => cell(c, r)))] }]);
-        await E.downloadFile(`${title.replace(/[^A-Za-z0-9]+/g, "-")}-${E.isoToday()}.xlsx`, blob);
-        toast(`${rows.length} record${rows.length === 1 ? "" : "s"} saved.`);
-      });
+      const rows = picked(w).map((i) => g.rows[i]).filter(Boolean), cols = g.cols.filter((c) => c.label), title = listName(cols);
+      return ledgerSave(title, "pdf", rows.length, rows.map((r) => String(r.id || r.serial_no || plain(cols[0], r))), () => listPaper(title, cols, rows));
     }
     // while selecting, a tap on a row ticks it and does not open it
     const tr = e.target.closest("tbody tr[data-i]"), ck = tr && $("input.g-ck", tr);
