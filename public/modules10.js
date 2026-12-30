@@ -1533,7 +1533,7 @@
       <section class="pd-step"><h3><span class="pd-n">1</span> Boxes <small>${vsText(d.total_boxes, nBoxes(boxes), false)} · ${vsText(d.total_pcs, pcs, false, "PCS")}</small></h3>
         ${boxCheck(lines, boxes)}
         <div class="btnrow"><button type="button" class="btn primary" id="pdScan">${ic("scan")} Scan Boxes</button><label class="btn" for="pdLabel">${ic("image")} Box Label Photo</label><input type="file" id="pdLabel" accept="image/*" multiple hidden>
-          <button type="button" class="btn" id="pdType">📦 Add Box</button></div>
+          <button type="button" class="btn" id="pdNew">📦 Add Box</button></div>
         <div class="box-find"><input type="text" id="pdFind" maxlength="60" placeholder="Serial no, e.g. U20261238" aria-label="Find a box by its serial no" autocomplete="off"><button type="button" class="btn primary" id="pdFindGo">${ic("search")} Find &amp; Add</button></div>
         <div id="pdFound" class="box-found" aria-live="polite">${foundHtml(d.id)}</div>
         ${E.grid({ cols: [{ label: "#", get: (b) => boxNo(boxes, b) }, { label: "Serial No", html: serHtml }, { label: "Code", get: (b) => b.code || "" },
@@ -1578,7 +1578,7 @@
       title: `Scan Boxes — ${d.order_no}`, hint: "Scan each box", keep: true,
       onClose: () => { if (added && here()) { toast(`${E.many(added, "box")} added.`); reload(); } } }); // not after the page was left
     $("#pdLabel").onchange = (e) => labelPhotos(e, found, () => added, reload);
-    $("#pdType").onclick = () => boxForm({ lines }, null, async (x) => { const r = await add(x, "typed"); if (r.startsWith("✖")) { toast(r.slice(2), true); return false; } toast(r.slice(2)); reload(); return true; });
+    $("#pdNew").onclick = () => boxForm({ lines }, null, async (x) => { const r = await add(x, "typed"); if (r.startsWith("✖")) { toast(r.slice(2), true); return false; } toast(r.slice(2)); reload(); return true; });
     $$("[data-pdx]").forEach((b) => (b.onclick = async () => {
       const x = boxes.find((y) => y.id === b.dataset.pdx);
       if (!(await E.confirmBox(`Remove ${boxName(x)} from this order?`, { ok: "Remove", danger: true }))) return;

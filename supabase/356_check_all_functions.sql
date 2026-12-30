@@ -1,8 +1,8 @@
 -- =====================================================================
 -- EMON OVERRUNS - Update 356 (3.99.874): THE CHECK OF EVERY FUNCTION
 -- 1. An answered customer application or credit memo no longer stays unread in Notifications.
--- 2. A file is added to a record only by a person who may open that kind of record.
--- 3. The opening balance of a customer is worked out only inside the statement.
+-- 2. Added files follow the menus of each person.
+-- 3. The statement of a customer is made in one place only.
 -- 4. Three functions count the day in Manila.
 -- No saved record is changed (only the notifications of requests that are answered already). It is safe to run again.
 -- =====================================================================

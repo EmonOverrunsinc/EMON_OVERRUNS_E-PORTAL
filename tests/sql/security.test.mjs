@@ -1427,7 +1427,7 @@ test("356: a file is added only to a kind of record the person may open", { skip
   for (const f of [add, put]) {
     assert.throws(() => f("shop", "customer", CUST), /row-level security/);
     assert.throws(() => f("shop", "payslip", CUST), /row-level security/);
-    assert.throws(() => f("money", "employee", EMP), /row-level security/);
+    assert.throws(() => f("money", "employee", CUST), /row-level security/); // another person: only the own file is open
     f("shop", "outlet_sales", CUST); f("money", "customer", CUST); f("boss", "employee", EMP);
   }
 });
