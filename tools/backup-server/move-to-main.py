@@ -23,7 +23,7 @@ and the person chooses which one stays:  sales=pc | sales=main   and   expenses=
 On the main server everything is ONE transaction: the missing SQL files, all rows, the checks. If anything fails, nothing
 of it stays. The portal is only switched back after the main server was read again and holds every record.
 """
-import contextlib, fcntl, io, json, os, re, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import contextlib, fcntl, hashlib, io, json, os, re, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter
 
 BASE = os.environ.get("EMON_STANDBY_DIR", "/opt/emon-standby")
@@ -412,8 +412,24 @@ def stamp(t=None): return time.strftime("%Y-%m-%d %H:%M", time.gmtime((t or time
 def one(side, sql, what): side("psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql, what=what)
 
 
+def long_list(side, sql, what):
+    """a long list from Supabase is downloaded only when it changed: every 5 minutes the same lists would use up the
+    monthly download limit of the Free plan. Its fingerprint is made there."""
+    if side is not cloud or not os.path.isdir(MIRROR): return q(side, sql, what)
+    path = f"{MIRROR}/list-{hashlib.md5(sql.encode()).hexdigest()[:12]}.json"
+    mark = q(side, f"select md5(coalesce(string_agg(x::text, '|' order by x::text collate \"C\"), '')) from ({sql}) x", what)[0][0]
+    try:
+        kept = json.load(open(path))
+        if kept["mark"] == mark: return kept["rows"]
+    except (OSError, ValueError, KeyError): pass
+    rows = q(side, sql, what)
+    with open(path + ".new", "w") as f: json.dump({"mark": mark, "rows": rows}, f)
+    os.replace(path + ".new", path)
+    return rows
+
+
 def files_list(side):
-    return {f"{r[0]}/{r[1]}": r for r in q(side, "select bucket_id, name, coalesce(metadata->>'size', ''), updated_at, coalesce(owner_id, ''), coalesce(metadata->>'mimetype', '') from storage.objects where metadata is not null", "the list of files")}
+    return {f"{r[0]}/{r[1]}": r for r in long_list(side, "select bucket_id, name, coalesce(metadata->>'size', ''), updated_at, coalesce(owner_id, ''), coalesce(metadata->>'mimetype', '') from storage.objects where metadata is not null", "the list of files")}
 
 
 def note(text):
@@ -423,7 +439,7 @@ def note(text):
 
 def primary(side):
     out = {}
-    for t, c in q(side, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisprimary", "keys"): out.setdefault(t, []).append(c)
+    for t, c in long_list(side, "select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey) where i.indisprimary", "keys"): out.setdefault(t, []).append(c)
     return out
 
 
@@ -432,7 +448,7 @@ PLAIN = "set timezone = 'UTC'; set datestyle = 'ISO, MDY'; set intervalstyle = '
 
 def columns(side):
     out = {}
-    for t, c in q(side, f"select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attgenerated = '' and (n.nspname = 'auth' or (n.nspname !~ '^(pg_|_)' and n.nspname not in ({NOT_APP}))) order by a.attrelid, a.attnum", "columns"): out.setdefault(t, []).append(c)
+    for t, c in long_list(side, f"select format('%I.%I', n.nspname, c.relname), quote_ident(a.attname) from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attgenerated = '' and (n.nspname = 'auth' or (n.nspname !~ '^(pg_|_)' and n.nspname not in ({NOT_APP}))) order by a.attrelid, a.attnum", "columns"): out.setdefault(t, []).append(c)
     return {t: c for t, c in out.items() if t != BEAT and (not t.startswith("auth.") or t[5:] in AUTH_TABLES)}
 
 
