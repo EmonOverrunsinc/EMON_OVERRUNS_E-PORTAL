@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 
 const ROOT = path.join(__dirname, "..", "..", "public");
 const CONFIG = fs.readFileSync(path.join(ROOT, "config.js"), "utf8");
@@ -15,13 +16,17 @@ const TYPES = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "te
 // the same rule for scripts and addresses as the real website (public/_headers), so what it would block is blocked here too
 const CSP = (fs.readFileSync(path.join(ROOT, "_headers"), "utf8").match(/^ {2}Content-Security-Policy: (.+)$/m) || [])[1] || "";
 
+// the real website sends its text files compressed: a loading time measured here is then the real one
+const ZIP = /\.(js|css|html|json|svg)$/, packed = new Map();
+const zipped = (f, d) => { const k = f + d.length; if (!packed.has(k)) packed.set(k, zlib.brotliCompressSync(d, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })); return packed.get(k); };
+
 function serve(port, csp) {
   const server = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split("?")[0]);
     if (p === "/") p = "/index.html";
     const f = path.join(ROOT, path.normalize(p));
     if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
-    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-security-policy": csp, "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(d); });
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-security-policy": csp, "content-type": TYPES[path.extname(f)] || "application/octet-stream", ...(ZIP.test(f) ? { "content-encoding": "br" } : {}) }); r.end(ZIP.test(f) ? zipped(f, d) : d); });
   });
   return new Promise((ok) => server.listen(port, () => ok(server)));
 }
