@@ -20,6 +20,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcel;
+import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
@@ -35,6 +37,7 @@ import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -85,6 +88,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private View loader, offline;
     private boolean firstLoad = true;
+    private boolean gone; // 3.19: the page's own process was ended by Android
+    private static long lastGone;
     private volatile String origin = "";
     private String filesOrigin = "";
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -172,8 +177,10 @@ public class MainActivity extends Activity {
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (saved == null) keepChip(getIntent());
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl(link != null && SITE.equals(originOf(link.toString())) ? link.toString() : HOME);
+        // 3.19: a page that Android did not keep opens again from the start, never an empty screen
+        Bundle page = saved == null ? null : saved.getBundle("page");
+        if (page != null && web.restoreState(page) != null) return;
+        web.loadUrl(saved == null && link != null && SITE.equals(originOf(link.toString())) ? link.toString() : HOME);
     }
 
     // 3.16: the factory number of the card that opened the app or the Sign In page: the portal asks for it once
@@ -208,17 +215,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        if (gone) return;
+        // 3.19: Android stops an app that keeps too much (about 1 MB): a long history is left out, the app then opens the dashboard
+        Bundle page = new Bundle();
+        web.saveState(page);
+        Parcel p = Parcel.obtain();
+        try { p.writeBundle(page); if (p.dataSize() < 300000) out.putBundle("page", page); } finally { p.recycle(); }
     }
 
     @Override
-    protected void onResume() { super.onResume(); fastScreen(); web.onResume(); nfc.hold(); nfc.resume(); if (updater != null) updater.check(false); }
+    protected void onResume() { super.onResume(); fastScreen(); if (!gone) web.onResume(); nfc.hold(); nfc.resume(); if (updater != null) updater.check(false); }
 
     @Override
-    protected void onPause() { nfc.pause(); nfc.letGo(); web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+    protected void onPause() { nfc.pause(); nfc.letGo(); if (!gone) web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     @Override
-    protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    protected void onDestroy() { ui.removeCallbacksAndMessages(null); if (!gone) web.destroy(); super.onDestroy(); }
 
     // 3.11: the highest refresh rate of the screen (90, 120 or 144 pictures a second) at the size it uses now. Many phones
     // keep an app at 60 when it does not ask. The phone's own setting and its battery saver still decide.
@@ -374,6 +386,27 @@ public class MainActivity extends Activity {
         public void onPageStarted(WebView v, String url, Bitmap icon) {
             origin = originOf(url);
             if (firstLoad) showLoader(true);
+        }
+
+        // 3.19: the portal is on the screen: the loading circle goes at once, not after the last picture
+        @Override
+        public void onPageCommitVisible(WebView v, String url) {
+            if (SITE.equals(originOf(url)) && offline.getVisibility() != View.VISIBLE) showLoader(false);
+        }
+
+        // 3.19: Android ended the page to save memory (the whole app closed): the app opens again by itself, still signed in
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+            if (gone) return true;
+            gone = true;
+            ui.removeCallbacksAndMessages(null);
+            if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+            v.destroy();
+            long now = SystemClock.elapsedRealtime();
+            boolean again = lastGone > 0 && now - lastGone < 15000; // twice in 15 seconds: it does not go on for ever
+            lastGone = now;
+            if (again) finish(); else recreate();
+            return true;
         }
 
         @Override
@@ -649,7 +682,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.18"; }
+        public String version() { return "3.19"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface

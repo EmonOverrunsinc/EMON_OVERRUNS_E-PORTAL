@@ -306,7 +306,7 @@
   let checking = null, warm = null;
   // 3.99.522: the agreements of this login are asked for together with the device check (one wait less when the portal opens)
   // 3.99.799: the server says first if this login may go on: it has agreed, or the agreement is not asked for now (SQL 334)
-  const askAgreed = async (p) => (await sb.rpc("legal_ok").then((r) => r.data === true, () => false)) ? { ok: true } : syncVersion().then(() => sb.from("legal_acceptances").select("terms_version").eq("user_id", p.id).in("terms_version", needsOf(p).map(VER)));
+  const askAgreed = async (p) => ((await E.earlyOf("legal"))?.data === true || (await sb.rpc("legal_ok").then((r) => r.data === true, () => false))) ? { ok: true } : syncVersion().then(() => sb.from("legal_acceptances").select("terms_version").eq("user_id", p.id).in("terms_version", needsOf(p).map(VER)));
   const legalWarm = () => { if (S.profile && S.legalOk !== S.profile.id) warm = { id: S.profile.id, at: Date.now(), q: askAgreed(S.profile) }; };
   // 3.70: true when this login has agreed to everything it needs; false while an agreement is waiting (the portal is not
   // drawn behind it: nothing can be used until they agree; Reject signs them out)

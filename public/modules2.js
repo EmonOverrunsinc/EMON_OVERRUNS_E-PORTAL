@@ -309,7 +309,8 @@
     ]);
     if (!here()) return;
     if (!em) { $("#main").innerHTML = `<div class="empty">Employee not found. <a href="#employees">Back</a></div>`; return; }
-    const photo = em.photo_path ? await E.signedUrl(em.photo_path) : "";
+    const photoUrl = em.photo_path ? E.signedUrl(em.photo_path) : Promise.resolve(""); // 3.99.887: the page does not wait for the link of the photo
+    const photo = await Promise.race([photoUrl, new Promise((r) => setTimeout(r, 0, ""))]);
     if (!here()) return; // another page was opened while this one loaded
     const slips = withBalance(ps.data || [], bal);
     const verified = em.status === "active" && (!!em.job_application_id || att.some((a) => ["signature", "signed_form", "application"].includes(a.kind)) || !!em.approved_at);
@@ -451,6 +452,7 @@
     $$("#emAcctF button").forEach((b) => (b.onclick = () => { $$("#emAcctF button").forEach((x) => x.classList.toggle("on", x === b)); $$("#emPanes [data-pf]").forEach((x) => (x.hidden = x.dataset.pf !== b.dataset.f)); }));
     E.bindGrid($("#emAcctU"), slips.filter((p) => num(p.balance) > 0), (r) => (location.hash = "payslip/" + r.id));
     // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
+    if (!photo) photoUrl.then((url) => { const b = url && here() && $(".ep-photo .ch-photo"); if (b) b.outerHTML = photoBox(url, ""); }, () => {});
     if ($("#emPhoto")) $("#emPhoto").onclick = () => E.askWay("photo", em, () => V.employee(id));
     if (admin) { E.appStrip(em, $("#emApp")); E.empNfc?.(em, $("#emNfc")); }
     // 3.99.733: THE SIGNATURE OF AN EMPLOYEE: only here and only by the Director (SQL 207, 281)

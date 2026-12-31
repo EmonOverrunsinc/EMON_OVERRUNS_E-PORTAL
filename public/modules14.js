@@ -10,7 +10,8 @@
   // 3.76: the payment due extension of an insured order's invoice (days after its due date; insurance settings)
   let DUE = 15;
   const METHODS = { gcash: "GCash / Online", bank: "Bank Transfer / Deposit", cash: "Cash", check: "Check", other: "Other" };
-  const expireUnpaid = () => sb.rpc("ins_expire_unpaid").then(() => {}, () => {}); // 3.77: not paid in 3 days = cancelled
+  let expiredAt = 0; // 3.99.887: asked again after 10 minutes, not at every page
+  const expireUnpaid = () => (Date.now() - expiredAt < 6e5 ? null : sb.rpc("ins_expire_unpaid").then((r) => { if (!r.error) expiredAt = Date.now(); }, () => {})); // 3.77: not paid in 3 days = cancelled
   const ST = { unpaid: ["pending", "WAITING FOR PAYMENT"], review: ["pending", "PAYMENT IN REVIEW"], rejected: ["rejected", "PAYMENT NOT ACCEPTED"], cancelled: ["rejected", "CANCELLED"] };
   const canW = () => isAdmin() || E.canWrite("eooffice");
   const notSet = (e) => /order_insurance|ins_box_price|does not exist|schema cache|PGRST20|42P01|42703/.test(String(e?.message || "") + (e?.code || ""));
@@ -147,18 +148,19 @@
   async function insPage(id) {
     E.shell("insurance", "Coverage", busy());
     const here = E.stillHere();
-    await expireUnpaid();
-    const { data: i, error } = await sb.from("order_insurance").select("*").eq("id", id).maybeSingle();
+    // 3.99.887: only a coverage still to pay waits for the check of the unpaid ones, and is read again after it
+    const read = () => sb.from("order_insurance").select("*").eq("id", id).maybeSingle(), checked = expireUnpaid();
+    let { data: i, error } = await read();
+    if (checked && i && ["unpaid", "rejected"].includes(i.status)) { await checked; ({ data: i, error } = await read()); }
     if (!here()) return;
     if (error) { $("#main").innerHTML = notSet(error) ? needUpdate : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     if (!i) { $("#main").innerHTML = `<div class="empty">Coverage not found. <a href="#insurance">Back to Coverage</a></div>`; return; }
-    const [o, s, cv, inv, proof] = await Promise.all([
-      sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)").eq("id", i.order_id).maybeSingle().then((r) => r.data),
+    const invOf = (at) => (at ? sb.from("customer_invoices").select("id, invoice_no").eq("id", at).maybeSingle().then((r) => r.data) : null);
+    const [[o, invoice], s, cv, prem, proof] = await Promise.all([
+      sb.from("customer_orders").select("*, customers(first_name,middle_name, last_name, account_no)").eq("id", i.order_id).maybeSingle().then(async (r) => [r.data, await invOf(r.data?.invoice_id)]),
       settings(),
       i.cv_id ? sb.from("collection_vouchers").select("*").eq("id", i.cv_id).maybeSingle().then((r) => r.data, () => null) : null,
-      null, i.proof_path ? E.signedMap([i.proof_path]).then((m) => m.get(i.proof_path) || "") : ""]);
-    const invoice = o?.invoice_id ? (await sb.from("customer_invoices").select("id, invoice_no").eq("id", o.invoice_id).maybeSingle()).data : inv;
-    const prem = i.invoice_id ? (await sb.from("customer_invoices").select("id, invoice_no").eq("id", i.invoice_id).maybeSingle()).data : null; // 3.77: billed to the account
+      invOf(i.invoice_id), /* 3.77: billed to the account */ i.proof_path ? E.signedMap([i.proof_path]).then((m) => m.get(i.proof_path) || "") : ""]);
     if (!here()) return;
     const st = stateOf(i), q = qrUrl(s), isPdf = /\.pdf$/i.test(i.proof_path || "");
     $(".band h1") && ($(".band h1").textContent = `Coverage › ${i.ins_no}`);
