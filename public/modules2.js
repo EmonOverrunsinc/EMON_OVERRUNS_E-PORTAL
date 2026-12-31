@@ -229,7 +229,7 @@
     // 3.99.619: a company does not hire employees: only the offices and the shops
     const { data: shops } = await sb.from("outlets").select("id, code, name, status").neq("status", "closed").order("code").then((r) => r, () => ({ data: [] }));
     const opt = (k, v, t, sub) => `<label class="asg-row"><input type="radio" name="wpTo" value="${k}:${v}"><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`;
-    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORKPLACE", "EMON OVERRUNS is closed for this employee")}</div>`,
+    const m = E.modal(`Workplace · ${fullName(em)}`, `<div class="asg-list">${(shops || []).map((o) => opt("outlet", o.id, o.code, o.name && o.name !== o.code ? o.name : "Store")).join("")}${opt("manila", "", "MANILA OFFICE", "Regional office")}${opt("office", "", "EO OFFICE", "Operational office")}${opt("none", "", "NO WORKPLACE", "EMON OVERRUNS ONE is closed for this employee")}</div>`,
       `<button type="button" class="btn" data-off>${ic("clock")} Day Off</button><span class="grow"></span><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Assign</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-off]", m.el).onclick = () => { m.close(); dayOffDialog(em, done); };
@@ -240,7 +240,7 @@
       const { data, error } = await sb.rpc("employee_place_set", { p_employee: em.id, p_kind: k, p_to: to || null });
       if (error) { E.setBusy($("[data-ok]", m.el), false); return fail(error, /Unknown place|employee_place_set|PGRST202|schema cache/.test(error.message || "") ? "Server update 270 is missing" : "Could not save"); }
       E.refreshNotifications();
-      m.close(); toast(k === "none" ? `${fullName(em)} has no workplace now. EMON OVERRUNS is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
+      m.close(); toast(k === "none" ? `${fullName(em)} has no workplace now. EMON OVERRUNS ONE is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
     };
   }
   // SQL 270, SQL 359: DAY OFF from - until: on these days the login has only Messages, and DAY OFF UNTIL stands in place of

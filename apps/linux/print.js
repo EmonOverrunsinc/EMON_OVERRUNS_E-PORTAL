@@ -43,7 +43,7 @@ async function printDirect(wc, chosen) {
   if (!printer) return { error: "no default printer" };
   const pdf = await wc.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: "A4", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   // the paper is already in its right size: never made smaller to fit
-  const r = await run(LP, ["-d", printer, "-t", "EMON OVERRUNS", "-o", `media=${paperOf(pdf)}`, "-o", "print-scaling=none"], { input: pdf });
+  const r = await run(LP, ["-d", printer, "-t", "EMON OVERRUNS ONE", "-o", `media=${paperOf(pdf)}`, "-o", "print-scaling=none"], { input: pdf });
   if (r.code !== 0) return { error: r.err || `lp ended with ${r.code}` };
   const state = await run(LPSTAT, ["-p", printer], { timeout: 5000 });
   return { ok: true, printer, paused: /\bdisabled since\b/.test(state.out) };

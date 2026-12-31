@@ -27,7 +27,7 @@ async function database() {
   await db.connect();
   const tables = (await db.query(`select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1`)).rows.map((r) => r.table_name);
   const sql = fs.createWriteStream(path.join(out, "database.sql"));
-  sql.write(`-- EMON OVERRUNS data, ${day}. Rows of every public table (load into a database that has the same tables).\n`);
+  sql.write(`-- EMON OVERRUNS ONE data, ${day}. Rows of every public table (load into a database that has the same tables).\n`);
   let total = 0;
   for (const t of tables) {
     const { rows } = await db.query(`select * from public."${t}"`);

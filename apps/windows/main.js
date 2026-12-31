@@ -106,7 +106,7 @@ function wire(win) {
     if (p.mediaType === "image" && p.srcURL) items.push({ label: "Save Image As…", click: () => wc.downloadURL(p.srcURL) });
     // 1.8: the app menu (scanner, view, help) is here now that the window has no menu bar
     const appMenu = Menu.getApplicationMenu();
-    if (appMenu) { if (items.length) items.push({ type: "separator" }); items.push({ label: "EMON OVERRUNS App", submenu: appMenu }); }
+    if (appMenu) { if (items.length) items.push({ type: "separator" }); items.push({ label: "EMON OVERRUNS ONE App", submenu: appMenu }); }
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
 }
@@ -116,7 +116,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 860, ...(st ? st.bounds : {}),
     minWidth: 360, minHeight: 480,
-    title: "EMON OVERRUNS",
+    title: "EMON OVERRUNS ONE",
     icon: ICON,
     backgroundColor: BG,
     autoHideMenuBar: true,
@@ -177,7 +177,7 @@ $burn = $null
 try {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
   $burn = New-Object System.Windows.Forms.Form
-  $burn.Text = 'EMON OVERRUNS scan'; $burn.StartPosition = 'Manual'; $burn.Opacity = 0
+  $burn.Text = 'EMON OVERRUNS ONE scan'; $burn.StartPosition = 'Manual'; $burn.Opacity = 0
   $burn.Location = New-Object System.Drawing.Point(-32000, -32000); $burn.Size = New-Object System.Drawing.Size(1, 1)
   $burn.Show(); $burn.Hide()
 } catch {}
@@ -521,8 +521,8 @@ ipcMain.handle("eo-menu", (e) => {
 
 let scan = null; // the scan (or the scanner choice) that is running: { cancel }
 ipcMain.handle("eo-scan", async (e, opts) => {
-  if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "Scanning is only for EMON OVERRUNS." };
-  if (process.platform !== "win32" && !LINUX) return { error: "Scanning works in the EMON OVERRUNS app for Windows and Linux." };
+  if (!inApp(e.senderFrame ? e.senderFrame.url : "")) return { error: "Scanning is only for EMON OVERRUNS ONE." };
+  if (process.platform !== "win32" && !LINUX) return { error: "Scanning works in the EMON OVERRUNS ONE app for Windows and Linux." };
   if (scan) return { error: "Another scan is still running. Wait a moment until it has finished, then try again.", code: "RUNNING", offerDialog: false };
   // 1.7: the page is scanned at once, without the scanner window (no button to press). When that does not work, the
   // scanner window opens by itself. Scanner › Always Use the Scanner Window brings back the window first.
@@ -627,7 +627,7 @@ async function chooseScanner() {
   const m = out.match(/^DEVICE:([^|]*)\|(.*)$/);
   if (m) {
     saveScanSettings({ deviceId: m[1], deviceName: m[2] });
-    dialog.showMessageBox(current(), { type: "info", title: "Scanner", icon: ICON, message: `Scanner: ${m[2]}`, detail: "The Scan buttons of EMON OVERRUNS now use this scanner." });
+    dialog.showMessageBox(current(), { type: "info", title: "Scanner", icon: ICON, message: `Scanner: ${m[2]}`, detail: "The Scan buttons of EMON OVERRUNS ONE now use this scanner." });
   } else {
     const r = scanResult(out);
     if (r.error) dialog.showMessageBox(current(), { type: "warning", title: "Scanner", icon: ICON, message: r.error });
@@ -676,11 +676,11 @@ const history = (w) => w && w.webContents.navigationHistory;
 function buildMenu() {
   const about = () => dialog.showMessageBox(current(), {
     type: "info", title: "About", icon: ICON, buttons: ["OK"],
-    message: "EMON OVERRUNS",
+    message: "EMON OVERRUNS ONE",
     detail: `Version ${app.getVersion()}\nPasay City, Metro Manila\nemonoverruns@gmail.com\n\n${SITE}`,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: "EMON OVERRUNS", submenu: [
+    { label: "EMON OVERRUNS ONE", submenu: [
       { label: "Dashboard", accelerator: "Alt+Home", click: () => current() && current().loadURL(HOME) },
       { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => { const w = current(); if (w) printKey(w.webContents); } },
       // copies, pages or another paper for one time
@@ -722,7 +722,7 @@ function buildMenu() {
     { label: "Help", submenu: [
       { label: "Check for Updates…", click: () => updater.check() },
       { type: "separator" },
-      { label: "About EMON OVERRUNS", click: about },
+      { label: "About EMON OVERRUNS ONE", click: about },
     ] },
   ]));
 }

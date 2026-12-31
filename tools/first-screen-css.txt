@@ -185,6 +185,8 @@
 @media screen and (min-width: 601px)§#main table.grid th
 @media screen and (min-width: 900px)§#app #drawer
 @media screen and (min-width: 900px)§#app .drawer-head .drawer-x
+@media screen and (min-width: 900px)§#app .drawer-head
+@media screen and (min-width: 900px)§#app .drawer-head b
 @media screen and (min-width: 900px)§#app .topbar
 @media screen and (min-width: 900px)§#app .topbar .avatar-btn
 @media screen and (min-width: 900px)§#app .topbar .iconbtn

@@ -1,2 +1,1 @@
-• The app opens faster
-• The app no longer closes by itself when the phone is low on memory
+• The app is now named EMON OVERRUNS ONE, and EO ONE under its icon. Your login and your records stay the same

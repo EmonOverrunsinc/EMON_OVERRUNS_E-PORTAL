@@ -1,4 +1,4 @@
-# Putting EMON OVERRUNS on the Google Play Store
+# Putting EMON OVERRUNS ONE on the Google Play Store
 
 Everything the Play Store asks for is ready in this repository. This page lists what to type and upload, in order.
 In the commands and file names below, `<version>` is the app version, currently **3.2.1**.
@@ -48,7 +48,7 @@ D-U-N-S number. Take new pictures signed in as a sample account, never as the Di
 
 ## 2. Create the app in Play Console
 
-**Create app**: name `EMON OVERRUNS`, language English (United States), **App**, **Free**, accept the declarations.
+**Create app**: name `EMON OVERRUNS ONE`, language English (United States), **App**, **Free**, accept the declarations.
 
 ### App content (Policy › App content)
 - **Privacy policy**: `https://www.emonoverruns.online/privacy`
@@ -79,7 +79,7 @@ D-U-N-S number. Take new pictures signed in as a sample account, never as the Di
     - Photos and videos: Photos
     - Files and docs
     - App info and performance: Diagnostics (page speed, purpose **Analytics**, not linked to a person)
-    - Location: **Precise location** (employee accounts only: when EMON OVERRUNS opens and every 5 minutes while it is
+    - Location: **Precise location** (employee accounts only: when EMON OVERRUNS ONE opens and every 5 minutes while it is
       open on the screen, never in the background), purpose **App functionality** and **Fraud prevention, security, and
       compliance**, not shared. The app shows a **Location Notice** before the phone asks for the location.
     - Device or other IDs: the phone alert address (Firebase Cloud Messaging token, from app 3.1), purpose
@@ -87,7 +87,7 @@ D-U-N-S number. Take new pictures signed in as a sample account, never as the Di
   - Not collected: contacts, calendar, web browsing, audio.
 
 ### Store listing (Grow users › Store presence › Main store listing)
-- **App name**: `EMON OVERRUNS`
+- **App name**: `EMON OVERRUNS ONE`
 - **Short description** (74 of 80 letters): `Customer accounts, invoices, payments and record checks for EMON OVERRUNS.`
 - **Full description**:
 
@@ -130,9 +130,9 @@ Play Console › **Test and release › App integrity › App signing** › copy
 *App signing key certificate* (it looks like `AB:CD:12:…`, it is not a password) and add it to
 `public/.well-known/assetlinks.json` next to the current one, so passkeys work in the app installed from the Play Store.
 
-Phones that have the old EMON OVERRUNS APK: with your own key (step 3.2) just install EMON OVERRUNS from the Play Store over it. Only
+Phones that have the old EMON OVERRUNS ONE APK: with your own key (step 3.2) just install EMON OVERRUNS ONE from the Play Store over it. Only
 with a Google-generated key must the old app be uninstalled first.
 
 ## Every later update
 Raise `versionCode` (and `versionName`) in `apps/android/app/build.gradle`; GitHub builds and signs the new `.aab`;
-upload it in Play Console as a new release. Most changes need no new app at all: the app always opens the live EMON OVERRUNS.
+upload it in Play Console as a new release. Most changes need no new app at all: the app always opens the live EMON OVERRUNS ONE.

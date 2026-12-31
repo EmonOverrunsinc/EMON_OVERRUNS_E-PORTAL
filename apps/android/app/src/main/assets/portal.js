@@ -3,7 +3,7 @@
 (function () {
   if (window.__eoAndroid || !window.EOAndroid) return;
   window.__eoAndroid = 1;
-  window.print = function () { try { EOAndroid.print(document.title || "EMON OVERRUNS"); } catch (e) {} };
+  window.print = function () { try { EOAndroid.print(document.title || "EMON OVERRUNS ONE"); } catch (e) {} };
   var say = function (msg, bad) { try { if (window.EO && window.EO.toast) window.EO.toast(msg, bad); } catch (e) {} };
   window.__eoSave = function (url, name) {
     return fetch(url).then(function (r) { return r.blob(); }).then(function (b) {

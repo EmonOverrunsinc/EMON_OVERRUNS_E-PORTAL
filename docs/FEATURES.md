@@ -1,6 +1,6 @@
 # Feature guide
 
-A detailed description of what EMON OVERRUNS does, module by module. For an overview of the project,
+A detailed description of what EMON OVERRUNS ONE does, module by module. For an overview of the project,
 see the [README](../README.md). Version numbers in brackets, for example (2.4), name the update that introduced or
 changed the behaviour.
 
@@ -97,7 +97,7 @@ top; the printed documents and PDFs keep it. Every page except the Dashboard has
 ### Invoice Purchase Order and paper copies (2.6)
 
 Record Invoice has a **Purchase Order** section: PO Number, PO
-Date and the PO paper (scan or upload). The invoice page shows three documents: the **invoice made by EMON OVERRUNS**
+Date and the PO paper (scan or upload). The invoice page shows three documents: the **invoice made by EMON OVERRUNS ONE**
 (print / PDF), the **Invoice Paper Copy** and the **Purchase Order** paper, each with **Add / Scan** when it is still
 missing. Every detail of an invoice can be corrected with **Add Correction**, also the invoice date and the total
 amount (`supabase/018_invoice_po.sql`): the Director's correction changes it at once, and the balance, the PAID /

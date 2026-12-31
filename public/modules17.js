@@ -225,7 +225,7 @@
   const where = () => new Promise((ok, no) => {
     if (!navigator.geolocation) return no(new Error("This phone cannot share its location."));
     navigator.geolocation.getCurrentPosition((g) => ok({ lat: g.coords.latitude, lng: g.coords.longitude, acc: g.coords.accuracy }),
-      () => no(new Error("Turn on the location of this phone for EMON OVERRUNS.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+      () => no(new Error("Turn on the location of this phone for EMON OVERRUNS ONE.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
   });
   // the employee's door on the store page: find the shop's point, then show the button only inside its circle
   const bindDoor = (o, can, after) => {
@@ -1136,7 +1136,7 @@
       el.hidden = false;
     }, () => {}));
     $$("[data-stdel]", root).forEach((b) => (b.onclick = async () => {
-      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>EMON OVERRUNS is closed for them until you assign a new one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
+      if (!(await E.confirmBox(`Remove this employee from ${esc(place.label)}?<br><br>EMON OVERRUNS ONE is closed for them until you assign a new one.`, { title: "Assigned Employee", ok: "Remove" }))) return;
       const r = await sb.from(k.tbl).delete().eq(k.col, place.id).eq("employee_id", b.dataset.stdel);
       if (r.error) return fail(r.error, "Could not remove");
       toast("Removed. The employee has been notified."); E.route();
