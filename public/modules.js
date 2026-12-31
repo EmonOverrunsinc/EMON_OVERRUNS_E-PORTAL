@@ -853,10 +853,11 @@
       return q[1] ? `<a class="qa${cls}" href="${q[1]}">${inner}</a>` : `<button type="button" class="qa${cls}" id="dNewDev">${inner}</button>`;
     };
     E.shell("dashboard", "Dashboard", `
-      <section class="hero home-hero">${E.logoHtml("hero-logo")}<div>
+      <section class="hero home-hero${!mine && H("customers") ? " money" : ""}">${E.logoHtml("hero-logo")}<div>
         <p class="hero-date">${esc(today)}</p>
         <h2>${esc(greet)}${first ? `, ${esc(first.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()))}` : ""}</h2>
-        <p class="welcome"><b>${E.titleHtml(S.profile.role, S.position)}</b></p><div id="dPlace" class="ch-place"></div></div></section>
+        <p class="welcome"><b>${E.titleHtml(S.profile.role, S.position)}</b></p><div id="dPlace" class="ch-place"></div></div>
+        ${!mine && H("customers") ? `<div class="hero-big"><small>Collected in ${esc(now.toLocaleDateString("en-US", { month: "long" }))}</small><strong id="dBig">PHP –</strong><p id="dBigS">&nbsp;</p><div class="hb-bar"><i id="dBar"></i></div></div>` : ""}</section>
       ${H("outlets") ? `<section class="nwd-notice" id="dClosed" hidden></section>` : ""}
       ${isAdmin() ? `<section class="todo" id="dTodo" hidden></section>` : ""}
       <section class="box my-dlv" id="dDlv" hidden></section>
@@ -936,6 +937,10 @@
         $(".v", tile).textContent = vals[i][1];
       }
     });
+    if ($("#dBig") && !month.error) { // 3.99.877: the money of this month, big at the top of the phone
+      $("#dBig").textContent = "PHP " + peso(monthPaid);
+      if (!bal.error) { $("#dBigS").textContent = `PHP ${peso(due)} still unpaid`; $("#dBar").style.width = (monthPaid + due > 0 ? Math.round((monthPaid / (monthPaid + due)) * 100) : 0) + "%"; }
+    }
     const ut = $$("#dTiles .tile")[2]; // 3.95: how many of this month's invoices are unpaid
     if (!bal.error && ut && $(".s", ut)) $(".s", ut).textContent = `${unpaidRows.length} unpaid invoice${unpaidRows.length === 1 ? "" : "s"} from ${now.toLocaleDateString("en-US", { month: "long" })}`;
     if ($("#dApps") && waiting.length) { // shown only when an application waits
