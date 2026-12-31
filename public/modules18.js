@@ -314,7 +314,7 @@
     const rows = CA_ORDER.filter((k) => k in ch).map((k) => [CA_LABEL[k] || k, show(k, em[k]), show(k, ch[k])]);
     if (!rows.length) return "";
     const saved = !!r.applied_at;
-    return `<div class="cap-diff${saved ? " saved" : ""}"><small>${saved ? `${ic("check")} DETAILS SAVED ON APPROVAL` : `${ic("edit")} DETAILS TO CHANGE · ${rows.length}`}</small>
+    return `<div class="cap-diff${saved ? " saved" : ""}"><small>${saved ? `${ic("check")} APPROVED · DETAILS SAVED` : `${ic("edit")} DETAILS TO CHANGE · ${rows.length}`}</small>
       <table><tbody>${rows.map(([l, o, n]) => `<tr><th>${esc(l)}</th>${saved ? "" : `<td class="o">${esc(o || "—")}</td><td class="ar" aria-label="to">→</td>`}<td class="n">${esc(n || "— (CLEARED)")}</td></tr>`).join("")}</tbody></table></div>`;
   }
 

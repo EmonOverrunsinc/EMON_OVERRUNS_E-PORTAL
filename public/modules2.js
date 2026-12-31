@@ -511,7 +511,7 @@
         ${E.cell("Email", em.email)}${E.cell("Phone", em.phone)}${E.cell("Monthly Salary (PHP)", peso(em.monthly_salary))}</div>
         <div class="code-side"><div class="code-here"></div><div class="pgrid2">${E.cell("Employee Status", em.status.toUpperCase(), "span2")}</div></div></div>
         <div class="pgrid2">${E.cell("Present Address", em.address)}${E.cell("Permanent Address", em.permanent_address)}</div>`)}
-      ${E.box("Approval and Assignment", `<div class="pgrid2">${E.cell("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "—")}${E.cell("Approval Date", em.approved_at ? E.dateTime(em.approved_at) : "")}
+      ${E.box("Approved and Assigned", `<div class="pgrid2">${E.cell("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "—")}${E.cell("Approved On", em.approved_at ? E.dateTime(em.approved_at) : "")}
         ${E.cell("Assigned Location", E.officeText(em.work_location), "span2")}${E.cell("Access Level", E.roleName(em.role).toUpperCase())}${E.cell("Menu Access", accessText(em.role, em.modules))}</div>`)}
       ${E.box("ID and Devices", `<div class="pgrid2">${E.cell("Employee ID Card", card ? [card.card_no, String(card.status || "").toUpperCase()].filter(Boolean).join(" · ") : "NOT ISSUED")}${E.cell("Card Valid Until", card?.valid_until ? mdy(card.valid_until) : "")}
         ${E.cell("SSS No", em.sss_no || "NONE")}${E.cell("SSS Contribution / Month (PHP)", num(em.sss_amount) ? peso(em.sss_amount) : "")}

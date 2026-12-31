@@ -29,7 +29,7 @@
     const at = a.tone === "ok" ? 6 : a.step;
     return `<ol class="ap5${small ? " sm" : ""}${a.tone === "bad" ? " bad" : ""}" aria-label="Step ${a.step} of 5, ${esc(a.status)}">${STEPS.map(([l, icon], i) => {
       const n = i + 1, s = n < at ? "done" : n === at ? "now" : "";
-      return `<li class="${s}"${s === "now" ? ' aria-current="step"' : ""}><i>${s === "done" ? ic("check") : small ? "" : ic(icon)}</i>${small ? "" : `<b>${esc(l)}</b>`}</li>`; }).join("")}</ol>`;
+      return `<li class="${s}"${s === "now" ? ' aria-current="step"' : ""}><i>${s === "done" ? ic("check") : small ? "" : ic(icon)}</i>${small ? "" : `<b>${esc(s === "done" && l === "Approve" ? "Approved" : l)}</b>`}</li>`; }).join("")}</ol>`;
   };
 
   // ---------- upload or camera ----------

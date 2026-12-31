@@ -23,7 +23,7 @@
   const MAX_LINES = 200, MAX_COLS = 4, MAX_PHOTOS = 5; // 3.99.32: one line per box: up to 200
   // the status of an order in 3 steps (3.39): 1 CREATE ORDER (made, waiting for the Director) → 2 PREPARED (approved: ready to
   // deliver) → 3 COMPLETE (delivered); or CANCELLED
-  const STATUS = { pending: ["pending", "CREATE ORDER"], approved: ["approved", "CONFIRMED"], completed: ["applied", "COMPLETED"], cancelled: ["rejected", "CANCELLED"] };
+  const STATUS = { pending: ["pending", "CREATE ORDER"], approved: ["approved", "APPROVED"], completed: ["applied", "COMPLETED"], cancelled: ["rejected", "CANCELLED"] };
   // 3.88: the tracking (like a courier): ORDER CREATED → CONFIRMED → SORTING → PREPARING → ASSIGNED FOR DELIVERY → OUT FOR
   // DELIVERY → DELIVERED → COMPLETED (→ PROOF OF DELIVERY: the photos, optional). The 4 middle steps are pressed on the order.
   const TRACK = { sorting: "SORTING", preparing: "PREPARING", assigned: "ASSIGNED FOR DELIVERY", out_for_delivery: "OUT FOR DELIVERY" };
@@ -32,7 +32,7 @@
   const TRACK_SAY = { sorting: "Order is being sorted", preparing: "Order is being prepared", assigned: "Delivery person assigned", out_for_delivery: "Order is out for delivery" };
   const lastTrack = (o) => (o._trk || []).at(-1) || null;
   const stPill = (o) => o.status === "approved" && o.delivery_request_at ? pill("pending", "DELIVERY SUBMITTED") // 3.45: waits for EMON HASAN
-    : o.status === "approved" && lastTrack(o) ? pill("approved", TRACK[lastTrack(o).step] || "CONFIRMED")
+    : o.status === "approved" && lastTrack(o) ? pill("approved", TRACK[lastTrack(o).step] || "APPROVED")
     : pill(...(STATUS[o.status] || ["pending", String(o.status).toUpperCase()]));
   const open = (o) => ["pending", "approved"].includes(o.status);
   // 3.54: the Director also changes a COMPLETED order (and its boxes); its invoice changes with it
@@ -493,7 +493,7 @@
     const ev = [], add = (at, t, lines = [], cls = "") => { if (at) ev.push({ at, t, lines, cls }); };
     const by = (n) => (n ? `by ${esc(n)}` : "");
     add(o.created_at || o.order_date, "Order created", [by(o.created_by_name)]);
-    add(o.approved_at, "Order confirmed", [`Approved by ${esc(o.approved_by_name || "EMON HASAN")}`]);
+    add(o.approved_at, "Order approved", [by(o.approved_by_name || "EMON HASAN")]);
     const ser = boxes.filter((b) => b.serial_no), boxAt = ser.reduce((m, b) => (!m || String(b.created_at) > String(m) ? b.created_at : m), null);
     add(boxAt, "Box serials added", [`${E.many(ser.length, "box")}`]);
     const trk = o._trk || [];
@@ -698,7 +698,7 @@
       ${asgOk ? `${asgs.length ? `<button type="button" class="btn small ico" data-asg title="Change" aria-label="Change the assigned employees">${ic("edit")}</button>` : `<button type="button" class="btn small" data-asg>${ic("plus")} Assign</button>`}` : ""}</div>` : "";
     $("#main").innerHTML = `<div class="co2">${head(asgBar)}${guide}<div id="coIns"></div><div class="og-old">
       ${isAdmin() && o.status === "approved" && o.delivery_request_at ? `<fieldset class="opt review"><legend>Delivery Approval</legend><p class="muted" style="margin:0 0 8px">${vsText(o.total_boxes, nBoxes(boxes), false)} · ${E.many((o.delivery_photos || []).length, "photo")}: see the Boxes and Delivery tabs.</p><div class="btnrow"><button type="button" class="btn ok" id="coDvOk">${ic("check")} Approve Delivery · COMPLETE</button><button type="button" class="btn danger" id="coDvNo">Reject</button></div></fieldset>` : ""}
-      ${isAdmin() && o.status === "pending" ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="btnrow"><button type="button" class="btn ok" id="coApprove">${ic("check")} Approve · CONFIRM</button><button type="button" class="btn danger" id="coCancelO">Cancel Order</button></div></fieldset>` : ""}
+      ${isAdmin() && o.status === "pending" ? `<fieldset class="opt review"><legend>EMON HASAN's Decision</legend><div class="btnrow"><button type="button" class="btn ok" id="coApprove">${ic("check")} Approve</button><button type="button" class="btn danger" id="coCancelO">Cancel Order</button></div></fieldset>` : ""}
       </div>
       <div class="actionbar">
         <button type="button" class="btn primary" id="coAll">${ic("download")} Download All Details (PDF)</button>
@@ -740,19 +740,19 @@
       toast(lock ? `Boxes of ${o.order_no} verified and locked · ${bill === "order" ? "bill as order" : "bill as boxes"}.` : `Boxes of ${o.order_no} unlocked.`); reload();
     }; });
     if ($("#coApprove")) $("#coApprove").onclick = async (e) => {
-      if (!(await E.confirmBox(`Approve order <b>${esc(o.order_no)}</b> for <b>${esc(fullName(c))}</b> (PHP ${peso(o.total_amount)}, ${esc(boxesText(o.total_boxes))})? It becomes CONFIRMED and your signature goes on the printed order.`, { ok: "Approve Order" }))) return;
+      if (!(await E.confirmBox(`Approve order <b>${esc(o.order_no)}</b> for <b>${esc(fullName(c))}</b> (PHP ${peso(o.total_amount)}, ${esc(boxesText(o.total_boxes))})? It becomes APPROVED and your signature goes on the printed order.`, { ok: "Approve Order" }))) return;
       e.target.disabled = true;
       const { error } = await sb.rpc("decide_customer_order", { p_id: o.id, p_action: "approve", p_note: null });
       if (error) { e.target.disabled = false; return fail(error, "Could not approve"); }
       E.refreshNotifications();
-      toast(`Order ${o.order_no} approved: CONFIRMED.`); reload();
+      toast(`Order ${o.order_no} approved.`); reload();
     };
     if ($("#coCancelO")) $("#coCancelO").onclick = () => cancelOrder(o, reload);
     // 3.45: a delivery submitted by the order paper (not signed in with EO-Office): the Director approves or rejects it
     const decideDelivery = async (e, action) => {
       const ok = action === "approve"
         ? await E.confirmBox(`${chargeSays(o, boxes)}Approve the delivery of <b>${esc(o.order_no)}</b>?<br><br>The order becomes COMPLETED and the invoice is made and billed to <b>${esc(custName(o))}</b>: <b>PHP ${peso(o._dl?.has_pcs && nBoxes(boxes) && !asOrder(o) ? o._dl.amount : o.total_amount)}</b>.`, { title: "Approve Delivery", ok: "Approve Delivery" })
-        : await E.confirmBox(`Reject the delivery submitted for <b>${esc(o.order_no)}</b>? The order stays CONFIRMED and the delivery can be done again.`, { ok: "Reject", danger: true });
+        : await E.confirmBox(`Reject the delivery submitted for <b>${esc(o.order_no)}</b>? The order stays APPROVED and the delivery can be done again.`, { ok: "Reject", danger: true });
       if (!ok) return;
       e.target.disabled = true;
       const { error } = await sb.rpc("decide_delivery", { p_id: o.id, p_action: action });
@@ -1430,7 +1430,7 @@
   }
 
   // 3.41: the order's status, under the title of a print
-  const ST_PRINT = { pending: "CREATE ORDER (WAITING FOR APPROVAL)", approved: "CONFIRMED", completed: "COMPLETED", cancelled: "CANCELLED" };
+  const ST_PRINT = { pending: "CREATE ORDER (WAITING FOR APPROVAL)", approved: "APPROVED", completed: "COMPLETED", cancelled: "CANCELLED" };
   const stLine = (o) => `<p class="co-stline">STATUS: <b>${esc(ST_PRINT[o.status] || String(o.status || "").toUpperCase())}</b></p>`;
   // 3.41 Download All Details: everything of the order in one PDF, on as few pages as it takes (1 page for a small order):
   // the order and its lines, every box (no empty lines), the invoice, the delivery, the photos and the approval signature
@@ -1529,7 +1529,7 @@
     const needPlate = "plate_no" in d;
     const tick = (on, label) => `<li class="${on ? "ok" : ""}">${on ? "✔" : "○"} ${esc(label)}</li>`;
     $("#pdBody").innerHTML = `${head}
-      <div class="banner">${ic("box")} CONFIRMED · ${ready ? "ready for delivery" : "delivery person needed"}</div>${byLine}
+      <div class="banner">${ic("box")} APPROVED · ${ready ? "ready for delivery" : "delivery person needed"}</div>${byLine}
       <section class="pd-step"><h3><span class="pd-n">1</span> Boxes <small>${vsText(d.total_boxes, nBoxes(boxes), false)} · ${vsText(d.total_pcs, pcs, false, "PCS")}</small></h3>
         ${boxCheck(lines, boxes)}
         <div class="btnrow"><button type="button" class="btn primary" id="pdScan">${ic("scan")} Scan Boxes</button><label class="btn" for="pdLabel">${ic("image")} Box Label Photo</label><input type="file" id="pdLabel" accept="image/*" multiple hidden>
