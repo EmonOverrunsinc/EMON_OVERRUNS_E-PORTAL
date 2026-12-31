@@ -804,7 +804,23 @@
       ${d.submitted ? pill("pending", "SUBMITTED") : d.status === "pending" ? pill("pending", "WAITING APPROVAL") : `<span class="btn ok small">${ic("check")} Deliver</span>`}</a>`).join("")}</div>`;
     el.hidden = false;
   }
+  // SQL 359: THE DAY OFF PAGE: who, until when, a few details and Messages; nothing of the work
+  function dayOffPage() {
+    const d = S.dayOff, day = (x) => E.offDay(x), av = E.publicUrl("avatars", S.profile.avatar_path);
+    const row = (icon, k, v, id) => `<div class="do-fact"${v ? "" : " hidden"}>${ic(icon)}<span><small>${k}</small><b${id ? ` id="${id}"` : ""}>${esc(v || "")}</b></span></div>`;
+    E.shell("dashboard", "Dashboard", `<section class="do-page">
+      <div class="do-top"><div class="do-pic">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>
+        <h2>${esc(myName())}</h2>${E.offBadge(S.empId) || `<span class="tbadge tb-off">${ic("clock")}<b>DAY OFF UNTIL ${day(d.until)}</b></span>`}
+        <p>Enjoy your rest. You work again on <b>${day(d.back)}</b>.</p></div>
+      <button type="button" class="btn primary do-msg" id="doChat">${ic("chat")} Messages</button>
+      <div class="do-facts">${row("clock", "Day Off", d.from === d.until ? day(d.until) : `${day(d.from)} – ${day(d.until)}`)}${row("okc", "Back to Work", day(d.back))}
+        ${row("idcard", "EOID", E.eoidNo?.(S.employee?.employee_no) || S.employee?.employee_no)}${row("mail", "Email", S.session.user.email)}${row("device", "Phone", "", "doPhone")}</div></section>`);
+    $("#doChat").onclick = () => E.openChat?.();
+    E.setRecords("Day off");
+    sb.from("employees").select("phone").eq("profile_id", S.profile.id).limit(1).maybeSingle().then(({ data }) => { const b = $("#doPhone"); if (b && data?.phone) { b.textContent = data.phone; b.closest(".do-fact").hidden = false; } }, () => {});
+  }
   V.dashboard = async () => {
+    if (S.dayOff) return dayOffPage();
     E.retryCardPdfs?.();
     const H = E.hasModule, here = E.stillHere();
     const quick = [
@@ -1025,7 +1041,7 @@
       S.mainDirector ? sb.rpc("account_requests_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.860 (SQL 350)
       isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.862 (SQL 352)
     ]);
-    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.878: before SQL 358 the counts stay as they were
+    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.883: before SQL 358 the counts stay as they were
     const at = (h) => (isAdmin() ? h : "#requests");
     return [[asked?.waiting?.salary || 0, "Salary", "#requests"], [mine("sale_check", salesWait), "Store sales report", at("#salescheck")], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [mine("contact", contacts), "Website message", at("#contacts")], [pos, "Lot purchase", "#purchase"], [mine("customer", cords), "Purchase order", at("#custorders")], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
@@ -1808,7 +1824,7 @@
     });
     pays.forEach((p) => t.push({ date: p.paid_date, ref: p.receipt_no, desc: "PAYMENT RECEIVED", debit: 0, credit: num(p.amount), pay: p }));
     memos.filter((m) => ["approved", "paid"].includes(m.status) && offBalance(m) && m.approved_at)
-      .forEach((m) => t.push({ date: isoDay(new Date(m.approved_at)), ref: m.memo_no, desc: m.is_return ? `RETURN${m.po_number ? " · " + m.po_number : ""}` : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO", debit: 0, credit: num(m.request_amount) }));
+      .forEach((m) => t.push({ date: isoDay(new Date(m.approved_at)), ref: m.memo_no, desc: m.is_return ? `RETURN${m.po_number ? " · " + m.po_number : ""}` : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO", debit: 0, credit: num(m.request_amount), memo: m }));
     return t.sort((a, b) => a.date.localeCompare(b.date) || (b.debit - a.debit));
   }
   // The first SOA of an account is the month the account was opened (its application date): entries dated before it
@@ -3236,7 +3252,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       get(H("payments"), "payments_received", "id, receipt_no, paid_date, reference_no, customers(first_name, middle_name, last_name)", like("receipt_no", "reference_no"),
         (r) => ({ kind: "Payment", icon: "wallet", title: r.receipt_no, sub: [nm(r.customers), mdy(r.paid_date)].filter(Boolean).join(" · "), all: r.reference_no || "", any: !one, href: "payment/" + r.id }), (x) => x.order("paid_date", { ascending: false })),
       get(H("employees"), "employees", "id, first_name, middle_name, last_name, employee_no, position", like("first_name", "last_name", "employee_no") + (ems.length ? `,employee_no.in.(${ems.slice(0, 12).join(",")})` : ""),
-        (r) => ({ kind: "Employee", icon: "users", title: nm(r), sub: [r.employee_no, r.position].filter(Boolean).join(" · "), href: "employee/" + r.id })),
+        (r) => ({ kind: "Employee", icon: "users", title: nm(r), sub: [r.employee_no, E.posOf(r)].filter(Boolean).join(" · "), href: "employee/" + r.id })),
       get(E.canOpen?.("custorder"), "customer_orders", "id, order_no, order_date, customers(first_name, middle_name, last_name)", like("order_no"),
         (r) => ({ kind: "Order", icon: "box", title: r.order_no, sub: [nm(r.customers), mdy(r.order_date)].filter(Boolean).join(" · "), any: !one, href: "custorder/" + r.id }), (x) => x.order("order_date", { ascending: false })),
       get(H("outlets"), "outlets", "id, name, code", like("name", "code"), (r) => ({ kind: "Store", icon: "building", title: r.name || r.code, sub: r.code || "", href: "outlet/" + r.id }))
@@ -3326,7 +3342,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (H("invoices")) sections.push(["Invoices", iv.data || [], INV_COLS, (r) => "invoice/" + r.id]);
     if (H("payments")) sections.push(["Payments", pays, PAY_COLS, (r) => "payment/" + r.id]);
     if ((vo.data || []).length) sections.push(["Payment Vouchers", vo.data, [{ label: "Voucher No", get: (r) => r.voucher_no }, { label: "Company", get: (r) => r.pay_companies?.name || "" }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "PHP", num: true, get: (r) => r.amount_php == null ? "—" : peso(r.amount_php) }, { label: "BDT", num: true, get: (r) => r.amount_bdt == null ? "—" : peso(r.amount_bdt) }], (r) => "voucher/" + r.id]);
-    if ((em.data || []).length) sections.push(["Employees", em.data, [{ label: "Employee No", get: (r) => r.employee_no }, { label: "Name", get: fullName }, { label: "Position", get: (r) => r.position || "" }, { label: "Status", html: (r) => pill(r.status) }], (r) => "employee/" + r.id]);
+    if ((em.data || []).length) sections.push(["Employees", em.data, [{ label: "Employee No", get: (r) => r.employee_no }, { label: "Name", get: fullName }, { label: "Position", get: E.posOf }, { label: "Status", html: (r) => pill(r.status) }], (r) => "employee/" + r.id]);
     if ((qc.data || []).length) sections.push(["QC Forms", qc.data, [{ label: "QC No", get: (r) => r.qc_no }, { label: "Serial No", get: (r) => r.serial_no || "" }, { label: "Item", get: (r) => r.item || "" }, { label: "Brand", get: (r) => r.brand || "" },
       { label: "Batch", get: (r) => r.batch || "" }, { label: "Score", num: true, get: (r) => (r.score == null ? "—" : `${r.score} / 100`) }, { label: "Result", get: (r) => E.qcVerdict?.(r.score) || "" }], (r) => "qc/" + r.id]);
     if ((cv.data || []).length) sections.push(["Collection Vouchers", cv.data, [{ label: "Voucher No", get: (r) => r.cv_no }, { label: "Date", get: (r) => mdy(r.cv_date) }, { label: "Received From", get: (r) => r.received_from },
@@ -3670,7 +3686,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, paper, forgetPaper, customerPicker, accountMarks, markPill, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer,
-    invDirector, memo: { ACTION, DEFECT, SETTLE, RET_KIND, settleOf, offBalance, memoApproved, serialsOf, retLines } // 3.99.864: for the Credit Notes page (modules20.js)
+    invDirector, txnsOf, memo: { ACTION, DEFECT, SETTLE, RET_KIND, settleOf, offBalance, memoApproved, serialsOf, retLines } // 3.99.864: for the Credit Notes page (modules20.js)
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
 })();

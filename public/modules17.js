@@ -16,7 +16,7 @@
   // 3.99.380: the "paid to / note" of an expense, clean: no repeat of its type, no system restore notes; capitals
   const payNote = (r) => {
     const k = String(KIND[r.kind] || r.kind || "").toUpperCase(), skip = (t) => { const u = String(t || "").trim().toUpperCase(); return !u || u === k || u === "EXPENSES" || /PAPER (SALES )?REPORT|RESTORED FROM/.test(u); };
-    const out = [r.payee, r.note].filter((t) => !skip(t)).map((t) => String(t).trim().toUpperCase());
+    const out = [r.bill ? `${r.bill} ${r.bill_no} · ${netState(r).text}` : "", r.payee, r.note].filter((t) => !skip(t)).map((t) => String(t).trim().toUpperCase());
     return out.join(" · ") || "—";
   };
   const KIND = { daily: "Daily Operation Cost", rent: "Monthly Rental", supplier: "Supplier Payment", bills: "Bills / Utilities", salary: "Salary", other: "Other Expense", deposit: "Bank Deposit", cashout: "Cash Out" };
@@ -102,6 +102,34 @@
     return due < today() ? { k: "overdue", label: `DUE ${mdy(due)} · OVERDUE`, short: part ? "RENT PARTLY PAID" : "RENT OVERDUE", left, paidAmt, rent, due }
       : { k: "unpaid", label: `DUE ${mdy(due)}`, short: part ? "RENT PARTLY PAID" : "RENT NOT PAID", left, paidAmt, rent, due };
   };
+  // 3.99.882: THE INTERNET BILL (SQL 360), of a store and of the office: paid for a number of days (30), counted from the day it
+  // was paid: paid DEC 31 2026 -> EXP JAN 30 2027. The last bill counts. Yellow in its last 3 days, red after it.
+  const NET_DAYS = 30;
+  const expOf = (day, days) => { const d = new Date(`${String(day).slice(0, 10)}T00:00:00Z`); if (isNaN(d) || !(days > 0)) return ""; d.setUTCDate(d.getUTCDate() + Number(days)); return d.toISOString().slice(0, 10); };
+  const netState = (r) => {
+    if (!r) return { k: "none", exp: "", word: "", text: "" };
+    const exp = expOf(r.exp_date, r.valid_days), left = Math.round((Date.parse(exp) - Date.parse(today())) / 864e5), word = left < 0 ? "EXPIRED" : "EXP";
+    return { k: left < 0 ? "overdue" : left <= 3 ? "unpaid" : "paid", exp, word, text: `${word} ${dDay(exp).replace(/-/g, " ")}` };
+  };
+  const netPill = (r) => { const n = netState(r); return n.k === "none" ? "" : `<span class="pill ol-rent ${n.k === "unpaid" ? "due" : n.k}"><small>INTERNET</small><b>${n.text}</b></span>`; };
+  // the number, the days and the day it expires: the same fields in the store's and the office's form
+  const netFields = (r) => `<div><label for="nbNo">Internet Number *</label><input type="text" id="nbNo" maxlength="40" placeholder="Account or SIM number" value="${esc(r?.bill_no || "")}"></div>
+        <div><label for="nbDays">Days Paid *</label><input id="nbDays" type="number" min="1" max="366" step="1" inputmode="numeric" value="${esc(r?.valid_days || NET_DAYS)}"></div>`;
+  const netExp = (root, dateSel) => { // the EXP line follows the date and the days
+    const draw = () => { const x = expOf($(dateSel, root).value, Number($("#nbDays", root).value)); $("#nbExp", root).textContent = x ? `EXP ${dDay(x).replace(/-/g, " ")}` : "—"; };
+    $(dateSel, root).addEventListener("input", draw); $("#nbDays", root).addEventListener("input", draw); draw();
+  };
+  const netRead = (root) => { // {bill_no, valid_days}, or null with a message
+    const no = $("#nbNo", root).value.trim().toUpperCase(), days = $("#nbDays", root).value.trim();
+    if (!no) { $("#nbNo", root).focus(); toast("Enter the internet number.", true); return null; }
+    if (!/^\d{1,3}$/.test(days) || Number(days) < 1 || Number(days) > 366) { $("#nbDays", root).focus(); toast("Check the days paid (1 to 366).", true); return null; }
+    return { bill_no: no, valid_days: Number(days) };
+  };
+  E.net = { DAYS: NET_DAYS, state: netState, fields: netFields, exp: netExp, read: netRead };
+  // the internet bills of a store (or of every store), the newest first; null = SQL 360 is not on the server yet
+  const netBills = (id) => { let q = sb.from("outlet_expenses").select("*").eq("bill", "internet"); if (id) q = q.eq("outlet_id", id);
+    return q.order("exp_date", { ascending: false }).order("created_at", { ascending: false }).limit(id ? 24 : 500).then((r) => (r.error ? null : r.data || []), () => null); };
+
   // 3.99.193: THE STORE NOW (Manila time): open, lunch break (1 to 2 PM) or closed, and how long until the next change
   const minOf = (t) => { const v = to24(t); if (!v) return null; const [h, mi] = v.split(":").map(Number); return h * 60 + mi; };
   const dur = (m) => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60), mi = m % 60; return h ? `${h} Hr${mi ? ` ${mi} Min` : ""}` : `${mi} Min`; };
@@ -459,14 +487,14 @@
     const { data: outlets, error } = await sb.from("outlets").select("*").order("code");
     if (!here()) return;
     if (error) { $("#olBody").innerHTML = missing(error) ? needSql : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
-    const m = monthNow();
+    const m = monthNow(), netAsk = netBills();
     let mm = { sales: [], exps: [], pays: [] }, mmOk = true;
     // 3.99.705: the last sales day of each shop: a shop with no sales after the end of a month is hidden as CLOSED
     // 3.99.751: asked together with the month's money, not after it (one wait less)
     const lastDays = Promise.all(outlets.map((o) => Promise.resolve(sb.from("outlet_sales").select("sale_date").eq("outlet_id", o.id).order("sale_date", { ascending: false }).limit(1))
       .then((r) => [o.id, String(r.data?.[0]?.sale_date || "").slice(0, 10)], () => [o.id, ""])));
     try { mm = await monthMoney(outlets, m); } catch (e) { mmOk = false; console.warn(e); }
-    const lastSale = new Map(await lastDays);
+    const lastSale = new Map(await lastDays), nets = (await netAsk) || [];
     if (!here()) return;
     const all = outlets.map((o) => { const x = { o, ...shopMoney(o, mm) }; x.gone = goneSince(o, lastSale.get(o.id), !mmOk || mm.sales.some((s) => s.outlet_id === o.id)); return x; });
     const rows = all.filter((r) => !r.gone), gone = all.filter((r) => r.gone);
@@ -475,7 +503,7 @@
       const rs = rentState(r.o, r.exps, m), off = !!r.gone, live = false; // 3.99.708: no OPEN / CLOSED chip
       return `<a class="ol-card${off ? " closed" : ""}" href="#outlet/${esc(r.o.id)}"><div class="ol-card-micro" aria-hidden="true">${Array.from({ length: 6 }, () => `<span>EMON OVERRUNS</span><span>${esc(bidText(r.o))}</span><span>${esc(r.o.code)}</span>`).join("")}</div>
           <div class="ol-card-top">${cardSeal(r.o)}<div class="ol-card-h">${storeLogo(r.o)}<div><div class="ol-code-row"><b class="ol-code">${esc(r.o.code)}</b><span class="ol-rk" data-oid="${esc(r.o.id)}"></span></div><small class="ol-bid">${esc(bidText(r.o))}</small><span>${esc(r.o.name !== r.o.code ? r.o.name : "")}</span></div></div>
-          <div class="ol-card-s">${off ? E.pill("closed", `CLOSED${r.gone.since ? ` · ${dDay(r.gone.since)}` : ""}`) : rentPill(rs)}</div>
+          <div class="ol-card-s">${off ? E.pill("closed", `CLOSED${r.gone.since ? ` · ${dDay(r.gone.since)}` : ""}`) : rentPill(rs) + netPill(nets.find((b) => b.outlet_id === r.o.id))}</div>
           ${r.o.address ? `<div class="ol-card-a">${ic("pin")} ${esc(r.o.address)}</div>` : ""}
           ${hoursOf(r.o) && !off ? `<div class="ol-card-t">${ic("clock")}<span class="ol-hours" data-oid="${esc(r.o.id)}">${esc(hoursOf(r.o))}</span>${live ? `<span class="ol-live st-${live.k}" data-oid="${esc(r.o.id)}">${cardLive(r.o)}</span>` : ""}</div>` : ""}
           </div>
@@ -576,7 +604,8 @@
       sb.from("outlet_day_hours").select("*").eq("outlet_id", id).eq("day", today()).maybeSingle().then((r) => (r.error ? undefined : r.data), () => undefined),
       E.attachmentsOf("outlet", id).catch(() => []), // 3.99.119: the shop's documents
       // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
-      sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null)]);
+      sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null),
+      netBills(id)]); // 3.99.882
     byId.catch(() => {}); // the page can close before it is read
     // 3.99.871: the checks and the files of the days are asked as soon as the days are in, not after the monthly statement
     const inWin = (d) => !week || d >= since;
@@ -591,7 +620,7 @@
     if (!here()) return;
     if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
     const mine = !!S.hideMoney && !isAdmin();
-    const [[st, sales, exps, clos, dayH, docs, asks], soaMonths, payRows, cust] = await Promise.all([
+    const [[st, sales, exps, clos, dayH, docs, asks, nets], soaMonths, payRows, cust] = await Promise.all([
       byId,
       week ? [] : statementMonths(o, mine),
       o.customer_id && !mine ? sb.from("payments_received").select("id, receipt_no, paid_date, amount, customer_id").eq("customer_id", o.customer_id).gte("paid_date", first).lte("paid_date", last).order("paid_date", { ascending: false }).then((r) => r.data || [], () => []) : [],
@@ -610,6 +639,7 @@
     const { net, out, paid, cash, drawer, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
     const hasActivity = Boolean(sales7.length || exps7.length || pays7.length);
     const rs = mine || week ? { k: "none" } : rentState(o, exps.filter((r) => r.exp_date.startsWith(m)), m), edit = canEdit();
+    const net1 = nets?.[0], ns = netState(net1); // 3.99.882: the last internet bill
     const byPay = PAY.map(([k, l]) => [l, sum(sales7, k)]).filter(([, v]) => v > 0);
     const period = week ? "Last 7 Days" : E.monthText(m), inP = week ? "in the last 7 days" : "this month";
     const filesOf = (oid) => files.filter((f) => f.owner_id === oid);
@@ -675,6 +705,7 @@
       // 3.99.709: Pay Rent is back for the Director only, while this month's rent is not fully paid
       boss && (rs.k === "unpaid" || rs.k === "overdue") ? act("olPayRent", "receipt", `Pay Rent <small>PHP ${peso(rs.left)}</small>`) : "",
       boss && rs.k === "paid" && rs.next ? act("olNextRent", "receipt", `Next Rent <small>${dDay(rs.next)}</small>`, " is-info") : "", // 3.99.731
+      boss && nets && o.status !== "closed" ? act("olNet", "globe", net1 ? `Internet <small class="nb${ns.k === "overdue" ? " os-neg" : ""}">${ns.text}</small>` : "Pay Internet") : "", // 3.99.882
       boss || edit ? act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Others"),
       boss ? act("olEdit", "edit", "Edit Store") : ""].join("");
@@ -684,7 +715,7 @@
         <div class="os-hero-top"><div class="os-logo-col">${storeLogo(o, "big")}<span class="os-rk" id="osRank" data-oid="${esc(o.id)}" data-m="${esc(m)}" hidden></span></div>
           <div class="os-hero-m"><div class="os-code-row"><span class="os-code">${esc(o.code)}</span></div><h2>${esc(o.name)}</h2>${o.address ? `<p>${ic("pin")} ${esc(o.address)}</p>` : ""}</div></div>
         <div class="os-chips"><span class="os-bid">${ic("lock")} Branch ID ${esc(bidText(o))}</span>
-          ${rs.k === "none" ? "" : `<span class="r-${rs.k}">${rs.k === "paid" ? ic("check") + " " : ""}<span>${rentLine(rs).split(" · ").map((t) => `<span class="nb">${esc(t)}</span>`).join(" · ")}</span></span>`}${o.status === "closed" ? `<span class="r-overdue">CLOSED</span>` : ""}</div>
+          ${rs.k === "none" ? "" : `<span class="r-${rs.k}">${rs.k === "paid" ? ic("check") + " " : ""}<span>${rentLine(rs).split(" · ").map((t) => `<span class="nb">${esc(t)}</span>`).join(" · ")}</span></span>`}${ns.k === "none" || o.status === "closed" ? "" : `<span class="r-${ns.k}">${ic("globe")} <span class="nb">INTERNET ${ns.text}</span></span>`}${o.status === "closed" ? `<span class="r-overdue">CLOSED</span>` : ""}</div>
         <div class="os-side"><div class="os-month">${week ? `<span aria-hidden="true"></span><b>${esc(period)}</b><span aria-hidden="true"></span>` : `${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}`}</div>
           ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-hours" id="osLive">${nowHtml(o)}</div>` : ""}</div>
       </section>
@@ -751,6 +782,7 @@
         ? num(sale.cash) - dayOf(d, "daily") - (dayOf(d, "cashout") - num(expense.amount))
         : null;
       if (info && !info.hidden) infoClose();
+      if (expense.bill) return internetForm(o, expense);
       expenseForm(o, expense, "", { suggested });
     }));
     bindStaff($("#olBody"), "outlet", { id: o.id, label: o.code }, st);
@@ -779,6 +811,7 @@
     if ($("#olNwd")) $("#olNwd").onclick = () => nwdForm(o, clos, m);
     if ($("#olNextRent")) $("#olNextRent").onclick = () => toast(`Rent for ${E.monthText(m)} is paid (${dDay(rs.last)}). Next rent: ${dDay(rs.next)} · PHP ${peso(rs.rent)}`);
     if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
+    if ($("#olNet")) $("#olNet").onclick = () => (net1 ? internetWindow(o, nets) : internetForm(o));
     if ($("#olMrep")) $("#olMrep").onclick = () => monthReports(o, m, sales, exps); // 3.99.432
     E.setRecords(`Store: ${o.code}`);
     document.body.classList.remove("os-info-open");
@@ -987,6 +1020,44 @@
     };
   }
 
+  // ---------- 3.99.882: the internet bill of a store (SQL 360): its number, the amount and the days paid ----------
+  function internetWindow(o, list) {
+    const b = list[0], n = netState(b), row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
+    const m = E.modal(`${o.code} · Internet`, `<table class="grid"><tbody>${row("Internet Number", `<b>${esc(b.bill_no)}</b>`)}${row("Status", E.pill(n.k === "unpaid" ? "pending" : n.k, n.text))}${row("Paid", `${esc(mdy(b.exp_date))} · ${E.many(b.valid_days, "day")}`)}${row("Amount", `PHP ${peso(b.amount)}`)}${row("Paid To", esc(b.payee || ""))}</tbody></table>
+        ${list.length > 1 ? `<div class="ol-sub">Before</div><table class="os-t"><thead><tr><th>PAID</th><th>NUMBER</th><th>EXP</th><th class="num">AMOUNT</th></tr></thead><tbody>${list.slice(1).map((x) => `<tr><td>${esc(mdy(x.exp_date))}</td><td>${esc(x.bill_no)}</td><td>${dDay(netState(x).exp).replace(/-/g, " ")}</td><td class="num">${peso(x.amount)}</td></tr>`).join("")}</tbody></table>` : ""}`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn" id="nbFix">${ic("edit")} Edit</button><button type="button" class="btn primary" id="nbPay">${ic("plus")} Pay Again</button>`);
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#nbFix", m.el).onclick = () => { m.close(); internetForm(o, b); };
+    $("#nbPay", m.el).onclick = () => { m.close(); internetForm(o, null, b); };
+  }
+  function internetForm(o, row = null, last = null) {
+    if (row && !isAdmin()) return toast("Only the Director (EMON HASAN) edits an expense.", true);
+    const x = row || last;
+    const m = E.modal(`${o.code} · ${row ? "Edit Internet Bill" : "Pay Internet"}`, `<div class="formgrid ol-form">
+        ${netFields(x)}
+        <div><label for="nbDate">Date Paid *</label><input id="nbDate" type="date" value="${esc(row?.exp_date || today())}"></div>
+        <div><label for="nbAmt">Amount *</label><input id="nbAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(x?.amount ?? "")}"></div>
+        <div class="span2 ol-prev">${ic("globe")} Internet <b id="nbExp"></b></div>
+        <div class="span2"><label for="nbWho">Paid To</label><input type="text" id="nbWho" maxlength="120" placeholder="Internet company" value="${esc(x?.payee || "")}"></div>
+        <div class="span2"><label for="nbNote">Note</label><input type="text" id="nbNote" maxlength="300" value="${esc(row?.note || "")}"></div>
+        <div class="span2"><label for="nbPic">${row ? "Add Receipt Photo" : "Receipt Photo"}</label><input id="nbPic" type="file" accept="image/*,application/pdf" multiple></div>
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="nbSave">${ic("check")} Save</button>`, { wide: true });
+    netExp(m.el, "#nbDate");
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#nbSave", m.el).onclick = async (e) => {
+      const btn = e.currentTarget, bill = netRead(m.el); if (!bill) return;
+      const date = $("#nbDate", m.el).value, amount = num($("#nbAmt", m.el).value), payee = $("#nbWho", m.el).value.trim().toUpperCase() || null, note = $("#nbNote", m.el).value.trim() || null;
+      if (!date) return toast("Choose the date.", true);
+      if (!(amount > 0)) return toast("Enter the amount.", true);
+      btn.disabled = true;
+      const r = row ? await sb.rpc("outlet_bill_edit", { p_id: row.id, p_date: date, p_payee: payee, p_amount: amount, p_note: note, p_bill_no: bill.bill_no, p_days: bill.valid_days })
+        : await sb.from("outlet_expenses").insert({ outlet_id: o.id, exp_date: date, kind: "bills", payee, amount, note, created_by_name: me(), bill: "internet", ...bill }).select().single();
+      if (r.error) { btn.disabled = false; return fail(r.error, /PGRST20[24]|schema cache/.test(`${r.error.code} ${r.error.message}`) ? "Server update 360 is missing" : "Could not save"); }
+      const pics = Array.from($("#nbPic", m.el).files || []), failed = pics.length ? await E.uploadRecords("outlet_expense", row ? row.id : r.data.id, "receipt", pics) : 0;
+      m.close(); toast(failed ? `Saved; ${E.many(failed, "photo")} could not be uploaded.` : `Internet saved: ${netState({ exp_date: date, ...bill }).text}.`, !!failed); E.route();
+    };
+  }
+
   // ---------- the Contract of Lease: its pages saved as ONE document ----------
   // photos of the pages (or scanned pages) become one PDF, a page each; a PDF is kept as it is
   async function pagesToPdf(images, name) {
@@ -1050,7 +1121,7 @@
   const STAFF_SEL = "employee_id, employees(id, first_name, middle_name, last_name, employee_no, position, profile_id)"; // 3.99.702: + middle name
   const need114 = (er, word) => (new RegExp(word).test((er && er.message) || "") ? "Server update 114 is missing" : null);
   function staffHtml(st, outlet) {
-    return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, x.employees?.position].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}${outlet ? `<button type="button" class="btn small" data-stoff="${esc(x.employee_id)}">${ic("clock")} Day Off</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Change Workplace" aria-label="Change Workplace">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
+    return `${st.length ? st.map((x) => `<div class="ol-emp"><a class="assigned-work-person" href="#employee/${esc(x.employee_id)}">${outlet ? storeLogo(outlet, "wp-logo") : `<span class="wp-ic">${ic("building")}</span>`}<span><b>${esc(empName(x.employees))}${x.role ? ` <span class="st-role ${x.role === "authorizer" ? "auth" : ""}">${x.role === "authorizer" ? "AUTHORIZER" : "EMPLOYEE"}</span>` : ""}</b><small>${esc([x.employees?.employee_no, E.posOf(x.employees)].filter(Boolean).join(" · "))}</small></span></a>${isAdmin() ? `<span class="ol-emp-btns">${x.role ? `<button type="button" class="btn small" data-strole="${esc(x.employee_id)}" data-to="${x.role === "authorizer" ? "employee" : "authorizer"}">${x.role === "authorizer" ? "Make Employee" : "Make Authorizer"}</button>` : ""}${outlet ? `<button type="button" class="btn small" data-stoff="${esc(x.employee_id)}">${ic("clock")} Day Off</button>` : ""}<button type="button" class="btn small ico" data-stmove="${esc(x.employee_id)}" title="Change Workplace" aria-label="Change Workplace">${ic("next")}</button><button type="button" class="btn small ico danger-ico" data-stdel="${esc(x.employee_id)}" title="Remove" aria-label="Remove">${ic("x")}</button></span>` : ""}</div>`).join("") : empty("No employee assigned.")}
       ${outlet ? `<div class="do-list" data-offs="${esc(outlet.id)}" hidden></div>` : ""}
       ${isAdmin() ? `<div class="btnrow"><button type="button" class="btn small" data-stadd>${ic("plus")} Assign Employee</button></div>` : ""}`;
   }
@@ -1117,7 +1188,7 @@
     const A = (n) => { const t = Math.abs(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return n < -0.004 ? `(${t})` : t; }; // a table amount; (…) = loss
     const kind = (k) => sum(exps.filter((x) => x.kind === k), "amount");
     const rentSet = num(o.monthly_rent), rentPaid = kind("rent"), rent = Math.max(rentSet, rentPaid);
-    const expRows = [["Rent", rent], ["Salaries", kind("salary")], ["Bills (electricity, water)", kind("bills")], ["Daily operation", kind("daily")], ["Other costs", kind("other")]].filter(([, v]) => v > 0);
+    const expRows = [["Rent", rent], ["Salaries", kind("salary")], ["Bills (electricity, water, internet)", kind("bills")], ["Daily operation", kind("daily")], ["Other costs", kind("other")]].filter(([, v]) => v > 0);
     const MARGIN = 0.5, pct = "50%", Tcost = expRows.reduce((a, [, v]) => a + v, 0), DAILY = Tcost / nRec;
     const gp = daySales.map((v) => v * MARGIN), net = gp.map((g) => g - DAILY);
     const Tgp = total * MARGIN, Tcogs = total - Tgp, Tnet = Tgp - Tcost, breakeven = DAILY / MARGIN, gap = breakeven - avg;

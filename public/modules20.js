@@ -290,10 +290,12 @@
     E.shell("officeledger", "Office Ledger", `<div id="olBody">${busy()}</div>`);
     const now = E.isoToday().slice(0, 7), first = nextMonth(now, -11), m = /^\d{4}-\d\d$/.test(month || "") && month <= now && month >= first ? month : now;
     const here = E.stillHere();
-    const [r, b, pay, fl] = await Promise.all([
+    const [r, b, pay, fl, net] = await Promise.all([
       E.allRows(() => sb.from("office_expenses").select("*").gte("exp_date", `${m}-01`).lt("exp_date", `${nextMonth(m, 1)}-01`).order("exp_date").order("exp_no").order("id")),
       sb.rpc("budget_month", { p_month: `${m}-01` }), boss ? salaryLines(`${m}-01`, `${nextMonth(m, 1)}-01`) : { rows: [] },
-      E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id"))]);
+      E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id")),
+      // 3.99.882: the last internet bill of the office (SQL 360), from any month; undefined = that update is not on the server yet
+      sb.from("office_expenses").select("*").eq("category", "internet").eq("status", "saved").not("valid_days", "is", null).order("exp_date", { ascending: false }).order("created_at", { ascending: false }).limit(1).then((x) => (x.error ? undefined : x.data?.[0] || null), () => undefined)]);
     if (!here()) return;
     if (r.error) {
       const old = /PGRST20[25]|42P01|schema cache|does not exist/i.test(`${r.error.code} ${r.error.message}`);
@@ -312,21 +314,23 @@
     const area = budgetArea("expenses", "Office Expenses", [{ line: "expenses", budget: mine?.budget, spent }]);
     const also = lines.filter((l) => ["office", "suppliers"].includes(l.line) || (l.line === "salaries" && !!pay.error));
     const go = (x, dir) => `<a class="btn small icon" href="#officeledger/${x}" aria-label="${esc(monthText(x))}">${ic(dir)}</a>`;
+    const ns = E.net.state(net);
     const byKind = Object.entries(kinds).sort((x, y) => y[1] - x[1]);
     $("#olBody").innerHTML = `
       <div class="bg-top"><div class="bg-month">${m > first ? go(nextMonth(m, -1), "back") : ""}<span><b>${esc(monthText(m))}</b><small>${E.many(live.length, "expense")}${pay.rows.length ? `, ${E.many(pay.rows.length, "salary payment")}` : ""}</small></span>${m < now ? go(nextMonth(m, 1), "next") : ""}</div>
-        ${write ? `<button type="button" class="btn primary" id="olAdd">${ic("plus")} Add Expense</button>` : ""}</div>
+        <div class="btnrow net-row">${net ? E.pill(ns.k === "unpaid" ? "pending" : ns.k, `INTERNET ${ns.text}`) : ""}${write && net !== undefined ? `<button type="button" class="btn" id="olNet">${ic("globe")} Pay Internet</button>` : ""}${write ? `<button type="button" class="btn primary" id="olAdd">${ic("plus")} Add Expense</button>` : ""}</div></div>
       <section class="bg-card bg-all ${area.state}"><div><header><h3>Office Expenses</h3>${E.pill(...BUDGET_MARK[area.state])}</header>${budgetTop(area)}<footer><a class="btn small" href="#budget/${m}">${ic("wallet")} Open Budget</a></footer></div>
         <div class="bg-side">${byKind.length ? byKind.map(([k, v]) => `<p><span>${esc(SPENT_ON[k] || k)}</span><b>${bphp(v)}</b></p>`).join("") : "<p><span>No expense in this month yet.</span></p>"}
           ${pay.rows.length ? `<p><span>Salaries</span><b>${bphp(salaries)}</b></p><p class="ol-all"><span>All together</span><b>${bphp(spent + salaries)}</b></p>` : ""}</div></section>
       ${pay.error ? `<div class="banner warn">The salaries could not be loaded: ${esc(E.whyText(pay.error))}</div>` : ""}
       <h2 class="bg-h">${boss ? "Expenses and Salaries" : "Expenses"}</h2>
       <div id="olRows">${E.grid({ cols: [{ label: "Date", get: (x) => mdy(x.exp_date) }, { label: "No", get: (x) => x.exp_no }, { label: "Type", get: (x) => SPENT_ON[x.category] || x.category }, { label: "Paid To", wrap: true, html: (x) => `<b>${esc(x.paid_to)}</b>` },
-        { label: "Note", wrap: true, get: (x) => x.note || "" }, { label: "Receipt", html: (x) => ((x.salary ? x.signed : filesOf(x).length) ? E.pill("paid", "YES") : "") }, { label: "Status", html: (x) => (x.salary ? E.pill("paid", "PAID") : x.status === "cancelled" ? E.pill("overdue", "CANCELLED") : x.corrected_at ? E.recMark("fix") : "") },
+        { label: "Note", wrap: true, get: (x) => [x.valid_days ? `${x.bill_no} · ${E.net.state(x).text}` : "", x.note].filter(Boolean).join(" · ") }, { label: "Receipt", html: (x) => ((x.salary ? x.signed : filesOf(x).length) ? E.pill("paid", "YES") : "") }, { label: "Status", html: (x) => (x.salary ? E.pill("paid", "PAID") : x.status === "cancelled" ? E.pill("overdue", "CANCELLED") : x.corrected_at ? E.recMark("fix") : "") },
         { label: "Amount", num: true, html: (x) => (x.status === "cancelled" ? `<s>${bpeso(x.amount)}</s>` : `<b>${bpeso(x.amount)}</b>`) }, { label: "Total", num: true, get: (x) => bpeso(x.run) }], rows, onRow: true, limit: 50, empty: write ? "No expense yet. Press Add Expense." : "No expense in this month." })}</div>
       ${boss ? "" : `<p class="ol-say">Salaries are counted by themselves. Do not write them here.</p>`}
       ${also.length ? `<h2 class="bg-h">Also in the Office Budget</h2><section class="bg-card"><p class="ol-say">Counted from their own pages. Do not write them here again.</p><div class="bg-list">${also.map((l) => `<p><span>${esc(l.label)}</span><b>${bphp(l.spent)}</b></p>`).join("")}</div></section>` : ""}`;
-    if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m);
+    if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m, null, net !== undefined);
+    if ($("#olNet")) $("#olNet").onclick = () => officeExpense(null, m, net ? { ...net, amount: E.eyeOpen() ? net.amount : "" } : {}, true);
     E.bindGrid($("#olRows"), rows, (x) => (x.salary ? (location.hash = `payslip/${x.salary}`) : showExpense(x, filesOf(x), m, boss, write)));
     E.setRecords(`Expenses: ${live.length}`);
   };
@@ -334,12 +338,12 @@
     const off = x.status === "cancelled", own = x.created_by === E.meId() && E.isoDay(new Date(x.created_at)) === E.isoToday();
     const row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
     const w = E.modal(`Office Expense ${esc(x.exp_no)}`, `<table class="grid"><tbody>${row("Amount", `<b>${bphp(x.amount)}</b>`)}${row("Date", esc(mdy(x.exp_date)))}${row("Type", esc(SPENT_ON[x.category] || x.category))}${row("Paid To", esc(x.paid_to))}${row("Paid By", esc(PAID_BY[x.method] || x.method))}
-        ${row("Reference No", esc(x.reference_no || ""))}${row("Note", esc(x.note || ""))}${row("Written By", `${esc(x.created_by_name || "")} · ${esc(E.dateTime(x.created_at))}`)}${x.corrected_at ? row("Corrected", esc(E.dateTime(x.corrected_at))) : ""}
+        ${x.valid_days ? row("Internet Number", esc(x.bill_no)) + row("Days Paid", `${x.valid_days} · ${E.net.state(x).text}`) : ""}${row("Reference No", esc(x.reference_no || ""))}${row("Note", esc(x.note || ""))}${row("Written By", `${esc(x.created_by_name || "")} · ${esc(E.dateTime(x.created_at))}`)}${x.corrected_at ? row("Corrected", esc(E.dateTime(x.corrected_at))) : ""}
         ${off ? row("Cancelled", `${esc(x.cancelled_by_name || "")} · ${esc(E.dateTime(x.cancelled_at))}<br>${esc(x.cancel_note || "")}`) : ""}</tbody></table><h4 class="bg-g">Receipt</h4>${E.filesHtml(files, "No receipt photo.")}`,
       `${boss && !off ? `<button type="button" class="btn danger" id="oxOff">Cancel Expense</button>` : ""}${write && !off && (boss || own) ? `<button type="button" class="btn" id="oxFix">${ic("edit")} Edit</button>` : ""}<button type="button" class="btn primary" data-x>Close</button>`, { wide: true });
     E.bindFiles(w.el);
     $("[data-x]", w.el).onclick = w.close;
-    if ($("#oxFix", w.el)) $("#oxFix", w.el).onclick = () => { if (boss && !E.eyeOpen()) return E.toast("Press Show Amounts first.", true); w.close(); officeExpense(x, m); };
+    if ($("#oxFix", w.el)) $("#oxFix", w.el).onclick = () => { if (boss && !E.eyeOpen()) return E.toast("Press Show Amounts first.", true); w.close(); officeExpense(x, m, null, "valid_days" in x); };
     if ($("#oxOff", w.el)) $("#oxOff", w.el).onclick = () => { w.close(); cancelExpense(x, m); };
   }
   function cancelExpense(x, m) {
@@ -355,26 +359,35 @@
       w.close(); E.toast(`${x.exp_no} cancelled.`); V.officeledger(m);
     };
   }
-  function officeExpense(x, m) {
-    const v = (k) => esc(x?.[k] ?? ""), opts = (list, on) => Object.entries(list).map(([k, l]) => `<option value="${k}"${k === on ? " selected" : ""}>${esc(l)}</option>`).join("");
-    const w = E.modal(x ? `Edit ${esc(x.exp_no)}` : "Add Office Expense", `<div class="formgrid ol-form">
-        <div><label for="oxDate">Date *</label><input id="oxDate" type="date" max="${E.isoToday()}" value="${x ? v("exp_date") : m === E.isoToday().slice(0, 7) ? E.isoToday() : `${m}-01`}"></div>
+  // pay (3.99.882): Pay Internet: the last internet bill, its number and company are filled in; net: SQL 360 is on the server
+  function officeExpense(x, m, pay = null, net = false) {
+    const v = (k) => esc(x?.[k] ?? (pay && ["amount", "paid_to"].includes(k) ? pay[k] : "") ?? ""), opts = (list, on) => Object.entries(list).map(([k, l]) => `<option value="${k}"${k === on ? " selected" : ""}>${esc(l)}</option>`).join("");
+    const w = E.modal(x ? `Edit ${esc(x.exp_no)}` : pay ? "Office · Pay Internet" : "Add Office Expense", `<div class="formgrid ol-form">
+        <div><label for="oxDate">Date *</label><input id="oxDate" type="date" max="${E.isoToday()}" value="${x ? v("exp_date") : pay || m === E.isoToday().slice(0, 7) ? E.isoToday() : `${m}-01`}"></div>
         <div><label for="oxAmt">Amount *</label><input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
-        <div><label for="oxKind">Type *</label><select id="oxKind">${x ? "" : `<option value="">Choose</option>`}${opts(SPENT_ON, x?.category)}</select></div>
+        <div><label for="oxKind">Type *</label><select id="oxKind">${x ? "" : `<option value="">Choose</option>`}${opts(SPENT_ON, pay ? "internet" : x?.category)}</select></div>
         <div><label for="oxWho">Paid To *</label><input type="text" id="oxWho" maxlength="120" value="${v("paid_to")}"></div>
-        <div><label for="oxHow">Paid By *</label><select id="oxHow">${opts(PAID_BY, x?.method || "cash")}</select></div>
+        <div><label for="oxHow">Paid By *</label><select id="oxHow">${opts(PAID_BY, x?.method || pay?.method || "cash")}</select></div>
         <div><label for="oxRef">Reference No</label><input type="text" id="oxRef" maxlength="80" value="${v("reference_no")}"></div>
+        ${net ? `<div class="span2 formgrid ol-form" id="nbBox" hidden>${E.net.fields(x || pay)}<div class="span2 ol-prev">${ic("globe")} Internet <b id="nbExp"></b></div></div>` : ""}
         <div class="span2"><label for="oxNote">Note</label><input type="text" id="oxNote" maxlength="500" value="${v("note")}"></div>
         <div class="span2"><label for="oxPic">${x ? "Add Receipt Photo" : "Receipt Photo"}</label><input id="oxPic" type="file" accept="image/*,application/pdf" multiple></div>
       </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="oxSave">${ic("check")} Save</button>`, { wide: true });
     const val = (id) => $(id, w.el).value.trim(), stop = (id, say) => { $(id, w.el).focus(); E.toast(say, true); };
     $("[data-x]", w.el).onclick = w.close;
+    const kind = $("#oxKind", w.el), box = $("#nbBox", w.el);
+    // an old internet expense without a number stays as it is until a number is written
+    if (box) { const show = () => (box.hidden = kind.value !== "internet"); kind.addEventListener("change", show); show(); E.net.exp(w.el, "#oxDate"); }
     $("#oxSave", w.el).onclick = async (e) => {
       const btn = e.currentTarget, data = { date: val("#oxDate"), amount: val("#oxAmt"), category: val("#oxKind"), paid_to: val("#oxWho"), method: val("#oxHow"), reference_no: val("#oxRef"), note: val("#oxNote") };
       if (!data.date) return stop("#oxDate", "Choose the date.");
       if (!/^\d{1,11}(\.\d{1,2})?$/.test(data.amount) || !(num(data.amount) > 0)) return stop("#oxAmt", "Check the amount.");
       if (!data.category) return stop("#oxKind", "Choose the type.");
       if (!data.paid_to) return stop("#oxWho", "Enter who was paid.");
+      if (box && !box.hidden) {
+        if (x?.category === "internet" && !x.bill_no && !val("#nbNo")) data.bill_no = "";
+        else { const bill = E.net.read(w.el); if (!bill) return; Object.assign(data, bill); }
+      }
       btn.disabled = true;
       // a salary is in the book already; only EMON HASAN sees salaries, so only he is asked
       if (!x && E.S.mainDirector) {
@@ -536,55 +549,95 @@
     E.setRecords(`Credit notes: ${rows.length}`);
   };
 
-  // read again at the moment of printing, with its invoice and what was taken off that invoice before
+  // read again at the moment of printing, with everything on the customer's account. The list must end at the balance the
+  // database has: when it does not (a record was saved in between), nothing is printed
   async function printCredit(id) {
+    const bad = (e) => E.fail(e, "Could not open the credit note");
     const { data: m, error } = await sb.from("credit_memos").select("*, customers(*)").eq("id", id).maybeSingle();
-    if (error || !m) return E.fail(error || new Error("This record was deleted."), "Could not open the credit note");
+    if (error || !m) return bad(error || new Error("This record was deleted."));
     if (!isCredit(m)) return E.toast("This credit memo is not approved any more.", true);
-    let inv = null, before = [];
-    if (m.invoice_id && E.memo.offBalance(m)) {
-      const [i, all] = await Promise.all([sb.from("customer_invoices").select("invoice_no, invoice_date, total_amount").eq("id", m.invoice_id).maybeSingle(), sb.from("credit_memos").select("*").eq("invoice_id", m.invoice_id)]);
-      if (i.error || all.error) return E.fail(i.error || all.error, "Could not open the credit note");
-      inv = i.data;
-      const when = (x) => `${x.approved_at || x.memo_date} ${x.id}`;
-      before = (all.data || []).filter((x) => x.id !== m.id && ["approved", "paid"].includes(x.status) && E.memo.offBalance(x) && when(x) < when(m)).sort((a, b) => (when(a) < when(b) ? -1 : 1));
-    }
+    const of = (t, cols = "*") => E.allRows(() => sb.from(t).select(cols).eq("customer_id", m.customer_id).order("created_at").order("id"));
+    const [invs, pays, memos, orders, bal] = await Promise.all([of("invoice_balances"), of("payments_received", "*, payment_links(invoice_id, amount, removed_at)"), of("credit_memos"), of("order_letters"),
+      sb.from("customer_balances").select("balance_due").eq("customer_id", m.customer_id).maybeSingle()]);
+    const err = [invs, pays, memos, orders, bal].find((r) => r.error)?.error; if (err) return bad(err);
+    const acc = creditAccount(m, invs.data || [], pays.data || [], memos.data || [], orders.data || []);
+    if (!bal.data || Math.abs(num(bal.data.balance_due) - acc.balance) > 0.009 || Math.abs(acc.shown - acc.balance) > 0.009) return bad(new Error("The list does not match the balance of this customer. Try again."));
     await E.loadSignatures().catch(() => {});
-    E.openPreview(`Credit Note ${m.memo_no}`, [creditPage(m, inv, before)], { customerId: m.customer_id, recId: m.id, trx: m.id, date: creditDay(m) });
+    E.openPreview(`Credit Note ${m.memo_no}`, creditPages(m, acc), { customerId: m.customer_id, recId: m.id, trx: m.id, date: creditDay(m) });
   }
 
-  // the paper, in the form of the A4 Invoice (its .iv-* styles): customer and credit note side by side, the reason, the items, the
-  // corrected invoice with each credit up to this one, then the amount
-  function creditPage(m, inv, before = []) {
-    const { box: pbox, cell } = E, { DEFECT, SETTLE, settleOf, offBalance, serialsOf, retLines } = E.memo, amount = num(m.request_amount);
-    const how = offBalance(m) ? "Account Credit" : SETTLE[settleOf(m)] || "Given Back"; // an old refund has no way saved
-    const reason = m.is_return ? m.inspection_notes : m.defect_category === "other" ? m.defect_detail || "Other" : [DEFECT[m.defect_category], m.defect_detail].filter(Boolean).join(": ");
-    const row = (list) => `<div class="iv-row" style="grid-template-columns:repeat(${list.length},1fr)">${list.map(([k, v]) => cell(k, v)).join("")}</div>`;
-    // a credit memo is one line of goods; a discount by the piece shows its rate
-    const goods = [m.article, m.brand, m.style, m.batch_no && `Batch ${m.batch_no}`].filter(Boolean).join(" · ") || creditKind(m), sns = m.is_return ? [] : serialsOf(m);
-    const items = m.is_return ? retLines(m).map((l) => ({ name: l.item || l.desc, more: l.item ? l.desc : "", boxes: l.boxes, pcs: l.pcs, amount: l.amount }))
-      : [{ name: goods, more: sns.length ? `Serial No ${sns.join(", ")}` : "", boxes: sns.length, pcs: m.qty, rate: m.rate, amount }];
-    const n = (v) => (num(v) ? qtyText(v) : ""), sum = (k) => items.reduce((t, l) => t + num(l[k]), 0), rate = sum("rate") > 0; // a column with nothing in it is left out
-    const cols = [["boxes", "Boxes"], ["pcs", "Pcs"]].filter(([k]) => sum(k));
-    const type = (x) => (x.is_return ? "RETURN" : x.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO"); // the same words as on the Invoice
-    const line = (what, t, date, v, bold) => `<tr${bold ? ` class="iv-b"` : ""}><td>${what}</td><td>${t}</td><td>${esc(mdy(date))}</td><td class="num">${v}</td></tr>`;
-    const ref = inv?.invoice_no || m.po_number;
-    return `${E.printHead("CREDIT NOTE", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`)}
-      <div class="iv-doc${items.length > 14 ? " many" : ""}"><div class="iv-two">
-        ${pbox("Credit To", `<div class="iv-who"><b>${esc(E.fullName(m.customers))}</b></div>${row([["Account No", m.customers?.account_no]])}`)}
-        ${pbox("Credit Note", row([["Credit Note No", m.memo_no], ["Date Approved", mdy(creditDay(m))]]) + row([["Type", creditKind(m).toUpperCase()], ["Given As", how.toUpperCase()]]))}</div>
-      ${pbox("Details", row([...(ref ? [[m.is_return || inv ? "Invoice No" : "Order No", ref]] : []), ["Date Reported", mdy(m.memo_date)]]) + (reason ? row([["Reason", reason.toUpperCase()]]) : ""))}
-      ${pbox("Items", `<table class="ptl cn-items pg-flow"><thead><tr><th>#</th><th>Item</th>${cols.map(([, l]) => `<th class="num">${l}</th>`).join("")}${rate ? `<th class="num">Rate</th>` : ""}<th class="num">Amount</th></tr></thead>
-        <tbody>${items.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name || "")}${l.more ? `<small>${esc(l.more)}</small>` : ""}</td>${cols.map(([k]) => `<td class="num">${n(l[k])}</td>`).join("")}${rate ? `<td class="num">${peso(l.rate)}</td>` : ""}<td class="num">${peso(l.amount)}</td></tr>`).join("")}
-        <tr class="ptl-tot"><td></td><td>TOTAL</td>${cols.map(([k]) => `<td class="num">${n(sum(k))}</td>`).join("")}${rate ? "<td></td>" : ""}<td class="num">${peso(amount)}</td></tr></tbody></table>`)}
-      ${inv ? pbox("Corrected Invoice", `<table class="ptl iv-fix"><tbody>${line("INVOICE AMOUNT", "INVOICE", inv.invoice_date, peso(inv.total_amount), true)}
-        ${[...before, m].map((x) => line(esc(x.memo_no || ""), type(x), creditDay(x), `− ${peso(x.request_amount)}`)).join("")}
-        ${line("NEW INVOICE AMOUNT", "CORRECTION", creditDay(m), peso(Math.max(0, num(inv.total_amount) - creditSum(before) - amount)), true)}</tbody></table>`) : ""}
-      <div class="iv-last"><div class="iv-two iv-end">
-        ${pbox("Credit", cell("Effect", offBalance(m) ? "TAKEN OFF THE CUSTOMER'S BALANCE" : "GIVEN BACK, SAME BALANCE") + cell("Amount in Words", E.words(amount)))}
-        ${pbox("Amount (PHP)", `<div class="iv-sum"><div class="bal"><span>Credit Amount</span><b>${peso(amount)}</b></div></div>`)}</div>
-      <div class="inv-sealsig sys-end">${E.sysRecord([["Credit Note No", m.memo_no], ["Customer", E.fullName(m.customers)], ["Account No", m.customers?.account_no]], m.id)}<div class="sys-code"></div>${E.invDirector()}</div></div></div>
-      <template class="pg-cont">${E.printHead("CREDIT NOTE", "")}</template>`;
+  // Only what is still to pay (Emon 2026-12-31): each open invoice with the payments and credits that went to it; a fully paid invoice
+  // is left out. What went to which invoice is the database's own rule (invoice_balances): first what was linked to the invoice, then
+  // the money without an invoice pays the oldest first. So one invoice at most is paid in part by that money, with its newest part.
+  function creditAccount(m, invs, pays, memos, orders) {
+    const c = m.customers || {}, day = (iso) => (iso ? E.isoDay(new Date(iso)) : ""), cts = (v) => Math.round(num(v) * 100), byId = new Map(invs.map((i) => [i.id, i]));
+    // an old record without its day of approval still counts in the balance: it takes the day it was made
+    const lines = E.txnsOf(invs, pays, memos.map((x) => ({ ...x, approved_at: x.approved_at || `${x.memo_date}T00:00:00` })), orders.map((o) => ({ ...o, applied_at: o.applied_at || o.created_at })), { ...c, application_date: c.application_date || day(c.created_at) });
+    const balance = lines.reduce((t, x) => t + cts(x.debit) - cts(x.credit), 0);
+    const count = (b, p) => [num(b) && E.many(num(b), "box"), num(p) && `${qtyText(p)} pcs`].filter(Boolean).join(" · ");
+    const goods = (x) => (x.is_return ? E.memo.retLines(x) : [{ pcs: x.qty }]).reduce((t, l) => t + num(l.pcs), 0);
+    const kind = (x) => (x.memo?.is_return ? "RETURN" : x.desc);
+    const minus = (x, used) => ({ date: x.date, ref: x.ref, desc: kind(x), plus: 0, minus: used, me: !!x.memo && x.memo.id === m.id,
+      more: [x.memo && count(0, goods(x.memo)), used < cts(x.credit) && `part of ${peso(x.credit)}`].filter(Boolean).join(" · ") });
+    // what went to each invoice by its link, and the money that has no invoice (oldest first)
+    const linked = new Map(invs.map((i) => [i.id, []])), free = [];
+    lines.filter((x) => x.credit).forEach((x) => {
+      const to = x.pay ? (x.pay.payment_links || []).filter((l) => !l.removed_at && linked.has(l.invoice_id)) : x.memo && linked.has(x.memo.invoice_id) ? [{ invoice_id: x.memo.invoice_id, amount: x.credit }] : [];
+      to.forEach((l) => linked.get(l.invoice_id).push({ x, used: cts(l.amount) }));
+      const left = cts(x.credit) - to.reduce((t, l) => t + cts(l.amount), 0);
+      if (left > 0) free.push({ x, left });
+    });
+    // more than an invoice needed: the rest is money without an invoice too
+    invs.forEach((i) => { const l = linked.get(i.id), over = l.reduce((t, y) => t + y.used, 0) - cts(i.total_amount); if (over > 0) free.push({ x: { ...l.at(-1).x, credit: over / 100, memo: null, desc: "PAYMENT RECEIVED" }, left: over }); });
+    free.sort((a, b) => a.x.date.localeCompare(b.x.date));
+    const newest = (need) => { // the newest part of that money
+      const out = [];
+      while (need > 0 && free.length) { const f = free.at(-1), used = Math.min(need, f.left); out.unshift(minus(f.x, used)); need -= used; f.left -= used; if (!f.left) free.pop(); }
+      if (need > 0) out.push({ date: "", ref: "", desc: "OTHER PAYMENTS", plus: 0, minus: need, more: "" });
+      return out;
+    };
+    const groups = [], open = invs.filter((i) => cts(i.balance) > 0);
+    // the opening balance and the charges that are not paid yet: the newest ones
+    let rest = Math.max(0, balance) - open.reduce((t, i) => t + cts(i.balance), 0);
+    lines.filter((x) => x.debit && !x.inv).reverse().forEach((x) => {
+      if (rest <= 0) return;
+      const all = cts(x.debit), left = Math.min(rest, all); rest -= left;
+      groups.push({ date: x.date, left, rows: [{ date: x.date, ref: x.ref, desc: x.desc, plus: all, minus: 0, more: "" }, ...newest(all - left)] });
+    });
+    open.forEach((i) => {
+      const x = lines.find((l) => l.inv?.id === i.id), all = cts(i.total_amount), left = cts(i.balance), own = linked.get(i.id).map((l) => minus(l.x, l.used));
+      groups.push({ date: x.date, left, rows: [{ date: x.date, ref: x.ref, desc: x.desc, plus: all, minus: 0, more: count(i.total_boxes, i.total_pcs) }, ...[...own, ...newest(all - left - own.reduce((t, l) => t + l.minus, 0))].sort((a, b) => a.date.localeCompare(b.date))] });
+    });
+    groups.sort((a, b) => a.date.localeCompare(b.date));
+    if (balance < 0) groups.push({ left: balance, rows: [{ date: "", ref: "", desc: "OVERPAID", plus: 0, minus: -balance, more: "" }] });
+    // this credit note went to an invoice that is paid, or was given back: it still stands on its own paper, without an amount to count
+    let aside = null;
+    if (!groups.some((g) => g.rows.some((r) => r.me))) {
+      const off = E.memo.offBalance(m), no = byId.get(m.invoice_id)?.invoice_no;
+      aside = { date: creditDay(m), ref: m.memo_no, desc: m.is_return ? "RETURN" : !off ? "REFUND" : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO", me: true,
+        more: `${peso(m.request_amount)} ${off ? `already used${no ? ` for ${no}` : ""}` : `given back${m.settle_by ? ` by ${E.memo.SETTLE[m.settle_by].toLowerCase()}` : ""}`}` };
+    }
+    return { groups, aside, balance: balance / 100, shown: groups.reduce((t, g) => g.rows.reduce((n, r) => n + r.plus - r.minus, t), 0) / 100 };
   }
-  E._docs = { ...(E._docs || {}), creditPage }; // for the print checks
+
+  // the paper: the customer, what is still to pay with everything taken off it, the total. This credit note is the marked line
+  function creditPages(m, a) {
+    const { box: pbox, cell } = E, name = E.fullName(m.customers), no = m.customers?.account_no, all = a.groups.flatMap((g) => g.rows), pay = (c) => peso(c / 100);
+    const signed = (v) => `${v < 0 ? "− " : ""}${peso(Math.abs(v))}`, sum = (k) => all.reduce((t, x) => t + x[k], 0);
+    const word = { INVOICE: "INVOICES", "PAYMENT RECEIVED": "PAYMENTS", RETURN: "RETURNS", DISCOUNT: "DISCOUNTS", "CREDIT MEMO": "CREDIT MEMOS", "ADDITIONAL CHARGE": "ADDITIONAL CHARGES", "SETTLEMENT ADJUSTMENT": "SETTLEMENT ADJUSTMENTS" };
+    const kinds = new Map();
+    all.forEach((x) => { const k = kinds.get(x.desc) || { n: 0, sum: 0 }; k.n++; k.sum += x.plus - x.minus; kinds.set(x.desc, k); });
+    const line = (x, cls, left) => `<tr class="${cls}${x.me ? " cn-me" : ""}"><td class="nw">${x.date ? esc(mdy(x.date)) : ""}</td><td class="nw">${esc(x.ref || "")}</td><td><b>${esc(x.desc)}</b>${x.me ? ` <b class="cn-tag">THIS CREDIT NOTE</b>` : ""}${x.more ? `<small>${esc(x.more.toUpperCase())}</small>` : ""}</td><td class="num">${x.plus ? pay(x.plus) : ""}</td><td class="num">${x.minus ? `− ${pay(x.minus)}` : ""}</td><td class="num">${left == null ? "" : `<b>${signed(left / 100)}</b>`}</td></tr>`;
+    return [`${E.printHead("CREDIT NOTE", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`)}
+      <div class="iv-doc cn-doc">
+      ${pbox("Customer", `<div class="iv-row cn-who">${cell("Name", name)}${cell("Account No", no)}</div>`)}
+      ${pbox(a.balance > 0 ? "Still to Pay" : "Balance", `<table class="ptl cn-led pg-flow"><thead><tr><th>Date</th><th>Number</th><th>What</th><th class="num">Amount</th><th class="num">Taken Off</th><th class="num">Balance</th></tr></thead><tbody>
+        ${a.groups.map((g) => g.rows.map((x, i) => line(x, i ? "cn-off" : "", i === g.rows.length - 1 ? g.left : null)).join("")).join("")}${a.aside ? line(a.aside, "", null) : ""}
+        <tr class="ptl-tot"><td>TOTAL</td><td></td><td></td><td class="num">${sum("plus") ? pay(sum("plus")) : ""}</td><td class="num">${sum("minus") ? `− ${pay(sum("minus"))}` : ""}</td><td class="num">${signed(a.balance)}</td></tr></tbody></table>`)}
+      <div class="iv-last">${pbox("Total", `<div class="iv-sum">${[...kinds].filter(([k]) => k !== "OVERPAID").map(([k, v]) => `<div><span>${esc(word[k] || k)}${v.n > 1 ? ` (${v.n})` : ""}</span><b>${signed(v.sum / 100)}</b></div>`).join("")}
+        <div class="bal"><span>${a.balance < 0 ? "Overpaid" : "Balance"}<small>${esc(mdy(E.isoToday()))} · ${esc(E.words(Math.abs(a.balance)))}</small></span><b>PHP ${peso(Math.abs(a.balance))}</b></div></div>`)}
+      <div class="inv-sealsig sys-end">${E.sysRecord([["Credit Note No", m.memo_no], ["Customer", name], ["Account No", no]], m.id)}<div class="sys-code"></div>${E.invDirector()}</div></div></div>
+      <template class="pg-cont">${E.printHead("CREDIT NOTE", "")}</template>`];
+  }
+  E._docs = { ...(E._docs || {}), creditPages, creditAccount }; // for the print checks
 })();

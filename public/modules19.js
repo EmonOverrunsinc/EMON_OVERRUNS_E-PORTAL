@@ -218,7 +218,7 @@
       const list = rows.filter((r) => E.finds([fullName(r.e), r.e.employee_no, r.pl?.name, r.pl?.code, r.pt?.ip_address], q));
       $("#tkList").innerHTML = list.length ? `<div class="trk-cards">${list.map((r) => `<a class="trk-card" href="#tracking/${esc(r.e.id)}">
           <span class="trk-ph">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : esc(initials(fullName(r.e)))}</span>
-          <span class="trk-cb"><b>${esc(up(fullName(r.e)))}</b><small>${esc(r.e.employee_no || "")}${r.e.position ? ` · ${esc(up(r.e.position))}` : ""}</small>
+          <span class="trk-cb"><b>${esc(up(fullName(r.e)))}</b><small>${esc(r.e.employee_no || "")}${E.posOf(r.e) ? ` · ${esc(up(E.posOf(r.e)))}` : ""}</small>
             <span class="trk-pl">${ic(r.pl?.kind === "office" ? "warehouse" : "building")} ${esc(up(offName(r.pl?.code || r.pl?.name)) || "NO WORKPLACE")}</span>
             <span class="trk-row">${chip(r.c)}<em>${r.c.first ? `IN AREA ${esc(tmOf(r, r.c.first))}${r.c.last !== r.c.first ? ` – ${esc(tmOf(r, r.c.last))}` : ""}` : r.c.hrs ? `HOURS ${esc(r.c.hrs)}` : ""}</em></span>
             <span class="trk-seen">${ic("pin")} ${r.last ? `LAST LOCATION ${esc(seenAt(r.last.at))}` : "NO LOCATION YET"}</span></span>${ic("next")}</a>`).join("")}</div>`
@@ -410,7 +410,7 @@
       return `<li class="${inA.length ? "ok" : "away"}"><small>${esc(mdy(d))}</small><span>${chip(inA.length ? { k: "ok", t: "AT WORK" } : { k: "away", t: "NOT IN AREA" })}</span><b>${inA.length ? `In the area ${esc(tm(inA[0].at))}${inA.length > 1 ? ` – ${esc(tm(inA[inA.length - 1].at))}` : ""}` : "Not seen near the workplace"}</b><em>HOURS ${esc(hrsText(d, h))}</em></li>`; });
     $("#tpBody").innerHTML = `
       <section class="box trk-head"><span class="trk-ph lg">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
-        <div><h2>${esc(name)}</h2><small>${esc(e.employee_no || "")}${e.position ? ` · ${esc(up(e.position))}` : ""}</small><div class="trk-row">${chip(c)}${c.hrs ? `<em>WORKING HOURS ${esc(c.hrs)}</em>` : ""}</div></div>
+        <div><h2>${esc(name)}</h2><small>${esc(e.employee_no || "")}${E.posOf(e) ? ` · ${esc(up(E.posOf(e)))}` : ""}</small><div class="trk-row">${chip(c)}${c.hrs ? `<em>WORKING HOURS ${esc(c.hrs)}</em>` : ""}</div></div>
         <a class="btn small" href="#employee/${esc(e.id)}">${ic("user")} Open Employee</a></section>
       <div class="trk-grid">
         <section class="box trk-wp"><h3>${ic("building")} Workplace</h3>

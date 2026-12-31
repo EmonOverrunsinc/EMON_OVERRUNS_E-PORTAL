@@ -481,7 +481,7 @@
   let ownTimer = null;
   function ownLocation() {
     if (ownTimer) return;
-    const go = async () => { if (document.visibilityState === "visible" && S.session) { const l = await getLocation(); if (l.status === "allowed") sendLoc(l); } };
+    const go = async () => { if (document.visibilityState === "visible" && S.session && !S.dayOff) { const l = await getLocation(); if (l.status === "allowed") sendLoc(l); } };
     ownTimer = setInterval(go, 5 * 60 * 1000); go();
   }
   async function locationGate() {
@@ -493,7 +493,7 @@
       if (!granted && !(await locNotice())) { await sb.auth.signOut({ scope: "local" }); location.reload(); return; }
     }
     const l = await getLocation(); sendLoc(l);
-    if (!locTimer) locTimer = setInterval(async () => { if (document.visibilityState !== "visible" || !S.session) return; const x = await getLocation(); sendLoc(x); if (x.status !== "allowed") locWin(); }, 5 * 60 * 1000);
+    if (!locTimer) locTimer = setInterval(async () => { if (document.visibilityState !== "visible" || !S.session || S.dayOff) return; const x = await getLocation(); sendLoc(x); if (x.status !== "allowed") locWin(); }, 5 * 60 * 1000);
     if (l.status === "allowed") { locOn = true; return; }
     locWin();
   }
