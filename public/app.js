@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.889"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.892"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.889"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.892"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4426,7 +4426,7 @@
             [...more.children].forEach((k) => cols.appendChild(k)); rest.forEach((n) => pg.appendChild(n)); fixed.forEach((el) => pg.appendChild(el)); // one part too long: cut as before
           }
           const css = getComputedStyle(pg);
-          const top = sheet.top + parseFloat(css.paddingTop);
+          const top = pg.eoBody?.isConnected ? pg.eoBody.getBoundingClientRect().top : sheet.top + parseFloat(css.paddingTop); // a next page: under its letterhead
           const bottom = sheet.top + height - Math.max(34, parseFloat(css.paddingBottom)) - 20 - spare;
           const furniture = [...pg.children].filter(el => getComputedStyle(el).position === "absolute");
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .inv-sealsig")];
@@ -4457,6 +4457,8 @@
             if (cut.matches("tr") && flow.contains(cut) && rows.indexOf(cut) < 2) start = flow;
             else if (!flow.contains(cut) && (flow.compareDocumentPosition(cut) & Node.DOCUMENT_POSITION_FOLLOWING) && rows.length >= 7) start = rows[rows.length - 4];
           }
+          // the total line of a list never goes alone: the last two lines go with it
+          if (start.matches("tr.ptl-tot") && [...start.parentNode.children].indexOf(start) > 4) start = start.previousElementSibling.previousElementSibling;
           if (start.matches("table") && start.parentElement?.matches(".pbox") && start.previousElementSibling?.matches(".pbox-h")) start = start.parentElement;
           if (start.matches("table") && start.parentElement.matches(".soa-sec")) {
             if (start === cut || cut === start.tBodies[0]?.rows[0]) start = start.parentElement;
@@ -4489,7 +4491,7 @@
             }
           }
           const cont = next.querySelector("template.pg-cont"); // 3.99.549: the short head of the next pages
-          if (cont) next.prepend(cont.content.cloneNode(true));
+          if (cont) { next.prepend(cont.content.cloneNode(true)); next.eoBody = next.children[cont.content.childElementCount]; }
           furniture.forEach(el => {
             pg.appendChild(el);
             if (el.matches(".pg-trx,.pg-num,.pg-name,.pg-edge,.pg-web,.pg-view")) next.appendChild(el.cloneNode(true));
@@ -4813,7 +4815,10 @@
           topLeft = ((/^\d/.test(value) || name === "TRX ID") && name ? `${name} ${value}` : value).toUpperCase();
           const side = nums.closest(".ph-right"); nums.remove(); if (!side.textContent.trim() && !side.querySelector("img")) side.remove();
         }
-        if (paperDate) (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", `<div class="inv-top">${topLeft ? `<span>${esc(topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>`);
+        const line = paperDate ? `<div class="inv-top">${topLeft ? `<span>${esc(topLeft)}</span>` : ""}${esc(opts.topText || paperDate)}</div>` : "";
+        (h.closest(".cvr") || h).insertAdjacentHTML("beforebegin", line);
+        // the next pages of a long paper: the same letterhead, with its waves, its number and its date
+        $$("template.pg-cont", page).forEach((t) => { const n = t.content.querySelector(".ph2"); n?.insertAdjacentHTML("afterbegin", headWave()); t.innerHTML = line + t.innerHTML; });
       });
       if (!paperName || opts.nameTop) return;
       const row = page.querySelector(".sys-code"), feet = $$(".cvr-foot > :is(.cvr-bar, .cvr-wd)", page);
@@ -4885,17 +4890,13 @@
       const box = document.createElement("div"); box.className = "pg-code";
       if (cap) { const t = document.createElement("span"); t.textContent = cap.textContent; box.appendChild(t); cap.parentNode.removeChild(cap); }
       const spot = pg.querySelector(".code-here"); // Employee Details: the barcode in the EMPLOYEE box, the hidden name alone under the last box
-      const own = !spot && !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one"), row = $$(".psig, .ol-sign", pg).pop();
-      if (own) {
+      const row = $$(".psig, .ol-sign", pg).pop();
+      const own = !spot && !pg.querySelector(".sys-code") && pg.querySelector(":scope > .pg-name.one");
+      const alone = own && row && hiddenWord(paperName, 62).W > 62; // a long name: in one line under the signing row
+      if (own && !alone) {
         own.remove();
-        const max = row ? 62 : 120, words = paperName.split(" "); let lines = [paperName];
-        if (hiddenWord(paperName, max).W > max && words.length > 1) { // a long name in the row: two lines
-          const long = (n) => Math.max(words.slice(0, n).join(" ").length, words.slice(n).join(" ").length);
-          const n = words.map((_, k) => k).slice(1).reduce((a, k) => (long(k) < long(a) ? k : a), 1);
-          lines = [words.slice(0, n).join(" "), words.slice(n).join(" ")];
-        }
-        const pics = lines.map((t) => hiddenWord(t, max)), H = Math.min(...pics.map((w) => w.H)); // both lines equally tall
-        pics.forEach((w) => { box.insertAdjacentHTML("afterbegin", `<img class="own" src="${w.src}" alt="" style="width:${(w.W * H) / w.H}mm;height:${H}mm">`); });
+        const w = hiddenWord(paperName, row ? 62 : 120);
+        box.insertAdjacentHTML("afterbegin", `<img class="own" src="${w.src}" alt="" style="width:${w.W}mm;height:${w.H}mm">`);
       }
       box.appendChild(img);
       if (row && own) {

@@ -517,23 +517,24 @@
         sb.from("employee_cards").select("card_no, issued_at, valid_until, status").eq("employee_id", em.id).order("issued_at", { ascending: false }).limit(1).then((r) => r.data?.[0] || null, () => null),
         pid ? sb.from("user_devices").select("name, status, last_seen").eq("user_id", pid).neq("status", "removed").order("last_seen", { ascending: false }).limit(4).then((r) => r.data || [], () => []) : []]);
       const DEV = { approved: "APPROVED", pending: "WAITING", blocked: "BLOCKED" };
+      const c = (k, v, cls) => (v == null || v === "" ? "" : E.cell(k, v, cls)); // only what is known
       E.openPreview(`Employee Details ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, [`${E.printHead("EMPLOYEE DETAILS", `<img src="${E.pdf417DataUrl(E.eoidNo(em.employee_no) || "EMONEMP|" + em.employee_no)}" alt="" class="ph-bar"><div class="mono">${esc(em.employee_no)}</div>`)}
       ${E.box("Employee", `<div class="pgrid pgrid-code"><div class="pphoto">${photo ? `<img src="${esc(photo)}" alt="">` : "PHOTO"}</div><div class="pgrid2">
-        ${E.cell("First Name", em.first_name)}${em.middle_name ? E.cell("Middle Name", em.middle_name) : ""}${E.cell("Last Name", em.last_name)}${E.cell("Position", em.position)}${E.cell("Date Hired", mdy(em.date_hired))}${em.uid ? E.cell("UID", E.uidText(em.uid)) : ""}
-        ${E.cell("Email", em.email)}${E.cell("Phone", em.phone)}${E.cell("Monthly Salary (PHP)", peso(em.monthly_salary))}</div>
-        <div class="code-side"><div class="code-here"></div><div class="pgrid2">${E.cell("Employee Status", em.status.toUpperCase(), "span2")}</div></div></div>
-        <div class="pgrid2">${E.cell("Present Address", em.address)}${E.cell("Permanent Address", em.permanent_address)}</div>`)}
-      ${E.box("Approved and Assigned", `<div class="pgrid2">${E.cell("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "—")}${E.cell("Approved On", em.approved_at ? E.dateTime(em.approved_at) : "")}
-        ${E.cell("Assigned Location", E.officeText(em.work_location), "span2")}${E.cell("Access Level", E.roleName(em.role).toUpperCase())}${E.cell("Menu Access", accessText(em.role, em.modules))}</div>`)}
-      ${E.box("ID and Devices", `<div class="pgrid2">${E.cell("Employee ID Card", card ? [card.card_no, String(card.status || "").toUpperCase()].filter(Boolean).join(" · ") : "NOT ISSUED")}${E.cell("Card Valid Until", card?.valid_until ? mdy(card.valid_until) : "")}
-        ${E.cell("SSS No", em.sss_no || "NONE")}${E.cell("SSS Contribution / Month (PHP)", num(em.sss_amount) ? peso(em.sss_amount) : "")}
-        ${E.cell("Devices", devs.length ? devs.map((d) => `${d.name || "DEVICE"} (${DEV[d.status] || String(d.status).toUpperCase()}${d.last_seen ? " · last used " + mdy(d.last_seen) : ""})`).join(" · ") : "NO DEVICE YET", "span2")}</div>`)}
-      ${E.box("Personal Information", `<div class="pgrid2">${E.cell("Father's Name", em.father_name)}${E.cell("Mother's Name", em.mother_name)}${E.cell("Wife's / Husband's Name", em.spouse_name)}${E.cell("Date of Birth", mdy(em.date_of_birth))}
-        ${E.cell("Birth Place", em.birth_place)}${E.cell("BRC / NID / Passport No", em.id_number)}${E.cell("Gender", (em.gender || "").toUpperCase())}${E.cell("Religion", em.religion)}${E.cell("Blood Group", em.blood_group)}${E.cell("Duty Hours", em.duty_hours)}</div>`)}
-      ${E.box("Emergency Contact", `<div class="pgrid2">${E.cell("Name", em.emergency_name)}${E.cell("Relationship", em.emergency_relation)}${E.cell("Contact No", em.emergency_phone)}${E.cell("Address", em.emergency_address)}</div>`)}
-      ${em.status === "terminated" ? E.box("Termination", `<div class="pgrid2">${E.cell("Date", mdy(em.termination_date))}${E.cell("Reason", em.termination_reason)}</div>`) : ""}
-      ${(em.experience || []).length ? E.box("Work Experience", `<table class="rp ja-tbl"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${em.experience.map((r) => `<tr>${[r.company, r.position, r.from, r.to].map((c) => `<td>${esc(c || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`) : ""}
-      ${E.box("Salary", `<div class="pgrid2">${E.cell("Monthly Salary (PHP)", peso(em.monthly_salary))}${E.cell("Payslips Issued (PHP)", peso(st.issued))}${E.cell("Salary Paid (PHP)", peso(st.paid))}${E.cell("Unpaid Salary (PHP)", peso(st.unpaid), "hl")}</div>`)}
+        ${c("First Name", em.first_name)}${em.middle_name ? c("Middle Name", em.middle_name) : ""}${c("Last Name", em.last_name)}${c("Position", em.position)}${c("Date Hired", mdy(em.date_hired))}${em.uid ? c("UID", E.uidText(em.uid)) : ""}
+        ${c("Email", em.email)}${c("Phone", em.phone)}${c("Monthly Salary (PHP)", peso(em.monthly_salary))}</div>
+        <div class="code-side"><div class="code-here"></div><div class="pgrid2">${c("Employee Status", em.status.toUpperCase(), "span2")}</div></div></div>
+        <div class="pgrid2">${c("Present Address", em.address)}${c("Permanent Address", em.permanent_address)}</div>`)}
+      ${E.box("Approved and Assigned", `<div class="pgrid2">${c("Approved By", empApproved ? em.approved_by_name : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : "")}${c("Approved On", em.approved_at ? E.dateTime(em.approved_at) : "")}
+        ${c("Assigned Location", E.officeText(em.work_location), "span2")}${c("Access Level", E.roleName(em.role).toUpperCase())}${c("Menu Access", accessText(em.role, em.modules))}</div>`)}
+      ${E.box("ID and Devices", `<div class="pgrid2">${c("Employee ID Card", card ? [card.card_no, String(card.status || "").toUpperCase()].filter(Boolean).join(" · ") : "NOT ISSUED")}${c("Card Valid Until", card?.valid_until ? mdy(card.valid_until) : "")}
+        ${c("SSS No", em.sss_no || "NONE")}${c("SSS Contribution / Month (PHP)", num(em.sss_amount) ? peso(em.sss_amount) : "")}
+        ${c("Devices", devs.length ? devs.map((d) => `${d.name || "DEVICE"} (${DEV[d.status] || String(d.status).toUpperCase()}${d.last_seen ? " · last used " + mdy(d.last_seen) : ""})`).join(" · ") : "NO DEVICE YET", "span2")}</div>`)}
+      ${E.box("Personal Information", `<div class="pgrid2">${c("Father's Name", em.father_name)}${c("Mother's Name", em.mother_name)}${c("Wife's / Husband's Name", em.spouse_name)}${c("Date of Birth", mdy(em.date_of_birth))}
+        ${c("Birth Place", em.birth_place)}${c("BRC / NID / Passport No", em.id_number)}${c("Gender", (em.gender || "").toUpperCase())}${c("Religion", em.religion)}${c("Blood Group", em.blood_group)}${c("Duty Hours", em.duty_hours)}</div>`)}
+      ${E.box("Emergency Contact", `<div class="pgrid2">${c("Name", em.emergency_name)}${c("Relationship", em.emergency_relation)}${c("Contact No", em.emergency_phone)}${c("Address", em.emergency_address)}</div>`)}
+      ${em.status === "terminated" ? E.box("Termination", `<div class="pgrid2">${c("Date", mdy(em.termination_date))}${c("Reason", em.termination_reason)}</div>`) : ""}
+      ${(em.experience || []).length ? E.box("Work Experience", `<table class="ptl"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${em.experience.map((r) => `<tr>${[r.company, r.position, r.from, r.to].map((c) => `<td>${esc(c || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`) : ""}
+      ${E.box("Salary", `<div class="pgrid2">${c("Monthly Salary (PHP)", peso(em.monthly_salary))}${c("Payslips Issued (PHP)", peso(st.issued))}${c("Salary Paid (PHP)", peso(st.paid))}${c("Unpaid Salary (PHP)", peso(st.unpaid), "hl")}</div>`)}
       <div class="rp-foot"><span>System generated by ${esc(E.APP)} · no signature needed</span><span>${esc(em.employee_no)}</span></div>`], { onePage: true, recId: em.id }); // one A4 page; 3.99.664: CORRECTED after a main change
     }
     void printProfile;
@@ -623,7 +624,7 @@
     E.openPreview(`Salary Statement ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, E.listingPages({
       title: "Salary Statement", range: "Employee",
       cols, rows: acct, sign: `<div class="sys-end sr-end"><div></div><div class="sys-code"></div><div class="sr-by"><i></i>${E.stampHtml(boss?.stamp || { name: "EMON HASAN" })}</div></div>`,
-      summary: { title: "Summary (PHP)", rows: [["Payslips Issued", peso(st.issued)], ["Salary Paid", peso(st.paid)]], total: ["Unpaid Salary:", peso(st.unpaid)] },
+      summary: { title: "Summary (PHP)", rows: [["Payslips Issued", peso(st.issued)], ["Salary Paid", peso(st.paid)]], total: ["Unpaid Salary", peso(st.unpaid)] },
       details: [["Employee Name", fullName(em)], ["EOID", em.employee_no], ["Position", em.position], ["Monthly Salary", `PHP ${peso(em.monthly_salary)}`]]
     }));
   }
@@ -827,7 +828,7 @@
       <div class="cvr-head"><div class="cvr-co">${E.logoHtml("cvr-logo")}<div><b>${esc(C.company.name)}</b><small class="tag">${esc(C.company.tagline || "")}</small>
         <small>${esc(C.company.address.join(", "))} · ${esc(C.company.email)}${E.siteText()}</small></div></div>
         <div class="cvr-stamp ink-stamp ${st[0]}"><b>${st[0] === "paid" ? `<svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}${st[1]}</b><small>${esc(st[2])}</small></div></div>
-      <div class="cvr-title">${esc(title)}</div><div class="cvr-sub">SALARY FOR ${esc(monthText(p.period_month))}</div>
+      <div class="cvr-title">${esc(title)}</div><div class="cvr-sub">${["advance", "bonus"].includes(p.pay_type) ? "" : "SALARY "}FOR ${esc(monthText(p.period_month))}</div>
       <div class="cvr-dash"></div>
       <div class="cvr-main"><div class="cvr-f two">${fields.map(f).join("")}</div>
         <div class="cvr-qr"><img src="${E.qrDataUrl("EMONPS|" + p.payslip_no)}" alt="Payslip QR code"><small>${esc(p.payslip_no)}</small></div></div>
@@ -980,10 +981,10 @@
       const m = $("#prMonth").value + "-01";
       E.openPreview(`Payroll ${monthText(m)}`, E.listingPages({
         title: "Payroll Listing", range: `For the month of ${monthText(m)}`,
-        cols: [{ label: "Payslip No", get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
+        cols: [{ label: "Payslip No", nw: 1, get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", num: true, get: (r) => peso(r.paid) },
-          { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
-        rows, summary: { title: "Summary (PHP)", cols: ["", "Amount"], rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid:", sum(rows, "balance")] }
+          { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
+        rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid", sum(rows, "balance")] }
       }));
     };
     load();
@@ -1045,32 +1046,33 @@
     // 3.24: a.blank = the empty form to fill in by hand (no number, no QR, empty rows to write in)
     const exp = a.blank ? Array(2).fill({}) : Array.isArray(a.experience) ? a.experience : [];
     // 3.99.612: on a filled form a Phone or Email row with no data is left out (no empty line); the blank form keeps its lines
+    const c = (k, v, cls) => (a.blank || (v != null && v !== "") ? E.cell(k, v, cls) : "");
     const idRow = (label, v) => (v || a.blank ? `<div><span>${label}</span><b>${esc(v || "")}</b></div>` : "");
     const row4 = (cells) => `<tr>${cells.map((c) => `<td>${esc(c || "")}</td>`).join("")}</tr>`;
     // 3.99.587: the EOID APPLICATION FORM has the papers' blue header (logo, company, title, the application no with its
     // barcode); the name, phone, email and the photo under it
     const head = a.form_title && E.printHead ? `${E.printHead(a.form_title, a.application_no ? `<div class="soa-no"><small>APPLICATION NO</small><b class="mono">${esc(a.application_no)}</b>${a.created_at ? `<small>${esc(E.mdy(a.created_at))}</small>` : ""}</div><img src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt="" class="ph-bar"><div class="mono">${esc(a.application_no)}</div>` : "").replace('class="ph ph2"', 'class="ph ph2 ph-noline"')}
       <div class="ja-under"><div class="ja-ids"><div><span>Name</span><b>${esc(a.full_name)}</b></div>${idRow("Phone", a.phone)}${idRow("Email", a.email)}
-        ${a.status === "approved" ? `<div class="ja-appr">( APPROVED ) ${esc(a.approval_no || "")} ${esc(E.mdy(a.approved_at))}</div>` : ""}</div>
+        ${a.status === "approved" ? `<div class="ja-appr">${esc(["APPROVED", a.approval_no, E.mdy(a.approved_at)].filter(Boolean).join(" · "))}</div>` : ""}</div>
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>` : "";
     return `${head || `<div class="ja-head">
         <div class="ja-main">
           <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${esc(C.company.name)}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
           <div class="ja-ids"><div><span>${a.blank ? "Employee No" : "Application No"}</span><b>${esc(a.application_no || "")}</b></div><div><span>Name</span><b>${esc(a.full_name)}</b></div>
             ${idRow("Phone", a.phone)}${idRow("Email", a.email)}
-            ${a.status === "approved" ? `<div class="ja-appr">( APPROVED ) ${esc(a.approval_no || "")} ${esc(E.mdy(a.approved_at))}</div>` : ""}</div></div>
+            ${a.status === "approved" ? `<div class="ja-appr">${esc(["APPROVED", a.approval_no, E.mdy(a.approved_at)].filter(Boolean).join(" · "))}</div>` : ""}</div></div>
         ${a.blank || !a.application_no ? "" : `<div class="ja-qr"><img class="ja-bar" src="${E.pdf417DataUrl("EMONJA|" + a.application_no)}" alt=""></div>`}
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>
       <div class="ph-title">${a.blank ? "EMPLOYEE REGISTRATION APPLICATION" : "JOB APPLICATION FORM"}</div>`}
-      ${E.box("Address Details", `<div class="pgrid2">${E.cell("Present Address", a.present_address)}${E.cell("Permanent Address", a.permanent_address)}
-        ${E.cell("Emergency Contact", [a.emergency_name, a.emergency_relation && `(${a.emergency_relation})`].filter(Boolean).join(" "))}${E.cell("Emergency Contact No · Address", [a.emergency_phone, a.emergency_address].filter(Boolean).join(" · "))}</div>`)}
-      ${E.box("Personal Information", `<div class="pgrid2">${E.cell("Full Name", a.full_name, "hl")}${E.cell("Father's Name", a.father_name)}${E.cell("Mother's Name", a.mother_name)}${E.cell("Wife's / Husband's Name", a.spouse_name)}
-        ${E.cell("Date of Birth", E.mdy(a.date_of_birth))}${E.cell("Birth Place", a.birth_place)}${E.cell("BRC / NID / Passport No", a.id_number)}${E.cell("Gender", (a.gender || "").toUpperCase())}
-        ${E.cell("Religion", a.religion)}${E.cell("Blood Group", a.blood_group)}</div>`)}
-      ${E.box("Work Experience", `<table class="rp ja-tbl"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>
+      ${E.box("Address Details", `<div class="pgrid2">${c("Present Address", a.present_address)}${c("Permanent Address", a.permanent_address)}
+        ${c("Emergency Contact", [a.emergency_name, a.emergency_relation && `(${a.emergency_relation})`].filter(Boolean).join(" "))}${c("Emergency Contact No · Address", [a.emergency_phone, a.emergency_address].filter(Boolean).join(" · "))}</div>`)}
+      ${E.box("Personal Information", `<div class="pgrid2">${c("Full Name", a.full_name, "hl")}${c("Father's Name", a.father_name)}${c("Mother's Name", a.mother_name)}${c("Wife's / Husband's Name", a.spouse_name)}
+        ${c("Date of Birth", E.mdy(a.date_of_birth))}${c("Birth Place", a.birth_place)}${c("BRC / NID / Passport No", a.id_number)}${c("Gender", (a.gender || "").toUpperCase())}
+        ${c("Religion", a.religion)}${c("Blood Group", a.blood_group)}</div>`)}
+      ${E.box("Work Experience", `<table class="${a.blank ? "rp ja-tbl" : "ptl"}"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>
         ${exp.length ? exp.map((r) => row4([r.company, r.position, r.from, r.to])).join("") : `<tr><td colspan="4">No previous experience</td></tr>`}</tbody></table>`)}
-      ${E.box("Position Applied For", `<div class="pgrid2">${E.cell("Position", a.position_title, "hl")}${E.cell("Company", a.company_name, "hl")}${E.cell("Monthly Salary (PHP)", a.apply_salary != null ? peso(a.apply_salary) : "")}${E.cell("Duty Hours", a.apply_duty_hours)}
-        ${E.cell("Joining Date", E.mdy(a.apply_joining_date))}${E.cell("EOID Card Valid", "3 MONTHS FROM ISSUE · FIRST CARD")}</div>`)}
+      ${E.box("Position Applied For", `<div class="pgrid2">${c("Position", a.position_title, "hl")}${c("Company", a.company_name, "hl")}${c("Monthly Salary (PHP)", a.apply_salary != null ? peso(a.apply_salary) : "")}${c("Duty Hours", a.apply_duty_hours)}
+        ${c("Joining Date", E.mdy(a.apply_joining_date))}${c("EOID Card Valid", "3 MONTHS FROM ISSUE · FIRST CARD")}</div>`)}
       ${E.box("Declaration", `<p class="pdecl" style="padding:4px 6px;margin:0">I hereby declare that all the information given above is true and correct to the best of my knowledge. If any information is found to be false, my application or employment may be cancelled.</p>`)}
       ${E.sigs("Applicant's Signature / Date", "Authorized Signature / Date")}
       ${a.blank || !a.application_no ? "" : `<div class="doc-qr"><img src="${E.qrDataUrl("EMONJA|" + a.application_no)}" alt="QR code"><small>${esc(a.application_no)}</small></div>`}`;
@@ -1303,11 +1305,10 @@
     // approved by the Director: the project application is printed with the Director's signature
     const signed = ["approved", "completed"].includes(pr.status) && !!pr.approved_by_name;
     const printApp = () => E.openPreview(`Project ${pr.project_no}`, [`${E.printHead("PROJECT APPLICATION", `<img src="${E.pdf417DataUrl("EMONPRJ|" + pr.project_no)}" alt="" class="ph-bar"><div class="mono">${esc(pr.project_no)}</div>`)}
-      ${E.box("Project", `<div class="pgrid2">${E.cell("Project Title", pr.title, "span2")}${E.cell("Location", pr.location)}${E.cell("Start / End", [mdy(pr.start_date), mdy(pr.end_date)].filter(Boolean).join(" → "))}${E.cell("Description", pr.description, "span2")}</div>`)}
-      ${E.box("Project Budget", `<table class="rp"><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>
-        ${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="num">${esc(qtyOf(l))}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}
-        <tr class="grand"><td colspan="2" class="num">TOTAL PROJECT COST</td><td class="num">${peso(pr.total_cost)}</td></tr></tbody></table>
-        <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(pr.total_cost))}</div></div>`)}
+      <div class="iv-doc">${E.box("Project", E.cellRows([["Project Title", pr.title, "w"], ["Location", pr.location], ["Start Date", mdy(pr.start_date)], ["End Date", mdy(pr.end_date)], ["Description", pr.description, "w"]], 3))}
+      ${E.box("Project Budget", `<table class="ptl pg-flow"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>
+        ${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.description)}</td><td class="num">${esc(qtyOf(l))}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>
+        ${E.sumRows([["Total Project Cost", `PHP ${peso(pr.total_cost)}`, "bal", words(pr.total_cost)]])}`)}</div>
       ${E.sigs(`Prepared by: ${esc(pr.created_by_name || "")}${E.eoidOf?.(pr.created_by) ? ` · ${esc(E.eoidOf(pr.created_by))}` : ""}`, signed ? "Approved by" : "Approved by / Date", signed ? E.approvedBy(null, pr.approved_by_name, pr.approved_at) : null, E.signerBy(pr.created_by))}`], { date: pr.created_at });
     $(".band h1").textContent = `Project › ${pr.project_no}`;
     $("#main").innerHTML = `
@@ -1364,7 +1365,7 @@
       title: "Project Payment Record", range: `${pr.project_no} · ${pr.title}`,
       cols: [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Received By", get: (r) => r.received_by }, { label: "Method", get: (r) => r.method || "" }, { label: "Reference No", get: (r) => r.reference_no || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
       rows: payments,
-      summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining:", "", peso(pr.remaining)] },
+      summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining", "", peso(pr.remaining)] },
       details: [["Status", pr.status.toUpperCase()], ["Approved By", pr.approved_by_name || "—"]]
     }));
     E.setRecords(`Project: ${pr.project_no}`);
@@ -1599,7 +1600,7 @@
       rows,
       summary: { title: "Monthly Totals", cols: ["Month", "Vouchers", ...(showPhp(cur) ? ["PHP"] : []), ...(showBdt(cur) ? ["BDT"] : [])],
         rows: [...byMonth].map(([m, t]) => [monthText(m + "-01"), String(t[0]), ...pick(t[1], t[2])]),
-        total: ["Total:", String(rows.length), ...pick(rows.reduce((s, v) => s + num(v.amount_php), 0), rows.reduce((s, v) => s + num(v.amount_bdt), 0))] },
+        total: ["Total", String(rows.length), ...pick(rows.reduce((s, v) => s + num(v.amount_php), 0), rows.reduce((s, v) => s + num(v.amount_bdt), 0))] },
       details: [["Currency", CUR[cur]]]
     }));
   }
@@ -1703,18 +1704,12 @@
   function voucherPage(v, receiptUrl) {
     const a = v.pay_accounts || {}, co = v.pay_companies || {};
     return `${E.printHead("PAYMENT VOUCHER", `<img src="${E.pdf417DataUrl("EMONBD|" + v.voucher_no)}" alt="" class="ph-bar"><div class="mono">${esc(v.voucher_no)}</div>`)}
-      <div class="vno-row"><span>Voucher No: <b>${esc(v.voucher_no)}</b></span><span>Issued By: <b>${esc(v.created_by_name || "")}</b></span><span>Date: <b>${esc(E.mdy(v.pay_date))}</b></span></div>
-      ${E.box("Paid To", `<div class="pgrid2">${E.cell("Company", co.name, "hl")}${E.cell("Account Name", a.account_name)}${E.cell("Account Number", a.account_number)}
-        ${E.cell("Bank / Branch", [a.bank_name, a.branch_name].filter(Boolean).join(" — "))}${E.cell("Address", co.address || co.country)}</div>`)}
-      ${E.box("Payment", `<div class="prow3">${E.cell("Method", v.method)}${E.cell("Reference No", v.reference_no)}</div>
-        ${v.stock_bills ? E.cell("For E-Bill", v.stock_bills.bill_no, "hl") : ""}
-        <table class="rp v-amt"><tbody>
-          ${v.amount_php != null ? `<tr class="${v.amount_bdt == null ? "v-bdt" : ""}"><td>Amount (Philippine Peso)</td><td class="num">PHP ${peso(v.amount_php)}</td></tr>` : ""}
-          ${v.exchange_rate != null ? `<tr><td>Exchange Rate (BDT per 1 PHP)</td><td class="num">× ${rateText(v.exchange_rate)}</td></tr>` : ""}
-          ${v.amount_bdt != null ? `<tr class="v-bdt"><td>Amount (Bangladeshi Taka)</td><td class="num">BDT ${peso(v.amount_bdt)}</td></tr>` : ""}</tbody></table>
-        <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(amountWords(v))}</div></div>`)}
-      ${receiptUrl ? `<div class="pbox v-rcpt"><div class="pbox-h">Receipt</div><div class="v-rcpt-in"><img src="${esc(receiptUrl)}" alt="Receipt"></div></div>` : ""}
-      ${v.notes ? `<p class="pdecl"><b>Notes:</b> ${esc(v.notes)}</p>` : ""}
+      <div class="iv-doc">
+      ${E.box("Paid To", E.cellRows([["Company", co.name, "w"], ["Account Name", a.account_name], ["Account Number", a.account_number], ["Bank / Branch", [a.bank_name, a.branch_name].filter(Boolean).join(" · ")], ["Address", co.address || co.country]]))}
+      ${E.box("Payment", E.cellRows([["Voucher No", v.voucher_no], ["Date", E.mdy(v.pay_date)], ["Issued By", v.created_by_name], ["Method", v.method], ["Reference No", v.reference_no], ["For E-Bill", v.stock_bills?.bill_no], ["Notes", v.notes, "w"]], 3))}
+      ${E.box("Amount", E.sumRows([[v.amount_bdt != null ? "Philippine Peso" : "", v.amount_php != null ? `PHP ${peso(v.amount_php)}` : ""], ["Exchange Rate (BDT for 1 PHP)", v.exchange_rate != null ? `× ${rateText(v.exchange_rate)}` : ""],
+        ["Amount Paid", v.amount_bdt != null ? `BDT ${peso(v.amount_bdt)}` : `PHP ${peso(v.amount_php)}`, "bal", amountWords(v)]].filter(([k]) => k)))}
+      ${receiptUrl ? `<div class="pbox v-rcpt"><div class="pbox-h">Receipt</div><div class="v-rcpt-in"><img src="${esc(receiptUrl)}" alt="Receipt"></div></div>` : ""}</div>
       <div class="soa-sys">This is a system-generated voucher. No signature is required.</div>
       <div class="rp-foot"><span>Scan the barcode in the ${esc(E.APP)} app to verify this voucher.</span><span>${esc(v.voucher_no)}</span></div>`;
   }

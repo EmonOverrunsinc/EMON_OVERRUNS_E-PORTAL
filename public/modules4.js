@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const E = window.EO;
-  const { sb, S, C, esc, peso, isoToday, mdy, $, $$, isAdmin, ebillStep, ebillPill, toast, fail, words, ic, busy, num, qtyText, bdt, verifyUrl } = E;
+  const { sb, S, esc, peso, isoToday, mdy, $, $$, isAdmin, ebillStep, ebillPill, toast, fail, words, ic, busy, num, qtyText, bdt, verifyUrl } = E;
   const V = window.EO_VIEWS;
   const tools = (...a) => (E.recordTools ? E.recordTools(...a) : "");
   const bindTools = (root) => E.bindRecordTools && E.bindRecordTools(root);
@@ -433,18 +433,15 @@
   }
   // The Released Notice on paper.
   function noticePage(b, n) {
-    const row = (k, v) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
+    const boxes = num(b.total_boxes);
     return `${E.printHead("RELEASED NOTICE", `<img src="${E.pdf417DataUrl("EMONRN|" + (n?.order_no || b.bill_no))}" alt="" class="ph-bar"><div class="mono">${esc(n?.order_no || "")}</div>`)}
-      <div class="cert-no"><span>Notice No: <b>${esc(n?.order_no || "")}</b></span><span>Released Date: <b>${esc(mdy(n?.release_date || b.release_date))}</b></span></div>
-      <div class="ol-sec">E-BILL</div>
-      <table class="ol-grid"><tbody>${row("E-Bill No", esc(b.bill_no))}${row("Batch No", esc(b.batch_no || "—"))}${row("Company", esc(b.company_name || "—"))}${row("Shipment", esc([b.shipment_no, b.shipment_date ? mdy(b.shipment_date) : ""].filter(Boolean).join(" · ") || "—"))}
-        ${row("Total Boxes", String(num(b.total_boxes)))}${row("Bill Cost (BDT)", peso(b.total_cost))}</tbody></table>
-      <div class="ol-sec">SHIPPING FEE</div>
-      <table class="ol-grid"><tbody>${row("Price per Box (PHP)", peso(n?.price_per_box))}${row("Total (PHP)", `${num(b.total_boxes)} boxes × ${peso(n?.price_per_box)} = <b>${peso(n?.release_php)}</b>`)}
-        ${row("Exchange Rate (BDT for 1 PHP)", rate(n?.exchange_rate))}${row("Box Fee (BDT)", `<b>${peso(n?.release_bdt)}</b>`)}${row("Shipping Bill (BDT)", peso(n?.shipping_cost))}
-        ${n?.shipping_bill_no ? row("Shipping Bill No", esc(n.shipping_bill_no)) : ""}${row("Total Cost (BDT)", `<b>${peso(num(b.total_cost) + num(n?.release_bdt) + num(n?.shipping_cost))}</b>`)}</tbody></table>
+      <div class="iv-doc">
+      ${E.box("E-Bill", E.cellRows([["Notice No", n?.order_no], ["Released Date", mdy(n?.release_date || b.release_date)], ["E-Bill No", b.bill_no], ["Batch No", b.batch_no], ["Company", b.company_name], ["Shipment", [b.shipment_no, mdy(b.shipment_date)].filter(Boolean).join(" · ")]]))}
+      ${E.box("Shipping Fee", E.sumRows([["Price per Box", `PHP ${peso(n?.price_per_box)}`], ["Total", `PHP ${peso(n?.release_php)}`, "", `${E.many(boxes, "box")} × ${peso(n?.price_per_box)}`], ["Exchange Rate (BDT for 1 PHP)", rate(n?.exchange_rate)], ["Box Fee", `BDT ${peso(n?.release_bdt)}`],
+        [`Shipping Bill${n?.shipping_bill_no ? ` ${n.shipping_bill_no}` : ""}`, `BDT ${peso(n?.shipping_cost)}`]]))}
+      ${E.box("Total Cost", E.sumRows([["Bill Cost", `BDT ${peso(b.total_cost)}`], ["Shipping Fee", `BDT ${peso(num(n?.release_bdt) + num(n?.shipping_cost))}`], ["Total Cost", `BDT ${peso(num(b.total_cost) + num(n?.release_bdt) + num(n?.shipping_cost))}`, "bal"]]))}
       <p class="pdecl">The shipping fee is added to the total cost of this e-bill.</p>
-      ${E.sigs("Prepared by", "Approved by")}`;
+      ${E.sigs("Prepared by", "Approved by")}</div>`;
   }
 
   function statusDialog(b, action, reload) {
@@ -541,80 +538,7 @@
   // ======================================================================
   // Prints
   // ======================================================================
-  // Printed tables have fixed column widths (in % of the 182 mm table), so the lines a row takes can be counted:
-  // a long text wraps in its column, about one character per 1.9 mm of width (1.75 mm in a tight table).
-  const colgroup = (widths) => `<colgroup>${widths.map((w) => `<col style="width:${w.toFixed(2)}%">`).join("")}</colgroup>`;
-  const linesFor = (texts, widths, tight) =>
-    Math.max(1, ...texts.map((t, i) => Math.ceil(String(t ?? "").length / Math.max(3, ((widths[i] / 100) * 182 - 2) / (tight ? 1.75 : 1.9)))));
-  // The item table: No. 5%, Qty 8%, Price 11%, Total 13%, the text columns share the rest.
-  const itemWidths = (cols) => {
-    const fixed = { qty: 8, price: 11, total: 13 }, texts = cols.filter((c) => !isNum(c)).length;
-    const left = 100 - 5 - cols.reduce((sum, c) => sum + (fixed[c.type] || 0), 0);
-    const w = [5, ...cols.map((c) => fixed[c.type] || left / Math.max(1, texts))];
-    const tot = w.reduce((a, x) => a + x, 0);
-    return w.map((x) => (x * 100) / tot); // no text column: the numbers share the whole width
-  };
-  // Column widths that keep every word of a column name, every number and every short code on one line: a column that
-  // is too narrow takes the room it needs from the columns that have room to spare (measured in the print font).
-  const textWidth = (() => {
-    const ctx = document.createElement("canvas").getContext("2d");
-    return (text, px, bold) => { ctx.font = `${bold ? "bold " : ""}${px}px Arial, "Helvetica Neue", Helvetica, sans-serif`; return ctx.measureText(String(text ?? "")).width; };
-  })();
-  const TABLE_PX = (182 * 96) / 25.4; // the printed table is 182 mm wide
-  function fitWidths(widths, heads, values, tight) {
-    const px = tight ? 9.5 : 10.5;
-    const need = widths.map((w, i) => {
-      let m = Math.max(0, ...String(heads[i] || "").split(/\s+/).map((x) => textWidth(x, px, true)));
-      for (const v of values[i] || []) for (const x of String(v ?? "").split(/\s+/)) if (x.length <= 16) m = Math.max(m, textWidth(x, px, true));
-      return ((m + 11) / TABLE_PX) * 100; // + the padding and the borders of the cell
-    });
-    const short = widths.reduce((a, w, i) => a + Math.max(0, need[i] - w), 0);
-    if (short <= 0.01) return widths;
-    const spare = widths.map((w, i) => Math.max(0, w - need[i])), room = spare.reduce((a, x) => a + x, 0);
-    const cut = room > 0 ? Math.min(1, short / room) : 0;
-    const out = widths.map((w, i) => Math.max(w, need[i]) - spare[i] * cut);
-    const tot = out.reduce((a, x) => a + x, 0);
-    return out.map((x) => (x * 100) / tot);
-  }
   const companyOf = async (b) => (await sb.from("pay_companies").select("name, contact_person, contact, address, country").eq("id", b.company_id).maybeSingle()).data || {};
-  const pageFoot = (label, n, of) => `<div class="rp-foot"><span>${esc(E.APP)} — ${esc(label)}</span><span>Page ${n} of ${of}</span></div>`;
-  const contHead = (text) => `<div class="sb-cont"><b>${esc(C.company.name)}</b><span>${esc(text)}</span></div>`;
-
-  // Report sections laid out over A4 pages: a section continues on the next page when it does not fit.
-  function sectionHtml(s, rows, cont, last) {
-    return `<div class="sb-sec">${esc(s.title)}</div>
-      <table class="rp sb-items fixed${s.tight ? " tight" : ""}">${colgroup(s.widths)}<thead><tr>${s.cols.map((c) => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("")}</tr></thead>
-      <tbody>${rows.length ? rows.map((r) => `<tr>${s.cols.map((c) => `<td class="${c.num ? "num" : ""}">${esc(c.get(r))}</td>`).join("")}</tr>`).join("")
-        : `<tr><td colspan="${s.cols.length}">${esc(s.empty || "None.")}</td></tr>`}</tbody>
-      ${last && s.foot && rows.length ? `<tfoot><tr>${s.foot.map((v, i) => `<td class="${s.cols[i].num ? "num" : ""}">${esc(v)}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
-  }
-  // Lines per page: budget; the first page has `first` lines left under its own boxes. Returns the pages (the first
-  // one goes under those boxes, and may be empty) and the lines left on the last page.
-  function flowPages(sections, budget, first = budget) {
-    for (const s of sections) s.widths = fitWidths(s.widths, s.cols.map((c) => c.label), s.cols.map((c, i) => [...s.rows.map((r) => c.get(r)), ...(s.foot ? [s.foot[i]] : [])]), s.tight);
-    const pages = [[]];
-    let left = first;
-    const next = () => { pages.push([]); left = budget; };
-    for (const s of sections) {
-      const lines = (r) => linesFor(s.cols.map((c) => c.get(r)), s.widths, s.tight);
-      let i = 0, cont = false;
-      do {
-        if (left < 7) next();
-        let take = 0, need = 3 + (s.foot ? 1 : 0);
-        while (i + take < s.rows.length && need + lines(s.rows[i + take]) <= left) need += lines(s.rows[i + take++]);
-        if (!take && s.rows.length) {
-          if (left < budget) { next(); continue; }
-          need += lines(s.rows[i]); take = 1; // a very long row on a page of its own
-        }
-        const end = i + take >= s.rows.length;
-        pages[pages.length - 1].push(sectionHtml(s, s.rows.slice(i, i + take), cont, end));
-        left -= need + 1; i += take; cont = true;
-        if (!end) next();
-      } while (i < s.rows.length);
-    }
-    return { pages: pages.map((p) => p.join("")), left };
-  }
-
   // ======================================================================
   // The E-Bill: one document with every record of the e-bill, like a statement of account. The title is "E-BILL" and
   // the batch no (E-BILL I-17). Page 1: the company and shipment, the steps and the account summary (total cost, paid,
@@ -645,7 +569,6 @@
     const cols = b.item_columns || [];
     const total = totalCost(b), paid = num(b.paid_bdt), bal = total - paid, isPaid = b.status === "paid" && !!d.secret;
     const profit = profitOf(b), loss = profit < 0;
-    const label = `E-Bill ${b.batch_no || b.bill_no}`;
     const payRows = payRowsOf(d.pays, d.vouchers);
     const sumType = (t) => d.entries.filter((x) => x.entry_type === t).reduce((s, x) => s + num(x.amount), 0);
     const belongs = (f) => f.owner_type === "stock_bill" ? "E-Bill"
@@ -658,26 +581,16 @@
     const ebRef = [String(b.bill_no || "").split("-")[0], b.batch_no, String(b.bill_date || "").slice(0, 4), b.total_boxes].filter((x) => x != null && x !== "").join("-");
     const right = `<div class="sb-heads"><div class="sb-no"><small>Batch No</small><b>${esc(b.batch_no || "—")}</b>${b.supplier_bill_no ? `<small>Bill No: ${esc(b.supplier_bill_no)}</small>` : ""}</div>
       <div class="sb-no eb"><small>E-Bill No</small><img src="${E.pdf417DataUrl("EMONEB|" + b.bill_no)}" alt=""><b class="mono">${esc(ebRef)}</b></div></div>`;
-    const words2 = (n) => (n < 0 ? `OVERPAID — ${words(-n, "TAKA")}` : words(n, "TAKA"));
-    const first = `${E.printHead(`E\u2011BILL${b.batch_no && String(b.batch_no).length <= 8 ? " " + b.batch_no : ""}`, right)}
-      <div class="vno-row"><span>E-Bill No: <b>${esc(b.bill_no)}</b></span><span>Bill Date: <b>${esc(mdy(b.bill_date))}</b></span><span>Status: <b>${esc(ebillStep(b.status))}</b></span><span>Prepared By: <b>${esc(b.created_by_name || "")}</b></span></div>
-      ${E.box("Company and Shipment", `<div class="pgrid2">${E.cell("Company", d.co.name || b.company_name, "hl")}${E.cell("Contact Person", d.co.contact_person)}${E.cell("Address", d.co.address || d.co.country)}${E.cell("Phone / Email", d.co.contact)}</div>
-        <div class="pgrid4">${E.cell("Batch No", b.batch_no)}${E.cell("Bill No", b.supplier_bill_no)}${E.cell("System Record No", b.shipment_no)}${E.cell("Shipment Date", mdy(b.shipment_date))}
-        ${E.cell("Shipping Company", b.shipping_company)}${E.cell("Shipping Company Code", b.shipping_company_code)}${E.cell("Total Boxes", b.total_boxes ?? "")}${E.cell("Total Qty", qtyText(b.total_qty))}</div>`)}
-      ${E.box("Status", `<div class="sb-psteps">${STATUS.map((s) => `<div><b>${STATUS_NAME[s].toUpperCase()}</b><span>${esc(mdy(b[STATUS_AT[s]]) || "—")}</span></div>`).join("")}</div>`)}
-      ${E.box("Account Summary (BDT)", `<table class="rp v-amt"><tbody>
-        <tr><td>Bill Cost (items)</td><td class="num">BDT ${peso(b.total_cost)}</td></tr>
-        ${b.release_bdt != null || b.shipping_cost != null ? `<tr><td>Shipping Fee${b.release_bdt != null ? ` (${esc(chargeText(b))}${num(b.shipping_cost) ? ` + BDT ${peso(b.shipping_cost)}` : ""})` : ""}</td><td class="num">BDT ${peso(num(b.release_bdt) + num(b.shipping_cost))}</td></tr>` : ""}
-        <tr class="v-bdt"><td>Total Cost</td><td class="num">BDT ${peso(total)}</td></tr>
-        <tr class="v-bdt"><td>Balance</td><td class="num">BDT ${peso(bal)}</td></tr></tbody></table>
-        <div class="pcell"><div class="pl">Balance in Words</div><div class="pv words">${esc(words2(bal))}</div></div>`)}
-      ${isPaid ? `${E.box("Profit and Loss (BDT)", `<table class="rp sb-pl"><tbody>
-          <tr class="sub"><td>Net Sales</td><td class="num">${peso(b.net_sales)}</td></tr>
-          <tr><td>Total Cost (bill + shipping fee)</td><td class="num">${peso(total)}</td></tr>
-          <tr><td>EOO Fees, Other Fees and Penalties</td><td class="num">${peso(feesOf(b))}</td></tr>
-          <tr class="grand ${loss ? "loss" : "gain"}"><td>${loss ? "NET LOSS" : "NET PROFIT"}</td><td class="num">BDT ${peso(Math.abs(profit))}</td></tr></tbody></table>
-        <div class="sb-formula">Net Sales ${peso(b.net_sales)} − Total Expenses ${peso(expensesOf(b))} = ${loss ? "−" : ""}${peso(Math.abs(profit))} · ${esc(words(Math.abs(profit), "TAKA"))}</div>`)}
-        ${E.box("Secret Code", `<div class="sb-secret"><b>${esc(d.secret)}</b><span>Scan the QR code at the end of this e-bill, or type this code in Verification. Keep it private: it shows the profit or loss.</span></div>`)}` : ""}`;
+    const words2 = (n) => (n < 0 ? `OVERPAID · ${words(-n, "TAKA")}` : words(n, "TAKA")), fee = num(b.release_bdt) + num(b.shipping_cost);
+    const title = `E\u2011BILL${b.batch_no && String(b.batch_no).length <= 8 ? " " + b.batch_no : ""}`;
+    const first = `${E.box("Company and Shipment", E.cellRows([["Company", d.co.name || b.company_name], ["Contact Person", d.co.contact_person], ["Phone / Email", d.co.contact], ["Address", d.co.address || d.co.country, "w"],
+        ["E-Bill No", b.bill_no], ["Bill Date", mdy(b.bill_date)], ["Prepared By", b.created_by_name], ["Batch No", b.batch_no], ["Bill No", b.supplier_bill_no], ["System Record No", b.shipment_no], ["Shipment Date", mdy(b.shipment_date)],
+        ["Shipping Company", b.shipping_company], ["Shipping Company Code", b.shipping_company_code], ["Total Boxes", b.total_boxes ?? ""], ["Total Pcs", qtyText(b.total_qty)], ["Status", ebillStep(b.status)]], 3))}
+      ${E.box("Steps", E.cellRows(STATUS.map((s) => [STATUS_NAME[s], mdy(b[STATUS_AT[s]])]), 4))}
+      ${E.box("Account Summary", E.sumRows([["Bill Cost", `BDT ${peso(b.total_cost)}`], ["Shipping Fee", fee ? `BDT ${peso(fee)}` : "", "", b.release_bdt != null ? `${chargeText(b)}${num(b.shipping_cost) ? ` + BDT ${peso(b.shipping_cost)}` : ""}` : ""], ["Total Cost", `BDT ${peso(total)}`], ["Paid", paid > 0 ? `− BDT ${peso(paid)}` : ""],
+        ["Balance", `BDT ${peso(bal)}`, "bal", words2(bal)]]))}
+      ${isPaid ? `${E.box("Profit and Loss", E.sumRows([["Net Sales", `BDT ${peso(b.net_sales)}`], ["Total Cost", `− BDT ${peso(total)}`], ["Fees and Penalties", feesOf(b) ? `− BDT ${peso(feesOf(b))}` : ""], [loss ? "Net Loss" : "Net Profit", `BDT ${peso(Math.abs(profit))}`, "bal", words(Math.abs(profit), "TAKA")]]))}
+        ${E.box("Secret Code", `<div class="sb-secret"><img src="${E.qrDataUrl(verifyUrl(d.secret))}" alt="Secret code QR"><div><b>${esc(d.secret)}</b><span>Scan the QR code, or type this code in Verification. Keep it private: it shows the profit or loss.</span></div></div>`)}` : ""}`;
     // The statement: the bill cost first, then the released charge, the shipping fee and the payments by date (charges
     // before payments on the same day), with the running balance.
     const later = [];
@@ -688,42 +601,32 @@
     const lines = [{ date: b.bill_date, what: "Bill cost (items)", ref: b.supplier_bill_no ? `Bill No ${b.supplier_bill_no}` : b.bill_no, chg: num(b.total_cost), pay: 0 }, ...later];
     let run = 0;
     lines.forEach((x) => { run += x.chg - x.pay; x.bal = run; });
-    const itemCols = [{ label: "No.", num: true, get: (r) => r[0] }, ...cols.map((c, ci) => ({ label: colHead(c), num: isNum(c), get: (r) => cellText(c, r[ci + 1]) }))];
-    const sections = [
-      { title: "ITEMS", cols: itemCols, rows: (b.items || []).map((r, i) => [i + 1, ...r]), tight: cols.length > 7, widths: itemWidths(cols),
-        foot: itemCols.map((c, i) => (cols[i - 1]?.type === "qty" ? qtyText(b.total_qty) : cols[i - 1]?.type === "total" ? peso(b.total_cost)
-          : i === cols.findIndex((x) => !isNum(x)) + 1 ? "TOTAL" : "")) },
-      { title: "STATEMENT (BDT)", rows: lines, widths: [12, 42, 16, 15, 15],
-        cols: [{ label: "Date", get: (r) => sd(r.date) }, { label: "Particulars", get: (r) => r.what }, { label: "Reference", get: (r) => r.ref || "" },
-          { label: "Charges", num: true, get: (r) => (r.chg ? peso(r.chg) : "") }, { label: "Balance", num: true, get: (r) => peso(r.bal) }],
-        foot: ["", "TOTAL", "", peso(total), peso(total)] },
-      { title: "SALES REPORT (BDT)", rows: d.entries, empty: "No sales report yet.", widths: [12, 11, 12, 34, 16, 15],
-        cols: [{ label: "Date", get: (r) => sd(r.entry_date) }, { label: "Type", get: (r) => ENTRY[r.entry_type] || r.entry_type }, { label: "Receipt No", get: (r) => r.receipt_no || "" },
-          { label: "Description", get: (r) => r.description || "" }, { label: "Added By", get: (r) => r.created_by_name || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
-        foot: ["", "", "", `Net Sales ${peso(sumType("sales"))} · Fees and Penalties ${peso(sumType("eoo_fee") + sumType("fee") + sumType("penalty"))}`, "", ""] },
-      { title: "PAYMENTS", rows: payRows, empty: "No payments yet.", widths: [11, 17, 25, 13, 8, 13, 13],
-        cols: [{ label: "Date", get: (r) => sd(r.date) }, { label: "Memo No", get: (r) => r.no }, { label: "Subject", get: (r) => r.what },
-          { label: "Amount (PHP)", num: true, get: (r) => (r.php == null ? "" : peso(r.php)) }, { label: "Rate", num: true, get: (r) => (r.rate == null ? "" : rate(r.rate)) },
-          { label: "Amount (BDT)", num: true, get: (r) => peso(r.bdt) }, { label: "Approved By", get: (r) => r.by || "" }],
-        foot: ["", "", "Total Paid", "", "", peso(paid), ""] },
-      { title: "HISTORY", rows: d.events, empty: "No history.", widths: [20, 28, 34, 18],
-        cols: [{ label: "Date / Time", get: (r) => E.dateTime(r.created_at) }, { label: "What Happened", get: (r) => cap(r.action) }, { label: "Note", get: (r) => r.note || "" }, { label: "By", get: (r) => r.actor_name || "" }] },
-      { title: "UPLOADED FILES", rows: d.files, empty: "No files were uploaded.", widths: [5, 33, 15, 18, 12, 17],
-        cols: [{ label: "No.", num: true, get: (r) => d.files.indexOf(r) + 1 }, { label: "File", get: (r) => r.file_name }, { label: "Kind", get: (r) => KINDS[r.kind] || cap(r.kind) },
-          { label: "Belongs To", get: belongs }, { label: "Uploaded", get: (r) => mdy(r.created_at) }, { label: "Printed", get: (r) => (d.photos.some((p) => p.id === r.id) ? "Photo below" : E.isImage(r) ? "—" : "Open in EMON OVERRUNS") }] }
-    ];
-    // Lines on page 1 under the boxes (a page holds about 48 lines): the header 9, the company and shipment 8, the
-    // steps 3 and the account summary 10; after PAID also the profit or loss 9 and the secret code 4.
-    const { pages, left } = flowPages(sections, 46, 48 - 30 - (isPaid ? 13 : 0));
-    pages[0] = first + pages[0];
-    const sys = `${isPaid ? `<div class="doc-qr"><img src="${E.qrDataUrl(verifyUrl(d.secret))}" alt="Secret code QR"><small>SECRET CODE ${esc(d.secret)}</small></div>` : ""}<div class="soa-sys">This is a system-generated e-bill. No signature is required.</div>`;
-    if (left < 3) pages.push(sys); else pages[pages.length - 1] += sys;
+    // each list: its title, the columns [name, value, number], the lines and the total line; a list without lines is left out
+    const list = (name, all, rows, tot) => {
+      const keep = all.map((c, i) => (rows.some((r, k) => String(c[1](r, k) ?? "") !== "") ? i : -1)).filter((i) => i >= 0), cols2 = keep.map((i) => all[i]), foot = tot && keep.map((i) => tot[i]); // an empty column is left out
+      return rows.length ? E.box(name, `<table class="ptl eb-t"><thead><tr>${cols2.map((c) => `<th${c[2] ? ' class="num"' : ""}>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map((r, i) => `<tr>${cols2.map((c) => { const t = String(c[1](r, i) ?? ""); return `<td class="${c[2] ? "num" : t.length < 18 ? "nw" : ""}">${esc(t)}</td>`; }).join("")}</tr>`).join("")}
+      ${foot ? `<tr class="ptl-tot">${foot.map((v, i) => `<td${cols2[i][2] ? ' class="num"' : ""}>${esc(v)}</td>`).join("")}</tr>` : ""}</tbody></table>`) : "";
+    };
+    const word1 = cols.findIndex((c) => !isNum(c)), sales = sumType("sales"), fees = sumType("eoo_fee") + sumType("fee") + sumType("penalty");
+    const body = [first,
+      list("Items", [["#", (r, i) => i + 1], ...cols.map((c, ci) => [colHead(c), (r) => cellText(c, r[ci]), isNum(c)])], b.items || [],
+        ["", ...cols.map((c, i) => (c.type === "qty" ? qtyText(b.total_qty) : c.type === "total" ? peso(b.total_cost) : i === word1 ? "TOTAL" : ""))]),
+      list("Statement (BDT)", [["Date", (r) => sd(r.date)], ["Particulars", (r) => r.what], ["Reference", (r) => r.ref], ["Charges", (r) => (r.chg ? peso(r.chg) : ""), 1], ["Balance", (r) => peso(r.bal), 1]], lines, ["", "TOTAL", "", peso(total), peso(total)]),
+      list("Sales Report (BDT)", [["Date", (r) => sd(r.entry_date)], ["Type", (r) => ENTRY[r.entry_type] || r.entry_type], ["Receipt No", (r) => r.receipt_no], ["Description", (r) => r.description], ["Added By", (r) => r.created_by_name], ["Amount", (r) => peso(r.amount), 1]], d.entries),
+      d.entries.length ? E.box("Sales Total", E.sumRows([["Net Sales", `BDT ${peso(sales)}`, fees ? "" : "bal"], ["Fees and Penalties", fees ? `BDT ${peso(fees)}` : ""]])) : "",
+      list("Payments", [["Date", (r) => sd(r.date)], ["Memo No", (r) => r.no], ["Subject", (r) => r.what], ["PHP", (r) => (r.php == null ? "" : peso(r.php)), 1], ["Rate", (r) => (r.rate == null ? "" : rate(r.rate)), 1], ["BDT", (r) => peso(r.bdt), 1], ["Approved By", (r) => r.by]], payRows, ["", "", "TOTAL PAID", "", "", peso(paid), ""]),
+      list("History", [["Date / Time", (r) => E.dateTime(r.created_at)], ["What Happened", (r) => cap(r.action)], ["Note", (r) => r.note], ["By", (r) => r.actor_name]], d.events),
+      list("Uploaded Files", [["#", (r, i) => i + 1], ["File", (r) => r.file_name], ["Kind", (r) => KINDS[r.kind] || cap(r.kind)], ["Belongs To", belongs], ["Uploaded", (r) => mdy(r.created_at)]], d.files),
+      `<div class="soa-sys">This is a system-generated e-bill. No signature is required.</div>`];
+    const cont = E.printHead(title, "");
+    const pages = [`${E.printHead(title, right)}<div class="iv-doc">${body.join("")}</div><template class="pg-cont">${cont}</template>`];
     // the photos, four on a page
     for (let i = 0; i < d.photos.length; i += 4) {
-      pages.push(`<div class="sb-sec">UPLOADED PHOTOS</div><div class="sb-photos">${d.photos.slice(i, i + 4).map((p, k) => `<figure class="sb-photo"><img src="${esc(p.url)}" alt="${esc(p.file_name)}">
-        <figcaption>${i + k + 1}. ${esc(p.file_name)} — ${esc(KINDS[p.kind] || cap(p.kind))} · <span class="nw">${esc(belongs(p))}</span> · <span class="nw">${esc(mdy(p.created_at))}</span></figcaption></figure>`).join("")}</div>`);
+      pages.push(`${cont}<div class="sb-photos">${d.photos.slice(i, i + 4).map((p, k) => `<figure class="sb-photo"><img src="${esc(p.url)}" alt="${esc(p.file_name)}">
+        <figcaption>${i + k + 1}. ${esc(p.file_name)} · ${esc(KINDS[p.kind] || cap(p.kind))} · <span class="nw">${esc(belongs(p))}</span> · <span class="nw">${esc(mdy(p.created_at))}</span></figcaption></figure>`).join("")}</div>`);
     }
-    return pages.map((p, i) => (i ? contHead(`${label} · ${b.bill_no} — Page ${i + 1} of ${pages.length}`) : "") + p + pageFoot(label, i + 1, pages.length));
+    return pages;
   }
 
   // E-bills are no longer in Billing: an old link to one opens the e-bill.

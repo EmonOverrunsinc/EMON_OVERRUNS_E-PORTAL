@@ -315,6 +315,7 @@
       ["PAYMENT DUE EXTENSION", "Extra days to pay the invoice of this order", `+${DUE} days after the terms`]];
     // 3.99.167: the certificate in a clear business layout: the status, the holder, 6 key facts, the benefits as a check
     // list, the payment due in one line, a short statement in plain words, and the seal, the invoice barcode and the signature.
+    const rcpt = cv?.cv_no || (i.pay_method === "account" ? i.pay_ref : "") || "";
     const issued = i.issued_at ? mdy(i.issued_at) : "", invNo = invoice?.invoice_no || (o?.status === "completed" ? "" : "AFTER DELIVERY");
     const fact = (k, x, cls = "") => `<div class="cv3-fact ${cls}"><small>${esc(k)}</small><b>${v(x)}</b></div>`;
     const dueLine = td == null ? `Pay the invoice within its terms + ${DUE} days` : `${td} days terms + ${DUE} days coverage = <b>${td + DUE} days</b> to pay`;
@@ -332,14 +333,14 @@
       <section class="cv3-row">
         <div class="cv3-box"><h3>Payment Due</h3><p>${dueLine}</p><div class="cv3-due"><small>Due Date</small><b>${esc(i._due ? mdy(i._due.ext) : "Counted from the invoice date")}</b></div></div>
         <div class="cv3-box"><h3>Premium</h3><p>${esc(`${boxes} × PHP ${peso(i.box_price)} + ${num(i.rate_pct)}%`)} = <b>PHP ${peso(i.amount)}</b></p><p class="cv3-words">${esc(E.words(i.amount, "PESOS"))}</p>
-          <div class="cv3-due"><small>Collection Receipt No</small><b class="mono">${v(cv?.cv_no || (i.pay_method === "account" ? i.pay_ref : "") || "—")}</b></div></div>
+          ${rcpt ? `<div class="cv3-due"><small>Collection Receipt No</small><b class="mono">${esc(rcpt)}</b></div>` : ""}</div>
       </section>
       <section class="cv3-stmt"><p>${esc(C.company.name)} certifies that the customer above is covered for the <b>${esc(boxes)}</b> of order <b>${esc(i.order_no || "")}</b> (covered value <b>PHP ${peso(covered)}</b>) for the benefits listed, ${issued ? `from <b>${esc(issued)}</b> ` : ""}until <b>${esc(until)}</b>. A claim is accepted only until that date. The invoice of this order may be paid <b>${DUE} days</b> after its terms.</p>
         <p class="cv3-place">Signed at Pasay City, Metro Manila, Philippines, on <b>${esc(i.approved_at ? mdy(i.approved_at) : mdy(E.isoToday()))}</b>.</p></section>
       <footer class="cv3-sign">
         <div class="cv3-trx">${E.sysRecord([["Certificate No", i.ins_no]], i.id)}</div>
         <div class="cv3-inv">${invoice?.invoice_no ? `<img src="${E.pdf417DataUrl("EMONINV|" + invoice.invoice_no)}" alt="PDF417 barcode: ${esc(invoice.invoice_no)}">` : ""}<small>Invoice No</small><b class="mono">${v(invNo)}</b></div>
-        <div class="cv3-dir"><div class="cv3-dsig"></div><i></i>${E.sigMark(sign) || `<b>${v(who.approver)}</b>`}<small>Authorized Signatory${i.approved_at ? ` · ${esc(mdy(i.approved_at))}` : ""}</small></div>
+        <div class="cv3-dir"><div class="cv3-dsig"></div><i></i>${E.sigMark(sign) || `<b>${v(who.approver)}</b>`}<small>Authorized Signatory</small></div>
       </footer>
       </div>`;
     E.openPreview(`Coverage Certificate ${i.ins_no}`, [front], { bare: true, date: i.issued_at, trx: i.id }); // 3.78.3: 1 page, A4 portrait

@@ -20,13 +20,13 @@
   const NEED = `<div class="empty">Applications are not ready. Server update 344 is missing.</div>`;
   const bad = (error, text) => fail(error, error?.code === "PGRST202" ? "Server update 344 is missing" : text);
   // 3.99.873: the portal says "card", not "proof" (asked by EMON HASAN); the server (SQL 344) still sends its first words
-  // 3.99.889: every status in one or two words; "TO ..." is work that waits (asked by EMON HASAN)
+  // 3.99.892: every status in one or two words; "TO ..." is work that waits (asked by EMON HASAN)
   const SAY = { "CHOOSE THE CARD": "CHOOSE CARD", "WAITING FOR PAYMENT": "TO PAY", "READY TO VERIFY": "TO VERIFY", "READY FOR PROOF": "MAKE CARD", "PROOF TO APPROVE": "TO APPROVE",
     "READY TO PRINT": "TO PRINT", "READY TO RELEASE": "TO RELEASE", "READY TO ACTIVATE": "RELEASED" };
   const apps = (args = {}) => Promise.resolve(sb.rpc("application_list", args)).then((r) => (r.error ? { error: r.error, rows: [] } : { rows: (r.data || []).map((a) => ({ ...a, status: SAY[a.status] || a.status })) }), (error) => ({ error, rows: [] }));
   const statusPill = (a) => `<span class="pill ${TONE[a.tone] || "pending"}">${esc(a.status)}</span>`;
 
-  // 3.99.889: the five steps (asked by EMON HASAN: new look and words): what is still to do has the word of the button, what is
+  // 3.99.892: the five steps (asked by EMON HASAN: new look and words): what is still to do has the word of the button, what is
   // done has the past word and its day. small: only the line of five (on a list or a profile); note: with "Step 3 of 5" under it
   const stepWord = (a) => (a.tone === "ok" ? "Done" : `Step ${a.step} of 5`);
   const stepBar = (a, small = false, note = false) => {
