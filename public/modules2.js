@@ -533,7 +533,7 @@
   // employee's ID card is scanned) → the payment is recorded on the payslip. A payslip made before 3.55 was paid when
   // it was made (it has no issued_at) and stays PAID.
   const PAY_TYPE = { salary: "Salary", advance: "Advance", bonus: "Bonus", other: "Other" };
-  const SLIP_ST = { paid: ["approved", "PAID"], partial: ["pending", "PART PAID"], unpaid: ["rejected", "UNPAID"], waiting: ["pending", "WAITING FOR REVIEW"] }; // 3.99.876: made by staff, the Director approves it first (SQL 358)
+  const SLIP_ST = { paid: ["approved", "PAID"], partial: ["pending", "PART PAID"], unpaid: ["rejected", "UNPAID"], waiting: ["pending", "WAITING FOR REVIEW"] }; // 3.99.877: made by staff, the Director approves it first (SQL 358)
   const slipPill = (r) => pill(...(SLIP_ST[r.status] || SLIP_ST.paid));
   const readPay = (q) => q.then((r) => (r.error ? { rows: [], missing: true } : { rows: r.data || [], missing: false }), () => ({ rows: [], missing: true }));
   const monthOf = (d) => String(d || "").slice(0, 7);
@@ -704,7 +704,7 @@
     const [emps, bal] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
       readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month"))]);
     if (bal.missing) return toast("Server update 063 is missing.", true);
-    const open = bal.rows.filter((p) => isAdmin() || !p.waiting); // 3.99.876
+    const open = bal.rows.filter((p) => isAdmin() || !p.waiting); // 3.99.877
     const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + num(p.balance)));
     const list = (emps.data || []).filter((e) => owe.has(e.id));
     if (!list.length) return bal.rows.length ? toast("Wait: the Director approves the unpaid payslips first.") : toast("No unpaid payslips. Issue a payslip first.", true);

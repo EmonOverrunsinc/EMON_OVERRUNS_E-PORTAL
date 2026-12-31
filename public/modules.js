@@ -106,8 +106,8 @@
     upBar.hide(failed ? 300 : 1400);
     return failed;
   }
-  async function signedUrl(path, secs = 600) {
-    const { data, error } = await sb.storage.from("records").createSignedUrl(path, secs);
+  async function signedUrl(path, secs = 600, bucket = "records") {
+    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, secs);
     if (error) { console.error(error); return ""; }
     return data.signedUrl;
   }
@@ -215,8 +215,8 @@
       body.innerHTML = `<div class="spin"></div>`;
       const ext = (/\.[a-z0-9]{2,5}$/i.exec(cur.storage_path || "") || [""])[0];
       const [u, dl] = await Promise.all([
-        signedUrl(cur.storage_path, 900),
-        sb.storage.from("records").createSignedUrl(cur.storage_path, 900, { download: (cur.file_name || "file") + ext }).then((r) => r.data?.signedUrl || "", () => "")]);
+        signedUrl(cur.storage_path, 900, cur.bucket),
+        sb.storage.from(cur.bucket || "records").createSignedUrl(cur.storage_path, 900, { download: (cur.file_name || "file") + ext }).then((r) => r.data?.signedUrl || "", () => "")]);
       if (my !== seq) return;
       url = u;
       if (!url) { body.innerHTML = `<div class="empty">The file could not be opened.</div>`; return; }
@@ -1020,7 +1020,7 @@
       S.mainDirector ? sb.rpc("account_requests_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.860 (SQL 350)
       isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.862 (SQL 352)
     ]);
-    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.876: before SQL 358 the counts stay as they were
+    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.877: before SQL 358 the counts stay as they were
     const at = (h) => (isAdmin() ? h : "#requests");
     return [[asked?.waiting?.salary || 0, "Salary", "#requests"], [mine("sale_check", salesWait), "Store sales report", at("#salescheck")], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [mine("contact", contacts), "Website message", at("#contacts")], [pos, "Lot purchase", "#purchase"], [mine("customer", cords), "Purchase order", at("#custorders")], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],

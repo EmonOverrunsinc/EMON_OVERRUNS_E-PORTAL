@@ -1,5 +1,5 @@
 -- =====================================================================
--- 358 (3.99.876): THE POWERS OF THE DIRECTOR AND THE STAFF, BALANCED. EMON HASAN chose "Do both" on 2026-12-31.
+-- 358 (3.99.877): THE POWERS OF THE DIRECTOR AND THE STAFF, BALANCED. EMON HASAN chose "Do both" on 2026-12-31.
 -- 1. SALARY: a payslip made by staff waits for the Director. It cannot be paid before he approves it. A rejected payslip is
 --    taken away (a copy is kept). A payslip the Director makes, or pays himself, needs nothing more.
 --    Staff payslips that are not fully paid now also wait for him once.
@@ -8,7 +8,7 @@
 --    "Orders and Office": purchase orders, deliveries, coverage payments, new uploads and website messages.
 --    Nobody decides an own request. Nobody ticked, or nobody ticked at work today: it goes to the Director, as before.
 -- Nobody gets a new power by this file: the Director ticks who may approve. Needs 316, 351 and 357. Safe to run again.
--- Run it BEFORE the version 3.99.876 is merged. The last line says "358 OK".
+-- Run it BEFORE the version 3.99.877 is merged. The last line says "358 OK".
 -- =====================================================================
 begin;
 do $$ begin
