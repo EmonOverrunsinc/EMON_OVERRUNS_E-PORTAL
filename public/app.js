@@ -3078,11 +3078,12 @@
   const bare = (h) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   function phoneLine(cols) {
     const label = (c) => c.label || "", shown = (c) => c.phone !== false;
-    let name = cols.findIndex((c) => NAME_COL.test(label(c)));
+    let name = cols.findIndex((c) => c.line === "title");
+    if (name < 0) name = cols.findIndex((c) => NAME_COL.test(label(c)));
     if (name < 0) name = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
     if (name < 0) return null;
-    let money = -1;
-    for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
+    let money = cols.findIndex((c) => c.line === "amount"); // 3.99.879: a list says it itself: { line: "title" } and { line: "amount" }
+    if (money < 0) for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
     const state = cols.findIndex((c, j) => j !== name && /status$/i.test(label(c)));
     const person = /^(name|full name|customer|customer name|employee|person)$/i.test(label(cols[name]));
     const named = name, first = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));

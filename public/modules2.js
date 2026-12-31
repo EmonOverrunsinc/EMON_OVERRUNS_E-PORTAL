@@ -320,7 +320,6 @@
     // 3.99.725: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
     // Manage menu, then the tabs: Overview, Salary, Information (EMON HASAN only), ID Card
     const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
-    const fact = (icon, k, v) => (v ? `<div class="ep-fact">${ic(icon)}<span><small>${k}</small><b>${esc(String(v).replace(/\u00a0/g, " "))}</b></span></div>` : "");
     const more = [
       admin ? `<a class="ep-mi" href="#editemployee/${em.id}">${ic("edit")} Edit Employee</a>` : "",
       admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} Application Form</button>` : "",
@@ -337,7 +336,6 @@
       ${em.approval_status === "pending" ? `<div class="banner warn">WAITING FOR APPROVAL · ${admin ? "Approved with step 2 of the application." : "EMON HASAN approves it."}</div>` : ""}
       ${em.status === "waiting" && em.approval_status !== "pending" ? `<div class="banner warn">NO LOGIN YET · made at the first sign in with the ID card</div>` : ""}
       <section class="ep-hero st-${esc(em.status)}">
-        <div class="ep-cover"></div>
         <div class="ep-top">
           <div class="ep-photo">${photoBox(photo, (em.first_name?.[0] || "") + (em.last_name?.[0] || ""))}${admin ? `<button type="button" class="ep-cam" id="emPhoto" title="Change photo" aria-label="Change photo">${ic("camera")}</button>` : ""}</div>
           <div class="ep-who"><h2>${esc(fullName(em))}${verifiedBadge(verified)}</h2>
@@ -346,30 +344,26 @@
           <div class="ep-links">
             ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("call")}<span>Call</span></a>` : ""}
             ${em.email ? `<a class="ep-link" href="mailto:${esc(em.email)}">${ic("mail")}<span>Email</span></a>` : ""}
-            ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}</div>
-        </div>
-        <div class="ep-facts">${fact("idcard", "EOID", E.eoidNo(em.employee_no) || "With the ID card")}${fact("clock", "Duty Hours", em.duty_hours)}${fact("okc", "Date Hired", mdy(em.date_hired))}${fact("device", "Phone", em.phone)}${fact("mail", "Email", em.email)}</div>
-        ${admin ? `<div id="emNfc" class="ep-app ep-nfc"></div><div id="emApp" class="ep-app"></div>` : ""}
-        <div class="ep-acts">
-          ${canPay ? `<button type="button" class="btn primary" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}
-          ${canPay && st.unpaid > 0 ? `<button type="button" class="btn ok" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}
-          ${more ? `<details class="ep-more" id="emMore"><summary class="btn">${ic("gear")} Manage</summary><div class="ep-pop">${more}</div></details>` : ""}
+            ${em.profile_id && !self && !gone ? `<button type="button" class="ep-link" id="emChat">${ic("chat")}<span>Message</span></button>` : ""}
+            ${more ? `<details class="ep-more" id="emMore"><summary class="ep-link">${ic("gear")}<span>Manage</span></summary><div class="ep-pop">${more}</div></details>` : ""}</div>
         </div></section>
+      ${admin ? `<div id="emApp" class="ep-app"></div>` : ""}
       <div class="tabs rec-tabs ep-tabs" id="emTabs">${TABS.map(([k, icon, t], i) => `<button type="button" class="${i ? "" : "on"}" data-t="${k}">${ic(icon)}<span>${t}</span></button>`).join("")}</div>
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="over">
+          <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
           <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
             <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
-          <div class="emx">${sec("t_id_card", "Job", [["Position", E.offText(em.id) ? "" : em.position], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
-            ${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
+          ${admin ? `<section class="wp-card ep-nfc-box"><div class="wp-head"><h3>${ic("nfc")} NFC of the ID Card</h3></div><div id="emNfc" class="ep-nfc"></div></section>` : ""}
           ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><button type="button" class="btn small primary" id="emSig">${ic("edit")} Add Signature</button>`}</div></div>
             <div class="sig-show" id="emSigPic"><span class="spin sm"></span></div></section>` : ""}
           ${admin ? `<div class="ep-lang"><span>${ic("chat")} <b>Message language</b></span>${langSel}</div>` : ""}
+          <div class="emx">${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
         </div>
         <div data-p="pay" hidden>
-          ${salaryTiles(em, st)}
+          ${salaryTop(em, st, `${canPay && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}${canPay ? `<button type="button" class="btn${st.unpaid > 0 ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}`)}
           ${bal.missing && admin ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : ""}
-          <div class="btnrow ep-payrow"><div class="seg" id="emAcctF">${[["unpaid", "Unpaid"], ["slips", `Payslips (${slips.length})`], ["pays", `Payments (${pays.rows.length})`], ["all", "All"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
+          <div class="btnrow ep-payrow"><div class="seg" id="emAcctF">${[["unpaid", "Unpaid"], ["slips", "Payslips"], ["pays", "Payments"], ["all", "All"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
             <button type="button" class="btn" id="emStmt">${ic("print")} Salary Statement</button></div>
           <div id="emAcctU" data-pf="unpaid">${unpaidGrid(slips)}</div>
           <div id="emSlips" data-pf="slips" hidden>${slipGrid(slips, "No payslips issued yet. Press Issue Payslip.")}</div>
@@ -595,30 +589,30 @@
   const unpaidGrid = (slips) => {
     const rows = slips.filter((p) => num(p.balance) > 0);
     if (!rows.length) return `<div class="banner ok">✔ No unpaid salary. Every payslip is paid.</div>`;
-    return `<div class="banner warn">UNPAID SALARY: <b>PHP ${peso(rows.reduce((t, p) => t + num(p.balance), 0))}</b> on ${rows.length} payslip${rows.length === 1 ? "" : "s"}</div>`
-      + E.grid({ cols: [SLIP_COLS[0], SLIP_COLS[2], { label: "Net Salary", key: "net_pay", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", key: "paid", num: true, get: (r) => peso(r.paid) },
-        { label: "Unpaid", key: "balance", num: true, get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }],
+    return E.grid({ cols: [SLIP_COLS[0], SLIP_COLS[2], { label: "Net Salary", key: "net_pay", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", key: "paid", num: true, get: (r) => peso(r.paid) },
+        { label: "Unpaid", key: "balance", num: true, line: "amount", get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }],
         rows, onRow: true, foot: { net_pay: sum(rows, "net_pay"), paid: sum(rows, "paid"), balance: sum(rows, "balance") } });
   };
   const accountGrid = (acct) => E.grid({ cols: ACCT_COLS, rows: acct.slice().reverse(), foot: { plus: peso(acct.reduce((t, r) => t + r.plus, 0)), minus: peso(acct.reduce((t, r) => t + r.minus, 0)) }, empty: "No payslips yet. Press Issue Payslip." });
   const SLIP_COLS = [
-    { label: "Payslip No", get: (r) => r.payslip_no }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] || r.pay_type }, { label: "For Month", get: (r) => monthText(r.period_month) },
-    { label: "Issued", get: (r) => mdy(r.pay_date) }, { label: "Deductions", key: "deductions", num: true, get: (r) => peso(r.deductions) },
-    { label: "Net Salary", key: "net_pay", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", key: "paid", num: true, get: (r) => peso(r.paid) },
+    { label: "Payslip No", get: (r) => r.payslip_no }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] || r.pay_type }, { label: "For Month", line: "title", get: (r) => monthText(r.period_month) },
+    { label: "Issued", phone: false, get: (r) => mdy(r.pay_date) }, { label: "Deductions", key: "deductions", num: true, phone: false, get: (r) => peso(r.deductions) },
+    { label: "Net Salary", key: "net_pay", num: true, line: "amount", get: (r) => peso(r.net_pay) }, { label: "Paid", key: "paid", num: true, phone: false, get: (r) => peso(r.paid) },
     { label: "Unpaid", key: "balance", num: true, get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }
   ];
   const sum = (rows, k) => peso(rows.reduce((t, r) => t + num(r[k]), 0));
   const slipGrid = (rows, empty, cols = SLIP_COLS) => E.grid({ cols, rows, onRow: true, foot: { deductions: sum(rows, "deductions"), net_pay: sum(rows, "net_pay"), paid: sum(rows, "paid"), balance: sum(rows, "balance") }, empty });
   const payCols = (slips) => {
     const no = new Map(slips.map((p) => [p.id, p.payslip_no]));
-    return [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Pay Date", get: (r) => mdy(r.pay_date) }, { label: "Payslip No", get: (r) => no.get(r.payslip_id) || r.payslips?.payslip_no || "" },
+    return [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Pay Date", line: "title", get: (r) => mdy(r.pay_date) }, { label: "Payslip No", phone: false, get: (r) => no.get(r.payslip_id) || r.payslips?.payslip_no || "" },
       { label: "Amount", key: "amount", num: true, get: (r) => peso(r.amount) }, { label: "Method", get: (r) => r.method || "" },
-      { label: "ID Card Verified", get: (r) => (r.card_no ? `✔ ${r.card_no}` : "") }, { label: "Paid By", get: (r) => r.created_by_name || "" }];
+      { label: "ID Card Verified", phone: false, get: (r) => (r.card_no ? `✔ ${r.card_no}` : "") }, { label: "Paid By", phone: false, get: (r) => r.created_by_name || "" }];
   };
-  const payGrid = (rows, slips, empty, extra = [], edit = (c) => c) => E.grid({ cols: [...extra, ...payCols(slips).map(edit).filter(Boolean)], rows, onRow: true, foot: { amount: sum(rows, "amount") }, empty });
-  // the top of the employee page: this month's estimated salary, the unpaid salary, paid and deductions this month
-  const salaryTiles = (em, st) => E.figures([["Salary", `PHP ${peso(em.monthly_salary)}`, "each month"], ["Paid", `PHP ${peso(st.paidMonth)}`, "this month"],
-    ["Deductions", `PHP ${peso(st.dedMonth)}`, "this month"], ["Unpaid", `PHP ${peso(st.unpaid)}`, "not paid yet", st.unpaid > 0 ? "bad" : ""]]);
+  const payGrid = (rows, slips, empty, extra = [], edit = (c) => c) => E.grid({ cols: [...extra.filter((c) => c.label), ...payCols(slips).map(edit).filter(Boolean), ...extra.filter((c) => !c.label)], rows, onRow: true, foot: { amount: sum(rows, "amount") }, empty });
+  // 3.99.879: THE SALARY AT A GLANCE: what is still to pay, big, with its buttons; under it the salary, paid and deductions
+  const salaryTop = (em, st, buttons = "") => `<section class="sal"><div class="sal-top"><div><small>Unpaid Salary</small><b>PHP ${peso(st.unpaid)}</b><span>${st.unpaid > 0 ? "not paid yet" : "every payslip is paid"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
+      <div class="sal-f">${[["Salary each month", em.monthly_salary], ["Paid this month", st.paidMonth], ["Deductions this month", st.dedMonth]].map(([l, v]) => `<div><small>${l}</small><b>PHP ${peso(v)}</b></div>`).join("")}</div></section>`;
+  const salaryTiles = (em, st) => salaryTop(em, st);
   // 3.99.841: every line on one row (short words, the numbers never broken) and the place where EMON HASAN signs
   async function salaryStatement(em, acct, st) {
     await E.loadSignatures?.().catch(() => {});
@@ -741,7 +735,7 @@
         <div class="btnrow"><button type="button" class="btn primary" id="paScan">${ic("scan")} Scan ID Card</button>
           <input type="text" id="paCode" placeholder="or scan with the USB scanner here" autocomplete="off" spellcheck="false" style="flex:1 1 220px"></div>
         <div id="paCard" class="pa-res muted">Not verified yet.</div></fieldset>`,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-save disabled>${ic("check")} Submit Payment</button>`, { wide: true });
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save disabled>${ic("check")} Submit Payment</button>`, { wide: true });
     const d = m.el;
     const emp = () => list.find((e) => e.id === $("#paEmp", d).value);
     // 3.99.638: no payslip list: one total unpaid; the money pays the OLDEST payslip first, then the next
@@ -896,15 +890,12 @@
       ["Less: Advance Deduction", p.advance_deduction], ["Less: SSS Contribution", sss], [`Less: Other Deductions${p.deduction_note ? ` (${p.deduction_note})` : ""}`, num(p.other_deductions) - sss]].filter((x) => num(x[1]) > 0);
     $(".band h1").textContent = `Payslip › ${p.payslip_no}`;
     $("#main").innerHTML = `
-      ${p.issued_at ? `<div class="banner ${p.status === "paid" ? "ok" : "warn"}">${p.status === "paid" ? `✔ PAID IN FULL — PHP ${peso(p.paid)}` : p.status === "partial" ? `PART PAID — PHP ${peso(p.paid)} paid, <b>PHP ${peso(p.balance)} unpaid</b>` : `UNPAID — <b>PHP ${peso(p.balance)}</b> is the employee's unpaid salary`}</div>` : ""}
-      <div class="window"><div class="wtitle">${esc(p.payslip_no)} · ${esc(PAY_TYPE[p.pay_type])} ${slipPill(p)}</div><div class="wbody">
-      <div class="formgrid"><div class="fields wide"><span>Employee</span><span>${hr ? `<a href="#employee/${em.id}"><b>${esc(fullName(em))}</b></a>` : `<b>${esc(fullName(em))}</b>`} (${esc(em.employee_no)})</span>
-        <span>Position</span><span>${esc(em.position || "—")}</span><span>For Month</span><span>${esc(monthText(p.period_month))}</span><span>${p.issued_at ? "Issue Date" : "Pay Date"}</span><span>${mdy(p.pay_date)}</span>
-        <span>Issued By</span><span>${esc(p.created_by_name || "—")}</span>${p.notes ? `<span>Notes</span><span>${esc(p.notes)}</span>` : ""}</div>
-        <div class="fields wide">${lines.map(([k, v]) => `<span>${esc(k)}</span><span>PHP ${peso(v)}</span>`).join("")}
-        <span>Net Salary</span><b class="big">PHP ${peso(p.net_pay)}</b><span>Paid</span><span>PHP ${peso(p.paid)}</span><span>Unpaid</span><b>PHP ${peso(p.balance)}</b></div></div>
+      <section class="sal ps-top"><div class="sal-top"><div><small>${esc(PAY_TYPE[p.pay_type] || "Salary")} for ${esc(monthText(p.period_month))}</small><b>PHP ${peso(p.net_pay)}</b><span>${hr ? `<a href="#employee/${em.id}">${esc(fullName(em))}</a>` : esc(fullName(em))}${em.employee_no ? ` · ${esc(E.eoidNo?.(em.employee_no) || em.employee_no)}` : ""}</span></div><div class="sal-b">${slipPill(p)}${canPay ? `<button type="button" class="btn primary" id="psPay">${ic("wallet")} Pay Salary</button>` : ""}</div></div>
+        <div class="sal-f"><div><small>Paid</small><b>PHP ${peso(p.paid)}</b></div><div><small>Unpaid</small><b>PHP ${peso(p.balance)}</b></div><div><small>${p.issued_at ? "Issue date" : "Pay date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
+      <div class="window"><div class="wtitle">Payslip ${esc(p.payslip_no)}</div><div class="wbody">
+      <div class="formgrid"><div class="fields wide">${lines.map(([k, v]) => `<span>${esc(k)}</span><span>${/^Less/.test(k) ? "− " : ""}PHP ${peso(v)}</span>`).join("")}<span>Net Salary</span><b class="big">PHP ${peso(p.net_pay)}</b></div>
+        <div class="fields wide"><span>Position</span><span>${esc(E.posOf(em) || "—")}</span><span>Issued By</span><span>${esc(p.created_by_name || "—")}</span>${p.notes ? `<span>Notes</span><span>${esc(p.notes)}</span>` : ""}</div></div>
       <div class="docgrid one">${E.docCard({ key: "slip", title: `Payslip ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Payslip ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, date: p.pay_date, trx: p.id, size: "letter" }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true })}</div>
-      ${canPay ? `<div class="btnrow"><button type="button" class="btn ok" id="psPay">${ic("wallet")} Pay Salary</button></div>` : ""}
       ${p.issued_at ? `<h3 class="sec-h">Salary Paid</h3><div id="psPays">${payGrid(pays.rows, [p], "Not paid yet.", [{ label: "", html: (x) => `<div class="sp-act">${receiptBtns(x)}${isAdmin() ? `<button type="button" class="btn danger" data-spdel="${x.id}">${ic("trash")} Delete</button>` : ""}</div>` }], payCol)}</div>` : ""}
       </div><div class="wfoot rec-foot">${hr ? tools("payslips", p0, `Payslip ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
         ${E.closeBtns(hr ? "#employee/" + em.id : "#profile")}</div></div>`;
@@ -926,16 +917,15 @@
   V.payroll = async () => {
     E.shell("payroll", "Payroll", `${(E.empTabs || E.eoTabs)("payroll")}
       <div id="prTiles">${busy()}</div>
-      <section class="emd-bar pr-bar"><label class="pr-month" for="prMonth">${ic("clock")}<input type="month" id="prMonth" aria-label="Month" value="${nowMonth()}"></label><span class="grow"></span>${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn ok" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></section>
+      <section class="emd-bar pr-bar"><label class="pr-month" for="prMonth">${ic("clock")}<input type="month" id="prMonth" aria-label="Month" value="${nowMonth()}"></label><span class="grow"></span>${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></section>
       <div id="prNote"></div>
-      <section class="panel"><h3>Employees</h3><div id="prActive">${busy()}</div></section>
-      <section class="panel"><h3>Paid This Month</h3><div id="prPays">${busy()}</div></section>
-      <section class="panel"><h3>Payslips</h3><div id="prRes">${busy()}</div></section>`);
+      <div class="tabs" id="prF">${[["prActive", "Employees"], ["prPays", "Payments"], ["prRes", "Payslips"]].map(([k, l], n) => `<button type="button" data-f="${k}" class="${n ? "" : "on"}">${l}</button>`).join("")}</div>
+      <div id="prActive">${busy()}</div><div id="prPays" hidden></div><div id="prRes" hidden></div>`);
     let rows = [], staff = [], payRows = [], missing = false;
     const fresh = E.loadGuard();
     const load = async () => {
       const ok = fresh(); // 3.35: the month chosen last wins (the screen and Print Payroll show the same month)
-      $("#prRes").innerHTML = busy();
+      $("#prActive").innerHTML = busy();
       const ym = $("#prMonth").value, m = ym + "-01";
       const nm = (() => { const [y, n] = ym.split("-").map(Number); return n === 12 ? `${y + 1}-01-01` : `${y}-${String(n + 1).padStart(2, "0")}-01`; })();
       const [{ data, error }, act, bal, pays, allSlips] = await Promise.all([
@@ -966,20 +956,21 @@
         ["Unpaid", `PHP ${peso(unpaid)}`, "all months", unpaid > 0 ? "bad" : ""]]);
       $("#prNote").innerHTML = missing && isAdmin() ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : "";
       // 3.99.659: the name first and the EOID next; on a phone the payslip no and the net salary stay in the payslip
-      $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", get: E.posOf },
-        { label: "Estimated Salary", key: "monthly_salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Payslip", phone: false, get: (r) => r.slip_no || "—" },
-        { label: "Net Salary", key: "net", num: true, phone: false, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Paid This Month", key: "paidM", num: true, get: (r) => peso(r.paidM) },
+      $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", phone: false, get: E.posOf },
+        { label: "Estimated Salary", key: "monthly_salary", num: true, line: "amount", get: (r) => peso(r.monthly_salary) }, { label: "Payslip", phone: false, get: (r) => r.slip_no || "—" },
+        { label: "Net Salary", key: "net", num: true, phone: false, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Paid This Month", key: "paidM", num: true, phone: false, get: (r) => peso(r.paidM) },
         { label: "Unpaid Salary", key: "unpaid", num: true, get: (r) => peso(r.unpaid) }, { label: "Status", html: (r) => (r.slip ? slipPill(r.slip) : pill("pending", "NO PAYSLIP")) }],
         rows: staff, onRow: true, foot: { monthly_salary: sum(staff, "monthly_salary"), net: sum(staff, "net"), paidM: sum(staff, "paidM"), unpaid: sum(staff, "unpaid") }, empty: "No employees." });
       E.bindGrid($("#prActive"), staff, (r) => (location.hash = "employee/" + r.id));
-      $("#prPays").innerHTML = payGrid(payRows, [], `No salary paid in ${monthText(m)}.`, [{ label: "Employee", get: (r) => fullName(r.employees || {}) }]);
+      $("#prPays").innerHTML = payGrid(payRows, [], `No salary paid in ${monthText(m)}.`, [{ label: "Employee", line: "title", get: (r) => fullName(r.employees || {}) }]);
       E.bindGrid($("#prPays"), payRows, (r) => (location.hash = "payslip/" + r.payslip_id));
-      const cols = [SLIP_COLS[0], { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Employee No", get: (r) => r.employees?.employee_no || "" }, ...SLIP_COLS.slice(1)];
+      const cols = [SLIP_COLS[0], { label: "Employee", line: "title", get: (r) => fullName(r.employees || {}) }, { label: "Employee No", phone: false, get: (r) => r.employees?.employee_no || "" }, ...SLIP_COLS.slice(1)];
       $("#prRes").innerHTML = slipGrid(rows, `No payslips for ${monthText(m)}.`, cols);
       E.bindGrid($("#prRes"), rows, (r) => (location.hash = "payslip/" + r.id));
       E.setRecords(`Payslips: ${rows.length}`);
     };
     $("#prMonth").onchange = load;
+    $$("#prF button").forEach((b) => (b.onclick = () => $$("#prF button").forEach((x) => { x.classList.toggle("on", x === b); $("#" + x.dataset.f).hidden = x !== b; })));
     if ($("#prIssue")) $("#prIssue").onclick = () => issueDialog(null, () => load());
     if ($("#prPay")) $("#prPay").onclick = () => payDialog(null, () => load());
     $("#prPrint").onclick = () => {

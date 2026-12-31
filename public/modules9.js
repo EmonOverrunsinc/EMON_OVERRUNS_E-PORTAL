@@ -537,6 +537,9 @@
       again(`<small class="nfc-tap ${mine ? "ok" : "bad"}">${mine ? `Card ${esc(card.card_no)} of this employee. Check for a copy with the phone.` : data?.state === "ok" ? `This is card ${esc(data.card_no)}, not of this employee.` : data?.state === "many" ? "More than one card fits. Check it with the phone." : "This card is not known."}</small>`);
     } });
   }
+  // 3.99.879: OLD IDS: one line for each card that is no longer in use: its number, its time and why it ended
+  const oldIds = (rows, title) => (rows.length ? `<section class="oid"><h4>${title} <span>${rows.length}</span></h4>${rows.map((c) => `<div class="oid-r">${ic("idcard")}<div><b class="mono">${esc(c.card_no)}</b><small>${esc([(TYPES[c.card_type] || [""])[0], `${mdy(c.issued_at)} to ${mdy(c.ended_at || c.valid_until)}`, c.issued_by_name && `issued by ${c.issued_by_name}`].filter(Boolean).join(" · "))}</small>${c.ended_note ? `<small>${esc(c.ended_note)}</small>` : ""}</div>
+      <span class="pill ${c.status === "blocked" ? "pending" : c.status === "replaced" ? "draft" : "rejected"}">${esc(STATE[c.status] || c.status.toUpperCase())}</span></div>`).join("")}</section>` : "");
   // Two uses, one code: on the profile (the card in use: print, freeze, cancel, renew, its history) and, with `app`, inside
   // the application (3.99.848): the picture of the card and the buttons of its steps, from the proof to the activation
   async function idCardTab(em, el, reload, { app = null } = {}) {
@@ -603,7 +606,7 @@
               ${late ? `<button type="button" class="btn small" id="idcBill">${ic("clock")} Open the Bill for 30 More Days</button>` : ""}`; })() : ""}
               <div class="icl-bar"><i style="width:${pct}%"></i></div>
               <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(card.issued_at))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
-          <div class="btnrow">
+          <div class="btnrow idc-btns">
             ${at === "active" || at === "old" ? `${nfcBtn}${act("idcPrint", "Print / Download ID Card", "lock")}` : ""}
             ${mayApply ? act("idcNew", prevCard ? "Reapply" : "New Application", "plus", "primary") : ""}
             ${renewOpen ? act("riRenew", "Renew", "clock", "primary") : ""}
@@ -612,9 +615,7 @@
             ${boss && !blockNo ? act("idcBlock", "Block", "x", "danger") : ""}
           </div>
         </div></div>
-      ${list.length ? `<h4>Card History</h4>${E.grid({ cols: [{ label: "Card No", get: (r) => r.card_no }, { label: "Type", get: (r) => (TYPES[r.card_type] || [""])[0] }, { label: "Issued", get: (r) => mdy(r.issued_at) }, { label: "Issued By", get: (r) => r.issued_by_name || "" },
-        { label: "Valid Until", get: (r) => mdy(r.valid_until) }, { label: "Step", get: (r) => (r.status !== "active" ? "" : (STEPS.find(([v]) => v === stepOf(r)) || [, "NOT ACTIVATED"])[1]) },
-        { label: "Status", get: (r) => STATE[r.status] || r.status.toUpperCase() }, { label: "Ended", get: (r) => (r.ended_at ? mdy(r.ended_at) : "") }], rows: list })}` : ""}`;
+      ${oldIds(list.filter((c) => c.status === "blocked"), "On Hold")}${oldIds(real.filter((c) => !["active", "blocked"].includes(c.status)), "Old IDs")}`;
     if (app) E.fillTrx(el).catch(() => {}); // the TRX ID on the back
     const again = app ? reload : () => idCardTab(em, el, reload); // a step done in the application: its page shows the next one
     if (!app) E.appStrip?.(em, $("#idcApp", el), false).then((now) => { if (now) $("#idcNew", el)?.remove(); }); // one application at a time: the open one goes on
