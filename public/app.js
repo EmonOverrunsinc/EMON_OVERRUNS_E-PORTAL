@@ -1108,11 +1108,29 @@
   // ---------- sign in, create account, email codes ----------
   // Sign out of this device only; the same account stays signed in on the user's other phones and computers.
   const signOut = () => sb.auth.signOut({ scope: "local" });
+  // 3.99.887: a login that was open before on this device asks the questions of the start together with its profile, not one
+  // after the other. Only a good answer is used; for any other one the gate asks again by itself.
+  const early = { id: "", at: 0, q: {} };
+  const wasActive = (id) => { try { const [who, role] = (localStorage.getItem("eo.open") || "").split(" "); return who === id ? role || "staff" : ""; } catch { return ""; } };
+  const markActive = (id, role) => { try { if (id) localStorage.setItem("eo.open", `${id} ${role}`); else localStorage.removeItem("eo.open"); } catch { /* private window */ } };
+  function askEarly(uid) {
+    early.id = uid; early.at = Date.now(); early.q = {};
+    const role = wasActive(uid);
+    if (!role) return;
+    const ask = (name, p) => { early.q[name] = Promise.resolve(p).then((r) => (r.error ? null : r), () => null); };
+    ask("legal", sb.rpc("legal_ok"));
+    if (role === "admin") ask("main", sb.rpc("is_main_director"));
+    else { ask("workday", sb.rpc("my_workday")); if (["staff", "coadmin"].includes(role)) { ask("requests", sb.rpc("my_requests")); ask("budget", sb.rpc("budget_open")); } }
+    const dev = window.EO.deviceAsk?.(); if (dev) ask("device", dev);
+  }
+  // the early answer of one question (used one time, within a minute), or null
+  const earlyOf = async (name) => { const q = early.id === S.session?.user.id && Date.now() - early.at < 60000 && early.q[name]; delete early.q[name]; return (q && (await q)) || null; };
   async function loadProfile() {
     S.employee = null; S.empId = ""; S.dayOff = null; S.workday = null; S.daysOff = null; offAt = 0;
     if (!S.session) { S.profile = null; S.hideMoney = false; staffMark(null); return; }
     // 3.99.730: the employee record and the middle names are asked together with the profile, not after it
     const uid = S.session.user.id;
+    askEarly(uid);
     const later = Promise.all([
       sb.from("employees").select("id, position, employee_no, status").eq("profile_id", uid).limit(1).maybeSingle().then((r) => r.data, () => null), // 3.99.234: the Director too
       loadMiddleNames() // 3.99.71: the middle names (FIRST MIDDLE LAST everywhere); 3.99.701: for every login
@@ -1120,6 +1138,7 @@
     const { data, error } = await sb.from("profiles").select("*").eq("id", uid).maybeSingle();
     if (error) fail(error, "Could not load your profile");
     S.profile = data;
+    if (!error) markActive(data?.status === "active" ? uid : "", data?.role);
     // 3.99.522: an active login: the device check and the agreements are asked now, together with the next questions
     // (deviceGate / legalGate use these answers, so the portal opens one or two waits sooner)
     if (data?.status === "active") { window.EO.deviceGate?.()?.catch(() => {}); window.EO.legalWarm?.(); }
@@ -1127,10 +1146,10 @@
     // name (the Director is shown as Director). 3.0: both asked at the same time.
     // 3.99.747: the requests this employee may approve (SQL 316; Settings > Login & Access)
     const [md, [emp], rq, bo] = await Promise.all([
-      data && data.role === "admin" && data.status === "active" ? sb.rpc("is_main_director").then((r) => r.data, () => false) : false,
+      data && data.role === "admin" && data.status === "active" ? earlyOf("main").then((r) => r || sb.rpc("is_main_director")).then((r) => r.data, () => false) : false,
       later,
-      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("my_requests").then((r) => r.data, () => null) : null,
-      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? sb.rpc("budget_open").then((r) => r.data, () => false) : false // 3.99.822: an office employee (SQL 339)
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? earlyOf("requests").then((r) => r || sb.rpc("my_requests")).then((r) => r.data, () => null) : null,
+      data && ["staff", "coadmin"].includes(data.role) && data.status === "active" ? earlyOf("budget").then((r) => r || sb.rpc("budget_open")).then((r) => r.data, () => false) : false // 3.99.822: an office employee (SQL 339)
     ]);
     S.requestKinds = Array.isArray(rq?.kinds) ? rq.kinds : [];
     if (data && emp) { S.employee = emp; S.empId = emp.id || ""; }
@@ -5530,7 +5549,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) idleTick(); });
   window.addEventListener("pageshow", idleTick);
 
-  Object.assign(window.EO, { monthDay, gridKept, downloadFile, recMark, recordLock, candles, salesSaved, uidBox, uidText, officeText,
+  Object.assign(window.EO, { earlyOf, monthDay, gridKept, downloadFile, recMark, recordLock, candles, salesSaved, uidBox, uidText, officeText,
     notificationInbox, notificationActions, bindNotificationActions, markNotificationsRead, alertBar, refreshNotifications,
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, dayOf, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,

@@ -814,10 +814,13 @@
         <p>Enjoy your rest. You work again on <b>${day(d.back)}</b>.</p></div>
       <button type="button" class="btn primary do-msg" id="doChat">${ic("chat")} Messages</button>
       <div class="do-facts">${row("clock", "Day Off", d.from === d.until ? day(d.until) : `${day(d.from)} – ${day(d.until)}`)}${row("okc", "Back to Work", day(d.back))}
-        ${row("idcard", "EOID", E.eoidNo?.(S.employee?.employee_no) || S.employee?.employee_no)}${row("mail", "Email", S.session.user.email)}${row("device", "Phone", "", "doPhone")}</div></section>`);
+        ${row("idcard", "EOID", "", "doEoid")}${row("mail", "Email", S.session.user.email)}${row("device", "Phone", "", "doPhone")}</div></section>`);
     $("#doChat").onclick = () => E.openChat?.();
     E.setRecords("Day off");
-    sb.from("employees").select("phone").eq("profile_id", S.profile.id).limit(1).maybeSingle().then(({ data }) => { const b = $("#doPhone"); if (b && data?.phone) { b.textContent = data.phone; b.closest(".do-fact").hidden = false; } }, () => {});
+    const put = (id, v) => { const b = $(id); if (b && v) { b.textContent = v; b.closest(".do-fact").hidden = false; } };
+    sb.from("employees").select("phone").eq("profile_id", S.profile.id).limit(1).maybeSingle().then(({ data }) => put("#doPhone", data?.phone), () => {});
+    // 3.99.887: read from the own card: the list of all numbers is closed on a day off, so the line was empty
+    if (S.empId) sb.from("employee_cards").select("card_no").eq("employee_id", S.empId).eq("status", "active").limit(1).maybeSingle().then(({ data }) => put("#doEoid", data?.card_no), () => {});
   }
   V.dashboard = async () => {
     if (S.dayOff) return dayOffPage();

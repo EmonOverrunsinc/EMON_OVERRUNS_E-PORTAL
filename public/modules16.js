@@ -28,6 +28,7 @@
 
   // ---------- the gate after signing in (before the agreements) ----------
   let checking = null, poll = null;
+  const deviceAsk = async () => { await E.placeReady; return sb.rpc("device_check", { p_device: E.deviceId, p_name: deviceName() }); };
   async function deviceGate() {
     if (!S.session || !S.profile) return false;
     if (S.profile.status !== "active") return true; // applicants: no company data
@@ -39,8 +40,8 @@
     const before = S.deviceOk === S.profile.id;
     if (checking) return before || checking;
     checking = (async () => {
-      await E.placeReady;
-      const { data, error } = await sb.rpc("device_check", { p_device: E.deviceId, p_name: deviceName() });
+      const first = await E.earlyOf("device"); // 3.99.887: asked together with the profile
+      const { data, error } = first?.data?.status === "approved" ? first : await deviceAsk();
       if (error) {
         if (missing(error)) { S.deviceOk = S.profile.id; S.deviceAt = Date.now() + 864e5; return true; } // the server has not 085 yet
         if (S.deviceOk === S.profile.id) return true; // a re-check that failed (e.g. no internet): the page stays
@@ -492,7 +493,7 @@
     if (S.workday?.who === S.profile.id && Date.now() - S.workday.at < 120000) return true;
     const before = S.workday?.who === S.profile.id;
     dayAsk ||= (async () => {
-      const { data, error } = await sb.rpc("my_workday");
+      const { data, error } = (!before && (await E.earlyOf("workday"))) || await sb.rpc("my_workday");
       if (error) { // before SQL 270, or no internet: the server still checks every record
         S.workday = { ok: true, who: S.profile?.id, at: missing(error) || /my_workday/.test(error.message || "") ? Date.now() + 864e5 : Date.now() };
         return true;
@@ -746,5 +747,5 @@
   setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
-  Object.assign(E, { deviceGate, workdayGate, deviceName, devicesBox, otpBox, passcodeBox });
+  Object.assign(E, { deviceGate, deviceAsk, workdayGate, deviceName, devicesBox, otpBox, passcodeBox });
 })();

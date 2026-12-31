@@ -303,9 +303,9 @@
       a.request_id ? sb.from("card_reissue_requests").select("*").eq("id", a.request_id).maybeSingle().then((r) => r.data, () => null) : null]);
     if (!here()) return;
     if (!em) { $("#main").innerHTML = `<div class="empty">Employee not found. <a href="#applications">Back</a></div>`; return; }
-    const signPath = await E.empSignPath(em).catch(() => "");
-    const [photo, sign, photoOn, signOn] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", signPath ? E.empSignature(em, signPath).catch(() => "") : "", savedOn(em.photo_path), savedOn(signPath)]);
-    if (!here()) return;
+    // 3.99.887: the page is drawn at once; the photo and the signature come into their boxes when they are in
+    const pics = Promise.all([(async () => { const [url, on] = await Promise.all([em.photo_path ? E.signedUrl(em.photo_path, 900).catch(() => "") : "", savedOn(em.photo_path)]); return { url, on, path: em.photo_path }; })(),
+      (async () => { const path = await E.empSignPath(em).catch(() => ""), [url, on] = await Promise.all([path ? E.empSignature(em, path).catch(() => "") : "", savedOn(path)]); return { url, on, path }; })()]);
     const again = () => { if (here()) V.application(id); };
     const ids = files.filter((f) => f.kind === "valid_id"), reqs = files.filter((f) => f.kind === "requirement");
     const self = em.profile_id && em.profile_id === S.profile.id, open = !a.finished, edit = open && a.step <= 3; // printed: nothing of the card changes any more
@@ -330,12 +330,12 @@
     const day = (v) => mdy(v);
     const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
     $(".band h1").textContent = `Application › ${a.no}`;
-    $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face(photo, a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
+    $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face("", a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
       <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(a.card_no)} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
         ${rq && a.status === "FOR REVIEW" ? E.cardChanges(rq, em) : ""}<div id="apCard"></div></section>
       <section class="cps${papers ? "" : " two"}">
-        <article class="cp"><h4>Photo ${ok(photo, em.photo_path)}</h4><div class="cp-v pic">${photo ? `<img src="${esc(photo)}" alt="Photo of ${esc(a.name)}">${dated(photoOn)}` : ic("user")}</div>${way("photo", "Upload", "Take Photo", "camera")}</article>
-        <article class="cp"><h4>Signature ${ok(sign, signPath)}</h4><div class="cp-v">${sign ? `<img src="${esc(sign)}" alt="Signature of ${esc(a.name)}">${dated(signOn)}` : ic("edit")}</div>${self ? (edit ? `<div class="cp-b"><a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a></div>` : "") : way("signature", "Upload", "Sign Here", "edit")}</article>
+        <article class="cp"><h4>Photo <span id="cpPhotoOk"></span></h4><div class="cp-v pic" id="cpPhoto"><span class="spin sm"></span></div>${way("photo", "Upload", "Take Photo", "camera")}</article>
+        <article class="cp"><h4>Signature <span id="cpSignOk"></span></h4><div class="cp-v" id="cpSign"><span class="spin sm"></span></div>${self ? (edit ? `<div class="cp-b"><a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a></div>` : "") : way("signature", "Upload", "Sign Here", "edit")}</article>
         ${papers ? `<article class="cp"><h4>Valid ID ${ok(ids.length)}</h4><div class="cp-f">${E.filesHtml(ids, "No ID yet.", (f) => dated(f.created_at))}</div>${way("valid_id", "Upload", "Take Photo", "camera")}</article>
         <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f">${E.filesHtml(reqs, "No requirements yet.", (f) => dated(f.created_at))}</div><select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>${way("requirement", "Upload", "Take Photo", "camera")}</article>` : ""}</section>
       <section class="ap-info"><article><h4>Application</h4><div class="ap-facts">${fact("Type", KIND[a.kind])}${fact("Applied", day(a.created_at))}${fact("Card", a.card_type ? TYPE[a.card_type] : "")}${fact("Valid For", MONTHS[a.valid_months])}${fact("Card No", a.card_no)}${fact("Valid Until", day(a.valid_until))}
@@ -343,6 +343,14 @@
         <article><h4>Details</h4><div class="ap-facts">${fact("Date of Birth", day(em.date_of_birth))}${fact("Phone", em.phone)}${fact("Government ID", em.id_type)}${fact("ID No", em.id_number)}${fact("Blood Group", em.blood_group)}${fact("Emergency Contact", em.emergency_name)}${fact("Emergency Phone", em.emergency_phone)}${fact("Date Hired", day(em.date_hired))}</div></article>
         <article><h4>Progress</h4><ol class="ap-log">${log.map(([l, at, by]) => `<li><b>${l}</b><span>${esc(day(at))}${by ? ` · ${esc(by)}` : ""}</span></li>`).join("")}</ol></article></section>
       <div class="btnrow rec-foot"><a class="btn" href="#employee/${esc(em.id)}">${ic("user")} Employee</a><button type="button" class="btn" data-act="paper">${ic("print")} Application Form</button>${open && a.step <= 3 && a.status !== "FOR REVIEW" ? btn("cancel", "x", "Cancel Application", "danger") : ""}${E.closeBtns("#applications")}</div>`;
+    pics.then(([p, s]) => {
+      if (!here() || !$("#cpPhoto")) return;
+      for (const [at, x, name, icon] of [["Photo", p, "Photo", "user"], ["Sign", s, "Signature", "edit"]]) {
+        $(`#cp${at}Ok`).outerHTML = ok(x.url, x.path || "");
+        $(`#cp${at}`).innerHTML = x.url ? `<img src="${esc(x.url)}" alt="${name} of ${esc(a.name)}">${dated(x.on)}` : ic(icon);
+      }
+      if (p.url) $(".ap-head .ap-pic").outerHTML = face(p.url, a.name);
+    });
     E.bindFiles($("#main"));
     // the card itself, from the proof on: its picture and the buttons of the steps after it
     if (a.card_id && (open || a.status === "ACTIVE")) E.idCardTab(em, $("#apCard"), again, { app: a });

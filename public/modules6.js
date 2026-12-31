@@ -741,19 +741,19 @@
   V.collection = async (id) => {
     E.shell("collection", "Collection Voucher", busy());
     const here = E.stillHere();
+    // 3.99.426: printed = locked for staff (only the Director changes it); every change is a new version (SQL 179)
+    const more = Promise.all([
+      Promise.resolve(sb.rpc("doc_version", { p_id: id })).then((r) => (r.error ? null : r.data), () => null),
+      isAdmin() ? Promise.resolve(sb.from("record_changes").select("action, changes, previous, actor_name, created_at").eq("target_id", id).in("action", ["edited", "correction", "correction approved"]).order("created_at")).then((r) => r.data || [], () => []) : [],
+      // 3.99.664: a change of this voucher waiting for the Director (SQL 238; the Director and the person who asked see it)
+      Promise.resolve(sb.from("edit_requests").select("id, request_no, body, requested_by_name, created_at").eq("target_id", id).eq("status", "pending").maybeSingle()).then((r) => r.data || null, () => null)]);
     const { data: v, error } = await sb.from("collection_vouchers").select("*").eq("id", id).maybeSingle();
     if (!here()) return;
     if (error && notSet(error)) { $("#main").innerHTML = needUpdate; return; }
     if (!v) { $("#main").innerHTML = `<div class="empty">Collection voucher not found. <a href="#cvouchers">Back to Collection Vouchers</a></div>`; return; }
     const url = v.receipt_path ? (await E.signedMap([v.receipt_path])).get(v.receipt_path) || "" : "";
-    if (!here()) return;
     const isPdf = /\.pdf$/i.test(v.receipt_path || "");
-    // 3.99.426: printed = locked for staff (only the Director changes it); every change is a new version (SQL 179)
-    const [ver, vers, waiting] = await Promise.all([
-      Promise.resolve(sb.rpc("doc_version", { p_id: v.id })).then((r) => (r.error ? null : r.data), () => null),
-      isAdmin() ? Promise.resolve(sb.from("record_changes").select("action, changes, previous, actor_name, created_at").eq("target_id", v.id).in("action", ["edited", "correction", "correction approved"]).order("created_at")).then((r) => r.data || [], () => []) : [],
-      // 3.99.664: a change of this voucher waiting for the Director (SQL 238; the Director and the person who asked see it)
-      Promise.resolve(sb.from("edit_requests").select("id, request_no, body, requested_by_name, created_at").eq("target_id", v.id).eq("status", "pending").maybeSingle()).then((r) => r.data || null, () => null)]);
+    const [ver, vers, waiting] = await more;
     if (!here()) return;
     const locked = false; // 3.99.503: no lock after print (a printed voucher can still be changed; every change is a new version)
     const FIELD = { cv_date: "Date", received_from: "Received From", amount: "Amount", method: "Method", reference_no: "Reference No", note: "Note", customer_id: "Customer", employee_id: "Employee", payer_no: "Account / ID No" };
