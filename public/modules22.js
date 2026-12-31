@@ -11,7 +11,7 @@
   const E = window.EO, V = window.EO_VIEWS;
   const { sb, S, esc, peso, mdy, $, $$, isAdmin, ic, busy, fullName, toast, fail } = E;
 
-  const STEPS = [["Apply & Pay", "wallet"], ["Verify & Capture", "camera"], ["Approve", "idcard"], ["Print Card", "print"], ["Release & Activate", "verified"]];
+  const STEPS = [["Pay", "Paid", "wallet"], ["Verify", "Verified", "camera"], ["Approve", "Approved", "idcard"], ["Print", "Printed", "print"], ["Release", "Active", "verified"]];
   const KIND = { new: "NEW EMPLOYEE", renewal: "RENEWAL", reissue: "REAPPLY" };
   const TONE = { wait: "pending", go: "ongoing", ok: "approved", bad: "rejected" };
   const MONTHS = { 3: "3 MONTHS", 6: "6 MONTHS", 12: "1 YEAR", 24: "2 YEARS" };
@@ -20,16 +20,21 @@
   const NEED = `<div class="empty">Applications are not ready. Server update 344 is missing.</div>`;
   const bad = (error, text) => fail(error, error?.code === "PGRST202" ? "Server update 344 is missing" : text);
   // 3.99.873: the portal says "card", not "proof" (asked by EMON HASAN); the server (SQL 344) still sends its first words
-  const SAY = { "READY FOR PROOF": "MAKE THE CARD", "PROOF TO APPROVE": "READY TO APPROVE" };
+  // 3.99.888: every status in one or two words; "TO ..." is work that waits (asked by EMON HASAN)
+  const SAY = { "CHOOSE THE CARD": "CHOOSE CARD", "WAITING FOR PAYMENT": "TO PAY", "READY TO VERIFY": "TO VERIFY", "READY FOR PROOF": "MAKE CARD", "PROOF TO APPROVE": "TO APPROVE",
+    "READY TO PRINT": "TO PRINT", "READY TO RELEASE": "TO RELEASE", "READY TO ACTIVATE": "RELEASED" };
   const apps = (args = {}) => Promise.resolve(sb.rpc("application_list", args)).then((r) => (r.error ? { error: r.error, rows: [] } : { rows: (r.data || []).map((a) => ({ ...a, status: SAY[a.status] || a.status })) }), (error) => ({ error, rows: [] }));
   const statusPill = (a) => `<span class="pill ${TONE[a.tone] || "pending"}">${esc(a.status)}</span>`;
 
-  // the five steps with the place of this application; small: only the line of dots (on a list or a profile)
-  const stepBar = (a, small = false) => {
-    const at = a.tone === "ok" ? 6 : a.step;
-    return `<ol class="ap5${small ? " sm" : ""}${a.tone === "bad" ? " bad" : ""}" aria-label="Step ${a.step} of 5, ${esc(a.status)}">${STEPS.map(([l, icon], i) => {
-      const n = i + 1, s = n < at ? "done" : n === at ? "now" : "";
-      return `<li class="${s}"${s === "now" ? ' aria-current="step"' : ""}><i>${s === "done" ? ic("check") : small ? "" : ic(icon)}</i>${small ? "" : `<b>${esc(s === "done" && l === "Approve" ? "Approved" : l)}</b>`}</li>`; }).join("")}</ol>`;
+  // 3.99.888: the five steps (asked by EMON HASAN: new look and words): what is still to do has the word of the button, what is
+  // done has the past word and its day. small: only the line of five (on a list or a profile); note: with "Step 3 of 5" under it
+  const stepWord = (a) => (a.tone === "ok" ? "Done" : `Step ${a.step} of 5`);
+  const stepBar = (a, small = false, note = false) => {
+    const at = a.tone === "ok" ? 6 : a.step, days = [a.bill?.paid_on, a.verified_at, a.proof_at, a.received_at, a.activated_at];
+    const bar = `<ol class="ap5${small ? " sm" : ""}${a.tone === "bad" ? " bad" : ""}" aria-label="${stepWord(a)}, ${esc(a.status)}">${STEPS.map(([todo, done, icon], i) => {
+      const n = i + 1, s = n < at ? "done" : n === at ? "now" : "", day = s === "done" && days[i] ? manilaDay(days[i]) : "";
+      return `<li class="${s}"${s === "now" ? ' aria-current="step"' : ""}>${small ? "" : `<i>${ic(s === "done" ? "check" : s === "now" && a.tone === "bad" ? "x" : icon)}</i><span><b>${s === "done" ? done : todo}</b><small>${s === "now" ? (a.tone === "bad" ? "Stopped" : "Now") : esc(day)}</small></span>`}</li>`; }).join("")}</ol>`;
+    return note ? `<span class="ap5-n">${bar}<small>${stepWord(a)}</small></span>` : bar;
   };
 
   // ---------- upload or camera ----------
@@ -263,13 +268,13 @@
     let f = rows.some((a) => !a.finished) ? "open" : "all";
     const inStep = (k) => (k === "all" ? rows : k === "open" ? rows.filter((a) => !a.finished) : rows.filter((a) => !a.finished && a.step === k));
     const draw = () => {
-      $("#apFlow").innerHTML = [["open", "Open", "t_description"], ...STEPS.map(([l, i], n) => [n + 1, l, i]), ["all", "All", "menu"]].map(([k, l, i]) => {
+      $("#apFlow").innerHTML = [["open", "Open", "t_description"], ...STEPS.map(([l, , i], n) => [n + 1, l, i]), ["all", "All", "menu"]].map(([k, l, i]) => {
         const n = inStep(k).length, w = typeof k === "number" && inStep(k).some((a) => a.tone === "wait");
         return `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}${w ? " wait" : ""}" aria-pressed="${k === f}">${ic(i)}<b>${n}</b><span>${esc(l)}</span></button>`; }).join("");
       $$("#apFlow button").forEach((b) => (b.onclick = () => { f = +b.dataset.f || b.dataset.f; draw(); }));
       const q = $("#apQ").value.trim(), list = (q ? rows : inStep(f)).filter((a) => E.finds([a.name, a.no, a.employee_no, a.card_no, a.position], q));
       $("#apRes").innerHTML = list.length ? `<div class="ap-list">${list.slice(0, 200).map((a) => `<a class="ap-row ${esc(a.tone)}" href="#application/${esc(a.id)}">${face(pics.get(a.photo_path), a.name)}
-          <span class="ap-who"><b>${esc(a.name)}</b><small>${esc(KIND[a.kind] || "")} · <span class="mono">${esc(a.no)}</span></small></span>${stepBar(a, true)}
+          <span class="ap-who"><b>${esc(a.name)}</b><small>${esc(KIND[a.kind] || "")} · <span class="mono">${esc(a.no)}</span></small></span>${stepBar(a, true, true)}
           <span class="ap-st">${statusPill(a)}<small>${esc(mdy(a.created_at))}</small></span></a>`).join("")}</div>` : `<div class="empty">${q ? "No application matches." : f === "all" ? "No applications yet." : "No application is at this step."}</div>`;
       E.setRecords(`Applications: ${list.length}`);
     };
@@ -279,19 +284,18 @@
   // ---------- one application ----------
   // what each status waits for: the title of the box and its line
   const NOW = {
-    "FOR REVIEW": ["Review the application", "Take the signed paper and press Verify."],
-    "CHOOSE THE CARD": ["Choose the card", "The card type and its months make the bill."],
-    "WAITING FOR PAYMENT": ["Receive the payment", "Open the bill, print it and scan its QR code to receive the payment."],
-    "BILL EXPIRED": ["The bill has expired", "Open it for 30 more days, or choose the card again."],
+    "FOR REVIEW": ["Review the application", "Hold the signed paper, then press Verify."],
+    "CHOOSE CARD": ["Choose the card", "The card type and months make the bill."],
+    "TO PAY": ["Receive the payment", "Print the bill, then scan its QR code."],
+    "BILL EXPIRED": ["The bill has expired", "Give 30 more days or change the card."],
     "PHOTO NEEDED": ["Add the photo", ""], "SIGNATURE NEEDED": ["Add the signature", ""], "ID NEEDED": ["Add the valid ID", ""],
-    "READY TO VERIFY": ["Verify the application", "Compare the details with the ID, the photo and the signature."],
-    "MAKE THE CARD": ["Make the card", "You see the card before it is printed."],
-    "READY TO APPROVE": ["Approve the card", "Check the name, position, photo and signature on both sides."],
-    "READY TO PRINT": ["Print the card", ""], PRINTING: ["The card is at the printer", ""],
-    "READY TO RELEASE": ["Release the card", "Print the release paper, have it signed, then add the signed paper."],
-    RELEASED: ["The card is released", "Scan the QR code on the back of the card to make it active."],
-    "READY TO ACTIVATE": ["Activate the card", "Scan the QR code on the back of the card."], // before SQL 345
-    ACTIVE: ["The card is active", ""], EXPIRED: ["The card has expired", ""], "ON HOLD": ["The card is on hold", ""], REPLACED: ["A newer card is in use", ""]
+    "TO VERIFY": ["Verify the employee", "Compare the details with the ID, photo and signature."],
+    "MAKE CARD": ["Make the card", "You check it before it is printed."],
+    "TO APPROVE": ["Approve the card", "Check the name, position, photo and signature."],
+    "TO PRINT": ["Print the card", "Send it to the printer."], PRINTING: ["The card is at the printer", "Press Received when the card is in the office."],
+    "TO RELEASE": ["Release the card", "Print the paper, let the employee sign it, then add it here."],
+    RELEASED: ["Activate the card", "Scan the QR code on the back of the card."],
+    ACTIVE: ["The card is active", ""], CANCELLED: ["Application cancelled", ""], REJECTED: ["Application rejected", ""], EXPIRED: ["The card has expired", ""], "ON HOLD": ["The card is on hold", ""], REPLACED: ["A newer card is in use", ""]
   };
   V.application = async (id) => {
     if (!isAdmin()) { location.hash = "employees"; return; }
@@ -309,16 +313,16 @@
     const again = () => { if (here()) V.application(id); };
     const ids = files.filter((f) => f.kind === "valid_id"), reqs = files.filter((f) => f.kind === "requirement");
     const self = em.profile_id && em.profile_id === S.profile.id, open = !a.finished, edit = open && a.step <= 3; // printed: nothing of the card changes any more
-    const [title, line] = NOW[a.status] || [a.status, a.cancel_note || ""];
+    const [title, say] = NOW[a.status] || [a.status, ""], line = say || a.cancel_note || "";
     const b = a.bill, btn = (act, icon, label, cls = "") => `<button type="button" class="btn ${cls}" data-act="${act}">${ic(icon)} ${label}</button>`;
     const acts = {
       "FOR REVIEW": btn("reject", "x", "Reject", "danger") + btn("review", "shield", "Verify", "primary"),
-      "CHOOSE THE CARD": btn("card", "idcard", "Choose Card", "primary"),
-      "WAITING FOR PAYMENT": btn("card", "idcard", "Change Card") + (b ? `<a class="btn primary" href="#collection/${esc(b.id)}">${ic("receipt")} Open Bill</a>` : ""),
+      "CHOOSE CARD": btn("card", "idcard", "Choose Card", "primary"),
+      "TO PAY": btn("card", "idcard", "Change Card") + (b ? `<a class="btn primary" href="#collection/${esc(b.id)}">${ic("receipt")} Open Bill</a>` : ""),
       "BILL EXPIRED": btn("card", "idcard", "Change Card") + btn("days", "clock", "30 More Days", "primary"),
-      "READY TO VERIFY": btn("verify", "check", "Verify & Approve", "primary"),
-      "MAKE THE CARD": btn("proof", "idcard", "Make Card", "primary"),
-      "READY TO APPROVE": `<a class="btn" href="#editemployee/${esc(em.id)}">${ic("edit")} Edit Details</a>` + btn("proofok", "check", "Approve", "primary")
+      "TO VERIFY": btn("verify", "check", "Verify", "primary"),
+      "MAKE CARD": btn("proof", "idcard", "Make Card", "primary"),
+      "TO APPROVE": `<a class="btn" href="#editemployee/${esc(em.id)}">${ic("edit")} Edit Details</a>` + btn("proofok", "check", "Approve", "primary")
     }[a.status] || "";
     // 3.99.856: the ID and the requirements are uploaded while applying (steps 1 and 2). From the proof on they are not shown
     // here (asked by EMON HASAN); the files stay in the employee's Information tab
@@ -328,7 +332,7 @@
     const dated = (at) => (at ? `<span class="cp-d">${ic("lock")} ${esc(manilaDay(at))}</span>` : "");
     const fact = (l, v) => (v ? `<div><small>${l}</small><b>${esc(v)}</b></div>` : "");
     const day = (v) => mdy(v);
-    const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Approved", a.proof_at, a.proof_by], ["Sent to printing", a.printing_at], ["Received at the office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
+    const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Approved", a.proof_at, a.proof_by], ["Sent to Print", a.printing_at], ["Received at Office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
     $(".band h1").textContent = `Application › ${a.no}`;
     $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face("", a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
       <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(a.card_no)} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
@@ -341,7 +345,7 @@
       <section class="ap-info"><article><h4>Application</h4><div class="ap-facts">${fact("Type", KIND[a.kind])}${fact("Applied", day(a.created_at))}${fact("Card", a.card_type ? TYPE[a.card_type] : "")}${fact("Valid For", MONTHS[a.valid_months])}${fact("Card No", a.card_no)}${fact("Valid Until", day(a.valid_until))}
           ${b ? `<div><small>${b.status === "paid" ? "Receipt" : "Bill"}</small><b><a href="#collection/${esc(b.id)}">${esc(b.no)}</a></b></div>${fact("Amount", `PHP ${peso(b.amount)}`)}${b.status === "paid" ? "" : fact("Pay Before", day(b.pay_by))}` : ""}</div></article>
         <article><h4>Details</h4><div class="ap-facts">${fact("Date of Birth", day(em.date_of_birth))}${fact("Phone", em.phone)}${fact("Government ID", em.id_type)}${fact("ID No", em.id_number)}${fact("Blood Group", em.blood_group)}${fact("Emergency Contact", em.emergency_name)}${fact("Emergency Phone", em.emergency_phone)}${fact("Date Hired", day(em.date_hired))}</div></article>
-        <article><h4>Progress</h4><ol class="ap-log">${log.map(([l, at, by]) => `<li><b>${l}</b><span>${esc(day(at))}${by ? ` · ${esc(by)}` : ""}</span></li>`).join("")}</ol></article></section>
+        <article><h4>History</h4><ol class="ap-log">${log.map(([l, at, by]) => `<li${/Cancelled/.test(l) ? ' class="no"' : ""}><b>${l}</b><span>${esc(day(at))}${by ? ` · ${esc(by)}` : ""}</span></li>`).join("")}</ol></article></section>
       <div class="btnrow rec-foot"><a class="btn" href="#employee/${esc(em.id)}">${ic("user")} Employee</a><button type="button" class="btn" data-act="paper">${ic("print")} Application Form</button>${open && a.step <= 3 && a.status !== "FOR REVIEW" ? btn("cancel", "x", "Cancel Application", "danger") : ""}${E.closeBtns("#applications")}</div>`;
     pics.then(([p, s]) => {
       if (!here() || !$("#cpPhoto")) return;
@@ -365,7 +369,7 @@
       days: (el) => call(el, "application_start", { p_employee: em.id, p_type: a.card_type, p_months: a.valid_months }, `Bill ${b?.no || ""} can be paid for 30 more days.`, "Could not open the bill again"),
       verify: async (el) => {
         const news = em.approval_status === "pending" ? "<br><br>The employee is approved and the login opens." : "";
-        if (await E.confirmBox(`The details of <b>${esc(a.name)}</b> match the ID, the photo and the signature?${news}`, { title: "Verify & Approve", ok: "Verify & Approve" })) call(el, "application_verify", { p_id: id }, "Verified.", "Could not verify");
+        if (await E.confirmBox(`The details of <b>${esc(a.name)}</b> match the ID, the photo and the signature?${news}`, { title: "Verify", ok: "Verify" })) call(el, "application_verify", { p_id: id }, "Verified.", "Could not verify");
       },
       proof: async (el) => { await call(el, "application_generate", { p_id: id }, "The card is made. Check both sides.", "Could not make the card"); E.eoidsReady?.(true); },
       proofok: (el) => call(el, "application_proof_ok", { p_id: id }, "Approved. Print the card.", "Could not approve the card"),
@@ -396,12 +400,13 @@
     const { rows, error } = await apps({ p_employee: em.id }), now = rows.find((x) => !x.finished), a = open ? now : rows[0];
     if (!el.isConnected) return now;
     if (!a || (!open && now)) { el.innerHTML = error && no344(error) ? NEED : ""; return now; }
-    el.innerHTML = `<a class="ap-strip ${esc(a.tone)}" href="#application/${esc(a.id)}"><span class="ap-who"><small>APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a, true)}<span class="btn small primary">Open</span></a>`;
+    el.innerHTML = `<a class="ap-strip ${esc(a.tone)}" href="#application/${esc(a.id)}"><span class="ap-who"><small>APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a, true, true)}<span class="btn small primary">Open</span></a>`;
     return now;
   }
   // My Profile: the employee sees the steps of the own open application
   async function myApplication(el) {
     const { data: a } = await sb.rpc("my_application");
+    if (a) a.status = SAY[a.status] || a.status; // the same words as the office
     if (!a || a.finished || !el?.isConnected) return;
     el.innerHTML = `<section class="ap-strip ap-mine ${esc(a.tone)}"><span class="ap-who"><small>MY APPLICATION <span class="mono">${esc(a.no)}</span></small><b>${esc(a.status)}</b></span>${stepBar(a)}</section>`;
   }

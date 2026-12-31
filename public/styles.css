@@ -8025,17 +8025,6 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
 .pr-bar .grow { flex: 1; } .pr-month { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #d8e1ef; border-radius: 12px; background: #fff; } .pr-month .ic { width: 18px; height: 18px; color: #1d4fb0; }
 #main .pr-month input { width: auto; min-width: 170px; margin: 0; padding: 10px 0; border: 0; background: none; box-shadow: none; }
 /* the five steps */
-.ap5 { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; }
-.ap5 li { position: relative; display: grid; justify-items: center; gap: 7px; color: #7a879f; text-align: center; }
-.ap5 li + li::before { content: ""; position: absolute; top: 18px; right: calc(50% + 24px); left: calc(-50% + 24px); height: 3px; border-radius: 2px; background: #dfe6f1; }
-.ap5 li.done::before, .ap5 li.now::before { background: #1e8e4e; }
-.ap5 i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #edf1f8; color: #7a879f; } .ap5 i .ic { width: 20px; height: 20px; }
-.ap5 b { font-size: 12.5px; line-height: 1.25; }
-.ap5 .done { color: #17794a; } .ap5 .done i { background: #1e8e4e; color: #fff; }
-.ap5 .now { color: #10203f; } .ap5 .now i { background: #1d4fb0; color: #fff; box-shadow: 0 0 0 4px #dbe6fb; }
-.ap5.bad .now i { background: #b3261e; box-shadow: 0 0 0 4px #fbe3e1; }
-.ap5.sm { display: inline-grid; grid-template-columns: repeat(5, 18px); gap: 4px; } .ap5.sm li { gap: 0; } .ap5.sm li + li::before { content: none; }
-.ap5.sm i { width: 18px; height: 6px; border-radius: 3px; background: #dfe6f1; box-shadow: none; } .ap5.sm i .ic { display: none; } .ap5.sm .done i { background: #1e8e4e; } .ap5.sm .now i { background: #f2b705; } .ap5.sm.bad .now i { background: #b3261e; }
 /* the list of applications */
 .ap-flow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
 #main .ap-flow button { position: relative; display: grid; justify-items: start; gap: 1px; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid #e3e9f4; border-radius: 16px; background: #fff; box-shadow: none; color: #4a5875; font: inherit; text-align: left; cursor: pointer; }
@@ -8093,9 +8082,8 @@ a.fig:hover { background: #f7f9fd; } .fig.warn span { color: #8a5a00; font-weigh
   #main .emp-nav.emp-nav2, #main .emp-nav.emp-nav2.five { display: flex; gap: 0; padding: 0 2px; } #main .emp-nav.emp-nav2 a, #main .emp-nav.emp-nav2.five a { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 7px 2px; font-size: 10.5px; }
   .figs { grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-auto-columns: auto; } .fig { padding: 11px 14px; } .fig b { font-size: 17px; } .fig:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .panel { padding: 14px 10px; } .pr-month { flex: 1 1 100%; } .pr-bar .grow { display: none; } #main .pr-bar .btn { flex: 1 1 auto; justify-content: center; }
-  .ap5 b { font-size: 10.5px; } .ap5 li + li::before { right: calc(50% + 20px); left: calc(-50% + 20px); top: 15px; } .ap5:not(.sm) i { width: 32px; height: 32px; } .ap5:not(.sm) i .ic { width: 17px; height: 17px; }
   .ap-flow { grid-template-columns: repeat(7, 104px); overflow-x: auto; margin-inline: -14px; padding: 0 14px; scrollbar-width: none; } #main .ap-flow button { padding: 10px 12px; }
-  .ap-row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 12px 14px; } .ap-row .ap-pic { grid-row: 1 / 3; } .ap-row > .ap5 { display: none; } .ap-row .ap-st { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .ap-row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 12px 14px; } .ap-row .ap-pic { grid-row: 1 / 3; } .ap-row .ap-st { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .ap-head { padding: 14px 12px 16px; } .ap-top { flex-wrap: wrap; gap: 12px; } .ap-top .ap-who { min-width: 180px; } .ap-top .ap-who h2 { font-size: 19px; } .ap-now { padding: 14px; } .ap-do .btnrow, .ap-now .btnrow.ap-steps { width: 100%; } #main .ap-now .btnrow .btn { flex: 1 1 auto; justify-content: center; }
   .cps { gap: 10px; } .cp { padding: 11px; } .cp:nth-child(n+3) { grid-column: 1 / -1; } .cp:nth-child(n+3) .empty { min-height: 0; } #main .cp:nth-child(n+3) .cp-b { grid-auto-flow: column; } .cam { height: 46vh; } #main .cp-b { grid-auto-flow: row; } .ap-info { grid-template-columns: minmax(0, 1fr); } .ap-strip { flex-wrap: wrap; gap: 8px 14px; } .ap-strip .ap-who { flex: 1 1 100%; } .ap-strip .btn { margin-left: auto; } .ep-app { margin: 0 16px 14px; }
   .way.three { grid-template-columns: 1fr; } .way.three .way-b { grid-template-columns: auto 1fr; justify-items: start; align-items: center; min-height: 64px; padding: 10px 18px; } .ppk-add .btn, #main .ppk-add select { flex: 1 1 140px; justify-content: center; } #main .ppk-add select { flex-basis: 100%; } .prq .btnrow { width: 100%; } .prq .btnrow .btn { flex: 1; justify-content: center; }
@@ -8675,7 +8663,6 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main :is(.summary-box, .qc-score, .ct-msg, .trk-asg, .og-now, .oh-now, .dw, .dob), .modal :is(.summary-box, .dw, .dob) { border-color: transparent; background: var(--eo-fill) !important; }
   #main .todo-h > b, #main .co-months > button.on, #main legend > i { background: #dfe7f1 !important; color: var(--eo-deep) !important; }
   #main .tabs .tt-n { background: var(--eo-fill); color: var(--eo-ink); }
-  #main .ap5 li.now i { background: var(--eo-gold); color: var(--eo-ink); box-shadow: none; } #main .ap5:not(.sm) li:not(.now, .done) i { background: var(--eo-fill); } #main .ap5 li:not(.done, .now)::before { background: var(--eo-line); }
   .modal { --title-2: var(--eo-ink); } .modal :is(legend, h3, h4) { color: var(--eo-ink) !important; }
 }
 @media screen {
@@ -8719,8 +8706,6 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main .ap-head { border: 0; border-radius: 20px; background: var(--eo-card); }
   #main .ap-head .ap-pic { background: var(--eo-fill); color: var(--eo-blue); }
   #main .ap-head .ap-who h2 { color: var(--eo-ink); font-size: 21px; } #main .ap-head .ap-who :is(small, span) { color: var(--eo-soft); font-weight: 500; }
-  #main .ap-head .ap5 li b { color: var(--eo-soft); } #main .ap-head .ap5 li:is(.done, .now) b { color: var(--eo-ink); }
-  #main .ap-head .ap5 li:not(.done) i { background: var(--eo-fill); color: var(--eo-ink); box-shadow: none; } #main .ap-head .ap5 li.now i { background: var(--eo-gold); color: var(--eo-ink); }
   #main .ap-now { border: 0; border-radius: 18px; background: var(--eo-card); } #main .ap-now.wait { background: #fff8e3; } #main .ap-now.bad { background: #fdf0ee; }
   #main .ap-now .ap-card { background: transparent; padding: 0; }
   #main :is(.cp, .ap-info article, .ap-list) { border: 0; border-radius: 18px; }
@@ -8896,4 +8881,34 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #app #drawer a:is([href="#stock"], [href="#inventory"], [href="#modina"]) .ic { color: #9d512b; fill: #9d512b; }
   #app #drawer a:is([href="#verify"], [href="#requests"], [href="#messages"]) .ic { color: #287070; fill: #287070; }
   #app #drawer a:is([href="#corrections"]) .ic { color: #a24860; fill: #a24860; }
+}
+
+/* ===================== 3.99.888: THE EOID STEPS (EMON HASAN, 2026-12-31: "EOID all progress wording style redesign") =====================
+   Five boxes in a line: green = done with its day, gold = now, grey = still to come, red = stopped. The same colours on the
+   small line of five (lists, profiles), the step filters and the status. */
+.ap5 { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; }
+.ap5:not(.sm) li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 60px; padding: 9px 12px; box-sizing: border-box; border-radius: 14px; background: #efeeea; color: #5f6a79; }
+.ap5 i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fcfbf9; color: inherit; } .ap5 i .ic { width: 19px; height: 19px; color: inherit; fill: currentColor; }
+.ap5 span { display: grid; min-width: 0; } .ap5 b { font-size: 14px; line-height: 1.25; } .ap5 small { font-size: 12px; line-height: 1.3; } .ap5 small:empty { display: none; }
+.ap5:not(.sm) .done { background: #e0efe4; color: #2b6243; } .ap5:not(.sm) .done i { background: #2f8a55; color: #fff; }
+.ap5:not(.sm) .now { background: #f0c251; color: #29323f; } .ap5:not(.sm) .now small { font-weight: 700; }
+.ap5.bad:not(.sm) .now { background: #f8dcd8; color: #8f2219; } .ap5.bad:not(.sm) .now i { background: #b3261e; color: #fff; }
+.ap5.sm { display: inline-grid; grid-template-columns: repeat(5, 20px); gap: 3px; } .ap5.sm li { height: 7px; border-radius: 4px; background: #dedcd5; }
+.ap5.sm .done { background: #2f8a55; } .ap5.sm .now { background: #f0b429; } .ap5.sm.bad .now { background: #b3261e; }
+.ap5-n { display: grid; justify-items: start; gap: 5px; } .ap5-n small { font-size: 12px; line-height: 1.2; color: #5f6a79; white-space: nowrap; }
+@media screen {
+  #main#main .ap-flow > button:nth-child(2) .ic { color: #9d512b; fill: #9d512b; } #main#main .ap-flow > button:nth-child(3) .ic { color: #376a9f; fill: #376a9f; }
+  #main#main .ap-flow > button:nth-child(4) .ic { color: #8a610b; fill: #8a610b; } #main#main .ap-flow > button:nth-child(5) .ic { color: #6c549f; fill: #6c549f; }
+  #main#main .ap-flow > button:nth-child(6) .ic { color: #357350; fill: #357350; }
+  #main#main .ap-flow > button.on { background: #dfe7f1 !important; }
+  #main .ap-log li.no::before { background: #b3261e; }
+}
+@media screen and (max-width: 760px) {
+  .ap5:not(.sm) { gap: 5px; } .ap5:not(.sm) li { flex-direction: column; justify-content: center; gap: 5px; min-height: 74px; padding: 8px 2px; border-radius: 12px; text-align: center; }
+  .ap5 i { width: 30px; height: 30px; } .ap5 i .ic { width: 17px; height: 17px; } .ap5 b { font-size: 12.5px; } .ap5:not(.sm) small { display: none; }
+  .ap-row > .ap5-n { grid-column: 2; display: flex; align-items: center; gap: 8px; } .ap-row .ap-pic { grid-row: 1 / 4; }
+  /* all seven filters are seen without sliding: Open and All, under them the five steps in a line */
+  #main .ap-flow { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-inline: 0; padding: 0; overflow: visible; }
+  #main .ap-flow > button { grid-column: span 2; justify-items: center; padding: 9px 2px; text-align: center; } #main .ap-flow > button:is(:first-child, :last-child) { grid-column: span 5; order: -1; }
+  #main .ap-flow .wait::after { top: 9px; right: 9px; width: 8px; height: 8px; }
 }

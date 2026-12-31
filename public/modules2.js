@@ -64,7 +64,7 @@
     const sameAddr = !ed || preL === perL;
     E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Application", `
       <form class="window" id="neForm" novalidate><div class="wtitle">${ed ? "Employee Details" : "Employee Registration Application"}</div><div class="wbody">
-        ${ed ? "" : E.appStepBar({ step: 1, tone: "wait", status: "APPLY & PAY" })}
+        ${ed ? "" : E.appStepBar({ step: 1, tone: "wait", status: "NEW APPLICATION" })}
         <div class="summary-box"><div class="fields wide"><span>EOID</span><b>${ed ? esc(E.eoidNo(x.employee_no) || "Given with the ID card") : "Given with the ID card"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
         <fieldset class="opt"><legend>Personal Details</legend><div class="formgrid">
           <div class="fields wide">

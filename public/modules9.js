@@ -572,14 +572,14 @@
     // RELEASE prints the release paper; after it, Scan or Upload the signed paper (1 to 3 pages), also on another device than the one that printed it. 3.99.577: the ID card is free (no fee)
     const relKey = `eo-rel-${card?.id || ""}`;
     const released = (() => { try { return localStorage.getItem(relKey) === "1"; } catch (_) { return false; } })();
-    const relBtns = `${act("idfRecord", "Release", "print", released ? "" : "primary")}<label class="btn ${released ? "primary" : ""}" for="idfScan">${ic("camera")} Scan</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
-        <label class="btn" for="idfUp">${ic("upload")} Upload</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>`;
+    const relBtns = `${act("idfRecord", "Print Paper", "print", released ? "" : "primary")}<label class="btn ${released ? "primary" : ""}" for="idfScan">${ic("camera")} Scan Paper</label><input type="file" id="idfScan" accept="image/*" capture="environment" multiple hidden>
+        <label class="btn" for="idfUp">${ic("upload")} Upload Paper</label><input type="file" id="idfUp" accept="image/*,application/pdf" multiple hidden>`;
     const stepBtns = !card ? "" : {
-      generated: `${act("idfPrint", "Send to Printing", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
-      waiting_print: act("idfArrived", "Received at Office", "check", "primary"),
-      arrived: act("idfReceived", "Received at Office", "check", "primary"),
+      generated: `${act("idfPrint", "Send to Print", "send", "primary")}${list.some((c) => c.status === "replaced") && !card.print_count ? act("idfUndo", "Undo New ID", "x") : ""}`,
+      waiting_print: act("idfArrived", "Received", "check", "primary"),
+      arrived: act("idfReceived", "Received", "check", "primary"),
       received: relBtns,
-      collected: act("idfActivate", "Scan Card & Activate", "check", "primary"),
+      collected: act("idfActivate", "Scan & Activate", "check", "primary"),
       old: relBtns }[at] || "";
     // its status (press it to check the chip again) and Revoke; not written or revoked: Write NFC
     const st = chip?.state || (chip?.unfinished ? "unfinished" : ""), nfcSt = !hasChip || !st ? "" : chipPill(chip, "idcChk", canWriteChip());
@@ -588,7 +588,7 @@
     const stamp = expired || em.frozen_at ? "" : at === "collected" ? " st-rel" : at === "active" ? " st-act" : "";
     if (app) {
       if (!card || card.id !== app.card_id) { el.innerHTML = ""; return; }
-      const proof = app.status === "READY TO APPROVE", print = proof || !["generated", "waiting_print", "arrived"].includes(at) ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
+      const proof = app.status === "TO APPROVE", print = proof || !["generated", "waiting_print", "arrived"].includes(at) ? "" : act("idcPrint", at === "generated" ? "Print File" : "Print Card", "print");
       el.innerHTML = `<div class="ap-card"><div class="idc-pair screen${stamp}">${front(d)}${back(d)}</div></div>${at === "active" ? (nfcBtn ? `<div class="btnrow ap-steps">${nfcBtn}</div>` : "") : `<div class="btnrow ap-steps">${proof ? "" : nfcBtn}${print}${proof ? "" : stepBtns}</div>`}`;
     } else el.innerHTML = `<div id="idcApp"></div>${em.frozen_at ? `<div class="idf-frozen">${ic("lock")}<div><b>${blockNo ? `BLOCKED · ${esc(blockNo)}` : "FROZEN"}</b><small>Since ${esc(mdy(em.frozen_at))}${em.frozen_by_name ? ` · by ${esc(em.frozen_by_name)}` : ""}${em.frozen_note && !blockNo ? ` · ${esc(em.frozen_note)}` : ""}. ${blockNo ? "The card is cancelled. Unblock first, then reapply." : "The card and the sign in stop until you press Unfreeze."}</small></div></div>` : ""}<div class="idc-panel">
         ${card ? "" : `<div class="empty">${em.status === "terminated" ? "No active ID card: the employee is terminated." : prevCard ? "No active ID card." : "No ID card yet."}</div>`}
@@ -635,10 +635,10 @@
     };
     // 3.99.577: the ID card is free: no fee is taken (SQL 220)
     if ($("#idfPrint", el)) $("#idfPrint", el).onclick = async () => {
-      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to printing?`, { title: "Send to Printing", ok: "Send to Printing" }))) return;
+      if (!(await E.confirmBox(`Send card <b>${esc(card.card_no)}</b> to the printer?`, { title: "Send to Print", ok: "Send to Print" }))) return;
       const { error } = await sb.rpc("card_send_printing", { p_card: card.id, p_fee: "auto" });
       if (error) return fail(error, "Could not send the card to printing");
-      toast("Sent to printing.");
+      toast("Sent to print.");
       again();
     };
     // 3.99.662: ONE step after printing: RECEIVED OFFICE (the card file is saved final, then arrived + received together)
