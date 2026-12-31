@@ -23,12 +23,11 @@
     if (limit != null && bal > limit + 0.004) reasons.push(`Over the credit limit: balance PHP ${peso(bal)} is above the limit PHP ${peso(limit)}.`);
     return { ok: !reasons.length, reasons, overdue, owed, bal, limit, today };
   }
-  const tr2 = (k, html) => `<tr><th>${esc(k)}</th><td>${html}</td></tr>`;
   // The person issuing: the Director's own signature is printed; anyone else signs the paper.
   // 3.99.27: the customer's verification QR code is at the bottom left, beside the signature (not in the header)
   const issuerBlock = (c) => {
     const sign = isAdmin() ? E.approvedBy(S.session?.user?.id, S.profile?.full_name, new Date().toISOString()) : null;
-    const qr = c?.public_id ? `<div class="ol-qr"><img src="${E.qrDataUrl(verifyUrl(c.public_id))}" alt="Verification QR code"><small>Scan to check this account</small></div>` : "";
+    const qr = c?.public_id ? `<div class="ol-qr"><img src="${E.qrDataUrl(verifyUrl(c.public_id))}" alt="Verification QR code"><small>Scan to check</small></div>` : "";
     return `<div class="ol-sign ${qr ? "" : "one"}">${qr}<div class="ol-auth${sign ? " has-sig" : ""}"><div class="ol-auth-name">${sign ? "" : esc(S.profile?.full_name || "")}</div><div class="line"></div>${sign ? E.sigMark({ ...sign, stamp: { ...(sign.stamp || { name: sign.name }), date: sign.at ? mdy(sign.at) : "" } }) : "Issued by · Authorized Representative"}</div></div>`; // 3.99.264: the stamp only (the date inside)
   };
   const codes = (c, no, qr = false) => `<div class="ph-codes"><div><img src="${E.pdf417DataUrl("EMONCUST|" + (c.account_no || c.application_no))}" alt="" class="ph-bar"><div class="mono">${esc(no)}</div></div>
@@ -174,17 +173,13 @@
         ${bal > 0.004 ? `has a <b>total outstanding balance of PHP ${peso(bal)}</b> (${esc(E.words(bal))}) as of <span class="nw">${esc(asOf)}</span>.`
           : bal < -0.004 ? `has <b>no outstanding balance</b> as of <span class="nw">${esc(asOf)}</span>: the account has paid PHP ${peso(-bal)} more than the amount owed (balance <b>PHP ${peso(bal)}</b>).`
           : `has <b>no outstanding balance</b> as of <span class="nw">${esc(asOf)}</span>. The account is fully paid.`}</p>
-      <div class="ol-sec">ACCOUNT DETAILS</div>
-      <table class="ol-grid"><tbody>${tr2("Name of Customer", esc(fullName(c)))}${tr2("Account No", esc(c.account_no || "—"))}
-        ${tr2("Account Status", esc(String(c.status || "").toUpperCase()))}${tr2("Account Opened", esc(mdy(c.application_date) || "—"))}</tbody></table>
-      <div class="ol-sec">ACCOUNT SUMMARY</div>
-      <table class="ol-grid"><tbody>${num(c.opening_balance) ? tr2("Opening Balance", php2(c.opening_balance)) : ""}${tr2("Total Invoiced", php2(b.total_invoiced))}
-        ${num(b.total_charges) ? tr2("Additional Charges", php2(b.total_charges)) : ""}${st ? tr2("Settlement Adjustments", `${st < 0 ? "−" : "+"} ${php2(Math.abs(st))}`) : ""}
-        ${tr2("Total Payments", `− ${php2(b.total_paid)}`)}${num(b.total_credits) ? tr2(`Credits / Discounts${ret ? " / Returns" : ""}`, `− ${php2(b.total_credits)}`) : ""}
-        ${tr2("Total Outstanding Balance", `<b>${php2(bal)}</b>`)}</tbody></table>
-      ${open.length ? `<div class="ol-sec">UNPAID INVOICES</div>
-      <table class="ol-grid ol-sched"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Overdue</th><th class="num">Balance (PHP)</th></tr></thead><tbody>
-        ${open.map((i) => `<tr><td class="nw">${esc(i.invoice_no)}</td><td>${esc(mdy(i.invoice_date))}</td><td>${esc(mdy(i.due_date) || "—")}</td><td class="num">${days(i.due_date) || "—"}</td><td class="num">${peso(i.balance)}</td></tr>`).join("")}</tbody></table>` : ""}
+      <div class="iv-doc"><div class="iv-two">
+      ${E.box("Account", E.cellRows([["Name of Customer", fullName(c)], ["Account No", c.account_no], ["Account Status", c.status], ["Account Opened", mdy(c.application_date)]], 1))}
+      ${E.box("Account Summary (PHP)", E.sumRows([["Opening Balance", num(c.opening_balance) ? peso(c.opening_balance) : ""], ["Total Invoiced", peso(b.total_invoiced)], ["Additional Charges", num(b.total_charges) ? peso(b.total_charges) : ""],
+        ["Settlement Adjustments", st ? `${st < 0 ? "−" : "+"} ${peso(Math.abs(st))}` : ""], ["Total Payments", `− ${peso(b.total_paid)}`], [`Credits / Discounts${ret ? " / Returns" : ""}`, num(b.total_credits) ? `− ${peso(b.total_credits)}` : ""], ["Balance", peso(bal), "bal"]]))}</div>
+      ${open.length ? E.box("Unpaid Invoices", `<table class="ptl pg-flow"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Overdue</th><th class="num">Balance</th></tr></thead><tbody>
+        ${open.map((i) => `<tr><td class="nw">${esc(i.invoice_no)}</td><td class="nw">${esc(mdy(i.invoice_date))}</td><td class="nw">${esc(mdy(i.due_date))}</td><td class="num">${days(i.due_date) || ""}</td><td class="num">${peso(i.balance)}</td></tr>`).join("")}
+        <tr class="ptl-tot"><td colspan="4">TOTAL</td><td class="num">${peso(open.reduce((t, i) => t + num(i.balance), 0))}</td></tr></tbody></table>`) : ""}</div>
       <p class="cert-body">Issued at the request of the account holder. Later payments are not included.</p>
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;
@@ -198,12 +193,9 @@
       <p class="cert-body">This is to certify that the account of <b>${esc(fullName(c).toUpperCase())}</b>, Account No <b class="nw">${esc(c.account_no || "")}</b>, with ${esc(C.company.name)}
         is <b>CLOSED</b>${when ? ` effective <span class="nw">${esc(when)}</span>` : ""}. No new purchases, invoices or deliveries are made on this account.
         ${bal > 0.004 ? `The remaining balance of <b>PHP ${peso(bal)}</b> (${esc(E.words(bal))}) must still be settled.` : bal < -0.004 ? `The account has a credit of PHP ${peso(-bal)} (balance PHP ${peso(bal)}).` : "The account has no remaining balance."}</p>
-      <div class="ol-sec">ACCOUNT DETAILS</div>
-      <table class="ol-grid"><tbody>${tr2("Name of Customer", esc(fullName(c)))}${tr2("Account No", esc(c.account_no || "—"))}
-        ${tr2("Account Opened", esc(mdy(c.application_date) || "—"))}${tr2("Account Status", "<b>CLOSED</b>")}</tbody></table>
-      <div class="ol-sec">CLOSURE</div>
-      <table class="ol-grid"><tbody>${tr2("Date Closed", esc(when || "—"))}${tr2("Reason for Closure", `<b>${esc(ord?.closure_reason || c.status_note || "—")}</b>`)}${ord ? tr2("Request No", esc(ord.order_no)) : ""}
-        ${tr2("Balance at Issue", `<b>${php2(bal)}</b>`)}</tbody></table>
+      <div class="iv-doc">
+      ${E.box("Account", E.cellRows([["Name of Customer", fullName(c)], ["Account No", c.account_no], ["Account Opened", mdy(c.application_date)], ["Account Status", "CLOSED"]]))}
+      ${E.box("Closure", E.cellRows([["Date Closed", when], ["Request No", ord?.order_no], ["Reason", ord?.closure_reason || c.status_note, "w"]]) + E.sumRows([["Balance Today", php2(bal), "bal"]]))}</div>
       <p class="cert-body">The account can be reopened only with the approval of EMON HASAN.</p>
       ${issuerBlock(c)}
       <div class="rp-foot"><span>Scan the QR code to check this account online.</span><span>${esc(no)}</span></div>`;

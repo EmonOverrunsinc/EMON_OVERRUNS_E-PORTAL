@@ -927,8 +927,8 @@
     const k = v._card || {}, open = unpaid(v), late = overdue(v), c = E.cell;
     const state = late ? `EXPIRED ${mdy(v.pay_by)}` : open ? `UNPAID · PAY BEFORE ${mdy(v.pay_by)}` : "PAID";
     return `${E.printHead(open ? "ID CARD BILL" : "COLLECTION RECEIPT", `<img src="${E.pdf417DataUrl("EMONCV|" + v.cv_no)}" alt="" class="ph-bar"><div class="mono">${esc(v.cv_no)}</div>`)}
-      <div class="cf-two">${E.box(open ? "Bill To" : "Received From", `<div class="cf-who">${c("Name", v.received_from)}${k.app_no && !k.card_no ? c("Application No", k.app_no) : c("EOID", k.card_no || String(v.note || "").split(" · ")[1])}${c("Application", `${k.kind || "NEW"} ID CARD`)}${c("Card Valid Until", k.valid_until)}
-          ${open ? c("Issue Date", mdy(v.issued_on || v.cv_date)) : c("Payment Date", mdy(v.cv_date))}${open ? "" : `${c("Payment Method", methodLabel(v.method).toUpperCase())}${c("Reference No", v.reference_no)}${c("Received By", v.received_by || v.paid_by_name)}`}${c("Status", state, `cf-st ${open ? "no" : "ok"}`)}</div>
+      <div class="cf-two">${E.box(open ? "Bill To" : "Received From", `<div class="cf-who">${E.cellRows([["Name", v.received_from, "w"], k.app_no && !k.card_no ? ["Application No", k.app_no] : ["EOID", k.card_no || String(v.note || "").split(" · ")[1]], ["Application", `${k.kind || "NEW"} ID CARD`], ["Card Valid Until", k.valid_until],
+          open ? ["Issue Date", mdy(v.issued_on || v.cv_date)] : ["Payment Date", mdy(v.cv_date)], ...(open ? [] : [["Payment Method", methodLabel(v.method).toUpperCase()], ["Reference No", v.reference_no], ["Received By", v.received_by || v.paid_by_name]])])}${c("Status", state, `cf-st ${open ? "no" : "ok"}`)}</div>
           ${open && !late ? `<div class="cf-qr"><div><img src="${E.qrDataUrl(`EMONCV|${v.cv_no}${key ? "|" + key : ""}`)}" alt="Bill QR code"><small>SCAN TO RECEIVE</small></div><div><img src="img/instapay-qr.png" alt="InstaPay QR to pay"><small>PAY BY INSTAPAY</small></div></div>` : ""}`)}
         ${E.box("ID Card Fees", `<table class="ptl cf-tbl"><thead><tr><th>Particulars</th><th class="num">Amount (PHP)</th></tr></thead><tbody>${v.items.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${peso(x.amount)}</td></tr>`).join("")}</tbody>
           <tfoot><tr><td>${open ? "TOTAL TO PAY" : "TOTAL PAID"}</td><td class="num">${peso(v.amount)}</td></tr></tfoot></table>
@@ -999,7 +999,7 @@
     const total = sorted.reduce((s, v) => s + num(v.amount), 0);
     return E.pagedDoc({
       head: E.printHead("MONTHLY COLLECTION", `<div class="sb-no"><small>Month</small><b>${esc(monthText(m))}</b></div>`), contHead: E.printHead("MONTHLY COLLECTION", ""),
-      top: "", boxTitle: `Collection Vouchers — ${monthText(m)}`,
+      top: "", boxTitle: "Collection Vouchers",
       thead: `<tr><th>#</th><th>Voucher No</th><th>Date</th><th>Received From</th><th>Method</th><th class="num">Amount</th></tr>`,
       rows: sorted, rowHtml: (v, i) => `<tr><td>${i + 1}</td><td>${esc(v.cv_no)}</td><td>${esc(mdy(v.cv_date))}</td><td>${esc(v.received_from)}</td><td>${esc(methodLabel(v.method))}</td><td class="num">${peso(v.amount)}</td></tr>`,
       totalRow: `<tr class="ptl-tot"><td colspan="5">TOTAL COLLECTED · ${sorted.length} VOUCHER${sorted.length === 1 ? "" : "S"}</td><td class="num">${peso(total)}</td></tr>`,

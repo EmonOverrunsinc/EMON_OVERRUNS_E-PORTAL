@@ -401,7 +401,7 @@
   // 3.99.549: the paper FLOWS: one page with every line, split by the preview where a page is really full (as many lines
   // as fit on each page, the short head on the next pages, the bottom never alone on a page). caps: only for flow: false.
   function pagedDoc({ head, top = "", contHead, thead, rows, rowHtml, totalRow, boxTitle, bottom, caps, flow = true }) {
-    if (flow) return [`${head}${top}${E.box(boxTitle, `<table class="ptl pg-flow"><thead>${thead}</thead><tbody>${rows.map((r, i) => rowHtml(r, i)).join("")}${totalRow || ""}</tbody></table>`)}${bottom}${contHead ? `<template class="pg-cont">${contHead}</template>` : ""}`];
+    if (flow) return [`${head}<div class="iv-doc${rows.length > 14 ? " many" : ""}">${top}${E.box(boxTitle, `<table class="ptl pg-flow"><thead>${thead}</thead><tbody>${rows.map((r, i) => rowHtml(r, i)).join("")}${totalRow || ""}</tbody></table>`)}${bottom ? `<div class="iv-last">${bottom}</div>` : ""}</div>${contHead ? `<template class="pg-cont">${contHead}</template>` : ""}`];
     const table = (chunk, from, total) => E.box(boxTitle, `<table class="ptl"><thead>${thead}</thead><tbody>${chunk.map((r, i) => rowHtml(r, from + i)).join("")}${total ? totalRow : ""}</tbody></table>`);
     if (rows.length <= caps.single) return [`${head}${top}${table(rows, 0, true)}${bottom}`];
     const chunks = [rows.slice(0, caps.first)];
@@ -427,11 +427,10 @@
     return pagedDoc({
       head: E.printHead("LOT PURCHASE", right), contHead: E.printHead("LOT PURCHASE", ""),
       top: `${pics.length ? `<div class="po-print-pics n${pics.length}">${pics.map((u) => `<img src="${esc(u)}" alt="Product photo">`).join("")}</div>` : ""}
-        ${E.box("Lot", `<div class="pgrid2">${E.cell("Lot No", p.po_no)}${E.cell("Lot Name", p.lot_name)}${E.cell("Date", mdy(p.po_date))}${E.cell("Processing Time", p.processing_time || "—")}
-          ${E.cell("Authorized Responsible", p.authorized_person || "—")}${E.cell("Request Created By", p.created_by_name || "")}</div>`)}`,
-      boxTitle: "Items (BDT — taka)", thead: `<tr><th>#</th><th>Item Name</th><th>Brand</th><th class="num">Price (BDT)</th><th class="num">Qty</th><th>Price</th><th class="num">Total (BDT)</th></tr>`,
-      rows, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item)}${l.note ? `<br><small>${esc(l.note)}</small>` : ""}</td><td>${esc(l.brand || "")}</td><td class="num">${peso(l.price)}</td><td class="num">${qtyText(l.qty)}</td><td>${l.terms === "fixed" ? "FIXED" : "NEGOTIABLE"}</td><td class="num">${peso(l.amount)}</td></tr>`,
-      totalRow: `<tr class="ptl-tot"><td colspan="4">TOTAL · AVERAGE PRICE BDT ${peso(avg(p))}</td><td class="num">${qtyText(p.total_qty)}</td><td></td><td class="num">${peso(p.total_amount)}</td></tr>`,
+        ${E.box("Lot", E.cellRows([["Lot No", p.po_no], ["Lot Name", p.lot_name], ["Date", mdy(p.po_date)], ["Processing Time", p.processing_time], ["Authorized Responsible", p.authorized_person], ["Request Created By", p.created_by_name]]))}`,
+      boxTitle: "Items (BDT)", thead: `<tr><th>#</th><th>Item Name</th><th>Brand</th><th>Terms</th><th class="num">Pcs</th><th class="num">Price</th><th class="num">Amount</th></tr>`,
+      rows, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item)}${l.note ? `<br><small>${esc(l.note)}</small>` : ""}</td><td>${esc(l.brand || "")}</td><td>${l.terms === "fixed" ? "FIXED" : "NEGOTIABLE"}</td><td class="num">${qtyText(l.qty)}</td><td class="num">${peso(l.price)}</td><td class="num">${peso(l.amount)}</td></tr>`,
+      totalRow: `<tr class="ptl-tot"><td colspan="4">TOTAL</td><td class="num">${qtyText(p.total_qty)}</td><td></td><td class="num">${peso(p.total_amount)}</td></tr>`,
       bottom: `${netBox(p)}${p.notes ? E.box("Notes / Details", `<div class="pcell"><div class="pv" style="white-space:pre-wrap">${esc(p.notes)}</div></div>`) : ""}
         <p class="pdecl">Approved by EMON OVERRUNS. Buy this lot now at the approved price.</p>
         <p class="po-warn"><b>Note:</b> all designs of this lot are approved. The market price can go up or down: for a different price, request an update first and wait for its approval.</p>
