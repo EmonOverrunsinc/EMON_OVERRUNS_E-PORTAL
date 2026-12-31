@@ -145,6 +145,7 @@
 @media screen and (max-width: 899px)§#app .topbar .tb-search
 @media screen and (max-width: 899px)§#app .topbar .tb-search input
 @media screen and (max-width: 899px)§#app .topbar .tb-search input::placeholder
+@media screen and (max-width: 899px)§#app#app .topbar .scanbtn .ic.ms
 @media screen and (max-width: 899px)§#main
 @media screen and (max-width: 899px)§#main .box > .in > .grid-wrap
 @media screen and (max-width: 899px)§#main .grid-wrap
@@ -224,11 +225,6 @@
 @media screen§#app #drawer a
 @media screen§#app #drawer a .num,#app #drawer a.active .num
 @media screen§#app #drawer a.active
-@media screen§#app #drawer a:is([href="#dashboard"], [href="#customers"], [href="#employees"]) .ic
-@media screen§#app #drawer a:is([href="#invoices"], [href="#manufacturing"], [href="#eooffice"]) .ic
-@media screen§#app #drawer a:is([href="#payments"], [href="#outlets"], [href="#analysis"]) .ic
-@media screen§#app #drawer a:is([href="#stock"], [href="#inventory"], [href="#modina"]) .ic
-@media screen§#app #drawer a:is([href="#verify"], [href="#requests"], [href="#messages"]) .ic
 @media screen§#app .btn,.modal .btn,.os-info .btn
 @media screen§#app .content
 @media screen§#app .content .btn.primary,.modal .btn.primary,.os-info .btn.primary,.login .btn.primary
@@ -240,9 +236,15 @@
 @media screen§#app .login-below small,#app .login-below small a
 @media screen§#app .topbar .iconbtn
 @media screen§#app > .statusbar
-@media screen§#app#app#app .topbar #tbBell.iconbtn
-@media screen§#app#app#app :is(.band-back, .amt-eye, .ep-link, .topbar .iconbtn, .pr-month)
-@media screen§#app#app#app :is(.band-back, .amt-eye, .ep-link, .topbar .iconbtn, .pr-month) svg.ic
+@media screen§#app#app #drawer a .ic
+@media screen§#app#app #drawer a.active
+@media screen§#app#app #drawer a.active .ic
+@media screen§#app#app .topbar .avatar-btn
+@media screen§#app#app .topbar .iconbtn .badge
+@media screen§#app#app .topbar .iconbtn svg.ic
+@media screen§#app#app .topbar .iconbtn,#app#app .topbar #tbMenu.iconbtn
+@media screen§#app#app .topbar :is(.tb-search, .tb-search:focus-within)
+@media screen§#app#app .topbar,html.eo-overlay #app#app .topbar
 @media screen§#main .box > h3
 @media screen§#main .box > h3 > .box-link
 @media screen§#main .box > h3 > .ic
@@ -278,40 +280,13 @@
 @media screen§#main table.grid tbody tr.has-line
 @media screen§#main table.grid td
 @media screen§#main table.grid th
-@media screen§#main#main .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),.modal.modal .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),.os-info.os-info .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),.preview.preview .pv-tools .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),:is(.dev-ov, .legal-ov) .btn.btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more)
-@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+1)
-@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+2)
-@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+3)
-@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+4)
-@media screen§#main#main .qa-blue .qa-ic
-@media screen§#main#main .qa-gray .qa-ic
-@media screen§#main#main .qa-green .qa-ic
-@media screen§#main#main .qa-indigo .qa-ic
-@media screen§#main#main .qa-orange .qa-ic
-@media screen§#main#main .qa-pink .qa-ic
-@media screen§#main#main .qa-purple .qa-ic
-@media screen§#main#main .qa-teal .qa-ic
-@media screen§#main#main .tiles > .tile:nth-child(4n+1)
-@media screen§#main#main .tiles > .tile:nth-child(4n+1) .tile-ic
-@media screen§#main#main .tiles > .tile:nth-child(4n+2)
-@media screen§#main#main .tiles > .tile:nth-child(4n+2) .tile-ic
-@media screen§#main#main .tiles > .tile:nth-child(4n+3)
-@media screen§#main#main .tiles > .tile:nth-child(4n+3) .tile-ic
-@media screen§#main#main .tiles > .tile:nth-child(4n+4)
-@media screen§#main#main .tiles > .tile:nth-child(4n+4) .tile-ic
-@media screen§#main#main tbody tr:nth-child(5n+1) .pl-av
-@media screen§#main#main tbody tr:nth-child(5n+2) .pl-av
-@media screen§#main#main tbody tr:nth-child(5n+3) .pl-av
-@media screen§#main#main tbody tr:nth-child(5n+4) .pl-av
-@media screen§#main#main tbody tr:nth-child(5n+5) .pl-av
+@media screen§#main#main :is(.qa-ic, .tile-ic, .reg-ic, .set-ic, .pl-av) .ic
+@media screen§#main#main :is(.qa-ic, .tile-ic, .reg-ic, .set-ic, .pl-av, .emc-pic, .icl-pic, .ap-pic)
 @media screen§.botbar.botbar
 @media screen§.botbar.botbar :is(a, button)
 @media screen§.botbar.botbar > .on
 @media screen§.botbar.botbar:not(.bb-off) > .on > .ic
-@media screen§.botbar.botbar:not(.bb-off) > :nth-child(1):not(.bb-add) > .ic
-@media screen§.botbar.botbar:not(.bb-off) > :nth-child(2):not(.bb-add) > .ic
-@media screen§.botbar.botbar:not(.bb-off) > :nth-child(4):not(.bb-add) > .ic
-@media screen§.botbar.botbar:not(.bb-off) > :nth-child(5):not(.bb-add) > .ic
+@media screen§.botbar.botbar:not(.bb-off) > :not(.bb-add) > .ic
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
 @media screen§.login
@@ -327,27 +302,13 @@
 @media screen§.reg-cards .reg-card,:is(#dTiles, .was-dTiles) .tile
 @media screen§:is(#dTiles, .was-dTiles) .tile
 @media screen§:is(#dTiles, .was-dTiles) .tile .v
-@media screen§:is(#main#main .qa-blue .qa-ic) .ic
-@media screen§:is(#main#main .qa-gray .qa-ic) .ic
-@media screen§:is(#main#main .qa-green .qa-ic) .ic
-@media screen§:is(#main#main .qa-indigo .qa-ic) .ic
-@media screen§:is(#main#main .qa-orange .qa-ic) .ic
-@media screen§:is(#main#main .qa-pink .qa-ic) .ic
-@media screen§:is(#main#main .qa-purple .qa-ic) .ic
-@media screen§:is(#main#main .qa-teal .qa-ic) .ic
-@media screen§:is(#main#main .tiles > .tile:nth-child(4n+1) .tile-ic) .ic
-@media screen§:is(#main#main .tiles > .tile:nth-child(4n+2) .tile-ic) .ic
-@media screen§:is(#main#main .tiles > .tile:nth-child(4n+3) .tile-ic) .ic
-@media screen§:is(#main#main .tiles > .tile:nth-child(4n+4) .tile-ic) .ic
-@media screen§:is(#main#main tbody tr:nth-child(5n+1) .pl-av) .ic
-@media screen§:is(#main#main tbody tr:nth-child(5n+2) .pl-av) .ic
-@media screen§:is(#main#main tbody tr:nth-child(5n+3) .pl-av) .ic
-@media screen§:is(#main#main tbody tr:nth-child(5n+4) .pl-av) .ic
-@media screen§:is(#main#main tbody tr:nth-child(5n+5) .pl-av) .ic
-@media screen§:is(#main#main, .modal.modal, .os-info.os-info, .login.login, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov) .btn.primary,#main#main .os-tiles > .os-tile.main
+@media screen§:is(#main#main, .modal.modal, .os-info.os-info, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov) .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),#main#main .os-tiles > .os-tile:not(.main),#app#app#app :is(.band-back, .amt-eye, .ep-link, .pr-month)
 @media screen§:is(.dev-ov, .legal-ov) .btn.primary
 @media screen§:is(.dev-ov, .legal-ov) .btn.primary .ic
 @media screen§:is(.dev-ov, .legal-ov) .btn:not(.primary)
+@media screen§:is(:is(#main#main, .modal.modal, .os-info.os-info, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov) .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), #main#main .os-tiles > .os-tile:not(.main), #app#app#app :is(.band-back, .amt-eye, .ep-link, .pr-month)) > svg.ic.ic
+@media screen§:is(:is(#main#main, .modal.modal, .os-info.os-info, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov), .login.login) .btn.primary svg.ic.ic,#main#main .os-tiles > .os-tile.main svg.ic.ic
+@media screen§:is(:is(#main#main, .modal.modal, .os-info.os-info, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov), .login.login) .btn.primary,#main#main .os-tiles > .os-tile.main
 @media screen§:root
 @media screen§body > .quick-add
 @media screen§body:has(.login)
