@@ -1366,7 +1366,7 @@
       ${box("Business & Social", `<div class="pgrid2">${cell("Business Start Date", c.business_start_date ? mdy(c.business_start_date) : "")}${cell("Public Identification", c.public_ident || "")}
         ${cell("Facebook Name", c.facebook_name || "")}${cell("Additional Facebook", c.has_extra_facebook ? c.extra_facebook_name || "YES" : "NO")}
         ${cell("Facebook Account Link", c.facebook_link || "", "span2")}</div>`)}
-      ${box("Approval Record", `<div class="pgrid2">${cell("Approved By", String(aprBy).toUpperCase())}${cell("Approval Date", mdy(apr?.created_at || c.reviewed_at))}
+      ${box("Approved", `<div class="pgrid2">${cell("Approved By", String(aprBy).toUpperCase())}${cell("Approved On", mdy(apr?.created_at || c.reviewed_at))}
         ${cell("Record Date", mdy(c.created_at))}${cell("Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file")}</div>`)}
       ${box("Requirements Submitted", `<div class="pv preq">${reqs.length ? reqs.map((r) => `<div><span class="ok-mark">✔</span> ${esc(r.file_name)}</div>`).join("") : "None uploaded"}</div>`)}
       <div class="ja-appr">( APPROVED )${aprBy ? ` by ${esc(String(aprBy).toUpperCase())}` : ""} · ${esc(E.dateTime(apr?.created_at || c.reviewed_at))}</div>
@@ -1440,8 +1440,9 @@
     const fu = S.hideMoney || !isStaff() ? { html: "", bind: () => {} } : E.followCard(c, invs.data, pays.data); // 3.99.682; 3.99.683: it replaces the Balance Due card
     const canPay = (closed ? num(b.balance_due) > 0.004 : ["active", "suspended"].includes(c.status)) && (E.canWrite("payments") || E.canWrite("invoices"));
     const canMemo = ["active", "suspended"].includes(c.status) && E.canWrite("creditmemos");
+    const DID = { approve: "APPROVED", reject: "REJECTED", verify: "VERIFIED" }; // 3.99.884: the log says what was done, not the button
     const history = [
-      ...(ev.data || []).map((r) => ({ src: "event", id: r.id, at: r.created_at, action: E.gateEventLabel?.(r) || String(r.action || "").toUpperCase(), by: r.actor_name || "", note: r.note || "" })),
+      ...(ev.data || []).map((r) => ({ src: "event", id: r.id, at: r.created_at, action: E.gateEventLabel?.(r) || DID[r.action] || String(r.action || "").toUpperCase(), by: r.actor_name || "", note: r.note || "" })),
     ].sort((x, y) => String(y.at).localeCompare(String(x.at))); // 3.22: newest first; no change records
     const overdue = (invs.data || []).filter(isOverdue).sort((x, y) => String(x.due_date).localeCompare(String(y.due_date)));
     const rets = [], cms = [];
@@ -3006,7 +3007,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="cx-a"><small>Amount in Words</small><span class="words">${esc(words(m.request_amount))}</span>
           ${set ? `<span class="cx-how">${offBalance(m) ? "Taken off the customer's balance (account credit)." : `Given back to the customer by ${esc(SETTLE[set].toLowerCase())}; the balance does not change.`}</span>` : ""}</div></div>
       ${cxSec("Warehouse Check", "Office use only")}${cxKv([["Assigned By", m.assigned_by], ["Status", (m.factory_status || "").toUpperCase()], ["Inspection Notes", m.inspection_notes, "wide"]])}
-      ${sigs("Customer Signature", "Approval Signature", sign)}`;
+      ${sigs("Customer Signature", "Approved By", sign)}`;
   }
 
   // ======================================================================

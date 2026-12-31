@@ -412,7 +412,7 @@
       <section class="app-status st-${esc(a.status)}">
         <div class="as-ic">${a.status === "approved" ? ic("check") : ic("doc")}</div>
         <div><h2>${a.status === "approved" ? "Welcome to the Team!" : "Under Review"}</h2>
-          <p>${a.status === "approved" ? `Approval No <b>${esc(a.approval_no || "")}</b>. Sign out, then sign in again.`
+          <p>${a.status === "approved" ? `Approved No <b>${esc(a.approval_no || "")}</b>. Sign out, then sign in again.`
             : "Next: download the form, sign it and bring it to the office. EMON OVERRUNS opens here after approval."}</p></div></section>
       <div class="ch-ids big-ids">${E.idBox("Application No", a.application_no)}${E.idBox("Position", a.position_title)}${E.idBox("Company", a.company_name)}${E.idBox("Submitted", mdy(a.created_at))}${E.idBox("Status", a.status.toUpperCase())}</div>
       <div class="docgrid">${E.docCard({ key: "myja", title: `Job Application Form ${a.application_no}`, sub: "Download, print and sign", ownerType: "job_application", ownerId: a.id, att, print: () => E.printJobApp(a), canUpload: false, printLabel: "Download / Print Form",
