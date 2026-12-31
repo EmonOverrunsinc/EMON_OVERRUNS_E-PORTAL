@@ -138,6 +138,7 @@
 @media screen and (max-width: 899px)§#app .topbar
 @media screen and (max-width: 899px)§#app .topbar #tbMenu
 @media screen and (max-width: 899px)§#app .topbar .avatar-btn
+@media screen and (max-width: 899px)§#app .topbar .iconbtn
 @media screen and (max-width: 899px)§#app .topbar .iconbtn .badge
 @media screen and (max-width: 899px)§#app .topbar .scanbtn
 @media screen and (max-width: 899px)§#app .topbar .scanbtn .ic.ms
@@ -231,6 +232,7 @@
 @media screen§#app .drawer-head .drawer-x
 @media screen§#app .drawer-head b
 @media screen§#app .drawer-head small
+@media screen§#app .topbar .iconbtn
 @media screen§#app > .statusbar
 @media screen§#main .box > h3
 @media screen§#main .box > h3 > .box-link
@@ -250,11 +252,21 @@
 @media screen§#main .tiles .tile,#main :is(.os-kpi, .ol-kpi)
 @media screen§#main .tiles .tile-ic
 @media screen§#main .tiles .tile-ic .ic
+@media screen§#main .todo-h > b,#main .co-months > button.on,#main legend > i,#main .ins-mini.valid > span
 @media screen§#main :is(.box, .window, .grid-wrap, .doccard, .reg-card, .ol-card, .linked-pays, .cx)
+@media screen§#main :is(.box-link, p > a, .empty a, .muted > a, .linkbtn:not(.del), summary:not(.ep-link))
+@media screen§#main :is(.ol-kpi, .os-kpi, .os-daily-h, .set-tool, .todo-h, .qc-score, .pin-m, .dv-m, .coh-amt, .og-txt, .tl-when, .trk-head, .trk-asg, .ins-exp, .ol-code, .todo-chip, .ins-offer, .due-card, .fu-card) :is(b, .nw, .todo-l, .qc-big, .ins-offer-amt),#main .todo > .todo-h,#main .ol-gone :is(summary, b),#main .me-tile b,#main .stand.new :is(b, .ic),#main .os-kpis .os-kpi b,#main .ol-code .nw,#main :is(.dc-tag, .pin-m b),#main :is(.todo-h, .doc-h, .home-h, .sec, .os-daily-h, h4, .sec-h)
 @media screen§#main :is(.os-kpi, .ol-kpi, .rec-tile)
 @media screen§#main :is(.os-kpi, .ol-kpi, .rec-tile, .idbox, .coh-facts) small,#main .ol-dash small
+@media screen§#main :is(.scanbtn, .btn.ico, .f-open, .box-link, .ep-mi, .os-tile, .linkbtn, .me-h, .co-q, .pr-month, .reg-go, .ep-link, .trk-pl, .btn.small.ico, .coh-cust, .trk-asg, .ap-flow > button, .rec-tabs > button) > svg.ic:not(.del *)
+@media screen§#main :is(.set-ic, .reg-ic, .pin-ic, .tile-ic, .qa-ic, .dv-ic, .oh-ic, .f-th, .ap-pic) .ic,#main .dc-ic > .ic,#main .prqs .ic
+@media screen§#main :is(.set-ic, .reg-ic, .trk-ph, .pin-ic, .tile-ic, .qa-ic, .dv-ic, .oh-ic, .dc-ic, .f-th, .ch-photo, .ap-pic, .pin-lock, .me-ic, .vault > :first-child:is(span, i), .vp-ic, .prq-i)
+@media screen§#main :is(.tile, .qa, .ol-kpi, .os-kpi, .reg-nav, .emp-nav, .todo-chip, .qc-row, .eo-bars, .ap-flow > button, .profile-photo.logo, .rcpt-prev, .photo-prev, .file, .ep-pop, .cp, .ap-info > article, .opt, .cx-tf > .on, .ap-list, .nfl, .emd-attn, .trk-card, .ap-now:not(.wait, .bad)),.modal .window
 @media screen§#main :is(.wp-card, .off-hours, .icl-c, .trk-card, .ct-card, .prqs, .dv-card, .ep-hero, .emx-sec, .figs, .fu-card, .me-tile, .panel, .coh, .og, .trk, .sb-steps, .emc, .bxs-src, .ep-lang, .set-tool, .ol-row, .ins-due)
+@media screen§#main eo-amount,#main td > .nw,#main tr > td
+@media screen§#main table.grid :is(tr, td):not(.g-sum, .total)
 @media screen§#main table.grid tbody tr
+@media screen§#main table.grid tbody tr.has-line
 @media screen§#main table.grid td
 @media screen§#main table.grid th
 @media screen§.home-hero .welcome

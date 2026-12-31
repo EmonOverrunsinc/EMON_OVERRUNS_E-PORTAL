@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.879"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.880"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.879"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.880"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3055,11 +3055,12 @@
   const bare = (h) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   function phoneLine(cols) {
     const label = (c) => c.label || "", shown = (c) => c.phone !== false;
-    let name = cols.findIndex((c) => NAME_COL.test(label(c)));
+    let name = cols.findIndex((c) => c.line === "title");
+    if (name < 0) name = cols.findIndex((c) => NAME_COL.test(label(c)));
     if (name < 0) name = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
     if (name < 0) return null;
-    let money = -1;
-    for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
+    let money = cols.findIndex((c) => c.line === "amount"); // 3.99.879: a list says it itself: { line: "title" } and { line: "amount" }
+    if (money < 0) for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
     const state = cols.findIndex((c, j) => j !== name && /status$/i.test(label(c)));
     const person = /^(name|full name|customer|customer name|employee|person)$/i.test(label(cols[name]));
     const named = name, first = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
