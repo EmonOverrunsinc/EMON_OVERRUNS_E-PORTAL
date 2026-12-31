@@ -766,7 +766,22 @@
       ${rightHtml ? `<div class="ph-right">${rightHtml}</div>` : ""}</div><div class="ph2-gold"></div>`;
   }
   const val = (v) => (v === "" || v == null ? "&nbsp;" : esc(v)); // an empty value keeps its line on paper
-  const cell = (label, value, cls = "") => `<div class="pcell ${cls}"><div class="pl">${esc(label)}</div><div class="pv">${val(value)}</div></div>`;
+  // on paper a value is in capitals (styles.css); an email or a link stays as it is written
+  const cell = (label, value, cls = "") => `<div class="pcell ${cls}"><div class="pl">${esc(label)}</div><div class="pv${/@|:\/\/|www\./.test(value) ? " lc" : ""}">${val(value)}</div></div>`;
+  const filled = (list) => list.filter((x) => x && x[1] != null && x[1] !== "");
+  // the blank QC form: a thin section title and "Label : value" lines
+  const cxSec = (title) => `<div class="cx-sec">${esc(title)}</div>`;
+  const cxKv = (pairs, cls = "") => `<div class="cx-kv ${cls}">${pairs.map(([k, v, c = ""]) => `<div class="cx-r ${c}"><span>${esc(k)}</span><i>:</i><b>${val(v)}</b></div>`).join("")}</div>`;
+  // cells side by side, n in a row, only those with a value: [label, value, class]; the class "w" has a row of its own
+  const cellRows = (list, n = 2) => {
+    const out = [], add = (r) => r.length && out.push(r); let row = [];
+    filled(list).forEach((x) => { if (x[2] === "w") { add(row); out.push([x]); row = []; } else if (row.push(x) === n) { out.push(row); row = []; } });
+    add(row);
+    return out.map((r) => `<div class="iv-row" style="grid-template-columns:repeat(${r.length},1fr)">${r.map((x) => cell(...x)).join("")}</div>`).join("");
+  };
+  const cellGrid = (list) => `<div class="pgrid2">${filled(list).map((x) => cell(...x)).join("")}</div>`;
+  // amounts one under another: [name, amount, class]; the class "bal" is the coloured total
+  const sumRows = (list) => `<div class="iv-sum">${filled(list).map(([k, v, cls = "", more = ""]) => `<div class="${cls}"><span>${esc(k)}${more ? `<small>${esc(more)}</small>` : ""}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
   const box = (title, inner) => `<div class="pbox"><div class="pbox-h">${esc(title)}</div>${inner}</div>`;
 
   // Two signature lines. sign (approvedBy): the Director approved the document, so the Director's blue stamp stands
@@ -785,10 +800,6 @@
       : `<div><div class="line"></div>${label}</div>`;
   };
   const sigs = (left, right, sign = null, leftSign = null) => `<div class="psig">${left === null ? "<div></div>" : sigCol(left, leftSign)}${sigCol(right, sign)}</div>`; // left null: only the right one
-  // 3.17 certificate style: a top row (left · centre number · right), a thin section title and "Label : value" lines
-  const cxTop = (items) => `<div class="cx-top">${items.map(([k, v]) => `<div><small>${esc(k)}</small><b>${val(v)}</b></div>`).join("")}</div>`;
-  const cxSec = (title, note = "") => `<div class="cx-sec">${esc(title)}${note ? `<small>${esc(note)}</small>` : ""}</div>`;
-  const cxKv = (pairs, cls = "") => `<div class="cx-kv${cls ? " " + cls : ""}">${pairs.map(([k, v, cls = ""]) => `<div class="cx-r ${cls}"><span>${esc(k)}</span><i>:</i><b>${val(v)}</b></div>`).join("")}</div>`; // cls "c3": 3 columns (3.33)
 
   // ======================================================================
   // Dashboard
@@ -1319,17 +1330,13 @@
     const bar = E.pdf417DataUrl(c.application_no);
     // 3.2: no photo box; the customer's QR code with the public key stands in that place (left of the customer details)
     return `${printHead("CUSTOMER ACCOUNT APPLICATION", `<img src="${bar}" alt="Application number barcode" class="ph-bar"><div class="mono">${esc(c.application_no)}</div>`)}
-      <div class="prow3 prow4">${cell("Application No", c.application_no)}${cell("Account No", c.account_no)}${cell("UID", E.uidText(c.uid))}${cell("Application Date", mdy(c.application_date))}</div>
+      ${cellRows([["Application No", c.application_no], ["Account No", c.account_no], ["UID", E.uidText(c.uid)], ["Application Date", mdy(c.application_date)]], 4)}
       ${box("Customer Information", `<div class="pgrid">
         <div class="pphoto pqr"><img src="${qr}" alt="Customer UID QR code"><div class="mono key">${c.uid ? `UID ${esc(E.uidText(c.uid))}` : esc(c.public_id)}</div></div>
-        <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
-          ${cell("Last Name", c.last_name)}${cell("Phone Number", c.phone)}
-          ${cell("Email Address", c.email, c.middle_name ? "span2" : "")}
-          ${cell("Delivery Address", c.address, "span2")}</div></div>`)}
+        ${cellGrid([["First Name", c.first_name], ["Middle Name", c.middle_name], ["Last Name", c.last_name], ["Phone Number", c.phone],
+          ["Email Address", c.email, c.middle_name ? "span2" : ""], ["Delivery Address", c.address, "span2"]])}</div>`)}
       ${box("Requirements Submitted", `<div class="pv preq">${reqs.length ? reqs.map((r) => `<div><span class="ok-mark">✔</span> ${esc(r.file_name)}</div>`).join("") : "None uploaded yet"}</div>`)}
-      ${box("For Office Use", `<div class="pgrid2">${cell("Issued By", c.issued_by_name)}${cell("Status", c.status.toUpperCase())}
-        ${cell("Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : "")}
-        ${cell("Opening Balance (PHP)", peso(c.opening_balance))}</div>`)}
+      ${box("For Office Use", cellGrid([["Issued By", c.issued_by_name], ["Status", c.status], ["Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : ""], ["Opening Balance (PHP)", peso(c.opening_balance)]]))}
       <p class="pdecl">I certify that the information above is true and correct, and I agree to the terms of ${esc(C.company.name)}.</p>
       ${sigs("Customer Signature over Printed Name &nbsp; / &nbsp; Date", "Approved by (Signature) &nbsp; / &nbsp; Date")}
       <div class="rp-foot"><span>Submit this signed form to the ${esc(C.company.name)} office.</span><span>${esc(c.application_no)}</span></div>`;
@@ -1355,24 +1362,17 @@
     const paper = att.filter((a) => a.kind === "signed_form" || a.kind === "application").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     const no = c.account_no || c.application_no;
     return `${printHead("CUSTOMER DETAILS", `<img src="${E.pdf417DataUrl(no)}" alt="Account number barcode" class="ph-bar"><div class="mono">${esc(no)}</div>`)}
-      <div class="prow3 prow4">${cell("Account No", c.account_no)}${cell("UID", E.uidText(c.uid))}${cell("Application No", c.application_no)}${cell("Opening Date", mdy(c.application_date))}</div>
+      ${cellRows([["Account No", c.account_no], ["UID", E.uidText(c.uid)], ["Application No", c.application_no], ["Opening Date", mdy(c.application_date)]], 4)}
       ${box("Customer Information", `<div class="pgrid">
         <div class="pphoto pqr"><img src="${E.qrDataUrl(custQr(c))}" alt="Customer UID QR code"><div class="mono key">${c.uid ? `UID ${esc(E.uidText(c.uid))}` : esc(c.public_id)}</div></div>
-        <div class="pgrid2">${cell("First Name", c.first_name)}${c.middle_name ? cell("Middle Name", c.middle_name) : ""}
-          ${cell("Last Name", c.last_name)}${cell("Phone Number", c.phone)}
-          ${cell("Email Address", c.email, c.middle_name ? "span2" : "")}
-          ${c.business_name ? cell("Business Name", c.business_name, "span2") : ""}
-          ${cell("Delivery Address", c.address, "span2")}</div></div>`)}
-      ${box("Account", `<div class="pgrid2">${cell("Status", String(c.status).toUpperCase())}${cell("Issued By", c.issued_by_name)}
-        ${cell("Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : "")}${cell("Opening Balance (PHP)", peso(c.opening_balance))}
-        ${cell("First Purchase", first ? `${mdy(first.invoice_date)} · ${first.invoice_no || ""}` : "No purchase yet", "span2")}</div>`)}
-      ${box("Business & Social", `<div class="pgrid2">${cell("Business Start Date", c.business_start_date ? mdy(c.business_start_date) : "")}${cell("Public Identification", c.public_ident || "")}
-        ${cell("Facebook Name", c.facebook_name || "")}${cell("Additional Facebook", c.has_extra_facebook ? c.extra_facebook_name || "YES" : "NO")}
-        ${cell("Facebook Account Link", c.facebook_link || "", "span2")}</div>`)}
-      ${box("Approved", `<div class="pgrid2">${cell("Approved By", String(aprBy).toUpperCase())}${cell("Approved On", mdy(apr?.created_at || c.reviewed_at))}
-        ${cell("Record Date", mdy(c.created_at))}${cell("Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file")}</div>`)}
+        ${cellGrid([["First Name", c.first_name], ["Middle Name", c.middle_name], ["Last Name", c.last_name], ["Phone Number", c.phone],
+          ["Email Address", c.email, c.middle_name ? "span2" : ""], ["Business Name", c.business_name, "span2"], ["Delivery Address", c.address, "span2"]])}</div>`)}
+      ${box("Account", cellGrid([["Status", c.status], ["Issued By", c.issued_by_name], ["Credit Limit (PHP)", c.credit_limit != null ? peso(c.credit_limit) : ""], ["Opening Balance (PHP)", peso(c.opening_balance)],
+        ["First Purchase", first ? `${mdy(first.invoice_date)} · ${first.invoice_no || ""}` : "No purchase yet", "span2"]]))}
+      ${box("Business & Social", cellGrid([["Business Start Date", mdy(c.business_start_date)], ["Public Identification", c.public_ident], ["Facebook Name", c.facebook_name],
+        ["Additional Facebook", c.has_extra_facebook ? c.extra_facebook_name || "YES" : "NO"], ["Facebook Account Link", c.facebook_link, "span2"]]))}
+      ${box("Approved", cellGrid([["Approved By", aprBy], ["Approved On", E.dateTime(apr?.created_at || c.reviewed_at)], ["Record Date", mdy(c.created_at)], ["Signed Application Form", paper ? `On file · uploaded ${mdy(paper.created_at)}` : "Not on file"]]))}
       ${box("Requirements Submitted", `<div class="pv preq">${reqs.length ? reqs.map((r) => `<div><span class="ok-mark">✔</span> ${esc(r.file_name)}</div>`).join("") : "None uploaded"}</div>`)}
-      <div class="ja-appr">( APPROVED )${aprBy ? ` by ${esc(String(aprBy).toUpperCase())}` : ""} · ${esc(E.dateTime(apr?.created_at || c.reviewed_at))}</div>
       <div class="rp-foot"><span>System generated by ${esc(E.APP)} · no signature needed · scan the QR code to check it</span><span>${esc(no)}</span></div>`;
   }
 
@@ -1592,7 +1592,7 @@
       const total = k === "od" ? set[2].reduce((t, r) => t + num(r.balance), 0) : set[2].reduce((t, r) => t + num(r.request_amount), 0);
       E.openPreview(`${set[0]} ${c.account_no || ""}`, E.listingPages({ title: set[0], range: `${fullName(c)} · Account No ${c.account_no || ""}`,
         cols: set[1].filter((x) => !x.html).concat(set[1].filter((x) => x.html).map((x) => ({ label: x.label, get: x.text }))), rows: set[2],
-        summary: { title: "Summary", cols: ["", "Count", k === "od" ? "Balance Overdue" : "Total Amount"], rows: [], total: ["Total:", String(set[2].length), peso(total)] } }), { customerId: c.id });
+        summary: { title: "Summary", cols: ["", "Count", k === "od" ? "Balance Overdue" : "Total Amount"], rows: [], total: ["Total", String(set[2].length), peso(total)] } }), { customerId: c.id });
     }));
     if (!$("#pfSoa")) { /* 3.64: no statements for this login */ }
     else if (!["pending", "verified", "rejected"].includes(c.status)) renderSoaTab(c, invs.data || [], pays.data || [], memos.data || [], orders, ev.data || []);
@@ -2474,9 +2474,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const bal = num(inv.balance), back = num(inv.amount_returned);
     const off = deds.reduce((t, m) => t + num(m.request_amount), 0), corrected = Math.max(0, num(inv.total_amount) - off);
     const kind = (m) => (m.is_return ? "RETURN" : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO");
-    // cells side by side, n in a row; the last row is always full
-    const rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n))
-      .map((r) => `<div class="iv-row" style="grid-template-columns:repeat(${r.length},1fr)">${r.map(([k, v]) => cell(k, v)).join("")}</div>`).join("");
     const same = ord && num(ord.total_boxes) === num(inv.total_boxes) && num(ord.total_pcs) === num(inv.total_pcs);
     const status = ({ paid: "PAID", partial: "PARTIAL", unpaid: "UNPAID" }[inv.pay_status] || String(inv.pay_status || "").toUpperCase()) + (isOverdue(inv) ? ` · OVERDUE ${daysOver(inv)} DAY${daysOver(inv) === 1 ? "" : "S"}` : "") + (bal < 0 ? " (OVERPAID)" : "");
     // 3.14: a return or credit memo taken off this invoice: the invoice shows what was taken off and the corrected amount
@@ -2490,14 +2487,14 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const sum = (k, v, cls = "") => `<div class="${cls}"><span>${k}</span><b>${v}</b></div>`;
     return `${printHead("INVOICE", `<img src="${E.pdf417DataUrl("EMONINV|" + inv.invoice_no)}" alt="" class="ph-bar"><div class="mono">${esc(inv.invoice_no)}</div>`)}
       <div class="iv-doc${(ord?.lines || []).length > 14 ? " many" : ""}"><div class="iv-two">
-        ${box("Billed To", `<div class="iv-who"><b>${esc(fullName(inv))}</b></div>${rows([["Account No", inv.account_no]], 1)}`)}
-        ${box("Invoice", rows([["Invoice No", inv.invoice_no], ["Invoice Date", mdy(inv.invoice_date)], ["Terms of Payment", inv.payment_terms || "—"], ["Due Date", mdy(inv.due_date) || "—"]], 2))}</div>
-      ${ord ? `${box("Purchase Order", rows(orderFacts(ord), orderFacts(ord).length === 4 ? 2 : 3) + (ord.note ? rows([["Note", ord.note]], 1) : ""))}${box("Order List", orderItems(ord, true))}` : ""}
-      ${same ? "" : box("Quantity", rows([...(inv.po_number && !ord ? [["Order No", inv.po_number]] : []), ["Total Boxes", qtyText(inv.total_boxes)], ["Total Pcs", qtyText(inv.total_pcs)]], 3))}
+        ${box("Billed To", `<div class="iv-who"><b>${esc(fullName(inv))}</b></div>${cellRows([["Account No", inv.account_no]], 1)}`)}
+        ${box("Invoice", cellRows([["Invoice No", inv.invoice_no], ["Invoice Date", mdy(inv.invoice_date)], ["Terms of Payment", inv.payment_terms], ["Due Date", mdy(inv.due_date)]], 2))}</div>
+      ${ord ? `${box("Purchase Order", cellRows(orderFacts(ord), orderFacts(ord).length === 4 ? 2 : 3) + (ord.note ? cellRows([["Note", ord.note]], 1) : ""))}${box("Order List", orderItems(ord, true))}` : ""}
+      ${same ? "" : box("Quantity", cellRows([...(inv.po_number && !ord ? [["Order No", inv.po_number]] : []), ["Total Boxes", qtyText(inv.total_boxes)], ["Total Pcs", qtyText(inv.total_pcs)]], 3))}
       ${fix}
       ${ins && E.insPrintBox ? E.insPrintBox(ins) : ""}
       <div class="iv-last"><div class="iv-two iv-end">
-        ${box("Payment", `${rows([["Payment Status", status]], 1)}${links.length ? `<table class="ptl"><thead><tr><th>Receipt No</th><th>Date Paid</th><th class="num">Amount</th></tr></thead><tbody>
+        ${box("Payment", `${cellRows([["Payment Status", status]], 1)}${links.length ? `<table class="ptl"><thead><tr><th>Receipt No</th><th>Date Paid</th><th class="num">Amount</th></tr></thead><tbody>
           ${links.map((l) => `<tr><td>${esc(l.payments_received?.receipt_no || "")}</td><td>${mdy(l.payments_received?.paid_date)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}</tbody></table>` : ""}
           <div class="pcell"><div class="pl">${deds.length ? "New Amount in Words" : "Amount in Words"}</div><div class="pv">${esc(words(deds.length ? corrected : inv.total_amount))}</div></div>`)}
         ${box("Amount (PHP)", `<div class="iv-sum">${sum("Total Amount", peso(inv.total_amount))}${back > 0 ? sum(!deds.length || deds.every((m) => m.is_return) ? "Returned" : deds.every((m) => kind(m) === "DISCOUNT") ? "Discount" : "Less", `− ${peso(back)}`) : ""}${sum("Paid", num(inv.amount_paid) > 0 ? `− ${peso(inv.amount_paid)}` : peso(0))}${sum("Balance", peso(bal), "bal")}</div>`)}</div>
@@ -2703,10 +2700,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   function ackPage(p) {
     const c = p.customers;
     return `${printHead("ACKNOWLEDGMENT RECEIPT", `<img src="${E.pdf417DataUrl("EMONPAY|" + p.receipt_no)}" alt="" class="ph-bar"><div class="mono">${esc(p.receipt_no)}</div>`)}
-      ${box("Received From", `<div class="pgrid2">${cell("Customer Name", fullName(c))}${cell("Account No", c.account_no)}${cell("Date Paid", mdy(p.paid_date))}${cell("Received & Verified By", p.created_by_name)}</div>`)}
-      ${box("Payment Details", `<div class="prow3">${cell("Amount", peso(p.amount))}${cell("Method", METHOD[p.method])}${cell("Reference No", p.reference_no)}</div>
-        <div class="prow3">${cell("Bank", p.bank_name)}${cell("Deposit Account", p.bank_account)}${cell("Description", "PAYMENT RECEIVED")}</div>
-        <div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(p.amount))}</div></div>`)}
+      ${box("Received From", cellRows([["Customer Name", fullName(c)], ["Account No", c.account_no], ["Date Paid", mdy(p.paid_date)], ["Received & Verified By", p.created_by_name]]))}
+      ${box("Payment Received", `${cellRows([["Method", METHOD[p.method]], ["Reference No", p.reference_no], ["Bank", p.bank_name], ["Deposit Account", p.bank_account]])}${sumRows([["Amount", `PHP ${peso(p.amount)}`, "bal", words(p.amount)]])}`)}
       <p class="pdecl">${esc(C.company.name)} received the payment above. Receipt No ${esc(p.receipt_no)}.</p>
       <div class="sys-end two">${sysRecord([["Receipt No", p.receipt_no], ["Customer", fullName(c)], ["Account No", c.account_no]], p.id)}<div class="sys-code"></div></div>
       <div class="soa-sys">This is a system-generated receipt. No signature is required.</div>`; // 3.99.113: the note under the seal
@@ -2974,13 +2969,13 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     return E.pagedDoc({
       head: printHead("RETURN", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`),
       contHead: printHead("RETURN", ""),
-      top: `${box("Customer", `<div class="pgrid2">${cell("Customer Name", fullName(c))}${cell("Account No", c.account_no)}${cell("Invoice No", m.po_number)}${cell("Return Date", mdy(m.memo_date))}</div>`)}
-        ${box("Return", `<div class="pgrid2">${cell("Kind of Return", (RET_KIND[m.return_kind] || "Return of Items").toUpperCase())}${cell("Status", ({ pending: "WAITING FOR APPROVAL", approved: "APPROVED · TAKEN OFF THE INVOICE", paid: "APPROVED · SETTLED", rejected: "NOT APPROVED" }[m.status] || String(m.status).toUpperCase()))}
-          ${cell("Warehouse", wh + (m.warehouse_status === "received" && m.warehouse_at ? ` · ${mdy(m.warehouse_at)}` : ""))}${cell("Recorded By", m.created_by_name || "")}</div>`)}`,
-      boxTitle: "Returned Items", thead: `<tr><th>#</th><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount (PHP)</th></tr>`,
+      top: `${box("Customer", cellRows([["Customer Name", fullName(c)], ["Account No", c.account_no], ["Invoice No", m.po_number], ["Return Date", mdy(m.memo_date)]]))}
+        ${box("Return", cellRows([["Kind of Return", RET_KIND[m.return_kind] || "Return of Items"], ["Status", { pending: "WAITING FOR APPROVAL", approved: "APPROVED · TAKEN OFF THE INVOICE", paid: "APPROVED · SETTLED", rejected: "NOT APPROVED" }[m.status] || m.status],
+          ["Warehouse", wh + (m.warehouse_status === "received" && m.warehouse_at ? ` · ${mdy(m.warehouse_at)}` : "")], ["Recorded By", m.created_by_name]]))}`,
+      boxTitle: "Returned Items", thead: `<tr><th>#</th><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount</th></tr>`,
       rows: ls, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item || "")}</td><td>${esc(l.desc || "")}</td><td class="num">${num(l.boxes)}</td><td class="num">${num(l.pcs)}</td><td class="num">${peso(l.amount)}</td></tr>`,
       totalRow: `<tr class="ptl-tot"><td colspan="3">TOTAL RETURNS</td><td class="num">${sum("boxes")} ${Number(sum("boxes")) === 1 ? "BOX" : "BOXES"}</td><td class="num">${sum("pcs")} PCS</td><td class="num">${peso(m.request_amount)}</td></tr>`,
-      bottom: `<div class="pcell"><div class="pl">Amount in Words</div><div class="pv words">${esc(words(m.request_amount))}</div></div>${m.inspection_notes ? cell("Note", m.inspection_notes) : ""}
+      bottom: `${box("Amount", `${cellRows([["Note", m.inspection_notes]])}${sumRows([["Return Amount", `PHP ${peso(m.request_amount)}`, "bal", words(m.request_amount)]])}`)}
         <p class="pdecl">${memoApproved(m) ? "The" : "Once approved, the"} amount is taken off invoice ${esc(m.po_number || "")} and the customer's balance.</p>
         ${sigs("Received by (Warehouse) &nbsp; / &nbsp; Date", sign ? "Approved by" : "Approved by (Signature) &nbsp; / &nbsp; Date", sign)}`,
       caps: { single: 12, first: 14, next: 26, last: 12 }
@@ -2995,22 +2990,19 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const c = m.customers;
     const sign = memoApproved(m) ? approvedBy(m.approved_by, m.approved_by_name, m.approved_at) : null;
     const sns = serialsOf(m), set = settleOf(m);
-    const tick = (on, label) => `<div class="cx-tick"><span class="qc-box${on ? " on" : ""}"></span>${esc(label)}</div>`;
-    const ticks = (map, key, text) => Object.entries(map).map(([k, v]) => tick(key === k, key === k ? text(k, v) : v)).join("");
+    const defect = DEFECT[m.defect_category] || m.defect_category, ask = ACTION[m.requested_action] || m.requested_action;
+    // the warehouse check: what was written; a memo still waiting keeps the empty places to write by hand
+    const check = [["Assigned By", m.assigned_by], ["Status", m.factory_status], ["Inspection Notes", m.inspection_notes, "w"]];
+    const empty = m.status === "pending" && !m.factory_status && !m.inspection_notes;
     return `${printHead("CREDIT MEMO", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`)}
-      ${cxTop([["Memo Date", mdy(m.memo_date)], ["Credit Memo No", m.memo_no], ["Purchase Date", mdy(m.purchase_date)]])}
-      ${cxSec("Customer")}${cxKv([["Customer Name", fullName(c).toUpperCase()], ["Account No", c.account_no], ["Purchase Order", m.po_number], ["Payment Reference", m.payment_ref]])}
-      ${cxSec("Goods")}${cxKv([["Article", m.article], ["Brand", m.brand], ["Style", m.style], ["Batch No", m.batch_no], ["Qty", m.qty]])}
-      ${sns.length ? `${cxSec("Issue Boxes · Serial No", `${sns.length} box${sns.length === 1 ? "" : "es"}`)}<div class="cx-sn">${Array.from({ length: Math.ceil(sns.length / 5) * 5 }, (_, i) => `<div><small>${i + 1}</small><b>${val(sns[i])}</b></div>`).join("")}</div>` : ""}
-      ${cxSec("Customer Complaint")}
-      <div class="cx-ticks"><div><small>Defect</small>${ticks(DEFECT, m.defect_category, (k, v) => (m.defect_detail ? `${v}: ${m.defect_detail}`.toUpperCase() : v))}</div>
-        <div><small>Customer Request</small>${ticks(ACTION, m.requested_action, (k, v) => (k === "discount" && m.rate > 0 ? `${v} ${peso(m.rate)} PHP` : v))}
-          ${set ? `<small class="cx-sub">Settle By</small>${ticks(SETTLE, set, (k, v) => v)}` : ""}</div></div>
-      <div class="cx-amt"><div class="cx-a"><small>Credit Amount (PHP)</small><b>${esc(peso(m.request_amount))}</b>${m.rate > 0 ? `<span>${esc(`${m.qty} × ${peso(m.rate)}`)}</span>` : ""}</div>
-        <div class="cx-a"><small>Amount in Words</small><span class="words">${esc(words(m.request_amount))}</span>
-          ${set ? `<span class="cx-how">${offBalance(m) ? "Taken off the customer's balance (account credit)." : `Given back to the customer by ${esc(SETTLE[set].toLowerCase())}; the balance does not change.`}</span>` : ""}</div></div>
-      ${cxSec("Warehouse Check", "Office use only")}${cxKv([["Assigned By", m.assigned_by], ["Status", (m.factory_status || "").toUpperCase()], ["Inspection Notes", m.inspection_notes, "wide"]])}
-      ${sigs("Customer Signature", "Approved By", sign)}`;
+      <div class="iv-doc">
+      ${box("Customer", cellRows([["Customer Name", fullName(c), "w"], ["Account No", c.account_no], ["Invoice / Order No", m.po_number], ["Payment Reference", m.payment_ref], ["Purchase Date", mdy(m.purchase_date)], ["Memo Date", mdy(m.memo_date)], ["Memo No", m.memo_no]], 3))}
+      ${box("Goods", cellRows([["Article", m.article], ["Brand", m.brand], ["Style", m.style], ["Batch No", m.batch_no], ["Pcs", m.qty], ["Boxes", sns.length || ""], [sns.length > 1 ? "Serial Nos" : "Serial No", sns.join(" · "), "w"]], 3))}
+      ${box("Complaint", cellRows([["Defect", [defect, m.defect_detail].filter(Boolean).join(": ")], ["Customer Request", `${ask}${m.requested_action === "discount" && m.rate > 0 ? ` · PHP ${peso(m.rate)} per pc` : ""}`], ["Settle By", set && SETTLE[set]]], 3))}
+      ${box("Credit", sumRows([["Credit Amount", `PHP ${peso(m.request_amount)}`, "bal", `${m.rate > 0 ? `${qtyText(m.qty)} pcs × ${peso(m.rate)} · ` : ""}${words(m.request_amount)}`]]))}
+      ${box("Warehouse Check", cellRows(empty ? check.map(([k, v, cls]) => [k, v || "\u00a0", cls]) : check))}
+      ${set ? `<p class="pdecl">${offBalance(m) ? "The credit amount is taken off the customer's balance." : `The credit amount is given back by ${esc(SETTLE[set].toLowerCase())}. The balance does not change.`}</p>` : ""}
+      ${sigs("Customer Signature", "Approved By", sign)}</div>`;
   }
 
   // ======================================================================
@@ -3686,7 +3678,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     };
   };
   // shared with modules2.js and modules3.js
-  Object.assign(E, {
+  Object.assign(E, { cellRows, cellGrid, sumRows, orderItems,
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, paper, forgetPaper, customerPicker, accountMarks, markPill, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer,

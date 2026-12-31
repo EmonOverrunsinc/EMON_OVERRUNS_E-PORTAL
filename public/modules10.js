@@ -779,7 +779,7 @@
     $("#coPdf").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no}`, orderPages(o, inv), { date: o.order_date, topLeft: boxesText(o.total_boxes), customerId: o.customer_id, recId: o.id, locked: shut }); };
     $("#coSheet").onclick = () => E.openPreview(`Delivery Sheet ${o.order_no}`, sheetPages(o, boxes), { date: o.order_date, customerId: o.customer_id, locked: shut });
     // 3.38.1: everything in one PDF: the order (with its invoice and delivery), the Delivery Sheet with the boxes, the check photos
-    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order ${o.order_no} — All Details`, allPages(o, inv, boxes, urls), { date: o.order_date, topLeft: boxesText(o.total_boxes), customerId: o.customer_id, recId: o.id, locked: shut }); };
+    $("#coAll").onclick = async () => { await E.loadSignatures().catch(() => {}); E.openPreview(`Purchase Order Details ${o.order_no}`, allPages(o, inv, boxes, urls), { date: o.order_date, topLeft: boxesText(o.total_boxes), customerId: o.customer_id, recId: o.id, locked: shut }); };
     bindBoxes(o, boxes, reload);
     if ((o.status === "approved" && w && !deliverNow) || canFixDelivery(o)) bindDelivery(o, boxes, urls, reload);
     E.insOrderStrip?.(o, $("#coIns")); // 3.72: insurance COVERED / EXPIRES, or Add Insurance before delivery
@@ -1388,79 +1388,57 @@
   const codesHtml = (o) => `<img src="${E.pdf417DataUrl("EMONCO|" + o.order_no + (o.delivery_code ? "|" + o.delivery_code : ""))}" alt="" class="ph-bar"><div class="mono">${esc(o.order_no)}</div>`;
   // 3.99.28: the QR code (it opens the paper's Complete Delivery page) is at the bottom left, not in the header
   const qrFoot = (o) => (o.delivery_code ? `<div class="doc-qr"><img src="${E.qrDataUrl(deliveryUrl(o.order_no, o.delivery_code))}" alt="QR code: verification"></div>` : "<div></div>");
-  const asgCell = (o) => ((o._asg || []).length ? E.cell("Delivery By", o._asg.map((a) => `${a.full_name || ""}${a.is_director ? " (DIRECTOR)" : a.employee_no ? ` (${a.employee_no})` : ""}`.trim()).filter(Boolean).join(", "), "span2") : ""); // 3.99.233
+  const asgCell = (o) => ((o._asg || []).length ? ["Delivery By", o._asg.map((a) => `${a.full_name || ""}${a.is_director ? " (DIRECTOR)" : a.employee_no ? ` (${a.employee_no})` : ""}`.trim()).filter(Boolean).join(", "), "w"] : null); // 3.99.233
+  const payWord = (inv) => ({ paid: "PAID", partial: "PARTIAL" }[inv.pay_status] || "UNPAID");
+  // the parts the papers of an order share
+  const orderBox = (o) => { const c = o.customers || {}; return E.box("Order", E.cellRows([["Customer", fullName(c)], ["Account No", c.account_no], ["Order No", o.order_no], ["Batch No", o.reference], ["Status", ST_PRINT[o.status] || o.status], ["Date", mdy(o.order_date)], ["Due Date", mdy(dueOf(o))], ["Terms of Payment", o.payment_terms], ["Note", o.note, "w"], asgCell(o)])); };
+  const amountBox = (o) => E.box("Amount", E.sumRows([["Total Amount", `PHP ${peso(o.total_amount)}`, "bal", E.words(o.total_amount)]]));
+  const invBox = (inv) => E.box("Invoice", E.cellRows([["Invoice No", inv.invoice_no], ["Invoice Date", mdy(inv.invoice_date)], ["Due Date", mdy(inv.due_date)], ["Amount", `PHP ${peso(inv.total_amount)}`], ["Terms of Payment", inv.payment_terms], ["Status", payWord(inv)]], 3));
+  const orderEnd = (o) => `${o.status === "cancelled" ? `<p class="po-warn"><b>CANCELLED</b>${o.cancel_note ? ` · ${esc(o.cancel_note)}` : ""}</p>` : ""}
+      <div class="psig one">${qrFoot(o)}${E.sigCol("Authorized Signature", o.approved_by ? E.approvedBy(o.approved_by, o.approved_by_name, o.approved_at) : null)}</div>`; // 3.39: only EMON HASAN's approval signature
   function orderPages(o, inv) {
-    const c = o.customers || {}, cols = o.extra_columns || [];
-    const sign = o.approved_by ? E.approvedBy(o.approved_by, o.approved_by_name, o.approved_at) : null;
-    const done = o.status === "completed";
-    const bottom = `<p class="pdecl">${esc(E.words(o.total_amount))}</p>
-      ${done && inv ? E.box("Invoice", `<div class="pgrid2">${E.cell("Invoice No", inv.invoice_no)}${E.cell("Invoice Date", mdy(inv.invoice_date))}${E.cell("Terms of Payment", inv.payment_terms || "")}${E.cell("Due Date", mdy(inv.due_date))}
-        ${E.cell("Amount", peso(inv.total_amount), "hl")}${E.cell("Status", inv.pay_status === "paid" ? "PAID" : inv.pay_status === "partial" ? "PARTIAL" : "UNPAID")}</div>`) : ""}
-      ${o.status === "cancelled" ? `<p class="po-warn"><b>CANCELLED</b>${o.cancel_note ? ` — ${esc(o.cancel_note)}` : ""}</p>` : ""}
-      <div class="psig one">${qrFoot(o)}${E.sigCol("Authorized Signature", sign)}</div>`; // 3.39: only EMON HASAN's approval signature
-    const extraBoxes = done && inv ? 1 : 0;
-    return E.pagedDoc({
-      head: E.printHead("PURCHASE ORDER", codesHtml(o)), contHead: E.printHead("PURCHASE ORDER", ""),
-      // 3.39: no address on the order (the customer's account says where it goes)
-      top: stLine(o) + E.box("Order", `<div class="pgrid2">${E.cell("Customer", fullName(c))}${E.cell("Account No", c.account_no || "")}${E.cell("Order No", o.order_no)}${E.cell("Batch No", o.reference || "")}
-        ${E.cell("Date", mdy(o.order_date))}${E.cell("Due Date", mdy(dueOf(o)))}${E.cell("Terms of Payment", o.payment_terms || "")}${E.cell("Note", o.note || "")}${asgCell(o)}</div>`),
-      boxTitle: "Order Lines", thead: `<tr><th class="num">Boxes</th><th class="num">Pcs</th><th>Code</th><th>Lot No.</th><th>Product</th>${cols.map((x) => `<th>${esc(x)}</th>`).join("")}<th class="num">Price</th><th class="num">Amount</th></tr>`,
-      rows: o.lines || [], rowHtml: (l) => `<tr><td class="num">${l.boxes ? qtyText(l.boxes) : ""}</td><td class="num">${qtyText(l.qty)}</td><td>${esc(l.code || "")}</td><td>${esc(l.lot || "")}</td><td>${esc(l.product)}</td>
-        ${cols.map((x) => `<td>${esc(l.extra?.[x] || "")}</td>`).join("")}<td class="num">${peso(l.price)}</td><td class="num">${peso(l.amount)}</td></tr>`,
-      totalRow: `<tr class="ptl-tot"><td class="num">${qtyText(o.total_boxes)}</td><td class="num">${qtyText(o.total_pcs)}</td><td colspan="${3 + cols.length}">TOTAL</td><td></td><td class="num">${peso(o.total_amount)}</td></tr>`,
-      bottom, caps: { single: extraBoxes ? 16 : 20, first: 24, next: 30, last: extraBoxes ? 19 : 23 } }); // 3.88.1: one page for up to 16 lines (with the invoice)
+    return [`${E.printHead("PURCHASE ORDER", codesHtml(o))}<div class="iv-doc${(o.lines || []).length > 14 ? " many" : ""}">${orderBox(o)}${E.box("Order List", E.orderItems(o, true))}
+      <div class="iv-last">${amountBox(o)}${o.status === "completed" && inv ? invBox(inv) : ""}${orderEnd(o)}</div></div><template class="pg-cont">${E.printHead("PURCHASE ORDER", "")}</template>`];
   }
   E._docs = { ...(E._docs || {}), orderPages }; // 3.79: for the print checks
 
   function sheetPages(o, boxes) {
-    const c = o.customers || {}, pcs = boxes.reduce((s, b) => s + num(b.pcs), 0);
+    const c = o.customers || {}, at = o.delivered_at, pcs = boxes.reduce((s, b) => s + num(b.pcs), 0);
     const rows = boxes.length >= 24 ? boxes : [...boxes, ...Array(24 - boxes.length).fill(null)]; // empty lines to write by hand, like the paper sheet
-    const line = (k, v) => `<div class="cs-f"><small>${esc(k)}</small><b>${v ? esc(v) : "&nbsp;"}</b></div>`;
     return E.pagedDoc({
       head: E.printHead("DELIVERY SHEET", codesHtml(o)), contHead: E.printHead("DELIVERY SHEET", ""),
-      top: E.box("Customer", `<div class="pgrid2">${E.cell("Customer", fullName(c))}${E.cell("Account No", c.account_no || "")}${E.cell("Order No", o.order_no)}${E.cell("Batch No", o.reference || "")}${asgCell(o)}</div>`),
+      top: E.box("Customer", E.cellRows([["Customer", fullName(c)], ["Account No", c.account_no], ["Order No", o.order_no], ["Batch No", o.reference], asgCell(o)])),
       boxTitle: "Boxes", thead: `<tr><th>#</th><th>Serial No.</th><th>Code</th><th>Batch No.</th><th>Items</th><th>Brand</th><th>CTN</th><th class="num">Pcs</th><th>Remarks</th></tr>`,
       rows, rowHtml: (b, i) => b ? `<tr><td>${i + 1}</td><td class="mono">${b.serial_no ? esc(b.serial_no) : "-"}</td><td>${esc(b.code || "")}</td><td>${esc(b.batch_no || "")}</td><td>${esc(b.items || "")}</td><td>${esc(b.brand || "")}</td><td>${esc(b.ctn || "")}</td><td class="num">${qtyText(b.pcs)}</td><td>${esc(b.remarks || "")}</td></tr>`
         : `<tr class="cs-empty"><td>${i + 1}</td>${"<td></td>".repeat(8)}</tr>`,
       // 3.39: no boxes scanned yet: the total is written by hand with the lines; one TOTAL BOXES below (the order's)
       totalRow: boxes.length ? `<tr class="ptl-tot"><td colspan="7">TOTAL · ${esc(boxesText(nBoxes(boxes)))}</td><td class="num">${qtyText(pcs)}</td><td></td></tr>` : `<tr class="ptl-tot"><td colspan="7">TOTAL</td><td></td><td></td></tr>`,
-      bottom: `<div class="doc-qr-row">${qrFoot(o)}<div class="cs-foot">${line("Assigned By", o.created_by_name || "")}${line("Total Boxes", qtyText(nBoxes(boxes) || o.total_boxes))}${line("Notes", o.delivery_note || o.note || "")}${line("Date", o.delivered_at ? mdy(o.delivered_at) : "")}${line("Time", o.delivered_at ? new Date(o.delivered_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "")}
-        <div class="cs-f cs-w3"><small>Verified By</small><b>&nbsp;</b></div></div></div>`,
+      // the date and time are written by hand until the delivery is done
+      bottom: `${E.box("Delivery", E.cellRows([["Assigned By", o.created_by_name], ["Total Boxes", qtyText(nBoxes(boxes) || o.total_boxes)], ["Date", at ? mdy(at) : "\u00a0"], ["Time", at ? new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "\u00a0"], ["Notes", o.delivery_note || o.note, "w"]], 4))}
+        <div class="psig one">${qrFoot(o)}${E.sigCol("Verified By")}</div>`,
       caps: { single: 24, first: 28, next: 34, last: 22 } });
   }
 
   // 3.41: the order's status, under the title of a print
   const ST_PRINT = { pending: "CREATE ORDER (WAITING FOR APPROVAL)", approved: "APPROVED", completed: "COMPLETED", cancelled: "CANCELLED" };
-  const stLine = (o) => `<p class="co-stline">STATUS: <b>${esc(ST_PRINT[o.status] || String(o.status || "").toUpperCase())}</b></p>`;
   // 3.41 Download All Details: everything of the order in one PDF, on as few pages as it takes (1 page for a small order):
   // the order and its lines, every box (no empty lines), the invoice, the delivery, the photos and the approval signature
   function allPages(o, inv, boxes, urls) {
-    const c = o.customers || {}, cols = o.extra_columns || [], done = o.status === "completed";
-    const sign = o.approved_by ? E.approvedBy(o.approved_by, o.approved_by_name, o.approved_at) : null;
-    const pics = (o.delivery_photos || []).map((x) => urls.get(x)).filter(Boolean);
-    const lines = o.lines || [];
-    const top = `${stLine(o)}${E.box("Order", `<div class="pgrid2">${E.cell("Customer", fullName(c))}${E.cell("Account No", c.account_no || "")}${E.cell("Order No", o.order_no)}${E.cell("Batch No", o.reference || "")}
-        ${E.cell("Date", mdy(o.order_date))}${E.cell("Due Date", mdy(dueOf(o)))}${E.cell("Terms of Payment", o.payment_terms || "")}${E.cell("Note", o.note || "")}</div>`)}
-      ${E.box("Order Lines", `<table class="ptl ad-t"><thead><tr><th class="num">Boxes</th><th class="num">Pcs</th><th>Code</th><th>Lot No.</th><th>Product</th>${cols.map((x) => `<th>${esc(x)}</th>`).join("")}<th class="num">Price</th><th class="num">Amount</th></tr></thead><tbody>
-        ${lines.map((l) => `<tr><td class="num">${l.boxes ? qtyText(l.boxes) : ""}</td><td class="num">${qtyText(l.qty)}</td><td>${esc(l.code || "")}</td><td>${esc(l.lot || "")}</td><td>${esc(l.product)}</td>${cols.map((x) => `<td>${esc(l.extra?.[x] || "")}</td>`).join("")}<td class="num">${peso(l.price)}</td><td class="num">${peso(l.amount)}</td></tr>`).join("")}
-        <tr class="ptl-tot"><td class="num">${qtyText(o.total_boxes)}</td><td class="num">${qtyText(o.total_pcs)}</td><td colspan="${4 + cols.length}">TOTAL · ${esc(E.words(o.total_amount))}</td><td class="num">${peso(o.total_amount)}</td></tr></tbody></table>`)}`;
-    const bottom = `${done && inv ? E.box("Invoice", `<div class="prow3">${E.cell("Invoice No", inv.invoice_no)}${E.cell("Invoice Date", mdy(inv.invoice_date))}${E.cell("Due Date", mdy(inv.due_date))}</div>
-        <div class="prow3">${E.cell("Amount", peso(inv.total_amount))}${E.cell("Terms of Payment", inv.payment_terms || "")}${E.cell("Status", inv.pay_status === "paid" ? "PAID" : inv.pay_status === "partial" ? "PARTIAL" : "UNPAID")}</div>`) : ""}
-      ${o.delivered_at ? E.box(done ? "Done Delivery" : "Delivery", `<div class="prow3">${E.cell("Date and Time", E.dateTime(o.delivered_at))}${E.cell(done ? "Completed By" : "Submitted By", o.completed_by_name || o.delivery_request_by || "")}${E.cell("License Plate Number", [o.plate_no, o.vehicle_type].filter(Boolean).join(" · "))}</div>${o.delivery_note ? E.cell("Note", o.delivery_note) : ""}`) : ""}
+    const pics = (o.delivery_photos || []).map((x) => urls.get(x)).filter(Boolean), done = o.status === "completed";
+    const top = `${orderBox(o)}${E.box("Order List", E.orderItems(o, true).replace(" pg-flow", ""))}${amountBox(o)}`;
+    const bottom = `${done && inv ? invBox(inv) : ""}
+      ${o.delivered_at ? E.box(done ? "Done Delivery" : "Delivery", E.cellRows([["Date and Time", E.dateTime(o.delivered_at)], [done ? "Completed By" : "Submitted By", o.completed_by_name || o.delivery_request_by], ["License Plate Number", [o.plate_no, o.vehicle_type].filter(Boolean).join(" · ")], ["Note", o.delivery_note, "w"]], 3)) : ""}
       ${pics.length ? E.box("Delivery Photos", `<div class="ad-pics">${pics.map((u) => `<img src="${esc(u)}" alt="Delivery photo">`).join("")}</div>`) : ""}
-      ${o.status === "cancelled" ? `<p class="po-warn"><b>CANCELLED</b>${o.cancel_note ? ` — ${esc(o.cancel_note)}` : ""}</p>` : ""}
-      <div class="psig one">${qrFoot(o)}${E.sigCol("Authorized Signature", sign)}</div>`;
-    // how many box lines go on a page: what the order, its lines and the end take is left out
-    const used = 9 + lines.length + (done && inv ? 4 : 0) + (o.delivered_at ? 3 : 0) + (pics.length ? 7 : 0);
+      ${orderEnd(o)}`;
     const rows = boxes.length ? boxes : [null];
     return E.pagedDoc({
-      head: E.printHead("PURCHASE ORDER — ALL DETAILS", codesHtml(o)), contHead: E.printHead("PURCHASE ORDER — ALL DETAILS", ""),
+      head: E.printHead("PURCHASE ORDER DETAILS", codesHtml(o)), contHead: E.printHead("PURCHASE ORDER DETAILS", ""),
       top, boxTitle: `Boxes (${vsText(o.total_boxes, nBoxes(boxes), o.status === "completed").replace(/^([\d,]+) BOX /, (t, n) => (n === "1" ? t : `${n} BOXES `))})`,
       thead: `<tr><th>#</th><th>Serial No.</th><th>Code</th><th>Batch No.</th><th>Items</th><th>Brand</th><th>CTN</th><th class="num">Pcs</th></tr>`,
       rows, rowHtml: (b, i) => b ? `<tr class="ad-r"><td>${i + 1}</td><td class="mono">${b.serial_no ? esc(b.serial_no) : "-"}</td><td>${esc(b.code || "")}</td><td>${esc(b.batch_no || "")}</td><td>${esc(b.items || "")}</td><td>${esc(b.brand || "")}</td><td>${esc(b.ctn || "")}</td><td class="num">${qtyText(b.pcs)}</td></tr>`
         : `<tr class="ad-r"><td colspan="8">No boxes yet.</td></tr>`,
       totalRow: boxes.length ? `<tr class="ptl-tot"><td colspan="7">TOTAL · ${esc(boxesText(nBoxes(boxes)))}</td><td class="num">${qtyText(boxes.reduce((t, b) => t + num(b.pcs), 0))}</td></tr>` : "",
-      bottom, caps: { single: Math.max(4, 40 - used), first: Math.max(8, 46 - 9 - lines.length), next: 52, last: Math.max(6, 50 - used + 9 + lines.length) } });
+      bottom });
   }
 
   // ======================================================================

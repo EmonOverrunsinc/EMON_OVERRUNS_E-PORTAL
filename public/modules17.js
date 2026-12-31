@@ -1347,7 +1347,8 @@
     const by = new Map(); (data || []).forEach((r) => { const k = String(r.sale_date).slice(0, 10); by.set(k, (by.get(k) || 0) + num(r.total)); });
     const on = days.map((k) => by.get(k) || 0).filter((v) => v > 0);
     if (!on.length) return "";
-    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length, prev = all.slice(6, 36).reduce((t, k) => t + (by.get(k) || 0), 0);
+    const total = on.reduce((a, b) => a + b, 0), avg = total / on.length, before = all.slice(6, 36).map((k) => by.get(k) || 0).filter((v) => v > 0);
+    const prev = before.length * 2 >= on.length ? before.reduce((a, b) => a + b, 0) : 0; // compared only when those days have sales too
     const rec = all.filter((k) => by.get(k) > 0), tv = rec.map((k) => by.get(k));
     const shown = days.filter((k) => by.get(k) > 0);
     const cs = shown.map((k) => { const i = rec.indexOf(k), w = tv.slice(Math.max(0, i - 6), i + 1); return { c: tv[i], ma: w.reduce((a, b) => a + b, 0) / w.length }; });
@@ -1399,10 +1400,10 @@
     const page = `<div class="soa-doc" data-one-page>${E.printHead("DAILY SALES REPORT", `<div class="soa-no"><small>Sales Record No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(date))}</small></div>`)}
       <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Date</small><b>${esc(mdy(date))}</b></div>
         <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div><div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
-        <div class="dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(E.fullName(resp).toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
-        <div class="dsr-resp w2"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
+        ${resp ? `<div class="dsr-resp"><small>Store Manager</small><b>${esc(E.fullName(resp).toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}</b></div>` : ""}
+        <div class="dsr-resp ${resp ? "w2" : "w1"}"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${r.note ? `<div class="w3"><small>Note</small><b>${esc(r.note)}</b></div>` : ""}</div>
-      <div class="soa-tiles t5">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
+      <div class="soa-tiles t4">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
       <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}${r.pcs_sold != null ? row("Quantity", `${pcs(r.pcs_sold)} PCS`) : ""}</tbody></table></div>
       ${list("Expenses", xp.map((x) => `<tr><td>DAILY OPERATION COST</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Description"], ["Amount", 1]])}
       ${list("Cash Out", co.map((x) => `<tr><td>${esc(x.payee || "—")}</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Cash Out To"], ["Amount", 1]])}
@@ -1652,7 +1653,7 @@
         <div class="w2"><small>Address</small><b>${esc(o.address || "—")}</b></div>
         <div><small>Opening Hours</small><b>${esc(hoursOf(o) || "—")}</b></div>
         <div><small>Monthly Rental</small><b>PHP ${P(o.monthly_rent)}</b></div>
-        <div class="w2 dsr-resp"><small>Store Manager</small><b>${resp ? `${esc(E.fullName(resp).toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}` : "—"}</b></div>
+        ${resp ? `<div class="w2 dsr-resp"><small>Store Manager</small><b>${esc(E.fullName(resp).toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}</b></div>` : ""}
         <div class="w2 dsr-resp"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${d.cust ? `<div class="w2"><small>Store Account</small><b>${esc(E.fullName(d.cust))} · ${esc(d.cust.account_no || "")}</b></div>` : ""}</div>`; // 3.99.305 // 3.99.642: the shop's account
     const tile = (k, v, cls = "") => `<div class="soa-tile ${cls}"><small>${k}</small><b>PHP ${P(v)}</b></div>`;
