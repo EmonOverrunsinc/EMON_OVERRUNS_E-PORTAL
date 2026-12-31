@@ -245,7 +245,8 @@
     const on = w.classList.contains("g-sel"), b = e.target.closest("button");
     if (b?.matches("[data-pick]")) {
       w.classList.add("g-sel");
-      $$("tbody tr[data-i]", w).forEach((tr) => tr.cells[0]?.insertAdjacentHTML("afterbegin", `<input type="checkbox" class="g-ck" aria-label="Select this record">`));
+      const line = matchMedia("(max-width: 600px)").matches; // 3.99.877: on the phone the row is one line (td.pl), the other cells are hidden
+      $$("tbody tr[data-i]", w).forEach((tr) => ((line && $("td.pl", tr)) || tr.cells[0])?.insertAdjacentHTML("afterbegin", `<input type="checkbox" class="g-ck" aria-label="Select this record">`));
       return pickBar(w);
     }
     if (!on) return;
