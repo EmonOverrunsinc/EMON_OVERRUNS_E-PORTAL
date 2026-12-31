@@ -399,7 +399,7 @@
   // each store's part in its colour, from zero; the dark line is the 7-day average (the trend). On top, in big words: is the
   // business UP or DOWN against the same number of days before, with both totals. Tap a day: its sales, the change against
   // the sales day before, the 7-day average and each store's part. A day without a sales report is left out.
-  const SHOP_COL = ["#7fa3cf", "#e8c56b", "#7fbfae", "#b7a0dc", "#eba98c", "#aab1bc"]; // soft colours (no red / green: those mean up / down)
+  const SHOP_COL = ["#4a78cc", "#e8c56b", "#7fbfae", "#b7a0dc", "#eba98c", "#aab1bc"]; // soft colours (no red / green: those mean up / down)
   const storeFlow = async (el, shops, span = 30) => {
     if (!el) return;
     if (!shops.length) { el.hidden = true; return; }
