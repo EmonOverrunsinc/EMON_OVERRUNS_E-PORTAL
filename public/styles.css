@@ -8532,9 +8532,11 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 }
 
 /* ---------- phone ---------- */
+/* 3.99.885: a tablet held upright has the menu button at the top, too */
+@media screen and (max-width: 599px) { #app .topbar #tbMenu { display: none; } }
+@media screen and (min-width: 600px) and (max-width: 899px) { #app .topbar #tbMenu { width: 44px; height: 44px; background: var(--eo-fill); } }
 @media screen and (max-width: 899px) {
   #app .topbar { background: var(--eo-card); border: 0; box-shadow: none; }
-  #app .topbar #tbMenu { display: none; }
   #app .topbar .tb-search { background: var(--eo-fill); border-radius: 22px; padding-left: 14px; }
   #app .topbar .tb-search input { color: var(--eo-ink); } #app .topbar .tb-search input::placeholder { color: var(--eo-soft); opacity: 1; }
   #app .topbar .tb-search:focus-within { background: var(--eo-card); box-shadow: none; } #app .topbar .tb-search:focus-within input { color: var(--eo-ink); } #app .topbar .tb-search:focus-within input::placeholder { color: var(--eo-soft); }
@@ -8611,7 +8613,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   .botbar :is(a, button) { display: grid; justify-items: center; align-content: center; gap: 2px; height: 100%; padding: 0; border: 0; background: transparent; color: #6b7a90; font-size: 11.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .botbar .ic { width: 25px; height: 25px; }
   .botbar a.on { color: var(--eo-blue); }
-  body.typing .botbar, body.typing > .quick-add { display: none; }
+  body.typing:has(:focus) .botbar, body.typing:has(:focus) > .quick-add { display: none; }
   body > .quick-add { display: flex; z-index: 33; right: auto; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   body.drawer-open > .quick-add { display: none; }
   body > .quick-add .qa-plus { width: 54px; height: 54px; border-radius: 19px; background: var(--eo-gold); color: var(--eo-ink); box-shadow: none; } body > .quick-add .qa-plus.on { background: var(--eo-ink); color: #fff; }

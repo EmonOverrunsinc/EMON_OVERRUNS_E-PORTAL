@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.884"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.885"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.884"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.885"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2335,7 +2335,9 @@
   }
   // while something is typed on a phone the bar goes away, so it does not stand on the keyboard
   const typesIn = (e) => isPhone() && e.target.matches?.("input:not([type=checkbox], [type=radio], [type=file], [type=button], [type=submit]), textarea");
-  document.addEventListener("focusin", (e) => { if (typesIn(e)) document.body.classList.add("typing"); });
+  // 3.99.885: Safari does not say it when a box that was typed in goes away with its page (the password at the sign in), so the
+  // mark stayed and the menu was gone: every new focus sets it again, and styles.css asks for a real focus, too
+  document.addEventListener("focusin", (e) => document.body.classList.toggle("typing", !!typesIn(e)));
   document.addEventListener("focusout", () => document.body.classList.remove("typing"));
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
