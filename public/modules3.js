@@ -1072,6 +1072,7 @@
     const s = JSON.stringify(m); if (s === facesSent || s === "{}") return; facesSent = s;
     try { A.faces(s); } catch (e) { /* older app */ }
   }
+  const isOff = (c) => /^DAY OFF UNTIL /.test(c.job_position || ""); // SQL 359: in place of the job title
   function renderContacts() {
     const box = $(".cp-contacts"); if (!box) return;
     appFaces();
@@ -1084,10 +1085,10 @@
       const said = lastWords(c);
       return `<button type="button" class="cp-contact ${c.id === CH.other ? "on" : ""} ${c.unread ? "new" : ""}" data-c="${c.id}">
         <span class="cp-av">${avatarOf(c)}<i class="dot ${E.online(c.last_seen_at) ? "on" : ""}"></i></span>
-        <span class="cp-who"><b>${esc(c.full_name || "")}${tick(c)}</b><small><span class="cp-last">${esc(said || c.job_position || "")}</span>${c.last_at ? `<span class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">· ${esc(chatWhen(c.last_at))}</span>` : ""}</small></span>
+        <span class="cp-who"><b>${esc(c.full_name || "")}${tick(c)}</b>${said && isOff(c) ? `<em class="cp-off">${esc(c.job_position)}</em>` : ""}<small><span class="cp-last">${esc(said || c.job_position || "")}</span>${c.last_at ? `<span class="cp-time" title="${esc(E.dateTime ? E.dateTime(c.last_at) : c.last_at)}">· ${esc(chatWhen(c.last_at))}</span>` : ""}</small></span>
         ${c.unread ? `<span class="badge" aria-label="${c.unread} new">${c.unread}</span>` : ""}</button>`;
     }).join("");
-    const portal = !q || "emon overruns bms business management software erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""} ${CH.sysUnread ? "new" : ""}" data-c="__portal">
+    const portal = S.dayOff ? "" : !q || "emon overruns bms business management software erp system e-portal notifications".includes(q) ? `<button type="button" class="cp-contact cp-sys ${CH.other === "__portal" ? "on" : ""} ${CH.sysUnread ? "new" : ""}" data-c="__portal">
         ${SYS_LOGO}<span class="cp-who"><b>${SYS_NAME}</b><small>Notifications</small></span>
         ${CH.sysUnread ? `<span class="badge">${CH.sysUnread}</span>` : ""}</button>` : "";
     const html = strip + portal + people || '<div class="empty small">No matching contacts.</div>';
@@ -1117,6 +1118,7 @@
     if (!panel) return;
     const load = ++portalLoad;
     const inPortal = CH.other === "__portal";
+    if (S.dayOff) return; // SQL 359: work notifications wait until the employee is back
     const { data, error } = await E.notificationInbox(inPortal ? 150 : -1);
     if (load !== portalLoad || !panel.classList.contains("open")) return;
     if (error || !data) {

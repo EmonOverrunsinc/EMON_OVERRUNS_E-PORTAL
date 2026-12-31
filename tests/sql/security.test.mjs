@@ -728,6 +728,19 @@ test("Budget: an office employee looks, without salaries and money in; a store e
   }
 });
 
+test("Internet bill of a store: number and days are kept, only the Director corrects it", { skip }, () => {
+  const SHOP = "50000000-0000-4000-8000-0000000000c1", D = "(now() at time zone 'Asia/Manila')::date";
+  const ok = `reset role; set local session_replication_role = replica; insert into public.outlets (id, code, name) values ('${SHOP}', 'SHOP-C1', 'TEST'); set local session_replication_role = origin; set local role authenticated;`;
+  const last = (...sql) => as("boss", sql.join("\n")).split("\n").filter(Boolean).pop();
+  const add = (kind = "'bills'", no = "'0917'", days = 30) => `insert into public.outlet_expenses (outlet_id, exp_date, kind, amount, bill, bill_no, valid_days) values ('${SHOP}', ${D}, ${kind}, 999, 'internet', ${no}, ${days});`;
+  const edit = (no = "'acc 9'", days = 28) => `select public.outlet_bill_edit((select id from public.outlet_expenses where bill = 'internet'), ${D}, 'PLDT', 1000, null, ${no}, ${days});`;
+  assert.equal(last(ok, add(), edit(), "select bill_no || ' ' || valid_days || ' ' || amount from public.outlet_expenses where bill = 'internet';"), "ACC 9 28 1000.00");
+  for (const bad of [add("'rent'"), add("'bills'", "null"), add("'bills'", "'1'", "null"), add("'bills'", "'1'", 0)]) assert.throws(() => last(ok, bad), /outlet_expenses_bill_check/, bad);
+  assert.throws(() => last(ok, add(), edit("' '")), /internet number/);
+  assert.throws(() => last(ok, add(), edit("'1'", 0)), /days paid/);
+  assert.throws(() => last(ok, add(), `reset role; select set_config('request.jwt.claims', '{"sub":"${U.money}","role":"authenticated"}', true) \\g /dev/null\nset local role authenticated;`, edit()), /Only the Director/);
+});
+
 test("Office Ledger: the office writes and reads it, nothing is deleted, the Budget and the Analysis count it once", { skip }, () => {
   const SHOP = "50000000-0000-4000-8000-000000000001", E1 = "40000000-0000-4000-8000-0000000000b1", D = "(now() at time zone 'Asia/Manila')::date", OFFICE = "REGIONAL OFFICE MANILA";
   const setup = (place, more = "") => `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica;
@@ -760,6 +773,13 @@ test("Office Ledger: the office writes and reads it, nothing is deleted, the Bud
   assert.throws(() => last(ok, add(), be("money"), fix({ amount: "1" })), /Only EMON HASAN/);
   assert.throws(() => last(ok, be("money"), add(), "reset role; update public.office_expenses set created_at = now() - interval '2 days'; set local role authenticated;", fix({ amount: "1" })), /Only EMON HASAN/);
   assert.throws(() => last(ok, add(), be("money"), cancel), /Not allowed/);
+  // SQL 360: the internet number and the days paid; an older screen that does not send them keeps them; another type has none
+  const net = { category: "internet", bill_no: "acc 88", valid_days: "30" }, bill = "select coalesce(bill_no, '-') || ' ' || coalesce(valid_days, 0) from public.office_expenses;";
+  assert.equal(last(ok, add(net), bill), "ACC 88 30");
+  assert.equal(last(ok, add(net), fix({ category: "internet" }), bill), "ACC 88 30");
+  assert.equal(last(ok, add(net), fix({}), bill), "- 0");
+  assert.equal(last(ok, add({ category: "internet" }), bill), "- 0");
+  for (const d of ["0", "367", "x", ""]) assert.throws(() => last(ok, add({ ...net, valid_days: d })), /days paid/, d);
   for (const bad of [{ amount: "0" }, { amount: "-5" }, { amount: "abc" }, { category: "salaries" }, { paid_to: " " }, { method: "x" }]) assert.throws(() => last(ok, add(bad)), /Please/, JSON.stringify(bad));
   assert.throws(() => last(ok, `select public.office_expense_save(null, ${exp({})} || jsonb_build_object('date', ${D} + 1));`), /future/);
   // nobody writes past the two functions, EMON HASAN included
@@ -1464,4 +1484,42 @@ test("356: an answered application or credit memo is done in the notifications",
     update public.customers set status = 'rejected' where id = '20000000-0000-4000-8000-0000000000f5';
     select 'B' || string_agg(title, ',') from public.notifications where title like 'New customer application EO-_' and is_read and done_at is not null; rollback;`);
   assert.match(out, /A0/); assert.match(out, /BNew customer application EO-1$/m);
+});
+
+// SQL 359: days off from - until: only Messages stay open; the work notifications wait; DAY OFF UNTIL in place of the title
+test("a day off leaves only Messages", { skip }, () => {
+  const O1 = "91000000-0000-4000-8000-000000000001", A = "92000000-0000-4000-8000-000000000001", B = "92000000-0000-4000-8000-000000000002";
+  const sys = (q) => `reset role; select set_config('request.jwt.claims', '', true) \\g /dev/null\n${q};\n`;
+  const me = (who) => `reset role; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\nset local role authenticated;\n`;
+  const go = (q) => as("boss", sys(`insert into public.outlets (id, code, name, status) values ('${O1}', 'SHOP-D1', 'D1', 'active');
+    insert into public.employees (id, employee_no, first_name, last_name, position, status, profile_id) values ('${A}', 'EOID-2026-0901', 'Ana', 'Off', 'CASHIER', 'active', '${U.money}'), ('${B}', 'EOID-2026-0902', 'Ben', 'Cover', 'HELPER', 'active', '${U.shop}');
+    update public.profiles set modules = '{customers,invoices,payments,money}', role = 'staff' where id = '${U.money}';
+    insert into public.outlet_staff (outlet_id, employee_id) values ('${O1}', '${A}')`) + q).split("\n").pop();
+  const off = (from = 0, until = 3, cover = `'${B}'`) => `${me("boss")}select public.staff_off_range('${A}', public.manila_today() + ${from}, public.manila_today() + ${until}, ${cover}) \\g /dev/null\n`;
+  const day = (n) => `upper(to_char(public.manila_today() + ${n}, 'FMDD Mon YYYY'))`;
+  assert.equal(go(off() + sys("select string_agg(kind || ':' || n, ',' order by kind) from (select kind, count(*) n from public.staff_days group by 1) x")), "cover:4,off:4");
+  assert.equal(go(off() + sys(`select string_agg(n::text, ',') from (select count(*) n from public.notifications where user_id in ('${U.money}', '${U.shop}') and title ~ ' · .* to ' group by user_id) x`)), "1,1", "one notice each");
+  assert.equal(go(off() + sys(`select body ~ 'UNTIL .*, IN PLACE OF ANA OFF' and body !~ 'FOR THAT DAY' from public.notifications where user_id = '${U.shop}'`)), "t");
+  // the work is closed, Messages are open
+  const gate = "select concat_ws(',', public.is_active(), public.is_staff(), public.has_module('customers'), public.has_module('invoices'), public.chat_ok())";
+  assert.equal(go(me("money") + gate), "t,t,t,t,t");
+  assert.equal(go(off() + me("money") + gate), "f,f,f,f,t");
+  assert.equal(go(off() + me("money") + "select count(*) from public.customers"), "0");
+  assert.equal(go(off() + me("money") + `insert into public.messages (recipient_id, body) values ('${U.boss}', 'Hello'); select count(*) from public.messages where body = 'Hello'`), "1");
+  assert.equal(go(off() + me("money") + `select count(*) from storage.objects where name = 'chat/x/private.jpg'`), "1", "the photo sent to this login");
+  assert.equal(go(off() + sys(`update public.profiles set status = 'disabled' where id = '${U.money}'`) + me("money") + "select public.chat_ok()"), "f", "a stopped login");
+  // the notifications of the work wait, and are there again after the day off
+  const note = sys(`select public.notify_user('${U.money}', 'WORK', 'x', 'invoices'), public.notify_user('${U.money}', 'New message', 'x', 'chat/${U.boss}')`);
+  assert.equal(go(off() + note + me("money") + "select string_agg(title, ',') from public.notifications"), "New message");
+  assert.equal(go(off() + note + sys("delete from public.staff_days") + me("money") + "select count(*) from public.notifications where title = 'WORK'"), "1");
+  // the title, for everyone; the last day of days that follow each other
+  assert.equal(go(off() + me("shop") + `select job_position = 'DAY OFF UNTIL ' || ${day(3)} from public.chat_contacts() where id = '${U.money}'`), "t");
+  assert.equal(go(off(0, 1, "null") + off(2, 5, "null") + me("money") + "select (public.my_workday() -> 'off' ->> 'until')::date - public.manila_today()"), "5");
+  assert.equal(go(off(0, 1, "null") + off(3, 5, "null") + me("money") + "select (public.my_workday() -> 'off' ->> 'until')::date - public.manila_today()"), "1", "a work day between");
+  assert.equal(go(off(1, 3) + me("shop") + `select job_position from public.chat_contacts() where id = '${U.money}'`), "CASHIER", "not yet");
+  // removed in one go; only the Director
+  assert.equal(go(off() + me("boss") + "select public.staff_off_remove(array(select id from public.staff_days_list())) \\g /dev/null\n" + sys("select count(*) from public.staff_days")), "0");
+  assert.throws(() => go(me("shop") + `select public.staff_off_range('${A}', public.manila_today(), public.manila_today())`), /Only the Director/);
+  assert.throws(() => go(off() + me("shop") + "select public.staff_off_remove(array['92000000-0000-4000-8000-000000000001']::uuid[])"), /Only the Director/);
+  assert.throws(() => go(me("boss") + `select public.staff_off_range('${A}', public.manila_today() + 3, public.manila_today())`), /before the first day/);
 });

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.878"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.884"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.878"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.884"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -446,6 +446,18 @@
     const t = esc(String(position || (role === "admin" ? "Operational Director" : roleName(role)) || "").toUpperCase());
     const k = role === "admin" ? "gold" : ({ "staff-silver": "silver", "staff-bronze": "bronze" })[titleTier(position)] || "plain";
     return `<span class="tbadge tb-${k}${assigned ? " assigned-profile-badge" : ""}">${k === "gold" ? ic("crown") : ""}<b>${t}</b></span>`; };
+  // SQL 359: DAY OFF UNTIL 3 JAN 2027 stands in place of the job title of everyone who is off today, on every page (the
+  // printed papers keep the position). The list is asked again every 2 minutes, behind the page.
+  const offDay = (d) => { const [y, m, n] = String(d).slice(0, 10).split("-").map(Number); return `${n} ${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1]} ${y}`; };
+  let offAt = 0, offAsk = null;
+  function loadDaysOff(again) {
+    if (!again && offAsk && Date.now() - offAt < 120000) return offAsk;
+    offAt = Date.now();
+    return (offAsk = Promise.resolve(sb.rpc("days_off_now")).then(({ data, error }) => { if (!error) S.daysOff = new Map((data || []).map((r) => [r.employee_id, r.until])); }, () => {}));
+  }
+  const offText = (empId) => { const d = empId && ((S.dayOff && empId === S.empId && S.dayOff.until) || S.daysOff?.get(empId)); return d ? `DAY OFF UNTIL ${offDay(d)}` : ""; };
+  const offBadge = (empId) => { const t = offText(empId); return t ? `<span class="tbadge tb-off">${ic("clock")}<b>${t}</b></span>` : ""; };
+  const posOf = (em) => offText(em?.id) || em?.position || "";
   // 3.99.234: where someone works: the shop (its logo, code and name), a company, or the EO OFFICE; and since when
   const officeText = (t) => String(t || "").replace(/REGIONAL OFFICE (MANILA|DHAKA)/gi, "MANILA OFFICE"); // 3.99.436; SQL 270: one office
   const placeBadge = (pl, cls = "") => {
@@ -1097,7 +1109,7 @@
   // Sign out of this device only; the same account stays signed in on the user's other phones and computers.
   const signOut = () => sb.auth.signOut({ scope: "local" });
   async function loadProfile() {
-    S.employee = null; S.empId = "";
+    S.employee = null; S.empId = ""; S.dayOff = null; S.workday = null; S.daysOff = null; offAt = 0;
     if (!S.session) { S.profile = null; S.hideMoney = false; staffMark(null); return; }
     // 3.99.730: the employee record and the middle names are asked together with the profile, not after it
     const uid = S.session.user.id;
@@ -2010,6 +2022,7 @@
   // New Customer Account, Add Invoice, Add Payment, Add Order, Verification (and All Statements for EMON HASAN)
   function quickAdd() {
     $$("body > .quick-add").forEach((x) => x.remove());
+    if (S.dayOff) return; // SQL 359
     const page = location.hash.slice(1);
     const C_ = [canWrite("customers"), "#newcustomer", "New Customer Account", "user"], INV = [canWrite("invoices"), "#newinvoice", "Add Invoice", "receipt"],
       PAY = [canWrite("payments") || canWrite("invoices"), "#newpayment", "Add Payment", "wallet"], ORD = [canWrite("eooffice"), "#newcustorder", "Add Order", "box"];
@@ -2055,7 +2068,7 @@
 
   // ---------- shell: company header, top bar, slide-out menu ----------
   // 3.99.737: the menu is in groups, like an ERP (g: the heading over the first item of a group)
-  const mainItem = (k) => !!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen);
+  const mainItem = (k) => !S.dayOff && (!!S.mainDirector || (["budget", "officeledger"].includes(k) && !!S.budgetOpen));
   // 3.99.860: who works on Hold Account (inside Analysis; the employees open it from their notice or the mark on the customer): Customers and "See Balances & History" (the server checks the same, SQL 350)
   const collects = () => canWrite("customers") && !S.hideMoneyBase;
   const MENU = [
@@ -2097,10 +2110,13 @@
   // 3.31: Employees, Payroll and Job Applications come with EO-Office (there is no Employee (HR) access any more)
   // SQL 270: one Billing for the one office: the old "Manila Billing" access opens it too; an employee who replaces another
   // today has the stores for that day
+  // SQL 359: on a day off nothing of the work opens: only the day off page and Messages
+  const DAY_OFF_PAGES = ["dashboard", "chat"];
   const hasModule = (m) => { const mine = S.profile?.modules;
+    if (S.dayOff) return false;
     return !m || isAdmin() || isCoAdmin() || !!mine && (mine.includes(m === "employees" ? "eooffice" : m) || (m === "billing" && mine.includes("mbilling")) || (m === "outlets" && !!S.workday?.cover)); };
   // 3.96: the statements of account only for those who see the money history (EMON HASAN, or "13 See Balances & History")
-  const canOpen = (key) => { if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
+  const canOpen = (key) => { if (S.dayOff) return DAY_OFF_PAGES.includes(key); if (key === "statements" && S.hideMoney) return false; const m = MODULE_OF[key]; return Array.isArray(m) ? m.some(hasModule) : hasModule(m); };
   // Staff may add records in the sections they can open; viewers only look.
   const canWrite = (m) => isAdmin() || isCoAdmin() || (isStaff() && hasModule(m));
   const OTHER = [
@@ -2304,6 +2320,10 @@
   // 3.99.877: THE BAR AT THE BOTTOM OF THE PHONE: Home, the two pages the person uses most, the + and the Menu
   const botItems = (items) => ["invoices", "outlets", "customers", "payments", "eooffice", "employees"].map((k) => items.find((m) => m.k === k)).filter(Boolean).slice(0, 2);
   function botBar(items) {
+    if (S.dayOff) return `<nav class="botbar bb-off" id="botbar" aria-label="Main pages">
+        <a href="#dashboard">${ic("home")}<span>Home</span></a><button type="button" id="bbChat">${ic("chat")}<span>Messages</span></button>
+        <button type="button" id="bbMenu" aria-controls="drawer">${ic("menu")}<span>Menu</span></button>
+      </nav>`;
     const two = botItems(items).map((m) => `<a href="#${m.k}">${ic(m.icon)}<span>${esc(m.label)}</span></a>`);
     return `<nav class="botbar" id="botbar" aria-label="Main pages">
         <a href="#dashboard">${ic("home")}<span>Home</span></a>${two[0] || "<i></i>"}<i></i>${two[1] || "<i></i>"}
@@ -2319,9 +2339,10 @@
   document.addEventListener("focusout", () => document.body.classList.remove("typing"));
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
-    const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
+    const off = S.dayOff;
+    const items = MENU.filter((m) => off ? m.k === "dashboard" : m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
     const main = items.map((m, i) => `${m.g && m.g !== items[i - 1]?.g ? `<div class="drawer-sep">${m.g}</div>` : ""}<a href="#${m.k}" style="--i:${i}" class="${m.k === cur ? "active" : ""}"><span class="num">${ic(m.icon)}</span><span class="lbl">${esc(m.label)}</span></a>`).join("");
-    const other = OTHER.filter((o) => o[2]()).map(([k, label, , icon], j) => `<a href="#${k}" style="--i:${items.length + j + 1}" class="sub ${k === cur ? "active" : ""}"><span class="num">${ic(icon)}</span><span class="lbl">${esc(label)}</span></a>`).join("");
+    const other = off ? `<a href="#chat" id="dwChat" style="--i:1"><span class="num">${ic("chat")}</span><span class="lbl">Messages</span></a>` : OTHER.filter((o) => o[2]()).map(([k, label, , icon], j) => `<a href="#${k}" style="--i:${items.length + j + 1}" class="sub ${k === cur ? "active" : ""}"><span class="num">${ic(icon)}</span><span class="lbl">${esc(label)}</span></a>`).join("");
     const av = avatarUrl();
     const who = S.profile.full_name || S.session.user.email;
     const currency = ["inventory", "newstockbill", "stockbill", "ebill"].includes(key) ? "BDT" : "PHP";
@@ -2331,7 +2352,7 @@
     const mainHtml = `<main id="main">${body}</main>${pageFoot()}`; // 3.99.213: no Hint boxes
     // 2.7.2: moving between pages keeps the top bar and the side menu in place (no flash); only the page itself is
     // swapped, with a soft fade. The whole frame is drawn again only when the menu or the person changes.
-    const frame = [S.session.user.id, who, av, newBuild, items.map((m) => m.k).join(","), OTHER.filter((o) => o[2]()).map((o) => o[0]).join(",")].join("|");
+    const frame = [S.session.user.id, off?.until || "", who, av, newBuild, items.map((m) => m.k).join(","), OTHER.filter((o) => o[2]()).map((o) => o[0]).join(",")].join("|");
     const content = $(".layout > .content", app);
     const samePage = app.dataset.page === location.hash;
     const sameFrame = content && app.dataset.frame === frame;
@@ -2367,7 +2388,7 @@
     app.innerHTML = `
       <div class="topbar" id="topbar">
         <button type="button" class="iconbtn burger" id="tbMenu" aria-label="Menu" aria-controls="drawer" aria-expanded="false"><span></span><span></span><span></span></button>
-        <form class="tb-search" id="tbSearch" role="search">
+        <form class="tb-search" id="tbSearch" role="search"${off ? ' style="visibility:hidden"' : ""}>
           <span class="tb-sic">${ic("search")}</span>
           <input type="search" id="tbQ" placeholder="Search" aria-label="Search records" autocomplete="off">
           <span class="spin sm" id="tbSpin" hidden></span>
@@ -2376,15 +2397,15 @@
         </form>
         <div class="tb-right">
           <button type="button" class="iconbtn" id="tbChat" aria-label="Messages" title="Messages">${ic("chat")}<span class="badge" id="tbChatBadge" hidden>0</span></button>
-          <button type="button" class="iconbtn" id="tbBell" aria-label="Notifications" title="Notifications" aria-haspopup="true">${ic("bell")}<span class="badge" id="tbBadge" hidden>0</span></button>
+          <button type="button" class="iconbtn" id="tbBell"${off ? " hidden" : ""} aria-label="Notifications" title="Notifications" aria-haspopup="true">${ic("bell")}<span class="badge" id="tbBadge" hidden>0</span></button>
           <button type="button" class="avatar-btn" id="tbUser" aria-haspopup="true" aria-label="Your account">
             ${av ? `<img src="${esc(av)}" alt="">` : `<span>${esc(initials(who))}</span>`}
           </button>
         </div>
         <div class="pop" id="mailPop" hidden><div class="pop-head">Notifications</div><div id="mailList">${busy()}</div></div>
         <div class="pop" id="userPop" hidden>
-          <div class="pop-head${S.employee?.status === "active" ? " assigned-person" : ""}"><span class="assigned-profile-name">${esc(S.profile.full_name || "")}</span><small>${esc(S.session.user.email)} · ${titleHtml(S.profile.role, S.position, S.employee?.status === "active")}</small></div>
-          <a href="#profile">${ic("user")} My Profile</a>
+          <div class="pop-head${S.employee?.status === "active" ? " assigned-person" : ""}"><span class="assigned-profile-name">${esc(S.profile.full_name || "")}</span><small>${esc(S.session.user.email)} · ${off ? offBadge(S.empId) : titleHtml(S.profile.role, S.position, S.employee?.status === "active")}</small></div>
+          ${off ? "" : `<a href="#profile">${ic("user")} My Profile</a>`}
           <button type="button" id="chPw">${ic("key")} Change Password</button>
           ${window.EOApp?.menu ? `<button type="button" id="upAppMenu">${ic("box")} App Menu (scanner, about)</button>` : ""}
           ${newBuild ? updateItem() : ""}
@@ -2397,7 +2418,7 @@
           <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(C.company.name)}</b><small>V ${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
           ${main}
-          <div class="drawer-sep" style="--i:${items.length}">Other</div>
+          ${off ? "" : `<div class="drawer-sep" style="--i:${items.length}">Other</div>`}
           ${other}
         </nav>
         <div class="scrim" id="scrim"></div>
@@ -2420,6 +2441,7 @@
     $("#bbMenu").onclick = () => drawerOpen(!document.body.classList.contains("drawer-open"));
     $("#scrim").onclick = () => drawerOpen(false);
     $$("#drawer a").forEach((a) => (a.onclick = () => { if (isPhone()) drawerOpen(false); }));
+    if (off) $$("#dwChat, #bbChat").forEach((b) => (b.onclick = (e) => { e.preventDefault(); if (isPhone()) drawerOpen(false); $("#tbChat").click(); }));
     $("#signOut").onclick = signOut;
     $("#chPw").onclick = () => renderSetPassword(false);
     if ($("#upAppMenu")) $("#upAppMenu").onclick = () => { $$(".pop").forEach((p) => (p.hidden = true)); window.EOApp.menu().catch(() => {}); };
@@ -2505,7 +2527,7 @@
     badgeState.at = Date.now();
     const refreshId = ++badgeState.refreshId;
     const [n, m] = await Promise.all([
-      sb.from("notifications").select("id", { count: "exact", head: true }).eq("is_read", false).or("link.is.null,link.not.like.chat/*"), // 3.99.334: chat messages are on the Messenger icon
+      S.dayOff ? { count: 0 } : sb.from("notifications").select("id", { count: "exact", head: true }).eq("is_read", false).or("link.is.null,link.not.like.chat/*"), // 3.99.334: chat messages are on the Messenger icon
       sb.rpc("unread_messages_count")
     ]);
     if (refreshId !== badgeState.refreshId) return;
@@ -2513,7 +2535,7 @@
     badgeState.notes = n.error ? 0 : n.count || 0;
     if (!m.error) badgeState.msgs = Number(m.data || 0);
     paintBadges();
-    if (!n.error && (badgeState.lastId == null || badgeState.notes > before)) pushNew().catch(() => {});
+    if (!n.error && !S.dayOff && (badgeState.lastId == null || badgeState.notes > before)) pushNew().catch(() => {});
     if (!m.error && badgeState.msgSeen && badgeState.msgs > beforeMsgs) pushAlert({ id: "m" + Date.now(), title: badgeState.msgs === 1 ? "New message" : `${badgeState.msgs} new messages`, body: "Open Messages to read", link: "__chat" }); // 3.99.334
     if (!m.error) badgeState.msgSeen = true;
   }
@@ -2792,6 +2814,7 @@
       setInterval(beat, 60000),
       setInterval(() => { if (S.session && document.visibilityState === "visible") {
         refreshBadges(true);
+        window.EO.workdayGate?.(); // SQL 359: a day off starts and ends while the page is open too (asked every 2 minutes)
         if ($("#mailPop:not([hidden])")) loadMail();
       } }, 30000)
     ];
@@ -3055,11 +3078,12 @@
   const bare = (h) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   function phoneLine(cols) {
     const label = (c) => c.label || "", shown = (c) => c.phone !== false;
-    let name = cols.findIndex((c) => NAME_COL.test(label(c)));
+    let name = cols.findIndex((c) => c.line === "title");
+    if (name < 0) name = cols.findIndex((c) => NAME_COL.test(label(c)));
     if (name < 0) name = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
     if (name < 0) return null;
-    let money = -1;
-    for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
+    let money = cols.findIndex((c) => c.line === "amount"); // 3.99.879: a list says it itself: { line: "title" } and { line: "amount" }
+    if (money < 0) for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
     const state = cols.findIndex((c, j) => j !== name && /status$/i.test(label(c)));
     const person = /^(name|full name|customer|customer name|employee|person)$/i.test(label(cols[name]));
     const named = name, first = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
@@ -5113,7 +5137,7 @@
     const [key, id] = h.slice(1).split("/");
     if (S.profile && S.profile.role !== "admin" && isStaff()) {
       if (esignMe === null) esignMe = await Promise.resolve(sb.rpc("esign_ok")).then((r) => (r.error ? true : !!r.data), () => true);
-      if (!esignMe && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Activate your ID card at the office.</span></div>`);
+      if (!esignMe && !S.dayOff && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Activate your ID card at the office.</span></div>`);
     }
     const t = ESIGN_T[key]; if (!t || !id || !isStaff()) return;
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
@@ -5314,7 +5338,8 @@
     // 3.70: nothing of the portal opens until this login has agreed (Reject signs them out)
     if (window.EO.legalGate && !(await window.EO.legalGate())) { closePreview(); stopTimers(); $$(".chat-panel, #drawer").forEach((x) => x.remove()); app.innerHTML = `<div class="legal-bg"></div>`; return; }
     kickOthers(); // 3.99.630: one device at a time
-    window.EO.locationGate?.(); // 3.99.469: employees: location ON (SQL 194)
+    loadDaysOff(); // SQL 359: DAY OFF UNTIL in place of the job title
+    if (!S.dayOff) window.EO.locationGate?.(); // 3.99.469: employees: location ON (SQL 194)
     if (S.profile.status !== "active") {
       if (key === "verify" && V.verify) return V.verify(arg);
       if (key === "delivery" && V.delivery) return V.delivery(arg, extra);
@@ -5503,7 +5528,7 @@
     renderLogin, // 3.74.1: the order paper's page opens the sign in and comes back to the same page
     APP, VERSION, sb, S, C, esc, peso, num, fullName, qtyText, bdt, verifyUrl, isoToday, isoDay, dayOf, mdy, monthOf, monthText, stamp, dateTime, fixDates, timeAgo, online, $, $$,
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
-    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
+    paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, offDay, offText, offBadge, posOf, loadDaysOff, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
     refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
