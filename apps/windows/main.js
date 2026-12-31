@@ -84,6 +84,13 @@ function wire(win) {
     if (!isMainFrame || code === -3 || !inApp(url)) return; // -3: stopped on purpose (for example a download)
     win.loadFile(path.join(__dirname, "offline.html"), { query: { u: url } });
   });
+  // a page that stopped (no memory left, a fault of the browser) opens again by itself, not a white window; 3 times in a minute at most
+  let ends = [];
+  wc.on("render-process-gone", (e, d) => {
+    if (d.reason === "clean-exit" || win.isDestroyed()) return;
+    ends = [...ends.filter((t) => Date.now() - t < 60000), Date.now()];
+    if (ends.length <= 3) setTimeout(() => { if (!win.isDestroyed()) wc.reload(); }, 500);
+  });
   // Right-click: cut, copy, paste and spelling
   wc.on("context-menu", (e, p) => {
     const items = [];

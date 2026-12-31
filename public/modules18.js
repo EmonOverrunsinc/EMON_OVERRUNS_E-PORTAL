@@ -278,7 +278,7 @@
       $("#icRes").innerHTML = rows.length ? `<div class="icl">${rows.map((c, i) => { const u = pics.get(c.em.photo_path);
         return `<a class="icl-c ${tone(c)}" href="#employee/${c.employee_id}" style="--i:${Math.min(i, 12)}">
           <div class="icl-top"><span class="icl-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(c.em))}</span>`}</span>
-            <span class="icl-id"><b>${esc(fullName(c.em) || "—")}</b><em class="mono">${esc(c.card_no)}</em><small>${esc(`${mdy(c.issued_at)} to ${mdy(f === "old" && c.ended_at && c.ended_at.slice(0, 10) < c.valid_until ? c.ended_at : c.valid_until)}`)}</small></span></div>
+            <span class="icl-id"><b>${esc(fullName(c.em) || "—")}</b><em class="mono">${esc(c.card_no)}</em><small>${esc(`${mdy(c.issued_at)} to ${mdy(f === "old" && c.ended_at && E.dayOf(c.ended_at) < c.valid_until ? c.ended_at : c.valid_until)}`)}</small></span></div>
           <div class="icl-chip">${f === "old" ? "" : cardChip(c, appOf.get(c.employee_id))}${f === "old" ? `<span class="emc-chip none">${esc(String(c.status).toUpperCase())}</span>` : ""}${f === "old" || appOf.has(c.employee_id) ? "" : `<em class="icl-left">${esc(leftTxt(c))}</em>`}</div>
 </a>`; }).join("")}</div>`
         : `<div class="empty">${f === "old" && !q ? "No old IDs." : "No card matches."}</div>`;

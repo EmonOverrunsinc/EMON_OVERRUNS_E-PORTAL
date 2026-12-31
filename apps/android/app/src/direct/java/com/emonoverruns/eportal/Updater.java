@@ -52,7 +52,9 @@ final class Updater {
 
     /** at the app's start and when it comes back to the front */
     void check(boolean force) {
-        if (ready != null) { install(ready); return; } // back from the "allow" setting
+        if (a.isFinishing() || a.isDestroyed()) return;
+        // back from the "allow" setting; 3.19: the window that asks stays one window, not one more at each return
+        if (ready != null) { if (shown == null || !shown.isShowing() || (Build.VERSION.SDK_INT >= 26 && a.getPackageManager().canRequestPackageInstalls())) { closeShown(); install(ready); } return; }
         long now = System.currentTimeMillis();
         if (busy || (shown != null && shown.isShowing()) || (!force && now - lastCheck < AGAIN_MS)) return;
         lastCheck = now;
@@ -66,13 +68,15 @@ final class Updater {
             JSONObject info = o;
             ui.post(() -> {
                 busy = false;
-                if (info == null || a.isFinishing()) return;
+                if (info == null || a.isFinishing() || a.isDestroyed()) return;
                 long code = info.optLong("code", 0);
                 String url = info.optString("url", "");
                 if (code > myCode() && url.startsWith(ALLOWED)) offer(info);
             });
         }).start();
     }
+
+    private void closeShown() { if (shown != null && shown.isShowing()) shown.dismiss(); shown = null; }
 
     private long myCode() {
         try {
@@ -163,6 +167,7 @@ final class Updater {
             }
             String why = err;
             ui.post(() -> {
+                if (a.isDestroyed()) return; // the window was closed meanwhile
                 dlg.dismiss();
                 if (why != null) {
                     new AlertDialog.Builder(a).setTitle("Update not finished")
@@ -180,7 +185,7 @@ final class Updater {
     private void install(File apk) {
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             ready = apk;
-            new AlertDialog.Builder(a).setTitle("Allow the update")
+            shown = new AlertDialog.Builder(a).setTitle("Allow the update")
                     .setMessage("Android asks once: turn on \u201cAllow from this source\u201d for EMON OVERRUNS, then come back. The update then installs.")
                     .setPositiveButton("Open Settings", (d, w) -> {
                         try { a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()))); }
