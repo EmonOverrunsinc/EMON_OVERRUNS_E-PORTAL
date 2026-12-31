@@ -680,7 +680,7 @@
       if (self) { $("#laSave", m.el).hidden = false; return; }
       const area = $("#laArea", m.el), draw = () => {
         const a = data.areas.find((x) => x.area === area.value), t = $("#laTicks", m.el);
-        t.innerHTML = a ? `<label class="la-tick full"><input type="checkbox" id="laFull"> Full access: every request of this area</label>${ticks(a)}<small class="muted">These requests go to this employee. Never their own request.</small>` : "";
+        t.innerHTML = a ? `<label class="la-tick full"><input type="checkbox" id="laFull"> Full access: every request of this area</label>${ticks(a)}<small class="muted">These requests go to this employee. Never their own request.${a.area === "orders" ? " Orders, deliveries and coverage need the menu <b>Manila Office</b>. Uploads need <b>Customer</b>." : ""}</small>` : "";
         if (!a) return;
         const full = $("#laFull", m.el), all = $$("[data-kind]", t), sync = () => (full.checked = all.every((x) => x.checked));
         full.onchange = () => all.forEach((x) => (x.checked = full.checked)); all.forEach((x) => (x.onchange = sync)); sync();
@@ -690,6 +690,10 @@
     const saveReq = () => (reqOn ? sb.rpc("request_access_set", { p_profile: p.id, p_area: $("#laArea", m.el)?.value || null, p_kinds: $$("#laReq [data-kind]:checked", m.el).map((x) => x.dataset.kind) }) : { error: null });
     on("#laSave", async (e) => {
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
+      // 3.99.876: a tick without its menu would do nothing (SQL 358)
+      const ticked = self || !reqOn ? [] : $$("#laReq [data-kind]:checked", m.el).map((x) => x.dataset.kind), menus = E.readAccess?.() || {};
+      const need = menus.role === "coadmin" ? "" : ticked.some((k) => ["customer", "delivery", "insurance"].includes(k)) && !menus.modules?.includes("eooffice") ? "Manila Office" : ticked.includes("upload") && !menus.modules?.includes("customers") ? "Customer" : "";
+      if (need) { E.setBusy(btn, false); return toast(`Tick the menu ${need} too.`, true); }
       const q = await saveReq();
       if (q.error || self) { E.setBusy(btn, false); if (q.error) return fail(q.error, "Could not save"); toast("Saved."); return done(); }
       const acc = E.readAccess();
