@@ -548,59 +548,83 @@
       sb.from("customer_balances").select("balance_due").eq("customer_id", m.customer_id).maybeSingle()]);
     const err = [invs, pays, memos, orders, bal].find((r) => r.error)?.error; if (err) return bad(err);
     const acc = creditAccount(m, invs.data || [], pays.data || [], memos.data || [], orders.data || []);
-    if (!bal.data || Math.abs(num(bal.data.balance_due) - acc.balance) > 0.009) return bad(new Error("The list does not match the balance of this customer. Try again."));
+    if (!bal.data || Math.abs(num(bal.data.balance_due) - acc.balance) > 0.009 || Math.abs(acc.shown - acc.balance) > 0.009) return bad(new Error("The list does not match the balance of this customer. Try again."));
     await E.loadSignatures().catch(() => {});
     E.openPreview(`Credit Note ${m.memo_no}`, creditPages(m, acc), { customerId: m.customer_id, recId: m.id, trx: m.id, date: creditDay(m) });
   }
 
-  // everything that made the balance, oldest first, with the balance after each line; the same lines as the Statement of Account (txnsOf)
+  // Only what is still to pay (Emon 2026-12-31): each open invoice with the payments and credits that went to it; a fully paid invoice
+  // is left out. What went to which invoice is the database's own rule (invoice_balances): first what was linked to the invoice, then
+  // the money without an invoice pays the oldest first. So one invoice at most is paid in part by that money, with its newest part.
   function creditAccount(m, invs, pays, memos, orders) {
-    const c = m.customers || {}, day = (iso) => (iso ? E.isoDay(new Date(iso)) : ""), noOf = new Map(invs.map((i) => [i.id, i.invoice_no]));
+    const c = m.customers || {}, day = (iso) => (iso ? E.isoDay(new Date(iso)) : ""), cts = (v) => Math.round(num(v) * 100), byId = new Map(invs.map((i) => [i.id, i]));
     // an old record without its day of approval still counts in the balance: it takes the day it was made
     const lines = E.txnsOf(invs, pays, memos.map((x) => ({ ...x, approved_at: x.approved_at || `${x.memo_date}T00:00:00` })), orders.map((o) => ({ ...o, applied_at: o.applied_at || o.created_at })), { ...c, application_date: c.application_date || day(c.created_at) });
-    if (!E.memo.offBalance(m)) { // given back in cash or by bank: it stands in the list, the balance stays the same
-      const at = lines.findIndex((x) => x.date > creditDay(m));
-      lines.splice(at < 0 ? lines.length : at, 0, { date: creditDay(m), ref: m.memo_no, desc: "REFUND", debit: 0, credit: 0, memo: m });
-    }
-    const count = (r, b, p) => [num(r[b]) && E.many(num(r[b]), "box"), num(r[p]) && `${qtyText(r[p])} pcs`].filter(Boolean).join(" · ");
-    const more = (x) => {
-      if (x.inv) return count(x.inv, "total_boxes", "total_pcs");
-      if (x.pay) return [...new Set((x.pay.payment_links || []).filter((l) => !l.removed_at).map((l) => noOf.get(l.invoice_id)).filter(Boolean))].map((n) => `for ${n}`).join(", ");
-      if (!x.memo) return "";
-      const no = noOf.get(x.memo.invoice_id) || x.memo.po_number, pcs = x.memo.is_return ? E.memo.retLines(x.memo).reduce((t, l) => t + num(l.pcs), 0) : num(x.memo.qty);
-      return [no && `from ${no}`, pcs && `${qtyText(pcs)} pcs`, !x.credit && `${peso(x.memo.request_amount)} given back${x.memo.settle_by ? ` by ${E.memo.SETTLE[x.memo.settle_by].toLowerCase()}` : ""}, same balance`].filter(Boolean).join(" · ");
+    const balance = lines.reduce((t, x) => t + cts(x.debit) - cts(x.credit), 0);
+    const count = (b, p) => [num(b) && E.many(num(b), "box"), num(p) && `${qtyText(p)} pcs`].filter(Boolean).join(" · ");
+    const goods = (x) => (x.is_return ? E.memo.retLines(x) : [{ pcs: x.qty }]).reduce((t, l) => t + num(l.pcs), 0);
+    const kind = (x) => (x.memo?.is_return ? "RETURN" : x.desc);
+    const minus = (x, used) => ({ date: x.date, ref: x.ref, desc: kind(x), plus: 0, minus: used, me: !!x.memo && x.memo.id === m.id,
+      more: [x.memo && count(0, goods(x.memo)), used < cts(x.credit) && `part of ${peso(x.credit)}`].filter(Boolean).join(" · ") });
+    // what went to each invoice by its link, and the money that has no invoice (oldest first)
+    const linked = new Map(invs.map((i) => [i.id, []])), free = [];
+    lines.filter((x) => x.credit).forEach((x) => {
+      const to = x.pay ? (x.pay.payment_links || []).filter((l) => !l.removed_at && linked.has(l.invoice_id)) : x.memo && linked.has(x.memo.invoice_id) ? [{ invoice_id: x.memo.invoice_id, amount: x.credit }] : [];
+      to.forEach((l) => linked.get(l.invoice_id).push({ x, used: cts(l.amount) }));
+      const left = cts(x.credit) - to.reduce((t, l) => t + cts(l.amount), 0);
+      if (left > 0) free.push({ x, left });
+    });
+    // more than an invoice needed: the rest is money without an invoice too
+    invs.forEach((i) => { const l = linked.get(i.id), over = l.reduce((t, y) => t + y.used, 0) - cts(i.total_amount); if (over > 0) free.push({ x: { ...l.at(-1).x, credit: over / 100, memo: null, desc: "PAYMENT RECEIVED" }, left: over }); });
+    free.sort((a, b) => a.x.date.localeCompare(b.x.date));
+    const newest = (need) => { // the newest part of that money
+      const out = [];
+      while (need > 0 && free.length) { const f = free.at(-1), used = Math.min(need, f.left); out.unshift(minus(f.x, used)); need -= used; f.left -= used; if (!f.left) free.pop(); }
+      if (need > 0) out.push({ date: "", ref: "", desc: "OTHER PAYMENTS", plus: 0, minus: need, more: "" });
+      return out;
     };
-    let cents = 0;
-    const rows = lines.map((x) => { cents += Math.round(x.debit * 100) - Math.round(x.credit * 100); return { ...x, desc: x.memo?.is_return ? "RETURN" : x.desc, more: more(x), bal: cents / 100, me: x.memo?.id === m.id }; });
-    const kinds = new Map(); // the totals by kind, in the order they first came
-    rows.filter((x) => x.debit || x.credit).forEach((x) => { const k = kinds.get(x.desc) || { n: 0, sum: 0 }; k.n++; k.sum += x.debit - x.credit; kinds.set(x.desc, k); });
-    const open = invs.filter((i) => Math.abs(num(i.balance)) > 0.004).sort((a, b) => String(a.invoice_date).localeCompare(String(b.invoice_date)) || String(a.invoice_no).localeCompare(String(b.invoice_no)));
-    return { rows, kinds, open, balance: cents / 100, rest: Math.round(cents - open.reduce((t, i) => t + num(i.balance) * 100, 0)) / 100 };
+    const groups = [], open = invs.filter((i) => cts(i.balance) > 0);
+    // the opening balance and the charges that are not paid yet: the newest ones
+    let rest = Math.max(0, balance) - open.reduce((t, i) => t + cts(i.balance), 0);
+    lines.filter((x) => x.debit && !x.inv).reverse().forEach((x) => {
+      if (rest <= 0) return;
+      const all = cts(x.debit), left = Math.min(rest, all); rest -= left;
+      groups.push({ date: x.date, left, rows: [{ date: x.date, ref: x.ref, desc: x.desc, plus: all, minus: 0, more: "" }, ...newest(all - left)] });
+    });
+    open.forEach((i) => {
+      const x = lines.find((l) => l.inv?.id === i.id), all = cts(i.total_amount), left = cts(i.balance), own = linked.get(i.id).map((l) => minus(l.x, l.used));
+      groups.push({ date: x.date, left, rows: [{ date: x.date, ref: x.ref, desc: x.desc, plus: all, minus: 0, more: count(i.total_boxes, i.total_pcs) }, ...[...own, ...newest(all - left - own.reduce((t, l) => t + l.minus, 0))].sort((a, b) => a.date.localeCompare(b.date))] });
+    });
+    groups.sort((a, b) => a.date.localeCompare(b.date));
+    if (balance < 0) groups.push({ left: balance, rows: [{ date: "", ref: "", desc: "OVERPAID", plus: 0, minus: -balance, more: "" }] });
+    // this credit note went to an invoice that is paid, or was given back: it still stands on its own paper, without an amount to count
+    let aside = null;
+    if (!groups.some((g) => g.rows.some((r) => r.me))) {
+      const off = E.memo.offBalance(m), no = byId.get(m.invoice_id)?.invoice_no;
+      aside = { date: creditDay(m), ref: m.memo_no, desc: m.is_return ? "RETURN" : !off ? "REFUND" : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO", me: true,
+        more: `${peso(m.request_amount)} ${off ? `already used${no ? ` for ${no}` : ""}` : `given back${m.settle_by ? ` by ${E.memo.SETTLE[m.settle_by].toLowerCase()}` : ""}`}` };
+    }
+    return { groups, aside, balance: balance / 100, shown: groups.reduce((t, g) => g.rows.reduce((n, r) => n + r.plus - r.minus, t), 0) / 100 };
   }
 
-  // the paper (Emon 2026-12-31): the customer, then only the balance: every invoice, payment and credit with its day, the invoices
-  // still to pay, and the total. This credit note is the marked line. A long list has its own pages, then the unpaid invoices and the
-  // total start on a new one
+  // the paper: the customer, what is still to pay with everything taken off it, the total. This credit note is the marked line
   function creditPages(m, a) {
-    const { box: pbox, cell } = E, name = E.fullName(m.customers), no = m.customers?.account_no;
-    const signed = (v) => `${v < 0 ? "− " : ""}${peso(Math.abs(v))}`, th = (list) => `<thead><tr>${list.map(([t, right]) => `<th${right ? ` class="num"` : ""}>${t}</th>`).join("")}</tr></thead>`;
-    const sum = (k) => a.rows.reduce((t, x) => t + x[k], 0), word = { INVOICE: "INVOICES", "PAYMENT RECEIVED": "PAYMENTS", RETURN: "RETURNS", DISCOUNT: "DISCOUNTS", "CREDIT MEMO": "CREDIT MEMOS", "ADDITIONAL CHARGE": "ADDITIONAL CHARGES", "SETTLEMENT ADJUSTMENT": "SETTLEMENT ADJUSTMENTS" };
-    const next = `<template class="pg-cont">${E.printHead("CREDIT NOTE", "")}</template>`, long = a.rows.length + a.open.length > 22;
-    const code = `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`; // the barcode goes with the last page
-    const made = `${E.printHead("CREDIT NOTE", long ? "" : code)}
+    const { box: pbox, cell } = E, name = E.fullName(m.customers), no = m.customers?.account_no, all = a.groups.flatMap((g) => g.rows), pay = (c) => peso(c / 100);
+    const signed = (v) => `${v < 0 ? "− " : ""}${peso(Math.abs(v))}`, sum = (k) => all.reduce((t, x) => t + x[k], 0);
+    const word = { INVOICE: "INVOICES", "PAYMENT RECEIVED": "PAYMENTS", RETURN: "RETURNS", DISCOUNT: "DISCOUNTS", "CREDIT MEMO": "CREDIT MEMOS", "ADDITIONAL CHARGE": "ADDITIONAL CHARGES", "SETTLEMENT ADJUSTMENT": "SETTLEMENT ADJUSTMENTS" };
+    const kinds = new Map();
+    all.forEach((x) => { const k = kinds.get(x.desc) || { n: 0, sum: 0 }; k.n++; k.sum += x.plus - x.minus; kinds.set(x.desc, k); });
+    const line = (x, cls, left) => `<tr class="${cls}${x.me ? " cn-me" : ""}"><td class="nw">${x.date ? esc(mdy(x.date)) : ""}</td><td class="nw">${esc(x.ref || "")}</td><td><b>${esc(x.desc)}</b>${x.me ? ` <b class="cn-tag">THIS CREDIT NOTE</b>` : ""}${x.more ? `<small>${esc(x.more.toUpperCase())}</small>` : ""}</td><td class="num">${x.plus ? pay(x.plus) : ""}</td><td class="num">${x.minus ? `− ${pay(x.minus)}` : ""}</td><td class="num">${left == null ? "" : `<b>${signed(left / 100)}</b>`}</td></tr>`;
+    return [`${E.printHead("CREDIT NOTE", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`)}
       <div class="iv-doc cn-doc">
       ${pbox("Customer", `<div class="iv-row cn-who">${cell("Name", name)}${cell("Account No", no)}</div>`)}
-      ${pbox("How the Balance Was Made", `<table class="ptl cn-led pg-flow">${th([["Date"], ["Number"], ["What"], ["Added", 1], ["Taken Off", 1], ["Balance", 1]])}<tbody>
-        ${a.rows.map((x) => `<tr${x.me ? ` class="cn-me"` : ""}><td class="nw">${esc(mdy(x.date))}</td><td>${esc(x.ref || "")}</td><td><b>${esc(x.desc)}</b>${x.me ? ` <b class="cn-tag">THIS CREDIT NOTE</b>` : ""}${x.more ? `<small>${esc(x.more.toUpperCase())}</small>` : ""}</td><td class="num">${x.debit ? peso(x.debit) : ""}</td><td class="num">${x.credit ? `− ${peso(x.credit)}` : ""}</td><td class="num"><b>${signed(x.bal)}</b></td></tr>`).join("")}
-        <tr class="ptl-tot"><td>TOTAL</td><td></td><td></td><td class="num">${peso(sum("debit"))}</td><td class="num">− ${peso(sum("credit"))}</td><td class="num">${signed(a.balance)}</td></tr></tbody></table>`)}`;
-    const left = `${a.open.length ? pbox("Invoices Still to Pay", `<table class="ptl cn-open pg-flow">${th([["Date"], ["Invoice No"], ["Amount", 1], ["Credits", 1], ["Paid", 1], ["Balance", 1]])}<tbody>
-        ${a.open.map((i) => `<tr><td class="nw">${esc(mdy(i.invoice_date))}</td><td>${esc(i.invoice_no)}</td><td class="num">${peso(i.total_amount)}</td><td class="num">${num(i.amount_returned) ? `− ${peso(i.amount_returned)}` : ""}</td><td class="num">${num(i.amount_paid) ? `− ${peso(i.amount_paid)}` : ""}</td><td class="num"><b>${signed(num(i.balance))}</b></td></tr>`).join("")}
-        ${Math.abs(a.rest) > 0.004 ? `<tr><td></td><td>OPENING BALANCE, CHARGES</td><td></td><td></td><td></td><td class="num"><b>${signed(a.rest)}</b></td></tr>` : ""}
-        <tr class="ptl-tot"><td>TOTAL</td><td></td><td></td><td></td><td></td><td class="num">${signed(a.balance)}</td></tr></tbody></table>`) : ""}
-      <div class="iv-last">${pbox("Total", `<div class="iv-sum">${[...a.kinds].map(([k, v]) => `<div><span>${esc(word[k] || k)}${v.n > 1 ? ` (${v.n})` : ""}</span><b>${signed(v.sum)}</b></div>`).join("")}
+      ${pbox(a.balance > 0 ? "Still to Pay" : "Balance", `<table class="ptl cn-led pg-flow"><thead><tr><th>Date</th><th>Number</th><th>What</th><th class="num">Amount</th><th class="num">Taken Off</th><th class="num">Balance</th></tr></thead><tbody>
+        ${a.groups.map((g) => g.rows.map((x, i) => line(x, i ? "cn-off" : "", i === g.rows.length - 1 ? g.left : null)).join("")).join("")}${a.aside ? line(a.aside, "", null) : ""}
+        <tr class="ptl-tot"><td>TOTAL</td><td></td><td></td><td class="num">${sum("plus") ? pay(sum("plus")) : ""}</td><td class="num">${sum("minus") ? `− ${pay(sum("minus"))}` : ""}</td><td class="num">${signed(a.balance)}</td></tr></tbody></table>`)}
+      <div class="iv-last">${pbox("Total", `<div class="iv-sum">${[...kinds].filter(([k]) => k !== "OVERPAID").map(([k, v]) => `<div><span>${esc(word[k] || k)}${v.n > 1 ? ` (${v.n})` : ""}</span><b>${signed(v.sum / 100)}</b></div>`).join("")}
         <div class="bal"><span>${a.balance < 0 ? "Overpaid" : "Balance"}<small>${esc(mdy(E.isoToday()))} · ${esc(E.words(Math.abs(a.balance)))}</small></span><b>PHP ${peso(Math.abs(a.balance))}</b></div></div>`)}
-      <div class="inv-sealsig sys-end">${E.sysRecord([["Credit Note No", m.memo_no], ["Customer", name], ["Account No", no]], m.id)}<div class="sys-code"></div>${E.invDirector()}</div></div></div>${next}`;
-    return long ? [`${made}</div>${next}`, `${E.printHead("CREDIT NOTE", code)}<div class="iv-doc cn-doc">${left}`] : [made + left];
+      <div class="inv-sealsig sys-end">${E.sysRecord([["Credit Note No", m.memo_no], ["Customer", name], ["Account No", no]], m.id)}<div class="sys-code"></div>${E.invDirector()}</div></div></div>
+      <template class="pg-cont">${E.printHead("CREDIT NOTE", "")}</template>`];
   }
   E._docs = { ...(E._docs || {}), creditPages, creditAccount }; // for the print checks
 })();
