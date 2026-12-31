@@ -8780,3 +8780,6 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main :is(.emc, .icl-c) { border-radius: 0; background: transparent; } #main :is(.emc + .emc, .icl-c + .icl-c) { border-top: 1px solid var(--eo-line); }
   #main .emc-chips, #main .icl-chip { padding-left: 70px; } #main .icl-chip { padding-left: 62px; }
 }
+/* 3.99.882: the internet bill: its date never breaks in two lines */
+.os-tile .nb { white-space: nowrap; } .net-row { align-items: center; margin: 0; } .net-row > .pill { align-self: center; }
+@media screen and (max-width: 600px) { #main .os-tiles > #olNet > span { display: grid; justify-items: center; } #main .os-tiles > #olNet small { margin: 0; } }
