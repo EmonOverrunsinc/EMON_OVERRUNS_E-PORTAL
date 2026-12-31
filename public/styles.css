@@ -4718,6 +4718,7 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 @media screen and (max-width:640px) {
   .preview .pv-title { font-size:15px; padding:8px 12px; }
   .preview .pv-tools { gap:6px; padding:6px 8px; }
+  .preview .pv-tools label { display:none; } /* 3.99.876: Print, Download, the zoom and Close on one line */
   .preview .pv-tools .btn, .preview .pv-tools select { min-height:40px; padding:5px 9px; font-size:13px; }
 }
 @media screen {
@@ -7351,10 +7352,7 @@ html { touch-action: pan-x pan-y; }
 #vfMore .btnrow { margin-top: 14px; }
 @media (max-width: 420px) { .vf-amt > div { flex-direction: column; } .vf-amt .btn { min-height: 44px; } }
 
-/* 3.99.720: Print opens the print window and Download saves the PDF with no paper on the screen in between; the paper's
-   buttons: Print, and round ones for Download and View */
-.preview.direct { opacity: 0; pointer-events: none; z-index: -1; }
-@media print { .preview.direct { opacity: 1; z-index: auto; } }
+/* a paper's buttons: Print, and round ones for Download and View; each shows the paper first (3.99.876) */
 .paper-btns { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 
 /* 3.99.720: the results under the search bar while typing */
@@ -7688,7 +7686,7 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .me-dev { display: grid; gap: 10px; margin-bottom: 14px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid #e3e9f4; } .me-dev[hidden] { display: none; } .md-list { display: grid; gap: 8px; } .md-trust { border-color: #b9d8c4; background: #f4fbf6; } .md-trust > svg { color: #1e8e4e; }
 .tr-tab { width: 100%; border-collapse: collapse; font-size: 11px; } .tr-tab th { width: 32%; text-align: left; font-weight: 700; color: #33415c; } .tr-tab :is(th, td) { padding: 3.5px 8px; border-bottom: 1px solid #dbe3f1; } .tr-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
 .tr-sign.one { grid-template-columns: 82mm; justify-content: end; margin-top: 16mm; } .tr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 56px; text-align: center; } .tr-sign div { display: grid; gap: 2px; } .tr-sign i { border-top: 1px solid #33415c; } .tr-sign b { font-size: 11px; } .tr-sign small { font-size: 9px; color: #56627a; }
-body:has(> .preview:not(.direct)) .dev-ov { display: none; } /* the printed request is in front of the waiting page */
+body:has(> .preview) .dev-ov { display: none; } /* the printed request is in front of the waiting page */
 /* 3.99.747: a store's sales edit (scan the own ID card), the answer in the Requests list, and who approves what */
 .ev { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 6px 0; }
 .ev-ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #eef4fd; color: var(--accent); }
