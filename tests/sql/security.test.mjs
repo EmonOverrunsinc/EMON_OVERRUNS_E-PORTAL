@@ -728,6 +728,19 @@ test("Budget: an office employee looks, without salaries and money in; a store e
   }
 });
 
+test("Internet bill of a store: number and days are kept, only the Director corrects it", { skip }, () => {
+  const SHOP = "50000000-0000-4000-8000-0000000000c1", D = "(now() at time zone 'Asia/Manila')::date";
+  const ok = `reset role; set local session_replication_role = replica; insert into public.outlets (id, code, name) values ('${SHOP}', 'SHOP-C1', 'TEST'); set local session_replication_role = origin; set local role authenticated;`;
+  const last = (...sql) => as("boss", sql.join("\n")).split("\n").filter(Boolean).pop();
+  const add = (kind = "'bills'", no = "'0917'", days = 30) => `insert into public.outlet_expenses (outlet_id, exp_date, kind, amount, bill, bill_no, valid_days) values ('${SHOP}', ${D}, ${kind}, 999, 'internet', ${no}, ${days});`;
+  const edit = (no = "'acc 9'", days = 28) => `select public.outlet_bill_edit((select id from public.outlet_expenses where bill = 'internet'), ${D}, 'PLDT', 1000, null, ${no}, ${days});`;
+  assert.equal(last(ok, add(), edit(), "select bill_no || ' ' || valid_days || ' ' || amount from public.outlet_expenses where bill = 'internet';"), "ACC 9 28 1000.00");
+  for (const bad of [add("'rent'"), add("'bills'", "null"), add("'bills'", "'1'", "null"), add("'bills'", "'1'", 0)]) assert.throws(() => last(ok, bad), /outlet_expenses_bill_check/, bad);
+  assert.throws(() => last(ok, add(), edit("' '")), /internet number/);
+  assert.throws(() => last(ok, add(), edit("'1'", 0)), /days paid/);
+  assert.throws(() => last(ok, add(), `reset role; select set_config('request.jwt.claims', '{"sub":"${U.money}","role":"authenticated"}', true) \\g /dev/null\nset local role authenticated;`, edit()), /Only the Director/);
+});
+
 test("Office Ledger: the office writes and reads it, nothing is deleted, the Budget and the Analysis count it once", { skip }, () => {
   const SHOP = "50000000-0000-4000-8000-000000000001", E1 = "40000000-0000-4000-8000-0000000000b1", D = "(now() at time zone 'Asia/Manila')::date", OFFICE = "REGIONAL OFFICE MANILA";
   const setup = (place, more = "") => `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica;
@@ -760,6 +773,13 @@ test("Office Ledger: the office writes and reads it, nothing is deleted, the Bud
   assert.throws(() => last(ok, add(), be("money"), fix({ amount: "1" })), /Only EMON HASAN/);
   assert.throws(() => last(ok, be("money"), add(), "reset role; update public.office_expenses set created_at = now() - interval '2 days'; set local role authenticated;", fix({ amount: "1" })), /Only EMON HASAN/);
   assert.throws(() => last(ok, add(), be("money"), cancel), /Not allowed/);
+  // SQL 360: the internet number and the days paid; an older screen that does not send them keeps them; another type has none
+  const net = { category: "internet", bill_no: "acc 88", valid_days: "30" }, bill = "select coalesce(bill_no, '-') || ' ' || coalesce(valid_days, 0) from public.office_expenses;";
+  assert.equal(last(ok, add(net), bill), "ACC 88 30");
+  assert.equal(last(ok, add(net), fix({ category: "internet" }), bill), "ACC 88 30");
+  assert.equal(last(ok, add(net), fix({}), bill), "- 0");
+  assert.equal(last(ok, add({ category: "internet" }), bill), "- 0");
+  for (const d of ["0", "367", "x", ""]) assert.throws(() => last(ok, add({ ...net, valid_days: d })), /days paid/, d);
   for (const bad of [{ amount: "0" }, { amount: "-5" }, { amount: "abc" }, { category: "salaries" }, { paid_to: " " }, { method: "x" }]) assert.throws(() => last(ok, add(bad)), /Please/, JSON.stringify(bad));
   assert.throws(() => last(ok, `select public.office_expense_save(null, ${exp({})} || jsonb_build_object('date', ${D} + 1));`), /future/);
   // nobody writes past the two functions, EMON HASAN included
