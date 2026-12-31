@@ -11,7 +11,6 @@
 @media (max-width: 480px)§.login-form .lg-or
 @media (max-width: 480px)§.login-form .login-links
 @media (max-width: 520px)§.statusbar
-@media (max-width: 520px)§.statusbar span:nth-child(3)
 @media (max-width: 560px)§.box.cx
 @media (max-width: 560px)§.cx-logo
 @media (max-width: 560px)§.cx-tf button
@@ -22,10 +21,11 @@
 @media (max-width: 600px)§.ol-row em.ol-dd
 @media (max-width: 600px)§table.grid.cards
 @media (max-width: 600px)§table.grid.cards tbody td:first-child
-@media (max-width: 600px)§table.grid.cards tbody td:first-child::before
 @media (max-width: 600px)§table.grid.cards tbody,table.grid.cards tfoot
 @media (max-width: 600px)§table.grid.cards td
 @media (max-width: 600px)§table.grid.cards td::before
+@media (max-width: 600px)§table.grid.cards td:not([data-label])
+@media (max-width: 600px)§table.grid.cards td:not([data-label])::before,table.grid.cards td:empty
 @media (max-width: 600px)§table.grid.cards thead
 @media (max-width: 600px)§table.grid.cards tr
 @media (max-width: 620px)§#main
@@ -97,8 +97,6 @@
 @media (pointer: coarse)§input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea,.tb-search input
 @media screen and (max-width: 540px)§#app > .layout
 @media screen and (max-width: 540px)§#app > .statusbar
-@media screen and (max-width: 540px)§#app > .statusbar span
-@media screen and (max-width: 540px)§#app > .statusbar span:nth-child(3)
 @media screen and (max-width: 540px)§#main .home-hero
 @media screen and (max-width: 540px)§#main .home-hero .hero-logo
 @media screen and (max-width: 540px)§#main .quick
@@ -114,34 +112,168 @@
 @media screen and (max-width: 600px)§#main .tiles
 @media screen and (max-width: 600px)§#main .tiles .tile
 @media screen and (max-width: 600px)§#main .tiles .tile .v
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr.has-line:first-child
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr.has-line:not(.g-group)
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr.has-line:not(.g-group) > td.pl
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr.has-line:not(.g-group) > td:not(.pl)
 @media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group)
 @media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td
 @media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td::before
 @media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td:first-child
-@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td:first-child::before
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td:not([data-label])
+@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td:not([data-label])::before
 @media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td[data-label="Status"]:not(:first-child)
-@media screen and (max-width: 600px)§#main table.grid.cards tbody tr:not(.g-group) > td[data-label="Status"]:not(:first-child)::before
+@media screen and (max-width: 600px)§#main table.grid.cards td.pl
+@media screen and (max-width: 600px)§.pl .pl-av
+@media screen and (max-width: 600px)§.pl .pl-av .ic
+@media screen and (max-width: 600px)§.pl .pl-m
+@media screen and (max-width: 600px)§.pl .pl-r
+@media screen and (max-width: 600px)§.pl .pl-r .pill
+@media screen and (max-width: 600px)§.pl .pl-r > b
+@media screen and (max-width: 600px)§.pl .pl-s
+@media screen and (max-width: 600px)§.pl .pl-t
+@media screen and (max-width: 600px)§.pl .pl-t b
+@media screen and (max-width: 600px)§.pl .pl-t br
+@media screen and (max-width: 600px)§.pl .pl-t small
+@media screen and (max-width: 899px)§#app .topbar
+@media screen and (max-width: 899px)§#app .topbar #tbMenu
+@media screen and (max-width: 899px)§#app .topbar .avatar-btn
+@media screen and (max-width: 899px)§#app .topbar .iconbtn .badge
+@media screen and (max-width: 899px)§#app .topbar .scanbtn
+@media screen and (max-width: 899px)§#app .topbar .scanbtn .ic.ms
+@media screen and (max-width: 899px)§#app .topbar .tb-search
+@media screen and (max-width: 899px)§#app .topbar .tb-search input
+@media screen and (max-width: 899px)§#app .topbar .tb-search input::placeholder
+@media screen and (max-width: 899px)§#main
+@media screen and (max-width: 899px)§#main .box > .in > .grid-wrap
+@media screen and (max-width: 899px)§#main .grid-wrap
+@media screen and (max-width: 899px)§#main .grid-wrap .grid-scroll
+@media screen and (max-width: 899px)§#main.home-pg
+@media screen and (max-width: 899px)§#main.home-pg > *
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero .hero-date
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero .hero-logo
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero > .hero-big
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero > div:not(.hero-big)
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero h2
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero.money
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero.money ~ .home-h
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero.money ~ .tiles > .tile:nth-child(n+3)
+@media screen and (max-width: 899px)§#main.home-pg > .home-hero:not(.money)
+@media screen and (max-width: 899px)§#main.home-pg > .quick:not(.my-work)
+@media screen and (max-width: 899px)§#main.home-pg > .quick:not(.my-work) .qa
+@media screen and (max-width: 899px)§#main.home-pg > .quick:not(.my-work) .qa-ic
+@media screen and (max-width: 899px)§#main.home-pg > .quick:not(.my-work) .qa-ic .ic
+@media screen and (max-width: 899px)§#main.home-pg > .quick:not(.my-work) .qa-l
+@media screen and (max-width: 899px)§#main.home-pg > :is(.todo, .nwd-notice)
+@media screen and (max-width: 899px)§.botbar
+@media screen and (max-width: 899px)§.botbar .ic
+@media screen and (max-width: 899px)§.botbar :is(a, button)
+@media screen and (max-width: 899px)§.botbar a.on
+@media screen and (max-width: 899px)§.content > .page-foot
+@media screen and (max-width: 899px)§.hb-bar
+@media screen and (max-width: 899px)§.hb-bar i
+@media screen and (max-width: 899px)§.hero-big p
+@media screen and (max-width: 899px)§.hero-big small
+@media screen and (max-width: 899px)§.hero-big strong
+@media screen and (max-width: 899px)§body > .quick-add
+@media screen and (max-width: 899px)§body > .quick-add .qa-menu
+@media screen and (max-width: 899px)§body > .quick-add .qa-plus
+@media screen and (max-width: 899px)§body.drawer-open > .quick-add
 @media screen and (min-width: 601px)§#main table.grid th
+@media screen and (min-width: 900px)§#app #drawer
+@media screen and (min-width: 900px)§#app .drawer-head .drawer-x
+@media screen and (min-width: 900px)§#app .topbar
+@media screen and (min-width: 900px)§#app .topbar .avatar-btn
+@media screen and (min-width: 900px)§#app .topbar .iconbtn
+@media screen and (min-width: 900px)§#app .topbar .iconbtn .badge
+@media screen and (min-width: 900px)§#app .topbar .scanbtn
+@media screen and (min-width: 900px)§#app .topbar .tb-search
+@media screen and (min-width: 900px)§#main
+@media screen and (min-width: 900px)§#main .grid-wrap .grid-scroll
+@media screen and (min-width: 900px)§#main .tiles
+@media screen and (min-width: 900px)§#main .tiles .tile
+@media screen and (min-width: 900px)§#main .tiles .tile .v
+@media screen and (min-width: 900px)§#main table.grid td
+@media screen and (min-width: 900px)§#main.home-pg
+@media screen and (min-width: 900px)§#main.home-pg > .home-hero
+@media screen and (min-width: 900px)§#main.home-pg > .home-hero .hero-date
+@media screen and (min-width: 900px)§#main.home-pg > .home-hero .hero-logo
+@media screen and (min-width: 900px)§#main.home-pg > .home-hero h2
+@media screen and (min-width: 900px)§#main.home-pg > .quick:not(.my-work) .qa
+@media screen and (min-width: 900px)§#main.home-pg > .quick:not(.my-work) .qa-ic
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile .k
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile .v
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile:nth-child(4)
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile:nth-child(4) .tile-ic
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile:nth-child(4) .v
+@media screen and (min-width: 900px)§#main.home-pg > .tiles .tile:nth-child(4) :is(.k, .s)
+@media screen and (min-width: 900px)§#main.home-pg > :is(.todo, .nwd-notice)
 @media screen and (min-width: 900px)§.drawer
 @media screen and (min-width: 900px)§.drawer-head
 @media screen and (min-width: 900px)§.drawer-head .drawer-x
 @media screen and (min-width: 900px)§.drawer-head .drawer-x .ic
 @media screen and (min-width: 900px)§.drawer-head .drawer-x::before
 @media screen and (min-width: 900px)§.layout
+@media screen and (min-width: 900px)§body.drawer-open #app #tbMenu
+@media screen and (min-width: 900px)§body.drawer-open #app .topbar
+@media screen§#app #drawer
+@media screen§#app #drawer .drawer-sep
+@media screen§#app #drawer a
+@media screen§#app #drawer a .num,#app #drawer a.active .num
+@media screen§#app #drawer a.active
+@media screen§#app .btn,.modal .btn,.os-info .btn
+@media screen§#app .content
+@media screen§#app .content .btn.primary,.modal .btn.primary,.os-info .btn.primary,.login .btn.primary
+@media screen§#app .drawer-head
+@media screen§#app .drawer-head .drawer-logo
+@media screen§#app .drawer-head .drawer-x
+@media screen§#app .drawer-head b
+@media screen§#app .drawer-head small
+@media screen§#app > .statusbar
+@media screen§#main .box > h3
+@media screen§#main .box > h3 > .box-link
+@media screen§#main .box > h3 > .ic
+@media screen§#main .cx-tf
+@media screen§#main .cx-tf > button.on
 @media screen§#main .grid-wrap
+@media screen§#main .home-h,#main.home-pg > .home-h
 @media screen§#main .home-hero
+@media screen§#main .home-hero .tbadge.tb-gold
+@media screen§#main .set-tool,#main .window .file,#main .ol-row,#main .window .emc
+@media screen§#main .tbadge
 @media screen§#main .tiles
 @media screen§#main .tiles .tile
 @media screen§#main .tiles .tile .k
 @media screen§#main .tiles .tile .v
+@media screen§#main .tiles .tile,#main :is(.os-kpi, .ol-kpi)
 @media screen§#main .tiles .tile-ic
 @media screen§#main .tiles .tile-ic .ic
+@media screen§#main :is(.box, .window, .grid-wrap, .doccard, .reg-card, .ol-card, .linked-pays, .cx)
 @media screen§#main :is(.os-kpi, .ol-kpi, .rec-tile)
+@media screen§#main :is(.os-kpi, .ol-kpi, .rec-tile, .idbox, .coh-facts) small,#main .ol-dash small
+@media screen§#main :is(.wp-card, .off-hours, .icl-c, .trk-card, .ct-card, .prqs, .dv-card, .ep-hero, .emx-sec, .figs, .fu-card, .me-tile, .panel, .coh, .og, .trk, .sb-steps, .emc, .bxs-src, .ep-lang, .set-tool, .ol-row, .ins-due)
+@media screen§#main table.grid tbody tr
+@media screen§#main table.grid td
+@media screen§#main table.grid th
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
+@media screen§.login
+@media screen§.login .btn.primary
+@media screen§.login-card
+@media screen§.login-form :is(input[type=text], input[type=email], input[type=password])
+@media screen§.page-foot .pf-copy
+@media screen§.pop
 @media screen§.reg-cards .reg-card,:is(#dTiles, .was-dTiles) .tile
 @media screen§:is(#dTiles, .was-dTiles) .tile
 @media screen§:is(#dTiles, .was-dTiles) .tile .v
+@media screen§:is(.dev-ov, .legal-ov) .btn.primary
+@media screen§:is(.dev-ov, .legal-ov) .btn.primary .ic
+@media screen§:root
+@media screen§body > .quick-add
+@media screen§body:has(.login)
+@media screen§html,body,#app .layout,#app .content
 @supports (height: 100dvh)§.boot
 @supports (height: 100dvh)§.layout
 @supports (height: 100dvh)§.legal-win
@@ -179,6 +311,7 @@
 §#main .todo .todo-chip b
 §#main .todo .todo-h
 §#main .todo .todo-list
+§#main table.grid.cards td.pl
 §#main.home-pg .dash-grid
 §#main.home-pg .tiles
 §#main.home-pg > *
@@ -227,6 +360,7 @@
 §.boot-logo
 §.boot-logo .spin
 §.boot-logo img
+§.botbar,.bar-only,.hero-big
 §.box
 §.box .grid-wrap
 §.box > .in
@@ -394,6 +528,7 @@
 §.pill,.mv-chip,.os-kind
 §.pill,.mv-st,.ins-badge,.os-chips .r-paid,.os-chips .r-unpaid,.os-chips .r-overdue,.qcl-chips .lock,.mv-chip,.os-kind
 §.pill::after,.mv-st::after,.ins-badge::after,.os-chips .r-paid::after,.os-chips .r-unpaid::after,.os-chips .r-overdue::after,.qcl-chips .lock::after,.mv-chip::after,.os-kind::after
+§.pl
 §.po-dh
 §.pop
 §.pop,.drawer,.modal,.statusbar,.toast,.preview .pv-title,.legal-ov,.dev-ov,.os-info-head,.dl-pop,.topbar
@@ -411,12 +546,17 @@
 §.qa-ic
 §.qa-ic .ic
 §.qa-indigo
+§.qa-menu
+§.qa-menu[hidden]
 §.qa-orange
 §.qa-pink
+§.qa-plus
+§.qa-plus .ic
 §.qa-purple
 §.qa-teal
 §.qa:nth-child(even) .qa-ic
 §.quick
+§.quick-add
 §.reg-card,.ol-card,.os-kpi,.ol-kpi,.tiles .tile,.mv-tile
 §.reg-cards,.mnl-cards,.ol-cards,.os-kpis,.ol-kpis,.tiles,.rec-tiles,.mv-tiles
 §.scanbtn
@@ -425,7 +565,6 @@
 §.spin
 §.spin.sm
 §.statusbar
-§.statusbar span
 §.tb-gold
 §.tb-gold .ic
 §.tb-gold .ic.ms
@@ -496,11 +635,9 @@
 §[hidden]
 §a
 §a,button,.btn,input,select,textarea,label,.grid tbody tr.click,[data-i],.tabs button,.subnav a,#drawer a,.ol-card,.reg-card
+§a.qa-plus
 §a.todo-chip
 §body
-§body.drawer-open .burger span:nth-child(1)
-§body.drawer-open .burger span:nth-child(2)
-§body.drawer-open .burger span:nth-child(3)
 §body.drawer-open .drawer
 §body.no-anim .drawer,body.no-anim .scrim
 §body:has(.login)

@@ -690,7 +690,7 @@
     const saveReq = () => (reqOn ? sb.rpc("request_access_set", { p_profile: p.id, p_area: $("#laArea", m.el)?.value || null, p_kinds: $$("#laReq [data-kind]:checked", m.el).map((x) => x.dataset.kind) }) : { error: null });
     on("#laSave", async (e) => {
       const btn = e.currentTarget, active = $("#laSt", m.el)?.value !== "0"; E.setBusy(btn, true);
-      // 3.99.877: a tick without its menu would do nothing (SQL 358)
+      // 3.99.878: a tick without its menu would do nothing (SQL 358)
       const ticked = self || !reqOn ? [] : $$("#laReq [data-kind]:checked", m.el).map((x) => x.dataset.kind), menus = E.readAccess?.() || {};
       const need = menus.role === "coadmin" ? "" : ticked.some((k) => ["customer", "delivery", "insurance"].includes(k)) && !menus.modules?.includes("eooffice") ? "Manila Office" : ticked.includes("upload") && !menus.modules?.includes("customers") ? "Customer" : "";
       if (need) { E.setBusy(btn, false); return toast(`Tick the menu ${need} too.`, true); }

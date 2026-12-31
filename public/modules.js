@@ -853,10 +853,11 @@
       return q[1] ? `<a class="qa${cls}" href="${q[1]}">${inner}</a>` : `<button type="button" class="qa${cls}" id="dNewDev">${inner}</button>`;
     };
     E.shell("dashboard", "Dashboard", `
-      <section class="hero home-hero">${E.logoHtml("hero-logo")}<div>
+      <section class="hero home-hero${!mine && H("customers") ? " money" : ""}">${E.logoHtml("hero-logo")}<div>
         <p class="hero-date">${esc(today)}</p>
         <h2>${esc(greet)}${first ? `, ${esc(first.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()))}` : ""}</h2>
-        <p class="welcome"><b>${E.titleHtml(S.profile.role, S.position)}</b></p><div id="dPlace" class="ch-place"></div></div></section>
+        <p class="welcome"><b>${E.titleHtml(S.profile.role, S.position)}</b></p><div id="dPlace" class="ch-place"></div></div>
+        ${!mine && H("customers") ? `<div class="hero-big"><small>Collected in ${esc(now.toLocaleDateString("en-US", { month: "long" }))}</small><strong id="dBig">PHP –</strong><p id="dBigS">&nbsp;</p><div class="hb-bar"><i id="dBar"></i></div></div>` : ""}</section>
       ${H("outlets") ? `<section class="nwd-notice" id="dClosed" hidden></section>` : ""}
       ${isAdmin() ? `<section class="todo" id="dTodo" hidden></section>` : ""}
       <section class="box my-dlv" id="dDlv" hidden></section>
@@ -936,6 +937,10 @@
         $(".v", tile).textContent = vals[i][1];
       }
     });
+    if ($("#dBig") && !month.error) { // 3.99.877: the money of this month, big at the top of the phone
+      $("#dBig").textContent = "PHP " + peso(monthPaid);
+      if (!bal.error) { $("#dBigS").textContent = `PHP ${peso(due)} still unpaid`; $("#dBar").style.width = (monthPaid + due > 0 ? Math.round((monthPaid / (monthPaid + due)) * 100) : 0) + "%"; }
+    }
     const ut = $$("#dTiles .tile")[2]; // 3.95: how many of this month's invoices are unpaid
     if (!bal.error && ut && $(".s", ut)) $(".s", ut).textContent = `${unpaidRows.length} unpaid invoice${unpaidRows.length === 1 ? "" : "s"} from ${now.toLocaleDateString("en-US", { month: "long" })}`;
     if ($("#dApps") && waiting.length) { // shown only when an application waits
@@ -1020,7 +1025,7 @@
       S.mainDirector ? sb.rpc("account_requests_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.860 (SQL 350)
       isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.862 (SQL 352)
     ]);
-    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.877: before SQL 358 the counts stay as they were
+    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.878: before SQL 358 the counts stay as they were
     const at = (h) => (isAdmin() ? h : "#requests");
     return [[asked?.waiting?.salary || 0, "Salary", "#requests"], [mine("sale_check", salesWait), "Store sales report", at("#salescheck")], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
       [mine("contact", contacts), "Website message", at("#contacts")], [pos, "Lot purchase", "#purchase"], [mine("customer", cords), "Purchase order", at("#custorders")], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],

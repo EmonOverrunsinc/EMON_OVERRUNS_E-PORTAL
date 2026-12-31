@@ -553,7 +553,7 @@
     });
   }
   // 3.99.747: a request without a paper is answered here, by the Director or by the employee who has its area (SQL 316)
-  // 3.99.877: six more kinds and the salary (SQL 358)
+  // 3.99.878: six more kinds and the salary (SQL 358)
   const MUST = ["sale_check", "insurance"], yes = (r) => ({ contact: "Replied", sale_check: "Verify" })[r.kind] || "Approve"; // MUST: a reject needs its reason
   async function answer(r, ok, btn, after) {
     let note = "";

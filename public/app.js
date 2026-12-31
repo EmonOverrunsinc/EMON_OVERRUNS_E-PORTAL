@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.877"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.878"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.877"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.878"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2016,11 +2016,13 @@
     // 3.99.182: the Invoices page: invoice and order; Payments: payment; Purchase Orders: order; Customers: all of them
     const items = ({ customers: [C_, INV, PAY, ORD, [true, "#verify", "Verification", "shield"]],
       invoices: [INV, ORD], payments: [PAY], custorders: [ORD] }[page] || []).filter((x) => x[0]);
-    if (!items.length) return;
+    // 3.99.877: on the phone the + stands in the middle of the bottom bar on every page; a page without its own + gets them all
+    const own = items.length > 0;
+    if (!own) { if (!$("#botbar")) return; items.push(...[INV, PAY, C_, ORD, [true, "#verify", "Verification", "shield"]].filter((x) => x[0])); }
     if (items.length === 1) { // one choice: the + goes straight there
       const [, h, l] = items[0];
-      document.body.insertAdjacentHTML("beforeend", `<div class="quick-add"><a class="qa-plus" href="${h}" aria-label="${esc(l)}" title="${esc(l)}">${ic("plus")}</a></div>`);
-    } else document.body.insertAdjacentHTML("beforeend", `<div class="quick-add"><div class="qa-menu" id="qaMenu" hidden>${items.map(([, h, l, i]) => `<a href="${h}">${ic(i)}<span>${esc(l)}</span></a>`).join("")}</div>
+      document.body.insertAdjacentHTML("beforeend", `<div class="quick-add${own ? "" : " bar-only"}"><a class="qa-plus" href="${h}" aria-label="${esc(l)}" title="${esc(l)}">${ic("plus")}</a></div>`);
+    } else document.body.insertAdjacentHTML("beforeend", `<div class="quick-add${own ? "" : " bar-only"}"><div class="qa-menu" id="qaMenu" hidden>${items.map(([, h, l, i]) => `<a href="${h}">${ic(i)}<span>${esc(l)}</span></a>`).join("")}</div>
       <button type="button" class="qa-plus" id="qaPlus" aria-label="Add new" aria-haspopup="true" aria-expanded="false">${ic("plus")}</button></div>`);
     const menu = $("#qaMenu"), plus = $("#qaPlus");
     if (!menu) return;
@@ -2299,6 +2301,22 @@
     const rows = $$("#main .reg-nav, #main .tabs.tt-tabs").map((r) => [r, r.querySelector(":scope > .on")]).filter(([, on]) => on).map(([r, on]) => [r, on.offsetLeft + on.offsetWidth / 2 - r.clientWidth / 2]);
     rows.forEach(([r, x]) => { r.scrollLeft = x; });
   }); };
+  // 3.99.877: THE BAR AT THE BOTTOM OF THE PHONE: Home, the two pages the person uses most, the + and the Menu
+  const botItems = (items) => ["invoices", "outlets", "customers", "payments", "eooffice", "employees"].map((k) => items.find((m) => m.k === k)).filter(Boolean).slice(0, 2);
+  function botBar(items) {
+    const two = botItems(items).map((m) => `<a href="#${m.k}">${ic(m.icon)}<span>${esc(m.label)}</span></a>`);
+    return `<nav class="botbar" id="botbar" aria-label="Main pages">
+        <a href="#dashboard">${ic("home")}<span>Home</span></a>${two[0] || "<i></i>"}<i></i>${two[1] || "<i></i>"}
+        <button type="button" id="bbMenu" aria-controls="drawer">${ic("menu")}<span>Menu</span></button>
+      </nav>`;
+  }
+  function markBar(cur) {
+    $$("#botbar a").forEach((a) => { const on = a.getAttribute("href") === "#" + cur; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  }
+  // while something is typed on a phone the bar goes away, so it does not stand on the keyboard
+  const typesIn = (e) => isPhone() && e.target.matches?.("input:not([type=checkbox], [type=radio], [type=file], [type=button], [type=submit]), textarea");
+  document.addEventListener("focusin", (e) => { if (typesIn(e)) document.body.classList.add("typing"); });
+  document.addEventListener("focusout", () => document.body.classList.remove("typing"));
   function shell(key, title, body) {
     const cur = ACTIVE_OF[key] ?? (Array.isArray(MODULE_OF[key]) ? MODULE_OF[key][0] : MODULE_OF[key]) ?? key;
     const items = MENU.filter((m) => m.main ? mainItem(m.k) : m.k === "dashboard" || (m.k === "modina" ? canOpen("modina") : m.k === "eooffice" ? EO_MODULES.filter((x) => isStaff() || !["eooffice", "purchase"].includes(x)).some(hasModule) : hasModule(m.k)));
@@ -2323,6 +2341,7 @@
     const slideIn = (el) => { if (!el || samePage) return; el.classList.add("page-in"); el.classList.toggle("nav-back", navDir === "back"); };
     if (sameFrame) {
       $$("#drawer a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
+      markBar(cur);
       $$(".pop").forEach((p) => (p.hidden = true));
       if ($("#tbSpin")) $("#tbSpin").hidden = true;
       if ($("#tbQ") && document.activeElement !== $("#tbQ")) $("#tbQ").value = "";
@@ -2384,7 +2403,9 @@
         <div class="scrim" id="scrim"></div>
         <div class="content">${bandHtml}${mainHtml}</div>
       </div>
-      <div class="statusbar"><span>User: ${esc(who)}</span><span id="sbRecords">Records: –</span><span>Currency: ${currency}</span></div>`;
+      <div class="statusbar"><span>User: ${esc(who)}</span><span id="sbRecords">Records: –</span><span>Currency: ${currency}</span></div>
+      ${botBar(items)}`;
+    markBar(cur);
     wholePage(app);
     showOpenTab();
     slideIn($(".layout > .content", app));
@@ -2396,6 +2417,7 @@
     bindSwipe();
     bindBack("#dashboard");
     $("#tbMenu").onclick = () => drawerOpen(!document.body.classList.contains("drawer-open"));
+    $("#bbMenu").onclick = () => drawerOpen(!document.body.classList.contains("drawer-open"));
     $("#scrim").onclick = () => drawerOpen(false);
     $$("#drawer a").forEach((a) => (a.onclick = () => { if (isPhone()) drawerOpen(false); }));
     $("#signOut").onclick = signOut;
@@ -3023,6 +3045,41 @@
   };
 
   // ---------- grid ----------
+  // 3.99.877: A RECORD OF A LIST ON THE PHONE IS ONE LINE: a mark, the name, its number and date under it, and at the right
+  // the amount with its status. Made from the columns of the list; the other columns stand in small words under the name.
+  // A list with a button or a box to fill in in its rows keeps the card.
+  const NAME_COL = /^(name|full name|customer|customer name|company|employee|store|shop|supplier|person|title|project|item|product)$/i;
+  const MONEY_COL = [/^amount/i, /^(grand )?total( amount)?$/i, /balance/i, /amount|salary|price|sales|due$|total/i];
+  const DAY_COL = /date|^day$|^time$|^when$/i, NO_COL = /^(rank|no\.?|#)?$/i, NOTHING = /^(—|–|-|0|0\.00)$/;
+  const LONG_MONTH = /\b(JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(?:UARY|RUARY|CH|IL|E|Y|UST|TEMBER|OBER|EMBER)(?=(?: |&nbsp;|\u00a0)\d)/g; // DECEMBER 30 2026 is DEC 30 2026 in a line
+  const bare = (h) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  function phoneLine(cols) {
+    const label = (c) => c.label || "", shown = (c) => c.phone !== false;
+    let name = cols.findIndex((c) => NAME_COL.test(label(c)));
+    if (name < 0) name = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
+    if (name < 0) return null;
+    let money = -1;
+    for (const re of MONEY_COL) { money = cols.findIndex((c) => c.num && re.test(label(c))); if (money >= 0) break; }
+    const state = cols.findIndex((c, j) => j !== name && /status$/i.test(label(c)));
+    const person = /^(name|full name|customer|customer name|employee|person)$/i.test(label(cols[name]));
+    const named = name, first = cols.findIndex((c) => !c.num && shown(c) && !NO_COL.test(label(c)));
+    return (cells) => {
+      name = NOTHING.test(bare(cells[named])) || !bare(cells[named]) ? first : named; // no name written: the number of the record is the title
+      const title = bare(cells[name]);
+      if (!title || cells.some((h) => /<(button|input|select|textarea|img|canvas)\b/i.test(h))) return "";
+      const words = [[], []];
+      cols.forEach((c, j) => {
+        const v = bare(cells[j]), l = label(c);
+        if ([name, money, state].includes(j) || !shown(c) || !v || NOTHING.test(v)) return;
+        const small = c.num || NO_COL.test(l), withName = small || (!DAY_COL.test(l) && /^\d{1,4}$/.test(v));
+        words[small ? 1 : 0].push(`<span>${withName ? `${esc(l)} ` : ""}${cells[j].replace(/<br\s*\/?>/gi, " ").replace(LONG_MONTH, (m, a) => a)}</span>`);
+      });
+      const letters = initials(title.replace(/[^\p{L}\s]/gu, " "));
+      return `<td class="pl"><span class="pl-av" aria-hidden="true">${person && name === named && letters !== "?" ? esc(letters) : ic("doc")}</span>
+        <span class="pl-m"><span class="pl-t">${cells[name]}</span>${words.map((w) => (w.length ? `<span class="pl-s">${w.join("")}</span>` : "")).join("")}</span>
+        ${money >= 0 || state >= 0 ? `<span class="pl-r">${money >= 0 ? `<b>${cells[money]}</b>` : ""}${state >= 0 ? cells[state] : ""}</span>` : ""}</td>`;
+    };
+  }
   // 3.99.771: EMON HASAN selects records in any list and saves them (modules3.js): the rows of the newest lists are kept for it
   const gridKept = new Map(); let gridNo = 0;
   function grid({ cols, rows, onRow, rowCls, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
@@ -3036,7 +3093,12 @@
     const hide = (i) => cap && (latest === "end" ? i < rows.length - limit : i >= limit);
     // 3.99.622: each cell carries its column's name: on a phone a row is shown as a card ("LABEL ··· value")
     const lab = (c) => (c.label ? ` data-label="${esc(c.label)}"` : "");
-    const rowHtml = (r, i) => `<tr class="${onRow ? "click" : ""}${rowCls ? ` ${rowCls(r)}` : ""}${hide(i) ? " g-more" : ""}" data-i="${i}"${hide(i) ? " hidden" : ""}>${cols.map((c) => `<td class="${cls(c)}"${lab(c)}>${c.html ? c.html(r) : esc(c.get(r))}</td>`).join("")}</tr>`;
+    const line = onRow && isPhone() ? phoneLine(cols) : null;
+    const rowHtml = (r, i) => {
+      const cells = cols.map((c) => (c.html ? c.html(r) : esc(c.get(r))));
+      const one = line ? line(cells) : "";
+      return `<tr class="${onRow ? "click" : ""}${one ? " has-line" : ""}${rowCls ? ` ${rowCls(r)}` : ""}${hide(i) ? " g-more" : ""}" data-i="${i}"${hide(i) ? " hidden" : ""}>${cols.map((c, k) => `<td class="${cls(c)}"${lab(c)}>${cells[k]}</td>`).join("")}${one}</tr>`;
+    };
     let bodyHtml = "";
     if (group) {
       const groups = new Map();
@@ -3330,6 +3392,7 @@
   function tileTabs() {
     document.querySelectorAll(".tabs:not(.rec-tabs)").forEach((bar) => {
       if (!bar.classList.contains("tt-tabs")) bar.classList.add("tt-tabs");
+      if (bar.parentElement?.id === "main" && bar === bar.parentElement.firstElementChild) bar.parentElement.classList.add("top-tabs"); // 3.99.877: the filters stand in the blue top on the phone
       for (const b of bar.children) {
         if (b.tagName !== "BUTTON") continue;
         b.querySelectorAll("[data-n]").forEach((s) => { const m = /^\s*\((\d+)\)\s*$/.exec(s.textContent); if (m) { s.textContent = m[1]; s.classList.add("tt-n"); } s.classList.toggle("tt-zero", /^\s*0?\s*$/.test(s.textContent)); });
