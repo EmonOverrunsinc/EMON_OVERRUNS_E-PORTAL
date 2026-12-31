@@ -155,7 +155,7 @@
       safe(sb.from("attachments").select("owner_id, kind").eq("owner_type", "employee").in("kind", ["signature", "signed_form", "application"])),
       isAdmin() ? safe(sb.from("employee_cards").select("employee_id, card_no, status, valid_until, issued_at").order("issued_at", { ascending: false })) : [],
       isAdmin() ? E.applicationList().then((r) => r.rows.filter((a) => !a.finished)) : [],
-      S.hideMoney ? [] : safe(sb.from("payslip_balances").select("employee_id, balance").neq("status", "paid"))]);
+      S.hideMoney ? [] : safe(sb.from("payslip_balances").select("employee_id, balance").neq("status", "paid")), E.loadDaysOff()]);
     if (!here()) return;
     if (emps.error) return fail(emps.error, "Could not load employees");
     const docs = new Set(att.map((a) => a.owner_id));
@@ -181,11 +181,12 @@
     const paths = all.map((r) => r.photo_path).filter(Boolean);
     const urls = paths.length ? await E.signedMap(paths).catch(() => new Map()) : new Map();
     if (!here()) return;
+    const stNow = (r) => (r.status === "active" && E.offText(r.id) ? E.pill("pending", "DAY OFF") : stPill(r)); // SQL 359
     const save = () => { try { localStorage.setItem("eoEmpView", JSON.stringify({ f, v: view, s: sort })); } catch (_) {} };
     const run = () => {
       const w = q.trim().toLowerCase();
       let rows = f === "current" ? live : f === "terminated" ? all.filter((r) => r.status === "terminated") : all;
-      if (w) rows = rows.filter((r) => E.finds([fullName(r), r.employee_no, r.position, r.work_location, r.email, r.card?.card_no], w));
+      if (w) rows = rows.filter((r) => E.finds([fullName(r), r.employee_no, r.position, E.offText(r.id), r.work_location, r.email, r.card?.card_no], w));
       const cmp = { name: (a, b) => fullName(a).localeCompare(fullName(b)), new: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
         pos: (a, b) => String(a.position || "").localeCompare(String(b.position || "")) || fullName(a).localeCompare(fullName(b)),
         card: (a, b) => (daysTo(a.card?.valid_until) ?? 99999) - (daysTo(b.card?.valid_until) ?? 99999) }[sort];
@@ -194,18 +195,18 @@
       if (!rows.length) { $("#emRes").innerHTML = `<div class="empty">${w ? "No employee matches the search." : f === "terminated" ? "No terminated employees." : "No employees yet."}</div>`; return; }
       if (view === "list") {
         $("#emRes").innerHTML = E.grid({ cols: [
-          { label: "EOID", get: (r) => r.employee_no }, { label: "Name", html: (r) => `${esc(fullName(r))} ${verifiedBadge(r.verified)}` }, { label: "Position", get: (r) => r.position || "" },
+          { label: "EOID", get: (r) => r.employee_no }, { label: "Name", html: (r) => `${esc(fullName(r))} ${verifiedBadge(r.verified)}` }, { label: "Position", get: E.posOf },
           { label: "Workplace", get: (r) => E.officeText ? E.officeText(r.work_location) : r.work_location || "" }, { label: "Access", get: (r) => accessText(r.role, r.modules) },
           ...(S.hideMoney ? [] : [{ label: "Salary", num: true, get: (r) => peso(r.monthly_salary) }]),
-          ...(isAdmin() ? [{ label: "EOID Card", html: (r) => cardChip(r.card, r.app) }] : []), { label: "Status", html: stPill }], rows, onRow: true, limit: 50 });
+          ...(isAdmin() ? [{ label: "EOID Card", html: (r) => cardChip(r.card, r.app) }] : []), { label: "Status", html: stNow }], rows, onRow: true, limit: 50 });
         E.bindGrid($("#emRes"), rows, (r) => (location.hash = "employee/" + r.id));
         return;
       }
       $("#emRes").innerHTML = `<div class="emc-grid">${rows.map((r, i) => { const u = urls.get(r.photo_path);
         return `<a class="emc${r.status === "terminated" ? " off" : ""}" href="#employee/${r.id}" style="--i:${Math.min(i, 12)}">
           <div class="emc-top"><div class="emc-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(r))}</span>`}</div>
-            <div class="emc-id"><b>${esc(fullName(r))}${verifiedBadge(r.verified)}</b><small>${esc([r.position || "No position", r.work_location && (E.officeText ? E.officeText(r.work_location) : r.work_location)].filter(Boolean).join(" · "))}</small><span class="mono">${esc(E.eoidNo?.(r.employee_no) || r.employee_no || "")}</span></div></div>
-          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() ? "" : stPill(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}</div></a>`; }).join("")}</div>`;
+            <div class="emc-id"><b>${esc(fullName(r))}${verifiedBadge(r.verified)}</b><small>${esc([E.posOf(r) || "No position", r.work_location && (E.officeText ? E.officeText(r.work_location) : r.work_location)].filter(Boolean).join(" · "))}</small><span class="mono">${esc(E.eoidNo?.(r.employee_no) || r.employee_no || "")}</span></div></div>
+          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() && !E.offText(r.id) ? "" : stNow(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}</div></a>`; }).join("")}</div>`;
     };
     // a photo that cannot be loaded: the initials instead
     $("#emRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName !== "IMG" || !img.closest(".emc-pic")) return;

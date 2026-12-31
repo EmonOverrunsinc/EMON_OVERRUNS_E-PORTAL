@@ -243,8 +243,8 @@
       m.close(); toast(k === "none" ? `${fullName(em)} has no workplace now. EMON OVERRUNS is closed for them.` : `${fullName(em)} assigned to ${E.officeText(String(data || "").split(" · ")[0])}. The letter is in Messages.`); done?.();
     };
   }
-  // SQL 270: DAY OFF: the employee does not work on that day (the portal is closed for them that day); another employee can
-  // take the shop for the day. Every coming day off is listed, with Remove.
+  // SQL 270, SQL 359: DAY OFF from - until: on these days the login has only Messages, and DAY OFF UNTIL stands in place of
+  // the job title; another employee can take the store for the same days. The coming days off are listed, with Remove.
   async function dayOffDialog(em, done) {
     const name = fullName(em);
     const [days, base, emps] = await Promise.all([sb.rpc("staff_days_list", { p_employee: em.id }), sb.from("outlet_staff").select("outlet_id, outlets(code)").eq("employee_id", em.id).limit(1),
@@ -252,29 +252,44 @@
     if (days.error) return fail(days.error, "Server update 270 is missing");
     const shop = base.data?.[0]?.outlets?.code || "";
     const others = (emps.data || []).filter((x) => x.id !== em.id && !["closed", "suspended", "rejected", "terminated", "inactive"].includes(x.status));
-    const today = E.isoToday(), next = new Date(Date.parse(today + "T00:00:00Z") + 864e5).toISOString().slice(0, 10), rows = days.data || [];
+    const today = E.isoToday(), plus = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10), next = plus(today, 1);
+    // the days that follow each other, with the same replacement, are one line
+    const rows = [];
+    for (const r of days.data || []) {
+      const l = rows.find((x) => x.employee_id === r.employee_id && x.cover_id === r.cover_id && x.outlet_code === r.outlet_code && plus(x.until, 1) === r.day);
+      if (l) { l.until = r.day; l.ids.push(r.id); } else rows.push({ ...r, until: r.day, ids: [r.id] });
+    }
+    const span = (a, b) => (a === b ? E.offDay(a) : `${E.offDay(a)} – ${E.offDay(b)}`);
     const m = E.modal(`Day Off · ${name}`, `<div class="fields wide">
-        <label for="doDay">Day</label><input type="date" id="doDay" min="${today}" value="${next}">
+        <label for="doDay">From</label><input type="date" id="doDay" min="${today}" max="${plus(today, 90)}" value="${next}">
+        <label for="doEnd">Until (Last Day)</label><input type="date" id="doEnd" min="${next}" max="${plus(today, 90)}" value="${next}">
         ${shop ? `<label for="doWho">Who works at ${esc(shop)}</label><select id="doWho"><option value="">No replacement</option>${others.map((x) => `<option value="${esc(x.id)}">${esc(fullName(x))}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>` : ""}
         <label for="doNote">Note</label><input type="text" id="doNote" maxlength="200" placeholder="Optional"></div>
-      <p class="muted">On that day EMON OVERRUNS is closed for ${esc(name)}.${shop ? ` The replacement gets a letter and opens ${esc(shop)} for that day only.` : ""}</p>
-      ${rows.length ? `<h4 class="do-h">Coming days</h4><div class="do-list">${rows.map((r) => `<div class="do-row"><span><b>${esc(mdy(r.day))}</b><small>${r.employee_id === em.id ? `Day off${r.cover_name ? ` · ${esc(r.cover_name)} works at ${esc(r.outlet_code || "")}` : r.outlet_code ? " · no replacement" : ""}` : `Works at ${esc(r.outlet_code || "")} for ${esc(r.employee_name)}`}</small></span><button type="button" class="btn small ico danger-ico" data-rm="${esc(r.id)}" title="Remove" aria-label="Remove">${ic("x")}</button></div>`).join("")}</div>` : ""}`,
+      <p class="do-say"><b id="doSay"></b></p>
+      <p class="muted">Only Messages stay open for ${esc(name)}. Menus and work notifications come back after the last day.${shop ? ` The replacement gets a letter and opens ${esc(shop)} on these days only.` : ""}</p>
+      ${rows.length ? `<h4 class="do-h">Coming days</h4><div class="do-list">${rows.map((r) => `<div class="do-row"><span><b>${span(r.day, r.until)}</b><small>${r.employee_id === em.id ? `Day off${r.cover_name ? ` · ${esc(r.cover_name)} works at ${esc(r.outlet_code || "")}` : r.outlet_code ? " · no replacement" : ""}` : `Works at ${esc(r.outlet_code || "")} for ${esc(r.employee_name)}`}</small></span><button type="button" class="btn small ico danger-ico" data-rm="${esc(r.ids.join())}" title="Remove" aria-label="Remove">${ic("x")}</button></div>`).join("")}</div>` : ""}`,
       `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("check")} Save Day Off</button>`);
     $("[data-x]", m.el).onclick = m.close;
+    const need359 = (er, t) => (/staff_off_(range|remove)|PGRST202|schema cache/.test(er.message || "") ? "Server update 359 is missing" : t);
+    const from = $("#doDay", m.el), last = $("#doEnd", m.el);
+    const say = () => { const n = Math.round((Date.parse(last.value) - Date.parse(from.value)) / 864e5) + 1; $("#doSay", m.el).textContent = n > 0 ? `DAY OFF UNTIL ${E.offDay(last.value)} · ${n} DAY${n === 1 ? "" : "S"}` : ""; };
+    from.onchange = () => { last.min = from.value || today; if (from.value && last.value < from.value) last.value = from.value; say(); };
+    last.onchange = say; say();
     $$("[data-rm]", m.el).forEach((b) => (b.onclick = async () => {
       b.disabled = true;
-      const { error } = await sb.rpc("staff_off_clear", { p_id: b.dataset.rm });
-      if (error) { b.disabled = false; return fail(error, "Could not remove the day off"); }
-      m.close(); toast("Day off removed. The employees are notified."); done?.();
+      const { error } = await sb.rpc("staff_off_remove", { p_ids: b.dataset.rm.split(",") });
+      if (error) { b.disabled = false; return fail(error, need359(error, "Could not remove the day off")); }
+      await E.loadDaysOff(true); m.close(); toast("Day off removed. The employees are notified."); done?.();
     }));
     $("[data-ok]", m.el).onclick = async (e) => {
-      const day = $("#doDay", m.el).value, who = $("#doWho", m.el)?.value || null, btn = e.currentTarget;
-      if (!day) return toast("Choose the day.", true);
+      const day = $("#doDay", m.el).value, end = $("#doEnd", m.el).value, who = $("#doWho", m.el)?.value || null, btn = e.currentTarget;
+      if (!day || !end) return toast("Choose the days.", true);
+      if (end < day) return toast("The last day is before the first day.", true);
       E.setBusy(btn, true);
-      const { error } = await sb.rpc("staff_off_set", { p_employee: em.id, p_day: day, p_cover: who, p_note: $("#doNote", m.el).value.trim() || null });
-      if (error) { E.setBusy(btn, false); return fail(error, "Could not save the day off"); }
-      E.refreshNotifications();
-      m.close(); toast(`${name} is off on ${mdy(day)}.${who ? " The replacement has the letter in Messages." : ""}`); done?.();
+      const { error } = await sb.rpc("staff_off_range", { p_employee: em.id, p_from: day, p_until: end, p_cover: who, p_note: $("#doNote", m.el).value.trim() || null });
+      if (error) { E.setBusy(btn, false); return fail(error, need359(error, "Could not save the day off")); }
+      E.refreshNotifications(); await E.loadDaysOff(true);
+      m.close(); toast(`${name}: day off ${span(day, end)}.${who ? " The replacement has the letter in Messages." : ""}`); done?.();
     };
   }
   Object.assign(E, { placeDialog, dayOffDialog });
@@ -289,7 +304,8 @@
       E.attachmentsOf("employee", id),
       sb.from("payslips").select("*").eq("employee_id", id).order("pay_date", { ascending: false }),
       readPay(sb.from("payslip_balances").select("*").eq("employee_id", id)),
-      readPay(sb.from("salary_payments").select("*").eq("employee_id", id).order("pay_date", { ascending: false }).order("created_at", { ascending: false }))
+      readPay(sb.from("salary_payments").select("*").eq("employee_id", id).order("pay_date", { ascending: false }).order("created_at", { ascending: false })),
+      E.loadDaysOff()
     ]);
     if (!here()) return;
     if (!em) { $("#main").innerHTML = `<div class="empty">Employee not found. <a href="#employees">Back</a></div>`; return; }
@@ -323,7 +339,7 @@
         <div class="ep-top">
           <div class="ep-photo">${photoBox(photo, (em.first_name?.[0] || "") + (em.last_name?.[0] || ""))}${admin ? `<button type="button" class="ep-cam" id="emPhoto" title="Change photo" aria-label="Change photo">${ic("camera")}</button>` : ""}</div>
           <div class="ep-who"><h2>${esc(fullName(em))}${verifiedBadge(verified)}</h2>
-            <div class="ep-title">${E.titleHtml(em.role, em.position)}${em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
+            <div class="ep-title">${E.offBadge(em.id) || E.titleHtml(em.role, em.position)}${em.status === "active" && E.offText(em.id) ? "" : em.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(em.status)}</div>
             <div class="ep-place" id="emPlace"></div></div>
           <div class="ep-links">
             ${em.phone ? `<a class="ep-link" href="tel:${esc(String(em.phone).replace(/[^\d+]/g, ""))}">${ic("call")}<span>Call</span></a>` : ""}
@@ -335,7 +351,7 @@
       <div class="tabs rec-tabs ep-tabs" id="emTabs">${TABS.map(([k, icon, t], i) => `<button type="button" class="${i ? "" : "on"}" data-t="${k}">${ic(icon)}<span>${t}</span></button>`).join("")}</div>
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="over">
-          <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
+          <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
           <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
             <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
           ${admin ? `<section class="wp-card ep-nfc-box"><div class="wp-head"><h3>${ic("nfc")} NFC of the ID Card</h3></div><div id="emNfc" class="ep-nfc"></div></section>` : ""}
@@ -410,7 +426,7 @@
       const b = $("#emPlace"); if (b && pl) b.innerHTML = E.placeBadge(pl);
       E.profileBadgeMotion(profileHero, em, pl);
       const n = $("#emWorkNow"); if (!n) return;
-      n.innerHTML = pl ? `${E.placeBadge(pl, "lg")}<div class="wp-meta"><span>Position <b>${esc(String(em.position || "—").toUpperCase())}</b></span>${pl.address ? `<span>Address <b>${esc(String(pl.address).toUpperCase())}</b></span>` : ""}${pl.kind === "outlet" && pl.id ? `<a class="btn small" href="#outlet/${esc(pl.id)}">${ic("building")} Open Store</a>` : ""}</div>` : `<div class="muted">Not set yet.</div>`;
+      n.innerHTML = pl ? `${E.placeBadge(pl, "lg")}<div class="wp-meta">${E.offText(em.id) ? E.offBadge(em.id) : `<span>Position <b>${esc(String(em.position || "—").toUpperCase())}</b></span>`}${pl.address ? `<span>Address <b>${esc(String(pl.address).toUpperCase())}</b></span>` : ""}${pl.kind === "outlet" && pl.id ? `<a class="btn small" href="#outlet/${esc(pl.id)}">${ic("building")} Open Store</a>` : ""}</div>` : `<div class="muted">Not set yet.</div>`;
     }, () => { const n = $("#emWorkNow"); if (n) n.innerHTML = `<div class="muted">Not set yet.</div>`; });
     sb.from("employee_transfers").select("*").eq("employee_id", em.id).order("moved_at", { ascending: false }).limit(50).then(({ data, error }) => { // 3.99.294: TRANSFER HISTORY (SQL 150)
       const h = $("#emWorkHist"); if (!h || error || !data?.length) return;
@@ -878,7 +894,7 @@
         <div class="sal-f"><div><small>Paid</small><b>PHP ${peso(p.paid)}</b></div><div><small>Unpaid</small><b>PHP ${peso(p.balance)}</b></div><div><small>${p.issued_at ? "Issue date" : "Pay date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
       <div class="window"><div class="wtitle">Payslip ${esc(p.payslip_no)}</div><div class="wbody">
       <div class="formgrid"><div class="fields wide">${lines.map(([k, v]) => `<span>${esc(k)}</span><span>${/^Less/.test(k) ? "− " : ""}PHP ${peso(v)}</span>`).join("")}<span>Net Salary</span><b class="big">PHP ${peso(p.net_pay)}</b></div>
-        <div class="fields wide"><span>Position</span><span>${esc(em.position || "—")}</span><span>Issued By</span><span>${esc(p.created_by_name || "—")}</span>${p.notes ? `<span>Notes</span><span>${esc(p.notes)}</span>` : ""}</div></div>
+        <div class="fields wide"><span>Position</span><span>${esc(E.posOf(em) || "—")}</span><span>Issued By</span><span>${esc(p.created_by_name || "—")}</span>${p.notes ? `<span>Notes</span><span>${esc(p.notes)}</span>` : ""}</div></div>
       <div class="docgrid one">${E.docCard({ key: "slip", title: `Payslip ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Payslip ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, date: p.pay_date, trx: p.id, size: "letter" }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true })}</div>
       ${p.issued_at ? `<h3 class="sec-h">Salary Paid</h3><div id="psPays">${payGrid(pays.rows, [p], "Not paid yet.", [{ label: "", html: (x) => `<div class="sp-act">${receiptBtns(x)}${isAdmin() ? `<button type="button" class="btn danger" data-spdel="${x.id}">${ic("trash")} Delete</button>` : ""}</div>` }], payCol)}</div>` : ""}
       </div><div class="wfoot rec-foot">${hr ? tools("payslips", p0, `Payslip ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
@@ -940,7 +956,7 @@
         ["Unpaid", `PHP ${peso(unpaid)}`, "all months", unpaid > 0 ? "bad" : ""]]);
       $("#prNote").innerHTML = missing && isAdmin() ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : "";
       // 3.99.659: the name first and the EOID next; on a phone the payslip no and the net salary stay in the payslip
-      $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", phone: false, get: (r) => r.position || "" },
+      $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", phone: false, get: E.posOf },
         { label: "Estimated Salary", key: "monthly_salary", num: true, line: "amount", get: (r) => peso(r.monthly_salary) }, { label: "Payslip", phone: false, get: (r) => r.slip_no || "—" },
         { label: "Net Salary", key: "net", num: true, phone: false, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Paid This Month", key: "paidM", num: true, phone: false, get: (r) => peso(r.paidM) },
         { label: "Unpaid Salary", key: "unpaid", num: true, get: (r) => peso(r.unpaid) }, { label: "Status", html: (r) => (r.slip ? slipPill(r.slip) : pill("pending", "NO PAYSLIP")) }],
