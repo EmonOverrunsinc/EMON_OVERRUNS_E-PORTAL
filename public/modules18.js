@@ -126,12 +126,12 @@
   // the employee's EOID card in one chip: no card · on hold · expired · renew (30 days) · valid
   const cardChip = (c, app) => {
     if (app) return `<span class="emc-app ${esc(app.tone)}">${E.appStepBar(app, true)}<b>${esc(app.status)}</b></span>`;
-    if (!c) return `<span class="emc-chip none">${ic("idcard")} NO EOID CARD</span>`;
+    if (!c) return `<span class="emc-chip none">${ic("idcard")} NO ID CARD</span>`;
     if (c.status === "blocked") return `<span class="emc-chip bad">${ic("lock")} CARD ON HOLD</span>`;
     const n = daysTo(c.valid_until);
-    if (n != null && n < 0) return `<span class="emc-chip bad">${ic("x")} EOID EXPIRED</span>`;
-    if (n != null && n <= 30) return `<span class="emc-chip due">${ic("clock")} RENEW · ${n} DAY${n === 1 ? "" : "S"}</span>`;
-    return `<span class="emc-chip ok">${ic("check")} EOID VALID · ${esc(mdy(c.valid_until).replace(/^(\w{3})\w*\s+\d+\s+/, "$1 "))}</span>`;
+    if (n != null && n < 0) return `<span class="emc-chip bad">${ic("x")} CARD EXPIRED</span>`;
+    if (n != null && n <= 30) return `<span class="emc-chip due">${ic("clock")} RENEW IN ${n} DAY${n === 1 ? "" : "S"}</span>`;
+    return `<span class="emc-chip ok">${ic("check")} VALID UNTIL ${esc(mdy(c.valid_until).replace(/^(\w{3})\w*\s+\d+\s+/, "$1 "))}</span>`;
   };
   const stPill = (r) => (r.approval_status === "pending" ? `<span class="pill pending">WAITING FOR APPROVAL</span>` : r.status === "waiting" ? `<span class="pill pending">WAITING SIGN-UP</span>` : pill(r.status));
   const initialsOf = (r) => `${String(r.first_name || "?")[0] || ""}${String(r.last_name || "")[0] || ""}`.toUpperCase();
@@ -145,7 +145,7 @@
       <section class="emd-bar">
         <label class="emd-q">${ic("search")}<input type="search" id="emdQ" placeholder="Search name, EOID, position, place" aria-label="Search employees" autocomplete="off"></label>
         <div class="seg" id="emdF" role="group" aria-label="Show">${[["current", "Current"], ["terminated", "Terminated"], ["all", "All"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
-        <select id="emdSort" aria-label="Sort">${[["name", "Name A–Z"], ["new", "Newest first"], ["pos", "Position"], ["card", "EOID card"]].map(([k, l]) => `<option value="${k}"${k === sort ? " selected" : ""}>${l}</option>`).join("")}</select>
+        <select id="emdSort" aria-label="Sort">${[["name", "Name A–Z"], ["new", "Newest first"], ["pos", "Position"], ["card", "ID Card"]].map(([k, l]) => `<option value="${k}"${k === sort ? " selected" : ""}>${l}</option>`).join("")}</select>
         <div class="seg emd-view" id="emdV" role="group" aria-label="View"><button type="button" data-v="cards" class="${view === "cards" ? "on" : ""}" aria-label="Cards">${ic("users")}</button><button type="button" data-v="list" class="${view === "list" ? "on" : ""}" aria-label="List">${ic("menu")}</button></div>
       </section>
       <div id="emRes">${busy()}</div>`);
@@ -198,7 +198,7 @@
           { label: "EOID", get: (r) => r.employee_no }, { label: "Name", html: (r) => `${esc(fullName(r))} ${verifiedBadge(r.verified)}` }, { label: "Position", get: E.posOf },
           { label: "Workplace", get: (r) => E.officeText ? E.officeText(r.work_location) : r.work_location || "" }, { label: "Access", get: (r) => accessText(r.role, r.modules) },
           ...(S.hideMoney ? [] : [{ label: "Salary", num: true, get: (r) => peso(r.monthly_salary) }]),
-          ...(isAdmin() ? [{ label: "EOID Card", html: (r) => cardChip(r.card, r.app) }] : []), { label: "Status", html: stNow }], rows, onRow: true, limit: 50 });
+          ...(isAdmin() ? [{ label: "ID Card", html: (r) => cardChip(r.card, r.app) }] : []), { label: "Status", html: stNow }], rows, onRow: true, limit: 50 });
         E.bindGrid($("#emRes"), rows, (r) => (location.hash = "employee/" + r.id));
         return;
       }
