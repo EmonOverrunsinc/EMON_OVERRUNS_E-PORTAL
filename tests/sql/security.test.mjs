@@ -1486,6 +1486,54 @@ test("356: an answered application or credit memo is done in the notifications",
   assert.match(out, /A0/); assert.match(out, /BNew customer application EO-1$/m);
 });
 
+// SQL 358: a salary made by staff waits for the Director, he hears of the money staff save, staff with the tick approve six more kinds
+const HR = "10000000-0000-4000-8000-0000000000a1", HR2 = "10000000-0000-4000-8000-0000000000a2", SLIP = `(select id from public.payslips where notes = 'T358')`;
+const act358 = (steps) => run(at(NAME), `begin; set local session_replication_role = replica;
+  insert into public.profiles (id, email, full_name, role, status, modules) values ('${HR}', 'hr@example.test', 'HR ONE', 'staff', 'active', '{eooffice,customers}'), ('${HR2}', 'hr2@example.test', 'HR TWO', 'staff', 'active', '{eooffice,customers,payments}');
+  update public.employees set profile_id = '${HR}' where id = '${EMP}';
+  insert into private.request_access (profile_id, area, kinds) values ('${HR}', 'orders', '{customer,delivery,insurance,upload,contact}');
+  insert into public.customer_orders (id, order_no, customer_id, status, created_by, total_amount) values ('30000000-0000-4000-8000-0000000000b1', 'PO-T1', '${CUST}', 'pending', '${HR2}', 100), ('30000000-0000-4000-8000-0000000000b2', 'PO-T2', '${CUST}', 'pending', '${HR}', 100);
+  insert into public.contact_messages (id, ref_no, name, reply_via, reply_to, message) values ('30000000-0000-4000-8000-0000000000c1', 'MS-T1', 'Visitor', 'sms', '09170000000', 'Hello');
+  set local session_replication_role = origin;
+  create or replace function public.esign_ok() returns boolean language sql as 'select true';
+  ${steps.map(([who, sql]) => `reset role; select set_config('request.jwt.claims', '{"sub":"${who}","role":"authenticated"}', true) \\g /dev/null
+  ${who ? "set local role authenticated;" : ""} ${sql};`).join("\n")} rollback;`);
+const issue = `select 'S:' || net_pay from public.issue_payslip('{"employee_id":"${EMP}","pay_type":"bonus","bonus":"50000","notes":"T358","period_month":"2026-02-01"}')`;
+const pay = `select 'P:' || amount from public.pay_salary(${SLIP}, 50000, '2026-03-01', 'Cash', null, null, '')`;
+const answer = (kind, id, ok = true, note = "null") => `select 'A:' || public.request_answer('${kind}', ${id}, ${ok}, ${note})`;
+test("358: a payslip made by staff is not paid before the Director approves it", { skip }, () => {
+  assert.throws(() => act358([[HR, issue], [HR, pay]]), /waits for the Director/);
+  assert.throws(() => act358([[HR, issue], [HR, answer("salary", SLIP)]]), /Not allowed/);
+  assert.throws(() => act358([[HR, issue], [HR, `select private.salary_decide(${SLIP}, true, null)`]]), /permission denied/);
+  assert.throws(() => act358([[HR, `insert into public.payslips (employee_id, period_month, pay_date, basic_pay) values ('${EMP}', '2026-02-01', '2026-02-01', 9)`]]), /row-level security/);
+  assert.throws(() => act358([[HR, issue], [HR, `update public.salary_checks set status = 'approved'`]]), /permission denied/);
+  // approved: the card of the employee is still asked, as before
+  assert.throws(() => act358([[HR, issue], [U.boss, answer("salary", SLIP)], [HR, pay]]), /Scan the QR code/);
+  const told = act358([[HR, issue], ["", `select 'T:' || count(*) from public.notifications where user_id = '${U.boss}' and title like 'Salary PS-%to approve'; select 'E:' || count(*) from public.notifications where title like 'Payslip PS-%issued'`], [U.boss, answer("salary", SLIP)], ["", `select 'E:' || count(*) from public.notifications where title like 'Payslip PS-%issued'`]]);
+  assert.match(told, /T:1\nE:0\nA:ok\nE:1/);
+  assert.match(act358([[HR, issue], [U.boss, answer("salary", SLIP, false, "'too high'")], ["", `select 'N:' || (select count(*) from public.payslips where notes = 'T358') || (select status from public.salary_checks where requested_by = '${HR}')`]]), /A:ok\nN:0rejected/);
+  // the Director's own payslip, and his own payment, need nothing more
+  assert.match(act358([[U.boss, issue], [U.boss, pay]]), /S:50000.00\nP:50000.00/);
+  assert.match(act358([[HR, issue], [U.boss, pay], ["", `select 'C:' || status from public.salary_checks where requested_by = '${HR}'`]]), /P:50000.00\nC:approved/);
+});
+test("358: the Director hears of a payment that staff save, not of the own one", { skip }, () => {
+  const add = `insert into public.payments_received (customer_id, amount, paid_date, method) values ('${CUST}', 90, '2026-02-01', 'cash')`, n = ["", "select 'M:' || count(*) from public.notifications where title like 'Customer payment PAY-%saved'"];
+  assert.match(act358([[HR2, add], n]), /M:1/); assert.match(act358([[U.boss, add], n]), /M:0/);
+});
+test("358: staff with the tick approve the requests of others, only from the list", { skip }, () => {
+  const o1 = "'30000000-0000-4000-8000-0000000000b1'", o2 = "'30000000-0000-4000-8000-0000000000b2'", msg = "'30000000-0000-4000-8000-0000000000c1'";
+  assert.match(act358([[HR, answer("customer", o1)], ["", `select 'O:' || status || approved_by_name from public.customer_orders where id = ${o1}`]]), /A:ok\nO:approvedHR ONE/);
+  assert.match(act358([[HR, answer("contact", msg)], ["", `select 'O:' || status from public.contact_messages where id = ${msg}`]]), /O:replied/);
+  assert.throws(() => act358([[HR, answer("customer", o2)]]), /Not allowed/, "an own request");
+  assert.throws(() => act358([[HR2, answer("customer", o1)]]), /Not allowed/, "no tick");
+  assert.throws(() => act358([[HR, `select public.decide_customer_order(${o1}, 'approve')`]]), /Only the Director/, "not directly");
+  assert.throws(() => act358([[HR, answer("customer", o1)], [HR, `select public.decide_customer_order(${o2}, 'approve')`]]), /Only the Director/, "not after an answer");
+  assert.throws(() => act358([[HR, `select public.contact_message_action(${msg}, 'delete')`]]), /Only EMON HASAN/);
+  assert.throws(() => act358([["", `set local session_replication_role = replica; update public.profiles set modules = '{payments}' where id = '${HR}'; set local session_replication_role = origin`], [HR, answer("customer", o1)]]), /Not allowed/, "the menu is gone");
+  const kinds = (who) => act358([[who, `select 'K:' || string_agg(x ->> 'kind' || (x ->> 'id'), ',') from jsonb_array_elements(public.request_list()) x where x ->> 'status' = 'waiting'`]]);
+  assert.ok(kinds(HR).includes("b1") && !kinds(HR).includes("b2"));
+});
+
 // SQL 359: days off from - until: only Messages stay open; the work notifications wait; DAY OFF UNTIL in place of the title
 test("a day off leaves only Messages", { skip }, () => {
   const O1 = "91000000-0000-4000-8000-000000000001", A = "92000000-0000-4000-8000-000000000001", B = "92000000-0000-4000-8000-000000000002";
