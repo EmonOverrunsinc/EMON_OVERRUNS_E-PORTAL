@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.875"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.876"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.875"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.876"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3924,12 +3924,12 @@
       author: C.company.name, creator: APP, keywords: `${C.company.name}, official, verify at ${siteName() || "emonoverruns.online"}/verify` });
     return pdf.output("blob");
   }
-  async function savePdf(pv, desk, title, btn, file = "", pop = null) { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
+  async function savePdf(pv, desk, title, btn, file = "") { // 3.99.527: file: the PDF's own name (e.g. the voucher no CV-202612-006)
     if (btn.disabled) return;
     const label = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = `<span class="spin sm"></span> Preparing PDF…`;
     // 3.99.386: a loading pop-up while the PDF is made; "Downloaded" when it is done
-    pop ||= workPop("Preparing your document", title);
+    const pop = workPop("Preparing your document", title);
     let ok = false;
     const capture = desk.cloneNode(true);
     capture.removeAttribute("id");
@@ -4501,8 +4501,8 @@
       line.classList.add("nl-off"); st.classList.add("nl");
     });
   }
-  // 3.99.720: PRINT PRINTS: a button with the printer opens the print window at once, a button with the download arrow saves the
-  // PDF at once, and only View (the eye) shows the paper first. The last button pressed says what is wanted; data-paper
+  // 3.99.876: THE PAPER IS ALWAYS SHOWN FIRST (EMON HASAN): Print, Download and View all open the paper on the screen; its own
+  // Print and Download buttons do the rest, and the one that was pressed is the blue one. The last button pressed says what is wanted; data-paper
   // ("print", "pdf" or "view") says it in the button itself, and data-press presses the paper's own button for it.
   let paperWant = null;
   document.addEventListener("click", (e) => {
@@ -4522,22 +4522,6 @@
     pop.innerHTML = `<div class="dl-card"><span class="dl-ring"><i></i></span><b>${text}</b><small>${esc(title)}</small><span class="dl-bar"><i></i></span></div>`;
     document.body.appendChild(pop); requestAnimationFrame(() => pop.classList.add("in"));
     return pop;
-  }
-  // the print window for a paper that is not shown: the paper goes away when the printing is over. A phone or tablet still
-  // reads the paper while its print window is open, so there it goes at the next touch. When the browser does not open the
-  // print window by itself, the paper is shown with its Print button.
-  async function printDirect(pv, print) {
-    let opened = false;
-    const began = () => { opened = true; };
-    const over = () => { if (pv.isConnected && pv.classList.contains("direct")) closePreview(); };
-    const show = () => { if (pv.isConnected) { pv.classList.remove("direct"); toast("Press Print to open the print window."); } };
-    const touch = matchMedia("(pointer: coarse)").matches || !!window.EOApp?.print;
-    addEventListener("beforeprint", began, { once: true });
-    if (touch) setTimeout(() => addEventListener("pointerdown", over, { once: true, capture: true }), 1000);
-    else addEventListener("afterprint", over, { once: true });
-    try { await print(); } catch (_) { return show(); }
-    if (window.EOApp?.print) return;
-    setTimeout(() => { removeEventListener("beforeprint", began); if (!opened) show(); }, 1500);
   }
   // 3.99.768: a word hidden in fine lines, like on a certificate: each line steps up by half a space where a letter stands.
   // Sizes in mm; drawn once for each word
@@ -4663,16 +4647,14 @@
     if (opts.cert) title = `Certified True Copy ${title}`;
     document.title = title; // "Save as PDF" uses this as the file name
     const pv = document.createElement("div");
-    const direct = !!opts.auto;
-    pv.className = "preview" + (direct ? " direct" : "");
-    let pop = direct ? workPop(opts.auto === "print" ? "Preparing to print" : "Preparing your document", title) : null;
-    const popGone = () => { pop?.remove(); pop = null; };
-    if (opts.auto !== "print") Promise.all([need("h2c"), need("jspdf")]).catch(() => {}); // ready before Download is pressed
+    pv.className = "preview";
+    const wantPdf = /^(pdf|download)$/.test(opts.auto || "");
+    Promise.all([need("h2c"), need("jspdf")]).catch(() => {}); // ready before Download is pressed
     pv.innerHTML = `
       <div class="pv-title">Preview — ${esc(title).replace(/-/g, "\u2011")}${opts.locked ? recMark("lock") : ""}</div>
       <div class="pv-tools">
-        <button type="button" class="btn primary" id="pvPrint">${ic("print")} Print</button>
-        <button type="button" class="btn" id="pvPdf">${ic("download")} Download PDF</button>
+        <button type="button" class="btn${wantPdf ? "" : " primary"}" id="pvPrint">${ic("print")} Print</button>
+        <button type="button" class="btn${wantPdf ? " primary" : ""}" id="pvPdf">${ic("download")} Download PDF</button>
         <label for="pvZoom">Zoom</label>
         <select id="pvZoom" style="width:auto"><option value="fit">Fit</option><option>50</option><option>75</option><option selected>100</option><option>125</option><option>150</option></select>
         <button type="button" class="btn" id="pvClose">Close</button>
@@ -4783,16 +4765,6 @@
       if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length
       if (opts.locked && pv.isConnected) markPapers($("#pvDesk", pv), "lock"); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
-      // 3.99.527: opened from "Download Form" / "Print Form": the download or the print starts by itself when the paper is ready
-      if (!direct) return;
-      if (!pv.isConnected) { popGone(); return; }
-      requestAnimationFrame(() => requestAnimationFrame(async () => {
-        if (opts.auto === "print") { popGone(); printDirect(pv, printNow); return; }
-        const p = pop; pop = null;
-        logPrint("download"); refitOnePage(desk);
-        if (await savePdf(pv, desk, title, $("#pvPdf", pv), opts.file, p)) { if (pv.isConnected) closePreview(); }
-        else pv.classList.remove("direct");
-      }));
     });
     document.body.appendChild(pv);
     const logPrint = (how) => { if (recId) Promise.resolve(sb.rpc("doc_printed", { p_id: recId, p_title: title, p_how: how })).then(() => {}, () => {}); };
@@ -4831,7 +4803,7 @@
     document.getElementById("pvLetter")?.remove();
     if (size === "letter") { const st = document.createElement("style"); st.id = "pvLetter"; st.textContent = "@media print { @page { size: 8.5in 11in; margin: 0; } }"; document.head.appendChild(st); }
     const desk = $("#pvDesk", pv);
-    // 3.99.677: PRINT opens the print window at once (Windows app 1.9: the Windows print window; Android app 3.0: the
+    // 3.99.677: Print on the shown paper opens the print window at once (Windows app 1.9: the Windows print window; Android app 3.0: the
     // Android print window); no PDF viewer or browser in between
     const printNow = async () => {
       logPrint("print"); refitOnePage(desk);
@@ -4961,14 +4933,16 @@
       const hidden = new Set((!st.error && st.data?.hidden_forms) || []); // before 061_form_visible.sql nothing is hidden
       const rows = f.data || [];
       const built = BUILT.filter((x) => admin || !hidden.has(x.key));
+      const seen = (r) => /\.(pdf|png|jpe?g|gif|webp|bmp)$/i.test(r.storage_path || ""); // a Word or Excel file can only be downloaded
       const cats = [...new Set(rows.map((r) => r.category || "General"))];
       $("#fmList").innerHTML = (box("Forms of EMON OVERRUNS", built.map((x) => card(x.key, x.title, x.note, x.act, hidden.has(x.key))))
         + cats.map((c) => box(`${c} Forms`, rows.filter((r) => (r.category || "General") === c).map((r) => card(r.id, r.title,
           `${esc(r.file_name)} · ${Number(r.downloads || 0).toLocaleString("en-US")} download${r.downloads === 1 ? "" : "s"} · Uploaded ${esc(mdy(r.created_at))}`,
-          `<button type="button" class="btn primary" data-dl="${r.id}">${ic("download")} Download</button>${admin ? `<button type="button" class="btn danger" data-rm="${r.id}">${ic("trash")} Remove</button>` : ""}`,
+          `${seen(r) ? `<button type="button" class="btn primary" data-vw="${r.id}">${ic("eye")} View</button>` : ""}<button type="button" class="btn${seen(r) ? "" : " primary"}" data-dl="${r.id}">${ic("download")} Download</button>${admin ? `<button type="button" class="btn danger" data-rm="${r.id}">${ic("trash")} Remove</button>` : ""}`,
           r.visible === false)))).join(""))
         || `<div class="grid-wrap"><div class="empty">No forms have been posted yet.</div></div>`;
       built.forEach((x) => { const fm = $(`[data-fm="${x.key}"]`); $(".paper-btns .btn", fm).onclick = x.run; });
+      $$("[data-vw]").forEach((b) => (b.onclick = () => { const f = rows.find((r) => r.id === b.dataset.vw); window.EO.viewFile({ bucket: "forms", storage_path: f.storage_path, file_name: f.file_name }); }));
       $$("[data-dl]").forEach((b) => (b.onclick = async () => {
         const f = rows.find((r) => r.id === b.dataset.dl);
         const { data: s, error: e2 } = await sb.storage.from("forms").createSignedUrl(f.storage_path, 120, { download: f.file_name });

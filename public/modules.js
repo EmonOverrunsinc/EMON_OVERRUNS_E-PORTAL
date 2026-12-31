@@ -106,8 +106,8 @@
     upBar.hide(failed ? 300 : 1400);
     return failed;
   }
-  async function signedUrl(path, secs = 600) {
-    const { data, error } = await sb.storage.from("records").createSignedUrl(path, secs);
+  async function signedUrl(path, secs = 600, bucket = "records") {
+    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, secs);
     if (error) { console.error(error); return ""; }
     return data.signedUrl;
   }
@@ -215,8 +215,8 @@
       body.innerHTML = `<div class="spin"></div>`;
       const ext = (/\.[a-z0-9]{2,5}$/i.exec(cur.storage_path || "") || [""])[0];
       const [u, dl] = await Promise.all([
-        signedUrl(cur.storage_path, 900),
-        sb.storage.from("records").createSignedUrl(cur.storage_path, 900, { download: (cur.file_name || "file") + ext }).then((r) => r.data?.signedUrl || "", () => "")]);
+        signedUrl(cur.storage_path, 900, cur.bucket),
+        sb.storage.from(cur.bucket || "records").createSignedUrl(cur.storage_path, 900, { download: (cur.file_name || "file") + ext }).then((r) => r.data?.signedUrl || "", () => "")]);
       if (my !== seq) return;
       url = u;
       if (!url) { body.innerHTML = `<div class="empty">The file could not be opened.</div>`; return; }
