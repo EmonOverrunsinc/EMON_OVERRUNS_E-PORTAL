@@ -1120,7 +1120,7 @@
     const ask = (name, p) => { early.q[name] = Promise.resolve(p).then((r) => (r.error ? null : r), () => null); };
     ask("legal", sb.rpc("legal_ok"));
     if (role === "admin") ask("main", sb.rpc("is_main_director"));
-    else { ask("workday", sb.rpc("my_workday")); if (role !== "customer") { ask("requests", sb.rpc("my_requests")); ask("budget", sb.rpc("budget_open")); } }
+    else { ask("workday", sb.rpc("my_workday")); if (["staff", "coadmin"].includes(role)) { ask("requests", sb.rpc("my_requests")); ask("budget", sb.rpc("budget_open")); } }
     const dev = window.EO.deviceAsk?.(); if (dev) ask("device", dev);
   }
   // the early answer of one question (used one time, within a minute), or null
