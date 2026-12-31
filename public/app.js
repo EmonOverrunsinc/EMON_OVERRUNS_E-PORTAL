@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS";
-  const VERSION = "3.99.890"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.891"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.890"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.891"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2337,13 +2337,18 @@
     rows.forEach(([r, x]) => { r.scrollLeft = x; });
   }); };
   // 3.99.877: THE BAR AT THE BOTTOM OF THE PHONE: Home, the two pages the person uses most, the + and the Menu
-  const botItems = (items) => ["invoices", "outlets", "customers", "payments", "eooffice", "employees"].map((k) => items.find((m) => m.k === k)).filter(Boolean).slice(0, 2);
+  // 3.99.891: Office on the left (EMON HASAN: "Below left side invoice change to office"), Stores on the right; without that menu the next one
+  const botItems = (items) => {
+    const first = (ks, not) => items.find((m) => m.k === ks.find((k) => k !== not && items.some((x) => x.k === k)));
+    const left = first(["eooffice", "invoices", "customers", "payments", "employees", "outlets"]);
+    return [left, first(["outlets", "invoices", "customers", "payments", "employees"], left?.k)].filter(Boolean);
+  };
   function botBar(items) {
     if (S.dayOff) return `<nav class="botbar bb-off" id="botbar" aria-label="Main pages">
         <a href="#dashboard">${ic("home")}<span>Home</span></a><button type="button" id="bbChat">${ic("chat")}<span>Messages</span></button>
         <button type="button" id="bbMenu" aria-controls="drawer">${ic("menu")}<span>Menu</span></button>
       </nav>`;
-    const two = botItems(items).map((m) => `<a href="#${m.k}">${ic(m.icon)}<span>${esc(m.label)}</span></a>`);
+    const two = botItems(items).map((m) => `<a href="#${m.k}">${ic(m.icon)}<span>${m.k === "eooffice" ? "Office" : esc(m.label)}</span></a>`);
     return `<nav class="botbar" id="botbar" aria-label="Main pages">
         <a href="#dashboard">${ic("home")}<span>Home</span></a>${two[0] || "<i></i>"}<i></i>${two[1] || "<i></i>"}
         <button type="button" id="bbMenu" aria-controls="drawer">${ic("menu")}<span>Menu</span></button>

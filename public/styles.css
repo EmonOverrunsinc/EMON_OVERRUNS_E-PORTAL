@@ -8858,3 +8858,36 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #app #drawer a:is([href="#verify"], [href="#requests"], [href="#messages"]) .ic { color: #287070; fill: #287070; }
   #app #drawer a:is([href="#corrections"]) .ic { color: #a24860; fill: #a24860; }
 }
+
+/* ===================== 3.99.891: BUTTONS THAT ARE EASY TO SEE (EMON HASAN, 2026-12-31: "Atleat botton are visible colors add") =====================
+   Every button has a soft colour and an edge: gold = the main step, green = approve, red = delete or stop, the others soft
+   colours. The bar at the bottom has a colour for each place, too. Made for screens, no paper. */
+@media screen {
+  #main#main .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), .modal.modal .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), .os-info.os-info .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), .preview.preview .pv-tools .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), :is(.dev-ov, .legal-ov) .btn.btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more) { background: #dbe7f5 !important; border: 1px solid #b4c9e4 !important; color: #2a5587 !important; }
+  #app#app#app :is(.band-back, .amt-eye, .ep-link, .topbar .iconbtn, .pr-month) { background: #dbe7f5 !important; border: 1px solid #b4c9e4 !important; color: #2a5587 !important; }
+  #app#app#app :is(.band-back, .amt-eye, .ep-link, .topbar .iconbtn, .pr-month) svg.ic { color: inherit !important; fill: currentColor !important; }
+  #app#app#app .topbar #tbBell.iconbtn { background: #f7e6b8 !important; border: 1px solid #e4cb83 !important; color: #73500a !important; }
+  #main#main input[type=file]::file-selector-button { background: #dbe7f5 !important; border: 1px solid #b4c9e4 !important; color: #2a5587 !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+1), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+1) { background: #dbe7f5 !important; border: 1px solid #b4c9e4 !important; color: #2a5587 !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+2), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+2) { background: #d9ecdf !important; border: 1px solid #aed2bb !important; color: #2b6343 !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+3), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+3) { background: #fae0d0 !important; border: 1px solid #ecc0a6 !important; color: #8a4320 !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+4), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+4) { background: #e6def4 !important; border: 1px solid #cbbce6 !important; color: #5a4390 !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+5), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+5) { background: #d2ebe8 !important; border: 1px solid #a5d2cd !important; color: #1f615f !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+6), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+6) { background: #f7e6b8 !important; border: 1px solid #e4cb83 !important; color: #73500a !important; }
+  #main#main :is(.actionbar, .act-tiles, .idc-btns, .ep-tools, .rec-foot) > .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more):nth-child(7n+7), #main#main .os-tiles > .os-tile:not(.main):nth-child(7n+7) { background: #f7dbe1 !important; border: 1px solid #e8b6c1 !important; color: #8e3750 !important; }
+  :is(#main#main .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), #main#main .os-tiles > .os-tile:not(.main), .modal.modal .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), .os-info.os-info .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more), .preview.preview .pv-tools .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more)) > svg.ic.ic { color: inherit !important; fill: currentColor !important; }
+  :is(#main#main, .modal.modal, .os-info.os-info, .login.login, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov) .btn.primary, #main#main .os-tiles > .os-tile.main { border: 1px solid #d9a52c !important; }
+  :is(#main#main, .modal.modal, .os-info.os-info) .btn.ok:not(.primary) { background: #3c7d59 !important; border: 1px solid #3c7d59 !important; color: #fff !important; }
+  :is(#main#main, .modal.modal, .os-info.os-info) .btn:is(.danger, .danger-ico):not(.primary) { background: #f9dcd9 !important; border: 1px solid #e9b3ad !important; color: #98291f !important; }
+  :is(#main#main, .modal.modal, .os-info.os-info) .btn:is(.ok, .danger, .danger-ico):not(.primary) > svg.ic.ic { color: inherit !important; fill: currentColor !important; }
+  :is(#main#main, .modal.modal, .os-info.os-info) .btn:is(:disabled, [aria-disabled=true]) { opacity: .55; }
+  :is(#main#main, .modal.modal, .os-info.os-info) .tabs.tt-tabs > :is(button, a):not(.on) { box-shadow: inset 0 0 0 1px #d3d0c6; }
+  :is(#main#main, .modal.modal, .os-info.os-info) .tabs.tt-tabs > .on { box-shadow: inset 0 0 0 1px #a9c0dd; }
+  .botbar.botbar { border-top: 1px solid #d8d5cc; }
+  .botbar.botbar :is(a, button) { color: var(--eo-ink); }
+  .botbar.botbar:not(.bb-off) > :nth-child(1):not(.bb-add) > .ic { box-sizing: content-box; padding: 3px 14px; border-radius: 14px; background: #dbe7f5; color: #2a5587; fill: #2a5587; }
+  .botbar.botbar:not(.bb-off) > :nth-child(2):not(.bb-add) > .ic { box-sizing: content-box; padding: 3px 14px; border-radius: 14px; background: #e6def4; color: #5a4390; fill: #5a4390; }
+  .botbar.botbar:not(.bb-off) > :nth-child(4):not(.bb-add) > .ic { box-sizing: content-box; padding: 3px 14px; border-radius: 14px; background: #d9ecdf; color: #2b6343; fill: #2b6343; }
+  .botbar.botbar:not(.bb-off) > :nth-child(5):not(.bb-add) > .ic { box-sizing: content-box; padding: 3px 14px; border-radius: 14px; background: #d2ebe8; color: #1f615f; fill: #1f615f; }
+  .botbar.botbar > .on { font-weight: 800; color: var(--eo-deep); } .botbar.botbar:not(.bb-off) > .on > .ic { box-shadow: 0 0 0 1.5px currentColor; }
+}

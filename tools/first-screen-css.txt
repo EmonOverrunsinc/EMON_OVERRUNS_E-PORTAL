@@ -240,6 +240,9 @@
 @media screen§#app .login-below small,#app .login-below small a
 @media screen§#app .topbar .iconbtn
 @media screen§#app > .statusbar
+@media screen§#app#app#app .topbar #tbBell.iconbtn
+@media screen§#app#app#app :is(.band-back, .amt-eye, .ep-link, .topbar .iconbtn, .pr-month)
+@media screen§#app#app#app :is(.band-back, .amt-eye, .ep-link, .topbar .iconbtn, .pr-month) svg.ic
 @media screen§#main .box > h3
 @media screen§#main .box > h3 > .box-link
 @media screen§#main .box > h3 > .ic
@@ -275,6 +278,7 @@
 @media screen§#main table.grid tbody tr.has-line
 @media screen§#main table.grid td
 @media screen§#main table.grid th
+@media screen§#main#main .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),.modal.modal .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),.os-info.os-info .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),.preview.preview .pv-tools .btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more),:is(.dev-ov, .legal-ov) .btn.btn:not(.primary, .ok, .danger, .danger-ico, .light, .an-more)
 @media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+1)
 @media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+2)
 @media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+3)
@@ -300,6 +304,14 @@
 @media screen§#main#main tbody tr:nth-child(5n+3) .pl-av
 @media screen§#main#main tbody tr:nth-child(5n+4) .pl-av
 @media screen§#main#main tbody tr:nth-child(5n+5) .pl-av
+@media screen§.botbar.botbar
+@media screen§.botbar.botbar :is(a, button)
+@media screen§.botbar.botbar > .on
+@media screen§.botbar.botbar:not(.bb-off) > .on > .ic
+@media screen§.botbar.botbar:not(.bb-off) > :nth-child(1):not(.bb-add) > .ic
+@media screen§.botbar.botbar:not(.bb-off) > :nth-child(2):not(.bb-add) > .ic
+@media screen§.botbar.botbar:not(.bb-off) > :nth-child(4):not(.bb-add) > .ic
+@media screen§.botbar.botbar:not(.bb-off) > :nth-child(5):not(.bb-add) > .ic
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
 @media screen§.login
@@ -332,6 +344,7 @@
 @media screen§:is(#main#main tbody tr:nth-child(5n+3) .pl-av) .ic
 @media screen§:is(#main#main tbody tr:nth-child(5n+4) .pl-av) .ic
 @media screen§:is(#main#main tbody tr:nth-child(5n+5) .pl-av) .ic
+@media screen§:is(#main#main, .modal.modal, .os-info.os-info, .login.login, .preview.preview, .dev-ov.dev-ov, .legal-ov.legal-ov) .btn.primary,#main#main .os-tiles > .os-tile.main
 @media screen§:is(.dev-ov, .legal-ov) .btn.primary
 @media screen§:is(.dev-ov, .legal-ov) .btn.primary .ic
 @media screen§:is(.dev-ov, .legal-ov) .btn:not(.primary)
