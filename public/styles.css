@@ -8806,3 +8806,94 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 /* 3.99.882: the internet bill: its date never breaks in two lines */
 .os-tile .nb { white-space: nowrap; } .net-row { align-items: center; margin: 0; } .net-row > .pill { align-self: center; }
 @media screen and (max-width: 600px) { #main .os-tiles > #olNet > span { display: grid; justify-items: center; } #main .os-tiles > #olNet small { margin: 0; } }
+
+/* ===================== 3.99.886: A LITTLE COLOUR (EMON HASAN, 2026-12-31: "Too much clean add little color") =====================
+   Seven soft colours on the calm look: icons in their boxes, the menu, the pictures of a list and the number boxes.
+   Small places only; the pages, the bars and the buttons stay as they are. Made for screens, no paper. */
+@media screen {
+  #main#main .pl-av span, #main :is(.emc-pic, .icl-pic) span { color: inherit; }
+  #main#main .cx-ohlc { background: var(--eo-fill); border: 0; border-radius: 12px; } #main#main .cx-sel { fill: #efeeea; stroke: #d8d5cc; }
+  #main#main .figs { gap: 8px; background: none; border-radius: 0; box-shadow: none; } #main#main .figs > .fig { border-radius: 14px; }
+  #main#main .cx-stats { border: 0; background: none; gap: 8px; border-radius: 0; }
+  #main#main .cx-stats > div { border-radius: 12px; } #main .cx-stats :is(small, i) { color: var(--eo-soft); } #main .cx-stats b { color: var(--eo-ink); }
+  #main#main .qa-blue .qa-ic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .qa-blue .qa-ic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .qa-indigo .qa-ic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .qa-indigo .qa-ic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .qa-green .qa-ic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .qa-green .qa-ic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .qa-orange .qa-ic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .qa-orange .qa-ic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .qa-purple .qa-ic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .qa-purple .qa-ic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .qa-teal .qa-ic { background: #d9eeec !important; color: #287070 !important; } :is(#main#main .qa-teal .qa-ic) .ic { color: #287070 !important; fill: #287070 !important; }
+  #main#main .qa-pink .qa-ic { background: #f8e2e6 !important; color: #a24860 !important; } :is(#main#main .qa-pink .qa-ic) .ic { color: #a24860 !important; fill: #a24860 !important; }
+  #main#main .qa-gray .qa-ic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .qa-gray .qa-ic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .tiles > .tile:nth-child(4n+1) .tile-ic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .tiles > .tile:nth-child(4n+1) .tile-ic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .tiles > .tile:nth-child(4n+2) .tile-ic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .tiles > .tile:nth-child(4n+2) .tile-ic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .tiles > .tile:nth-child(4n+3) .tile-ic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .tiles > .tile:nth-child(4n+3) .tile-ic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .tiles > .tile:nth-child(4n+4) .tile-ic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .tiles > .tile:nth-child(4n+4) .tile-ic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .tiles > .tile:nth-child(4n+1) { background-color: #f1f5fa !important; }
+  #main#main .tiles > .tile:nth-child(4n+2) { background-color: #fcf3ed !important; }
+  #main#main .tiles > .tile:nth-child(4n+3) { background-color: #fbf6e8 !important; }
+  #main#main .tiles > .tile:nth-child(4n+4) { background-color: #f0f6f1 !important; }
+  #main#main .os-kpis > .os-kpi:nth-child(5n+1) { background-color: #f0f6f1 !important; }
+  #main#main .os-kpis > .os-kpi:nth-child(5n+2) { background-color: #fbf1f3 !important; }
+  #main#main .os-kpis > .os-kpi:nth-child(5n+3) { background-color: #f1f5fa !important; }
+  #main#main .os-kpis > .os-kpi:nth-child(5n+4) { background-color: #fbf6e8 !important; }
+  #main#main .os-kpis > .os-kpi:nth-child(5n+5) { background-color: #eef6f5 !important; }
+  #main#main .figs > .fig:nth-child(5n+1) { background-color: #f0f6f1 !important; }
+  #main#main .figs > .fig:nth-child(5n+2) { background-color: #f5f2fa !important; }
+  #main#main .figs > .fig:nth-child(5n+3) { background-color: #f1f5fa !important; }
+  #main#main .figs > .fig:nth-child(5n+4) { background-color: #fbf6e8 !important; }
+  #main#main .figs > .fig:nth-child(5n+5) { background-color: #fbf1f3 !important; }
+  #main#main .ol-kpis > .ol-kpi:nth-child(4n+1) { background-color: #f1f5fa !important; }
+  #main#main .ol-kpis > .ol-kpi:nth-child(4n+2) { background-color: #fcf3ed !important; }
+  #main#main .ol-kpis > .ol-kpi:nth-child(4n+3) { background-color: #fbf6e8 !important; }
+  #main#main .ol-kpis > .ol-kpi:nth-child(4n+4) { background-color: #f0f6f1 !important; }
+  #main#main .reg-card:nth-child(7n+1) .reg-ic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .reg-card:nth-child(7n+1) .reg-ic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .reg-card:nth-child(7n+2) .reg-ic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .reg-card:nth-child(7n+2) .reg-ic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .reg-card:nth-child(7n+3) .reg-ic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .reg-card:nth-child(7n+3) .reg-ic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .reg-card:nth-child(7n+4) .reg-ic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .reg-card:nth-child(7n+4) .reg-ic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .reg-card:nth-child(7n+5) .reg-ic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .reg-card:nth-child(7n+5) .reg-ic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .reg-card:nth-child(7n+6) .reg-ic { background: #d9eeec !important; color: #287070 !important; } :is(#main#main .reg-card:nth-child(7n+6) .reg-ic) .ic { color: #287070 !important; fill: #287070 !important; }
+  #main#main .reg-card:nth-child(7n+7) .reg-ic { background: #f8e2e6 !important; color: #a24860 !important; } :is(#main#main .reg-card:nth-child(7n+7) .reg-ic) .ic { color: #a24860 !important; fill: #a24860 !important; }
+  #main#main .set-tool:nth-child(5n+1) .set-ic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .set-tool:nth-child(5n+1) .set-ic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .set-tool:nth-child(5n+2) .set-ic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .set-tool:nth-child(5n+2) .set-ic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .set-tool:nth-child(5n+3) .set-ic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .set-tool:nth-child(5n+3) .set-ic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .set-tool:nth-child(5n+4) .set-ic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .set-tool:nth-child(5n+4) .set-ic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .set-tool:nth-child(5n+5) .set-ic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .set-tool:nth-child(5n+5) .set-ic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+1):not(.main) > .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+2):not(.main) > .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+3):not(.main) > .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+4):not(.main) > .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+5):not(.main) > .ic { color: #287070 !important; fill: #287070 !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+6):not(.main) > .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .os-tiles > .os-tile:nth-child(7n+7):not(.main) > .ic { color: #a24860 !important; fill: #a24860 !important; }
+  #main#main .cx-stats > div:nth-child(4n+1) { background-color: #f1f5fa !important; }
+  #main#main .cx-stats > div:nth-child(4n+2) { background-color: #fbf6e8 !important; }
+  #main#main .cx-stats > div:nth-child(4n+3) { background-color: #f0f6f1 !important; }
+  #main#main .cx-stats > div:nth-child(4n+4) { background-color: #fcf3ed !important; }
+  #main#main tbody tr:nth-child(5n+1) .pl-av { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main tbody tr:nth-child(5n+1) .pl-av) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main tbody tr:nth-child(5n+2) .pl-av { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main tbody tr:nth-child(5n+2) .pl-av) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main tbody tr:nth-child(5n+3) .pl-av { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main tbody tr:nth-child(5n+3) .pl-av) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main tbody tr:nth-child(5n+4) .pl-av { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main tbody tr:nth-child(5n+4) .pl-av) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main tbody tr:nth-child(5n+5) .pl-av { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main tbody tr:nth-child(5n+5) .pl-av) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .emc:nth-child(5n+1) .emc-pic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .emc:nth-child(5n+1) .emc-pic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .emc:nth-child(5n+2) .emc-pic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .emc:nth-child(5n+2) .emc-pic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .emc:nth-child(5n+3) .emc-pic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .emc:nth-child(5n+3) .emc-pic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .emc:nth-child(5n+4) .emc-pic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .emc:nth-child(5n+4) .emc-pic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .emc:nth-child(5n+5) .emc-pic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .emc:nth-child(5n+5) .emc-pic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .icl-c:nth-child(5n+1) .icl-pic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .icl-c:nth-child(5n+1) .icl-pic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .icl-c:nth-child(5n+2) .icl-pic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .icl-c:nth-child(5n+2) .icl-pic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .icl-c:nth-child(5n+3) .icl-pic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .icl-c:nth-child(5n+3) .icl-pic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .icl-c:nth-child(5n+4) .icl-pic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .icl-c:nth-child(5n+4) .icl-pic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .icl-c:nth-child(5n+5) .icl-pic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .icl-c:nth-child(5n+5) .icl-pic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #main#main .ap-list > *:nth-child(5n+1) .ap-pic { background: #e2ebf7 !important; color: #376a9f !important; } :is(#main#main .ap-list > *:nth-child(5n+1) .ap-pic) .ic { color: #376a9f !important; fill: #376a9f !important; }
+  #main#main .ap-list > *:nth-child(5n+2) .ap-pic { background: #e0efe4 !important; color: #357350 !important; } :is(#main#main .ap-list > *:nth-child(5n+2) .ap-pic) .ic { color: #357350 !important; fill: #357350 !important; }
+  #main#main .ap-list > *:nth-child(5n+3) .ap-pic { background: #fbe5d8 !important; color: #9d512b !important; } :is(#main#main .ap-list > *:nth-child(5n+3) .ap-pic) .ic { color: #9d512b !important; fill: #9d512b !important; }
+  #main#main .ap-list > *:nth-child(5n+4) .ap-pic { background: #eae4f5 !important; color: #6c549f !important; } :is(#main#main .ap-list > *:nth-child(5n+4) .ap-pic) .ic { color: #6c549f !important; fill: #6c549f !important; }
+  #main#main .ap-list > *:nth-child(5n+5) .ap-pic { background: #f8ecca !important; color: #8a610b !important; } :is(#main#main .ap-list > *:nth-child(5n+5) .ap-pic) .ic { color: #8a610b !important; fill: #8a610b !important; }
+  #app #drawer a:is([href="#dashboard"], [href="#customers"], [href="#employees"]) .ic { color: #376a9f; fill: #376a9f; }
+  #app #drawer a:is([href="#invoices"], [href="#manufacturing"], [href="#eooffice"]) .ic { color: #6c549f; fill: #6c549f; }
+  #app #drawer a:is([href="#payments"], [href="#outlets"], [href="#analysis"]) .ic { color: #357350; fill: #357350; }
+  #app #drawer a:is([href="#budget"], [href="#officeledger"]) .ic { color: #8a610b; fill: #8a610b; }
+  #app #drawer a:is([href="#stock"], [href="#inventory"], [href="#modina"]) .ic { color: #9d512b; fill: #9d512b; }
+  #app #drawer a:is([href="#verify"], [href="#requests"], [href="#messages"]) .ic { color: #287070; fill: #287070; }
+  #app #drawer a:is([href="#corrections"]) .ic { color: #a24860; fill: #a24860; }
+}

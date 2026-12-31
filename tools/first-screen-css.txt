@@ -109,6 +109,7 @@
 @media screen and (max-width: 540px)§#topbar .iconbtn,#topbar .avatar-btn
 @media screen and (max-width: 540px)§#topbar .tb-right
 @media screen and (max-width: 540px)§.content > .page-foot
+@media screen and (max-width: 599px)§#app .topbar #tbMenu
 @media screen and (max-width: 600px)§#main .tiles
 @media screen and (max-width: 600px)§#main .tiles .tile
 @media screen and (max-width: 600px)§#main .tiles .tile .v
@@ -136,7 +137,6 @@
 @media screen and (max-width: 600px)§.pl .pl-t br
 @media screen and (max-width: 600px)§.pl .pl-t small
 @media screen and (max-width: 899px)§#app .topbar
-@media screen and (max-width: 899px)§#app .topbar #tbMenu
 @media screen and (max-width: 899px)§#app .topbar .avatar-btn
 @media screen and (max-width: 899px)§#app .topbar .iconbtn
 @media screen and (max-width: 899px)§#app .topbar .iconbtn .badge
@@ -224,6 +224,11 @@
 @media screen§#app #drawer a
 @media screen§#app #drawer a .num,#app #drawer a.active .num
 @media screen§#app #drawer a.active
+@media screen§#app #drawer a:is([href="#dashboard"], [href="#customers"], [href="#employees"]) .ic
+@media screen§#app #drawer a:is([href="#invoices"], [href="#manufacturing"], [href="#eooffice"]) .ic
+@media screen§#app #drawer a:is([href="#payments"], [href="#outlets"], [href="#analysis"]) .ic
+@media screen§#app #drawer a:is([href="#stock"], [href="#inventory"], [href="#modina"]) .ic
+@media screen§#app #drawer a:is([href="#verify"], [href="#requests"], [href="#messages"]) .ic
 @media screen§#app .btn,.modal .btn,.os-info .btn
 @media screen§#app .content
 @media screen§#app .content .btn.primary,.modal .btn.primary,.os-info .btn.primary,.login .btn.primary
@@ -232,6 +237,7 @@
 @media screen§#app .drawer-head .drawer-x
 @media screen§#app .drawer-head b
 @media screen§#app .drawer-head small
+@media screen§#app .login-below small,#app .login-below small a
 @media screen§#app .topbar .iconbtn
 @media screen§#app > .statusbar
 @media screen§#main .box > h3
@@ -252,7 +258,7 @@
 @media screen§#main .tiles .tile,#main :is(.os-kpi, .ol-kpi)
 @media screen§#main .tiles .tile-ic
 @media screen§#main .tiles .tile-ic .ic
-@media screen§#main .todo-h > b,#main .co-months > button.on,#main legend > i,#main .ins-mini.valid > span
+@media screen§#main .todo-h > b,#main .co-months > button.on,#main legend > i
 @media screen§#main :is(.box, .window, .grid-wrap, .doccard, .reg-card, .ol-card, .linked-pays, .cx)
 @media screen§#main :is(.box-link, p > a, .empty a, .muted > a, .linkbtn:not(.del), summary:not(.ep-link))
 @media screen§#main :is(.ol-kpi, .os-kpi, .os-daily-h, .set-tool, .todo-h, .qc-score, .pin-m, .dv-m, .coh-amt, .og-txt, .tl-when, .trk-head, .trk-asg, .ins-exp, .ol-code, .todo-chip, .ins-offer, .due-card, .fu-card) :is(b, .nw, .todo-l, .qc-big, .ins-offer-amt),#main .todo > .todo-h,#main .ol-gone :is(summary, b),#main .me-tile b,#main .stand.new :is(b, .ic),#main .os-kpis .os-kpi b,#main .ol-code .nw,#main :is(.dc-tag, .pin-m b),#main :is(.todo-h, .doc-h, .home-h, .sec, .os-daily-h, h4, .sec-h)
@@ -269,10 +275,39 @@
 @media screen§#main table.grid tbody tr.has-line
 @media screen§#main table.grid td
 @media screen§#main table.grid th
+@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+1)
+@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+2)
+@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+3)
+@media screen§#main#main .ol-kpis > .ol-kpi:nth-child(4n+4)
+@media screen§#main#main .qa-blue .qa-ic
+@media screen§#main#main .qa-gray .qa-ic
+@media screen§#main#main .qa-green .qa-ic
+@media screen§#main#main .qa-indigo .qa-ic
+@media screen§#main#main .qa-orange .qa-ic
+@media screen§#main#main .qa-pink .qa-ic
+@media screen§#main#main .qa-purple .qa-ic
+@media screen§#main#main .qa-teal .qa-ic
+@media screen§#main#main .tiles > .tile:nth-child(4n+1)
+@media screen§#main#main .tiles > .tile:nth-child(4n+1) .tile-ic
+@media screen§#main#main .tiles > .tile:nth-child(4n+2)
+@media screen§#main#main .tiles > .tile:nth-child(4n+2) .tile-ic
+@media screen§#main#main .tiles > .tile:nth-child(4n+3)
+@media screen§#main#main .tiles > .tile:nth-child(4n+3) .tile-ic
+@media screen§#main#main .tiles > .tile:nth-child(4n+4)
+@media screen§#main#main .tiles > .tile:nth-child(4n+4) .tile-ic
+@media screen§#main#main tbody tr:nth-child(5n+1) .pl-av
+@media screen§#main#main tbody tr:nth-child(5n+2) .pl-av
+@media screen§#main#main tbody tr:nth-child(5n+3) .pl-av
+@media screen§#main#main tbody tr:nth-child(5n+4) .pl-av
+@media screen§#main#main tbody tr:nth-child(5n+5) .pl-av
 @media screen§.home-hero .welcome
 @media screen§.home-hero > div
 @media screen§.login
 @media screen§.login .btn.primary
+@media screen§.login .lg-art .g
+@media screen§.login .lg-wic
+@media screen§.login .linkbtn,.login a
+@media screen§.login input
 @media screen§.login-card
 @media screen§.login-form :is(input[type=text], input[type=email], input[type=password])
 @media screen§.page-foot .pf-copy
@@ -280,8 +315,26 @@
 @media screen§.reg-cards .reg-card,:is(#dTiles, .was-dTiles) .tile
 @media screen§:is(#dTiles, .was-dTiles) .tile
 @media screen§:is(#dTiles, .was-dTiles) .tile .v
+@media screen§:is(#main#main .qa-blue .qa-ic) .ic
+@media screen§:is(#main#main .qa-gray .qa-ic) .ic
+@media screen§:is(#main#main .qa-green .qa-ic) .ic
+@media screen§:is(#main#main .qa-indigo .qa-ic) .ic
+@media screen§:is(#main#main .qa-orange .qa-ic) .ic
+@media screen§:is(#main#main .qa-pink .qa-ic) .ic
+@media screen§:is(#main#main .qa-purple .qa-ic) .ic
+@media screen§:is(#main#main .qa-teal .qa-ic) .ic
+@media screen§:is(#main#main .tiles > .tile:nth-child(4n+1) .tile-ic) .ic
+@media screen§:is(#main#main .tiles > .tile:nth-child(4n+2) .tile-ic) .ic
+@media screen§:is(#main#main .tiles > .tile:nth-child(4n+3) .tile-ic) .ic
+@media screen§:is(#main#main .tiles > .tile:nth-child(4n+4) .tile-ic) .ic
+@media screen§:is(#main#main tbody tr:nth-child(5n+1) .pl-av) .ic
+@media screen§:is(#main#main tbody tr:nth-child(5n+2) .pl-av) .ic
+@media screen§:is(#main#main tbody tr:nth-child(5n+3) .pl-av) .ic
+@media screen§:is(#main#main tbody tr:nth-child(5n+4) .pl-av) .ic
+@media screen§:is(#main#main tbody tr:nth-child(5n+5) .pl-av) .ic
 @media screen§:is(.dev-ov, .legal-ov) .btn.primary
 @media screen§:is(.dev-ov, .legal-ov) .btn.primary .ic
+@media screen§:is(.dev-ov, .legal-ov) .btn:not(.primary)
 @media screen§:root
 @media screen§body > .quick-add
 @media screen§body:has(.login)
