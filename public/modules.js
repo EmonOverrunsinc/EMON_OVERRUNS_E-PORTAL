@@ -1036,15 +1036,16 @@
       S.mainDirector ? cnt(sb.from("sales_checks").select("id", head).eq("status", "waiting")) : 0, // 3.99.744: the stores' sales to verify
       cnt(sb.from("card_reissue_requests").select("id", head).eq("status", "pending")), // 3.99.745
       cnt(sb.from("device_requests").select("id", head).eq("status", "waiting")), // SQL 322
-      sb.rpc("my_requests").then((r) => (r.error ? null : r.data?.waiting), () => null), // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
+      sb.rpc("my_requests").then((r) => (r.error ? null : r.data), () => null), // 3.99.747: only what comes to him, not what an employee decides (SQL 316)
       isAdmin() ? sb.rpc("blacklist_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.759 (SQL 318)
       S.mainDirector ? sb.rpc("account_requests_waiting").then((r) => (r.error ? 0 : r.data || 0), () => 0) : 0, // 3.99.860 (SQL 350)
       isAdmin() ? sb.rpc("block_list").then((r) => (r.data || []).filter((b) => b.status === "waiting").length, () => 0) : 0 // 3.99.862 (SQL 352)
     ]);
-    const mine = (k, n) => (asked ? asked[k] || 0 : n);
-    return [[salesWait, "Store sales report", "#salescheck"], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
-      [contacts, "Contact message", "#contacts"], [pos, "Lot purchase", "#purchase"], [cords, "Purchase order", "#custorders"], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
-      [dlv.n, "Delivery approval", dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [insr, "Coverage payment", "#insurance"], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [copies.length, "New upload", copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
+    const mine = (k, n) => (asked?.kinds?.includes(k) ? asked.waiting?.[k] || 0 : n); // 3.99.883: before SQL 358 the counts stay as they were
+    const at = (h) => (isAdmin() ? h : "#requests");
+    return [[asked?.waiting?.salary || 0, "Salary", "#requests"], [mine("sale_check", salesWait), "Store sales report", at("#salescheck")], [cardReqs, "Employee application to review", "#requests"], [devReqs, "Trusted device request", "#requests"], [blackl, "Blacklist check", "#requests"], [acctReqs, "Customer account request", "#requests"], [blocks, "Block request", "#requests"], [apps, "Customer application", "#customers"], [jobs, "Employee application", "#applications"], [changes, "Correction", "#changes"], [memos, "Credit memo", "#creditmemos"],
+      [mine("contact", contacts), "Website message", at("#contacts")], [pos, "Lot purchase", "#purchase"], [mine("customer", cords), "Purchase order", at("#custorders")], [mine("print", prints), "Print request", "#printreqs"], [mine("sale_edit", 0), "Store sales edit", "#requests"], [mine("edit", 0), "Voucher change", "#requests"],
+      [mine("delivery", dlv.n), "Delivery approval", !isAdmin() ? "#requests" : dlv.id ? `#custorder/${dlv.id}` : "#custorders"], [mine("insurance", insr), "Coverage payment", at("#insurance")], [devs, "Stopped login", "#logins"], [mine("closure", nwd), "Non-working day request", "#outlets"], [mine("upload", copies.length), "New upload", !isAdmin() ? "#requests" : copies.length ? `#${copies[0].owner_type}/${copies[0].owner_id}` : ""]].filter(([n]) => n > 0);
   }
   E.todoItems = todoItems;
 

@@ -543,7 +543,7 @@
   // employee's ID card is scanned) → the payment is recorded on the payslip. A payslip made before 3.55 was paid when
   // it was made (it has no issued_at) and stays PAID.
   const PAY_TYPE = { salary: "Salary", advance: "Advance", bonus: "Bonus", other: "Other" };
-  const SLIP_ST = { paid: ["approved", "PAID"], partial: ["pending", "PART PAID"], unpaid: ["rejected", "UNPAID"] };
+  const SLIP_ST = { paid: ["approved", "PAID"], partial: ["pending", "PART PAID"], unpaid: ["rejected", "UNPAID"], waiting: ["pending", "WAITING FOR REVIEW"] }; // 3.99.883: made by staff, the Director approves it first (SQL 358)
   const slipPill = (r) => pill(...(SLIP_ST[r.status] || SLIP_ST.paid));
   const readPay = (q) => q.then((r) => (r.error ? { rows: [], missing: true } : { rows: r.data || [], missing: false }), () => ({ rows: [], missing: true }));
   const monthOf = (d) => String(d || "").slice(0, 7);
@@ -554,7 +554,7 @@
     const by = new Map((bal.rows || []).map((b) => [b.id, b]));
     return slips.map((p) => {
       const b = by.get(p.id);
-      return { ...p, deductions: deductionsOf(p), paid: b ? num(b.paid) : num(p.net_pay), balance: b ? num(b.balance) : 0, status: b ? b.status : "paid" };
+      return { ...p, deductions: deductionsOf(p), paid: b ? num(b.paid) : num(p.net_pay), balance: b ? num(b.balance) : 0, status: b ? (b.waiting ? "waiting" : b.status) : "paid" };
     });
   }
   // the totals of an employee: issued, paid, unpaid; paid and deductions of this month
@@ -703,7 +703,7 @@
       btn.disabled = false;
       if (error) return missingSql(error, "Could not issue the payslip");
       m.close();
-      toast(`Payslip ${data.payslip_no} issued: PHP ${peso(data.net_pay)} added to ${fullName(e)}'s unpaid salary.`);
+      toast(isAdmin() ? `Payslip ${data.payslip_no} issued: PHP ${peso(data.net_pay)} added to ${fullName(e)}'s unpaid salary.` : `Payslip ${data.payslip_no} sent to the Director. It can be paid after the approval.`);
       onDone(data);
     };
   }
@@ -714,10 +714,10 @@
     const [emps, bal] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
       readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month"))]);
     if (bal.missing) return toast("Server update 063 is missing.", true);
-    const open = bal.rows;
+    const open = bal.rows.filter((p) => isAdmin() || !p.waiting); // 3.99.883
     const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + num(p.balance)));
     const list = (emps.data || []).filter((e) => owe.has(e.id));
-    if (!list.length) return toast("No unpaid payslips. Issue a payslip first.", true);
+    if (!list.length) return bal.rows.length ? toast("Wait: the Director approves the unpaid payslips first.") : toast("No unpaid payslips. Issue a payslip first.", true);
     let card = null; // the checked card
     const m = E.modal("Pay Salary", `
       <div class="formgrid"><div class="fields wide">
@@ -813,7 +813,7 @@
     const fill = (all) => { let free = lines - all.filter(has).length; return all.filter((x) => has(x) || free-- > 0); };
     const earn = fill(allEarn), ded = lines > 1 || allDed.some(has) ? fill(allDed) : [];
     const gross = earn.reduce((s, x) => s + num(x[1]), 0), less = ded.reduce((s, x) => s + num(x[1]), 0);
-    const st = legacy || p.status === "paid" ? ["paid", "PAID", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["unpaid", "PART PAID", `PHP ${peso(p.balance)} UNPAID`] : ["unpaid", "UNPAID", `PHP ${peso(p.balance)}`];
+    const st = legacy || p.status === "paid" ? ["paid", "PAID", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["unpaid", "PART PAID", `PHP ${peso(p.balance)} UNPAID`] : p.status === "waiting" ? ["unpaid", "WAITING", "NOT APPROVED YET"] : ["unpaid", "UNPAID", `PHP ${peso(p.balance)}`];
     // Two full columns of 4, the long values at the left. The month is in the title already: a line here only without an SSS number.
     const fields = [["Payslip No", p.payslip_no], [legacy ? "Pay Date" : "Issue Date", mdy(p.pay_date)], ["Employee", fullName(em)], ["Employee No", em.employee_no],
       ["Position", String(em.position || "").toUpperCase()], sssNo ? ["SSS No", sssNo] : ["For Month", monthText(p.period_month)], ["Issued By", p.created_by_name], ["Status", (SLIP_ST[p.status] || SLIP_ST.paid)[1], "st-" + st[0]]];
@@ -878,7 +878,7 @@
       addEventListener("hashchange", () => { S.hideMoney = !!S.hideMoneyBase; }, { once: true });
     }
     const hr = E.hasModule("employees");
-    const canPay = E.canWrite("employees") && p.balance > 0;
+    const canPay = E.canWrite("employees") && p.balance > 0 && p.status !== "waiting";
     const signedOf = (x) => att.filter((a) => a.kind === "receipt" && String(a.file_name || "").startsWith(x.payment_no + " "));
     // 3.99.845: each payment's receipt in its own row: print it, sign it, scan or upload it (kept with the payslip, under the payment no); then only View
     const receiptBtns = (x) => E.docCard({ key: "rc:" + x.id, title: `Receipt ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
@@ -890,6 +890,7 @@
       ["Less: Advance Deduction", p.advance_deduction], ["Less: SSS Contribution", sss], [`Less: Other Deductions${p.deduction_note ? ` (${p.deduction_note})` : ""}`, num(p.other_deductions) - sss]].filter((x) => num(x[1]) > 0);
     $(".band h1").textContent = `Payslip › ${p.payslip_no}`;
     $("#main").innerHTML = `
+      ${p.issued_at && p.status === "waiting" ? `<div class="banner warn">WAITING FOR REVIEW — ${isAdmin() ? `<a href="#requests"><b>Approve it in Requests</b></a>` : "it can be paid after the Director approves it"}</div>` : ""}
       <section class="sal ps-top"><div class="sal-top"><div><small>${esc(PAY_TYPE[p.pay_type] || "Salary")} for ${esc(monthText(p.period_month))}</small><b>PHP ${peso(p.net_pay)}</b><span>${hr ? `<a href="#employee/${em.id}">${esc(fullName(em))}</a>` : esc(fullName(em))}${em.employee_no ? ` · ${esc(E.eoidNo?.(em.employee_no) || em.employee_no)}` : ""}</span></div><div class="sal-b">${slipPill(p)}${canPay ? `<button type="button" class="btn primary" id="psPay">${ic("wallet")} Pay Salary</button>` : ""}</div></div>
         <div class="sal-f"><div><small>Paid</small><b>PHP ${peso(p.paid)}</b></div><div><small>Unpaid</small><b>PHP ${peso(p.balance)}</b></div><div><small>${p.issued_at ? "Issue date" : "Pay date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
       <div class="window"><div class="wtitle">Payslip ${esc(p.payslip_no)}</div><div class="wbody">

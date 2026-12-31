@@ -8344,6 +8344,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main table.grid.cards tbody tr:not(.g-group) > td:is([data-label="Rank"], [data-label="No."]):first-child ~ td:is([data-label="Name"], [data-label="Company"]) { order: -1; grid-column: 1 / -1; padding: 0 104px 6px 0 !important; border-bottom: 1px solid #eef1f6 !important; font-size: 15px; font-weight: 800; }
   #main table.grid.cards tbody tr:not(.g-group) > td:is([data-label="Rank"], [data-label="No."]):first-child ~ td:is([data-label="Name"], [data-label="Company"])::before { display: none; }
 }
+@media (max-width: 700px) { .rq-yn > :first-child:nth-last-child(3), .rq-yn > :only-child { grid-column: 1 / -1; } } /* 3.99.883: Open on its own line, a single button in full width */
 
 /* ===================== 3.99.879: THE CALM LOOK (EMON HASAN, 2026-12-31: a full redesign, "too over blue", "give eye comfort") =====================
    Soft warm grey pages, off-white cards and bars, soft dark words. Blue only for links and the open page, gold only for the main button.
