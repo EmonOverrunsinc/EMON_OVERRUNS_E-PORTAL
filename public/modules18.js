@@ -204,9 +204,8 @@
       $("#emRes").innerHTML = `<div class="emc-grid">${rows.map((r, i) => { const u = urls.get(r.photo_path);
         return `<a class="emc${r.status === "terminated" ? " off" : ""}" href="#employee/${r.id}" style="--i:${Math.min(i, 12)}">
           <div class="emc-top"><div class="emc-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(r))}</span>`}</div>
-            <div class="emc-id"><b>${esc(fullName(r))}${verifiedBadge(r.verified)}</b><small>${esc(String(r.position || "No position").toUpperCase())}</small><span class="mono">${esc(r.employee_no || "")}</span></div></div>
-          <div class="emc-meta">${r.work_location ? `<span>${ic("pin")} ${esc((E.officeText ? E.officeText(r.work_location) : r.work_location).toUpperCase())}</span>` : ""}${r.date_hired ? `<span>${ic("clock")} HIRED ${esc(mdy(r.date_hired))}</span>` : ""}${r.phone ? `<span>${ic("device")} ${esc(r.phone)}</span>` : ""}</div>
-          <div class="emc-chips">${r.app && r.approval_status === "pending" ? "" : stPill(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}</div></a>`; }).join("")}</div>`;
+            <div class="emc-id"><b>${esc(fullName(r))}${verifiedBadge(r.verified)}</b><small>${esc([r.position || "No position", r.work_location && (E.officeText ? E.officeText(r.work_location) : r.work_location)].filter(Boolean).join(" · "))}</small><span class="mono">${esc(E.eoidNo?.(r.employee_no) || r.employee_no || "")}</span></div></div>
+          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() ? "" : stPill(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}</div></a>`; }).join("")}</div>`;
     };
     // a photo that cannot be loaded: the initials instead
     $("#emRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName !== "IMG" || !img.closest(".emc-pic")) return;
@@ -225,10 +224,11 @@
     if (!isAdmin()) { location.hash = "employees"; return; }
     let f = "all";
     E.shell("idcards", "ID Cards", `${empTabs("idcards")}<div id="icFig">${busy()}</div>
-      <section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="icQ" placeholder="Search name or card no" aria-label="Search ID cards" autocomplete="off"></label><div class="seg" id="icF" role="group" aria-label="Show">${[["all", "All Cards"], ["due", "To Renew"], ["expired", "Expired"], ["hold", "On Hold"], ["nfc", "NFC"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div></section>
+      <section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="icQ" placeholder="Search name or card no" aria-label="Search ID cards" autocomplete="off"></label></section>
+      <div class="tabs" id="icF" aria-label="Show">${[["all", "In Use"], ["due", "To Renew"], ["expired", "Expired"], ["hold", "On Hold"], ["old", "Old IDs"], ["nfc", "NFC"]].map(([k, l]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}">${l}</button>`).join("")}</div>
       <div id="icRes">${busy()}</div>`);
     const here = E.stillHere();
-    const [cards, apps, emps] = await Promise.all([safe(sb.from("employee_cards").select("id, employee_id, card_no, status, valid_until, issued_at, issued_by_name").order("issued_at", { ascending: false })),
+    const [cards, apps, emps] = await Promise.all([safe(sb.from("employee_cards").select("id, employee_id, card_no, status, valid_until, issued_at, issued_by_name, ended_at, ended_note").order("issued_at", { ascending: false })),
       E.applicationList().then((r) => r.rows.filter((a) => !a.finished)), safe(sb.from("employees").select("*"))]);
     if (!here()) return;
     const emOf = new Map(emps.map((r) => [r.id, r])), appOf = new Map(apps.map((a) => [a.employee_id, a]));
@@ -261,26 +261,26 @@
     const draw = () => {
       if (f === "nfc") { if (!nfcRows) $("#icRes").innerHTML = busy(); return drawNfc(); }
       const latest = new Map(); cards.forEach((c) => { if (!latest.has(c.employee_id)) latest.set(c.employee_id, c); });
+      const withEm = (c) => ({ ...c, em: emOf.get(c.employee_id) || {}, left: daysTo(c.valid_until) });
       let rows = [...latest.values()].map((c) => ({ ...c, em: emOf.get(c.employee_id) || {}, left: daysTo(c.valid_until) }));
       const live = rows.filter((c) => c.status === "active"), ends = live.filter((c) => c.left >= 0 && c.left <= 30).length, over = live.filter((c) => c.left < 0).length, held = rows.filter((c) => c.status === "blocked").length;
       $("#icFig").innerHTML = E.figures([["Valid Cards", live.length - over, `${rows.length} employees with a card`], ["To Renew", ends, "within 30 days", ends ? "warn" : ""], ["Expired", over, "", over ? "bad" : ""], ["On Hold", held, "", held ? "bad" : ""]]);
       const q = $("#icQ").value.trim();
+      // 3.99.879: OLD IDS: every card that is no longer in use (replaced, cancelled, revoked), the last one first
+      if (f === "old") rows = cards.filter((c) => !["active", "blocked"].includes(c.status) && c.ended_note !== "MADE BY MISTAKE · UNDONE").map(withEm);
       if (q) rows = rows.filter((c) => E.finds([fullName(c.em), c.card_no, c.em.employee_no, c.em.position], q));
-      rows = rows.filter((c) => (f === "all" ? true : f === "due" ? c.status === "active" && c.left >= 0 && c.left <= 30 : f === "expired" ? c.left < 0 && c.status === "active" : c.status === "blocked"));
-      rows.sort((a, b) => (a.left ?? 99999) - (b.left ?? 99999));
+      rows = rows.filter((c) => (f === "old" ? true : f === "all" ? ["active", "blocked"].includes(c.status) : f === "due" ? c.status === "active" && c.left >= 0 && c.left <= 30 : f === "expired" ? c.left < 0 && c.status === "active" : c.status === "blocked"));
+      if (f !== "old") rows.sort((a, b) => (a.left ?? 99999) - (b.left ?? 99999));
       // 3.99.659: a card per employee: the photo, the card no, the state and how much of the valid time is used
       const tone = (c) => (c.status === "blocked" || (c.status === "active" && c.left < 0) ? "bad" : c.status !== "active" ? "off" : c.left <= 30 ? "due" : "ok");
-      const used = (c) => { const from = Date.parse(E.dayOf(c.issued_at) + "T00:00:00Z"), to = Date.parse(c.valid_until + "T00:00:00Z"), now = Date.parse(E.isoToday() + "T00:00:00Z");
-        return to > from ? Math.max(0, Math.min(100, Math.round(((now - from) / (to - from)) * 100))) : 100; };
       const leftTxt = (c) => (c.left == null ? "" : c.left < 0 ? `Expired ${-c.left} day${c.left === -1 ? "" : "s"} ago` : c.left === 0 ? "Ends today" : `${c.left} day${c.left === 1 ? "" : "s"} left`);
       $("#icRes").innerHTML = rows.length ? `<div class="icl">${rows.map((c, i) => { const u = pics.get(c.em.photo_path);
         return `<a class="icl-c ${tone(c)}" href="#employee/${c.employee_id}" style="--i:${Math.min(i, 12)}">
           <div class="icl-top"><span class="icl-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(c.em))}</span>`}</span>
-            <span class="icl-id"><b>${esc(fullName(c.em) || "—")}</b><small>${esc(String(c.em.position || "").toUpperCase())}</small><em class="mono">${esc(c.card_no)}</em></span></div>
-          <div class="icl-chip">${cardChip(c.status === "active" || c.status === "blocked" ? c : null, appOf.get(c.employee_id))}${c.status !== "active" && c.status !== "blocked" && !appOf.has(c.employee_id) ? `<span class="emc-chip none">${esc(String(c.status).toUpperCase())}</span>` : ""}${appOf.has(c.employee_id) ? "" : `<em class="icl-left">${esc(leftTxt(c))}</em>`}</div>
-          ${c.status === "active" || c.status === "blocked" ? `<div class="icl-bar" role="img" aria-label="${used(c)}% of the valid time used"><i style="width:${used(c)}%"></i></div>` : ""}
-          <div class="icl-d"><span><small>ISSUED</small>${esc(mdy(c.issued_at))}</span><span><small>VALID UNTIL</small>${esc(mdy(c.valid_until))}</span></div></a>`; }).join("")}</div>`
-        : `<div class="empty">No card matches.</div>`;
+            <span class="icl-id"><b>${esc(fullName(c.em) || "—")}</b><em class="mono">${esc(c.card_no)}</em><small>${esc(`${mdy(c.issued_at)} to ${mdy(f === "old" && c.ended_at && c.ended_at.slice(0, 10) < c.valid_until ? c.ended_at : c.valid_until)}`)}</small></span></div>
+          <div class="icl-chip">${f === "old" ? "" : cardChip(c, appOf.get(c.employee_id))}${f === "old" ? `<span class="emc-chip none">${esc(String(c.status).toUpperCase())}</span>` : ""}${f === "old" || appOf.has(c.employee_id) ? "" : `<em class="icl-left">${esc(leftTxt(c))}</em>`}</div>
+</a>`; }).join("")}</div>`
+        : `<div class="empty">${f === "old" && !q ? "No old IDs." : "No card matches."}</div>`;
       E.setRecords(`ID cards: ${rows.length}`);
     };
     $$("#icF button").forEach((b) => (b.onclick = () => { f = b.dataset.f; $$("#icF button").forEach((x) => x.classList.toggle("on", x === b)); draw(); }));
