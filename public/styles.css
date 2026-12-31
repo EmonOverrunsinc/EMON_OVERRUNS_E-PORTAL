@@ -8471,6 +8471,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main.home-pg > .quick:not(.my-work) .qa { min-height: 56px; border: 0; border-radius: 16px; padding: 8px 12px; } #main.home-pg > .quick:not(.my-work) .qa-ic { width: 36px; height: 36px; border-radius: 12px; }
   #main.home-pg > :is(.todo, .nwd-notice) { border: 0 !important; border-radius: 16px; background: var(--eo-card); }
   #app .drawer-head .drawer-x { top: 17px; right: 10px; width: 28px; height: 28px; }
+  #app .drawer-head { gap: 8px; padding-left: 12px; } #app .drawer-head b { font-size: 12.5px; letter-spacing: -.01em; } /* 3.99.893: EMON OVERRUNS ONE in full beside the close button */
   #main.home-pg > .home-hero h2 { font-size: 25px !important; color: var(--eo-ink); letter-spacing: -.01em; }
   #main.home-pg > .home-hero .hero-date { color: var(--eo-soft); letter-spacing: 0; text-transform: none; font-size: 13px; font-weight: 500; }
   #main.home-pg > .tiles .tile { padding: 16px 18px; border: 0; }

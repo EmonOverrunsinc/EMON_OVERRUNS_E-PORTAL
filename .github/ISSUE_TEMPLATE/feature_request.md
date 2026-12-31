@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a new feature or an improvement for EMON OVERRUNS
+about: Suggest a new feature or an improvement for EMON OVERRUNS ONE
 title: "[Feature] "
 labels: enhancement
 assignees: ''

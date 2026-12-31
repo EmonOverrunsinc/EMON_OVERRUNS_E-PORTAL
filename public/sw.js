@@ -50,12 +50,12 @@ self.addEventListener("push", (e) => {
   e.waitUntil((async () => {
     if (onAndroid) {
       try { const sub = await self.registration.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (_) {}
-      return self.registration.showNotification("EMON OVERRUNS", {
-        body: "You have a new notification or message. Open the EMON OVERRUNS app to see it. Alerts now come only from the app.",
+      return self.registration.showNotification("EMON OVERRUNS ONE", {
+        body: "You have a new notification or message. Open the EMON OVERRUNS ONE app to see it. Alerts now come only from the app.",
         icon: "brand/icon-192.png", badge: "brand/icon-192.png", tag: "eo-push", renotify: true
       });
     }
-    return self.registration.showNotification("EMON OVERRUNS", {
+    return self.registration.showNotification("EMON OVERRUNS ONE", {
       body: "You have a new notification or message. Tap to open.", icon: "brand/icon-192.png", badge: "brand/icon-192.png", tag: "eo-push", renotify: true
     });
   })());

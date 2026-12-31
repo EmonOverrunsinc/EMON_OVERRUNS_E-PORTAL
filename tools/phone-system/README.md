@@ -1,12 +1,12 @@
 # Office phones on your own Ubuntu PC
 
 The Ubuntu PC connects the office phones to each other. Each Android phone with the free **Linphone** app gets a short
-number (101, 102, 103 …). Calls are free and stay inside the office network. EMON OVERRUNS shows a **Call** button that opens
+number (101, 102, 103 …). Calls are free and stay inside the office network. EMON OVERRUNS ONE shows a **Call** button that opens
 Linphone with the right number.
 
 | It can | It can't |
 |---|---|
-| Call between the office phones on the office WiFi | Call normal numbers (0917 …): the phone's own SIM does that, also from a Call button in EMON OVERRUNS |
+| Call between the office phones on the office WiFi | Call normal numbers (0917 …): the phone's own SIM does that, also from a Call button in EMON OVERRUNS ONE |
 | Use the store VPN later (`sudo emon-phone allow`) | Work when the Ubuntu PC is off |
 | Keep the standby portal on this PC closed to the office WiFi: only the call ports are opened | Be reached from the internet, and it must stay so |
 
@@ -40,10 +40,10 @@ Running it again is safe: the numbers and passwords stay.
 
 If Android asks which app opens a normal phone number, choose **Phone**, then **Always**.
 
-## 3. In EMON OVERRUNS
+## 3. In EMON OVERRUNS ONE
 
 **Settings › Office Phones › Edit**: write the address of the Ubuntu PC (the Domain) and choose who has which number.
-The Call buttons then appear in the employee's page and in Messages. No password is kept in EMON OVERRUNS. (Needs SQL 343.)
+The Call buttons then appear in the employee's page and in Messages. No password is kept in EMON OVERRUNS ONE. (Needs SQL 343.)
 
 ## Commands
 

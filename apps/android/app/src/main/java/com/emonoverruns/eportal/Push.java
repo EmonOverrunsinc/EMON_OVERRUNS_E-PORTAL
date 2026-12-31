@@ -46,8 +46,8 @@ final class Push {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             if (nm != null) { // 3.5: made at every start: a channel the phone already has only takes the new name (E-Portal is now ERP System)
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "EMON OVERRUNS alerts", NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("New notifications and messages of EMON OVERRUNS");
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "EMON OVERRUNS ONE alerts", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("New notifications and messages of EMON OVERRUNS ONE");
                 nm.createNotificationChannel(ch);
             }
         }

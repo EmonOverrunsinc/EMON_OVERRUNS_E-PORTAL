@@ -43,8 +43,8 @@ final class Bubbles {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return; // 3.5: a channel the phone already has only takes the new name (E-Portal is now ERP System)
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "EMON OVERRUNS chat messages", NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("New messages from people in the EMON OVERRUNS Messenger (can show as chat bubbles)");
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "EMON OVERRUNS ONE chat messages", NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("New messages from people in the EMON OVERRUNS ONE Messenger (can show as chat bubbles)");
         if (Build.VERSION.SDK_INT >= 29) ch.setAllowBubbles(true);
         nm.createNotificationChannel(ch);
     }
@@ -79,7 +79,7 @@ final class Bubbles {
     static boolean show(Context c, String sender, String title, String text, String url, PendingIntent tap) {
         if (!supported() || sender == null || sender.isEmpty()) return false;
         String name = title.replaceFirst("(?i)^.*?\\bfrom\\s+", "").trim();
-        if (name.isEmpty() || name.equals(title)) name = "EMON OVERRUNS";
+        if (name.isEmpty() || name.equals(title)) name = "EMON OVERRUNS ONE";
         try {
             remember(c, sender, text, false);
             return post(c, sender, name, url, tap, false, null);
@@ -95,8 +95,8 @@ final class Bubbles {
             Intent open = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent tap = PendingIntent.getActivity(c, ("open-" + sender).hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            post(c, sender, name == null ? "EMON OVERRUNS" : name, url, tap, true,
-                    err == null ? null : "sign in".equals(err) ? "Not sent: open the EMON OVERRUNS app and sign in, then reply." : "Not sent: check the internet and try again.");
+            post(c, sender, name == null ? "EMON OVERRUNS ONE" : name, url, tap, true,
+                    err == null ? null : "sign in".equals(err) ? "Not sent: open the EMON OVERRUNS ONE app and sign in, then reply." : "Not sent: check the internet and try again.");
         } catch (Exception ignored) {}
     }
 

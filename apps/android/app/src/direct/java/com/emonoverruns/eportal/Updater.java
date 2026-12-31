@@ -91,7 +91,7 @@ final class Updater {
 
     private void offer(JSONObject info) {
         String notes = info.optString("notes", "").trim();
-        String msg = "A new version of the EMON OVERRUNS app is ready: " + info.optString("version") + " (this phone has " + myName() + ")."
+        String msg = "A new version of the EMON OVERRUNS ONE app is ready: " + info.optString("version") + " (this phone has " + myName() + ")."
                 + (notes.isEmpty() ? "" : "\n\nWhat's new:\n" + notes)
                 + "\n\nUpdate now? It takes about a minute.";
         shown = new AlertDialog.Builder(a)
@@ -117,7 +117,7 @@ final class Updater {
         box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         box.addView(pct, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog dlg = new AlertDialog.Builder(a)
-                .setTitle("Downloading EMON OVERRUNS " + info.optString("version"))
+                .setTitle("Downloading EMON OVERRUNS ONE " + info.optString("version"))
                 .setView(box)
                 .setCancelable(false)
                 .show();
@@ -186,10 +186,10 @@ final class Updater {
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             ready = apk;
             shown = new AlertDialog.Builder(a).setTitle("Allow the update")
-                    .setMessage("Android asks once: turn on \u201cAllow from this source\u201d for EMON OVERRUNS, then come back. The update then installs.")
+                    .setMessage("Android asks once: turn on \u201cAllow from this source\u201d for EMON OVERRUNS ONE, then come back. The update then installs.")
                     .setPositiveButton("Open Settings", (d, w) -> {
                         try { a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()))); }
-                        catch (Exception e) { Toast.makeText(a, "Open Settings › Apps › EMON OVERRUNS › Install unknown apps.", Toast.LENGTH_LONG).show(); }
+                        catch (Exception e) { Toast.makeText(a, "Open Settings › Apps › EMON OVERRUNS ONE › Install unknown apps.", Toast.LENGTH_LONG).show(); }
                     })
                     .setNegativeButton("Later", (d, w) -> ready = null).show();
             return;

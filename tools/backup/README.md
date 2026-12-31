@@ -1,6 +1,6 @@
 # Backup to your PC (extra hard drive)
 
-Copies the whole EMON OVERRUNS database (every table) and every uploaded file (photos, scans, signatures) into a new
+Copies the whole EMON OVERRUNS ONE database (every table) and every uploaded file (photos, scans, signatures) into a new
 folder for each day, for example `D:\EMON-BACKUP\2026-10-17\`. This is your copy at the office. The Supabase Free plan keeps no backups of its own, and
 even Supabase Pro's backups are deleted together with the project, so these copies are the ones that matter.
 

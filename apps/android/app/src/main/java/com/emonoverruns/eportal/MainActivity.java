@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         box.addView(t);
         TextView d = new TextView(this);
-        d.setText("Check the Wi-Fi or mobile data. EMON OVERRUNS opens again by itself.");
+        d.setText("Check the Wi-Fi or mobile data. EMON OVERRUNS ONE opens again by itself.");
         d.setTextSize(14);
         d.setTextColor(Color.parseColor("#5B667D"));
         d.setGravity(Gravity.CENTER);
@@ -666,7 +666,7 @@ public class MainActivity extends Activity {
         public void print(String title) {
             if (!SITE.equals(origin)) return;
             ui.post(() -> {
-                String job = safeName(title == null || title.trim().isEmpty() ? "EMON OVERRUNS" : title.trim());
+                String job = safeName(title == null || title.trim().isEmpty() ? "EMON OVERRUNS ONE" : title.trim());
                 PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                 PrintAttributes a = new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                         .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
@@ -682,7 +682,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.19"; }
+        public String version() { return "3.20"; }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface

@@ -413,7 +413,7 @@
         <div class="as-ic">${a.status === "approved" ? ic("check") : ic("doc")}</div>
         <div><h2>${a.status === "approved" ? "Welcome to the Team!" : "Under Review"}</h2>
           <p>${a.status === "approved" ? `Approved No <b>${esc(a.approval_no || "")}</b>. Sign out, then sign in again.`
-            : "Next: download the form, sign it and bring it to the office. EMON OVERRUNS opens here after approval."}</p></div></section>
+            : "Next: download the form, sign it and bring it to the office. EMON OVERRUNS ONE opens here after approval."}</p></div></section>
       <div class="ch-ids big-ids">${E.idBox("Application No", a.application_no)}${E.idBox("Position", a.position_title)}${E.idBox("Company", a.company_name)}${E.idBox("Submitted", mdy(a.created_at))}${E.idBox("Status", a.status.toUpperCase())}</div>
       <div class="docgrid">${E.docCard({ key: "myja", title: `Job Application Form ${a.application_no}`, sub: "Download, print and sign", ownerType: "job_application", ownerId: a.id, att, print: () => E.printJobApp(a), canUpload: false, printLabel: "Download / Print Form",
         approved: a.status === "approved" && a.approved_by_name ? { name: a.approved_by_name, at: a.approved_at } : null })}</div>
@@ -525,7 +525,7 @@
         }
         if (te || !no) {
           const out = $("#vfResult"); if (!out) return;
-          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">${te ? "!" : "✖"}</div><div class="vf-title">${te ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div><div class="vf-sub">${te ? "Try again in a moment." : `TRX ID ${esc(trx.toUpperCase())} is not a record of ${esc(E.APP)}.`}</div></div>`;
+          out.innerHTML = `<div class="vf-bad"><div class="vf-seal">${te ? "!" : "✖"}</div><div class="vf-title">${te ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div><div class="vf-sub">${te ? "Try again in a moment." : `TRX ID ${esc(trx.toUpperCase())} is not a record of ${esc(E.C.company.name)}.`}</div></div>`;
           return;
         }
         t = String(no); E.vfTrx = trx.toUpperCase();
@@ -592,7 +592,7 @@
         const out = $("#vfResult"); if (!out) return;
         if (se || !sv?.found) {
           out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">${se ? "CANNOT CHECK RIGHT NOW" : "NO RECORD FOUND"}</div>
-            <div class="vf-sub">${se ? "Try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the records of ${esc(E.APP)}. The paper may be a copy: contact us.`}</div></div>`;
+            <div class="vf-sub">${se ? "Try again in a moment." : sv?.reason === "check" ? "One of the digits is wrong. Check the 16 digits and try again." : `This number is not in the records of ${esc(E.C.company.name)}. The paper may be a copy: contact us.`}</div></div>`;
           return;
         }
         await showPaper(sv);
@@ -620,7 +620,7 @@
         const paper = check._paper ? null : await sb.rpc("paper_check", { p_no: shown }).then((r) => r.data, () => null);
         if (paper?.found) return showPaper(paper);
         out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NO RECORD FOUND</div>
-          <div class="vf-sub">“${esc(shown)}” is not a record of ${esc(E.APP)}. Check the number and try again.</div></div>`;
+          <div class="vf-sub">“${esc(shown)}” is not a record of ${esc(E.C.company.name)}. Check the number and try again.</div></div>`;
         return;
       }
       const checked = new Date();
@@ -704,7 +704,7 @@
     if (!S.mainDirector || !print) return;
     await Promise.all([E.loadSigners?.([meId()])?.catch?.(() => {}), E.loadSignatures?.()?.catch?.(() => {})]);
     const me = E.stampOf?.(meId(), S.profile?.full_name || "");
-    S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.APP };
+    S.certNext = { date: mdy(E.isoToday()), name: String(me?.name || "").toUpperCase(), stamp: E.stampHtml?.(me) || "", app: E.C.company.name };
     try { await print(); } finally { setTimeout(() => { S.certNext = ""; }, 15000); }
   }
   async function certifiedCopy(type, no, btn) {
@@ -859,7 +859,7 @@
   // 3.99.823: like Messenger: the list shows the last message of each chat, a message shows at once while it is being sent,
   // messages one after another stay together, a like in one tap.
   const CH = { other: null, contacts: [], msgs: [], last: new Map(), lastKey: "", shown: null, sending: Promise.resolve(), timer: null, tick: 0, busy: false };
-  const SYS_NAME = `EMON OVERRUNS<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
+  const SYS_NAME = `EMON OVERRUNS ONE<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
   const SYS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp?v=2" alt=""></span>';
   // ======================================================================
   // 3.99.847: OFFICE PHONES (SQL 343). A Call button opens Linphone with the short number of the person (sip:102@the
@@ -886,7 +886,7 @@
   // the Windows and Ubuntu apps have no Linphone link: say it instead of doing nothing
   document.addEventListener("click", (e) => {
     if (!window.EOApp || !e.target.closest?.('a[href^="sip:"]')) return;
-    e.preventDefault(); toast("Open EMON OVERRUNS on your phone to call. Linphone makes the call.", true);
+    e.preventDefault(); toast("Open EMON OVERRUNS ONE on your phone to call. Linphone makes the call.", true);
   });
 
   E.openPhones = async () => {
@@ -1105,7 +1105,7 @@
     renderContacts();
     $(".cp-conv", p).innerHTML = `<div class="cv-head"><button type="button" class="cv-back" aria-label="Back to the list">${ic("back")}</button>${SYS_LOGO}
         <div><b>${SYS_NAME}</b><small>Notifications</small></div></div>
-      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only EMON OVERRUNS can post here.</div>`;
+      <div class="cv-msgs" id="cvMsgs">${busy()}</div><div class="cv-compose cv-sys-foot">${ic("lock")} Only EMON OVERRUNS ONE can post here.</div>`;
     $(".cv-back", p).onclick = backToList;
     await loadPortalChat();
     // 3.99.428: no Mark read button: opening this chat marks its notifications read (the new ones stay marked a moment)
@@ -1364,12 +1364,12 @@
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   async function startVoice() {
     if (REC.mr || REC.starting || CH.busy) return;
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the EMON OVERRUNS app.", true);
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser cannot record voice. Update the browser, or use the EMON OVERRUNS ONE app.", true);
     const other = CH.other;
     REC.starting = true;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for EMON OVERRUNS (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
+    catch (e) { return toast(/NotAllowed|Permission|Security/i.test(e?.name || "") ? "Allow the microphone for EMON OVERRUNS ONE (in the browser or phone settings) to send voice messages." : "The microphone could not start. Is another app using it?", true); }
     finally { REC.starting = false; }
     const form = $("#cvForm");
     if (!form || CH.other !== other) { stream.getTracks().forEach((t) => t.stop()); return; }

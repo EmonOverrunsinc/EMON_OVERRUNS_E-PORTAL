@@ -95,8 +95,8 @@ async function offerLinux(m) {
   const w = opts.window();
   const box = {
     type: "info", title: "Update", icon: opts.icon, buttons: ["Download", "Later"], defaultId: 0, cancelId: 1,
-    message: `A new version of EMON OVERRUNS is ready: ${m.version}`,
-    detail: `You have version ${app.getVersion()}.\n\nDownload opens ${m.file} in your browser. Open the downloaded file and press Install, then start EMON OVERRUNS again.`,
+    message: `A new version of EMON OVERRUNS ONE is ready: ${m.version}`,
+    detail: `You have version ${app.getVersion()}.\n\nDownload opens ${m.file} in your browser. Open the downloaded file and press Install, then start EMON OVERRUNS ONE again.`,
   };
   const r = w ? await dialog.showMessageBox(w, box) : await dialog.showMessageBox(box);
   if (r.response === 0) shell.openExternal(m.url).catch(() => {});
@@ -108,20 +108,20 @@ async function offer() {
   const w = opts.window();
   const box = {
     type: "info", title: "Update", icon: opts.icon, buttons: ["Restart now", "Later"], defaultId: 0, cancelId: 1,
-    message: `A new version of EMON OVERRUNS is ready: ${ready.version}`,
-    detail: `You have version ${app.getVersion()}.\n\nRestart now to update (about 30 seconds), or choose Later: the update is installed when you close EMON OVERRUNS.`,
+    message: `A new version of EMON OVERRUNS ONE is ready: ${ready.version}`,
+    detail: `You have version ${app.getVersion()}.\n\nRestart now to update (about 30 seconds), or choose Later: the update is installed when you close EMON OVERRUNS ONE.`,
   };
   const r = w ? await dialog.showMessageBox(w, box) : await dialog.showMessageBox(box);
   if (r.response === 0 && install(true)) app.quit();
 }
 
 async function check(byHand) {
-  if (busy) { if (byHand) note("EMON OVERRUNS is already checking for a new version."); return; }
+  if (busy) { if (byHand) note("EMON OVERRUNS ONE is already checking for a new version."); return; }
   busy = true;
   try {
     const m = await readManifest();
     if (!m || !newer(m.version, app.getVersion())) {
-      if (byHand) note(`EMON OVERRUNS is up to date (version ${app.getVersion()}).`);
+      if (byHand) note(`EMON OVERRUNS ONE is up to date (version ${app.getVersion()}).`);
       return;
     }
     if (LINUX) {

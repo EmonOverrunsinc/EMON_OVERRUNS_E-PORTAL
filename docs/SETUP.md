@@ -1,6 +1,6 @@
 # Setup and operations guide
 
-How EMON OVERRUNS is hosted, how to set it up on a new server, and how to release a new version. For an overview of the
+How EMON OVERRUNS ONE is hosted, how to set it up on a new server, and how to release a new version. For an overview of the
 project, see the [README](../README.md).
 
 ## The server
@@ -21,7 +21,7 @@ Cloudflare links it on the pull request. Note that preview builds use the live d
 
 ## First-time setup
 
-Follow these steps once, in order, to run EMON OVERRUNS on a new Supabase project.
+Follow these steps once, in order, to run EMON OVERRUNS ONE on a new Supabase project.
 
 1. **Database**: in a new, empty Supabase project open **SQL Editor**:
    1. paste all of `supabase/NEW_SERVER_SETUP.sql` and press Run, once. It ends with **EMON OVERRUNS SERVER READY** (the

@@ -1,13 +1,13 @@
 # Security policy
 
-This policy covers EMON OVERRUNS at [www.emonoverruns.online](https://www.emonoverruns.online) and its
+This policy covers EMON OVERRUNS ONE at [www.emonoverruns.online](https://www.emonoverruns.online) and its
 Android and Windows apps.
 
 ## Supported versions
 
 | Product | Supported |
 |---|---|
-| EMON OVERRUNS (web) | Latest version only. Open portals update themselves. |
+| EMON OVERRUNS ONE (web) | Latest version only. Open portals update themselves. |
 | Android app | Latest release only |
 | Windows app | Latest release only. Installed apps update themselves. |
 
