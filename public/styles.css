@@ -8780,6 +8780,26 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main :is(.emc, .icl-c) { border-radius: 0; background: transparent; } #main :is(.emc + .emc, .icl-c + .icl-c) { border-top: 1px solid var(--eo-line); }
   #main .emc-chips, #main .icl-chip { padding-left: 70px; } #main .icl-chip { padding-left: 62px; }
 }
+
+/* ===================== 3.99.881: DAY OFF UNTIL (SQL 359) ===================== */
+@media screen {
+  .tbadge.tb-off { background: #fff1c9; border: 1px solid #f0c64a; color: #6b4a00; letter-spacing: .02em; }
+  .tbadge.tb-off::after { display: none; }
+  .cp-who .cp-off { font-style: normal; font-size: 11.5px; font-weight: 700; color: #8a6100; }
+  .botbar.bb-off { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .do-say { margin: 10px 0 0; } .do-say b { color: #8a6100; }
+  #main .do-page { max-width: 620px; margin: 0 auto; display: grid; gap: 14px; }
+  #main .do-top { display: grid; justify-items: center; gap: 10px; padding: 30px 20px 26px; border-radius: 22px; background: #fff; border: 1px solid var(--eo-line); text-align: center; }
+  #main .do-top h2 { margin: 0; font-size: 22px; color: var(--eo-ink); } #main .do-top p { margin: 0; color: var(--eo-soft); font-size: 15px; } #main .do-top p b { color: var(--eo-ink); white-space: nowrap; }
+  #main .do-top .tbadge { font-size: 15px; padding: 8px 16px; border-radius: 12px; }
+  #main .do-pic { width: 104px; height: 104px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--eo-tint); color: var(--eo-blue); font-size: 34px; font-weight: 800; }
+  #main .do-pic img { width: 100%; height: 100%; object-fit: cover; }
+  #main .do-msg { width: 100%; min-height: 54px; justify-content: center; font-size: 17px; border-radius: 16px; }
+  #main .do-facts { padding: 6px 18px; border-radius: 22px; background: #fff; border: 1px solid var(--eo-line); }
+  #main .do-fact { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--eo-line); } #main .do-fact[hidden] { display: none; } #main .do-fact:last-child { border-bottom: 0; }
+  #main .do-fact .ic { width: 22px; height: 22px; color: var(--eo-blue); flex: none; } #main .do-fact span { display: grid; gap: 2px; min-width: 0; }
+  #main .do-fact small { font-size: 12.5px; color: var(--eo-soft); } #main .do-fact b { font-size: 15.5px; color: var(--eo-ink); overflow-wrap: anywhere; }
+}
 /* 3.99.882: the internet bill: its date never breaks in two lines */
 .os-tile .nb { white-space: nowrap; } .net-row { align-items: center; margin: 0; } .net-row > .pill { align-self: center; }
 @media screen and (max-width: 600px) { #main .os-tiles > #olNet > span { display: grid; justify-items: center; } #main .os-tiles > #olNet small { margin: 0; } }

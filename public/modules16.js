@@ -498,9 +498,17 @@
         return true;
       }
       const cover = data?.cover?.outlet_id, was = S.workday?.cover?.outlet_id;
+      // SQL 359: a day off: the day off page and Messages stay open, nothing else
+      const off = data?.ok === false && data.reason === "off" && data.off?.until ? data.off : null, wasOff = S.dayOff?.until;
+      if (off) {
+        S.dayOff = off; S.workday = { ok: false, who: S.profile?.id, at: Date.now() };
+        if (before && wasOff !== off.until) { E.closePreview?.(); $$(".modal, .loc-ov").forEach((x) => x.remove()); setTimeout(() => E.route(), 0); }
+        return true;
+      }
+      S.dayOff = null;
       if (data?.ok === false) { S.workday = null; showDayOff(data.reason); if (before) setTimeout(() => E.route(), 0); return false; } // already open: the page behind is cleared
       S.workday = { ...data, who: S.profile?.id, at: Date.now() };
-      if (before && cover !== was) setTimeout(() => E.route(), 0); // the shop of the day changed while the portal is open
+      if (before && (cover !== was || wasOff)) setTimeout(() => E.route(), 0); // the shop of the day changed while the portal is open
       return true;
     })().finally(() => { dayAsk = null; });
     return before || dayAsk;
@@ -610,7 +618,7 @@
       const st = !x.p ? E.pill("closed", "NO LOGIN YET") : x.p.status === "pending" ? E.pill("pending", "WAITING") : off ? E.pill("rejected", "BLOCKED") : E.pill("approved", "ACTIVE");
       return `<div class="dv-card st-${waits(x) ? "pending" : off ? "blocked" : x.p ? "approved" : "removed"}" data-i="${i}" tabindex="0" role="button">
         <span class="dv-ic">${ic(role === "admin" ? "crown" : "user")}</span>
-        <div class="dv-m"><b>${esc(nameOf(x))}</b><span>${esc(E.personTitle(role, x.emp?.position))} · ${esc(E.roleName(role).toUpperCase())}</span>
+        <div class="dv-m"><b>${esc(nameOf(x))}</b><span>${esc(E.offText(x.emp?.id) || E.personTitle(role, x.emp?.position))} · ${esc(E.roleName(role).toUpperCase())}</span>
           <small>${x.p ? `${ic("device")} ${live ? `${esc(live.name || "DEVICE")} · ${esc(ago(live.last_seen))}` : "No device yet"}` : "The login is made at the first sign in"}</small></div>
         <div class="dv-act">${st}</div></div>
         ${wait.map((d) => `<div class="la-wait">${ic("device")}<span><b>${held.get(d.id) ? `STOPPED: ${esc(reason(held.get(d.id)).toUpperCase())}` : "NEW DEVICE"}</b> ${esc(d.name || "UNKNOWN DEVICE")}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""}</span>
