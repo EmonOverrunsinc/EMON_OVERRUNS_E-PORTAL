@@ -8883,7 +8883,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #app #drawer a:is([href="#corrections"]) .ic { color: #a24860; fill: #a24860; }
 }
 
-/* ===================== 3.99.888: THE EOID STEPS (EMON HASAN, 2026-12-31: "EOID all progress wording style redesign") =====================
+/* ===================== 3.99.889: THE EOID STEPS (EMON HASAN, 2026-12-31: "EOID all progress wording style redesign") =====================
    Five boxes in a line: green = done with its day, gold = now, grey = still to come, red = stopped. The same colours on the
    small line of five (lists, profiles), the step filters and the status. */
 .ap5 { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; }
