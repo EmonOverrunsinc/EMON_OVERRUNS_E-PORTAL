@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { minify } from "terser";
 import postcss from "postcss";
+import { darkCss } from "./dark-css.mjs";
 
 const pub = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const file = join(pub, "index.html");
@@ -108,6 +109,10 @@ for (const m of html.matchAll(/\s(?:src|href)="([\w./-]+\.(?:js|css))(?:\?v=[^"]
   } else {
     small = smallCss(code);
     writeFileSync(join(pub, "styles.first.min.css"), firstCss(small));
+    // 3.99.895: the same two for the dark mode (public/theme.js puts them in the place of the white ones)
+    const night = darkCss(small), hand = smallCss(readFileSync(join(pub, "styles.dark.css"), "utf8"));
+    writeFileSync(join(pub, "styles.dark.min.css"), night.head + night.body + hand);
+    writeFileSync(join(pub, "styles.dark.first.min.css"), night.head + firstCss(night.body) + hand);
   }
   writeFileSync(join(pub, smallName(big)), small);
   made++; before += code.length; after += small.length;
