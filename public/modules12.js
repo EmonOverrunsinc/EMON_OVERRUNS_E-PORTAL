@@ -31,7 +31,7 @@
     const [ship, arr] = await Promise.all([any("ship_date"), any("arrival_date")]);
     HAS_ARR = { at: Date.now(), v: ship ? "ship" : arr }; return HAS_ARR.v;
   };
-  E.boxStatus = { key: boxKey, label: BOX_STATE, pill: (k) => E.pill(BOX_PILL[k], BOX_STATE[k]), hasArrival };
+  E.boxStatus = { key: boxKey, label: BOX_STATE, pill: (k) => (k === "sold" && E.soldPill ? E.soldPill() : E.pill(BOX_PILL[k], BOX_STATE[k])), hasArrival };
 
   // ======================================================================
   // The box database: READ SHEET (Google Sheet, columns A to G) or a CSV file; the old rows are replaced
