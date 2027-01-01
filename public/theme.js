@@ -11,6 +11,7 @@
     root.dataset.theme = now;
     const bar = document.querySelector("meta[name=theme-color]");
     if (bar) bar.content = now === "dark" ? "#16294f" : "#1d4fb0";
+    try { window.EOAndroid?.darkMode?.(now === "dark"); } catch (_) { /* the Android app before 3.21 */ }
   };
   // the stylesheet of this mode in the place of the one that is there; the old one stays until the new one is in
   let turn = 0;
