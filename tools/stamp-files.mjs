@@ -19,6 +19,13 @@ const pub = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const file = join(pub, "index.html");
 let html = readFileSync(file, "utf8");
 
+// 3.99.898: the version stands in three places; when one was forgotten, every open page kept saying that an update is ready
+{
+  const app = readFileSync(join(pub, "app.js"), "utf8"), of = (n) => app.match(new RegExp(`const ${n} = "([^"]+)"`))?.[1];
+  const all = { VERSION: of("VERSION"), BUILD: of("BUILD"), "version.json": JSON.parse(readFileSync(join(pub, "version.json"), "utf8")).version };
+  if (new Set(Object.values(all)).size > 1) { console.error("The version is not the same everywhere:", all); process.exit(1); }
+}
+
 // the stylesheet without notes and spaces, every rule and value kept as written
 // 3.99.697: a value every phone browser understands (numbers, px/em/rem/%/vh/vw, colours, plain words, rgb()/rgba()/var()).
 // A newer value (dvh, clamp(), min(), color-mix() …) may be skipped by an older phone, which then uses the earlier one,

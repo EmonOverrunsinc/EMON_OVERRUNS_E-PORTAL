@@ -8829,11 +8829,11 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main .ap-flow .wait::after { top: 9px; right: 9px; width: 8px; height: 8px; }
 }
 
-/* ===================== 3.99.895: WHITE OR DARK MODE: the switch at the top of the menu (EMON HASAN, 2027-01-01) =====================
+/* ===================== 3.99.895: WHITE OR DARK MODE: the switch in the profile (EMON HASAN, 2027-01-01) =====================
    The dark colours are made from this file by tools/dark-css.mjs; rules for the dark mode only are in styles.dark.css. */
 @media screen {
-  #drawer .mode-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 2px 12px 10px; padding: 4px; border-radius: 14px; background: var(--eo-fill); }
-  #drawer .mode-sw button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 8px; border: 0; border-radius: 11px; background: transparent; color: var(--eo-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
-  #drawer .mode-sw button .ic { width: 18px; height: 18px; fill: currentColor; color: inherit; }
-  #drawer .mode-sw button[aria-pressed=true] { background: var(--eo-blue); color: #fff; }
+  #userPop .mode-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 10px; padding: 4px; border-radius: 14px; background: var(--eo-fill); }
+  #userPop .mode-sw button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 8px; border: 0; border-radius: 11px; background: transparent; color: var(--eo-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
+  #userPop .mode-sw button .ic { width: 18px; height: 18px; fill: currentColor; color: inherit; }
+  #userPop .mode-sw button[aria-pressed=true] { background: var(--eo-blue); color: #fff; }
 }
