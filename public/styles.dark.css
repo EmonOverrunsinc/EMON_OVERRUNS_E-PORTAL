@@ -11,6 +11,9 @@
   #app#app .tbadge.tb-gold :is(b, svg, svg.ic) { color: #1b2740 !important; fill: #1b2740 !important; }
   /* the step that is open now */
   .ap5 > li.now > i svg { fill: #cfe0ff; color: #cfe0ff; }
+  /* what opens over the page (profile, notifications) lies a step lighter, with an edge */
+  #app#app .topbar .pop.pop { background: #232c3e; border: 1px solid #3a455c; }
+  #app#app .topbar .pop.pop .mode-sw { background: #151c2a; }
   /* logos with dark words keep a white ground */
   #app .drawer-head .drawer-logo.drawer-logo { background: #fff; }
   /* the sales chart: the space around the trend line has the colour of the card */

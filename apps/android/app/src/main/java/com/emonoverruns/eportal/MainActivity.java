@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     private static final String SITE = "https://www.emonoverruns.online";
     private static final String HOME = SITE + "/#dashboard";
     private static final int BG = Color.parseColor("#F5F5F7");
+    private static final int BG_DARK = Color.parseColor("#0D1420"); // the page in dark mode
+    private FrameLayout root;
     private static final int BLUE = Color.parseColor("#113E93");
     private static final int REQ_FILES = 11, REQ_CAMERA = 12, REQ_MEDIA = 13, REQ_LOCATION = 14, REQ_STORAGE = 15, REQ_NOTIFY = 16;
 
@@ -114,7 +116,7 @@ public class MainActivity extends Activity {
         bars.setAppearanceLightStatusBars(true);
         bars.setAppearanceLightNavigationBars(true);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         web = new WebView(this);
         web.setBackgroundColor(BG);
@@ -288,6 +290,16 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() { handleBack(); }
+
+    // 3.21: white or dark mode: the edges of the screen around the page
+    private void showDark(boolean on) {
+        int c = on ? BG_DARK : BG;
+        root.setBackgroundColor(c);
+        web.setBackgroundColor(c);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(!on);
+        bars.setAppearanceLightNavigationBars(!on);
+    }
 
     // ---------- the loading circle and the no-internet page ----------
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -682,7 +694,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.20"; }
+        public String version() { return "3.21"; }
+
+        // 3.21: the page tells its mode (theme.js): the strips behind the clock and the phone's own buttons get the same colour
+        @JavascriptInterface
+        public void darkMode(boolean on) { if (siteOrStart()) ui.post(() -> showDark(on)); }
 
         // 3.8: NFC Scan: "none", "off" or "on"; nfcStart("") reads a chip, nfcStart(link) writes the card's link in it
         @JavascriptInterface

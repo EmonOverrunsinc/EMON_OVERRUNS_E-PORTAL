@@ -475,7 +475,7 @@
     };
   }
 
-  // ---------- INVENTORY (3.99.897, SQL 362: inventory_sales, inventory_sold), EMON HASAN only ----------
+  // ---------- INVENTORY (3.99.899, SQL 362: inventory_sales, inventory_sold), EMON HASAN only ----------
   // EMON HASAN, 2027-01-01: the goal of this page is SALES. First what was sold, then each product (how many of its boxes are sold)
   // and every sold box with SOLD FINISHED. No low stock, no days left: of the stock only what can still be sold is told
   E.soldPill = () => `<span class="pill bx-sold iv-done">SOLD FINISHED <i>${ic("check")}</i></span>`;

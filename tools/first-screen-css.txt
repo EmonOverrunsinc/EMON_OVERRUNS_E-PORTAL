@@ -247,9 +247,9 @@
 @media screen§#app#app .topbar .iconbtn,#app#app .topbar #tbMenu.iconbtn
 @media screen§#app#app .topbar :is(.tb-search, .tb-search:focus-within)
 @media screen§#app#app .topbar,html.eo-overlay #app#app .topbar
-@media screen§#drawer .mode-sw
-@media screen§#drawer .mode-sw button
-@media screen§#drawer .mode-sw button .ic
+@media screen§#userPop .mode-sw
+@media screen§#userPop .mode-sw button
+@media screen§#userPop .mode-sw button .ic
 @media screen§#main .box > h3
 @media screen§#main .box > h3 > .box-link
 @media screen§#main .box > h3 > .ic
