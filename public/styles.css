@@ -8825,6 +8825,32 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main .ap-flow .wait::after { top: 9px; right: 9px; width: 8px; height: 8px; }
 }
 
+/* ===================== 3.99.900: THE OFFICE PAGE (EMON HASAN, 2027-01-01: "office UI all function finding hard") =====================
+   A find box, then three groups with one short line for each function: tap the line to open it, tap the + for a new one.
+   A gold mark says that something waits. Screens only; the colours are the ones of the theme. */
+.of-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; margin-bottom: 14px; }
+.of-groups[hidden], .of-list[hidden] { display: none; }
+.of-list { list-style: none; margin: 0; padding: 0; }
+.of-box, .of-hits { border-radius: 20px; background: var(--eo-card); }
+.of-box { padding: 14px 8px 6px; } .of-hits { padding: 6px 8px; margin-bottom: 14px; }
+#main .of-box h3 { margin: 0; padding: 0 10px 6px; border: 0; font-size: 15px; font-weight: 700; color: var(--eo-ink); }
+.of-row { display: flex; align-items: center; } .of-row + .of-row { border-top: 1px solid var(--eo-line); }
+.of-go { flex: 1; min-width: 0; min-height: 58px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; color: var(--eo-ink); text-decoration: none; }
+.of-go .reg-ic { width: 38px; height: 38px; border-radius: 12px; } .of-go .reg-ic svg { width: 21px; height: 21px; }
+.of-t { flex: 1; min-width: 0; } .of-t b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.25; } .of-t small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--eo-soft); }
+.of-go em { display: inline-block; margin-top: 1px; padding: 1px 9px; border-radius: 999px; background: var(--eo-gold); color: #1b2740; font-style: normal; font-size: 12px; font-weight: 700; white-space: nowrap; } .of-go em:empty, .of-go em:not(:empty) + small { display: none; }
+.of-new { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--eo-blue); } .of-new svg { width: 22px; height: 22px; }
+@media (hover: hover) { .of-go:hover, .of-new:hover { background: var(--eo-fill); } }
+:is(.of-go, .of-new):active { background: var(--eo-fill); } :is(.of-go, .of-new):focus-visible { outline: 2px solid var(--eo-blue); outline-offset: -2px; }
+.of-none { padding: 14px 10px; color: var(--eo-soft); font-size: 14px; }
+#main .of-find { margin: 0 0 14px; } #main .of-find input { min-height: 48px; }
+.of-groups > .off-hours { grid-column: 1 / -1; margin: 0; }
+.of-groups:not(:has(> .of-box:nth-child(3))) { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+@media (max-width: 1180px) { .of-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (max-width: 1180px) { .of-box:nth-child(3) + .off-hours { grid-column: auto; } }
+@media (max-width: 760px) { .of-groups.of-groups { grid-template-columns: minmax(0, 1fr); gap: 10px; } .of-box { padding-top: 12px; } .of-go { min-height: 54px; padding-block: 6px; } }
+#main #officeOutlets { padding: 0 14px 14px; } @media (min-width: 761px) { #main #officeOutlets .ol-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* ===================== 3.99.895: WHITE OR DARK MODE: the switch at the top of the menu (EMON HASAN, 2027-01-01) =====================
 /* ===================== 3.99.895: WHITE OR DARK MODE: the switch in the profile (EMON HASAN, 2027-01-01) =====================
    The dark colours are made from this file by tools/dark-css.mjs; rules for the dark mode only are in styles.dark.css. */
 @media screen {
@@ -8834,7 +8860,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #userPop .mode-sw button[aria-pressed=true] { background: var(--eo-blue); color: #fff; }
 }
 
-/* ===================== 3.99.899: THE INVENTORY PAGE (EMON HASAN, 2027-01-01: "Main goal is sales") ===================== */
+/* ===================== 3.99.901: THE INVENTORY PAGE (EMON HASAN, 2027-01-01: "Main goal is sales") ===================== */
 #stBody { display: grid; gap: 16px; } #stBody > .box { margin: 0; min-width: 0; }
 .pill.iv-done, .grid td .pill.iv-done { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 .pill.iv-done i { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: #fff; color: #1e8e3e; } #app .pill.iv-done .ic { width: 12px; height: 12px; color: #1e8e3e; fill: #1e8e3e; }

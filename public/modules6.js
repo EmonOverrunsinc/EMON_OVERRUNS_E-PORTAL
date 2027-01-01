@@ -44,39 +44,80 @@
   // EO-Office page: mini dashboard, QC Test tab, Collection Voucher tab
   // ======================================================================
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
-  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Collection Vouchers", "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["projects", "Projects", "projects"], ["insurance", "Coverage", "eooffice"], ["purchase", "Lot Purchases", "purchase"], ["billing", "Billing", "billing"], ["inventory", "E-Bills", "inventory"]]
+  const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["insurance", "Coverage", "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Collection Vouchers", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["billing", "Billing", "billing"], ["purchase", "Lot Purchases", "purchase"], ["inventory", "E-Bills", "inventory"], ["projects", "Projects", "projects"]]
     .filter((x) => E.hasModule(x[2]) && (!["eooffice", "purchase"].includes(x[2]) || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
-  // 3.99.158: MANILA OFFICE (was EO-Office): a card for every part on top, with its number
-  // 3.99.529: Employees and Payroll have their own menu (Employees)
-  const MNL = [["officeledger", "Office Ledger", "receipt", "Expenses of the office, counted in the Budget", "__office"], ["custorders", "Purchase Orders", "box", "Orders, boxes, deliveries and invoices", "eooffice"], ["creditmemos", "Credit Memos", "receipt", "Returns, credits and discounts", "creditmemos"],
-    ["projects", "Projects", "folder", "Projects and payments", "projects"], ["insurance", "Coverage", "shield", "Order coverage certificates", "eooffice"],
-    ["qctests", "QC Tests", "shield", "Quality checks of the goods", "eooffice"], ["cvouchers", "Collection Vouchers", "wallet", "Money to collect and collected", "eooffice"],
-    // SQL 270: these three came from the Dhaka office
-    ["purchase", "Lot Purchases", "order", "Purchase requests, negotiations and approvals", "purchase"], ["billing", "Billing", "building", "Company payments and vouchers", "billing"],
-    ["inventory", "E-Bills", "box", "Shipment bills, release status and payments", "inventory"]];
+  // 3.99.900: THE OFFICE PAGE, EASY TO FIND (EMON HASAN: "office UI all function finding hard"): the functions stand in three
+  // groups, one short line each, with a + that starts a new record and a gold mark when something waits. The box on top
+  // finds every function by its name or by another word for it, the ones of the Employees and Settings menus too.
+  const staff = (m) => () => E.isStaff() && E.hasModule(m), may = (m) => () => E.hasModule(m), adds = (m) => () => E.canWrite(m), boss = () => E.isAdmin();
+  // [page, name, icon, what it is, who sees it, other words, [page of the +, its name, who adds]]
+  const OFFICE = [
+    ["Orders and Boxes", [
+      ["custorders", "Purchase Orders", "box", "Orders, deliveries, invoices", staff("eooffice"), "customer order po delivery ship", ["newcustorder", "New Purchase Order", adds("eooffice")]],
+      ["soldboxes", "Sold Boxes", "t_sell", "Boxes sold and in stock", staff("eooffice"), "carton serial"],
+      ["boxsheet", "Box Sheet", "t_inventory_2", "Every box and its record", boss, "carton serial batch add box"],
+      ["insurance", "Coverage", "shield", "Order coverage certificates", staff("eooffice"), "insurance premium"],
+      ["qctests", "QC Tests", "t_task_alt", "Quality checks of the goods", staff("eooffice"), "quality pass fail sticker", ["newqc", "New QC Test", adds("eooffice")]]]],
+    ["Money", [
+      ["cvouchers", "Collection Vouchers", "wallet", "Money to collect and collected", staff("eooffice"), "cash receive payment cv", ["newcollection", "New Collection Voucher", adds("eooffice")]],
+      ["creditmemos", "Credit Memos", "t_assignment_return", "Returns, credits, discounts", may("creditmemos"), "refund return record", ["newcreditmemo", "New Credit Memo", adds("creditmemos")]],
+      ["billing", "Billing", "building", "Pay companies, vouchers", may("billing"), "supplier pay bill voucher modina", ["newvoucher", "New Payment", adds("billing")]],
+      ["officeledger", "Office Ledger", "receipt", "Expenses of the office", () => !!(S.mainDirector || S.budgetOpen), "expense internet rent electricity cost spending"]]],
+    ["Buying and Projects", [
+      ["purchase", "Lot Purchases", "t_shopping_cart", "Requests and approvals", staff("purchase"), "buy supplier lot", ["newpurchase", "New Lot Purchase", staff("purchase")]],
+      ["inventory", "E-Bills", "t_local_shipping", "Shipment bills and release", may("inventory"), "shipping stock bill bdt", ["newstockbill", "New E-Bill", adds("inventory")]],
+      ["projects", "Projects", "folder", "Projects and their payments", may("projects"), "work", ["newproject", "New Project", adds("projects")]]]]];
+  // only for the find box: what people look for in the office and what stands in another menu
+  const NEARBY = [
+    ["employees", "Employees", "t_group", "Employees", may("employees"), "staff worker people"],
+    ["applications", "Applications", "t_description", "Employees", boss, "new employee hire job"],
+    ["idcards", "ID Cards", "t_id_card", "Employees", boss, "eoid card nfc"],
+    ["payroll", "Payroll", "t_account_balance_wallet", "Employees", may("employees"), "salary payslip pay wage"],
+    ["printreqs", "Print Requests", "print", "Employees", boss, "paper"],
+    ["tracking", "Locations", "pin", "Settings", boss, "gps tracking map office place opening times"],
+    ["requests", "Requests", "check", "Other", () => boss() || !!S.requestKinds?.length, "approve approval"],
+    ["forms", "Forms", "download", "Other", () => true, "print blank paper download"],
+    ["verify", "Verification", "shield", "Other", () => true, "trx check document"]];
+  const waits = (t, word, f) => () => f(sb.from(t).select("id", { count: "exact", head: true })).then((r) => (r.error || !r.count ? "" : `${r.count} ${word}`));
   const mnlCount = {
-    officeledger: () => sb.from("office_expenses").select("id", { count: "exact", head: true }).eq("status", "saved").gte("exp_date", `${thisMonth()}-01`).then((r) => (r.error ? "" : `${E.many(r.count || 0, "expense")} this month`)),
-    qctests: () => sb.from("qc_tests").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} QC test${r.count === 1 ? "" : "s"}`)),
-    cvouchers: () => sb.from("collection_vouchers").select("id", { count: "exact", head: true }).eq("status", "unpaid").gte("pay_by", E.isoToday())
-      .then((r) => (r.error ? "" : r.count ? `${r.count} to collect` : "Nothing to collect")),
-    custorders: () => sb.from("customer_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "approved"]).then((r) => (r.error ? "" : r.count ? `${r.count} open order${r.count === 1 ? "" : "s"}` : "No open orders")),
-    creditmemos: () => sb.from("credit_memos").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
-    projects: () => sb.from("projects").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} project${r.count === 1 ? "" : "s"}`)),
-    purchase: () => sb.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", ["pending", "negotiation"]).then((r) => (r.error ? "" : r.count ? `${r.count} waiting for approval` : "Nothing waiting")),
-    billing: () => sb.from("pay_companies").select("id", { count: "exact", head: true }).then((r) => (r.error ? "" : `${r.count || 0} compan${r.count === 1 ? "y" : "ies"}`)),
-    inventory: () => sb.from("stock_bills").select("id", { count: "exact", head: true }).neq("status", "paid").then((r) => (r.error ? "" : r.count ? `${r.count} not paid yet` : "All paid")),
-    insurance: () => sb.from("order_insurance").select("id", { count: "exact", head: true }).in("status", ["unpaid", "review"]).then((r) => (r.error ? "" : r.count ? `${r.count} to check` : "Nothing to check"))
+    cvouchers: waits("collection_vouchers", "to collect", (q) => q.eq("status", "unpaid").gte("pay_by", E.isoToday())),
+    custorders: waits("customer_orders", "open", (q) => q.in("status", ["pending", "approved"])),
+    creditmemos: waits("credit_memos", "waiting", (q) => q.eq("status", "pending")),
+    purchase: waits("purchase_orders", "waiting", (q) => q.in("status", ["pending", "negotiation"])),
+    inventory: waits("stock_bills", "not paid", (q) => q.neq("status", "paid")),
+    insurance: waits("order_insurance", "to check", (q) => q.in("status", ["unpaid", "review"]))
   };
+  const offRow = ([k, l, icon, say, , , add], mark = "") => `<li class="of-row"><a class="of-go" href="#${k}"><span class="reg-ic">${ic(icon)}</span><span class="of-t"><b>${esc(l)}</b>${mark}<small>${esc(say)}</small></span></a>${
+    add?.[2]() ? `<a class="of-new" href="#${add[0]}" aria-label="${esc(add[1])}" title="${esc(add[1])}">${ic("plus")}</a>` : ""}</li>`;
+  // what the find box shows: every word typed must begin a word of the name, or of the other words for it
+  function officeFind(q, groups) {
+    const words = q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    if (!words.length) return null;
+    const all = [...groups.flatMap(([g, rows]) => rows.flatMap((r) => [[r[0], r[1], r[2], g, null, r[5]], ...(r[6]?.[2]() ? [[r[6][0], r[6][1], "plus", r[1], null, `add ${r[5]}`]] : [])])), ...NEARBY.filter((r) => r[4]())];
+    const hit = (text) => { const has = text.toLowerCase().split(/[^a-z0-9]+/); return words.every((w) => has.some((h) => h.startsWith(w))); };
+    const byName = all.filter((r) => hit(`${r[1]} ${r[1].replace("-", "")}`));
+    return [...byName, ...all.filter((r) => !byName.includes(r) && hit(`${r[1]} ${r[3]} ${r[5]}`))];
+  }
   // 3.99.638: no Office Vouchers page (Collection Vouchers does it; EOID applications are in Employees)
   V.officevouchers = () => location.replace("#cvouchers");
   // 3.99.634: QC Tests and Collection Vouchers have their own pages (they were 2 tabs on this page)
   V.eooffice = async (tab, month) => {
     if (tab === "qc" || tab === "cv") { location.replace(tab === "qc" ? "#qctests" : `#cvouchers${month ? "/" + month : ""}`); return; }
-    const cards = MNL.filter((x) => (x[4] === "__office" ? !!(S.mainDirector || S.budgetOpen) : E.hasModule(x[4]) && (!["eooffice", "purchase"].includes(x[4]) || E.isStaff())));
-    E.shell("eooffice", "Manila Office", `<section class="off-hours" id="offHours" hidden></section><section class="off-door" id="offDoor" hidden></section><div class="reg-cards mnl-cards">${cards.map(([k, l, icon, say]) => `<a class="reg-card" href="#${k}"><span class="reg-ic">${ic(icon)}</span><div><b>${esc(l)}</b><small>${esc(say)}</small><em id="mnlN-${k}"></em></div><span class="reg-go">${ic("next")}</span></a>`).join("")}</div>
+    const groups = OFFICE.map(([g, rows]) => [g, rows.filter((r) => r[4]())]).filter(([, rows]) => rows.length);
+    E.shell("eooffice", "Manila Office", `<section class="off-door" id="offDoor" hidden></section>
+      <form class="find-row of-find" id="ofForm" role="search"><input type="search" id="ofQ" placeholder="Find a function, e.g. voucher" aria-label="Find a function of the office" autocomplete="off"></form>
+      <ul class="of-list of-hits" id="ofHits" aria-live="polite" hidden></ul>
+      <div class="of-groups" id="ofGroups">${groups.map(([g, rows]) => `<section class="of-box"><h3>${esc(g)}</h3><ul class="of-list">${rows.map((r) => offRow(r, `<em id="mnlN-${r[0]}"></em>`)).join("")}</ul></section>`).join("")}<section class="off-hours" id="offHours" hidden></section></div>
       ${E.hasModule("outlets") ? '<section class="box"><h3>Manila Stores</h3><div id="officeOutlets"></div></section>' : ""}
       <section class="prize-pool" id="dPrize" hidden></section>
 `);
+    const showHits = () => {
+      const hits = officeFind($("#ofQ").value, groups), box = $("#ofHits");
+      $("#ofGroups").hidden = !!hits; box.hidden = !hits;
+      box.innerHTML = !hits ? "" : hits.map((r) => offRow(r)).join("") || `<li class="of-none">Nothing found. To find a record, use Search at the top.</li>`;
+    };
+    $("#ofQ").oninput = showHits;
+    $("#ofForm").onsubmit = (e) => { e.preventDefault(); const a = $("#ofHits:not([hidden]) a"); if (a) location.hash = a.getAttribute("href"); };
     E.outletsBox?.($("#officeOutlets"), { account: true }); E.officeHoursBox?.($("#offHours")); // 3.99.583
     E.officeDoor?.($("#offDoor")); // SQL 270: OPEN, only near the office
     // 3.99.250: the prize pool, on the office page. 3.99.684: only EMON HASAN and the employees assigned to the office
@@ -95,7 +136,7 @@
       el.hidden = false;
     }, () => {});
     const here = E.stillHere();
-    cards.forEach(([k]) => mnlCount[k] && mnlCount[k]().then((t) => { if (here() && $(`#mnlN-${k}`)) $(`#mnlN-${k}`).textContent = t; }, () => {}));
+    groups.flatMap(([, rows]) => rows).forEach(([k]) => mnlCount[k] && mnlCount[k]().then((t) => { if (here() && $(`#mnlN-${k}`)) $(`#mnlN-${k}`).textContent = t; }, () => {}));
   };
   async function eoSection(k, month) {
     const qcPage = k === "qc";

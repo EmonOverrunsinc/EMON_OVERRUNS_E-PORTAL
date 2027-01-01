@@ -1,4 +1,4 @@
--- 362: THE INVENTORY PAGE IS ABOUT SALES (3.99.899), for EMON HASAN only
+-- 362: THE INVENTORY PAGE IS ABOUT SALES (3.99.901), for EMON HASAN only
 --  * what was sold: today, this month, this year, each of the last 6 months, and each product (sold, and what is still left)
 --  * every sold box in one list, with its day, customer, invoice and amount
 --  * a box marked sold in any way is counted: on a completed order, or by a date, a price or an invoice no in the Box Sheet.
