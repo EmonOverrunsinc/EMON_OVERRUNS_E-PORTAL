@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.895"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.898"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.895"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.898"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2165,7 +2165,7 @@
 
   // 3.99.489: the X at the top of the menu closes it (one listener for the whole page, so it works after the menu is drawn again)
   document.addEventListener("click", (e) => { if (e.target.closest?.("#drawerX")) drawerOpen(false); });
-  // 3.99.895: WHITE OR DARK MODE: the switch at the top of the menu (theme.js changes the stylesheet and keeps the choice)
+  // 3.99.895: WHITE OR DARK MODE: the switch in the profile, under the picture at the top right (theme.js changes the stylesheet and keeps the choice)
   document.addEventListener("click", async (e) => {
     const b = e.target.closest?.(".mode-sw button"); if (!b || !window.EOTheme) return;
     const show = () => $$(".mode-sw button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === window.EOTheme.get())));
@@ -2443,6 +2443,7 @@
         <div class="pop" id="mailPop" hidden><div class="pop-head">Notifications</div><div id="mailList">${busy()}</div></div>
         <div class="pop" id="userPop" hidden>
           <div class="pop-head${S.employee?.status === "active" ? " assigned-person" : ""}"><span class="assigned-profile-name">${esc(S.profile.full_name || "")}</span><small>${esc(S.session.user.email)} · ${off ? offBadge(S.empId) : titleHtml(S.profile.role, S.position, S.employee?.status === "active")}</small></div>
+          <div class="mode-sw" role="group" aria-label="White or dark mode">${[["white", "sun", "White"], ["dark", "moon", "Dark"]].map(([m, i, t]) => `<button type="button" data-mode="${m}" aria-pressed="${window.EOTheme?.get() === m}">${ic(i)}<span>${t}</span></button>`).join("")}</div>
           ${off ? "" : `<a href="#profile">${ic("user")} My Profile</a>`}
           <button type="button" id="chPw">${ic("key")} Change Password</button>
           ${window.EOApp?.menu ? `<button type="button" id="upAppMenu">${ic("box")} App Menu (scanner, about)</button>` : ""}
@@ -2455,7 +2456,6 @@
         <nav class="drawer" id="drawer" aria-label="Main menu">
           <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(APP)}</b><small>V ${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
-          <div class="mode-sw" role="group" aria-label="White or dark mode">${[["white", "sun", "White"], ["dark", "moon", "Dark"]].map(([m, i, t]) => `<button type="button" data-mode="${m}" aria-pressed="${window.EOTheme?.get() === m}">${ic(i)}<span>${t}</span></button>`).join("")}</div>
           ${main}
           ${off ? "" : `<div class="drawer-sep" style="--i:${items.length}">Other</div>`}
           ${other}
