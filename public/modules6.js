@@ -46,7 +46,7 @@
   // The pages of EO-Office: QC Test and Collection Voucher (this page), Employees and Payroll (3.23), Credit Memo and Project (3.24: no Job Applications / Job Positions)
   const eoTabs = (on) => `<nav class="subnav reg-nav" aria-label="Manila office sections">${[["eooffice", `${ic("shield")} Manila Office`, "eooffice"], ["custorders", "Purchase Orders", "eooffice"], ["insurance", "Coverage", "eooffice"], ["qctests", "QC Tests", "eooffice"], ["cvouchers", "Collection Vouchers", "eooffice"], ["creditmemos", "Credit Memos", "creditmemos"], ["billing", "Billing", "billing"], ["purchase", "Lot Purchases", "purchase"], ["inventory", "E-Bills", "inventory"], ["projects", "Projects", "projects"]]
     .filter((x) => E.hasModule(x[2]) && (!["eooffice", "purchase"].includes(x[2]) || E.isStaff())).map(([k, l]) => `<a href="#${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
-  // 3.99.896: THE OFFICE PAGE, EASY TO FIND (EMON HASAN: "office UI all function finding hard"): the functions stand in three
+  // 3.99.900: THE OFFICE PAGE, EASY TO FIND (EMON HASAN: "office UI all function finding hard"): the functions stand in three
   // groups, one short line each, with a + that starts a new record and a gold mark when something waits. The box on top
   // finds every function by its name or by another word for it, the ones of the Employees and Settings menus too.
   const staff = (m) => () => E.isStaff() && E.hasModule(m), may = (m) => () => E.hasModule(m), adds = (m) => () => E.canWrite(m), boss = () => E.isAdmin();

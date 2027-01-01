@@ -1,4 +1,4 @@
-// 3.99.895: WHITE OR DARK MODE (EMON HASAN, 2027-01-01). The switch is at the top of the menu (app.js). Each device keeps its
+// 3.99.895: WHITE OR DARK MODE (EMON HASAN, 2027-01-01). The switch is in the profile (app.js). Each device keeps its
 // own choice; without one it is white. This small file runs before the page is drawn, so a dark portal never flashes white.
 // Dark mode is another stylesheet in the same place (tools/dark-css.mjs makes it); papers and printing stay white in it.
 (() => {
@@ -11,6 +11,7 @@
     root.dataset.theme = now;
     const bar = document.querySelector("meta[name=theme-color]");
     if (bar) bar.content = now === "dark" ? "#16294f" : "#1d4fb0";
+    try { window.EOAndroid?.darkMode?.(now === "dark"); } catch (_) { /* the Android app before 3.21 */ }
   };
   // the stylesheet of this mode in the place of the one that is there; the old one stays until the new one is in
   let turn = 0;

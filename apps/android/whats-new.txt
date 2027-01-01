@@ -1,1 +1,1 @@
-• The app is now named EMON OVERRUNS ONE, and EO ONE under its icon. Your login and your records stay the same
+• In dark mode the edges around the page are dark, too
