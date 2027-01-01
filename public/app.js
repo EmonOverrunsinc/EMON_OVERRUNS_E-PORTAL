@@ -6,7 +6,7 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.894"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.895"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
   const BUILD = "3.99.894"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
@@ -103,12 +103,13 @@
     cssStarted = true;
     const pre = document.getElementById("cssFull"), l = document.createElement("link");
     let over = false;
-    const done = (ok) => { if (over) return; over = true; if (ok) cssFirst.remove(); cssReady(); };
-    l.rel = "stylesheet";
+    const old = [...document.querySelectorAll("link.eo-css")]; // 3.99.895: the white or the dark one (theme.js)
+    const done = (ok) => { if (over) return; over = true; if (ok) old.forEach((x) => x.remove()); cssReady(); };
+    l.rel = "stylesheet"; l.className = "eo-css";
     l.href = pre ? pre.href : "styles.min.css";
     l.onload = () => done(true);
     l.onerror = () => done(false); // the small one stays: the page still opens
-    cssFirst.after(l); // after the small one: the full stylesheet decides, as before
+    (old[old.length - 1] || document.head.lastElementChild).after(l); // after the small one: the full stylesheet decides, as before
     setTimeout(() => done(false), 10000); // a very slow connection: the page opens anyway
     return fullCss;
   }
@@ -530,6 +531,9 @@
   // by the style rule html { touch-action: pan-x pan-y } and the viewport setting, so scrolling stays smooth
   // 3.99.622: Google Material Symbols (Rounded, Apache 2.0), stored here: no download, sharp at any size
   const ICONS = {
+    // 3.99.895: white and dark mode
+    sun: '<path d="M480-360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm0 80q-83 0-141.5-58.5T280-480q0-83 58.5-141.5T480-680q83 0 141.5 58.5T680-480q0 83-58.5 141.5T480-280ZM200-440H40v-80h160v80Zm720 0H760v-80h160v80ZM440-760v-160h80v160h-80Zm0 720v-160h80v160h-80ZM256-650l-101-97 57-59 96 100-52 56Zm492 496-97-101 53-55 101 97-57 59Zm-98-550 97-101 59 57-100 96-56-52ZM154-212l101-97 55 53-97 101-59-57Z"/>',
+    moon: '<path d="M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q14 0 27.5 1t26.5 3q-41 29-65.5 75.5T444-660q0 90 63 153t153 63q55 0 101-24.5t75-65.5q2 13 3 26.5t1 27.5q0 150-105 255T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Z"/>',
     // 3.99.656: Google Material Symbols (rounded) for the tab tiles: each tab its own icon
     t_account_balance_wallet: '<path d="M180-233v53-600 547Zm0 113q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v134h-60v-134H180v600h600v-133h60v133q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm358-173q-30.52 0-52.26-21.44Q464-335.89 464-366v-227q0-30.11 21.74-51.56Q507.48-666 538-666h270q30.53 0 52.26 21.44Q882-623.11 882-593v227q0 30.11-21.74 51.56Q838.53-293 808-293H538Zm284-60v-253H524v253h298Zm-124.5-81.96Q716-453.92 716-481q0-26.25-19-44.63Q678-544 652-544t-45 18.37q-19 18.38-19 44.63 0 27.08 18.74 46.04Q625.47-416 652.24-416q26.76 0 45.26-18.96Z"/>',
     t_account_box: '<path d="M180-217q60-56 136-90.5T480-342q88 0 164 34.5T780-217v-563H180v563Zm400-244q40-40 40-98t-40-98q-40-40-98-40t-98 40q-40 40-40 98t40 98q40 40 98 40t98-40ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm43-60h513q-62-53-125.5-77.5T480-282q-67 0-130.5 24.5T223-180Zm204-324q-23-23-23-55t23-55q23-23 55-23t55 23q23 23 23 55t-23 55q-23 23-55 23t-55-23Zm53 5Z"/>',
@@ -2094,16 +2098,16 @@
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
     { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777; 3.99.822: the office employees too, to look only
-    { k: "manufacturing", icon: "factory", label: "Manufacturing", g: "Manufacturing" }, // 3.99.738: the main work, first
-    { k: "stock", icon: "warehouse", label: "Inventory", g: "Manufacturing", main: true }, // 3.99.787
+    { k: "stock", icon: "warehouse", label: "Inventory", main: true }, // 3.99.787; 3.99.895: no heading over it
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
     { k: "invoices", icon: "doc", label: "Invoices", g: "Sales" },
     { k: "payments", icon: "wallet", label: "Payments", g: "Sales" },
     { k: "outlets", icon: "building", label: "Stores", g: "Sales" }, // 3.99.116: the shops
     { k: "employees", icon: "users", label: "Employees", g: "Office" }, // 3.99.529: its own menu and dashboard (was inside Manila Office)
-    { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" }, // 3.99.158: was EO-Office
-    { k: "officeledger", icon: "receipt", label: "Office Ledger", g: "Office", main: true }, // 3.99.831: the expenses of the office, for the same people as the Budget
-    { k: "modina", icon: "globe", label: "Modina Fashion", g: "Office" } // SQL 270: the company page of MODINA FASHION (no Dhaka office any more)
+    { k: "eooffice", icon: "shield", label: "Manila Office", g: "Office" } // 3.99.158: was EO-Office
+    // 3.99.895: Manufacturing, Office Ledger and Modina Fashion are off the menu (EMON HASAN's red marks, 2027-01-01). The pages, the
+    // records and what counts them stay: Manufacturing opens from Inventory, Modina Fashion from Manufacturing and Billing, Office
+    // Ledger from Manila Office, the Budget and the dashboard.
   ];
   // 3.2: EO-Office holds QC Test, Collection Voucher, Job Applications, Job Positions, Credit Memo and Project: it opens for anyone who may open one of them
   const EO_MODULES = ["eooffice", "creditmemos", "projects", "billing", "purchase", "inventory", "outlets"]; // SQL 270: with Lot Purchases, Billing and E-Bills
@@ -2161,6 +2165,14 @@
 
   // 3.99.489: the X at the top of the menu closes it (one listener for the whole page, so it works after the menu is drawn again)
   document.addEventListener("click", (e) => { if (e.target.closest?.("#drawerX")) drawerOpen(false); });
+  // 3.99.895: WHITE OR DARK MODE: the switch at the top of the menu (theme.js changes the stylesheet and keeps the choice)
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest?.(".mode-sw button"); if (!b || !window.EOTheme) return;
+    const show = () => $$(".mode-sw button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === window.EOTheme.get())));
+    await loadFullCss();
+    const turn = window.EOTheme.set(b.dataset.mode); show();
+    if (!(await turn)) { show(); toast("No internet. Try again.", true); }
+  });
   // 3.99.574: THE MENU STAYS AT THE TOP (computer, iPad): the side menu does not scroll away with a long page; it stays
   // under the top bar with its own scrolling. The heights of the top bar and the status bar are given to the styles.
   let frameRo = null;
@@ -2443,6 +2455,7 @@
         <nav class="drawer" id="drawer" aria-label="Main menu">
           <div class="drawer-head">${logoHtml("drawer-logo")}<div><b>${esc(APP)}</b><small>V ${VERSION}</small></div>
             <button type="button" class="drawer-x" id="drawerX" aria-label="Close the menu" title="Close the menu">${ic("x")}</button></div>
+          <div class="mode-sw" role="group" aria-label="White or dark mode">${[["white", "sun", "White"], ["dark", "moon", "Dark"]].map(([m, i, t]) => `<button type="button" data-mode="${m}" aria-pressed="${window.EOTheme?.get() === m}">${ic(i)}<span>${t}</span></button>`).join("")}</div>
           ${main}
           ${off ? "" : `<div class="drawer-sep" style="--i:${items.length}">Other</div>`}
           ${other}
