@@ -3345,7 +3345,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       { label: "Amount", num: true, get: (r) => peso(r.amount) }], (r) => "collection/" + r.id]);
     // 3.99.545: the search is one record's exact number (invoice, receipt, voucher, account, employee, QC, application no):
     // open that record straight away (no list)
-    const T = E.bareNo(t), eq = (v) => v != null && E.bareNo(v) === T;
+    const T = E.bareNo(E.recNo(t)), eq = (v) => v != null && E.bareNo(v) === T;
     const exact = [...(iv.data || []).filter((r) => eq(r.invoice_no)).map((r) => "invoice/" + r.id), ...pays.filter((r) => eq(r.receipt_no)).map((r) => "payment/" + r.id),
       ...(vo.data || []).filter((r) => eq(r.voucher_no)).map((r) => "voucher/" + r.id), ...custs.filter((r) => eq(r.account_no) || eq(r.public_ident)).map((r) => "customer/" + r.id),
       ...(em.data || []).filter((r) => eq(r.employee_no) || eq(E.eoidNo(r.employee_no))).map((r) => "employee/" + r.id), ...(qc.data || []).filter((r) => eq(r.qc_no)).map((r) => "qc/" + r.id),

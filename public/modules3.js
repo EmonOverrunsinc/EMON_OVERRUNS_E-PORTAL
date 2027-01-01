@@ -549,7 +549,7 @@
       t = E.recNo(t); // 3.99.809: typed with or without its dashes
       // 3.21: an employee ID card is checked by its full code; only the card no shows (the code never goes into the address)
       if (/^EMONID\|/i.test(t) && E.cardCheck) {
-        $("#vfCode").value = (t.split("|")[1] || "").toUpperCase();
+        $("#vfCode").value = E.eoShort((t.split("|")[1] || "").toUpperCase());
         if (/^verify\/./.test(decodeURIComponent(location.hash.slice(1)))) history.replaceState(null, "", "#verify");
         $("#vfResult").innerHTML = `<div class="vf-wait">${busy("Checking the ID card")}</div>`;
         const r = await E.cardCheck(t);
@@ -583,7 +583,8 @@
         const cv = await E.cvVerify(t);
         if (cv) { if ($("#vfResult")) { $(".verify-hero").hidden = true; window.scrollTo(0, 0); $("#vfResult").innerHTML = cv; certButton(); } return; }
       }
-      $("#vfCode").value = t.replace(/^.*#verify\//i, "");
+      t = E.recNo(t.replace(/^.*#verify\//i, ""));
+      $("#vfCode").value = E.eoShort(t);
       // 3.99.93: the 16 digits of a security sticker: what it belongs to
       const sealNo = $("#vfCode").value.replace(/[\s-]/g, "");
       if (/^\d{16}$/.test(sealNo)) {
@@ -602,7 +603,7 @@
       // 3.72: an insurance certificate (INS-…) or an order with coverage (OR-…)
       const insHtml = await E.insVerify?.($("#vfCode").value);
       if (insHtml) { if ($("#vfResult")) { $(".verify-hero").hidden = true; $("#vfResult").innerHTML = insHtml; certButton(); } return; }
-      let shown = $("#vfCode").value;
+      let shown = E.recNo($("#vfCode").value);
       if (decodeURIComponent(location.hash.slice(1)) !== "verify/" + shown) history.replaceState(null, "", "#verify/" + encodeURIComponent(shown));
       // 3.99.403: a new document code (INV / ACK / COV / CLN / RPT-2026-0001) is checked by its record's number
       if (/^(INV|ACK|COV|CLN|RPT|CSH|ORD|BUY|PVC|PSL|QCT|SOA|PRJ)[-\s]?\d{4}[-\s]?\d{4,}$/i.test(t)) { const { data: old } = await Promise.resolve(sb.rpc("doc_code_old", { p_code: t })).then((r) => r, () => ({ data: null })); if (old) t = old; }
@@ -620,7 +621,7 @@
         const paper = check._paper ? null : await sb.rpc("paper_check", { p_no: shown }).then((r) => r.data, () => null);
         if (paper?.found) return showPaper(paper);
         out.innerHTML = `<div class="vf-bad"><div class="vf-seal">✖</div><div class="vf-title">NO RECORD FOUND</div>
-          <div class="vf-sub">“${esc(shown)}” is not a record of ${esc(E.C.company.name)}. Check the number and try again.</div></div>`;
+          <div class="vf-sub">“${esc(E.eoShort(shown))}” is not a record of ${esc(E.C.company.name)}. Check the number and try again.</div></div>`;
         return;
       }
       const checked = new Date();
