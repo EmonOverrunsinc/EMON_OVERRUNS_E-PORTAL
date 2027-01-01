@@ -1,0 +1,23 @@
+/* 3.99.895: RULES FOR THE DARK MODE ONLY. Everything else of the dark mode is made from styles.css by tools/dark-css.mjs.
+   The colours here are final (they are not changed again). Inside @media screen: printing stays white. */
+@media screen {
+  html, body { background: #0d1420; }
+  /* the bar at the top: a deep blue, the gold line stays */
+  #app#app#app .topbar.topbar, html.eo-overlay #app#app#app .topbar.topbar { background: #16294f; }
+  #app#app#app .topbar.topbar .avatar-btn { background: #24406f; color: #fff; }
+  /* the icon of the yellow Scan button */
+  #app .topbar.topbar .scanbtn.scanbtn svg.ic.ic.ic { fill: #1b2740 !important; color: #1b2740 !important; }
+  /* the gold title beside a name */
+  #app#app .tbadge.tb-gold :is(b, svg, svg.ic) { color: #1b2740 !important; fill: #1b2740 !important; }
+  /* the step that is open now */
+  .ap5 > li.now > i svg { fill: #cfe0ff; color: #cfe0ff; }
+  /* logos with dark words keep a white ground */
+  #app .drawer-head .drawer-logo.drawer-logo { background: #fff; }
+  /* the sales chart: the space around the trend line has the colour of the card */
+  .cx-ma-halo { stroke: #1a202d; }
+  /* the coverage paper takes its word colour from the page around it */
+  .insx { color: #1d1d1f; }
+  /* the map, a little softer */
+  .leaflet-tile-pane { filter: brightness(.82); }
+}
+@media screen and (max-width: 899px) { #app .topbar.topbar .scanbtn.scanbtn svg.ic.ic.ic { fill: #95bafe !important; color: #95bafe !important; } } /* on a phone it has no yellow */

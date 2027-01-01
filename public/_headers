@@ -87,6 +87,12 @@
   Cache-Control: public, max-age=31536000, immutable
 /styles.first.min.css
   Cache-Control: public, max-age=31536000, immutable
+/styles.dark.min.css
+  Cache-Control: public, max-age=31536000, immutable
+/styles.dark.first.min.css
+  Cache-Control: public, max-age=31536000, immutable
+/theme.js
+  Cache-Control: public, max-age=31536000, immutable
 /modules.min.js
   Cache-Control: public, max-age=31536000, immutable
 /modules2.min.js

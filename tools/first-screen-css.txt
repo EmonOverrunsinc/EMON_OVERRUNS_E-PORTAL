@@ -184,8 +184,8 @@
 @media screen and (max-width: 899px)§body.drawer-open > .quick-add
 @media screen and (min-width: 601px)§#main table.grid th
 @media screen and (min-width: 900px)§#app #drawer
-@media screen and (min-width: 900px)§#app .drawer-head .drawer-x
 @media screen and (min-width: 900px)§#app .drawer-head
+@media screen and (min-width: 900px)§#app .drawer-head .drawer-x
 @media screen and (min-width: 900px)§#app .drawer-head b
 @media screen and (min-width: 900px)§#app .topbar
 @media screen and (min-width: 900px)§#app .topbar .avatar-btn
@@ -247,6 +247,9 @@
 @media screen§#app#app .topbar .iconbtn,#app#app .topbar #tbMenu.iconbtn
 @media screen§#app#app .topbar :is(.tb-search, .tb-search:focus-within)
 @media screen§#app#app .topbar,html.eo-overlay #app#app .topbar
+@media screen§#drawer .mode-sw
+@media screen§#drawer .mode-sw button
+@media screen§#drawer .mode-sw button .ic
 @media screen§#main .box > h3
 @media screen§#main .box > h3 > .box-link
 @media screen§#main .box > h3 > .ic
@@ -395,6 +398,7 @@
 §*
 §.avatar-btn
 §.avatar-btn > img,.avatar-btn > span
+§.avatar-btn.has-update::after
 §.big
 §.boot
 §.boot b
