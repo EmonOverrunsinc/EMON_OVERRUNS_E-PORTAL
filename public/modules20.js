@@ -475,41 +475,63 @@
     };
   }
 
-  // ---------- INVENTORY (3.99.787, SQL 327: inventory_book), EMON HASAN only ----------
-  // Where the goods are now, from the factory to the stores, and each product: what is left, what sells and how long it lasts
-  const MARK = { out: ["overdue", "OUT OF STOCK"], low: ["partial", "LOW"], slow: ["pending", "NOT SELLING"], ok: ["paid", "OK"], none: ["", ""] };
+  // ---------- INVENTORY (3.99.897, SQL 362: inventory_sales, inventory_sold), EMON HASAN only ----------
+  // EMON HASAN, 2027-01-01: the goal of this page is SALES. First what was sold, then each product (how many of its boxes are sold)
+  // and every sold box with SOLD FINISHED. No low stock, no days left: of the stock only what can still be sold is told
+  E.soldPill = () => `<span class="pill bx-sold iv-done">SOLD FINISHED <i>${ic("check")}</i></span>`;
   V.stock = async () => {
     if (!E.S.mainDirector) { location.hash = "dashboard"; return; }
     E.shell("stock", "Inventory", `<div id="stBody">${busy()}</div>`);
     const here = E.stillHere();
-    const { data: d, error } = await sb.rpc("inventory_book");
+    const [{ data: d, error }, first] = await Promise.all([sb.rpc("inventory_sales"), sb.rpc("inventory_sold", { p_find: "", p_from: 0 })]);
     if (!here()) return;
     if (error || !d) {
       const old = !error || /PGRST202|schema cache|does not exist/i.test(`${error.code} ${error.message}`);
-      $("#stBody").innerHTML = `<div class="empty">${old ? "The Inventory page is not ready: server update 327 is missing." : esc(E.whyText(error))}</div>`;
+      $("#stBody").innerHTML = `<div class="empty">${old ? "The Inventory page is not ready: server update 362 is missing." : esc(E.whyText(error))}</div>`;
       return;
     }
-    const f = d.factory || {}, b = d.boxes || {}, s = d.stores || {}, all = d.products || [];
-    const card = (icon, label, n, sub, href) => `<a href="#${href}">${ic(icon)}<small>${label}</small><b>${qtyText(n)} pcs</b><em>${sub}</em></a>`;
-    const boxes = (k) => `${qtyText(b[k]?.boxes)} box${num(b[k]?.boxes) === 1 ? "" : "es"}`;
-    const group = (title, cards) => `<section class="st-g"><h3>${title}</h3><div>${cards.join("")}</div></section>`;
-    const count = (k) => all.filter((p) => p.mark === k).length;
+    const s = d.sold || {}, l = d.left || {}, all = d.products || [], done = (p) => num(p.sold) > 0 && !num(p.boxes_left);
+    const boxes = (n) => `${qtyText(n)} box${num(n) === 1 ? "" : "es"}`, sales = (n) => `${qtyText(n)} sale${num(n) === 1 ? "" : "s"}`;
+    const kpi = (k, x, more = "") => `<div class="an-kpi"><small>${k}</small><b>${php(x?.amount)}</b><span class="an-ch">${boxes(x?.boxes)} · ${qtyText(x?.pcs)} pcs</span>${more}</div>`;
+    const left = (icon, label, n, href) => `<a href="#${href}">${ic(icon)}<span>${label}</span><b>${boxes(n)}</b></a>`;
+    const note = [num(s.all?.no_price) ? `${sales(s.all.no_price)} without a price` : "", num(d.no_day) ? `${boxes(d.no_day)} without a date` : ""].filter(Boolean).join(" · ");
     $("#stBody").innerHTML = `
-      <div class="st-flow">${group("Factory", [card("t_shopping_cart", "To receive", f.receive, "bought, not arrived", "manufacturing"), card("factory", "In work", f.work, "in the warehouse of Modina", "manufacturing"), card("check", "Completed", f.ready, "not in a box yet", "manufacturing")])}
-        ${group("Boxes", [card("box", "Prepared", b.prepared?.pcs, boxes("prepared"), "boxsheet"), card("t_local_shipping", "Shipped", b.shipped?.pcs, boxes("shipped"), "boxsheet"), card("warehouse", "Ready to sell", b.stock?.pcs, boxes("stock"), "boxsheet"), card("receipt", "On order", b.order?.pcs, boxes("order"), "custorders")])}
-        ${group("Stores", [card("building", "In the stores", s.pcs, `${qtyText(s.counted)} of ${qtyText(s.stores)} stores counted`, "storestock")])}</div>
-      ${box("Products", "Sold is the last 90 days. At this speed, the ready stock lasts the days shown.", `<div class="tabs" id="stTabs">${[["", "All", all.length], ["out", "Out of Stock", count("out")], ["low", "Low", count("low")], ["slow", "Not Selling", count("slow")]]
-        .map(([k, l, n]) => `<button type="button" data-k="${k}"${k ? "" : ` class="on"`}>${l} (${n})</button>`).join("")}</div><div id="stRes"></div>`)}`;
+      <div class="an-kpis iv-top">${kpi("Sold this month", s.month, change(s.month?.amount, s.before?.amount))}${kpi("Sold today", s.today)}${kpi("Sold this year", s.year)}</div>
+      <nav class="iv-left" aria-label="Boxes still to sell">${left("warehouse", "Ready to sell", l.ready, "boxsheet")}${left("receipt", "On order", l.order, "custorders")}${left("t_local_shipping", "Coming", l.coming, "boxsheet")}</nav>
+      ${box("Sales by month", "", bars([...(d.months || [])].reverse().map((m) => ({ l: monthText(`${m.m}-01`), v: num(m.amount), t: `${php(m.amount)}<small>${boxes(m.boxes)}</small>` }))), "iv-months")}
+      ${box("Products", "", `<div class="tabs" id="stTabs">${[["", "All", all.length], ["sell", "To Sell", all.filter((p) => num(p.boxes_left)).length], ["done", "Sold Finished", all.filter(done).length]]
+        .map(([k, t, n]) => `<button type="button" data-k="${k}"${k ? "" : ` class="on"`}>${t} (${n})</button>`).join("")}</div><div id="stRes"></div>`)}
+      ${box("Sold boxes", note, `<label class="emd-q">${ic("search")}<input type="search" id="ivQ" placeholder="Serial no, product, customer, invoice" aria-label="Search sold boxes" autocomplete="off"></label><p class="muted" id="ivN" role="status"></p><div id="ivRes"></div><div class="btnrow" id="ivMore"></div>`)}
+      <p class="iv-foot"><a href="#manufacturing">${ic("factory")} Manufacturing</a></p>`;
+    // the bar: how many of all the boxes of the product are sold
+    const part = (p) => { const n = num(p.sold) + num(p.boxes_left); return `<span class="iv-part"><span>${qtyText(p.sold)} of ${boxes(n)}</span><i><u style="width:${n ? Math.floor((num(p.sold) / n) * 100) : 0}%"></u></i></span>`; };
     const show = (k) => {
-      const rows = k ? all.filter((p) => p.mark === k) : all;
-      $("#stRes").innerHTML = E.grid({ cols: [{ label: "Product", wrap: true, html: (p) => `<b>${esc(p.product)}</b>` }, { label: "Ready (Pcs)", num: true, get: (p) => qtyText(p.pcs) }, { label: "Boxes", num: true, phone: false, get: (p) => qtyText(p.boxes) },
-        { label: "On the Way", num: true, get: (p) => qtyText(p.coming) }, { label: "On Order", num: true, phone: false, get: (p) => qtyText(p.ordered) }, { label: "Sold", num: true, get: (p) => qtyText(p.sold) }, { label: "Last Sold", phone: false, get: (p) => (p.last_sold ? mdy(p.last_sold) : "") },
-        { label: "Lasts", num: true, get: (p) => (p.lasts == null ? "" : p.lasts > 365 ? "over 1 year" : `${p.lasts} day${p.lasts === 1 ? "" : "s"}`) }, { label: "Status", html: (p) => (p.mark === "none" ? "" : E.pill(...MARK[p.mark])) }],
+      const rows = k === "sell" ? all.filter((p) => num(p.boxes_left)) : k ? all.filter(done) : all;
+      $("#stRes").innerHTML = E.grid({ cols: [{ label: "Product", wrap: true, html: (p) => `<b>${esc(p.product)}</b>` }, { label: "Boxes Sold", html: (p) => (done(p) ? E.soldPill() : part(p)) },
+        { label: "Sold (Pcs)", num: true, get: (p) => qtyText(p.pcs) }, { label: "This Month", num: true, get: (p) => peso(p.month_amount) }, { label: "All Sales", num: true, get: (p) => peso(p.amount) },
+        { label: "Last Sold", phone: false, get: (p) => (p.last ? mdy(p.last) : "") }, { label: "Ready (Boxes)", num: true, get: (p) => qtyText(p.ready) }],
         rows, empty: k ? "No product here." : "No product in the Box Sheet yet." });
       E.setRecords(`Products: ${rows.length}`);
     };
     $$("#stTabs button").forEach((t) => (t.onclick = () => { $$("#stTabs button").forEach((x) => x.classList.toggle("on", x === t)); show(t.dataset.k); }));
     show("");
+    // the sold boxes: 20 at a time, the newest first
+    const fresh = E.loadGuard();
+    let q = "", rows = [], t;
+    const list = ({ data, error: bad }, more) => {
+      if (bad) { $("#ivMore").innerHTML = ""; $("#ivN").textContent = ""; $("#ivRes").innerHTML = `<div class="empty">${esc(E.whyText(bad))}</div>`; return; }
+      rows = [...(more ? rows : []), ...(data?.rows || [])];
+      $("#ivN").textContent = `${sales(data?.n)}${q ? " found" : ""}`;
+      $("#ivRes").innerHTML = E.grid({ cols: [{ label: "Box", html: (r) => `<b class="mono">${esc(r.serial_no)}</b>` }, { label: "Status", html: (r) => (r.finished ? E.soldPill() : `<span class="pill bx-open">${ic("box")} PART SOLD</span>`) },
+        { label: "Date", get: (r) => (r.day ? mdy(r.day) : "—") }, { label: "Product", wrap: true, get: (r) => r.product }, { label: "Customer", wrap: true, get: (r) => r.customer || "—" }, { label: "Pcs", num: true, get: (r) => qtyText(r.pcs) },
+        { label: "Invoice", html: (r) => { const to = r.invoice_id ? `invoice/${r.invoice_id}` : r.order_id ? `custorder/${r.order_id}` : "", no = r.invoice_no || (r.order_id ? "Order" : ""); return to ? `<a href="#${esc(to)}">${esc(no)}</a>` : esc(no || "—"); } },
+        { label: "Amount", num: true, get: (r) => (r.amount == null ? "—" : peso(r.amount)) }], rows, limit: 0, empty: q ? "No sold box matches." : "No box is sold yet." });
+      $("#ivMore").innerHTML = rows.length < num(data?.n) ? `<button type="button" class="btn small">Show More</button>` : "";
+      const b = $("#ivMore button"); if (b) b.onclick = () => { b.disabled = true; load(true); };
+    };
+    const load = async (more) => { const ok = fresh(), got = await sb.rpc("inventory_sold", { p_find: q, p_from: more ? rows.length : 0 }); if (ok() && here() && $("#ivRes")) list(got, more); };
+    list(first);
+    $("#ivQ").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { const v = e.target.value.trim(); if (v === q || !here()) return; q = v; load(); }, 250); };
   };
 
   // ---------- CREDIT NOTES (3.99.864, no SQL): every approved credit memo and return of a customer, printed as a CREDIT NOTE ----------
