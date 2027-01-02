@@ -596,12 +596,12 @@
           <div class="vf-sub">“${esc(E.eoShort(shown))}” is not a record of ${esc(E.C.company.name)}. Check the number and try again.</div></div>`;
         return;
       }
-      if (data.type === "Payslip") { // 3.99.934: the words of the salary account, on the page and on the VALIDATION
+      if (data.type === "Payslip") { // 3.99.935: the words of the salary account, on the page and on the VALIDATION
         const W = { "Payslip No": "Salary No", "Net Pay": "Net Salary", "Pay Period": "For Month" };
         data.label = "Salary Credit"; data.fields = (data.fields || []).map(([k, v]) => [W[k] || k, v]);
         data.status = { unpaid: "in account", partial: "partly withdrawn", paid: "withdrawn" }[data.status] || data.status;
       }
-      if (inside && data.type === "Payslip") { // 3.99.934: its REFERENCE, for those who may open the salary
+      if (inside && data.type === "Payslip") { // 3.99.935: its REFERENCE, for those who may open the salary
         const id = await Promise.resolve(sb.from("payslips").select("id").eq("payslip_no", data.number).maybeSingle()).then((r) => r.data?.id, () => ""), ref = id && (await E.moneyRefs?.([id]))?.[id];
         if (ref && $("#vfResult") === out) data.fields = [...(data.fields || []).slice(0, 1), ["Reference", E.refNo(ref)], ...(data.fields || []).slice(1)];
       }
@@ -702,7 +702,7 @@
       } else {
         const [table, col, route, via] = OPEN[type], { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, no).maybeSingle();
         if (row) hash = `${route}/${via ? row[via] : row.id}`;
-        if (row && key === "rc") { key = `rc:${no}`; hash += `/${row.id}`; } // 3.99.934: each withdrawal has its own page
+        if (row && key === "rc") { key = `rc:${no}`; hash += `/${row.id}`; } // 3.99.935: each withdrawal has its own page
       }
       if (!hash) return toast("The record could not be opened.", true);
       E.forgetPaper(key);

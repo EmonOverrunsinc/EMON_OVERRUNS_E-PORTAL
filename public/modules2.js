@@ -1182,7 +1182,7 @@
   // company and the PAID / UNPAID stamp, PAYSLIP and the month, the details in 2 columns with the QR, earnings and deductions
   // side by side, NOTHING FOLLOWS, the net salary in words and in figures, paid / unpaid, who prepared it and the barcode.
   // slipTwo: EMPLOYEE COPY and OFFICE COPY on one Letter page (8.5 × 11 in, 3.99.841), with no cut line: the same in the print and the PDF.
-  // 3.99.934: VALIDATION (EMON HASAN), the same box on the withdrawal slip and the salary credit: what the system has of this transaction
+  // 3.99.935: VALIDATION (EMON HASAN), the same box on the withdrawal slip and the salary credit: what the system has of this transaction
   const timeOf = (at) => (/T|:/.test(at || "") ? esc(E.dateTime(at).replace(mdy(at), "").trim()) : "");
   const validBox = (rows, cls = "") => `<div class="wv${cls}"><b class="wv-h">VALIDATION</b><dl>${rows.filter((x) => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
   function slipVoucher(p, pays, ref = "", state = "") {
@@ -1319,7 +1319,7 @@
     if (!here()) return;
     const KIND = { salary: "Salary Credit", advance: "Advance", bonus: "Bonus", other: "Other Credit" };
     $(".band h1").textContent = pay ? `Withdrawal › ${E.eoShort(pay.payment_no)}` : `Salary Credit › ${p.payslip_no}`;
-    // 3.99.934 (EMON HASAN): the document of this one transaction is printed from the top. After the signed paper is uploaded only that one opens
+    // 3.99.935 (EMON HASAN): the document of this one transaction is printed from the top. After the signed paper is uploaded only that one opens
     const mayUp = E.canWrite("employees"), refText = refs?.[key] ? refNo(refs[key]) : "", state = mark ? "VERIFIED" : pay ? "PAID" : p.status === "waiting" ? "WAITING" : "ISSUED";
     const printDoc = !pay ? () => E.openPreview(`Salary Credit ${p.payslip_no}`, [slipTwo(p, pays.rows, refText, state)], { bare: true, date: p.pay_date, trx: p.id, size: "letter" })
       : wd ? () => printSlip(wd, em, refText, state)
