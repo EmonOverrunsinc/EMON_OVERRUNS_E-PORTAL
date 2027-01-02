@@ -1673,3 +1673,44 @@ test("364: the old way to pay leaves the money that is set aside; a deleted paym
   const mine = ["", asSystem(`update public.employees set profile_id = '${U.shop}' where id = '${EMP}'`)], see = [U.shop, "select 'M:' || count(*) from public.salary_withdrawals"];
   assert.match(act364([mine, [B, take(600)], see]), /M:1/); assert.match(act364([mine, [B, take(9000)], see]), /M:0/); assert.match(act364([[B, take(600)], see]), /M:0/);
 });
+
+// SQL 366: edit until VERIFIED, then locked for everybody; a mistake after that is a new credit or debit
+const S1 = "60000000-0000-4000-8000-0000000000e1", S2 = "60000000-0000-4000-8000-0000000000e2";
+const sums = (k) => ["", `select '${k}:' || string_agg(coalesce(p.method, '-') || ' ' || s.payslip_no || ' ' || p.amount, ', ' order by p.created_at, s.payslip_no) from public.salary_payments p join public.payslips s on s.id = p.payslip_id where p.employee_id = '${EMP}'`];
+const bal = (k) => ["", `select '${k}:' || private.salary_balance('${EMP}')`];
+test("366: before Verified the Director edits with a reason, checked again and written down; then it is locked", { skip }, () => {
+  const B = U.boss, edit = (n, why = "typed wrong", how = "Cash", ref = "null") => `select public.salary_edit_debit(${W}, ${n}, public.manila_today(), '${how}', ${ref}, null, '${why}') is not null`, verify = (i) => `select 'V:' || public.salary_verify(array[${i}]::uuid[])`;
+  const credit = (n, why = "typed wrong") => `select 'E:' || net_pay from public.salary_edit_credit('${S2}', '{"pay_type":"salary","period_month":"2026-11-01","basic_pay":"${n}"}', '${why}')`;
+  const paid = [[B, take(500)], [B, paid364()]];
+  assert.match(act364([...paid, [B, edit(1500)], sums("P"), ["", `select 'K:' || w.status || ' ' || w.amount || ' ' || jsonb_array_length(w.parts) || ' ' || bool_or(p.id = w.id) || ' ' || (select count(*) from public.salary_edits) from public.salary_withdrawals w, public.salary_payments p group by w.id`],
+    [B, edit(200)], sums("Q"), bal("L")]), /P:CASH PS-W1 1000.00, CASH PS-W2 500.00\nK:paid 1500.00 2 true 1\nt\nQ:CASH PS-W1 200.00\nL:5800.00/);
+  assert.throws(() => act364([...paid, [B, edit(6000.01)]]), /Only PHP 6,000.00 can be withdrawn/);
+  assert.throws(() => act364([...paid, [B, edit(600, "")]]), /Write the reason/); assert.throws(() => act364([...paid, [HR, edit(600)]]), /Only the Director/);
+  assert.throws(() => act364([...paid, [B, edit(600, "other way", "GCash")]]), /reference no/);
+  assert.throws(() => act364([...paid, ["", asSystem(`update public.employees set frozen_at = now() where id = '${EMP}'`)], [B, edit(600)]]), /FROZEN. No edit/);
+  assert.match(act364([[B, credit(5200)], bal("L")]), /E:5200.00\nL:6200.00/);
+  assert.throws(() => act364([[B, take(1500)], [B, credit(499)]]), /PHP 500.00 of this salary is withdrawn or set aside/);
+  // verified: no edit and no delete, for the Director too
+  for (const sql of [edit(600), `select public.delete_salary_payment(${W})`]) assert.throws(() => act364([...paid, [B, verify(W)], [B, sql]]), /Verified. It cannot be changed or deleted/);
+  for (const sql of [credit(5200), `select public.delete_record('payslips', '${S2}')`, `select public.allow_record_change(); delete from public.payslips where id = '${S2}'`]) assert.throws(() => act364([[B, verify(`'${S2}'`)], [B, sql]]), /Verified|permission denied/);
+  assert.match(act364([[B, take(1500)], [B, paid364()], [B, verify(W)]]), /V:2/, "both payments of the withdrawal");
+  assert.throws(() => act364([[HR, verify(`'${S2}'`)]]), /Only the Director/);
+});
+test("366: a correction is a new credit or debit; what is not in the account goes off the next salary", { skip }, () => {
+  const B = U.boss, verify = (i) => [B, `select 'V:' || public.salary_verify(array[${i}]::uuid[])`], fix = (of, kind, n) => [B, `select 'F:' || kind || ' ' || taken from public.salary_correct(${of}, '${kind}', ${n}, 'counted wrong')`];
+  const give = (who = B) => [who, `select 'S:' || net_pay from public.issue_payslip('{"employee_id":"${EMP}","pay_type":"salary","basic_pay":"700","period_month":"2026-12-01"}')`];
+  assert.throws(() => act364([fix(`'${S2}'`, "debit", 100)]), /not verified yet/);
+  assert.match(act364([verify(`'${S2}'`), fix(`'${S2}'`, "debit", 1200), sums("P"), bal("L")]), /F:debit 1200.00\nP:CORRECTION PS-W1 1000.00, CORRECTION PS-W2 200.00\nL:4800.00/);
+  // everything is withdrawn: the overpaid 900 goes off the next salaries
+  const empty = [[B, take(6000)], [B, paid364()], verify(`'${S2}'`), fix(`'${S2}'`, "debit", 900)], open = ["", "select 'O:' || sum(amount - taken) from public.salary_fixes"];
+  assert.match(act364([...empty, bal("L"), give(), bal("M"), open]), /F:debit 0.00\nL:0.00\nS:700.00\nM:0.00\nO:200.00/);
+  // a salary of the staff: only after the approval
+  assert.match(act364([...empty, give(HR), open, [B, "select private_ok from (select 1 private_ok) x"], ["", `select set_config('request.jwt.claims', '{"sub":"${B}"}', true); select private.salary_decide((select id from public.payslips where period_month = '2026-12-01' and employee_id = '${EMP}'), true, null)`], open]), /O:900.00[^]*O:200.00/);
+  assert.match(act364([[B, take(500)], [B, paid364()], verify(W), fix(W, "credit", 100), bal("L"), ["", `select 'N:' || notes from public.payslips where pay_type = 'other' and employee_id = '${EMP}'`]]), /F:credit 0.00\nL:5600.00\nN:CORRECTION OF SP-\d+-\d+ · counted wrong/);
+  // the Budget: only money that really went out
+  const spent = (k) => [B, `select '${k}:' || coalesce((select sum(v) from (select (m -> 'salaries')::numeric v from jsonb_path_query(public.business_numbers(), '$.**') m where jsonb_typeof(m) = 'object' and m ? 'salaries') x), 0)`];
+  const out = act364([[B, take(500)], [B, paid364()], spent("A"), verify(`'${S2}'`), fix(`'${S2}'`, "debit", 300), spent("B"), verify(W), fix(W, "debit", 40), spent("C"), fix(W, "credit", 100), spent("D")]), at_ = (k) => Number(out.match(new RegExp(`${k}:(-?[\\d.]+)`))[1]);
+  assert.equal(at_("B"), at_("A")); assert.ok(at_("C") - at_("B") >= 40, out); assert.ok(at_("D") < at_("C"), out);
+  assert.throws(() => act364([verify(`'${S2}'`), [HR, `select public.salary_correct('${S2}', 'debit', 5, 'because')`]]), /Only the Director/);
+  assert.throws(() => act364([[B, "update public.salary_fixes set amount = 1"]]), /permission denied/);
+});

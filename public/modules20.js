@@ -271,13 +271,16 @@
   // fees, and a payslip from before the salary payments (issued_at empty) was paid on its pay date
   async function salaryLines(from, to) {
     const who = "employees(first_name,middle_name,last_name)", span = (q, month) => q.gte(month, from).lt(month, to).lte("pay_date", E.isoToday()).order("pay_date").order("id");
-    const [paid, old] = await Promise.all([
+    const [paid, old, back] = await Promise.all([
       E.allRows(() => span(sb.from("salary_payments").select(`id, payment_no, payslip_id, amount, pay_date, method, created_at, payslips!inner(payslip_no, pay_type, period_month), ${who}`), "payslips.period_month")),
-      E.allRows(() => span(sb.from("payslips").select(`id, payslip_no, pay_type, period_month, net_pay, pay_date, created_at, ${who}`).is("issued_at", null), "period_month"))]);
+      E.allRows(() => span(sb.from("payslips").select(`id, payslip_no, pay_type, period_month, net_pay, pay_date, created_at, ${who}`).is("issued_at", null), "period_month")),
+      // SQL 366: a withdrawal that was less than written: the rest was not paid (the same as in the Budget)
+      Promise.resolve(sb.from("salary_fixes").select(`id, of_no, slip_id, amount, made_at, ${who}`).eq("kind", "credit").eq("of_kind", "debit").gte("made_at", `${from}T00:00:00+08:00`).lt("made_at", `${to}T00:00:00+08:00`)).catch(() => ({}))]);
     if (paid.error || old.error) return { error: paid.error || old.error, rows: [] };
     const line = (x, slip, no, amount, slipId) => ({ salary: slipId, id: x.id, exp_no: no, exp_date: x.pay_date, category: slip.pay_type === "advance" ? "Salary Advance" : "Salary", paid_to: (E.fullName(x.employees || {}) || "Employee").toUpperCase(), amount: num(amount), created_at: x.created_at,
       note: slip.payslip_no && slip.payslip_no !== no ? `Salary ${slip.payslip_no}` : "" });
-    const rows = [...(paid.data || []).filter((x) => x.method !== "ID CARD FEE").map((x) => line(x, x.payslips || {}, x.payment_no, x.amount, x.payslip_id)), ...(old.data || []).map((x) => line(x, x, x.payslip_no, x.net_pay, x.id))];
+    const rows = [...(paid.data || []).filter((x) => !["ID CARD FEE", "CORRECTION"].includes(x.method)).map((x) => line(x, x.payslips || {}, x.payment_no, x.amount, x.payslip_id)), ...(old.data || []).map((x) => line(x, x, x.payslip_no, x.net_pay, x.id)),
+      ...(back?.data || []).map((x) => ({ ...line({ ...x, pay_date: E.dayOf(x.made_at), created_at: x.made_at }, {}, x.of_no, -num(x.amount), x.slip_id), note: `Correction of ${x.of_no}` }))];
     // the signed receipt of each payment is kept with its payslip: "SP-... Signed Copy"
     const ids = [...new Set(rows.map((x) => x.salary))], files = [];
     for (let i = 0; i < ids.length; i += 100) files.push(...((await E.allRows(() => sb.from("attachments").select("id, owner_id, file_name").eq("owner_type", "payslip").eq("kind", "receipt").in("owner_id", ids.slice(i, i + 100)).order("id"))).data || []));
