@@ -53,94 +53,143 @@
   });
   const readAccess = () => ({ role: $("#emRole").value, modules: $$("input[name=emMod]:checked").map((x) => x.value) });
 
-  // 3.27: one form for New Employee and Edit Employee (the Director edits every detail of an employee)
+  // 3.99.922 (EMON HASAN): what every employee record must have. Many functions read it (ID card, salary, login, workplace), so a new
+  // employee is not saved without it, and the profile of an older one shows what is still missing
+  const MUST_HAVE = [["first_name", "First Name"], ["last_name", "Last Name"], ["date_of_birth", "Date of Birth"], ["gender", "Gender"], ["phone", "Phone"], ["email", "Email"], ["id_type", "ID Type"], ["id_number", "ID No"],
+    ["address", "Address"], ["emergency_name", "Emergency Contact"], ["emergency_phone", "Emergency Contact No"], ["position", "Position"], ["date_hired", "Date Hired"], ["monthly_salary", "Monthly Salary"]];
+  const missingOf = (em) => MUST_HAVE.filter(([k]) => (k === "monthly_salary" ? !(num(em[k]) > 0) : !String(em[k] ?? "").trim())).map(([, l]) => l);
+
+  // one person, one record: the same email, ID No, or name with the same birthday is the same person; the same phone or name alone is asked
+  const sameName = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9Ñ]/g, ""), sameNo = (v) => String(v || "").replace(/\D/g, "").slice(-10);
+  async function samePerson(rec, list) {
+    const { data, error } = await list;
+    if (error) { fail(error, "Could not check the other employees"); return false; }
+    const name = (x) => sameName(x.first_name) + "|" + sameName(x.last_name), by = (f) => (data || []).find(f);
+    const hard = [["email", by((x) => rec.email && String(x.email || "").trim().toLowerCase() === rec.email.toLowerCase())],
+      ["ID No", by((x) => sameName(rec.id_number).length > 4 && sameName(x.id_number) === sameName(rec.id_number))],
+      ["name and date of birth", by((x) => rec.date_of_birth && x.date_of_birth === rec.date_of_birth && name(x) === name(rec))]].find(([, x]) => x);
+    if (hard) {
+      const [same, x] = hard, m = E.modal("Already an Employee", `<div class="blk bad"><i>${ic("x")}</i><b>${esc(String(x.status || "").toUpperCase())}</b><h3>${esc(fullName(x))}</h3><p>Same <b>${same}</b>. One person has one record.</p><span class="mono">${esc(E.eoidNo(x.employee_no) || "")}</span></div>`,
+        `<button type="button" class="btn" data-x>Close</button><a class="btn primary" href="#employee/${esc(x.id)}" data-x>${ic("user")} Open Profile</a>`);
+      $$("[data-x]", m.el).forEach((b) => b.addEventListener("click", () => m.close()));
+      return false;
+    }
+    const soft = [["phone", by((x) => sameNo(rec.phone).length > 6 && sameNo(x.phone) === sameNo(rec.phone))], ["name", by((x) => name(x) === name(rec))]].find(([, x]) => x);
+    return !soft || E.confirmBox(`<b>${esc(fullName(soft[1]))}</b> ${esc(E.eoidNo(soft[1].employee_no) || "")} has the same ${soft[0]}. Is this another person?`, { title: "Same " + (soft[0] === "name" ? "Name" : "Phone"), ok: "Another Person" });
+  }
+
+  // 3.27: one form for New Employee and Edit Employee (the Director edits every detail of an employee).
+  // 3.99.922: a new employee in 4 short steps, each checked before the next; what is not needed is folded. Leaving the page keeps it
+  const NE_STEPS = [["Person", "user"], ["Address", "home"], ["Work", "t_account_balance_wallet"], ["Papers", "upload"]];
+  const NE_MUST = [[["neFirst", "first name"], ["neLast", "last name"], ["neGender", "gender"], ["nePhone", "phone"], ["neEmail", "email"], ["neDob", "date of birth"], ["neIdType", "ID type"], ["neIdNo", "ID No"]],
+    [["nePre_street", "street"], ["nePre_city", "city"], ["nePre_province", "province"], ["neEmName", "emergency contact"], ["neEmPhone", "emergency contact no"]],
+    [["nePos", "position"], ["neHired", "date hired"], ["neSalary", "monthly salary"]], []];
+  let draft = null; // the form left before it was submitted (in memory only, gone when the app closes)
   function employeeForm(em, typed) {
-    const ed = !!em, x = em || {};
+    const ed = !!em, x = em || {}, kept = !ed && !typed && draft?.who === S.profile.id ? draft : null;
     const val = (k, d = "") => esc(x[k] ?? d);
-    const opt = (list, cur) => list.map((g) => `<option${g === (cur || "") ? " selected" : ""}>${g}</option>`).join("");
     const linked = ed && !!x.profile_id;
     const F = E.fields, AP = (ed && x.address_parts) || {};
     const preL = F.addrLine(AP.present) || String(x.address || "").trim().toUpperCase(), perL = F.addrLine(AP.permanent) || String(x.permanent_address || "").trim().toUpperCase();
     const sameAddr = !ed || preL === perL;
-    E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${x.employee_no}` : "New Application", `
-      <form class="window" id="neForm" novalidate><div class="wtitle">${ed ? "Employee Details" : "Employee Registration Application"}</div><div class="wbody">
-        ${ed ? "" : E.appStepBar({ step: 1, tone: "wait", status: "NEW APPLICATION" })}
-        <div class="summary-box"><div class="fields wide"><span>EOID</span><b>${ed ? esc(E.eoidNo(x.employee_no) || "Given with the ID card") : "Given with the ID card"}</b><span>${ed ? "Edited By" : "Created By"}</span><b>${esc(S.profile.full_name || "")}</b></div></div>
-        <fieldset class="opt"><legend>Personal Details</legend><div class="formgrid">
-          <div class="fields wide">
-            <label for="neFirst">First Name *</label><input type="text" id="neFirst" required value="${val("first_name")}">
-            <label for="neMid">Middle Name</label><input type="text" id="neMid" placeholder="Leave empty if none" value="${val("middle_name")}">
-            <label for="neLast">Last Name *</label><input type="text" id="neLast" required value="${val("last_name")}">
-            <label for="nePos">Position</label><input type="text" id="nePos" placeholder="e.g. Warehouse Staff" value="${val("position")}">
-            <label for="neHired">Date Hired</label><input type="date" id="neHired" value="${ed ? val("date_hired") : isoToday()}">
-            <label for="neSalary">Monthly Salary</label><input type="number" id="neSalary" min="0" step="0.01" value="${val("monthly_salary", "0")}">
-          </div>
-          <div class="fields wide">
-            <label for="neEmail">Email (login) *</label><input type="email" id="neEmail" required value="${val("email")}" ${linked ? "disabled" : ""}>
-            <label for="nePhone">Phone</label><input type="tel" id="nePhone" value="${val("phone")}">
-            <label for="neSss">SSS No</label><input type="text" id="neSss" maxlength="20" placeholder="e.g. 34-1234567-8 (leave empty if none)" value="${val("sss_no")}">
-            <label for="neSssAmt">SSS Contribution / Month</label><input type="number" id="neSssAmt" min="0" step="0.01" inputmode="decimal" placeholder="taken off each monthly salary" value="${ed && num(x.sss_amount) ? num(x.sss_amount) : ""}">
-            <label for="neWork">Assigned Location</label><input type="text" id="neWork" maxlength="200" placeholder="Where the employee works, e.g. Warehouse · Pasay City" value="${val("work_location")}">
-            <label for="neHrs">Duty Hours</label><input type="text" id="neHrs" placeholder="e.g. 9:00 AM - 6:00 PM" value="${val("duty_hours")}">
-          </div></div>${linked ? `<small class="muted">The email is the login and stays the same.</small>` : ""}</fieldset>
-        <fieldset class="opt"><legend>Family</legend><div class="formgrid">
-          <div class="fields wide">
-            <label for="neFather">Father's Name</label><input type="text" id="neFather" value="${val("father_name")}">
-            <label for="neMother">Mother's Name</label><input type="text" id="neMother" value="${val("mother_name")}">
-            <label for="neSpouse">Wife's / Husband's Name</label><input type="text" id="neSpouse" value="${val("spouse_name")}">
-            <label for="neBirth">Birth Place</label><input type="text" id="neBirth" value="${val("birth_place")}">
-          </div>
-          <div class="fields wide">
-            <label for="neGender">Gender</label><select id="neGender">${opt(["", "Male", "Female"], x.gender)}</select>
-            <label for="neRel">Religion</label><input type="text" id="neRel" value="${val("religion")}">
-            <label for="neBlood">Blood Group</label><select id="neBlood">${opt(["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"], x.blood_group)}</select>
-          </div></div>
-          <div class="ne-blocks"><div class="cap-g"><h5>${ic("user")} Date of Birth</h5>${F.dobRoller("neDob", ed ? x.date_of_birth || "" : "")}</div>
-            <div class="cap-g"><h5>${ic("idcard")} Government ID</h5>${F.idField("neId", ed ? x.id_type : "", ed ? x.id_number : "")}</div></div></fieldset>
-        <fieldset class="opt"><legend>Address</legend><div class="ne-blocks ne-addr">
-          <div class="cap-g"><h5>${ic("pin")} Present Address</h5>${F.addrBoxes("nePre", AP.present, ed ? x.address : "")}</div>
-          <div class="cap-g"><h5>${ic("home")} Permanent Address</h5><label class="cap-same"><input type="checkbox" id="neSame"${sameAddr ? " checked" : ""}> Same as the present address</label>
-            <div id="nePerBox"${sameAddr ? " hidden" : ""}>${F.addrBoxes("nePer", AP.permanent, ed ? x.permanent_address : "")}</div></div></div></fieldset>
-        <fieldset class="opt"><legend>Work Experience</legend>
-          <div class="grid-scroll"><table class="grid budget"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}<th></th></tr></thead><tbody id="neExp">${(ed ? x.experience || [] : []).map(expRow).join("")}</tbody></table></div>
-          <div class="btnrow"><button type="button" class="btn" id="neExpAdd">+ Add Experience</button></div></fieldset>
-        <fieldset class="opt"><legend>Emergency Contact</legend><div class="formgrid">
-          <div class="fields wide">
-            <label for="neEmName">Name</label><input type="text" id="neEmName" value="${val("emergency_name")}">
-            <label for="neEmRel">Relationship</label><input type="text" id="neEmRel" placeholder="e.g. Mother, Wife, Brother" value="${val("emergency_relation")}">
-          </div>
-          <div class="fields wide">
-            <label for="neEmPhone">Contact No</label><input type="tel" id="neEmPhone" value="${val("emergency_phone")}">
-            <label for="neEmAddr">Address</label><input type="text" id="neEmAddr" value="${val("emergency_address")}">
-          </div></div></fieldset>
-        ${ed ? "" : `<fieldset class="opt"><legend>Valid ID</legend><div id="neIds"></div></fieldset>
-        <fieldset class="opt"><legend>Requirements</legend><div id="neReqs"></div></fieldset>
-        <fieldset class="opt"><legend>Access</legend><div class="fields wide">${accessFields("staff", ["customers"])}</div></fieldset>`}
-      </div><div class="wfoot"><a class="btn" href="#${ed ? "employee/" + x.id : "applications"}">Cancel</a><button type="submit" class="btn primary">${ed ? "Save Changes" : "Next: ID Card and Bill"}</button></div></form>`);
+    const need = new Set(NE_MUST.flat().map(([id]) => id));
+    const box = (id, label, v = "", at = "", type = "text") => `<label for="${id}">${label}${need.has(id) ? " *" : ""}<input type="${type}" id="${id}" value="${v}" autocomplete="off" ${at}></label>`;
+    const pick = (id, label, list, cur) => `<label for="${id}">${label}${need.has(id) ? " *" : ""}<select id="${id}">${list.map((g) => `<option${g === (cur || "") ? " selected" : ""}>${g}</option>`).join("")}</select></label>`;
+    const more = (html) => `<details class="nf-more"${ed ? " open" : ""}><summary>${ic("plus")} More Details <small>optional</small></summary>${html}</details>`;
+    const step = (i, html) => `<section class="nf-s" data-s="${i}"${ed || !i ? "" : " hidden"}><h3><i>${ic(NE_STEPS[i][1])}</i>${NE_STEPS[i][0]}</h3>${html}</section>`;
+    E.shell(ed ? "editemployee" : "newemployee", ed ? `Edit Employee › ${E.eoidNo(x.employee_no) || fullName(x)}` : "New Employee", `
+      <form class="nf${ed ? " ed" : ""}" id="neForm" novalidate>
+        ${ed ? "" : `<ol class="nf-bar" aria-label="Steps">${NE_STEPS.map(([l, i], n) => `<li><button type="button" data-go="${n}">${ic(i)}<span>${l}</span></button></li>`).join("")}</ol>`}
+        ${kept ? `<div class="nf-kept">${ic("clock")}<span>Your last form is still here.</span><button type="button" class="btn small" id="neClear">Start New</button></div>` : ""}
+        ${step(0, `<div class="nf-g">${box("neFirst", "First Name", val("first_name"))}${box("neMid", "Middle Name", val("middle_name"), 'placeholder="Leave empty if none"')}${box("neLast", "Last Name", val("last_name"))}
+            ${pick("neGender", "Gender", ["", "Male", "Female"], x.gender)}${box("nePhone", "Phone", val("phone"), 'inputmode="tel"', "tel")}${box("neEmail", linked ? "Email (the login, cannot change)" : "Email (the login)", val("email"), linked ? "disabled" : "", "email")}</div>
+          <div class="nf-two"><div><h4>Date of Birth *</h4>${F.dobRoller("neDob", ed ? x.date_of_birth || "" : "")}</div><div><h4>Government ID *</h4>${F.idField("neId", ed ? x.id_type : "", ed ? x.id_number : "")}</div></div>
+          ${more(`<div class="nf-g">${pick("neBlood", "Blood Group", ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"], x.blood_group)}${box("neBirth", "Birth Place", val("birth_place"))}${box("neRel", "Religion", val("religion"))}
+            ${box("neFather", "Father's Name", val("father_name"))}${box("neMother", "Mother's Name", val("mother_name"))}${box("neSpouse", "Wife's / Husband's Name", val("spouse_name"))}</div>`)}`)}
+        ${step(1, `<h4>Present Address *</h4>${F.addrBoxes("nePre", AP.present, ed ? x.address : "")}
+          <label class="nf-tick"><input type="checkbox" id="neSame"${sameAddr ? " checked" : ""}> Permanent address is the same</label>
+          <div id="nePerBox"${sameAddr ? " hidden" : ""}><h4>Permanent Address</h4>${F.addrBoxes("nePer", AP.permanent, ed ? x.permanent_address : "")}</div>
+          <h4>Emergency Contact</h4><div class="nf-g">${box("neEmName", "Name", val("emergency_name"))}${box("neEmPhone", "Contact No", val("emergency_phone"), 'inputmode="tel"', "tel")}${box("neEmRel", "Relationship", val("emergency_relation"), 'placeholder="e.g. Mother, Wife, Brother"')}${box("neEmAddr", "Address", val("emergency_address"))}</div>`)}
+        ${step(2, `<div class="nf-g">${box("nePos", "Position", val("position"), 'placeholder="e.g. Warehouse Staff"')}${box("neHired", "Date Hired", ed ? val("date_hired") : isoToday(), "", "date")}${box("neSalary", "Monthly Salary", num(x.monthly_salary) ? num(x.monthly_salary) : "", 'min="0" step="0.01" inputmode="decimal"', "number")}
+            ${box("neWork", "Assigned Location", val("work_location"), 'maxlength="200" placeholder="e.g. Warehouse · Pasay City"')}</div>
+          ${ed ? "" : `<div id="nePay" hidden><h4>GCash or Bank Account <small>optional</small></h4><div class="nf-g">${E.PAY_BOX.gcash}</div><div class="nf-g">${E.PAY_BOX.bank}</div></div><h4>Menus of the Login</h4><div class="nf-acc fields wide">${accessFields("staff", ["customers"])}</div>`}
+          ${more(`<div class="nf-g">${box("neHrs", "Duty Hours", val("duty_hours"), 'placeholder="e.g. 9:00 AM - 6:00 PM"')}${box("neSss", "SSS No", val("sss_no"), 'maxlength="20" placeholder="e.g. 34-1234567-8"')}${box("neSssAmt", "SSS Contribution / Month", ed && num(x.sss_amount) ? num(x.sss_amount) : "", 'min="0" step="0.01" inputmode="decimal" placeholder="Taken off each monthly salary"', "number")}</div>
+            <h4>Work Experience</h4><div class="grid-scroll"><table class="grid budget"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}<th></th></tr></thead><tbody id="neExp">${(ed ? x.experience || [] : kept?.exp || []).map(expRow).join("")}</tbody></table></div>
+            <button type="button" class="btn small" id="neExpAdd">${ic("plus")} Add Experience</button>`)}`)}
+        ${ed ? "" : step(3, `<h4>Valid ID *</h4><div id="neIds"></div><h4>Requirements</h4><div id="neReqs"></div>`)}
+        <div class="nf-foot">${ed ? `<a class="btn" href="#employee/${x.id}">Cancel</a>` : `<a class="btn" href="#applications" id="neOut">Cancel</a><button type="button" class="btn" id="neBack" hidden>${ic("back")} Back</button>`}<span class="grow"></span>
+          ${ed ? `<button type="submit" class="btn primary">${ic("check")} Save Changes</button>` : `<button type="button" class="btn primary" id="neNext">Next ${ic("next")}</button><button type="submit" class="btn primary" id="neDone" hidden>${ic("idcard")} Choose ID Card</button>`}</div></form>`);
     // work experience rows (as on the paper job application; 3.29: no education)
     const bindRemove = () => $$("#neExp button").forEach((b) => (b.onclick = () => b.closest("tr").remove()));
     bindRemove();
     // 3.99.541: the address in boxes, the date of birth on a roller, the ID from the list (changed parts only are saved)
-    const nf = $("#neForm"), dirty = new Set();
-    if (typed) E.formFill(nf, typed);
+    const nf = $("#neForm"), dirty = new Set(), back = typed || kept?.vals;
+    if (back) E.formFill(nf, back);
     F.bindAddr(nf, "nePre", () => dirty.add("addr")); F.bindAddr(nf, "nePer", () => dirty.add("addr"));
     F.bindDob(nf, "neDob", () => dirty.add("dob")); F.bindIdField(nf, "neId", () => dirty.add("id"));
     $("#neSame").onchange = (ev) => { $("#nePerBox").hidden = ev.target.checked; dirty.add("addr"); };
-    if (typed) { E.formWake(nf); toast("Approved. Check the form and add the files again, then continue."); }
+    if (back) E.formWake(nf);
+    if (typed) toast("Approved. Check the form and add the files again, then continue.");
     $("#neExpAdd").onclick = () => { $("#neExp").insertAdjacentHTML("beforeend", expRow()); bindRemove(); };
-    const idFiles = ed ? [] : E.paperPicker($("#neIds"), { title: "Valid ID" }), reqFiles = ed ? [] : E.paperPicker($("#neReqs"), { title: "Requirement", types: DOC_TYPES });
+    const readExp = () => $$("#neExp tr", nf).map((tr) => ({ company: $(".x1", tr).value.trim(), position: $(".x2", tr).value.trim(), from: $(".x3", tr).value.trim(), to: $(".x4", tr).value.trim() })).filter((r) => r.company || r.position);
+    const idFiles = ed ? [] : E.paperPicker($("#neIds"), { title: "Valid ID", list: kept?.ids }), reqFiles = ed ? [] : E.paperPicker($("#neReqs"), { title: "Requirement", types: DOC_TYPES, list: kept?.reqs });
+    // ---- the steps of a new employee ----
+    let at = 0, sent = false;
+    const others = ed ? null : Promise.resolve(sb.from("employees").select("id, first_name, middle_name, last_name, employee_no, phone, email, id_number, date_of_birth, status")).then((r) => r, (error) => ({ error }));
+    const mark = (id, bad) => { const f = $("#" + id, nf); (f.closest("label") || f.closest(".dob") || f).classList.toggle("bad", bad); };
+    // the first box of a step that is still empty (all of them are marked), or ""
+    const gap = (i) => {
+      const empty = NE_MUST[i].filter(([id]) => { const v = $("#" + id, nf).value.trim(), no = !v || (id === "neSalary" && !(num(v) > 0)) || (id === "neEmail" && !linked && !/^\S+@\S+\.\S+$/.test(v)); mark(id, no); return no; });
+      return empty[0] || "";
+    };
+    const tell = ([id, label]) => { toast(id === "neEmail" && $("#neEmail").value ? "Enter a valid email. The employee signs in with it." : `Enter the ${label}.`, true); const f = $("#" + id); f.type === "hidden" ? f.closest(".dob").scrollIntoView({ block: "center" }) : f.focus(); };
+    nf.addEventListener("input", (e) => e.target.closest(".bad")?.classList.remove("bad"));
+    nf.addEventListener("change", (e) => e.target.closest(".bad")?.classList.remove("bad"));
+    const person = () => ({ first_name: $("#neFirst").value.trim(), last_name: $("#neLast").value.trim(), email: $("#neEmail").value.trim(), phone: $("#nePhone").value.trim(), date_of_birth: $("#neDob").value, id_number: $("#neIdNo").value.trim() });
+    let checked = ""; // the person already asked about
+    const pass = async (i) => {
+      const g = gap(i); if (g) { tell(g); return false; }
+      if (i === 2) { const { bad } = E.payRead(nf); if (bad) { toast(bad[1], true); mark(bad[0], true); $("#" + bad[0]).focus(); return false; } }
+      if (i || checked === JSON.stringify(person())) return true;
+      const ok = await samePerson(person(), others); if (ok) checked = JSON.stringify(person());
+      return ok;
+    };
+    const show = (i) => {
+      at = i;
+      $$(".nf-s", nf).forEach((s) => (s.hidden = +s.dataset.s !== i));
+      $$(".nf-bar li", nf).forEach((li, n) => { li.className = n < i ? "done" : n === i ? "now" : ""; $("button", li).toggleAttribute("aria-current", n === i); });
+      if (i) $(".nf-kept", nf)?.remove();
+      $("#neOut").hidden = i > 0; $("#neBack").hidden = !i; $("#neNext").hidden = i === 3; $("#neDone").hidden = i !== 3;
+      window.scrollTo({ top: 0 });
+    };
+    const go = async (to) => { for (let i = at; i < to; i++) if (!(await pass(i))) return i !== at ? show(i) : null; show(to); };
+    if (!ed) {
+      E.payAccounts("00000000-0000-0000-0000-000000000000").then((p) => { if (p && $("#nePay", nf)) $("#nePay", nf).hidden = false; }); // SQL 368
+      show(0);
+      $("#neNext").onclick = () => go(at + 1); $("#neBack").onclick = () => show(at - 1);
+      $$("[data-go]", nf).forEach((b) => (b.onclick = () => go(+b.dataset.go)));
+      if ($("#neClear")) $("#neClear").onclick = () => { draft = null; sent = true; employeeForm(null); };
+      const keep = () => { removeEventListener("hashchange", keep); if (sent) return; const vals = E.formRead(nf); draft = ["neFirst", "neLast", "nePhone", "neEmail"].some((k) => vals[k]) ? { who: S.profile?.id, vals, exp: readExp(), ids: idFiles, reqs: reqFiles } : null; };
+      addEventListener("hashchange", keep);
+    }
     $("#neForm").onsubmit = async (e) => {
       e.preventDefault();
       const v = (id) => $("#" + id).value.trim();
-      if (!v("neFirst") || !v("neLast")) return toast("Enter the first and last name.", true);
-      if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return toast("Enter a valid email. The employee signs in with it.", true);
+      if (ed) { // an older record may still miss something; the names and the login it must keep
+        if (!v("neFirst") || !v("neLast")) return toast("Enter the first and last name.", true);
+        if (!linked && !/^\S+@\S+\.\S+$/.test(v("neEmail"))) return tell(["neEmail", "email"]);
+      } else {
+        if (at < 3) return go(at + 1); // Enter in a box
+        for (let i = 0; i < 3; i++) { if (!(await pass(i))) { show(i); return; } }
+        if (!idFiles.length) return toast("Add the valid ID.", true);
+      }
       const rec = {
         first_name: v("neFirst"), last_name: v("neLast"), position: v("nePos") || null, ...(linked ? {} : { email: v("neEmail") }),
         phone: v("nePhone") || null, date_hired: v("neHired") || null, monthly_salary: num(v("neSalary")),
         emergency_name: v("neEmName") || null, emergency_relation: v("neEmRel") || null, emergency_phone: v("neEmPhone") || null, emergency_address: v("neEmAddr") || null,
         duty_hours: v("neHrs") || null, father_name: v("neFather") || null, mother_name: v("neMother") || null, spouse_name: v("neSpouse") || null,
         birth_place: v("neBirth") || null, gender: v("neGender") || null, religion: v("neRel") || null, blood_group: v("neBlood") || null,
-        experience: $$("#neExp tr").map((tr) => ({ company: $(".x1", tr).value.trim(), position: $(".x2", tr).value.trim(), from: $(".x3", tr).value.trim(), to: $(".x4", tr).value.trim() })).filter((r) => r.company || r.position)
+        experience: readExp()
       };
       const mid = v("neMid").toUpperCase(); // 3.99.641: the middle name (SQL 233)
       if (mid !== String((ed ? x.middle_name : "") || "").toUpperCase()) rec.middle_name = mid || null;
@@ -201,10 +250,12 @@
       if (error && /middle_name/.test(error.message || "")) { delete rec.middle_name; ({ data, error } = await sb.from("employees").insert({ id, ...rec, ...readAccess(), approval_status: "pending" }).select().single()); }
       if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
       if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Server update 035 is missing" : "Could not save the employee"); }
+      sent = true; draft = null;
+      const pays = E.payRead(nf).list || [], payErr = pays.length ? await E.paySave(id, pays) : null;
       const f = (await E.savePapers(data, "valid_id", idFiles)) + (await E.savePapers(data, "requirement", reqFiles));
       const { data: app, error: ae } = await sb.rpc("application_start", { p_employee: id, p_type: pick.type, p_months: pick.months });
       if (ae) { fail(ae, ae.code === "PGRST202" ? "Server update 344 is missing" : "The employee is saved, but the bill could not be made"); location.hash = "employee/" + id; return; }
-      toast(f ? `Application submitted. ${E.many(f, "file")} failed to upload.` : "Application submitted. Next: receive the payment.", f > 0);
+      toast(payErr ? "Application submitted. The GCash or bank account was not saved: add it on this page." : f ? `Application submitted. ${E.many(f, "file")} failed to upload.` : "Application submitted. Next: receive the payment.", f > 0 || !!payErr);
       location.hash = "application/" + app;
     };
   }
@@ -293,7 +344,7 @@
     };
   }
   Object.assign(E, { placeDialog, dayOffDialog });
-  V.employee = async (id) => {
+  V.employee = async (id, part) => { // part: the tab it opens on (#employee/<id>/login)
     E.shell("employee", "Employee", busy());
     const main = !!S.mainDirector; // 3.99.635: the Private tab (agreement, GPS, log, documents, private details): EMON HASAN only
     const here = E.stillHere();
@@ -319,17 +370,19 @@
     const st = salaryTotals(slips, pays.rows), acct = salaryAccount(slips, pays.rows);
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
     $(".band h1").textContent = `Employee › ${fullName(em)}`;
-    // 3.99.725: THE NEW EMPLOYEE PROFILE: one card (photo, name, title, workplace, call, email, message), the daily buttons and a
-    // Manage menu, then the tabs: Overview, Salary, Information (EMON HASAN only), ID Card
+    // 3.99.922 (EMON HASAN): EVERYTHING OF ONE EMPLOYEE ON ONE PAGE: the head, then four tiles that say how each part stands and
+    // open it: Salary (the account), Profile (every detail, work place, signature, papers), EOID (the ID card and its NFC), Login
     const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
     const more = [
-      admin ? `<a class="ep-mi" href="#editemployee/${em.id}">${ic("edit")} Edit Employee</a>` : "",
       admin ? `<button type="button" class="ep-mi" id="emPrint">${ic("print")} Application Form</button>` : "",
       admin && gone ? `<button type="button" class="ep-mi" id="emRehire">${ic("rotate")} Re-hire</button>` : "",
       tools("employees", em, `${em.employee_no} ${fullName(em)}`, { noFix: true, reload: () => V.employee(id), afterDelete: () => (location.hash = "employees") }),
       E.canWrite("employees") && !gone && !self && em.approval_status !== "pending" && !/^BLOCKED/.test(em.frozen_note || "") ? `<button type="button" class="ep-mi bad" id="emBlock">${ic("lock")} Block</button>` : "",
       admin && !gone && !self ? `<button type="button" class="ep-mi bad" id="emTerm">${ic("x")} Terminate</button>` : ""].filter(Boolean).join("");
-    const TABS = [["pay", "wallet", "Salary"], ["over", "user", "Overview"], ...(main ? [["info", "lock", "Private Details"]] : []), ...(admin ? [["card", "idcard", "ID Card"]] : [])];
+    const lacks = [...missingOf(em), ...(em.photo_path ? [] : ["Photo"]), ...(att.some((f) => ["valid_id", "requirement"].includes(f.kind)) ? [] : ["Valid ID"])];
+    const TABS = [["pay", "wallet", "Account", `PHP ${clean(st.unpaid)}`, stopsOf(em, holds.rows[0]).length ? "On hold" : "Balance", stopsOf(em, holds.rows[0]).length ? "bad" : ""],
+      ["over", "user", "Profile", lacks.length ? `${lacks.length} missing` : "Complete", "All details", lacks.length ? "due" : "ok"],
+      ...(admin ? [["card", "idcard", "EOID", "", ""], ["login", "key", "Login", "", ""]] : [])];
     const sec = (icon, title, rows) => { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<section class="emx-sec"><h5>${ic(icon)} ${title}</h5>${E.kvTable(r)}</section>` : ""; };
     const langSel = `<select id="emLang" aria-label="Message language"><option value="en" ${em.msg_lang !== "bn" ? "selected" : ""}>ENGLISH</option><option value="bn" ${em.msg_lang === "bn" ? "selected" : ""}>BANGLA · বাংলা</option></select>`;
     $("#main").innerHTML = `
@@ -351,40 +404,34 @@
             ${more ? `<details class="ep-more" id="emMore"><summary class="ep-link">${ic("gear")}<span>Manage</span></summary><div class="ep-pop">${more}</div></details>` : ""}</div>
         </div></section>
       ${admin ? `<div id="emApp" class="ep-app"></div>` : ""}
-      <div class="tabs rec-tabs ep-tabs" id="emTabs">${TABS.map(([k, icon, t], i) => `<button type="button" class="${i ? "" : "on"}" data-t="${k}">${ic(icon)}<span>${t}</span></button>`).join("")}</div>
+      <div class="er-tabs" id="emTabs">${TABS.map(([k, icon, t, b, sub, tone], i) => `<button type="button" class="${tone || ""}${i ? "" : " on"}" data-t="${k}">${ic(icon)}<small>${t}</small><b>${b || `<span class="spin sm"></span>`}</b><em>${sub}</em></button>`).join("")}</div>
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="pay">
           ${bal.missing && admin ? `<div class="banner warn">Accounts are not ready: server update 063 is missing.</div>` : ""}
           ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], eoid: admin, marks: marks.rows, fixes: fixes.rows, verify: admin && !marks.missing, buttons: `${(blackOf(em) ? admin : canPay && !em.frozen_at && em.status !== "suspended") && !holds.rows[0] && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 || holds.rows[0] ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}` })}</div>
         <div data-p="over" hidden>
-          <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["Account No", saNo(em)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
-          <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
+          <div class="er-full ${lacks.length ? "due" : "ok"}">${ic(lacks.length ? "clock" : "check")}<span><b>${lacks.length ? `${lacks.length} missing` : "Profile Complete"}</b><small>${lacks.length ? esc(lacks.join(" · ")) : "Every needed detail is here."}</small></span>${admin ? `<a class="btn primary" href="#editemployee/${em.id}">${ic("edit")} Edit Profile</a>` : ""}</div>
+          <div class="emx">${sec("t_id_card", "Work and Contact", [["Account No", saNo(em)], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Assigned Location", E.officeText(em.work_location)], ["Phone", em.phone], ["Email", em.email], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}
+            ${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
+          ${main ? E.vaultBox("Personal Information", `<div class="emx er-priv">${sec("user", "Personal", [["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", em.birth_place], ["Gender", (em.gender || "").toUpperCase()], ["Blood Group", em.blood_group], ["Religion", em.religion], ["ID Type", em.id_type], ["ID No", em.id_number], ["SSS No", em.sss_no], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""]])}
+            ${sec("home", "Address and Family", [["Present Address", em.address], ["Permanent Address", em.permanent_address], ["Father's Name", em.father_name], ["Mother's Name", em.mother_name], ["Wife's / Husband's Name", em.spouse_name], ["Emergency Contact", [em.emergency_name, em.emergency_relation].filter(Boolean).join(" · ")], ["Emergency Contact No", em.emergency_phone], ["Emergency Address", em.emergency_address]])}</div>`) : ""}
+          ${admin ? `<section class="wp-card py" id="emPay" hidden></section>` : ""}
+          <div class="er-two"><section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
             <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
-          ${admin ? `<section class="wp-card ep-nfc-box"><div class="wp-head"><h3>${ic("nfc")} NFC of the ID Card</h3></div><div id="emNfc" class="ep-nfc"></div></section>` : ""}
-          ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><button type="button" class="btn small primary" id="emSig">${ic("edit")} Add Signature</button>`}</div></div>
-            <div class="sig-show" id="emSigPic"><span class="spin sm"></span></div></section>` : ""}
-          <div class="emx">${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
+          ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><button type="button" class="btn small" id="emSig">${ic("edit")} Add Signature</button>`}</div></div>
+            <div class="sig-show" id="emSigPic"><span class="spin sm"></span></div></section>` : ""}</div>
+          ${main ? `<section class="wp-card er-docs"><div class="wp-head"><h3>${ic("doc")} IDs &amp; Documents</h3></div>
+            ${E.filesHtml(att.map((f) => { const t = DOC_TYPES.find((x) => String(f.file_name || "").startsWith(x + " - ")); return t ? { ...f, kind: t.toUpperCase() } : f; }), "No ID or document uploaded yet.")}
+            ${admin ? `<div class="fields wide emp-doc-add"><label for="emDocType">Type of Document</label><select id="emDocType">${DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>
+              ${E.fileField("emDoc", "Add ID / Document", 'multiple accept="image/*,application/pdf" data-save-now')}</div>
+            <div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
+              approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}
+            <div id="emAgreeBox"></div>
+            <div class="btnrow er-log"><button type="button" class="btn small" id="emLog">${ic("download")} Download Log</button>${E.logBtn("emLogPrint")}</div></section>` : ""}
           ${admin ? `<div class="ep-lang"><span>${ic("chat")} <b>Message language</b></span>${langSel}</div>` : ""}
         </div>
-        ${main ? `<div data-p="info" hidden>
-          <div class="emp-priv-h">${ic("lock")} <b>Private Details</b> · only EMON HASAN can see this</div>
-          <div class="ep-tools"><a class="ep-tool" href="#tracking/${esc(em.id)}">${ic("pin")}<b>Locations</b></a>
-            <button type="button" class="ep-tool" id="emAgree">${ic("handshake")}<b>Agreement</b></button>
-            ${em.profile_id ? `<button type="button" class="ep-tool" id="emLogins">${ic("lock")}<b>Login History</b></button>` : ""}
-            <button type="button" class="ep-tool" id="emLog">${ic("download")}<b>Download Log</b></button>${E.logBtn("emLogPrint")}</div>
-          <div id="emAgreeBox"></div>
-          ${admin ? `<div class="docgrid">${E.docCard({ key: "emp", title: `Employee Details ${em.employee_no}`, sub: "System generated · no signature needed · only EMON HASAN can open it", ownerType: "employee", ownerId: em.id, att, print: () => printProfile(), canUpload: false,
-            approved: empApproved ? { name: em.approved_by_name, at: em.approved_at } : null })}</div>` : ""}
-          <h4 class="doc-h">IDs &amp; Documents</h4>
-          ${E.filesHtml(att.map((f) => { const t = DOC_TYPES.find((x) => String(f.file_name || "").startsWith(x + " - ")); return t ? { ...f, kind: t.toUpperCase() } : f; }), "No ID or document uploaded yet.")}
-          ${admin ? `<div class="fields wide emp-doc-add"><label for="emDocType">Type of Document</label><select id="emDocType">${DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>
-            ${E.fileField("emDoc", "Add ID / Document", 'multiple accept="image/*,application/pdf" data-save-now')}</div>` : ""}
-          <h4 class="doc-h">Personal Information</h4>${E.vaultBox("Personal Information", E.kvTable([["Present Address", em.address], ["Permanent Address", em.permanent_address], ["SSS No", em.sss_no], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""], ["BRC / NID / Passport No", em.id_number],
-          ["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", em.birth_place], ["Gender", (em.gender || "").toUpperCase()], ["Religion", em.religion], ["Blood Group", em.blood_group],
-          ["Father's Name", em.father_name], ["Mother's Name", em.mother_name], ["Wife's / Husband's Name", em.spouse_name],
-          ["Emergency Contact", em.emergency_name], ["Relationship", em.emergency_relation], ["Emergency Contact No", em.emergency_phone], ["Emergency Address", em.emergency_address]]))}
-        </div>` : ""}
-        ${admin ? `<div data-p="card" hidden id="emCard"></div>` : ""}
+        ${admin ? `<div data-p="card" hidden id="emCard"></div>
+        <div data-p="login" hidden id="emLogin"></div>` : ""}
       </div>`;
     if ($("#emChat")) $("#emChat").onclick = () => E.openChat?.(em.profile_id);
     // 3.99.847: the short number of the office phone (free, Linphone)
@@ -398,17 +445,8 @@
       const shut = (e) => { if (!menu.isConnected) return document.removeEventListener("click", shut); if (!menu.contains(e.target) || e.target.closest(".ep-mi, .rtools")) menu.open = false; };
       document.addEventListener("click", shut);
     }
-    // every agreement the employee signed (when the agreements list is there); otherwise the button opens the latest one
-    if (main && E.agreementsBox) { $("#emAgree").remove(); E.agreementsBox($("#emAgreeBox"), em); }
-    // 3.99.234: where the employee works (a badge); the Director moves the employee; the Director's own login link
-    // 3.99.635: the employee's signed agreement (the latest), EMON HASAN only
-    if ($("#emAgree")) $("#emAgree").onclick = async () => {
-      if (!em.profile_id) return toast("This employee has no login, so no agreement was signed.", true);
-      const { data: a } = await sb.from("legal_acceptances").select("*").eq("user_id", em.profile_id).order("accepted_at", { ascending: false }).limit(1).maybeSingle();
-      if (!a) return toast("No signed agreement yet.", true);
-      E.printTerms?.(a);
-    };
-    if ($("#emLogins")) $("#emLogins").onclick = () => E.loginRecord(em.profile_id, fullName(em)); // SQL 320
+    // every agreement the employee signed
+    if (main) E.agreementsBox($("#emAgreeBox"), em);
     const emLog = () => [`${em.employee_no || ""} ${fullName(em)}`, [
       { at: em.created_at, what: "EMPLOYEE ADDED", by: em.created_by_name }, { at: em.date_hired, what: "DATE HIRED", eoid: em.employee_no },
       { at: em.approved_at, what: "EMPLOYEE APPROVED", eoid: em.employee_no, by: em.approved_by_name },
@@ -434,7 +472,21 @@
     }, () => {});
     if ($("#emTransfer")) $("#emTransfer").onclick = () => placeDialog(em, () => V.employee(id));
     $$("#emTabs button").forEach((t) => (t.onclick = () => { $$("#emTabs button").forEach((x) => x.classList.toggle("on", x === t)); $$("#emPanes > div").forEach((p) => (p.hidden = p.dataset.p !== t.dataset.t)); }));
-    E.keepTab("#emTabs", "employee:" + id);
+    // the tiles of the EOID and the login, when they are in
+    const tile = (k, b, sub, tone = "") => { const t = $(`#emTabs [data-t="${k}"]`); if (!t || !here()) return; $("b", t).textContent = b; $("em", t).textContent = sub; if (tone) t.classList.add(tone); };
+    if (admin) Promise.resolve(sb.from("employee_cards").select("status, stage, activated_at, valid_until").eq("employee_id", id).in("status", ["active", "blocked"]).order("issued_at", { ascending: false }).limit(1)).then(({ data }) => {
+      const c = data?.[0], until = c?.valid_until ? mdy(c.valid_until) : "", over = until && c.valid_until < isoToday();
+      if (em.frozen_at) return tile("card", blackOf(em) ? "Blocked" : "Frozen", until && `Until ${until}`, "bad");
+      tile("card", !c ? "No card" : c.status === "blocked" ? "On hold" : over ? "Expired" : c.activated_at || !c.stage ? "Active" : "Not active yet", until ? `${over ? "Since" : "Until"} ${until}` : "ID card and NFC", !c || over || c.status === "blocked" ? "bad" : c.activated_at || !c.stage ? "ok" : "due");
+    }, () => tile("card", "Open", "ID card and NFC"));
+    if (admin) {
+      const box = $("#emLogin"), fill = () => E.loginOf(em, box, () => V.employee(id));
+      // the login has the same lock as Settings: it is read only when the tab is opened and the password was given
+      $('#emTabs [data-t="login"]').addEventListener("click", async () => { if (box.firstChild) return; box.innerHTML = busy(); if (await E.vaultGate()) return here() && fill(); box.innerHTML = ""; if (here()) $("#emTabs button").click(); });
+      if (!em.profile_id) tile("login", "No login yet", "Made at the first sign in", "due");
+      else Promise.resolve(sb.from("profiles").select("status, last_seen_at").eq("id", em.profile_id).maybeSingle()).then(({ data: p }) => { const on = p?.status === "active" && em.status === "active" && !em.frozen_at; tile("login", on ? "Active" : "Stopped", p?.last_seen_at ? `Seen ${E.agoText(p.last_seen_at)}` : "Never used", on ? "ok" : "bad"); }, () => tile("login", "Open", "Access and devices"));
+    }
+    E.keepTab("#emTabs", "employee:" + id, Math.max(0, TABS.findIndex(([k]) => k === part)));
     if (isAdmin() && E.idCardTab) E.idCardTab(em, $("#emCard"), () => V.employee(id)); // 3.21: the ID card (Director only)
     bindSalary($("#emPanes"));
     E.bindFiles($("#main"));
@@ -450,7 +502,7 @@
     // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
     if (!photo) photoUrl.then((url) => { const b = url && here() && $(".ep-photo .ch-photo"); if (b) b.outerHTML = photoBox(url, ""); }, () => {});
     if ($("#emPhoto")) $("#emPhoto").onclick = () => E.askWay("photo", em, () => V.employee(id));
-    if (admin) { E.appStrip(em, $("#emApp")); E.empNfc?.(em, $("#emNfc")); }
+    if (admin) { E.appStrip(em, $("#emApp")); E.payBox(em, $("#emPay")); }
     // 3.99.733: THE SIGNATURE OF AN EMPLOYEE: only here and only by the Director (SQL 207, 281)
     if ($("#emSigPic")) (async () => {
       const sp = em.profile_id ? (await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle()).data : null;
@@ -533,7 +585,6 @@
       ${E.box("Salary", `<div class="pgrid2">${c("Monthly Salary (PHP)", peso(em.monthly_salary))}${c("Salary Credit (PHP)", peso(st.issued))}${c("Salary Debit (PHP)", peso(st.paid))}${c("Account Balance (PHP)", peso(st.unpaid), "hl")}</div>`)}
       <div class="rp-foot"><span>System generated by ${esc(E.APP)} · no signature needed</span><span>${esc(em.employee_no)}</span></div>`], { onePage: true, recId: em.id }); // one A4 page; 3.99.664: CORRECTED after a main change
     }
-    void printProfile;
     if ($("#emPrint")) $("#emPrint").onclick = () => printEoidApp(em); // 3.99.669: the employee's latest details
     E.setRecords(`Employee: ${em.employee_no}`);
   };
@@ -1391,52 +1442,6 @@
           { label: "Due", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
         rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Withdrawn", sum(rows, "paid")]], total: ["Due", sum(rows, "balance")] }
       }));
-    };
-    load();
-  };
-
-  // ---------- job positions ----------
-  V.positions = async () => {
-    E.shell("positions", "Job Positions", `${(E.empTabs || E.eoTabs)("positions")}
-      ${isAdmin() ? `<form class="window" id="poForm" novalidate style="margin-bottom:10px"><div class="wtitle">New Job Position</div><div class="wbody"><div class="formgrid">
-        <div class="fields wide"><label for="poTitle">Position Title *</label><input type="text" id="poTitle" placeholder="e.g. Warehouse Supervisor">
-          <label for="poCo">Company Name</label><input type="text" id="poCo" value="${esc(C.company.name)}">
-          <label for="poCode">Company Code</label><input type="text" id="poCode" value="EO" maxlength="4" placeholder="2–4 letters, first part of the Application No"></div>
-        <div class="fields wide"><label for="poSal">Monthly Salary</label><input type="number" id="poSal" min="0" step="0.01" value="0">
-          <label for="poHrs">Duty Hours</label><input type="text" id="poHrs" placeholder="e.g. 12 HOURS DAILY">
-          <label for="poDesc">Description</label><input type="text" id="poDesc"></div></div></div>
-        <div class="wfoot"><button type="submit" class="btn primary">Add Position</button></div></form>` : ""}
-      <div id="poRes">${busy()}</div>`);
-    const fresh = E.loadGuard();
-    const load = async () => {
-      const ok = fresh();
-      const [{ data, error }, apps] = await Promise.all([sb.from("job_positions").select("*").order("is_open", { ascending: false }).order("title"), sb.from("job_applications").select("position_id")]);
-      if (!ok()) return;
-      if (error) return fail(error, "Could not load positions");
-      const count = new Map(); (apps.data || []).forEach((a) => count.set(a.position_id, (count.get(a.position_id) || 0) + 1));
-      const rows = data || [];
-      $("#poRes").innerHTML = E.grid({ cols: [
-        { label: "Position", get: (r) => r.title }, { label: "Company", get: (r) => r.company_name }, { label: "Code", get: (r) => r.company_code },
-        { label: "Monthly Salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Duty Hours", get: (r) => r.duty_hours || "" },
-        { label: "Applications", num: true, get: (r) => count.get(r.id) || 0 }, { label: "Status", html: (r) => r.is_open ? `<span class="pill active">OPEN</span>` : `<span class="pill closed">CLOSED</span>` },
-        { label: "", html: (r) => isAdmin() ? `<button type="button" class="btn" data-open="${r.id}" data-v="${r.is_open ? 0 : 1}">${r.is_open ? "Close" : "Re-open"}</button> ${tools("job_positions", r, `Job position ${r.title}`, { reload: load })}` : "" }],
-        rows, empty: "No job positions yet." });
-      bindTools($("#poRes"));
-      $$("[data-open]", $("#poRes")).forEach((b) => (b.onclick = async () => {
-        const { error: e2 } = await sb.rpc("set_position_open", { p_id: b.dataset.open, p_open: b.dataset.v === "1" });
-        if (e2) return fail(e2, "Could not update"); load();
-      }));
-      E.setRecords(`Positions: ${rows.length}`);
-    };
-    if ($("#poForm")) $("#poForm").onsubmit = async (e) => {
-      e.preventDefault();
-      const v = (i) => $("#" + i).value.trim();
-      if (!v("poTitle")) return toast("Enter the position title.", true);
-      E.setBusy(e.target, true, "Adding"); // 3.35: added once
-      const { error } = await sb.from("job_positions").insert({ title: v("poTitle"), company_name: v("poCo") || C.company.name, company_code: v("poCode") || "EO", monthly_salary: num(v("poSal")), duty_hours: v("poHrs") || null, description: v("poDesc") || null });
-      E.setBusy(e.target, false);
-      if (error) return fail(error, "Could not add the position");
-      toast(`Position ${v("poTitle")} added.`); e.target.reset(); $("#poCo").value = C.company.name; $("#poCode").value = "EO"; load();
     };
     load();
   };

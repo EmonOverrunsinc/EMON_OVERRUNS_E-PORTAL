@@ -98,7 +98,7 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Download |
 |---|---|---|
-| 🌐 Web | 3.99.921 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
+| 🌐 Web | 3.99.923 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
 | 🤖 Android | 3.23 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.23) |
 | 🪟 Windows 11 | 1.9.6 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.6) (updates itself) |
 | 🐧 Ubuntu | 1.2.6 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.6) |
