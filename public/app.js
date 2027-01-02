@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.925"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.926"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.925"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.926"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -327,7 +327,7 @@
   // amount shows as ••••• until the eye button beside the title is pressed and the passkey or login password is given. Then
   // they stay shown until sign out (or until the eye is pressed again). Only the words on the screen are covered: the
   // records, the sums and the papers (Print, Download) keep the real amounts. Other logins see what they saw before.
-  const EYE_PAGES = new Set(["customers", "customer", "collectarea", "blacklist", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock"]);
+  const EYE_PAGES = new Set(["customers", "customer", "collectarea", "blacklist", "invoices", "invoice", "payments", "payment", "find", "analysis", "creditnotes", "budget", "officeledger", "manufacturing", "mfglot", "storestock", "companyaccount"]);
   const EYE_KEY = "eoAmounts"; // the login that opened the amounts, kept for this tab like the sign in itself
   let eyeFor = ""; try { eyeFor = sessionStorage.getItem(EYE_KEY) || ""; } catch (_) { /* no site data */ }
   const eyeSet = (id) => { forgetPages(); eyeFor = id; try { sessionStorage.setItem(EYE_KEY, id); } catch (_) { /* no site data */ } };
@@ -1233,7 +1233,7 @@
   // letters, then 5 digits or more; with a space after the letters only when a year follows ("ANA 0917…" is a name and a phone no)
   const isNo = (v) => /^\s*[A-Z]{1,6}(\s*-[\s-]*|\s+(?=20)|(?=\d))\d[\d\s-]*$/i.test(v || "") && /\d{5}$/.test(bareNo(v));
   const NO_YEAR = /^(EOID|PRJ|CR|QC|RI|RES|SB|SSB|EOE|ORDER)$/, NO_MONTH = /^(INV|PAY|CV|INS|PO|OR|CO|CHG|BR|LOT|PP|PS|RN|SE|SP)$/;
-  // 3.99.925: AN EOID IS SHOWN WITH FOUR DIGITS AGAIN (EMON HASAN): EOID-2026-0001, as it is saved. From 3.99.903 to 3.99.924 it was
+  // 3.99.926: AN EOID IS SHOWN WITH FOUR DIGITS AGAIN (EMON HASAN): EOID-2026-0001, as it is saved. From 3.99.903 to 3.99.925 it was
   // shown and printed as EOID-2026-01: that form, typed, scanned or written in a text, is still the same person (eoShort: what is shown,
   // recNo: what is asked; the name eoShort stays because many pages use it).
   const EO_TWO = /\bEOID([-\u2011]?)(20\d\d)\1(?!0+(?!\d))(\d{2,3})(?!\d)/g;
@@ -2115,6 +2115,7 @@
   const MENU = [
     { k: "dashboard", icon: "home", label: "Dashboard" },
     { k: "analysis", icon: "t_bar_chart", label: "Analysis", main: true }, // 3.99.739: EMON HASAN only (the main Director)
+    { k: "companyaccount", icon: "receipt", label: "Company Account", main: true }, // 3.99.925: EMON HASAN only
     { k: "budget", icon: "wallet", label: "Budget", main: true }, // 3.99.777; 3.99.822: the office employees too, to look only
     { k: "stock", icon: "warehouse", label: "Inventory", main: true }, // 3.99.787; 3.99.895: no heading over it
     { k: "customers", icon: "user", label: "Customers", g: "Sales" },
@@ -2278,7 +2279,7 @@
   // only to look at: its links and its rows open, nothing else can be pressed. It is kept in the memory of this window only
   // (never saved), for this login only, and never for personal details (customer, employee), forms or the Vault pages.
   const KEEP = new Set(["dashboard", "customers", "invoices", "payments", "outlets", "outlet", "invoice", "payment", "custorders", "creditmemos", "billing", "inventory", "purchase", "eooffice", "employees", "manufacturing", "storestock", "storecash",
-    "custorder", "stockbill", "ebill", "po", "projects", "qctests", "cvouchers", "soldboxes", "boxlist", "insurance", "stock", "analysis", "budget", "officeledger", "creditnotes"]); // 3.99.871
+    "custorder", "stockbill", "ebill", "po", "projects", "qctests", "cvouchers", "soldboxes", "boxlist", "insurance", "stock", "analysis", "budget", "officeledger", "creditnotes", "companyaccount"]); // 3.99.871
   const kept = new Map(); // "#page" -> { el, at, used }
   const forgetPages = () => kept.clear();
   const waiting = (main) => [...main.querySelectorAll(".loading, .spin")].some((x) => !x.closest("[hidden]"));
