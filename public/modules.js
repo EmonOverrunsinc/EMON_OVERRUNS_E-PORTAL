@@ -3442,9 +3442,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${isAdmin() ? `<div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
           ${sp.signature_path ? `<button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>` : ""}</div>` : `<small class="muted">Only EMON HASAN changes your photo and signature.</small>`}
       </fieldset></div>
-      ${emp ? `<h3>My Salary</h3>${E.salaryTiles(emp, E.salaryTotals(slips, myPays.rows))}
-        <h3>My Payslips</h3><div id="mpSlips">${E.slipGrid(slips, "No payslips yet.")}</div>
-        <h3>My Salary Payments</h3><div id="mpPays">${E.payGrid(myPays.rows, slips, "No salary paid yet.")}</div>` : ""}
+      ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows)}</div>` : ""}
       ${isAdmin() ? "" : `<fieldset class="opt" id="mpDelBox"><legend>Delete My Account</legend>
         <p>Ask EMON HASAN to delete your EMON OVERRUNS ONE account. Your login, name, photo, signature and messages are deleted.
           Business records the law requires us to keep (such as invoices, receipts and payslips) stay, shown as <b>Deleted User</b>.
@@ -3455,7 +3453,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) E.myApplication?.($("#mpApp"));
     E.documentCards?.($(".stamp-show"));
     S.hideMoney = hid;
-    if (emp) { E.bindGrid($("#mpSlips"), slips, (r) => (location.hash = "payslip/" + r.id)); E.bindGrid($("#mpPays"), myPays.rows, (r) => (location.hash = "payslip/" + r.payslip_id)); }
+    if (emp) E.bindSalary($("#mpSal"));
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
     E.otpBox?.(); E.passcodeBox?.(); if (emp) E.myNfcCard?.($("#mpCode"));
