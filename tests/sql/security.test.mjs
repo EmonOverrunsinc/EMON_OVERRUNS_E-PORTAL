@@ -321,6 +321,53 @@ test("Store stock: last count + invoiced - returned - sold, and an employee neve
   assert.throws(() => get("shop", count(-1, 9), "store_stock()"), /Check the date/);
 });
 
+test("Cash account of a store: balance, checks, hold, correction, and a locked cash out", { skip }, () => {
+  const S = "80000000-0000-4000-8000-000000000001", d = (n) => `public.manila_today() - ${n}`, id = (n) => `81000000-0000-4000-8000-00000000000${n}`, E = id(9), V = id(8);
+  const take = (n, amount, seen, way = "cash", day = 0) => `public.store_cash_collect('${id(n)}', '${S}', ${d(day)}, ${amount}, '${way}', 'The Boss', 'BDO 1', null, ${seen})`;
+  const calls = ["store_cash_list()", `store_cash_of('${S}')`, `store_cash_start('${S}', current_date, 1)`, `store_cash_hold('${S}', true, 'x')`, take(1, 1, 1).slice(7), `store_cash_release('${id(1)}', true)`, `store_cash_fix('${id(1)}', '${E}', 1, 'x')`];
+  for (const who of ["money", "shop", "waiting", null]) for (const fn of calls) assert.throws(() => as(who, `select public.${fn}`), /Not allowed|permission denied/, `${fn} ${who}`);
+  assert.throws(() => as("boss", `insert into public.store_cash_accounts (outlet_id, start_day, start_amount) values ('${S}', current_date, 5)`), /permission denied/);
+  // before the start: 500 on day 9. From day 5: 1000 + 800 cash (GCash is not counted) - 50 daily cost - 300 cash out = 1450
+  const setup = `reset role; set local session_replication_role = replica;
+    insert into public.outlets (id, code, name, status) values ('${S}', 'SHOP-T1', 'T1', 'active');
+    insert into public.outlet_sales (id, outlet_id, sale_date, cash, gcash) values ('${id(6)}', '${S}', ${d(9)}, 500, 0), ('${id(7)}', '${S}', ${d(4)}, 600, 900), ('${id(5)}', '${S}', ${d(0)}, 200, 0);
+    insert into public.sales_checks (sale_id, status) values ('${id(7)}', 'verified');
+    insert into public.outlet_expenses (id, outlet_id, exp_date, kind, payee, amount) values ('${id(4)}', '${S}', ${d(4)}, 'daily', null, 50), ('${E}', '${S}', ${d(0)}, 'cashout', 'A', 100), ('${V}', '${S}', ${d(4)}, 'cashout', 'B', 200);
+    set local session_replication_role = origin; set local role authenticated; select public.store_cash_start('${S}', ${d(5)}, 1000);`;
+  const last = (sql, who = "boss") => as(who, `${setup}\n${sql}`).split("\n").filter(Boolean).pop(), get = (sql, who) => JSON.parse(last(sql, who));
+  const bal = "select to_jsonb(private.store_cash_now(o)) from (select '" + S + "'::uuid o) x", now = (steps) => get(`${steps}; reset role; ${bal}`);
+  const list = get("select public.store_cash_list()").find((r) => r.id === S);
+  assert.equal(list.balance, 1450); assert.equal(list.missing, 4, "days 5, 3, 2 and 1");
+  assert.equal(get(`select public.store_cash_open('${S}', ${d(0)})`).amount >= 1000, true);
+  const ok = get(`select ${take(1, 450, 1450, "bank")}`);
+  assert.equal(ok.status, "done"); assert.equal(ok.after_amount, 1000); assert.match(ok.no, /^COL-\d{4}-\d{4}$/); assert.ok(ok.deposit_id);
+  assert.equal(now(`select ${take(1, 450, 1450)}; select ${take(1, 450, 1450)}`), 1000, "the same press twice is one transaction");
+  assert.equal(get(`select ${take(1, 450, 1400)}`).status, "changed", "the balance moved: nothing is saved");
+  // ON HOLD: more than the store has, the same cash twice, the account on hold
+  const over = get(`select ${take(1, 1451, 1450)}`); assert.equal(over.status, "hold"); assert.match(JSON.stringify(over.checks), /Only PHP 1,450\.00 is in the store/);
+  assert.equal(get(`select ${take(1, 1451, 1450)}; select public.store_cash_release('${id(1)}', true)`).status, "hold", "the money is not there: no release");
+  const twice = `select ${take(1, 100.5, 1450)}; select ${take(2, 100.5, 1349.5)}`;
+  assert.equal(get(twice).status, "hold"); assert.equal(now(twice), 1349.5);
+  assert.equal(now(`${twice}; select public.store_cash_release('${id(2)}', true)`), 1249);
+  assert.equal(now(`${twice}; select public.store_cash_release('${id(2)}', false)`), 1349.5);
+  const shut = `select public.store_cash_hold('${S}', true, 'COUNTING'); select ${take(1, 10, 1450)}`;
+  assert.match(JSON.stringify(get(shut).checks), /on hold: COUNTING/); assert.equal(now(shut), 1450);
+  assert.equal(get(`${shut}; select public.store_cash_release('${id(1)}', true)`).status, "hold");
+  assert.equal(get(`${shut}; select public.store_cash_hold('${S}', false); select public.store_cash_release('${id(1)}', true)`).status, "done");
+  // a correction is a new transaction; the first one stays
+  const fix = `select public.store_cash_fix('${id(1)}', '${V}', 150, 'COUNTED WRONG')`;
+  assert.equal(get(fix).amount, -50); assert.equal(now(fix), 1500);
+  assert.throws(() => last(`${fix}; select public.store_cash_fix('${id(2)}', '${V}', 150, 'x')`), /The amount is the same/);
+  assert.throws(() => last(`select public.store_cash_fix('${id(1)}', '${V}', 5000, 'x')`), /is in the store/);
+  // locked: a collection, and a cash out of a VERIFIED day. Open: a cash out of a day not verified yet, but never to minus
+  const upd = (who, amount) => `update public.outlet_expenses set amount = ${amount} where id = '${who}' returning amount`;
+  assert.throws(() => last(upd(V, 1)), /This cash out is locked/); assert.throws(() => last(`reset role; delete from public.outlet_expenses where id = '${V}'`), /locked/);
+  assert.throws(() => last(`select ${take(1, 450, 1450)}; update public.outlet_expenses set amount = 1 where note like 'COL-%'`), /locked/);
+  assert.equal(Number(last(upd(E, 90))), 90); assert.throws(() => last(upd(E, -90)), /Enter the amount/);
+  assert.throws(() => last(`insert into public.outlet_expenses (outlet_id, exp_date, kind, payee, amount) values ('${S}', ${d(0)}, 'cashout', 'A', -5)`), /Enter the amount/);
+  assert.throws(() => last(`select ${take(1, 450, 1450)}; select public.store_cash_start('${S}', ${d(5)}, 1)`), /in use/);
+});
+
 test("Box ledger: a locked record no by batch and year, and the status of a box by itself", { skip }, () => {
   const box = (s, batch, x = "") => `('${s}', '${batch}', 10, ${x || "null, null, null"})`;
   const setup = `reset role; delete from public.box_stock; insert into public.box_stock (serial_no, batch, qty, ship_date, release_date, price) values
