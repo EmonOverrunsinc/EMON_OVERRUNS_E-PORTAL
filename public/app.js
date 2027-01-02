@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.923"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.924"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.923"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.924"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -2140,7 +2140,7 @@
     // 2.9: staff who record invoices also record payments (the server allows both)
     payments: ["payments", "invoices"], newpayment: ["payments", "invoices"], payment: ["payments", "invoices"],
     creditmemos: "creditmemos", newcreditmemo: "creditmemos", creditmemo: "creditmemos",
-    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", applications: "employees", application: "employees", jobapp: "employees", positions: "employees", payroll: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
+    employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", applications: "employees", application: "employees", jobapp: "employees", payroll: "employees", idcards: "employees", // 3.99.529: payslip has no module (an employee opens their own payslip)
     projects: "projects", newproject: "projects", project: "projects",
     billing: "billing", newpaycompany: "billing", paycompany: "billing", newvoucher: "billing", voucher: "billing", ebill: ["billing", "inventory"],
     modina: ["billing", "inventory"],
@@ -2173,7 +2173,7 @@
     ["settings", "Settings", () => isAdmin(), "gear"] // 3.99.491: logo, clean unused files
   ];
   const TRADE_PAGES = ["purchase", "newpurchase", "po", "editpo", "billing", "newpaycompany", "paycompany", "newvoucher", "voucher", "inventory", "newstockbill", "stockbill", "ebill"]; // Lot Purchases, Billing, E-Bills: Manila Office
-  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "analysis", blacklist: "analysis", mfglot: "manufacturing", storestock: "outlets", storecash: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", positions: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
+  const ACTIVE_OF = { creditnotes: "analysis", collectarea: "analysis", blacklist: "analysis", mfglot: "manufacturing", storestock: "outlets", storecash: "outlets", salescheck: "outlets", tracking: "settings", privatefiles: "settings", logins: "settings", boxsheet: "eooffice", printreqs: "employees", officevouchers: "eooffice", qctests: "eooffice", cvouchers: "eooffice", employees: "employees", newemployee: "employees", editemployee: "employees", employee: "employees", payroll: "employees", payslip: "employees", creditmemos: "eooffice", newcreditmemo: "eooffice", creditmemo: "eooffice", projects: "eooffice", newproject: "eooffice", project: "eooffice", applications: "employees", application: "employees", idcards: "employees", jobapp: "employees", newqc: "eooffice", qc: "eooffice", newcollection: "eooffice", editcollection: "eooffice", collection: "eooffice", newpurchase: "purchase", po: "purchase", editpo: "purchase", ebill: "inventory", custorders: "eooffice", newcustorder: "eooffice", editcustorder: "eooffice", custorder: "eooffice", insurance: "eooffice", find: "", profile: "", settings: "", boxlist: "eooffice", modina: "modina", ...Object.fromEntries(TRADE_PAGES.map((k) => [k, "eooffice"])) };
   // Older addresses from version 1.0.
   const ALIAS = { users: "employees", userres: "employees", resolutions: "purchase", resolution: "purchase", community: "purchase", orders: "dashboard", neworder: "dashboard", editorder: "dashboard", verification: "verify", supplier: "billing", newsupplier: "billing", search: "dashboard", regional: "eooffice", mbilling: "billing", devices: "logins", newdevice: "profile", legal: "profile", register: "settings", jobapps: "applications", cardapps: "applications", newapplication: "newemployee" };
   const avatarUrl = () => publicUrl("avatars", S.profile?.avatar_path);
@@ -5417,7 +5417,7 @@
     const V = window.EO_VIEWS || {};
     // 3.99.699: only the sign in screen and the dashboard are drawn with the small first stylesheet
     // 3.99.871: any other page also waits for the sections that come after the first screen
-    if ((S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact", "careers"].includes(key)) && !(await allReady()) && key !== "dashboard") {
+    if ((S.session ? key !== "dashboard" || recovering || linkError : ["verify", "delivery", "contact"].includes(key)) && !(await allReady()) && key !== "dashboard") {
       toast("A part of the portal did not load. Check the internet and open the page again.", true);
       if (!V[key] && !BUILTIN[key] && S.session) { location.replace("#dashboard"); return; }
     }
@@ -5429,7 +5429,6 @@
       if (key === "verify" && V.verify) return V.verify(arg);
       if (key === "delivery" && V.delivery) return V.delivery(arg, extra); // 3.39: Complete Delivery by the order paper, no login
       if (key === "contact" && V.contact) return V.contact();
-      if (key === "careers" && V.careers) return V.careers();
       if (key === "signup") return renderLogin("signin");
       return renderLogin();
     }
@@ -5458,11 +5457,9 @@
       if (key === "verify" && V.verify) return V.verify(arg);
       if (key === "delivery" && V.delivery) return V.delivery(arg, extra);
       if (key === "contact" && V.contact) return V.contact();
-      if (key === "careers" && V.careers) return V.careers();
       return V.applicant ? V.applicant(key, arg) : renderPending();
     }
     startTimers();
-    if (window.EO.tempPinCheck) setTimeout(() => window.EO.tempPinCheck(), 1500); // 3.99.397: a temporary PIN must be changed
     // 3.99.735: the chat bubble shows only Messages (the person's conversations); any other page opens in the main window
     if (BUBBLE) {
       if (key !== "chat" && key !== "dashboard") { try { AND.openMain?.(location.hash); } catch (_) { /* older app */ } }
@@ -5476,7 +5473,6 @@
       Promise.resolve(dashboard).then(() => window.EO.openChat?.(arg)); // 3.99.735: #chat/<person> opens that chat
       return dashboard;
     }
-    if (key === "careers") { location.replace("#" + (isAdmin() ? "positions" : "dashboard")); return; }
     if (!canOpen(key)) { location.replace("#dashboard"); return; } // 3.31: no red message (for example a page left open by the person before)
     if (VAULT_KEYS.has(key) && isAdmin() && !(await vaultGate())) { location.replace("#dashboard"); return; } // 3.99.494
     const view = V[key] || BUILTIN[key];

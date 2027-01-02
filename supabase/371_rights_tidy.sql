@@ -1,5 +1,5 @@
 -- =====================================================================
--- 371 (3.99.923): ACCESS RIGHTS, ONE MORE WALL. No saved record is changed. Safe to run again. The last line says "371 OK".
+-- 371 (3.99.924): ACCESS RIGHTS, ONE MORE WALL. No saved record is changed. Safe to run again. The last line says "371 OK".
 -- 1. A visitor who is not signed in has no right on any table, except to read the three public ones (the logo and the switches,
 --    the open jobs, the office hours). Until now only the rules of each table (RLS) answered a visitor with nothing.
 --    The same for tables that are made later.
