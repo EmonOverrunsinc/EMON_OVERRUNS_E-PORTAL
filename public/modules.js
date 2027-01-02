@@ -1994,69 +1994,30 @@
     run("");
   };
 
-  // 3.99.682: what a customer owes now (overdue and not yet due) and the last payment, on the customer's page. 3.99.860: the
-  // buttons (call, the message to copy, the email, the printed PAYMENT NOTICE) are only in Hold Account (tools)
+  // 3.99.682: what a customer owes now (overdue and not yet due) and the last payment, on the customer's page. Following up is
+  // only in Hold Account (modules23.js, 3.99.860)
   function fuGroup(c, invs, pays) {
     const open = (invs || []).filter((r) => r.pay_status !== "paid" && num(r.balance) > 0.004).sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9")));
     const inv = open.filter(isOverdue), notYet = open.filter((r) => !isOverdue(r));
     const late = inv.reduce((s, r) => s + num(r.balance), 0), soon = notYet.reduce((s, r) => s + num(r.balance), 0);
     return { id: c.id, c, inv, notYet, late, soon, total: late + soon, head: open[0], last: (pays || [])[0], days: inv.length ? Math.max(...inv.map(daysOver)) : 0 };
   }
-  E.followCard = (c, invs, pays, tools = false) => {
+  E.followCard = (c, invs, pays) => {
     const g = fuGroup(c, invs, pays);
     if (!g.head) return { html: "", bind: () => {} };
     const band = g.days > 60 ? "bad" : g.days > 30 ? "warn" : g.days ? "ok" : "soon";
-    // 3.99.686: clean card: the total due, the overdue split and the last payment (the days late and the invoices are in
-    // the message and the notice)
+    // 3.99.686: clean card: the total due, the overdue split and the last payment
     const html = `<section class="fu-card fu-${band}" aria-label="Payment follow-up">
       <div class="fu-top"><div class="fu-csum"><small>TOTAL DUE</small><b>PHP ${peso(g.total)}</b></div>
         ${g.late > 0.004 ? `<span class="fu-tag">${g.soon > 0.004 ? "Partly overdue" : "Overdue"}</span>` : `<span class="fu-tag soon">Not yet due</span>`}</div>
       ${g.late > 0.004 && g.soon > 0.004 ? `<div class="fu-split"><span>Overdue <b>PHP ${peso(g.late)}</b></span><span>Not yet due <b>PHP ${peso(g.soon)}</b></span></div>` : ""}
-      <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div>
-      ${!tools ? "" : `<div class="fu-act">${c.phone ? `<a class="btn small" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}${E.fbUrl(c.facebook_link) ? `<a class="btn small" href="${esc(E.fbUrl(c.facebook_link))}" target="_blank" rel="noopener noreferrer">${ic("chat")} Facebook</a>` : ""}${c.email ? `<button type="button" class="btn small" id="fuMail">${ic("mail")} Email</button>` : ""}<button type="button" class="btn small" id="fuMsg">${ic("copy")} Copy Message</button><button type="button" class="btn small primary" id="fuRem">${ic("print")} Notice</button></div>
-      <div class="fu-hist" id="fuHist" hidden></div>`}</section>`;
-    const bind = () => {
-      if (!tools) return;
-      const after = () => noticeHist(g);
-      if ($("#fuRem")) $("#fuRem").onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "notice"); bt.disabled = false; after(); reminder(g); };
-      // 3.99.689: COPY MESSAGE: the whole message is shown first; Confirm gives the NOTICE ref no, keeps the record (who,
-      // when) and copies the message
-      if ($("#fuMsg")) $("#fuMsg").onclick = async (ev) => {
-        // 3.99.694: the preview shows the ref no the system gives (EO20261220001, SQL 247)
-        const mb = ev.currentTarget; if (mb.disabled) return; mb.disabled = true;
-        g.next = await Promise.resolve(sb.rpc("notice_next")).then(({ data }) => (typeof data === "string" ? data : ""), () => "");
-        mb.disabled = false;
-        const m = E.modal("Copy Message", `<p class="muted fu-ask">Copy this message to send to the customer?</p><pre class="fu-prev">${esc(noticeText(g, true))}</pre>`,
-          `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Confirm</button>`);
-        $("[data-x]", m.el).onclick = () => m.close();
-        $("[data-ok]", m.el).onclick = async (ev) => {
-          const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "message"); after();
-          const t = noticeText(g);
-          try { await navigator.clipboard.writeText(t); m.close(); toast(`Message copied · ${noticeNo(g)}. Paste it to the customer.`); }
-          catch (_) { $(".fu-prev", m.el).outerHTML = `<textarea class="fu-msg" rows="12" readonly>${esc(t)}</textarea>`; $(".fu-ask", m.el).textContent = `Saved · ${noticeNo(g)}. Select the message and copy it.`; bt.remove(); $("[data-x]", m.el).textContent = "Close"; $(".fu-msg", m.el).select(); }
-        };
-      };
-      // 3.99.687: EMAIL: the mail app opens with the customer's email, the subject and the message filled in
-      if ($("#fuMail")) $("#fuMail").onclick = async (ev) => {
-        const bt = ev.currentTarget; bt.disabled = true; await issueNotice(g, "email"); bt.disabled = false; after();
-        const subj = `Payment Notice ${noticeNo(g)} · ${C.company.name}`;
-        location.href = `mailto:${encodeURIComponent(String(c.email).trim())}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(noticeText(g))}`;
-      };
-      after();
-    };
-    return { html, bind };
+      <div class="fu-last"><small>Last payment</small><b>${g.last ? `${esc(mdy(g.last.paid_date))} · PHP ${peso(g.last.amount)}` : "None"}</b></div></section>`;
+    return { html, bind: () => {} };
   };
-  // 3.99.687: every notice, copied message and email gets its own NOTICE ref no, kept with who sent it and when (SQL 242);
-  // before database update 242 the ref no is NOTICE-<account no>-<date>
-  const noticeNo = (g) => g.ref || `NOTICE-${String(g.head.account_no || "").replace(/\W/g, "")}-${isoToday().replace(/-/g, "")}`;
-  const noSql242 = (e) => /notice_(issue|find)|schema cache|PGRST20[25]/i.test(e?.message || "");
-  async function issueNotice(g, kind) {
-    const inv = [...g.inv, ...g.notYet].map((r) => ({ id: r.id, invoice_no: r.invoice_no, due_date: r.due_date, balance: num(r.balance), days_late: isOverdue(r) ? daysOver(r) : 0 }));
-    const { data, error } = await Promise.resolve(sb.rpc("notice_issue", { p_customer: g.id, p_kind: kind, p_total: g.total, p_overdue: g.late, p_invoices: inv })).then((r) => r, (e) => ({ error: e }));
-    g.ref = data?.ref_no || null;
-    if (error) toast(noSql242(error) ? "The notice was not recorded: server update 242 is missing." : "The notice was not recorded. Check the connection.", true);
-  }
-  const NOTICE_KIND = { notice: "PAYMENT NOTICE · PRINTED", message: "REMINDER MESSAGE · COPIED", email: "REMINDER · EMAIL" };
+  // a notice keeps what it said: the message and the paper are always made from its record (who, when, amounts, invoices)
+  const noticeLines = (g) => [...g.inv, ...g.notYet].map((r) => ({ id: r.id, invoice_no: r.invoice_no, invoice_date: r.invoice_date, due_date: r.due_date, balance: num(r.balance), days_late: isOverdue(r) ? daysOver(r) : 0 }));
+  const noticeOf = (n) => { const all = n.invoices || [], inv = all.filter((r) => r.days_late > 0), notYet = all.filter((r) => !(r.days_late > 0)); return { inv, notYet, late: num(n.overdue), total: num(n.total), soon: notYet.reduce((t, r) => t + num(r.balance), 0) }; };
+  const NOTICE_KIND = { notice: "PAYMENT NOTICE", message: "REMINDER MESSAGE", email: "REMINDER · EMAIL" };
   const atText = (at) => `${mdy(isoDay(new Date(at)))} · ${new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
   // one notice record: the ref no, the type, when, who sent it, the customer, the amounts and the invoices
   E.noticeRecordHtml = (n) => `<section class="ntc-rec"><div class="ntc-h"><span class="ntc-ic">${ic(n.kind === "email" ? "mail" : n.kind === "message" ? "copy" : "print")}</span><div><small>${esc(NOTICE_KIND[n.kind] || "NOTICE")}</small><b class="mono">${esc(n.ref_no)}</b></div></div>
@@ -2064,48 +2025,36 @@
       ["Customer", "", `<a href="#customer/${esc(n.customer_id)}">${esc(String(n.customer_name || "").toUpperCase())}</a>`], ["Account No", n.account_no || ""],
       ["Total Amount Due", `PHP ${peso(n.total)}`], ["Overdue", `PHP ${peso(n.overdue)}`],
       ["Invoices", "", (n.invoices || []).map((r) => `<a class="mono" href="#invoice/${esc(r.id)}">${esc(r.invoice_no)}</a> · due ${esc(mdy(r.due_date))}${r.days_late ? ` · ${r.days_late} days late` : ""} · PHP ${peso(r.balance)}`).join("<br>") || "—"]])}</section>`;
-  // the card's last line: the last notice sent (and all of them in a window)
-  async function noticeHist(g) {
-    const el = $("#fuHist"); if (!el) return;
-    const { data, error } = await Promise.resolve(sb.rpc("notice_find", { p_ref: null, p_customer: g.id })).then((r) => r, (e) => ({ error: e }));
-    if (!el.isConnected || error || !data?.length) return;
-    const n = data[0];
-    const dt = new Date(n.created_at), short = `${dt.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }).replace(",", "").toUpperCase()} · ${dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
-    // 3.99.688: one line (no cut): when, who; the line opens all the notices sent
-    el.innerHTML = `<button type="button" class="fu-hrow" id="fuAll" aria-label="Notices sent: ${data.length}">${ic("clock")}<span>Sent <b>${esc(short)}</b> · ${esc(String(n.sent_by_name || "").toUpperCase())}</span><em>${data.length}</em>${ic("next")}</button>`;
-    el.hidden = false;
-    $("#fuAll").onclick = () => { const m = E.modal("Notices Sent", `<div class="ntc-list">${data.map(E.noticeRecordHtml).join("")}</div>`, `<button type="button" class="btn primary" data-x>Close</button>`); $("[data-x]", m.el).onclick = () => m.close(); };
-  }
   // 3.99.702: the customer's FULL name (FIRST MIDDLE LAST) on the PAYMENT NOTICE and its message (it left the middle name out)
-  const noticeName = (g) => fullName(g.c?.first_name ? g.c : { ...g.head, customer_id: g.head?.customer_id || g.c?.id }).toUpperCase();
-  // 3.99.462: the message to send the customer (copied with one tap), the same as the PAYMENT NOTICE paper
-  function noticeText(g, preview = false) {
-    if (!g?.head) return "";
-    const r0 = g.head, nm = noticeName(g);
-    const line = (r) => `• ${r.invoice_no} · due ${mdy(r.due_date)}${isOverdue(r) ? ` · ${daysOver(r)} day${daysOver(r) === 1 ? "" : "s"} late` : ""} · PHP ${peso(r.balance)}`;
-    return [`Good day ${nm},`, "",
+  const noticeName = (c) => fullName(c).toUpperCase();
+  // 3.99.462: the message to send the customer, the same as the PAYMENT NOTICE paper
+  function noticeText(c, n) {
+    const g = noticeOf(n), late = (r) => ` · ${r.days_late} day${r.days_late === 1 ? "" : "s"} late`;
+    const line = (r) => `• ${r.invoice_no} · due ${mdy(r.due_date)}${r.days_late > 0 ? late(r) : ""} · PHP ${peso(r.balance)}`;
+    return [`Good day ${noticeName(c)},`, "",
       ...(g.inv.length ? [`This is ${C.company.name}. Our records show that the invoice${g.inv.length === 1 ? "" : "s"} below ${g.inv.length === 1 ? "is" : "are"} past due:`, "", ...g.inv.map(line), ""] : [`This is ${C.company.name}. A friendly reminder of the open invoice${g.notYet.length === 1 ? "" : "s"} on your account:`, "", ...g.notYet.map(line), ""]),
       ...(g.inv.length && g.soon > 0.004 ? [`OVERDUE: PHP ${peso(g.late)}`, "", "Not yet due:", ...g.notYet.map(line), ""] : []),
-      `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${r0.account_no || ""}${g.c.uid ? ` · UID ${E.uidText(g.c.uid)}` : ""}`, `Notice Ref No: ${preview ? g.next || "(given when you confirm)" : noticeNo(g)}`, "",
+      `TOTAL AMOUNT DUE: PHP ${peso(g.total)}`, `Account No: ${c.account_no || ""}${c.uid ? ` · UID ${E.uidText(c.uid)}` : ""}`, `Notice Ref No: ${n.ref_no}`, "",
       "Please pay as soon as you can. If you have already paid, please send us the payment details.", "",
       "Thank you.", C.company.name].join("\n");
   }
-  // the PAYMENT NOTICE paper for one customer: the overdue invoices, the total, a short polite note
-  async function reminder(g) {
-    if (!g?.head) return;
-    await Promise.all([E.loadSignatures().catch(() => {}), loadSigners([S.profile.id]).catch(() => {})]);
-    const r0 = g.head, no = noticeNo(g);
-    const page = `${printHead("PAYMENT NOTICE", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(isoToday()))}</b><small>NOTICE REF NO</small><b class="mono">${esc(no)}</b></div>`)}
-      <div class="rem-to"><small>TO</small><b>${esc(noticeName(g))}</b><span class="mono">ACCOUNT NO ${esc(r0.account_no || "")}${g.c.uid ? ` · UID ${esc(E.uidText(g.c.uid))}` : ""}</span></div>
+  // the PAYMENT NOTICE paper: the overdue invoices, the total, a short polite note. It is signed by the person who made it
+  async function noticePaper(c, n) {
+    const by = n.sent_by || S.profile.id, mine = by === S.profile.id, g = noticeOf(n), day = isoDay(new Date(n.created_at));
+    await Promise.all([E.loadSignatures().catch(() => {}), loadSigners([by]).catch(() => {})]);
+    const row = (r) => `<tr><td>${esc(r.invoice_no)}</td><td>${r.invoice_date ? esc(mdy(r.invoice_date)) : ""}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${r.days_late > 0 ? r.days_late : "Not yet due"}</td><td class="num">${peso(r.balance)}</td></tr>`;
+    const page = `${printHead("PAYMENT NOTICE", `<div class="soa-no rem-no"><small>DATE</small><b>${esc(mdy(day))}</b><small>NOTICE REF NO</small><b class="mono">${esc(n.ref_no)}</b></div>`)}
+      <div class="rem-to"><small>TO</small><b>${esc(noticeName(c))}</b><span class="mono">ACCOUNT NO ${esc(c.account_no || "")}${c.uid ? ` · UID ${esc(E.uidText(c.uid))}` : ""}</span></div>
       <p class="rem-p">Dear Customer,</p>
       <p class="rem-p">Our records show that ${!g.inv.length ? "the invoices below are open on your account" : g.soon > 0.004 ? `PHP ${peso(g.late)} of your account is past its due date` : "the invoices below are past their due date"}. ${g.soon > 0.004 ? "Your total balance" : "The total amount due"} is <b class="rem-amt">PHP ${peso(g.total)}</b> (${esc(E.words(g.total, "PESOS"))}). Please pay as soon as you can. If you have already paid, please send us the payment details.</p>
       <table class="soa-t rem-t"><thead><tr><th>Invoice No</th><th>Invoice Date</th><th>Due Date</th><th class="num">Days Late</th><th class="num">Balance (PHP)</th></tr></thead>
-        <tbody>${g.inv.map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">${daysOver(r)}</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}${(g.notYet || []).map((r) => `<tr><td>${esc(r.invoice_no)}</td><td>${esc(mdy(r.invoice_date))}</td><td>${esc(mdy(r.due_date))}</td><td class="num">Not yet due</td><td class="num">${peso(r.balance)}</td></tr>`).join("")}</tbody>
+        <tbody>${[...g.inv, ...g.notYet].map(row).join("")}</tbody>
         <tfoot><tr><td colspan="4">${g.soon > 0.004 ? "TOTAL BALANCE" : "TOTAL AMOUNT DUE"}</td><td class="num">${peso(g.total)}</td></tr></tfoot></table>
       <p class="rem-p">Thank you for your business.</p>
-      <div class="rem-sign">${sigPicOf(S.profile.id) ? `<img class="rem-sig" src="${sigPicOf(S.profile.id)}" alt="Signature">` : ""}<div class="rem-st">${stampHtml({ ...stampOf(S.profile.id, S.profile.full_name || "", E.personTitle?.(S.profile.role) || "", isAdmin()), date: mdy(isoToday()) })}</div></div>`;
-    E.openPreview(`Payment Notice ${r0.account_no || ""}`, [page], { customerId: g.id });
+      <div class="rem-sign">${sigPicOf(by) ? `<img class="rem-sig" src="${sigPicOf(by)}" alt="Signature">` : ""}<div class="rem-st">${stampHtml({ ...stampOf(by, mine ? S.profile.full_name || "" : n.sent_by_name || "", mine ? E.personTitle?.(S.profile.role) || "" : "", mine && isAdmin()), date: mdy(day) })}</div></div>`;
+    E.openPreview(`Payment Notice ${c.account_no || ""}`, [page], { customerId: c.id, date: n.created_at, file: n.ref_no });
   }
+  E.notices = { group: fuGroup, lines: noticeLines, text: noticeText, paper: noticePaper, at: atText };
   V.newinvoice = async (custId) => {
     if (!E.canWrite("invoices")) { toast("Only EMON HASAN and employees with Invoice access can record invoices.", true); location.hash = "invoices"; return; }
     E.shell("newinvoice", "New Invoice", `

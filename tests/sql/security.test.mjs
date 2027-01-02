@@ -1304,6 +1304,29 @@ test("Hold Account: follow up until paid, HOLD after 3 tries, back only with a s
   // the monitoring ends: a normal account
   assert.deepEqual(lines(as("boss", `${root(`insert into private.collection_accounts (customer_id, state) values ('${CUST}', 'monitoring');`)} select public.collection_set('${CUST}', 'end', 'GOOD PAYER'); ${state}`)), ["none"]);
 });
+test("363: a new payment notice is made only after the own passcode, or the password without one", { skip }, () => {
+  const headers = JSON.stringify({ "x-client-info": "x eo-device/notice-device-00001" });
+  const SET = (code = true) => `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica;
+    insert into public.user_devices (user_id, device_id, name, status) select id, 'notice-device-00001', 'PC', 'approved' from unnest('{${U.money},${U.shop}}'::uuid[]) id;
+    insert into auth.users (id, email, encrypted_password) values ('${U.money}', 'money@example.test', extensions.crypt('Right-pass-1', extensions.gen_salt('bf', 4))) on conflict (id) do update set encrypted_password = excluded.encrypted_password;
+    ${code ? `insert into private.login_passcodes (user_id, hash) values ('${U.money}', extensions.crypt('805213', extensions.gen_salt('bf', 4)));` : ""}
+    set local session_replication_role = origin; set local role authenticated;`;
+  const call = (code, pin = null) => `select public.notice_new('${CUST}', 5000, 5000, '[{"invoice_no":"INV-202601-0001"}]', ${code ? `'${code}'` : "null"}, ${pin ? `'${pin}'` : "null"});`;
+  const count = `reset role; select count(*) from public.payment_notices where customer_id = '${CUST}'; set local role authenticated;`;
+  const go = (sql, code, who = "money") => as(who, SET(code) + sql, { headers }).split("\n").filter(Boolean).map((x) => JSON.parse(x));
+  const wrong = go(call("111111") + count + call("805213") + count);
+  assert.deepEqual([wrong[0].ok, wrong[0].why, wrong[1], wrong[2].ok, wrong[3]], [false, "Wrong passcode.", 0, true, 1]); // a wrong one makes nothing
+  assert.match(wrong[2].notice.ref_no, /^EO\d{11}$/); assert.equal(wrong[2].notice.sent_by_name, "MONEY STAFF");
+  const none = go(call("805213") + call(null, "nope-nope") + count + call(null, "Right-pass-1") + count, false); // no passcode: the password
+  assert.deepEqual([none[0].password, none[1].ok, none[2], none[3].ok, none[4]], [true, false, 0, true, 1]);
+  const ten = go(call("111111").repeat(10) + call("805213") + count); // 10 wrong in a row remove it
+  assert.match(ten[9].why, /10 wrong passcodes/); assert.equal(ten[10].ok, false); assert.equal(ten[11], 0);
+  // not around it, not by someone without the customers, not on a device that is not open
+  assert.throws(() => as("money", `${SET()} select public.notice_issue('${CUST}', 'notice', 1, 1, '[]')`, { headers }), /permission denied/);
+  assert.throws(() => go(call("805213"), true, "shop"), /Not allowed/);
+  assert.throws(() => as(null, call("805213")), /permission denied/);
+  assert.throws(() => as("money", SET() + call("805213"), { headers: headers.replace("00001", "00002") }), /Open this device first|Not allowed/);
+});
 test("a purchase order is delivered and completed only with its person: a verified active employee, or a Director", { skip }, () => {
   const E2 = "40000000-0000-4000-8000-000000000002", E3 = "40000000-0000-4000-8000-000000000003";
   // MONEY STAFF is the employee Ben Reyes and may write orders; E2 waits for approval, E3 is frozen
