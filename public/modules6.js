@@ -72,7 +72,7 @@
     ["employees", "Employees", "t_group", "Employees", may("employees"), "staff worker people"],
     ["applications", "Applications", "t_description", "Employees", boss, "new employee hire job"],
     ["idcards", "ID Cards", "t_id_card", "Employees", boss, "eoid card nfc"],
-    ["payroll", "Payroll", "t_account_balance_wallet", "Employees", may("employees"), "salary payslip pay wage"],
+    ["payroll", "Payroll", "t_account_balance_wallet", "Employees", may("employees"), "salary payslip pay wage account withdraw deposit"],
     ["printreqs", "Print Requests", "print", "Employees", boss, "paper"],
     ["tracking", "Locations", "pin", "Settings", boss, "gps tracking map office place opening times"],
     ["requests", "Requests", "check", "Other", () => boss() || !!S.requestKinds?.length, "approve approval"],

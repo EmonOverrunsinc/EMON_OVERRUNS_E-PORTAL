@@ -1,4 +1,4 @@
-/* EMON OVERRUNS: THE CASH ACCOUNT OF EVERY STORE (3.99.915, SQL 365), like a bank account. Only the Director.
+/* EMON OVERRUNS: THE CASH ACCOUNT OF EVERY STORE (3.99.917, SQL 365), like a bank account. Only the Director.
    * Cash on hand = the cash in the store: what came in with the daily sales (no GCash) less the daily cost and the cash taken out.
    * #storecash: every store with its cash on hand and the days with no sales report. #storecash/<store>/<month>: one account.
    * COLLECT: amount and way, a last look, the checks of the server (store_cash_collect), then SUCCESSFUL with the slip to sign,

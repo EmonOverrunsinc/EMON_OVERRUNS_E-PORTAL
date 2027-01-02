@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.915"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.917"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.915"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.917"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -737,7 +737,7 @@
     if (dupKey) dupKey[1] = dupKey[1].replace(/::\w+/g, "").replace(/\b(?:lower|upper|trim|btrim)\(/gi, "").replace(/[()]/g, "");
     const why = timedOut(error) ? `The server did not answer (HTTP ${error.status}). Try again in a few minutes.` : refused(error) ? refusedText()
       : dupKey ? `This ${dupKey[1].replace(/_/g, " ").replace(/, /g, " and ")} is already used. Use another one.`
-      : error?.message || error?.error_description || (typeof error === "string" ? error : "Something went wrong. Try again.");
+      : salaryWords(error?.message) || error?.error_description || (typeof error === "string" ? error : "Something went wrong. Try again.");
     toast(`${what}. ${why}`, true);
   }
 
@@ -1237,6 +1237,8 @@
   // 0100 as 100. Typed or scanned, both are the same person. The saved number, the QR code and the chip keep the four digits,
   // so every card and paper printed before stays valid and no signed record changes: eoShort for what is shown, recNo for what is asked.
   const EO_LONG = /\bEOID([-\u2011]?)(20\d\d)\1(?:0+(\d{2,}))(?!\d)/g;
+  // 3.99.913: the words of the salary account in the notes and answers of the server, which still say payslip
+  const salaryWords = (t) => (/payslip|salary paid/i.test(t || "") ? String(t).replace(/^Payslip (\S+) issued/, "Salary Credit $1 is in your account").replace(/^Salary paid - /, "Salary withdrawal - ").replace(/ \(unpaid until it is paid\)/, "").replace(/ paid on payslip /, " withdrawn from salary ").replace(/ still unpaid\)/, " left)").replace(/ \(paid in full\)/, "").replace(/\bsalary payslip/gi, "salary").replace(/\bpayslip/gi, (w) => (w[0] === "P" ? "Salary" : "salary")) : t || "");
   const eoShort = (v) => { const t = String(v ?? ""); return t.includes("EOID") ? t.replace(EO_LONG, "EOID$1$2$1$3") : t; };
   // is this EOID what was typed (b: without dashes)? "01" is only 01, not 0100 to 0199; fewer or more digits: the first part of a number
   const eoidLike = (c, b) => bareNo(eoShort(c)).startsWith(b) || (!/^EOID\d{4}(?!00)\d\d$/.test(b) && bareNo(c).startsWith(b));
@@ -2603,12 +2605,12 @@
   function pushAlert(n) {
     let box = $("#pushBox"); if (!box) { box = document.createElement("div"); box.id = "pushBox"; box.className = "push-box"; document.body.appendChild(box); }
     const el = document.createElement("div"); el.className = "push-alert"; el.setAttribute("role", "status");
-    el.innerHTML = `<span class="pa-ic">${ic("bell")}</span><div class="pa-t"><b>${esc(n.title || "")}</b>${n.body ? `<span>${esc(n.body)}</span>` : ""}</div><button type="button" class="pa-x" aria-label="Close">${ic("x")}</button>`;
+    el.innerHTML = `<span class="pa-ic">${ic("bell")}</span><div class="pa-t"><b>${esc(salaryWords(n.title))}</b>${n.body ? `<span>${esc(salaryWords(n.body))}</span>` : ""}</div><button type="button" class="pa-x" aria-label="Close">${ic("x")}</button>`;
     const go = () => { if (n.link === "__chat") { el.remove(); window.EO.openChat?.(); return; } markNotificationsRead(n.id); el.remove();
       const chat = /^chat\/([0-9a-f-]{36})$/i.exec(n.link || ""); if (chat && window.EO.openChat) window.EO.openChat(chat[1]); else if (n.link) location.hash = n.link; };
     el.onclick = (e) => { if (e.target.closest(".pa-x")) { el.remove(); return; } go(); };
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
-    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS ONE", { body: eoShort(n.body), icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
+    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(salaryWords(n.title) || "EMON OVERRUNS ONE", { body: eoShort(salaryWords(n.body)), icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
   // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
   // when GitHub has a newer signed app (release android-v<version> with its .apk), a window offers it every time the
@@ -2842,7 +2844,7 @@
     const unread = rows.filter((n) => !n.is_read).length;
     box.innerHTML = `${alertBar()}<div class="mail-top"><span>${unread ? `${unread} unread` : "All read"}</span><button type="button" class="btn small" id="mailAllRead"${unread ? "" : " disabled"}>${ic("check")} Mark All as Read</button></div>`
       + rows.map((n) => {
-        const content = `${noteFrom(n)}<b>${esc(n.title)}</b><span>${esc(n.body || "")}</span><small>${esc(timeAgo(n.created_at))}</small>`;
+        const content = `${noteFrom(n)}<b>${esc(salaryWords(n.title))}</b><span>${esc(salaryWords(n.body))}</span><small>${esc(timeAgo(n.created_at))}</small>`;
         const item = n.link || savedNote(n) ? `<a class="mail-item ${n.is_read ? "" : "unread"}" href="#${esc(n.link || "dashboard")}"${savedNote(n) ? ` data-note-read="${esc(n.id)}"` : ""}>${content}</a>`
           : `<div class="mail-item ${n.is_read ? "" : "unread"}">${content}</div>`;
         const actions = notificationActions(n);
@@ -3327,8 +3329,8 @@
   const docTrx = async (ids) => {
     if (!ids) { const { data, error } = await sb.rpc("doc_trx"); if (error || !data?.new) throw error || new Error("No TRX ID"); return data.new; }
     const all = [...new Set(ids.map((x) => String(x).toLowerCase()))], ask = all.filter((x) => !trxKept.has(x));
-    if (ask.length) {
-      const { data, error } = await sb.rpc("doc_trx", { p_ids: ask });
+    for (let i = 0; i < ask.length; i += 200) { // the server takes 200 at once
+      const { data, error } = await sb.rpc("doc_trx", { p_ids: ask.slice(i, i + 200) });
       if (error || !data) throw error || new Error("No TRX ID");
       Object.entries(data).forEach(([k, v]) => trxKept.set(k, v));
     }
@@ -4857,14 +4859,16 @@
     // 3.99.758: the TRX ID stands on the lower line of the letterhead; a page without a letterhead has it at its bottom.
     // A TRX ID that is already on the line of the date (a request, SQL 315) is not written again at the bottom
     let trxText = trx && !UUID_RE.test(trx) ? trx.toUpperCase() : "";
-    const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => {
-      const heads = trxText && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
+    // opts.pageTrx: the record of each page, when one print holds the papers of several records (two withdrawal slips)
+    const pageTrx = (page) => trxKept.get(String(opts.pageTrx?.[$$(".page", pv).indexOf(page)] || "").toLowerCase()) || trxText;
+    const drawTrx = () => $$(".page:not(.bare)", pv).forEach((page) => { const own = pageTrx(page);
+      const heads = own && !(trx && !UUID_RE.test(trx)) ? $$(".ph2", page) : [];
       // opts.headNo: [name, number]: the paper's own number on the same line
-      const line = [opts.headNo?.[1] ? `${esc(opts.headNo[0])} <b>${esc(opts.headNo[1])}</b>` : "", heads.length ? `TRX ID <b>${esc(trxText)}</b>` : ""].filter(Boolean).join(" · ");
+      const line = [opts.headNo?.[1] ? `${esc(opts.headNo[0])} <b>${esc(opts.headNo[1])}</b>` : "", heads.length ? `TRX ID <b>${esc(own)}</b>` : ""].filter(Boolean).join(" · ");
       if (line) $$(".ph2", page).forEach((h) => { headLine(h).lastElementChild.innerHTML = line; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
-      const up = trxText && page.querySelector(".inv-top > span")?.textContent.includes(trxText);
-      if (tx) tx.innerHTML = [trxText && !heads.length && !up ? `TRX ID <b>${esc(trxText)}</b>` : ""].join("");
+      const up = own && page.querySelector(".inv-top > span")?.textContent.includes(own);
+      if (tx) tx.innerHTML = [own && !heads.length && !up ? `TRX ID <b>${esc(own)}</b>` : ""].join("");
     });
     drawTrx();
     // 3.99.768: the paper's own name hidden in fine lines (hiddenWord): little ink, fast to print. Not on the ID card and the stickers
@@ -4916,7 +4920,7 @@
       documentCards($("#pvDesk", pv), opts.issuedOn),
       documentCodes($("#pvDesk", pv)),
       (bare && !trxSpots.length) || (trxText && !trxSpots.length) ? null : (async () => {
-        const ids = [...(UUID_RE.test(trx || "") ? [trx] : []), ...trxSpots.map((s) => s.dataset.trx)];
+        const ids = [...(UUID_RE.test(trx || "") ? [trx] : []), ...(opts.pageTrx || []), ...trxSpots.map((s) => s.dataset.trx)];
         const [m, made] = await Promise.all([ids.length ? docTrx(ids) : {}, trx || bare ? "" : docTrx()]);
         trxText = made || m[String(trx || "").toLowerCase()] || trxText;
         putTrx(trxSpots, m);
@@ -4953,7 +4957,7 @@
       nameLines($("#pvDesk", pv)); // 3.99.591
     }).catch(() => toast("Document details could not be loaded.",true)).finally(() => {
       // 3.99.778: the paper's own TRX ID runs in its edge lines: a page copied into another paper carries the wrong one
-      if (trxText) $$(".page > .pg-edge[data-words]", pv).forEach((el) => { const w = edgeWords(el); if (w && !w.includes(trxText)) { w.splice(1, 0, trxText); el.dataset.words = JSON.stringify(w); } });
+      if (trxText) $$(".page > .pg-edge[data-words]", pv).forEach((el) => { const w = edgeWords(el), own = pageTrx(el.parentElement); if (w && !w.includes(own)) { w.splice(1, 0, own); el.dataset.words = JSON.stringify(w); } });
       if (pv.isConnected) fitEdges($("#pvDesk", pv)); // 3.99.564: each edge line drawn for its page's length
       if (opts.locked && pv.isConnected) markPapers($("#pvDesk", pv), "lock"); // 3.99.555: after the pages are made (every page)
       printButtons.forEach(b => { b.disabled = false; });
@@ -5631,7 +5635,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, offDay, offText, offBadge, posOf, loadDaysOff, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoShort, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoShort, salaryWords, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

@@ -487,7 +487,7 @@
     const { data: outlets, error } = await sb.from("outlets").select("*").order("code");
     if (!here()) return;
     if (error) { $("#olBody").innerHTML = missing(error) ? needSql : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
-    const m = monthNow(), netAsk = netBills(), cashAsk = isAdmin() ? sb.rpc("store_cash_list").then((r) => r.data || [], () => []) : []; // 3.99.915
+    const m = monthNow(), netAsk = netBills(), cashAsk = isAdmin() ? sb.rpc("store_cash_list").then((r) => r.data || [], () => []) : []; // 3.99.917
     let mm = { sales: [], exps: [], pays: [] }, mmOk = true;
     // 3.99.705: the last sales day of each shop: a shop with no sales after the end of a month is hidden as CLOSED
     // 3.99.751: asked together with the month's money, not after it (one wait less)
@@ -606,7 +606,7 @@
       // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
       sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null),
       netBills(id), // 3.99.882
-      // 3.99.915: the Cash Account of the store (SQL 365); null = not for this login, or not on the server yet
+      // 3.99.917: the Cash Account of the store (SQL 365); null = not for this login, or not on the server yet
       isAdmin() ? sb.rpc("store_cash_list").then((r) => (r.data || []).find((x) => x.id === id) || null, () => null) : null,
       // the cash each month starts with, from the Cash Account: Cash Left goes on from the month before
       Promise.all([...new Set([first.slice(0, 7), m])].map((x) => sb.rpc("store_cash_open", { p_outlet: id, p_month: `${x}-01` }).then((r) => [x, r.data || null], () => [x, null])))]);
@@ -666,7 +666,7 @@
       .filter((x) => inWin(x.dt)).reverse().map((x) => ({ ...x, d: x.dt }));
     const prevOf = (date) => prevLeft(sales, exps, date, openOf.get(date.slice(0, 7)));
     const cashNow = days[0]?.dt.startsWith(m) ? days[0].left : open ? num(open.amount) : days[0]?.left ?? 0;
-    const drawer = open ? cashNow : drawerM; // 3.99.915: with the cash of the month before
+    const drawer = open ? cashNow : drawerM; // 3.99.917: with the cash of the month before
     const dEx = sum(days, "ex"), dCo = sum(days, "co");
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
@@ -704,7 +704,7 @@
       doorOk && canDoor ? doorTile(o) : "", // 3.99.714: OPEN NOW / CLOSED NOW, only at the shop
       edit ? act("olSale", "plus", "Add Daily Sales", " main") : "",
       cashAcc ? act("olCashAcc", "wallet", `Cash Account <small>${cashAcc.start_day ? `PHP ${peso(cashAcc.balance)}` : "Start"}</small>`) : "",
-      edit && !cashAcc?.start_day ? act("olCash", "wallet", "Cash Out") : "", // 3.99.915: the Director collects in the Cash Account
+      edit && !cashAcc?.start_day ? act("olCash", "wallet", "Cash Out") : "", // 3.99.917: the Director collects in the Cash Account
       mine || week ? "" : act("olSoa", "print", `SOA${soaMonths?.length ? ` <small>${soaMonths.length} month${soaMonths.length === 1 ? "" : "s"}</small>` : ""}`),
       mine || week || !hasActivity ? "" : act("olMrep", "print", "Sales Report &amp; PNL"), // 3.99.432; 3.99.704: PNL
       !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Store Account") : "", // 3.99.642: the shop's own customer account
@@ -828,7 +828,7 @@
   };
 
   // 3.99.220: the days of a month in order, each with the cash left of the day before (prev) and its own cash left
-  // open (3.99.915): { from, amount } of the Cash Account: the cash in the store before the day "from"
+  // open (3.99.917): { from, amount } of the Cash Account: the cash in the store before the day "from"
   function chainDays(sales, exps, open = null) {
     const dayOf = (d, k) => sum(exps.filter((x) => x.exp_date === d && x.kind === k), "amount");
     let prev = 0, wait = open;
@@ -1679,7 +1679,7 @@
       if (!rows.length) { blocks.push(`<div class="soa-sec"><h4>${title}</h4><div class="soa-none">None this month.</div></div>`); return; }
       blocks.push(`<div class="soa-sec soa-flow${cls ? ` ${cls}` : ""}"><h4>${title}</h4><table class="soa-t"><thead>${th}</thead><tbody>${rows.join("")}</tbody><tfoot>${foot}</tfoot></table></div>`);
     };
-    // 3.99.915: the cash the store had at the start of the month (Cash Account)
+    // 3.99.917: the cash the store had at the start of the month (Cash Account)
     const openRow = d.open && num(d.open.amount) ? [`<tr><td colspan="${PAY.length + 4}">${d.open.from.endsWith("-01") ? "FROM THE MONTH BEFORE" : `CASH IN THE STORE · ${esc(sdate(d.open.from))}`}</td><td class="num"><b>${P(d.open.amount)}</b></td></tr>`] : [];
     table("Daily Sales", [["Date"], ...PAY.map(([, l]) => [l, 1]), ["Total Sales", 1], ["Expenses", 1], ["Cash Out", 1], ["Cash Left", 1]],
       openRow.concat(days.map((x) => `<tr><td>${esc(sdate(x.dt))}</td>${PAY.map(([k]) => `<td class="num">${Z(x.r?.[k])}</td>`).join("")}<td class="num"><b>${Z(x.t)}</b></td><td class="num">${Z(x.ex)}</td><td class="num">${Z(x.co)}</td><td class="num"><b>${P(x.left)}</b></td></tr>`)),

@@ -1,4 +1,4 @@
--- 3.99.915: THE CASH ACCOUNT OF EVERY STORE, like a bank account. Safe to run again. It changes no saved record.
+-- 3.99.917: THE CASH ACCOUNT OF EVERY STORE, like a bank account. Safe to run again. It changes no saved record.
 --  * IN: the cash of the daily sales (GCash is not cash in the store). OUT: the daily operation cost, every cash out and every collection
 --  * the balance is the CASH ON HAND in the store: what EMON HASAN still has to collect or deposit. It is worked out from the
 --    saved records each time (no copy), so a corrected sales report is right here too
