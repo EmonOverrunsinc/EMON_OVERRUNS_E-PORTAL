@@ -38,8 +38,8 @@
       return `<a class="cac-r cac-s" href="#storecash/${esc(r.id)}"><b class="cac-f">${esc(r.code)}${held ? ` ${E.pill("rejected", "ON HOLD")}` : ""}</b>
         <span class="cac-d">${!r.start_day ? "Not started yet" : [num(r.missing) ? `<em>${days(r.missing)} with no sales report</em>` : "Every day reported", r.last_day ? `last cash out ${esc(md(r.last_day))}` : "no cash out yet"].map((x) => `<span>${x}</span>`).join("")}</span>
         <span class="cac-a${r.start_day && num(r.balance) < 0 ? " neg" : ""}">${r.start_day ? clean(r.balance) : "Start"}</span></a>`; };
-    $("#ccBody").innerHTML = `<section class="sal cac"><div class="sal-top"><div><small>Cash on Hand in the Stores</small><b>${php(total)}</b><span>${on.length ? "to collect or deposit" : "no account is started yet"}</span></div></div>
-        <div class="sal-f"><div><small>Stores</small><b>${on.length} of ${rows.length}</b><span>accounts started</span></div><div class="${miss ? "cac-warn" : ""}"><small>No Sales Report</small><b>${days(miss)}</b><span>${miss ? "this cash is not counted" : "every day is reported"}</span></div></div></section>
+    $("#ccBody").innerHTML = `<section class="sal cac"><div class="sal-top"><div><small>Total Store Cash</small><b>${php(total)}</b><span>${on.length ? "to collect or deposit" : "no account is started yet"}</span></div></div>
+        <div class="sal-f"><div><small>Stores</small><b>${on.length} of ${rows.length}</b><span>accounts started</span></div><div class="${miss ? "cac-warn" : ""}"><small>Missing Reports</small><b>${days(miss)}</b><span>${miss ? "this cash is not counted" : "every day is reported"}</span></div></div></section>
       ${rows.length ? `<div class="cac-list">${rows.map(line).join("")}</div>` : `<div class="empty">No store yet.</div>`}`;
     E.setRecords(`Stores: ${rows.length}`);
   }
@@ -115,7 +115,7 @@
   function startForm(a, done) {
     const m = E.modal(`${a.store.code} · Start Cash Account`, `<div class="formgrid"><div class="fields wide">
         <label for="csDay">First Day *</label><input type="date" id="csDay" value="${esc(a.start?.day || E.isoToday())}" max="${esc(E.isoToday())}">
-        <label for="csAmt">Cash in the Store *</label><input type="number" id="csAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${a.start ? num(a.start.amount) : ""}"></div></div>
+        <label for="csAmt">Opening Cash *</label><input type="number" id="csAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${a.start ? num(a.start.amount) : ""}"></div></div>
       <p class="cac-note">The cash in the store when it opened on that day, before the sales of the day.</p>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
     $("[data-x]", m.el).onclick = () => m.close();
     $("[data-ok]", m.el).onclick = async (e) => {
@@ -177,7 +177,7 @@
       if (!(amt > 0)) return toast("Enter the amount.", true);
       if (!who) return toast(way === "bank" ? "Enter the bank." : "Enter who gets the cash.", true);
       if (!day) return toast("Choose the date.", true);
-      const info = [["From the cash account of", o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code], [way === "bank" ? "Bank" : "Collected By", who], ["Bank Transfer No", ref], ["Date", mdy(day)]];
+      const info = [["Cash Account", o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code], [way === "bank" ? "Bank" : "Collected By", who], ["Bank Transfer No", ref], ["Date", mdy(day)]];
       if (step === 1) {
         two.innerHTML = `<div class="cac-big"><small>${WAY[way]}</small><b>${php(amt)}</b></div>${lines([...info, ["Cash on hand now", php(total)], ["Cash on hand after", php(total - amt), "tot"]])}`;
         return go(2);
@@ -229,7 +229,7 @@
   }
   // a mistake: the right amount; the difference goes in or out as a new transaction
   function fix(a, l, cur, what, done) {
-    const key = newId(), m = E.modal(`Correct ${what}`, `<div class="cac-big"><small>Saved Amount</small><b>${php(cur)}</b></div><div class="formgrid"><div class="fields wide"><label for="cfAmt">Right Amount *</label><input type="number" id="cfAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00"><label for="cfWhy">Reason *</label><input type="text" id="cfWhy" maxlength="200"></div></div><p class="cac-note" id="cfSay">The saved transaction stays. The difference is saved as a new one.</p>`,
+    const key = newId(), m = E.modal(`Correct ${what}`, `<div class="cac-big"><small>Saved Amount</small><b>${php(cur)}</b></div><div class="formgrid"><div class="fields wide"><label for="cfAmt">Correct Amount *</label><input type="number" id="cfAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00"><label for="cfWhy">Reason *</label><input type="text" id="cfWhy" maxlength="200"></div></div><p class="cac-note" id="cfSay">The saved transaction stays. The difference is saved as a new one.</p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save Correction</button>`);
     const amt = $("#cfAmt", m.el), say = $("#cfSay", m.el), first = say.textContent;
     amt.oninput = () => { const x = amt.value === "" ? 0 : num(amt.value) - cur; say.textContent = Math.abs(x) < 0.005 ? first : x > 0 ? `${php(x)} more goes out of the store's cash.` : `${php(-x)} goes back into the store's cash.`; };

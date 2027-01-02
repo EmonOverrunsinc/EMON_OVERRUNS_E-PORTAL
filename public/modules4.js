@@ -54,7 +54,7 @@
   V.inventory = async () => {
     const w = E.canWrite("inventory");
     E.shell("inventory", "E-Bills", `${E.eoTabs("inventory")}
-      <div class="tiles" id="ivTiles">${["E-Bills", "At SHIP (Not Released)", "Total Cost (BDT)", "Balance (BDT)", "Net Balance (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
+      <div class="tiles" id="ivTiles">${["E-Bills", "Not Released", "Total Cost (BDT)", "Balance (BDT)", "Net Balance (BDT)"].map((k) => `<div class="tile"><div class="k">${k}</div><div class="v"><span class="spin sm"></span></div></div>`).join("")}</div>
       <div class="btnrow act-tiles">${w ? `<a class="btn primary" href="#newstockbill">${ic("plus")} New E-Bill</a>` : ""}</div>
       <div class="tabs" id="ivF"><button type="button" class="on" data-f="">All</button>${STATUS.map((s) => `<button type="button" data-f="${s}">${STATUS_NAME[s].toUpperCase()}</button>`).join("")}</div>
       <div class="inv-find"><input type="search" id="ivQ" placeholder="Search e-bill, company, batch or bill no" aria-label="Search e-bills"></div>
@@ -134,7 +134,7 @@
           </div>
           <div class="fields wide"><span>Boxes in the range</span><b id="sbRange">—</b><span>Shipping bill (at release)</span><b id="sbShipCalc">—</b></div></div></fieldset>
         <fieldset class="opt"><legend>E-Bill Copy</legend><div class="fields wide">
-          <label for="sbFile">Upload E-Bill (photo or PDF)</label><input type="file" id="sbFile" accept="image/*,application/pdf" multiple>
+          <label for="sbFile">E-Bill Copy</label><input type="file" id="sbFile" accept="image/*,application/pdf" multiple>
           <span>Or</span><label class="btn" for="sbCam">${ic("camera")} Scan / Take Photo</label><input type="file" id="sbCam" accept="image/*" capture="environment" multiple hidden>
           <span></span><div id="sbPrev" class="rcpt-prev">No file chosen</div>
           <label for="sbNotes">Notes</label><input type="text" id="sbNotes"></div></fieldset>
@@ -293,7 +293,7 @@
     const payCols = [{ label: "Date", get: (r) => mdy(r.date) }, { label: "Memo No", get: (r) => r.no }, { label: "Subject", get: (r) => r.what },
       { label: "Amount (PHP)", num: true, get: (r) => (r.php == null ? "" : peso(r.php)) }, { label: "Rate", num: true, get: (r) => (r.rate == null ? "" : rate(r.rate)) },
       { label: "Amount (BDT)", key: "a", num: true, html: (r) => `<b class="bdt">${peso(r.bdt)}</b>` }, { label: "Approved By", get: (r) => r.by || "" }];
-    const evCols = [{ label: "Date / Time", get: (r) => E.dateTime(r.created_at) }, { label: "What Happened", get: (r) => cap(r.action) }, { label: "Note", get: (r) => r.note || "" }, { label: "By", get: (r) => r.actor_name || "" }];
+    const evCols = [{ label: "Date / Time", get: (r) => E.dateTime(r.created_at) }, { label: "Activity", get: (r) => cap(r.action) }, { label: "Note", get: (r) => r.note || "" }, { label: "By", get: (r) => r.actor_name || "" }];
     const sum4 = [["Net Sales", b.net_sales, "ok"], ["EOO Fees", b.eoo_fees], ["Other Fees", b.other_fees], ["Penalties", b.penalties]];
     const balText = balance > 0 ? `balance ${bdt(balance)}` : balance < 0 ? `overpaid ${bdt(-balance)}` : "fully paid";
     $("#main").innerHTML = `${banner}
@@ -405,7 +405,7 @@
       <div class="fields wide" style="margin-top:10px">
         <label for="rnDate">Released Date *</label><input type="date" id="rnDate" value="${isoToday()}">
         <label for="rnPrice">Price per Box (PHP) *</label><input type="number" id="rnPrice" min="0" step="0.01" inputmode="decimal">
-        <label for="rnRate">Exchange Rate (BDT for 1 PHP) *</label><input type="number" id="rnRate" min="0" step="0.0001" inputmode="decimal">
+        <label for="rnRate">Exchange Rate *</label><input type="number" id="rnRate" placeholder="BDT for 1 PHP" min="0" step="0.0001" inputmode="decimal">
         <label for="rnShip">Shipping Fee (BDT) *</label><input type="number" id="rnShip" min="0" step="0.01" inputmode="decimal" placeholder="0 if none">
         <label for="rnBill">Shipping Bill No</label><input type="text" id="rnBill" maxlength="60" placeholder="Optional"></div>
       <div class="rn-calc" id="rnCalc"></div>`,
@@ -437,7 +437,7 @@
     return `${E.printHead("RELEASED NOTICE", `<img src="${E.pdf417DataUrl("EMONRN|" + (n?.order_no || b.bill_no))}" alt="" class="ph-bar"><div class="mono">${esc(n?.order_no || "")}</div>`)}
       <div class="iv-doc">
       ${E.box("E-Bill", E.cellRows([["Notice No", n?.order_no], ["Released Date", mdy(n?.release_date || b.release_date)], ["E-Bill No", b.bill_no], ["Batch No", b.batch_no], ["Company", b.company_name], ["Shipment", [b.shipment_no, mdy(b.shipment_date)].filter(Boolean).join(" · ")]]))}
-      ${E.box("Shipping Fee", E.sumRows([["Price per Box", `PHP ${peso(n?.price_per_box)}`], ["Total", `PHP ${peso(n?.release_php)}`, "", `${E.many(boxes, "box")} × ${peso(n?.price_per_box)}`], ["Exchange Rate (BDT for 1 PHP)", rate(n?.exchange_rate)], ["Box Fee", `BDT ${peso(n?.release_bdt)}`],
+      ${E.box("Shipping Fee", E.sumRows([["Price per Box", `PHP ${peso(n?.price_per_box)}`], ["Total", `PHP ${peso(n?.release_php)}`, "", `${E.many(boxes, "box")} × ${peso(n?.price_per_box)}`], ["Exchange Rate", rate(n?.exchange_rate)], ["Box Fee", `BDT ${peso(n?.release_bdt)}`],
         [`Shipping Bill${n?.shipping_bill_no ? ` ${n.shipping_bill_no}` : ""}`, `BDT ${peso(n?.shipping_cost)}`]]))}
       ${E.box("Total Cost", E.sumRows([["Bill Cost", `BDT ${peso(b.total_cost)}`], ["Shipping Fee", `BDT ${peso(num(n?.release_bdt) + num(n?.shipping_cost))}`], ["Total Cost", `BDT ${peso(num(b.total_cost) + num(n?.release_bdt) + num(n?.shipping_cost))}`, "bal"]]))}
       <p class="pdecl">The shipping fee is added to the total cost of this e-bill.</p>
@@ -448,8 +448,8 @@
     const what = { sold: "SALES", paid: "PAID" }[action];
     const p = profitOf(b), bal = totalCost(b) - num(b.paid_bdt);
     const body = action === "paid" ? `<p>Mark <b>${esc(b.bill_no)}</b> as <b>PAID</b>?</p>
-        <table class="kv-sum"><tbody><tr><th>Net Sales</th><td>${bdt(b.net_sales)}</td></tr><tr><th>Total Cost (bill + released charge + shipping fee)</th><td>− ${bdt(totalCost(b))}</td></tr>
-          <tr><th>EOO Fees, Other Fees and Penalties</th><td>− ${bdt(feesOf(b))}</td></tr><tr class="${p < 0 ? "loss" : "gain"}"><th>${p < 0 ? "Net Loss" : "Net Profit"}</th><td>${bdt(Math.abs(p))}</td></tr></tbody></table>
+        <table class="kv-sum"><tbody><tr><th>Net Sales</th><td>${bdt(b.net_sales)}</td></tr><tr><th>Total Cost</th><td>− ${bdt(totalCost(b))}</td></tr>
+          <tr><th>Fees and Penalties</th><td>− ${bdt(feesOf(b))}</td></tr><tr class="${p < 0 ? "loss" : "gain"}"><th>${p < 0 ? "Net Loss" : "Net Profit"}</th><td>${bdt(Math.abs(p))}</td></tr></tbody></table>
 
         ${bal > 0 ? `<div class="muted">Paid so far: ${bdt(b.paid_bdt)} · balance ${bdt(bal)}.</div>` : ""}`
       : `<p>Mark <b>${esc(b.bill_no)}</b> as <b>SALES</b>? Net sales so far: <b>${bdt(b.net_sales)}</b>.</p>`;
@@ -587,7 +587,7 @@
         ["E-Bill No", b.bill_no], ["Bill Date", mdy(b.bill_date)], ["Prepared By", b.created_by_name], ["Batch No", b.batch_no], ["Bill No", b.supplier_bill_no], ["System Record No", b.shipment_no], ["Shipment Date", mdy(b.shipment_date)],
         ["Shipping Company", b.shipping_company], ["Shipping Company Code", b.shipping_company_code], ["Total Boxes", b.total_boxes ?? ""], ["Total Pcs", qtyText(b.total_qty)], ["Status", ebillStep(b.status)]], 3))}
       ${E.box("Steps", E.cellRows(STATUS.map((s) => [STATUS_NAME[s], mdy(b[STATUS_AT[s]])]), 4))}
-      ${E.box("Account Summary", E.sumRows([["Bill Cost", `BDT ${peso(b.total_cost)}`], ["Shipping Fee", fee ? `BDT ${peso(fee)}` : "", "", b.release_bdt != null ? `${chargeText(b)}${num(b.shipping_cost) ? ` + BDT ${peso(b.shipping_cost)}` : ""}` : ""], ["Total Cost", `BDT ${peso(total)}`], ["Paid", paid > 0 ? `− BDT ${peso(paid)}` : ""],
+      ${E.box("Breakdown", E.sumRows([["Bill Cost", `BDT ${peso(b.total_cost)}`], ["Shipping Fee", fee ? `BDT ${peso(fee)}` : "", "", b.release_bdt != null ? `${chargeText(b)}${num(b.shipping_cost) ? ` + BDT ${peso(b.shipping_cost)}` : ""}` : ""], ["Total Cost", `BDT ${peso(total)}`], ["Paid", paid > 0 ? `− BDT ${peso(paid)}` : ""],
         ["Balance", `BDT ${peso(bal)}`, "bal", words2(bal)]]))}
       ${isPaid ? `${E.box("Profit and Loss", E.sumRows([["Net Sales", `BDT ${peso(b.net_sales)}`], ["Total Cost", `− BDT ${peso(total)}`], ["Fees and Penalties", feesOf(b) ? `− BDT ${peso(feesOf(b))}` : ""], [loss ? "Net Loss" : "Net Profit", `BDT ${peso(Math.abs(profit))}`, "bal", words(Math.abs(profit), "TAKA")]]))}
         ${E.box("Secret Code", `<div class="sb-secret"><img src="${E.qrDataUrl(verifyUrl(d.secret))}" alt="Secret code QR"><div><b>${esc(d.secret)}</b><span>Scan the QR code, or type this code in Verification. Keep it private: it shows the profit or loss.</span></div></div>`)}` : ""}`;
@@ -616,7 +616,7 @@
       list("Sales Report (BDT)", [["Date", (r) => sd(r.entry_date)], ["Type", (r) => ENTRY[r.entry_type] || r.entry_type], ["Receipt No", (r) => r.receipt_no], ["Description", (r) => r.description], ["Added By", (r) => r.created_by_name], ["Amount", (r) => peso(r.amount), 1]], d.entries),
       d.entries.length ? E.box("Sales Total", E.sumRows([["Net Sales", `BDT ${peso(sales)}`, fees ? "" : "bal"], ["Fees and Penalties", fees ? `BDT ${peso(fees)}` : ""]])) : "",
       list("Payments", [["Date", (r) => sd(r.date)], ["Memo No", (r) => r.no], ["Subject", (r) => r.what], ["PHP", (r) => (r.php == null ? "" : peso(r.php)), 1], ["Rate", (r) => (r.rate == null ? "" : rate(r.rate)), 1], ["BDT", (r) => peso(r.bdt), 1], ["Approved By", (r) => r.by]], payRows, ["", "", "TOTAL PAID", "", "", peso(paid), ""]),
-      list("History", [["Date / Time", (r) => E.dateTime(r.created_at)], ["What Happened", (r) => cap(r.action)], ["Note", (r) => r.note], ["By", (r) => r.actor_name]], d.events),
+      list("History", [["Date / Time", (r) => E.dateTime(r.created_at)], ["Activity", (r) => cap(r.action)], ["Note", (r) => r.note], ["By", (r) => r.actor_name]], d.events),
       list("Uploaded Files", [["#", (r, i) => i + 1], ["File", (r) => r.file_name], ["Kind", (r) => KINDS[r.kind] || cap(r.kind)], ["Belongs To", belongs], ["Uploaded", (r) => mdy(r.created_at)]], d.files),
       `<div class="soa-sys">This is a system-generated e-bill. No signature is required.</div>`];
     const cont = E.printHead(title, "");

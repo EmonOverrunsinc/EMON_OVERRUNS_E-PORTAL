@@ -14,7 +14,7 @@
   const stPill = (p) => `${pill(p.status === "negotiation" ? "pending" : p.status, ST[p.status])}${p.pending_update ? " " + pill("pending", "UPDATE WAITING") : ""}`;
   const avg = (p) => (num(p.total_qty) ? num(p.total_amount) / num(p.total_qty) : 0);
   // The big total: everything included (all item lines), in BDT with the amount in words
-  const netBox = (p) => `<div class="po-net"><small>TOTAL NET COST · ALL ITEMS INCLUDED</small><b>BDT ${peso(p.total_amount)}</b>
+  const netBox = (p) => `<div class="po-net"><small>TOTAL NET COST</small><b>BDT ${peso(p.total_amount)}</b>
     <span>${esc(E.words(p.total_amount, "TAKA"))}</span><span class="po-net-s">${qtyText(p.total_qty)} pcs · ${(p.items || []).length} item${(p.items || []).length === 1 ? "" : "s"} · average BDT ${peso(avg(p))} each</span></div>`;
   const qtyText = E.qtyText;
   const notSet = (e) => /purchase_orders|save_purchase_order|schema cache/i.test(e?.message || "");
@@ -168,14 +168,14 @@
       <form class="window" id="poForm" novalidate><div class="wtitle">${p ? `Lot Purchase ${esc(p.po_no)}` : "Lot Purchase"}</div><div class="wbody">
         <fieldset class="opt"><legend>Product Photos</legend>
           <div class="po-photos" id="poPics"></div>
-          <label class="po-drop" for="poFiles">${ic("camera")}<b>Upload the product photos (up to ${MAX_PHOTOS})</b><span>অনুগ্রহ করে পণ্যের ছবি আপলোড করুন (সর্বোচ্চ ৫টি)</span></label>
+          <label class="po-drop" for="poFiles">${ic("camera")}<b>Product Photos (up to ${MAX_PHOTOS})</b><span>অনুগ্রহ করে পণ্যের ছবি আপলোড করুন (সর্বোচ্চ ৫টি)</span></label>
           <input type="file" id="poFiles" accept="image/*" multiple hidden></fieldset>
         <fieldset class="opt"><legend>Voice Notes</legend><div id="poVoice"></div></fieldset>
         <fieldset class="opt"><legend>Lot</legend><div class="fields wide">
           <label for="poLot">Lot Name *</label><input type="text" id="poLot" maxlength="120" value="${esc(p?.lot_name || "")}" placeholder="e.g. Zara">
           <label for="poDate">Date</label><input type="date" id="poDate" value="${esc(p?.po_date || isoToday())}">
           <label for="poProc">Processing Time</label><input type="text" id="poProc" maxlength="80" value="${esc(p?.processing_time || "")}" placeholder="e.g. 7 days">
-          <label for="poAuth">Authorized Responsible Person</label><input type="text" id="poAuth" maxlength="120" value="${esc(p?.authorized_person || "")}">
+          <label for="poAuth">Authorized Person</label><input type="text" id="poAuth" maxlength="120" value="${esc(p?.authorized_person || "")}">
           <span>Request Created By</span><b>${esc(p?.created_by_name || S.profile?.full_name || "")}</b></div></fieldset>
         <fieldset class="opt"><legend>Items</legend><div id="poLines"></div></fieldset>
         <fieldset class="opt"><legend>Notes</legend><textarea id="poNotes" rows="3">${esc(p?.notes || "")}</textarea></fieldset>

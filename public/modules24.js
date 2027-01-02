@@ -35,7 +35,7 @@
       $$("#blTabs button").forEach((b) => b.classList.toggle("on", b.dataset.k === tab));
       const t = $("#blQ").value.trim(), rows = of(tab).filter((r) => t.split(/\s+/).every((w) => !w || E.finds([r.name, r.account, r.no], w)));
       const owed = rows.reduce((s, r) => s + Math.max(0, num(r.balance)), 0);
-      $("#blRes").innerHTML = rows.length ? `${["applied", "open"].includes(tab) && owed ? `<p class="an-sub ca-sum">${emp() ? "Still in the accounts" : "Still unpaid"} <b>${php(owed)}</b></p>` : ""}<section class="box an-box an-follow"><div class="in">${rows.map(row).join("")}</div></section>`
+      $("#blRes").innerHTML = rows.length ? `${["applied", "open"].includes(tab) && owed ? `<p class="an-sub ca-sum">${emp() ? "Account Balance" : "Balance Due"} <b>${php(owed)}</b></p>` : ""}<section class="box an-box an-follow"><div class="in">${rows.map(row).join("")}</div></section>`
         : `<div class="empty">${t ? "Nothing found." : TABS.find((x) => x[0] === tab)[2]}</div>`;
       E.setRecords(`${emp() ? "Employees" : "Accounts"}: ${rows.length}`);
     };

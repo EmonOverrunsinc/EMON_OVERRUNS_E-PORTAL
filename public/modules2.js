@@ -107,12 +107,12 @@
           ${more(`<div class="nf-g">${pick("neBlood", "Blood Group", ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"], x.blood_group)}${box("neBirth", "Birth Place", val("birth_place"))}${box("neRel", "Religion", val("religion"))}
             ${box("neFather", "Father's Name", val("father_name"))}${box("neMother", "Mother's Name", val("mother_name"))}${box("neSpouse", "Wife's / Husband's Name", val("spouse_name"))}</div>`)}`)}
         ${step(1, `<h4>Present Address *</h4>${F.addrBoxes("nePre", AP.present, ed ? x.address : "")}
-          <label class="nf-tick"><input type="checkbox" id="neSame"${sameAddr ? " checked" : ""}> Permanent address is the same</label>
+          <label class="nf-tick"><input type="checkbox" id="neSame"${sameAddr ? " checked" : ""}> Same Permanent Address</label>
           <div id="nePerBox"${sameAddr ? " hidden" : ""}><h4>Permanent Address</h4>${F.addrBoxes("nePer", AP.permanent, ed ? x.permanent_address : "")}</div>
           <h4>Emergency Contact</h4><div class="nf-g">${box("neEmName", "Name", val("emergency_name"))}${box("neEmPhone", "Contact No", val("emergency_phone"), 'inputmode="tel"', "tel")}${box("neEmRel", "Relationship", val("emergency_relation"), 'placeholder="e.g. Mother, Wife, Brother"')}${box("neEmAddr", "Address", val("emergency_address"))}</div>`)}
         ${step(2, `<div class="nf-g">${box("nePos", "Position", val("position"), 'placeholder="e.g. Warehouse Staff"')}${box("neHired", "Date Hired", ed ? val("date_hired") : isoToday(), "", "date")}${box("neSalary", "Monthly Salary", num(x.monthly_salary) ? num(x.monthly_salary) : "", 'min="0" step="0.01" inputmode="decimal"', "number")}
             ${box("neWork", "Assigned Location", val("work_location"), 'maxlength="200" placeholder="e.g. Warehouse · Pasay City"')}</div>
-          ${ed ? "" : `<div id="nePay" hidden><h4>GCash or Bank Account <small>optional</small></h4><div class="nf-g">${E.PAY_BOX.gcash}</div><div class="nf-g">${E.PAY_BOX.bank}</div></div><h4>Menus of the Login</h4><div class="nf-acc fields wide">${accessFields("staff", ["customers"])}</div>`}
+          ${ed ? "" : `<div id="nePay" hidden><h4>GCash or Bank Account <small>optional</small></h4><div class="nf-g">${E.PAY_BOX.gcash}</div><div class="nf-g">${E.PAY_BOX.bank}</div></div><h4>Menu Access</h4><div class="nf-acc fields wide">${accessFields("staff", ["customers"])}</div>`}
           ${more(`<div class="nf-g">${box("neHrs", "Duty Hours", val("duty_hours"), 'placeholder="e.g. 9:00 AM - 6:00 PM"')}${box("neSss", "SSS No", val("sss_no"), 'maxlength="20" placeholder="e.g. 34-1234567-8"')}${box("neSssAmt", "SSS Contribution / Month", ed && num(x.sss_amount) ? num(x.sss_amount) : "", 'min="0" step="0.01" inputmode="decimal" placeholder="Taken off each monthly salary"', "number")}</div>
             <h4>Work Experience</h4><div class="grid-scroll"><table class="grid budget"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}<th></th></tr></thead><tbody id="neExp">${(ed ? x.experience || [] : kept?.exp || []).map(expRow).join("")}</tbody></table></div>
             <button type="button" class="btn small" id="neExpAdd">${ic("plus")} Add Experience</button>`)}`)}
@@ -314,7 +314,7 @@
     const m = E.modal(`Day Off · ${name}`, `<div class="fields wide">
         <label for="doDay">From</label><input type="date" id="doDay" min="${today}" max="${plus(today, 90)}" value="${next}">
         <label for="doEnd">Until (Last Day)</label><input type="date" id="doEnd" min="${next}" max="${plus(today, 90)}" value="${next}">
-        ${shop ? `<label for="doWho">Who works at ${esc(shop)}</label><select id="doWho"><option value="">No replacement</option>${others.map((x) => `<option value="${esc(x.id)}">${esc(fullName(x))}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>` : ""}
+        ${shop ? `<label for="doWho">Replacement at ${esc(shop)}</label><select id="doWho"><option value="">No replacement</option>${others.map((x) => `<option value="${esc(x.id)}">${esc(fullName(x))}${x.position ? ` · ${esc(x.position)}` : ""}</option>`).join("")}</select>` : ""}
         <label for="doNote">Note</label><input type="text" id="doNote" maxlength="200" placeholder="Optional"></div>
       <p class="do-say"><b id="doSay"></b></p>
       <p class="muted">Only Messages stay open for ${esc(name)}. Menus and work notifications come back after the last day.${shop ? ` The replacement gets a letter and opens ${esc(shop)} on these days only.` : ""}</p>
@@ -1770,7 +1770,7 @@
       title: "Project Payment Record", range: `${pr.project_no} · ${pr.title}`,
       cols: [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Date", get: (r) => mdy(r.pay_date) }, { label: "Received By", get: (r) => r.received_by }, { label: "Method", get: (r) => r.method || "" }, { label: "Reference No", get: (r) => r.reference_no || "" }, { label: "Amount", num: true, get: (r) => peso(r.amount) }],
       rows: payments,
-      summary: { title: "Project Summary (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining", "", peso(pr.remaining)] },
+      summary: { title: "Breakdown (PHP)", cols: ["Item", "", "Amount"], rows: [["Total Project Cost", "", peso(pr.total_cost)], ["Total Paid", `${payments.length} payment${payments.length === 1 ? "" : "s"}`, peso(pr.total_paid)]], total: ["Remaining", "", peso(pr.remaining)] },
       details: [["Status", pr.status.toUpperCase()], ["Approved By", pr.approved_by_name || "—"]]
     }));
     E.setRecords(`Project: ${pr.project_no}`);
@@ -2031,7 +2031,7 @@
             <label for="nvRate" class="nv-rate">Exchange Rate *</label><input type="number" id="nvRate" class="nv-rate" min="0.0001" step="0.0001" value="${esc(lastRate())}" placeholder="BDT per 1 PHP, e.g. 2.05">
             <label for="nvTaka" class="nv-bdt">Amount (BDT) *</label><input type="number" id="nvTaka" class="nv-bdt" min="0.01" step="0.01" placeholder="e.g. 5000">
           </div>
-          <div class="bdt-calc"><small id="nvCalcK">Amount in BDT (automatic)</small><b id="nvBdt">BDT 0.00</b><span id="nvFormula">PHP × rate = BDT</span><small id="nvWords"></small></div></div></fieldset>
+          <div class="bdt-calc"><small id="nvCalcK">Amount (BDT)</small><b id="nvBdt">BDT 0.00</b><span id="nvFormula">PHP × rate = BDT</span><small id="nvWords"></small></div></div></fieldset>
         <fieldset class="opt"><legend>Details</legend><div class="fields wide">
           <label for="nvMethod">Method</label><select id="nvMethod"><option>Bank Transfer</option><option>Cash</option><option>Online Transfer</option><option>Deposit</option></select>
           <label for="nvRef">Reference No</label><input type="text" id="nvRef" placeholder="Optional">
@@ -2064,7 +2064,7 @@
       } else {
         const php = num($("#nvPhp").value), rate = num($("#nvRate").value);
         const b = Math.round(php * rate * 100) / 100;
-        $("#nvCalcK").textContent = "Amount in BDT (automatic)"; $("#nvBdt").textContent = bdt(b);
+        $("#nvCalcK").textContent = "Amount (BDT)"; $("#nvBdt").textContent = bdt(b);
         $("#nvFormula").textContent = php && rate ? `${peso(php)} × ${rate} = ${peso(b)}` : "PHP × rate = BDT";
         $("#nvWords").textContent = b ? words(b, "TAKA") : "";
       }

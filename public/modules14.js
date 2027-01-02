@@ -77,7 +77,7 @@
       ${canW() ? `<fieldset class="opt"><legend>New Coverage</legend><div class="ins-find"><input type="text" id="insNo" placeholder="Order No, e.g. PO-202611-0002" autocapitalize="characters" spellcheck="false">
         <button type="button" class="btn" id="insScan">${ic("camera")} Scan</button><button type="button" class="btn primary" id="insFind">${ic("search")} Find Order</button></div><div id="insOrder"></div></fieldset>` : ""}
       ${isAdmin() ? settingsHtml(s) : ""}
-      <h3 class="sec">Coverages <small class="muted">valid first</small></h3>
+      <h3 class="sec">Coverages</h3>
       <div id="insList">${E.grid({ cols: [
         { label: "Coverage No", get: (r) => r.ins_no || "" }, { label: "Order No", get: (r) => r.order_no || "" }, { label: "Invoice No", get: (r) => r._inv || "" }, { label: "Customer", get: (r) => r.customer_name || "" },
         { label: "Boxes", num: true, get: (r) => E.qtyText(r.boxes) }, { label: "Premium", num: true, get: (r) => peso(r.amount) }, { label: "Payment", html: (r) => (r.status === "active" ? `<span class="ins-badge valid">PAID</span>` : r.status === "review" ? `<span class="ins-badge pending">TO CHECK</span>` : `<span class="ins-badge pending">NOT PAID</span>`) },
@@ -117,9 +117,9 @@
     const q = qrUrl(s);
     return `<fieldset class="opt"><legend>Coverage Settings</legend><div class="ins-set">
       <div class="fields"><label for="isBp">Price per Box</label><input type="number" id="isBp" min="0" step="0.01" value="${esc(s.ins_box_price ?? 50)}">
-        <label for="isRate">Rate of the Order Value (%)</label><input type="number" id="isRate" min="0" max="100" step="0.001" value="${esc(s.ins_rate_pct ?? 0.5)}">
-        ${s.ins_due_days != null ? `<label for="isDue">Payment Due Extension (days after the invoice due date)</label><input type="number" id="isDue" min="0" max="120" step="1" value="${esc(s.ins_due_days)}">` : ""}
-        <label for="isNote">Payment Note (under the QR)</label><input type="text" id="isNote" maxlength="160" placeholder="e.g. GCASH 0917 000 0000 · EMON HASAN" value="${esc(s.pay_qr_note || "")}"></div>
+        <label for="isRate">Coverage Rate (%)</label><input type="number" id="isRate" min="0" max="100" step="0.001" value="${esc(s.ins_rate_pct ?? 0.5)}">
+        ${s.ins_due_days != null ? `<label for="isDue">Due Date Extension (Days)</label><input type="number" id="isDue" min="0" max="120" step="1" value="${esc(s.ins_due_days)}">` : ""}
+        <label for="isNote">Payment Note</label><input type="text" id="isNote" maxlength="160" placeholder="e.g. GCASH 0917 000 0000 · EMON HASAN" value="${esc(s.pay_qr_note || "")}"></div>
       <div class="ins-qr-set"><img src="${esc(q)}" alt="Payment QR code"><small class="muted">${s.pay_qr_path ? "Uploaded QR" : "InstaPay QR (default)"}</small>
         <label class="btn" for="isQr">${ic("image")} Change Payment QR</label><input type="file" id="isQr" accept="image/*" hidden></div></div>
       <div class="btnrow"><button type="button" class="btn primary" id="isSave">${ic("check")} Save Settings</button></div></fieldset>`;
@@ -172,7 +172,7 @@
           <button type="button" class="btn" id="ipAcct">${ic("doc")} Add to Customer Account</button></div></div>
         <div class="ins-paygrid"><div class="ins-qr"><button type="button" class="ins-qr-btn" id="ipQrBig" aria-label="Show the QR code big"><img src="${esc(q)}" alt="EMON OVERRUNS payment QR code"></button>
           <div class="btnrow center"><button type="button" class="btn small" id="ipQrZoom">${ic("eye")} Big QR</button><a class="btn small" href="${esc(q)}" download="EMON-OVERRUNS-InstaPay-QR.png">${ic("download")} Save QR</a></div>
-          <div class="ins-amt"><small>SCAN WITH ANY BANK OR E-WALLET APP (INSTAPAY) · AMOUNT TO PAY</small><b>PHP ${peso(i.amount)}</b>${s.pay_qr_note ? `<span>${esc(s.pay_qr_note)}</span>` : ""}<span class="mono">Ref: ${esc(i.ins_no)}</span></div></div>
+          <div class="ins-amt"><small>INSTAPAY QR · AMOUNT DUE</small><b>PHP ${peso(i.amount)}</b>${s.pay_qr_note ? `<span>${esc(s.pay_qr_note)}</span>` : ""}<span class="mono">Ref: ${esc(i.ins_no)}</span></div></div>
           <div><ol class="ins-steps"><li>Scan · Pay <b>PHP ${peso(i.amount)}</b></li><li>Screenshot</li><li>Proof of Payment · Submit</li></ol>
             <div class="fields wide"><label for="ipFile">Proof of Payment *</label><input type="file" id="ipFile" accept="image/*,application/pdf" data-scan="1">
               <label for="ipMethod">Paid By</label><select id="ipMethod">${Object.entries(METHODS).map(([k, l]) => `<option value="${k}" ${k === (i.pay_method || "gcash") ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -190,15 +190,15 @@
       <fieldset class="opt"><legend>Order</legend><div class="pgrid2 qc-head">
         <div class="pcell"><div class="pl">Order No</div><div class="pv">${o ? `<a href="#custorder/${o.id}"><b>${esc(o.order_no)}</b></a>` : esc(i.order_no || "")}</div></div>
         ${E.cell("Customer", i.customer_name || "")}${E.cell("Account No", o?.customers?.account_no || "")}${E.cell("Order Status", o ? String(o.status).toUpperCase() : "")}
-        ${E.cell("Delivered", o?.delivered_at ? E.dateTime(o.delivered_at) : "NOT YET")}${E.cell("Invoice No", invoice?.invoice_no || "")}${o?.status === "completed" ? E.cell("Covered Value (PHP, as delivered)", peso(o.total_amount), "hl") : ""}
-        ${o ? E.cell("Boxes (order now)", E.qtyText(o.total_boxes)) + (o.status === "completed" ? "" : E.cell("Order Amount now", peso(o.total_amount))) : ""}</div></fieldset>
-      <fieldset class="opt"><legend>Coverage Charge (fixed)</legend>${calcHtml(i.boxes, i.order_amount, i.box_price, i.rate_pct)}<p class="muted">${esc(E.words(i.amount, "PESOS"))}</p>
-        <div class="ins-due"><small>PAYMENT DUE WITH THIS COVERAGE</small><b>${esc(dueSum(o?.payment_terms))}</b><span>counted from the invoice date · benefits expire 15 days after the delivery</span></div>
+        ${E.cell("Delivered", o?.delivered_at ? E.dateTime(o.delivered_at) : "NOT YET")}${E.cell("Invoice No", invoice?.invoice_no || "")}${o?.status === "completed" ? E.cell("Covered Value (PHP)", peso(o.total_amount), "hl") : ""}
+        ${o ? E.cell("Boxes", E.qtyText(o.total_boxes)) + (o.status === "completed" ? "" : E.cell("Order Amount", peso(o.total_amount))) : ""}</div></fieldset>
+      <fieldset class="opt"><legend>Breakdown</legend>${calcHtml(i.boxes, i.order_amount, i.box_price, i.rate_pct)}<p class="muted">${esc(E.words(i.amount, "PESOS"))}</p>
+        <div class="ins-due"><small>PAYMENT TERMS</small><b>${esc(dueSum(o?.payment_terms))}</b><span>counted from the invoice date · benefits expire 15 days after the delivery</span></div>
         ${o && (num(o.total_amount) !== num(i.order_amount) || num(o.total_boxes) !== num(i.boxes)) ? `<div class="banner info">Order changed: ${E.many(o.total_boxes, "box")} · PHP ${peso(o.total_amount)} · charge fixed PHP ${peso(i.amount)}</div>` : ""}</fieldset>
       ${payBox}${proofBox}
       <fieldset class="opt"><legend>Benefits and Terms</legend>${benefitsHtml(i)}</fieldset>
       <div class="btnrow">${isAdmin() && i.status !== "active" && i.status !== "cancelled" ? `<button type="button" class="btn danger" id="ipCancel">${ic("trash")} Cancel</button>` : ""}<a class="btn" href="#insurance">Back</a></div></div>`;
-    const bigQr = () => { const m = E.modal("Scan to Pay — InstaPay", `<div class="ins-qr-full"><img src="${esc(q)}" alt="Payment QR code"><b>PHP ${peso(i.amount)}</b><span>${esc(s.pay_qr_note || "")}</span><span class="mono">Ref: ${esc(i.ins_no)}</span></div>`, `<button type="button" class="btn primary" data-x>Close</button>`, { wide: true }); $("[data-x]", m.el).onclick = m.close; };
+    const bigQr = () => { const m = E.modal("InstaPay QR", `<div class="ins-qr-full"><img src="${esc(q)}" alt="Payment QR code"><b>PHP ${peso(i.amount)}</b><span>${esc(s.pay_qr_note || "")}</span><span class="mono">Ref: ${esc(i.ins_no)}</span></div>`, `<button type="button" class="btn primary" data-x>Close</button>`, { wide: true }); $("[data-x]", m.el).onclick = m.close; };
     if ($("#ipQrBig")) { $("#ipQrBig").onclick = bigQr; $("#ipQrZoom").onclick = bigQr; }
     if ($("#ipOpen")) $("#ipOpen").onclick = () => E.viewFile({ storage_path: i.proof_path, mime: isPdf ? "application/pdf" : "image/jpeg", file_name: `${i.ins_no} Proof of Payment` });
     if ($("#ipCert")) { $("#ipCert").onclick = () => printCert(i, o, invoice, cv); E.paper("coverage", () => printCert(i, o, invoice, cv)); }
@@ -329,7 +329,7 @@
       <div class="cv3-status ${ok ? "ok" : st.k === "expired" || st.k === "rejected" ? "end" : "no"}"><b>${ok ? "COVERED" : esc(st.label)}</b><span>${ok ? `${issued ? `Valid from ${esc(issued)} · ` : ""}Claims until <b>${esc(until)}</b>` : st.k === "expired" ? "The benefits of this certificate have ended" : st.k === "rejected" ? "This certificate was not approved" : "Not valid yet: it starts when the premium is paid and approved"}</span></div>
       <section class="cv3-holder"><small>Certificate Holder</small><b>${esc(name)}</b><span>Account No <b class="mono">${v(c.account_no || "")}</b>${issued ? ` · Issued <b>${esc(issued)}</b>` : ""}</span></section>
       <section class="cv3-facts">${fact("Order No", i.order_no || "")}${fact("Invoice No", invNo)}${fact("Boxes Covered", boxes)}${fact("Covered Value", `PHP ${peso(covered)}`, "hl")}${fact("Coverage Premium", `PHP ${peso(i.amount)}`)}${fact("Claims Until", until, "hl")}</section>
-      <section class="cv3-sec"><h3>What is covered</h3><div class="cv3-ben">${rows.map((r) => `<div class="cv3-b"><i>${ic("check")}</i><div><b>${esc(r[0])}</b><span>${esc(r[1])}</span><em>${esc(r[2])}</em></div></div>`).join("")}</div></section>
+      <section class="cv3-sec"><h3>Coverage</h3><div class="cv3-ben">${rows.map((r) => `<div class="cv3-b"><i>${ic("check")}</i><div><b>${esc(r[0])}</b><span>${esc(r[1])}</span><em>${esc(r[2])}</em></div></div>`).join("")}</div></section>
       <section class="cv3-row">
         <div class="cv3-box"><h3>Payment Due</h3><p>${dueLine}</p><div class="cv3-due"><small>Due Date</small><b>${esc(i._due ? mdy(i._due.ext) : "Counted from the invoice date")}</b></div></div>
         <div class="cv3-box"><h3>Premium</h3><p>${esc(`${boxes} × PHP ${peso(i.box_price)} + ${num(i.rate_pct)}%`)} = <b>PHP ${peso(i.amount)}</b></p><p class="cv3-words">${esc(E.words(i.amount, "PESOS"))}</p>

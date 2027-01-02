@@ -583,7 +583,7 @@
       ${S.hideMoney && !isAdmin() ? "" : `${isAdmin() ? `<section class="box cx" id="olFlow"><h3>Emon Overruns Retail Store</h3>${busy()}</section>` : ""}${storeBars(act, m)}`}
       ${isAdmin() ? `<nav class="os-tiles" aria-label="Store actions"><button type="button" class="os-tile main" id="olNew">${ic("plus")}<span>Add Store</span></button><a class="os-tile" href="#storestock">${ic("box")}<span>Stock and Accounts</span></a><a class="os-tile" href="#storecash">${ic("wallet")}<span>Cash Accounts</span></a>${E.S.mainDirector ? `<a class="os-tile" href="#salescheck">${ic("check")}<span>Verify Sales</span></a>` : ""}</nav>` : ""}
       <div class="ol-cards">${rows.length ? rows.map(card).join("") : `<div class="empty">${isAdmin() ? (gone.length ? "Every store is closed. See <b>Closed Stores</b> below." : "No store yet. Press <b>Add Store</b>: it gets SHOP-1.") : gone.length ? "Your store is closed." : "No store is assigned to you yet. EMON HASAN assigns you on the store's page."}</div>`}</div>
-      ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden · records kept</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
+      ${gone.length ? `<details class="ol-gone"><summary>${ic("lock")} Closed Stores <em>${gone.length}</em><small>Hidden</small></summary><div class="ol-cards">${gone.map(card).join("")}</div></details>` : ""}`;
     rankCards($("#olBody"), m);
     if (isAdmin()) storeFlow($("#olFlow"), act.map((r) => r.o)).catch(() => {}); // 3.99.500 · 3.99.536: the Director only
     sb.from("outlet_day_hours").select("*").eq("day", today()).then(({ data }) => (data || []).forEach((h) => { // 3.99.204: today's hours
@@ -622,7 +622,7 @@
         <div><label for="olOpen">Opens at</label><input id="olOpen" type="time" step="300" value="${esc(to24(o?.opens) || (o ? "" : "09:00"))}"></div>
         <div><label for="olClose">Closes at</label><input id="olClose" type="time" step="300" value="${esc(to24(o?.closes) || (o ? "" : "21:00"))}"></div>
         <div><label for="olRent">Monthly Rental</label><input id="olRent" type="number" min="0" step="0.01" value="${v("monthly_rent", "0")}"></div>
-        <div><label for="olDay">Rent due day (1–31)</label><input id="olDay" type="number" min="1" max="31" value="${v("rent_day")}"></div>
+        <div><label for="olDay">Rent Due Day</label><input id="olDay" type="number" min="1" max="31" value="${v("rent_day")}"></div>
         <div class="span2"><label for="olNote">Notes</label><textarea id="olNote" rows="2" maxlength="1000">${v("notes")}</textarea></div>
         ${o ? "" : `<div class="span2"><label for="olLease">Contract of Lease (photos of its pages or a PDF; the pages are saved as one document)</label><input id="olLease" type="file" accept="image/*,application/pdf" multiple></div>`}
       </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="olSave">${ic("check")} Save</button>`, { wide: true });
@@ -931,8 +931,8 @@
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
         <div class="span2 ol-left"><span>Cash Balance</span><b id="osLeft">PHP 0.00</b></div>`}
         <div class="span2 os-pcs-f"><label for="osPcs">Quantity <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
-        ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
-        ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
+        ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Full Amount in Cash</label>` : ""}
+        ${ask ? `<div class="span2"><label for="osWhy">Reason *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
         ${ask ? "" : `<div class="span2"><label for="osPic">Sales Report Paper <small>(optional)</small></label><input id="osPic" type="file" accept="image/*,application/pdf" multiple></div>`}<!-- 3.99.843: open, with its Scan button in the apps -->
         <details class="span2 os-more"${row?.note ? " open" : ""}><summary>More · note</summary>
         <div><label for="osNote">Note</label><input id="osNote" maxlength="500" value="${esc(row?.note || "")}"></div></details>
@@ -1039,7 +1039,7 @@
   // 3.99.747: a store employee's change of a saved report goes to the office (SQL 316): with the scan of the QR code on the
   // back of the own ID card, or as a request without the scan when the phone has no camera
   function verifyEdit(o, row, data, why, after) {
-    const m = E.modal("Verify It Is You", `<div class="ev"><span class="ev-ic">${ic("shield")}</span><b>Scan your QR</b><p>It is on the back of your own ID card. The office then approves the change of ${esc(o.code)} · ${esc(mdy(row.sale_date))}.</p>
+    const m = E.modal("Identity Check", `<div class="ev"><span class="ev-ic">${ic("shield")}</span><b>Scan your QR</b><p>It is on the back of your own ID card. The office then approves the change of ${esc(o.code)} · ${esc(mdy(row.sale_date))}.</p>
         <button type="button" class="btn primary" data-scan>${ic("camera")} Scan My ID Card</button><button type="button" class="btn" data-plain>No camera? Send Request</button><p class="hint err" role="alert" hidden></p></div>`);
     const err = $(".err", m.el), both = $$("[data-scan],[data-plain]", m.el);
     const send = async (card) => {
@@ -1325,8 +1325,8 @@
     const page2 = `<div class="soa-doc pn-doc">${head("PNL")}${info}
       ${figs([["Sales", P(total)], [`Gross profit (${pct})`, P(Tgp)], ["Expenses", P(Tcost)], [Tnet < -0.004 ? "Net loss" : "Net profit", P(Tnet), "", Tnet < -0.004 ? "neg" : "pos"]])}
       <div class="pn-pl">${sec("PNL Statement", "PHP", `<table class="pn-t pn-st"><tbody>${plRows.map(([l, v, c]) => `<tr${c ? ` class="${c}"` : ""}><td>${esc(l)}</td><td class="r${c === "net" ? (v < -0.004 ? " neg" : " pos") : ""}">${A(v)}</td></tr>`).join("")}</tbody></table>`)}
-        ${sec("Break-even", "", `<dl class="pn-be"><dt>Average sales per day</dt><dd>${P(avg)}</dd><dt>Break-even sales per day</dt><dd>${P(breakeven)}</dd>
-          <dt>${gap > 0.004 ? "Short by" : "Above by"}</dt><dd class="${gap > 0.004 ? "neg" : "pos"}">${P(Math.abs(gap))}</dd><dt>Days at or above break-even</dt><dd>${profDays} of ${nRec}</dd></dl>`)}</div>
+        ${sec("Break-even", "", `<dl class="pn-be"><dt>Average Daily Sales</dt><dd>${P(avg)}</dd><dt>Daily Break-even Sales</dt><dd>${P(breakeven)}</dd>
+          <dt>${gap > 0.004 ? "Short by" : "Above by"}</dt><dd class="${gap > 0.004 ? "neg" : "pos"}">${P(Math.abs(gap))}</dd><dt>Break-even Days</dt><dd>${profDays} of ${nRec}</dd></dl>`)}</div>
       ${sec("PNL by Day", "PHP", cols2(pTable))}
       <p class="pn-note">Gross profit is ${pct} of sales (the cost of goods is estimated). Expenses are the costs recorded in ${esc(monName)}${rentNote ? `, with ${esc(rentNote)}` : ""}; supplier payments, cash out and bank deposits are not expenses here. Net per day = gross profit − PHP ${A(DAILY)} (the expenses ÷ ${nRec} days with sales). Brackets = loss.</p></div>`;
     E.openPreview(`Sales Report and PNL ${o.code} ${E.monthText(m)}`, [page1, page2], { date: E.monthDay(m) });
@@ -1597,7 +1597,7 @@
     $$("[data-ok]", $("#scBody")).forEach((b) => (b.onclick = () => send([of(b.dataset.ok)], true, null, b)));
     $$("[data-no]", $("#scBody")).forEach((b) => (b.onclick = () => {
       const r = of(b.dataset.no);
-      const m = E.modal(`${r.code} · Reject`, `<div class="sc-why"><label for="scWhy">Why is it rejected? *</label><input type="text" id="scWhy" maxlength="300" placeholder="Example: the cash is not correct"></div>`,
+      const m = E.modal(`${r.code} · Reject`, `<div class="sc-why"><label for="scWhy">Reason *</label><input type="text" id="scWhy" maxlength="300" placeholder="Example: the cash is not correct"></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn danger" id="scNo">${ic("x")} REJECTED</button>`);
       $("[data-x]", m.el).onclick = () => m.close();
       $("#scNo", m.el).onclick = async (e) => { const why = $("#scWhy", m.el).value.trim(); if (!why) return toast("Write why it is rejected.", true); if (await send([r], false, why, e.currentTarget)) m.close(); };
@@ -1631,13 +1631,13 @@
     const warn = [first ? `${first} store${first === 1 ? " has" : "s have"} no count yet. Open the store and press <b>Stock Count</b>.` : "",
       noPcs ? `${noPcs} sales day${noPcs === 1 ? " has" : "s have"} no <b>Quantity</b>, so the pcs now can be too high.` : "",
       noInv ? `${noInv} store invoice${noInv === 1 ? " has" : "s have"} no pcs.` : ""].filter(Boolean);
-    $("#skBody").innerHTML = `<div class="sa-kpis sk-kpis"><div class="sa-k"><small>Pcs in the Stores</small><b>${pcs(sum(counted, "now"))}</b></div><div class="sa-k${toPay > 0.004 ? " warn" : ""}"><small>Stores Still to Pay</small><b>${bal.error ? "—" : `PHP ${peso(toPay)}`}</b></div></div>
+    $("#skBody").innerHTML = `<div class="sa-kpis sk-kpis"><div class="sa-k"><small>Store Stock (Pcs)</small><b>${pcs(sum(counted, "now"))}</b></div><div class="sa-k${toPay > 0.004 ? " warn" : ""}"><small>Due from Stores</small><b>${bal.error ? "—" : `PHP ${peso(toPay)}`}</b></div></div>
       ${warn.length ? `<div class="banner warn">${ic("info")} <span>${warn.join("<br>")}</span></div>` : ""}<div id="skRes"></div>`;
     $("#skRes").innerHTML = E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b>${r.name && r.name !== r.code ? `<br><small>${esc(r.name)}</small>` : ""}` },
       { label: "Pcs Now", num: true, html: (r) => (r.day ? `<b>${pcs(r.now)}</b>` : "—") },
       { label: "Last Count", html: (r) => (r.day ? `${pcsText(r.counted)}<br><small>${esc(mdy(r.day))}</small>` : E.pill("pending", "NOT COUNTED")) },
-      { label: "Came In", num: true, get: (r) => (r.day ? pcs(r.in) : "—") }, { label: "Returned", num: true, get: (r) => (r.day ? pcs(r.returned) : "—") }, { label: "Sold", num: true, get: (r) => (r.day ? pcs(r.sold) : "—") },
-      { label: "At Last Count", html: (r) => diffPill(r.diff) || "—" },
+      { label: "Received", num: true, get: (r) => (r.day ? pcs(r.in) : "—") }, { label: "Returned", num: true, get: (r) => (r.day ? pcs(r.returned) : "—") }, { label: "Sold", num: true, get: (r) => (r.day ? pcs(r.sold) : "—") },
+      { label: "Count Difference", html: (r) => diffPill(r.diff) || "—" },
       { label: "To Pay (PHP)", num: true, get: (r) => (!r.customer_id ? "No account" : due.has(r.customer_id) ? peso(due.get(r.customer_id)) : "—") }], rows, onRow: true, empty: "No store yet." });
     E.bindGrid($("#skRes"), rows, (r) => (location.hash = "outlet/" + r.id));
     E.setRecords(`Stores: ${rows.length}`);
@@ -1646,7 +1646,7 @@
   // count one store at the end of a day; the employee does not see the system's number, the Director does
   async function stockCount(o) {
     const m = E.modal(`${o.code} · Stock Count`, `<div class="sa-body">
-        <div class="formgrid ol-form"><div><label for="skDay">Counted at the end of</label><input type="date" id="skDay" value="${today()}" max="${today()}"></div>
+        <div class="formgrid ol-form"><div><label for="skDay">Count Date</label><input type="date" id="skDay" value="${today()}" max="${today()}"></div>
           <div><label for="skPcs">Pcs counted *</label><input type="number" id="skPcs" min="0" step="1" inputmode="numeric" placeholder="0"></div>
           <div class="span2"><label for="skNote">Note</label><input type="text" id="skNote" maxlength="300"></div></div>
         <section class="sa-sec"><h4>Counts</h4><div id="skList">${busy()}</div></section></div>`,
