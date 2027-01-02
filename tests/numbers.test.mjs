@@ -61,3 +61,11 @@ test("a list finds the person by both forms, and 01 is not 0100", () => {
   const fits = (p, v) => new RegExp(`^.*${p.replace(/%/g, ".*")}.*$`, "i").test(v);
   for (const q of ["EOID-2026-01", "EOID20260001"]) assert.ok(fits(likeNo(q), "FEE EOID-2026-0001"), q);
 });
+
+test("a withdrawal is shown with three letters (WDL-), and found with the old and the new letters", () => {
+  assert.equal(eoShort("SP-202701-001 of PS-202612-004"), "WDL-202701-001 of PS-202612-004");
+  for (const x of ["PSL-4397-26001", "PSL-2026-0001", "INV-202701-001", "SP-2027", "WDL-202701-001"]) assert.equal(eoShort(x), x);
+  for (const x of ["WDL-202701-001", "wdl202701001", "SP-202701-001", "WDL 202701 001"]) assert.equal(recNo(x), "SP-202701-001", x);
+  assert.equal(recNo("PSL-2026-0112"), "PSL-2026-0112");
+  assert.ok(finds(["SP-202701-001"], "WDL-202701-001"));
+});

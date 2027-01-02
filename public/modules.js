@@ -3247,6 +3247,8 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.814: a box, an ID card, a QC test (SQL 332)
     }
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
+    const wd = H("employees") && /^SP-\d{6}-\d+$/.test(E.recNo(t)) && await Promise.resolve(sb.from("salary_payments").select("payslip_id").eq("payment_no", E.recNo(t)).maybeSingle()).then((r) => r.data, () => null); // 3.99.917: a withdrawal (WDL-) opens its salary
+    if (!here()) return; if (wd) { done(); location.replace("#payslip/" + wd.payslip_id); return; }
     const om = /^(?:CO|OR|PO)-(\d{6}-\d+)$/i.exec(E.recNo(t)); // 3.99.545: a purchase order no opens that order
     if (om && E.canOpen?.("custorder")) {
       const { data: o } = await Promise.resolve(sb.from("customer_orders").select("id").in("order_no", ["PO-", "OR-", "CO-"].map((p) => p + om[1])).limit(1).maybeSingle()).then((r) => r, () => ({ data: null }));
