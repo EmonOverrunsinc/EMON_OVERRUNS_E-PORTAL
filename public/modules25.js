@@ -248,12 +248,12 @@
 
   // ---------- THE SLIP (A5): the store gives the cash, the other one gets it; both sign by hand ----------
   async function slip(o, t) {
-    const [{ data: st }] = await Promise.all([sb.from("outlet_staff").select("employees(*)").eq("outlet_id", o.id), E.loadSignatures?.()?.catch?.(() => {})]);
+    const [{ data: st }, refs] = await Promise.all([sb.from("outlet_staff").select("employees(*)").eq("outlet_id", o.id), E.moneyRefs?.([t.id]), E.loadSignatures?.()?.catch?.(() => {})]);
     const c = E.cell, bank = t.way === "bank", staff = (st || []).map((x) => x.employees).find(Boolean), from = staff ? { name: E.fullName(staff), eoid: staff.employee_no } : { name: `${o.code} STAFF` };
     const to = bank ? { name: String(t.created_by_name || "EMON HASAN") } : { name: t.person }, nm = Math.min(9, Math.floor(2500 / Math.max(from.name.length, to.name.length, 1)) / 10);
     const page = `${E.printHead(bank ? "BANK DEPOSIT SLIP" : "COLLECTION SLIP", `<img src="${E.pdf417DataUrl(`EMONCOL|${o.code}|${t.no}`)}" alt="" class="ph-bar"><div class="mono">${esc(t.no)}</div>`)}
       ${E.box("Store Cash Account", `<div class="pgrid2">${c("Store", o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code, "hl")}${c(bank ? "Bank" : "Collected By", t.person)}</div>
-        <div class="prow3">${c("TRX ID", "\u2026").replace("\u2026", `<span data-trx="${esc(t.expense_id)}"></span>`)}${c("Transaction No", t.no)}${c("Date", mdy(t.day))}</div>
+        <div class="prow3">${c("TRX ID", "\u2026").replace("\u2026", `<span data-trx="${esc(t.expense_id)}"></span>`)}${refs?.[t.id] ? c("Reference", refs[t.id].split("-").pop()) : c("Transaction No", t.no)}${c("Date", mdy(t.day))}</div>
         <div class="prow3">${c("Method", bank ? "Bank Deposit" : "Cash")}${bank && t.ref ? c("Bank Transfer No", t.ref) : c("Branch ID", String(o.branch_id || "").replace(/^EO-/, "") || "—")}${c("Cash Before (PHP)", peso(t.before_amount))}</div>`)}
       <div class="net-print"><span>${bank ? "AMOUNT DEPOSITED" : "AMOUNT COLLECTED"}</span><b>${php(t.amount)}</b></div>
       <div class="sr-words">${esc(words(t.amount))}</div>
