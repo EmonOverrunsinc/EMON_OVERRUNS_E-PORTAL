@@ -80,7 +80,7 @@
   function statement(a, rows, from) {
     const sum = (k) => rows.reduce((t, r) => t + num(r[k]), 0), end = rows.length ? rows[rows.length - 1].balance : num(a.opening), money = (v) => `${v < 0 ? "-" : ""}${peso(Math.abs(v))}`;
     E.openPreview(`Company Account ${a.month.slice(0, 7)}`, E.listingPages({ title: "Company Account Statement", range: `${mdy(a.from)} to ${mdy(a.to)}`,
-      cols: [{ label: "Date", nw: true, get: (r) => mdy(r.date) }, { label: "Transaction", nw: true, get: (r) => r.name }, { label: "Details", get: (r) => r.what }, { label: "Credit", num: true, nw: true, get: (r) => (r.plus ? peso(r.plus) : "") }, { label: "Debit", num: true, nw: true, get: (r) => (r.minus ? peso(r.minus) : "") }, { label: "Balance", num: true, nw: true, get: (r) => money(r.balance) }],
+      cols: [{ label: "Date", nw: true, get: (r) => mdy(r.date) }, { label: "Transaction", html: (r) => `${esc(r.name)}${r.what ? `<small>${esc(r.what)}</small>` : ""}` }, { label: "Credit", num: true, nw: true, get: (r) => (r.plus ? peso(r.plus) : "") }, { label: "Debit", num: true, nw: true, get: (r) => (r.minus ? peso(r.minus) : "") }, { label: "Balance", num: true, nw: true, get: (r) => money(r.balance) }],
       rows: [from, ...rows],
       summary: { title: "Summary (PHP)", rows: [["Balance at the start", money(num(a.opening))], ["Credit", peso(sum("plus"))], ["Debit", peso(sum("minus"))]], total: ["Balance", money(end)] } }));
   }
