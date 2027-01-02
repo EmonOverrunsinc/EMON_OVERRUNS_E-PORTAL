@@ -792,9 +792,8 @@
       ${w.status === "hold" ? `<ul class="wd-why">${bad.map((x) => `<li>${ic("x")}<span>${esc(x.text)}</span></li>`).join("")}</ul>` : ""}
       ${wdList([["TRX ID", trxCell(w), "trx"], ["Withdrawal No", wdNos(w).map(esc).join("<br>"), "trx"], ["From the salary account of", fullName(em)], ["Account No", saNo(em)], ["Method", [wayName(w.method), w.reference_no].filter(Boolean).join(" · ")], ["Date", mdy(w.pay_date)],
         w.released_by_name && ["Released By", `${w.released_by_name} · ${w.release_note}`], w.status !== "hold" && w.status !== "cancelled" && ["Balance after", `PHP ${peso(num(w.balance_before) - num(w.amount))}`, "tot"]])}
-      ${w.status === "ready" ? `<ol class="wd-do"><li>Print the slip and write the EOID on it by hand.</li><li>The employee signs the slip.</li><li>Give the money, then press Paid.</li></ol>
-        ${cash ? "" : `<label class="wd-l" for="wdRef">${esc(wayName(w.method))} Reference No *</label><input type="text" id="wdRef" maxlength="60" autocomplete="off">`}
-        <label class="wd-tick"><input type="checkbox" id="wdSign"> <span>The employee signed the slip</span></label>` : ""}
+      ${w.status === "ready" ? `<ol class="wd-do"><li>Print the slip and write the EOID on it by hand.</li><li>The employee signs the slip.</li><li>Give the money, then press Paid.</li><li>Upload the signed slip.</li></ol>
+        ${cash ? "" : `<label class="wd-l" for="wdRef">${esc(wayName(w.method))} Reference No *</label><input type="text" id="wdRef" maxlength="60" autocomplete="off">`}` : ""}
       ${w.status === "hold" && isAdmin() ? `<label class="wd-l" for="wdNote">Why is it released?</label><input type="text" id="wdNote" maxlength="200" autocomplete="off">` : w.status === "hold" ? `<p class="wd-next">The Director decides. No money is given now.</p>` : ""}
       ${w.status === "paid" ? `<p class="wd-next">Upload the signed slip as proof.</p>` : ""}`;
     const b = (k, t, c = "", i = "") => `<button type="button" class="btn${c}" data-w="${k}">${i ? ic(i) + " " : ""}${t}</button>`;
@@ -803,9 +802,7 @@
       : w.status === "paid" ? b("end", "Done") + b("slip", "Slip", "", "print") + b("up", "Upload Signed Slip", " primary", "upload") : b("end", "Close");
     foot.classList.add("wd-foot");
     E.fillTrx(body).catch(() => {});
-    const on = (k, fn) => { const x = $(`[data-w="${k}"]`, foot); if (x) x.onclick = async () => { const all = $$("button", foot); all.forEach((y) => (y.disabled = true)); try { await fn(); } finally { all.forEach((y) => (y.disabled = false)); tick?.(); } }; };
-    const sign = $("#wdSign", body), pay = $('[data-w="pay"]', foot), tick = sign && (() => { if (pay) pay.disabled = !sign.checked; });
-    if (sign) { sign.onchange = tick; tick(); }
+    const on = (k, fn) => { const x = $(`[data-w="${k}"]`, foot); if (x) x.onclick = async () => { const all = $$("button", foot); all.forEach((y) => (y.disabled = true)); try { await fn(); } finally { all.forEach((y) => (y.disabled = false)); } }; };
     const call = async (fn, args, what) => { const { data, error } = await sb.rpc(fn, args); if (error) { fail364(error, what); return null; } return data; };
     on("end", () => { close(); onDone(w); });
     on("slip", () => printSlip(w, em));
@@ -1063,7 +1060,7 @@
       att: signedOf(x), fileName: `${x.payment_no} Signed Copy`,
       print: () => wdOf(x) ? printSlip(wdOf(x), em) : E.openPreview(`Salary Withdrawal ${x.payment_no}`, [receiptPage(p, x, acct)], { date: x.pay_date, locked: true, size: "a5l", trx: x.id }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true, row: true });
     // under each payment no: is the employee's signed receipt here (EMON HASAN: they sign each time they collect)
-    const payCol = (c) => (c.label === "Salary No" ? null : c.label === "Withdrawal No" ? { ...c, html: (x) => `<div class="sp-no">${esc(x.payment_no)}${x.method === "ID CARD FEE" || other(x) ? "" : signedOf(x).length ? E.pill("approved", "SIGNED") : E.pill("pending", "NOT SIGNED YET")}</div>` } : c);
+    const payCol = (c) => (c.label === "Salary No" ? null : c.label === "Withdrawal No" ? { ...c, html: (x) => `<div class="sp-no">${esc(x.payment_no)}${x.method === "ID CARD FEE" || other(x) ? "" : signedOf(x).length ? E.pill("approved", "SIGNED") : ""}</div>` } : c);
     const sss = num(p.sss_deduction), lines = [["Basic Pay", p.basic_pay], ["Allowances", p.allowances], ["Overtime Pay", p.overtime_pay], ["Bonus", p.bonus], ["Advance Given", p.advance_amount],
       ["Less: Advance Deduction", p.advance_deduction], ["Less: SSS Contribution", sss], [`Less: Other Deductions${p.deduction_note ? ` (${p.deduction_note})` : ""}`, num(p.other_deductions) - sss]].filter((x) => num(x[1]) > 0);
     $(".band h1").textContent = `Salary Credit › ${p.payslip_no}`;
