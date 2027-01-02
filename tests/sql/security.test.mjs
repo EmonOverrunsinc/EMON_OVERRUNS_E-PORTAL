@@ -1616,7 +1616,7 @@ test("a day off leaves only Messages", { skip }, () => {
   const me = (who) => `reset role; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\nset local role authenticated;\n`;
   const go = (q) => as("boss", sys(`insert into public.outlets (id, code, name, status) values ('${O1}', 'SHOP-D1', 'D1', 'active');
     insert into public.employees (id, employee_no, first_name, last_name, position, status, profile_id) values ('${A}', 'EOID-2026-0901', 'Ana', 'Off', 'CASHIER', 'active', '${U.money}'), ('${B}', 'EOID-2026-0902', 'Ben', 'Cover', 'HELPER', 'active', '${U.shop}');
-    update public.employees set profile_id = null where profile_id in ('${U.money}', '${U.shop}') and id not in ('${A}', '${B}'); -- one employee for each login, as in real life
+    set local session_replication_role = replica; update public.employees set profile_id = null where profile_id in ('${U.money}', '${U.shop}') and id not in ('${A}', '${B}'); set local session_replication_role = origin; -- one employee for each login
     update public.profiles set modules = '{customers,invoices,payments,money}', role = 'staff' where id = '${U.money}';
     insert into public.outlet_staff (outlet_id, employee_id) values ('${O1}', '${A}')`) + q).split("\n").pop();
   const off = (from = 0, until = 3, cover = `'${B}'`) => `${me("boss")}select public.staff_off_range('${A}', public.manila_today() + ${from}, public.manila_today() + ${until}, ${cover}) \\g /dev/null\n`;
