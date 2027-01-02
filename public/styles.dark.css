@@ -24,3 +24,5 @@
   .leaflet-tile-pane { filter: brightness(.82); }
 }
 @media screen and (max-width: 899px) { #app .topbar.topbar .scanbtn.scanbtn svg.ic.ic.ic { fill: #95bafe !important; color: #95bafe !important; } } /* on a phone it has no yellow */
+/* a signature is dark ink: its place stays white (3.99.914) */
+.pa-sg { background: #ffffff; } .pa-sg :is(small, em) { color: #5b6579; }

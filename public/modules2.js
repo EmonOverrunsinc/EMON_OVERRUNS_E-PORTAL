@@ -79,7 +79,7 @@
             <label for="neEmail">Email (login) *</label><input type="email" id="neEmail" required value="${val("email")}" ${linked ? "disabled" : ""}>
             <label for="nePhone">Phone</label><input type="tel" id="nePhone" value="${val("phone")}">
             <label for="neSss">SSS No</label><input type="text" id="neSss" maxlength="20" placeholder="e.g. 34-1234567-8 (leave empty if none)" value="${val("sss_no")}">
-            <label for="neSssAmt">SSS Contribution / Month</label><input type="number" id="neSssAmt" min="0" step="0.01" inputmode="decimal" placeholder="taken off each salary payslip" value="${ed && num(x.sss_amount) ? num(x.sss_amount) : ""}">
+            <label for="neSssAmt">SSS Contribution / Month</label><input type="number" id="neSssAmt" min="0" step="0.01" inputmode="decimal" placeholder="taken off each monthly salary" value="${ed && num(x.sss_amount) ? num(x.sss_amount) : ""}">
             <label for="neWork">Assigned Location</label><input type="text" id="neWork" maxlength="200" placeholder="Where the employee works, e.g. Warehouse · Pasay City" value="${val("work_location")}">
             <label for="neHrs">Duty Hours</label><input type="text" id="neHrs" placeholder="e.g. 9:00 AM - 6:00 PM" value="${val("duty_hours")}">
           </div></div>${linked ? `<small class="muted">The email is the login and stays the same.</small>` : ""}</fieldset>
@@ -299,12 +299,13 @@
     const here = E.stillHere();
     // 3.35: asked two times at most (what needs only the id together, then what needs the employee), and the page is
     // drawn only when everything is in and the page is still open
-    const [{ data: em }, att, ps, bal, pays] = await Promise.all([
+    const [{ data: em }, att, ps, bal, pays, wdOpen, holds, marks, fixes] = await Promise.all([
       sb.from("employees").select("*").eq("id", id).maybeSingle(),
       E.attachmentsOf("employee", id),
       sb.from("payslips").select("*").eq("employee_id", id).order("pay_date", { ascending: false }),
       readPay(sb.from("payslip_balances").select("*").eq("employee_id", id)),
       readPay(sb.from("salary_payments").select("*").eq("employee_id", id).order("pay_date", { ascending: false }).order("created_at", { ascending: false })),
+      readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", id).in("status", ["ready", "hold"]).order("created_at")), readPay(sb.from("salary_holds").select("*").eq("employee_id", id)), readPay(sb.from("salary_marks").select("*").eq("employee_id", id)), readPay(sb.from("salary_fixes").select("*").eq("employee_id", id)),
       E.loadDaysOff()
     ]);
     if (!here()) return;
@@ -353,8 +354,8 @@
       <div class="tabs rec-tabs ep-tabs" id="emTabs">${TABS.map(([k, icon, t], i) => `<button type="button" class="${i ? "" : "on"}" data-t="${k}">${ic(icon)}<span>${t}</span></button>`).join("")}</div>
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="pay">
-          ${bal.missing && admin ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : ""}
-          ${salaryBox(em, slips, pays.rows, { stmt: true, buttons: `${canPay && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Pay Salary</button>` : ""}${canPay ? `<button type="button" class="btn${st.unpaid > 0 ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Payslip</button>` : ""}` })}</div>
+          ${bal.missing && admin ? `<div class="banner warn">Salary accounts are not ready: server update 063 is missing.</div>` : ""}
+          ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], holdBtn: admin && !holds.missing, marks: marks.rows, fixes: fixes.rows, verify: admin && !marks.missing, buttons: `${(blackOf(em) ? admin : canPay) && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}` })}</div>
         <div data-p="over" hidden>
           <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
           <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
@@ -441,7 +442,10 @@
     bindTools($("#main"));
     if ($("#emIssue")) $("#emIssue").onclick = () => issueDialog(em, (p) => (location.hash = "payslip/" + p.id));
     if ($("#emPaySal")) $("#emPaySal").onclick = () => payDialog({ employee: em }, () => V.employee(id));
-    $("#emStmt").onclick = () => salaryStatement(em, acct, st);
+    if ($("#emHold")) $("#emHold").onclick = () => holdDialog(em, holds.rows[0], () => V.employee(id));
+    if ($("#emVerify")) $("#emVerify").onclick = () => verifyTrx([...slips.filter((p) => p.status !== "waiting"), ...pays.rows].map((x) => x.id).filter((x) => !marks.rows.some((y) => y.record_id === x)), () => V.employee(id));
+    $$("[data-wd]").forEach((b) => (b.onclick = () => openWithdrawal(wdOpen.rows.find((w) => w.id === b.dataset.wd), em, () => V.employee(id))));
+    $("#emStmt").onclick = () => salaryStatement(em, slips, acct, st);
     // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
     if (!photo) photoUrl.then((url) => { const b = url && here() && $(".ep-photo .ch-photo"); if (b) b.outerHTML = photoBox(url, ""); }, () => {});
     if ($("#emPhoto")) $("#emPhoto").onclick = () => E.askWay("photo", em, () => V.employee(id));
@@ -480,7 +484,7 @@
       toast(f ? `${E.many(f, "file")} failed to upload.` : `${type} uploaded.`, f > 0); if (here()) V.employee(id);
     };
     if ($("#emTerm")) $("#emTerm").onclick = () => {
-      const m = E.modal(`Terminate ${fullName(em)}`, `<div class="banner closed">The login stops at once. Payslips and records stay.</div>
+      const m = E.modal(`Terminate ${fullName(em)}`, `<div class="banner closed">The login stops at once. Salary and records stay.</div>
         <div class="fields wide"><label for="tmDate">Termination Date</label><input type="date" id="tmDate" value="${isoToday()}">
         <label for="tmReason">Reason *</label><textarea id="tmReason" rows="3" placeholder="e.g. End of contract, resignation, misconduct"></textarea></div>`,
         `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary danger-fill" data-ok>Terminate Employee</button>`);
@@ -525,7 +529,7 @@
       ${E.box("Emergency Contact", `<div class="pgrid2">${c("Name", em.emergency_name)}${c("Relationship", em.emergency_relation)}${c("Contact No", em.emergency_phone)}${c("Address", em.emergency_address)}</div>`)}
       ${em.status === "terminated" ? E.box("Termination", `<div class="pgrid2">${c("Date", mdy(em.termination_date))}${c("Reason", em.termination_reason)}</div>`) : ""}
       ${(em.experience || []).length ? E.box("Work Experience", `<table class="ptl"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${em.experience.map((r) => `<tr>${[r.company, r.position, r.from, r.to].map((c) => `<td>${esc(c || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`) : ""}
-      ${E.box("Salary", `<div class="pgrid2">${c("Monthly Salary (PHP)", peso(em.monthly_salary))}${c("Payslips Issued (PHP)", peso(st.issued))}${c("Salary Paid (PHP)", peso(st.paid))}${c("Unpaid Salary (PHP)", peso(st.unpaid), "hl")}</div>`)}
+      ${E.box("Salary", `<div class="pgrid2">${c("Monthly Salary (PHP)", peso(em.monthly_salary))}${c("Salary Credit (PHP)", peso(st.issued))}${c("Salary Debit (PHP)", peso(st.paid))}${c("Account Balance (PHP)", peso(st.unpaid), "hl")}</div>`)}
       <div class="rp-foot"><span>System generated by ${esc(E.APP)} · no signature needed</span><span>${esc(em.employee_no)}</span></div>`], { onePage: true, recId: em.id }); // one A4 page; 3.99.664: CORRECTED after a main change
     }
     void printProfile;
@@ -537,7 +541,9 @@
   // employee's ID card is scanned) → the payment is recorded on the payslip. A payslip made before 3.55 was paid when
   // it was made (it has no issued_at) and stays PAID.
   const PAY_TYPE = { salary: "Salary", advance: "Advance", bonus: "Bonus", other: "Other" };
-  const SLIP_ST = { paid: ["approved", "PAID"], partial: ["pending", "PART PAID"], unpaid: ["rejected", "UNPAID"], waiting: ["pending", "WAITING FOR REVIEW"] }; // 3.99.883: made by staff, the Director approves it first (SQL 358)
+  // 3.99.913 (EMON HASAN): THE SALARY ACCOUNT LIKE A BANK ACCOUNT. The salary of the month is a SALARY CREDIT in the employee's salary
+  // account (the records are the payslips, as before), a salary payment is a WITHDRAWAL, the balance is what is left in the account
+  const SLIP_ST = { paid: ["closed", "WITHDRAWN"], partial: ["pending", "PARTLY WITHDRAWN"], unpaid: ["approved", "IN ACCOUNT"], waiting: ["pending", "WAITING FOR REVIEW"] }; // 3.99.883: made by staff, the Director approves it first (SQL 358)
   const slipPill = (r) => pill(...(SLIP_ST[r.status] || SLIP_ST.paid));
   const readPay = (q) => q.then((r) => (r.error ? { rows: [], missing: true } : { rows: r.data || [], missing: false }), () => ({ rows: [], missing: true }));
   const monthOf = (d) => String(d || "").slice(0, 7);
@@ -564,84 +570,110 @@
     };
   }
   // the salary account: a payslip issued adds its net salary, a salary payment takes it off; the balance is the unpaid salary
+  const SLIP_WORD = { advance: "Advance", bonus: "Bonus", other: "Other" }, MONTH3 = /^([A-Z]{3})[A-Z]*/;
+  // the account number of a salary account is the EOID (EMON HASAN): one number to remember, and it stays when the ID card is replaced
+  const saNo = (em) => E.eoShort(E.eoidNo?.(em?.employee_no) || em?.employee_no || "");
+  const day3 = (d) => mdy(d).replace(MONTH3, "$1"); // SEP 30 2026
+  // 3.99.916 (SQL 366): a correction: a credit is a salary credit of its own, a debit a payment nobody gets
+  const isFix = (p) => p?.pay_type === "other" && /^CORRECTION OF /.test(p.notes || ""), isFixPay = (p) => /CORRECTION$/.test(p?.method || ""), isSys = (x) => x.method === "ID CARD FEE" || isFixPay(x);
   function salaryAccount(slips, pays) {
-    const no = new Map(slips.map((p) => [p.id, p.payslip_no]));
+    const of = new Map(slips.map((p) => [p.id, p]));
     const rows = [];
-    slips.forEach((p) => rows.push({ date: p.pay_date, at: p.issued_at || p.created_at || "", ref: p.payslip_no, id: p.id, slip: p,
-      desc: `${PAY_TYPE[p.pay_type] || p.pay_type || "Salary"} payslip · ${monthText(p.period_month)}${p.issued_at ? "" : " (paid when made)"}`, plus: num(p.net_pay), minus: p.issued_at ? 0 : num(p.net_pay) }));
-    pays.forEach((p) => rows.push({ date: p.pay_date, at: p.created_at || "", ref: p.payment_no, id: p.payslip_id, pay: p,
-      desc: `Salary paid · payslip ${no.get(p.payslip_id) || ""}${p.method ? " · " + p.method : ""}`, plus: 0, minus: num(p.amount) }));
+    slips.forEach((p) => rows.push({ date: p.pay_date, at: p.issued_at || p.created_at || "", ref: p.payslip_no, trx: p.id, id: p.id, slip: p, month: p.period_month,
+      what: SLIP_WORD[p.pay_type] || "Salary", plus: num(p.net_pay), minus: p.issued_at ? 0 : num(p.net_pay) }));
+    slips.filter(isFix).forEach((p) => (rows.find((r) => r.slip === p).what = "Correction"));
+    pays.forEach((p) => rows.push({ date: p.pay_date, at: p.created_at || "", ref: p.payment_no, trx: p.id, id: p.payslip_id, pay: p, month: of.get(p.payslip_id)?.period_month,
+      what: isFixPay(p) ? "Correction" : `Withdrawal${p.method ? " · " + p.method : ""}`, plus: 0, minus: num(p.amount) }));
     rows.sort((x, y) => String(x.date).localeCompare(String(y.date)) || String(x.at).localeCompare(String(y.at)));
     let bal = 0;
     rows.forEach((r) => { bal = Math.round((bal + r.plus - r.minus) * 100) / 100; r.balance = bal; });
     return rows;
   }
-  const ACCT_COLS = [{ label: "Date", get: (r) => mdy(r.date) }, { label: "Ref No", get: (r) => r.ref }, { label: "Description", get: (r) => r.desc },
-    { label: "Debit", key: "plus", num: true, get: (r) => (r.plus ? peso(r.plus) : "") }, { label: "Credit", key: "minus", num: true, get: (r) => (r.minus ? peso(r.minus) : "") },
-    { label: "Balance", num: true, get: (r) => peso(r.balance) }];
+  const trxCell = (r) => `<span class="mono" data-trx="${esc(r.id)}"></span>`;
   const SLIP_COLS = [
-    { label: "Payslip No", get: (r) => r.payslip_no }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] || r.pay_type }, { label: "For Month", line: "title", get: (r) => monthText(r.period_month) },
+    { label: "Salary No", get: (r) => r.payslip_no }, { label: "TRX ID", html: trxCell }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] || r.pay_type }, { label: "For Month", line: "title", get: (r) => monthText(r.period_month) },
     { label: "Issued", phone: false, get: (r) => mdy(r.pay_date) }, { label: "Deductions", key: "deductions", num: true, phone: false, get: (r) => peso(r.deductions) },
-    { label: "Net Salary", key: "net_pay", num: true, line: "amount", get: (r) => peso(r.net_pay) }, { label: "Paid", key: "paid", num: true, phone: false, get: (r) => peso(r.paid) },
-    { label: "Unpaid", key: "balance", num: true, get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }
+    { label: "Net Salary", key: "net_pay", num: true, line: "amount", get: (r) => peso(r.net_pay) }, { label: "Withdrawn", key: "paid", num: true, phone: false, get: (r) => peso(r.paid) },
+    { label: "Left", key: "balance", num: true, get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }
   ];
   const sum = (rows, k) => peso(rows.reduce((t, r) => t + num(r[k]), 0));
   const slipGrid = (rows, empty, cols = SLIP_COLS) => E.grid({ cols, rows, onRow: true, foot: { deductions: sum(rows, "deductions"), net_pay: sum(rows, "net_pay"), paid: sum(rows, "paid"), balance: sum(rows, "balance") }, empty });
   const payCols = (slips) => {
     const no = new Map(slips.map((p) => [p.id, p.payslip_no]));
-    return [{ label: "Payment No", get: (r) => r.payment_no }, { label: "Pay Date", line: "title", get: (r) => mdy(r.pay_date) }, { label: "Payslip No", phone: false, get: (r) => no.get(r.payslip_id) || r.payslips?.payslip_no || "" },
+    return [{ label: "Withdrawal No", get: (r) => r.payment_no }, { label: "Date", line: "title", get: (r) => mdy(r.pay_date) }, { label: "TRX ID", html: trxCell }, { label: "Salary No", phone: false, get: (r) => no.get(r.payslip_id) || r.payslips?.payslip_no || "" },
       { label: "Amount", key: "amount", num: true, get: (r) => peso(r.amount) }, { label: "Method", get: (r) => r.method || "" },
-      { label: "ID Card Verified", phone: false, get: (r) => (r.card_no ? `✔ ${r.card_no}` : "") }, { label: "Paid By", phone: false, get: (r) => r.created_by_name || "" }];
+      { label: "ID Card Verified", phone: false, get: (r) => (r.card_no ? `✔ ${r.card_no}` : "") }, { label: "Released By", phone: false, get: (r) => r.created_by_name || "" }];
   };
   const payGrid = (rows, slips, empty, extra = [], edit = (c) => c) => E.grid({ cols: [...extra.filter((c) => c.label), ...payCols(slips).map(edit).filter(Boolean), ...extra.filter((c) => !c.label)], rows, onRow: true, foot: { amount: sum(rows, "amount") }, empty });
-  // 3.99.912: THE SALARY AS AN ACCOUNT (EMON HASAN): a payslip is a DEBIT, a salary payment is a CREDIT, the balance is the
-  // unpaid salary. One box for the employee page (with buttons) and My Profile. Every payslip and every payment stands on
-  // ONE line, on the phone too, newest first. All: the balance after each line. Debit and Unpaid: what is left of that payslip
-  const ACCT_SHOW = 15, MONTH3 = /^([A-Z]{3})[A-Z]*/;
-  const acctRow = (r) => {
-    const pay = !!r.pay, what = pay ? "Paid" : { advance: "Advance", bonus: "Bonus" }[r.slip.pay_type] || "Payslip", day = mdy(r.date).replace(MONTH3, "$1").split(/\s+/);
-    const state = r.slip && r.slip.status !== "paid" ? slipPill(r.slip) : "";
-    return `<a class="sa-r ${pay ? "cr" : "dr"}" href="#payslip/${esc(r.id)}"><span class="sa-dt">${esc(day.slice(0, 2).join(" "))}<u> ${esc(day[2] || "")}</u></span>
-      <span class="sa-w"><b>${what}</b>${pay ? "" : `<u>${esc(monthText(r.slip.period_month).replace(MONTH3, "$1"))}</u>`}${state}</span>
-      <span class="sa-n">${esc([r.ref, pay && r.pay.method].filter(Boolean).join(" · "))}</span>
-      <span class="sa-d">${r.plus ? peso(r.plus) : ""}</span><span class="sa-c">${r.minus ? peso(r.minus) : ""}</span><span class="sa-b">${peso(r.balance)}</span></a>`;
+  // 3.99.912: THE SALARY AS AN ACCOUNT (EMON HASAN). 3.99.913: the salary is the CREDIT, a withdrawal the DEBIT, the balance is what is
+  // left in the account. One box for the employee page (with buttons) and My Profile, newest first. His wish for a line: "NOVEMBER 15,500":
+  // the month at the left and the amount at the right, large; what it was, its day, its TRX ID and the balance are small (on a computer in columns)
+  const ACCT_SHOW = 15;
+  const clean = (n) => peso(n).replace(/\.00$/, ""); // 15,500
+  const acctRow = (r, view) => {
+    const [mon, day, year] = day3(r.date).split(/\s+/), [name, of] = monthText(r.month || r.date).split(" "), fix = r.pay ? isFixPay(r.pay) : isFix(r.slip), word = fix ? "" : SLIP_WORD[r.slip?.pay_type], wait = r.slip?.status === "waiting";
+    const left = num(r.slip?.balance), in_ = !r.pay;
+    const small = view === "slips" ? (wait ? "waiting" : r.slip?.held ? "on hold" : left > 0 ? `${clean(left)} left` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : r.slip?.held ? "on hold" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Bal<u>ance</u> </i>${clean(r.balance)}`;
+    return `<a class="sa-r ${in_ ? "in" : "out"}" href="#payslip/${esc(r.id)}"><b class="sa-f">${esc(name)} <u>${esc(of || "")}</u>${word ? `<em>${esc(word)}</em>` : ""}</b>
+      <span class="sa-s"><span class="sa-w">${r.ok ? `<q title="Verified">${ic("check")}</q>` : ""}${fix ? "Correction" : in_ ? "Salary Credit" : `<s${String(r.pay.method || "").length > 6 ? ' class="l"' : ""}>Withdrawal${r.pay.method ? " · " : ""}</s>${esc(r.pay.method || "")}`}</span><span class="sa-dt">${esc(`${mon} ${day}`)}<u${year === of ? "" : ` class="k"`}> ${esc(year || "")}</u></span><span class="sa-n mono" data-trx="${esc(r.trx)}" data-ref="${esc(r.ref || "")}"></span></span>
+      <span class="sa-a">${in_ ? "+" : "−"} ${clean(view === "unpaid" ? left : in_ ? r.plus : r.minus)}</span><span class="sa-b">${small}</span></a>`;
   };
-  function accountList(list, empty) {
+  function accountList(list, empty, view) {
     if (!list.length) return `<div class="grid-wrap"><div class="empty">${empty}</div></div>`;
-    const years = new Set(list.map((r) => String(r.date).slice(0, 4))).size > 1; let year = "";
-    const rows = list.map((r, i) => {
-      const y = String(r.date).slice(0, 4), head = years && y !== year ? `<h4 class="sa-m">${esc(y)}</h4>` : ""; year = y;
-      const h = head + acctRow(r); return i >= ACCT_SHOW ? h.replace(/<(h4|a) class/g, "<$1 hidden class") : h;
-    }).join("");
-    return `<div class="sa-list"><div class="sa-h" aria-hidden="true"><span>Date</span><span>Details</span><span class="sa-n">Number</span><span>Debit</span><span>Credit</span><span>Balance</span></div>${rows}
+    return `<div class="sa-list" data-v="${view}"><div class="sa-h" aria-hidden="true"><span>Month</span><span>Details</span><span>Date</span><span>TRX ID</span><span>Amount</span><span>${{ slips: "Left", unpaid: "Salary", pays: "" }[view] ?? "Balance"}</span></div>${list.map((r, i) => { const h = acctRow(r, view); return i >= ACCT_SHOW ? h.replace("<a class", "<a hidden class") : h; }).join("")}
       ${list.length > ACCT_SHOW ? `<div class="grid-foot"><button type="button" class="btn small" data-saall>Show All ${list.length}</button></div>` : ""}</div>`;
   }
-  const salaryBox = (em, slips, pays, { buttons = "", stmt = false } = {}) => {
-    const st = salaryTotals(slips, pays), m = nowMonth(), due = slips.filter((p) => num(p.balance) > 0).length;
-    const acct = salaryAccount(slips, pays).reverse();
-    const debit = acct.filter((r) => r.slip).map((r) => ({ ...r, minus: num(r.slip.paid), balance: num(r.slip.balance) }));
+  // the TRX ID of every line (SQL 317); without the server's answer the number of the record stands there
+  const acctTrx = (box) => E.fillTrx(box).catch(() => $$("[data-ref]", box).forEach((x) => { if (!x.textContent) x.textContent = x.dataset.ref; }));
+  // why no money goes out now: [the word, since when]. A salary issued meanwhile is kept and shown ON HOLD until it is lifted (EMON HASAN)
+  const blackOf = (em) => /^BLOCKED/.test(em.frozen_note || "") || em.status === "terminated"; // on the blacklist: no new salary; the Director withdraws what is left, once, in full
+  const stopOf = (em, hold) => (blackOf(em) ? ["Blacklisted", em.frozen_at || ""] : em.frozen_at ? ["Frozen", em.frozen_at] : em.status === "suspended" ? ["Suspended", ""] : hold ? [`On Hold · ${hold.reason}`, hold.held_at] : null);
+  const salaryBox = (em, slips, pays, { buttons = "", stmt = false, open = [], hold = null, holdBtn = false, marks = [], fixes = [], verify = false } = {}) => {
+    const stop = stopOf(em, hold), held = (p) => !!stop?.[1] && !blackOf(em) && num(p.balance) > 0 && !!p.issued_at && new Date(p.issued_at) >= new Date(stop[1]), aside = open.filter((w) => w.status === "ready").reduce((t, w) => t + num(w.amount), 0);
+    slips = slips.map((p) => (held(p) ? { ...p, held: true } : p));
+    const st = salaryTotals(slips, pays), m = nowMonth();
+    const acct = salaryAccount(slips, pays).reverse(), okIds = new Set(marks.map((x) => x.record_id)), toTake = fixes.filter((x) => x.kind === "debit").reduce((t, x) => t + num(x.amount) - num(x.taken), 0);
+    acct.forEach((r) => (r.ok = okIds.has(r.trx)));
+    const credit = acct.filter((r) => r.slip);
     const issuedMonth = slips.filter((p) => monthOf(p.pay_date) === m).reduce((t, p) => t + num(p.net_pay), 0);
-    return `<section class="sal sa"><div class="sal-top"><div><small>Balance · Unpaid Salary</small><b>PHP ${peso(st.unpaid)}</b><span>${due ? `${E.many(due, "payslip")} to pay` : slips.length ? "every payslip is paid" : "no payslips yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
-      <div class="sal-f"><div class="dr"><small>Debit · Payslips</small><b>PHP ${peso(st.issued)}</b><span>${peso(issuedMonth)} this month</span></div><div class="cr"><small>Credit · Paid</small><b>PHP ${peso(st.paid)}</b><span>${peso(st.paidMonth)} this month</span></div>
-        <div><small>Monthly Salary</small><b>PHP ${peso(em.monthly_salary)}</b><span>${peso(st.dedMonth)} deductions this month</span></div></div></section>
-      <div class="btnrow ep-payrow"><div class="seg" data-saf>${[["all", "All"], ["slips", "Debit"], ["pays", "Credit"], ["unpaid", "Unpaid"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
-        ${stmt ? `<button type="button" class="btn" id="emStmt">${ic("print")} Salary Statement</button>` : ""}</div>
-      ${[["all", acct, "No payslips yet."], ["slips", debit, "No payslips yet."], ["pays", acct.filter((r) => r.pay), "No salary paid yet."], ["unpaid", debit.filter((r) => r.balance > 0), "No unpaid salary."]].map(([k, list, empty], i) => `<div data-pf="${k}"${i ? " hidden" : ""}>${accountList(list, empty)}</div>`).join("")}`;
+    return `<section class="sal sa"><div class="sal-top"><div><small>Salary Account${em.employee_no ? ` · ${esc(saNo(em))}` : ""}</small><b>PHP ${peso(st.unpaid)}</b><span>${aside ? `PHP ${peso(aside)} set aside, not paid yet` : stop && st.unpaid > 0 ? (blackOf(em) ? "withdraw the full amount to close" : "no money goes out now") : st.unpaid > 0 ? "balance to withdraw" : slips.length ? "everything is withdrawn" : "no salary yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
+      <div class="sal-f"><div class="in"><small>Credit</small><b>PHP ${peso(st.issued)}</b><span>${peso(issuedMonth)} this month</span></div><div class="out"><small>Debit</small><b>PHP ${peso(st.paid)}</b><span>${peso(st.paidMonth)} this month</span></div>
+        <div><small>Monthly Salary</small><b>PHP ${peso(em.monthly_salary)}</b><span>${st.dedMonth ? `${peso(st.dedMonth)} deductions this month` : "every month"}</span></div></div></section>
+      ${stop ? `<div class="sal-stop">${ic("lock")}<span><b>${esc(stop[0])}</b>${stop[1] ? ` since ${esc(mdy(E.dayOf(stop[1])))}` : ""}. ${!blackOf(em) ? "Withdrawals are stopped. A new salary is kept here on hold." : st.unpaid > 0 ? "No new salary. Only the Director withdraws the full amount, one time." : "No new salary. The account is closed at 0."}</span></div>` : ""}
+      ${toTake > 0 ? `<div class="sal-stop">${ic("wallet")}<span><b>PHP ${peso(toTake)} to deduct</b>. It goes off the next salary.</span></div>` : ""}
+      ${open.map((w) => { const t = w.status === "hold" ? ["hold", "On hold", (w.checks.find((x) => !x.ok) || {}).text] : ["", "Set aside", "Checks passed, not paid yet"]; return `<${stmt ? `button type="button" data-wd="${esc(w.id)}"` : "div"} class="sal-wd ${t[0]}">${ic(w.status === "hold" ? "lock" : "wallet")}<span><b>${t[1]} · PHP ${peso(w.amount)}</b><small>${esc(t[2] || "")}</small></span>${stmt ? ic("next") : ""}</${stmt ? "button" : "div"}>`; }).join("")}
+      <div class="btnrow ep-payrow"><div class="seg" data-saf>${[["all", "All"], ["slips", "Credit"], ["pays", "Debit"], ["unpaid", "Left"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
+        ${stmt ? `<button type="button" class="btn" id="emStmt">${ic("print")} Account Statement</button>` : ""}${holdBtn ? `<button type="button" class="btn" id="emHold">${ic("lock")} ${hold ? "Open Account" : "Hold Account"}</button>` : ""}${verify && acct.some((r) => !r.ok && r.slip?.status !== "waiting") ? `<button type="button" class="btn" id="emVerify">${ic("check")} Verify All</button>` : ""}</div>
+      ${[["all", acct, "No salary yet."], ["slips", credit, "No salary yet."], ["pays", acct.filter((r) => r.pay), "No withdrawals yet."], ["unpaid", credit.filter((r) => num(r.slip.balance) > 0), "Nothing is left in the account."]].map(([k, list, empty], i) => `<div data-pf="${k}"${i ? " hidden" : ""}>${accountList(list, empty, k)}</div>`).join("")}`;
   };
   function bindSalary(box) {
+    acctTrx(box);
     $$("[data-saf] button", box).forEach((b) => (b.onclick = () => { $$("[data-saf] button", box).forEach((x) => x.classList.toggle("on", x === b)); $$("[data-pf]", box).forEach((x) => (x.hidden = x.dataset.pf !== b.dataset.f)); }));
     $$("[data-saall]", box).forEach((b) => (b.onclick = () => { $$(":scope > [hidden]", b.closest(".sa-list")).forEach((x) => (x.hidden = false)); b.parentElement.remove(); }));
   }
-  // 3.99.841: every line on one row (short words, the numbers never broken) and the place where EMON HASAN signs
-  async function salaryStatement(em, acct, st) {
+  // 3.99.913: THE SALARY STATEMENT LIKE A BANK STATEMENT (EMON HASAN): the three sums first, then every payslip and payment on
+  // one line with the month it is for, then what is left of each payslip, and the place where EMON HASAN signs.
+  // More than 12 payslips: only the unpaid ones are listed at the end
+  async function salaryStatement(em, slips, acct, st) {
     await E.loadSignatures?.().catch(() => {});
-    const boss = E.signerBy(E.directorId("EMON HASAN"));
-    const cols = ACCT_COLS.map((c, i) => (i === 2 ? { ...c, get: (r) => r.desc.replace(/^Salary paid · payslip /, "Paid · ").replace(" payslip · ", " · ").replace(" (paid when made)", "") } : { ...c, nw: true }));
-    E.openPreview(`Salary Statement ${E.eoidNo(em.employee_no) || fullName(em).toUpperCase()}`, E.listingPages({
-      title: "Salary Statement", range: "Employee",
-      cols, rows: acct, sign: `<div class="sys-end sr-end"><div></div><div class="sys-code"></div><div class="sr-by"><i></i>${E.stampHtml(boss?.stamp || { name: "EMON HASAN" })}</div></div>`,
-      summary: { title: "Summary (PHP)", rows: [["Debit (Payslips)", peso(st.issued)], ["Credit (Salary Paid)", peso(st.paid)]], total: ["Balance (Unpaid Salary)", peso(st.unpaid)] },
-      details: [["Employee Name", fullName(em)], ["EOID", em.employee_no], ["Position", em.position], ["Monthly Salary", `PHP ${peso(em.monthly_salary)}`]]
+    const boss = E.signerBy(E.directorId("EMON HASAN")), head = E.printHead("ACCOUNT STATEMENT");
+    const th = (names, from, to = 99) => `<tr>${names.map((n, i) => `<th class="${i >= from && i <= to ? "num" : ""}">${n}</th>`).join("")}</tr>`;
+    const td = (v, c = "nw") => `<td class="${c}">${esc(v)}</td>`, amt = (v, c = "") => td(v ? peso(v) : "", `num ${c}`);
+    const all = slips.length <= 12, list = (all ? slips : slips.filter((p) => p.balance > 0)).slice().sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)) || String(a.pay_date).localeCompare(String(b.pay_date)));
+    const add = (k) => list.reduce((t, p) => t + num(p[k]), 0);
+    const word = (p) => (p.status === "waiting" ? "WAITING" : (SLIP_ST[p.status] || SLIP_ST.paid)[1]);
+    const months = list.length ? E.box(all ? "Salary By Month (PHP)" : "Salary Still In The Account (PHP)", `<table class="ptl ss-by"><thead>${th(["Month", "Salary No", "Status", "Credit", "Debit", "Left"], 3)}</thead><tbody>${list.map((p) => `<tr>${td(monthText(p.period_month) + (SLIP_WORD[p.pay_type] ? ` · ${SLIP_WORD[p.pay_type]}` : ""))}${td(p.payslip_no)}${td(word(p), `nw ${p.balance <= 0 ? "" : p.paid > 0 || p.status === "waiting" ? "ss-p" : "ss-c"}`)}${td(peso(p.net_pay), "num")}${td(peso(p.paid), "num")}${td(peso(p.balance), "num")}</tr>`).join("")}
+      <tr class="ptl-tot"><td colspan="3">Total</td>${td(peso(add("net_pay")), "num")}${td(peso(add("paid")), "num")}${td(peso(add("balance")), "num")}</tr></tbody></table>`) : "";
+    const sums = [["Credit", st.issued, "ss-c"], ["Debit", st.paid, "ss-d"], ["Account Balance", st.unpaid, "ss-b"]];
+    const name = E.eoidNo(em.employee_no) || fullName(em).toUpperCase();
+    E.openPreview(`Salary Account Statement ${name}`, E.pagedDoc({
+      head, contHead: head,
+      top: `${E.box("Salary Account", `<div class="pgrid2">${[["Account Name", fullName(em)], ["Account No", saNo(em)], ["Position", em.position], ["Monthly Salary", `PHP ${peso(em.monthly_salary)}`]].map(([k, v]) => E.cell(k, v)).join("")}</div>`)}
+        <div class="ss-sum">${sums.map(([k, v, c]) => `<div class="${c}"><small>${k}</small><b>PHP ${peso(v)}</b></div>`).join("")}</div>`,
+      boxTitle: acct.length ? `Transactions · ${day3(acct[0].date)} to ${day3(acct[acct.length - 1].date)}` : "Transactions", thead: th(["Month", "Details", "Date", "TRX ID", "Credit", "Debit", "Balance"], 4), rows: acct,
+      rowHtml: (r) => `<tr class="${r.slip ? "ss-slip" : ""}">${td(monthText(r.month || r.date), "nw ss-m")}${td(r.slip ? "Salary Credit" + (SLIP_WORD[r.slip.pay_type] ? ` · ${SLIP_WORD[r.slip.pay_type]}` : "") : r.what, "ss-w")}${td(day3(r.date))}<td class="nw" data-trx="${esc(r.trx)}"></td>${amt(r.plus, "ss-c")}${amt(r.minus, "ss-d")}${td(peso(r.balance), "num ss-b")}</tr>`,
+      totalRow: acct.length ? `<tr class="ptl-tot"><td colspan="4">Total</td>${td(peso(st.issued), "num")}${td(peso(st.paid), "num")}${td(peso(st.unpaid), "num")}</tr>` : `<tr><td colspan="7">No salary yet.</td></tr>`,
+      bottom: `${months}<div class="sys-end sr-end"><div></div><div class="sys-code"></div><div class="sr-by"><i></i>${E.stampHtml(boss?.stamp || { name: "EMON HASAN" })}</div></div>`
     }));
   }
   E.slipPill = slipPill; E.withBalance = withBalance; E.salaryBox = salaryBox; E.bindSalary = bindSalary;
@@ -649,7 +681,7 @@
   const missingSql = (error, what) => fail(error, /issue_payslip|pay_salary|salary_payments|payslip_balances/.test(error.message || "") ? "Server update 063 is missing" : what);
 
   // ISSUE PAYSLIP: the employee (chosen here when it is not given), the month, earnings less deductions = NET SALARY
-  async function issueDialog(em, onDone) {
+  async function issueDialog(em, onDone, old = null) { // old: this salary is edited, before it is verified (3.99.916)
     let list = [];
     if (!em) {
       const { data } = await sb.from("employees").select("*").neq("status", "terminated").order("employee_no");
@@ -657,7 +689,8 @@
       if (!list.length) return toast("No employees found.", true);
     }
     const money = (id, label, show, val = 0) => `<div class="fpair" data-for="${show}"><label for="${id}">${label}</label><input type="number" id="${id}" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${val || ""}"></div>`;
-    const m = E.modal(em ? `Issue Payslip — ${fullName(em)} (${em.employee_no})` : "Issue Payslip", `
+    const gave = em && !old ? await readPay(sb.from("payslips").select("pay_type, net_pay, advance_deduction").eq("employee_id", em.id)).then((x) => x.rows.reduce((t, p) => t + (p.pay_type === "advance" ? num(p.net_pay) : 0) - num(p.advance_deduction), 0), () => 0) : 0;
+    const m = E.modal(old ? `Edit ${old.payslip_no}` : em ? `Issue Salary — ${fullName(em)} (${em.employee_no})` : "Issue Salary", `
       <div class="seg" id="psType">${Object.entries(PAY_TYPE).map(([k, l], i) => `<button type="button" data-t="${k}" class="${i ? "" : "on"}">${l}</button>`).join("")}</div>
       <div class="formgrid pay-form">
         <div class="fields wide">
@@ -678,11 +711,13 @@
           ${money("psSss", "Less: SSS Contribution", "salary", num(em?.sss_amount))}
           ${money("psOther", "Less: Other Deductions", "salary other")}
           <div class="fpair" data-for="salary other"><label for="psDedNote">Deduction Reason</label><input type="text" id="psDedNote" maxlength="200" placeholder="e.g. 2 days absent, late, damage"></div>
+          ${gave > 0 ? `<div class="fpair pa-adv" data-for="salary"><span></span><button type="button" class="btn small" id="psGave">Advance to deduct: PHP ${peso(gave)}</button></div>` : ""}
         </div>
       </div>
-      <div class="netbox"><span>NET SALARY</span><b id="psNet">PHP 0.00</b><small id="psWords"></small></div>
+      ${old ? `<label class="wd-l" for="psWhy">Why is it changed? *</label><input type="text" id="psWhy" maxlength="200" autocomplete="off">` : ""}
+      <div class="netbox"><span>GOES INTO THE SALARY ACCOUNT</span><b id="psNet">PHP 0.00</b><small id="psWords"></small></div>
       `,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save>${ic("check")} Issue Payslip</button>`, { wide: true });
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save>${ic("check")} ${old ? "Save Changes" : "Issue Salary"}</button>`, { wide: true });
     const d = m.el;
     let type = "salary";
     const emp = () => em || list.find((e) => e.id === $("#psEmp", d).value);
@@ -707,114 +742,286 @@
     $$("#psType button", d).forEach((b) => (b.onclick = () => setType(b.dataset.t)));
     $$("input", d).forEach((i) => (i.oninput = calc));
     if ($("#psEmp", d)) $("#psEmp", d).onchange = () => { if (type === "salary") $("#psBasic", d).value = num(emp()?.monthly_salary) || ""; $("#psSss", d).value = num(emp()?.sss_amount) || ""; calc(); };
-    setType("salary");
+    setType(old?.pay_type || "salary");
+    if (old) {
+      const set = (k, v) => { $("#" + k, d).value = v ?? ""; };
+      set("psPeriod", String(old.period_month).slice(0, 7)); set("psDate", old.pay_date); set("psNotes", old.notes); set("psDedNote", old.deduction_note);
+      for (const [k, v] of [["psBasic", old.basic_pay], ["psAllow", old.allowances], ["psOt", old.overtime_pay], ["psBonus", old.bonus], ["psAdv", old.advance_amount], ["psAdvDed", old.advance_deduction], ["psSss", old.sss_deduction], ["psOther", num(old.other_deductions) - num(old.sss_deduction)]]) set(k, num(v) || "");
+      calc();
+    }
+    if ($("#psGave", d)) $("#psGave", d).onclick = () => { $("#psAdvDed", d).value = gave; calc(); };
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
       const e = emp();
       if (!e) return toast("Choose the employee.", true);
       const net = calc();
       if (net <= 0) return toast("The net salary must be more than zero.", true);
+      const why = old ? $("#psWhy", d).value.trim() : ""; if (old && why.length < 3) return toast("Write why it is changed.", true);
       const btn = $("[data-save]", d); btn.disabled = true;
-      const { data, error } = await sb.rpc("issue_payslip", { p_data: {
+      const { data, error } = await sb.rpc(old ? "salary_edit_credit" : "issue_payslip", { ...(old ? { p_id: old.id, p_reason: why } : {}), p_data: {
         employee_id: e.id, pay_type: type, period_month: ($("#psPeriod", d).value || nowMonth()) + "-01", pay_date: $("#psDate", d).value || isoToday(),
         basic_pay: val("psBasic"), allowances: val("psAllow"), overtime_pay: val("psOt"), bonus: val("psBonus"), advance_amount: val("psAdv"),
         advance_deduction: val("psAdvDed"), other_deductions: val("psOther"), sss_deduction: val("psSss"), deduction_note: val("psOther") ? $("#psDedNote", d).value.trim() : "", notes: $("#psNotes", d).value.trim() } });
       btn.disabled = false;
-      if (error) return missingSql(error, "Could not issue the payslip");
+      if (error) return missingSql(error, old ? "Could not change the salary" : "Could not issue the salary");
       m.close();
-      toast(isAdmin() ? `Payslip ${data.payslip_no} issued: PHP ${peso(data.net_pay)} added to ${fullName(e)}'s unpaid salary.` : `Payslip ${data.payslip_no} sent to the Director. It can be paid after the approval.`);
+      toast(old ? "Saved." : isAdmin() ? `PHP ${peso(data.net_pay)} is in the salary account of ${fullName(e)}.` : "Sent to the Director. It can be withdrawn after the approval.");
       onDone(data);
     };
   }
 
-  // PAY SALARY: the employee, the date, the payslip (payslip no) and the amount; the employee's ID card is scanned
-  // (only the card of that employee is accepted), then the payment is recorded on the payslip
+  // WITHDRAW (3.99.913, EMON HASAN: like a bank): 1 the employee, the amount and the way (cash, GCash, bank) and the scan of the
+  // employee's ID card (only the card of that employee is accepted), 2 a last look with the balance before and after,
+  // 3 WITHDRAWAL SUCCESSFUL with the details and the withdrawal slip to sign. Each amount is saved on its payslip (pay_salary)
+  const WAYS = [["Cash", "Cash"], ["GCash", "GCash"], ["Bank Transfer", "Bank"]];
+  const wayName = (w) => (WAYS.find((x) => x[0].toUpperCase() === String(w || "").toUpperCase()) || [0, w])[1];
+  const fail364 = (error, what) => fail(error, /salary_(withdraw|eoid|account_hold)/.test(error.message || "") && /find|exist/i.test(error.message) ? "Server update 364 is missing" : what);
+  const wdList = (list) => `<dl class="wd-list">${list.filter((x) => x && x[1]).map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><dt>${esc(k)}</dt><dd>${c === "trx" ? v : esc(v)}</dd></div>`).join("")}</dl>`;
+  // 3.99.914 (SQL 364): the checks of a withdrawal, shown one after the other like in a bank. They are made by the server in one step;
+  // the screen only shows them. checks: a promise of [[what, ok, text], ...]; the answer: did all pass
+  const WD_CHECKS = { eoid: "EOID and account match", money: "Money in the account", records: "Balance matches all records", clear: "Clearance, no duplicate", stop: "No hold or freeze" };
+  async function wdLoading(box, title, names, checks) {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), step = matchMedia("(prefers-reduced-motion: reduce)").matches ? 60 : 480;
+    box.innerHTML = `<div class="wd-load" role="status"><div class="wd-spin"><span></span></div><b>${esc(title)}</b><ol>${names.map((n) => `<li><i></i><span>${esc(n)}</span></li>`).join("")}</ol></div>`;
+    const li = $$("li", box); li[0].className = "now";
+    const [list] = await Promise.all([checks, wait(step)]);
+    for (let k = 0; k < li.length; k++) {
+      li[k].className = "now"; await wait(k ? step : 0);
+      const [, ok, text] = list[k] || [0, true, ""];
+      li[k].className = ok ? "ok" : "no"; li[k].firstElementChild.innerHTML = ic(ok ? "check" : "x");
+      if (!ok && text) li[k].lastElementChild.insertAdjacentHTML("beforeend", `<small>${esc(text)}</small>`);
+    }
+    const good = list.every((x) => x[1]); $(".wd-load", box).classList.add(good ? "good" : "bad");
+    await wait(step); return good;
+  }
+  E.bankChecks = wdLoading; // also for the other accounts: E.bankChecks(box, "Checking", ["Money in the account", ...], promise of [[key, ok, text], ...])
+  const wdNos = (w) => (w.parts || []).map((x) => x.no);
+  async function printSlip(w, em) {
+    await Promise.all([E.loadSignatures?.().catch(() => {}), ...[400, 700].map((x) => document.fonts?.load(`${x} 10pt "Courier Prime"`).catch(() => {}))]);
+    E.openPreview(`Withdrawal Slip ${wdNos(w).join(", ")}`, [slipPage(w, em)], { date: w.pay_date, locked: true, size: "a5l", trx: w.id });
+  }
+  // one withdrawal: READY (print, sign, pay), ON HOLD (the reason; the Director releases), PAID (the details and the signed slip), CANCELLED
+  function drawWithdrawal(w, em, body, foot, close, onDone) {
+    const bad = (w.checks || []).filter((x) => !x.ok), redraw = (x) => drawWithdrawal(x, em, body, foot, close, onDone), write = E.canWrite("employees");
+    const top = { ready: ["", "check", "Checks Passed · Set Aside"], hold: [" hold", "lock", "On Hold"], paid: [" ok", "check", "Withdrawal Successful"], cancelled: [" hold", "x", "Cancelled"] }[w.status];
+    const cash = w.method === "CASH";
+    body.innerHTML = `<div class="wd-amt${top[0]}"><i>${ic(top[1])}</i><small>${top[2]}</small><b>PHP ${peso(w.amount)}</b></div>
+      ${w.status === "hold" ? `<ul class="wd-why">${bad.map((x) => `<li>${ic("x")}<span>${esc(x.text)}</span></li>`).join("")}</ul>` : ""}
+      ${wdList([["TRX ID", trxCell(w), "trx"], ["Withdrawal No", wdNos(w).map(esc).join("<br>"), "trx"], ["From the salary account of", fullName(em)], ["Account No", saNo(em)], ["Method", [wayName(w.method), w.reference_no].filter(Boolean).join(" · ")], ["Date", mdy(w.pay_date)],
+        w.released_by_name && ["Released By", `${w.released_by_name} · ${w.release_note}`], w.status !== "hold" && w.status !== "cancelled" && ["Balance after", `PHP ${peso(num(w.balance_before) - num(w.amount))}`, "tot"]])}
+      ${w.status === "ready" ? `<ol class="wd-do"><li>Print the slip and write the EOID on it by hand.</li><li>The employee signs the slip.</li><li>Give the money, then press Paid.</li><li>Upload the signed slip.</li></ol>
+        ${cash ? "" : `<label class="wd-l" for="wdRef">${esc(wayName(w.method))} Reference No *</label><input type="text" id="wdRef" maxlength="60" autocomplete="off">`}` : ""}
+      ${w.status === "hold" && isAdmin() ? `<label class="wd-l" for="wdNote">Why is it released?</label><input type="text" id="wdNote" maxlength="200" autocomplete="off">` : w.status === "hold" ? `<p class="wd-next">The Director decides. No money is given now.</p>` : ""}
+      ${w.status === "paid" ? `<p class="wd-next">Upload the signed slip as proof.</p>` : ""}`;
+    const b = (k, t, c = "", i = "") => `<button type="button" class="btn${c}" data-w="${k}">${i ? ic(i) + " " : ""}${t}</button>`;
+    foot.innerHTML = w.status === "ready" ? (write ? b("cancel", "Cancel Withdrawal", " danger") + b("slip", "Print Slip", "", "print") + b("pay", "Paid", " primary", "check") : b("end", "Close"))
+      : w.status === "hold" ? (write ? b("cancel", "Cancel Withdrawal", " danger") : "") + b("end", "Close") + (isAdmin() ? b("free", "Release", " primary", "check") : "")
+      : w.status === "paid" ? b("end", "Done") + b("slip", "Slip", "", "print") + b("up", "Upload Signed Slip", " primary", "upload") : b("end", "Close");
+    foot.classList.add("wd-foot");
+    E.fillTrx(body).catch(() => {});
+    const on = (k, fn) => { const x = $(`[data-w="${k}"]`, foot); if (x) x.onclick = async () => { const all = $$("button", foot); all.forEach((y) => (y.disabled = true)); try { await fn(); } finally { all.forEach((y) => (y.disabled = false)); } }; };
+    const call = async (fn, args, what) => { const { data, error } = await sb.rpc(fn, args); if (error) { fail364(error, what); return null; } return data; };
+    on("end", () => { close(); onDone(w); });
+    on("slip", () => printSlip(w, em));
+    on("up", () => { close(); const h = `payslip/${w.parts[0].slip}`; if (location.hash === "#" + h) V.payslip(w.parts[0].slip); else location.hash = h; });
+    on("cancel", async () => {
+      if (!(await E.confirmBox(`Cancel this withdrawal of <b>PHP ${esc(peso(w.amount))}</b>?<br><br>The money stays in the salary account.`, { ok: "Cancel Withdrawal", danger: true }))) return;
+      const x = await call("salary_withdraw_cancel", { p_id: w.id, p_note: null }, "Could not cancel it"); if (x) { toast("Withdrawal cancelled."); close(); onDone(x); }
+    });
+    on("free", async () => {
+      const note = $("#wdNote", body).value.trim(); if (note.length < 3) return toast("Write why it is released.", true);
+      const x = await call("salary_withdraw_release", { p_id: w.id, p_note: note }, "Could not release it"); if (x) redraw(x);
+    });
+    on("pay", async () => {
+      const ref = $("#wdRef", body)?.value.trim() || ""; if (!cash && !ref) return toast("Enter the reference no.", true);
+      const kept = [...body.childNodes]; let err = null, x = null;
+      const names = ["EOID and account match", "No hold or freeze", "Payment saved"];
+      const ok = await wdLoading(body, "Paying", names, sb.rpc("salary_withdraw_pay", { p_id: w.id, p_signed: true, p_ref: ref }).then((r) => r, (e) => ({ error: e })).then(({ data, error }) => {
+        err = error; x = data; const t = error ? error.message || "" : "", first = /EOID/.test(t);
+        return [[0, !first, t], [0, !error ? data.status === "paid" : !first, (data?.checks || []).find((c) => c.key === "stop" && !c.ok)?.text || ""], [0, !error && data.status === "paid", first ? "" : t]];
+      }));
+      if (x) { if (ok) window.EO.sound?.("ok"); return redraw(x); }
+      body.replaceChildren(...kept); fail364(err, "Could not save the payment");
+    });
+  }
+  function openWithdrawal(w, em, onDone) {
+    const m = E.modal("Withdraw Salary", `<div data-wb></div>`, `<span></span>`, { wide: true }), foot = $(".wfoot", m.el);
+    drawWithdrawal(w, em, $("[data-wb]", m.el), foot, m.close, onDone);
+  }
   async function payDialog(pre, onDone) {
-    const [emps, bal] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
-      readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month"))]);
+    const [emps, bal, opens] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
+      readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month")), readPay(sb.from("salary_withdrawals").select("*").in("status", ["ready", "hold"]))]);
     if (bal.missing) return toast("Server update 063 is missing.", true);
-    const open = bal.rows.filter((p) => isAdmin() || !p.waiting); // 3.99.883
-    const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + num(p.balance)));
+    if (opens.missing) return toast("Server update 364 is missing.", true);
+    const open = bal.rows.filter((p) => !p.waiting); // 3.99.883: a salary that waits for the Director is not withdrawn
+    const aside = new Map(); opens.rows.filter((w) => w.status === "ready").forEach((w) => w.parts.forEach((x) => aside.set(x.slip, (aside.get(x.slip) || 0) + num(x.amount))));
+    const freeOf = (p) => num(p.balance) - (aside.get(p.id) || 0);
+    const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + freeOf(p)));
     const list = (emps.data || []).filter((e) => owe.has(e.id));
-    if (!list.length) return bal.rows.length ? toast("Wait: the Director approves the unpaid payslips first.") : toast("No unpaid payslips. Issue a payslip first.", true);
-    let card = null; // the checked card
-    const m = E.modal("Pay Salary", `
+    if (!list.length) return bal.rows.length ? toast("Wait: the Director approves the salary first.") : toast("The salary accounts are empty. Issue the salary first.", true);
+    const admin = isAdmin();
+    let who = null, asked = 0; // who: the EOID checked live
+    const m = E.modal("Withdraw Salary", `<div data-st="1">
       <div class="formgrid"><div class="fields wide">
-        <label for="paEmp">Employee *</label><select id="paEmp"><option value="">— Choose the employee —</option>${list.map((e) => `<option value="${e.id}" ${pre?.employee?.id === e.id ? "selected" : ""}>${esc(fullName(e))} · ${esc(e.employee_no || "")} · unpaid PHP ${peso(owe.get(e.id))}</option>`).join("")}</select>
-        <label for="paDate">Pay Date</label><input type="date" id="paDate" value="${isoToday()}" max="${isoToday()}">
+        <label for="paEmp">From Account *</label><select id="paEmp"><option value="">— Choose the employee —</option>${list.map((e) => `<option value="${e.id}" ${pre?.employee?.id === e.id ? "selected" : ""}>${esc(fullName(e))} · PHP ${peso(owe.get(e.id))}</option>`).join("")}</select>
       </div></div>
-      <div id="paSlips" class="pa-due"><p class="muted">Choose the employee.</p></div>
+      <div id="paSlips" class="pa-due"></div>
       <div class="formgrid"><div class="fields wide">
-        <label for="paAmt">Amount to Pay *</label><input type="number" id="paAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
-        <label for="paMethod">Method</label><select id="paMethod"><option>Cash</option><option>Bank Transfer</option><option>GCash</option><option>Online Transfer</option></select>
-        <label for="paRef">Reference No</label><input type="text" id="paRef" maxlength="60">
-        <label for="paNotes">Notes</label><input type="text" id="paNotes" maxlength="300">
+        <label for="paAmt">Amount *</label><input type="number" id="paAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+        <label>Method</label><div class="seg" id="paWay">${WAYS.map(([v, t], i) => `<button type="button" data-v="${v}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
+        <label for="paDate">Date</label><input type="date" id="paDate" value="${isoToday()}" max="${isoToday()}">
+        <label for="paNotes">Notes</label><input type="text" id="paNotes" maxlength="200">
       </div></div>
-      <fieldset class="opt pa-card"><legend>Scan the employee's ID card${E.isAdmin() ? " (not needed for the Director)" : " *"}</legend>
-        <div class="btnrow"><button type="button" class="btn primary" id="paScan">${ic("scan")} Scan ID Card</button>
-          <input type="text" id="paCode" placeholder="or scan with the USB scanner here" autocomplete="off" spellcheck="false" style="flex:1 1 220px"></div>
-        <div id="paCard" class="pa-res muted">Not verified yet.</div></fieldset>`,
-      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save disabled>${ic("check")} Submit Payment</button>`, { wide: true });
-    const d = m.el;
-    const emp = () => list.find((e) => e.id === $("#paEmp", d).value);
-    // 3.99.638: no payslip list: one total unpaid; the money pays the OLDEST payslip first, then the next
-    const mine = () => { const e = emp(); return e ? open.filter((p) => p.employee_id === e.id && num(p.balance) > 0).sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)) || String(a.created_at || "").localeCompare(String(b.created_at || ""))) : []; };
-    const due = () => mine().reduce((t, p) => t + num(p.balance), 0);
-    const split = (amt) => { const out = []; let left = Math.round(amt * 100) / 100;
-      for (const p of mine()) { if (left <= 0.004) break; const take = Math.min(left, num(p.balance)); out.push([p, Math.round(take * 100) / 100]); left = Math.round((left - take) * 100) / 100; }
-      return out; };
-    // 3.99.76: the Director may pay without the card (a card scanned must still be the employee's valid card)
-    const cardOk = () => (card ? card.employee_id === emp()?.id && card.state === "VALID" : E.isAdmin());
-    const ready = () => { $("[data-save]", d).disabled = !(emp() && due() > 0 && cardOk()); };
-    const showCard = () => {
-      const el = $("#paCard", d), e = emp();
-      if (!card) { el.className = "pa-res muted"; el.textContent = E.isAdmin() ? "Director: you can pay without scanning the card." : "Not verified yet."; }
-      else if (!card.found) { el.className = "pa-res bad"; el.textContent = "✖ This is not a valid EMON OVERRUNS ID card."; }
-      else if (e && card.employee_id !== e.id) { el.className = "pa-res bad"; el.textContent = `✖ This is the card of ${card.name} (${card.card_no}), not of ${fullName(e).toUpperCase()}.`; }
-      else if (card.state !== "VALID") { el.className = "pa-res bad"; el.textContent = `✖ ${card.card_no}: ${card.state}. Use the employee's new card.`; }
-      else { el.className = "pa-res ok"; el.textContent = `✔ ID card verified — ${card.card_no} · ${card.name}${card.position ? " · " + card.position : ""}`; }
+      <fieldset class="opt pa-card"><legend>${admin ? "EOID or ID Card *" : "Scan the ID Card *"}</legend>
+        <div class="pa-find"><input type="text" id="paCode" placeholder="${admin ? "Type the EOID" : "Scan with the USB scanner here"}" aria-label="EOID" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="paFind">${ic("search")} Check</button><button type="button" class="btn" id="paScan">${ic("scan")} Scan</button></div>
+        <div id="paCard" aria-live="polite"></div></fieldset></div>
+      <div data-st="2" hidden></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save disabled>Next ${ic("next")}</button>`, { wide: true });
+    const d = m.el, el = $("#paCard", d);
+    const emp = () => list.find((e) => e.id === $("#paEmp", d).value), due = () => owe.get(emp()?.id) || 0;
+    const openOf = () => opens.rows.find((w) => w.employee_id === emp()?.id);
+    const whoOk = () => !!who?.found && who.employee_id === emp()?.id && (admin ? who.state === "VALID" || who.closing : who.state === "VALID" && who.scanned);
+    const ready = () => { $("[data-save]", d).disabled = !(emp() && due() > 0 && !openOf() && whoOk()); };
+    const note = (t, c = "") => { el.innerHTML = `<div class="pa-res ${c}">${t}</div>`; };
+    const showWho = () => {
+      const e = emp();
+      if (!who) note(admin ? "Type the EOID or scan the back of the ID card. Without a valid EOID there is no withdrawal." : "Scan the back of the ID card. Without a valid EOID there is no withdrawal.");
+      else if (!who.found) note("✖ This EOID was not found.", "bad");
+      else {
+        const mine = !e || who.employee_id === e.id, ok = mine && (who.state === "VALID" || (admin && who.closing)), last = ok && who.closing;
+        el.innerHTML = `<div class="pa-who${ok && !last ? "" : " bad"}"><div class="pa-ph"><span>${esc(String(who.name || "").split(" ").filter(Boolean).map((x) => x[0]).filter((x, i, a) => !i || i === a.length - 1).join(""))}</span></div>
+          <div class="pa-wt"><b>${esc(who.name)}</b><span>${esc(who.position || "")}</span><span class="mono">${esc(E.eoShort(who.eoid))}</span></div><strong class="pa-v">${ic(last ? "lock" : ok ? "check" : "x")} ${esc(!mine ? "NOT THIS ACCOUNT" : last ? "BLACKLISTED" : who.state)}</strong>
+          <div class="pa-sg"><small>Signature</small><div></div></div>
+          <div class="pa-live">${last ? "Blacklisted. The full amount is withdrawn one time, by the Director." : ok ? `Checked live ${esc(E.dateTime(new Date().toISOString()))}` : mine ? "No withdrawal. The salary can still be issued." : `This is the EOID of ${esc(who.name)}. Choose that account, or check the EOID.`}</div></div>`;
+        const x = (emps.data || []).find((y) => y.id === who.employee_id), at = asked;
+        if (x?.photo_path) E.signedUrl(x.photo_path, 600).then((u) => { const b = $(".pa-ph", el); if (u && b && at === asked) b.innerHTML = `<img src="${esc(u)}" alt="Photo of ${esc(who.name)}">`; }, () => {});
+        if (x) Promise.resolve(E.empSignature?.(x)).catch(() => "").then((u) => { const b = $(".pa-sg > div", el); if (b && at === asked) b.innerHTML = u ? `<img src="${esc(u)}" alt="Signature of ${esc(who.name)}">` : `<em>No signature yet</em>`; });
+      }
       ready();
     };
-    const drawSplit = () => {
-      const el = $("#paSplit", d); if (!el) return;
-      const amt = num($("#paAmt", d).value), parts = amt > 0 ? split(amt) : [];
-      el.innerHTML = parts.length ? parts.map(([p, x]) => `<span>${esc(monthText(p.period_month))} <b>PHP ${peso(x)}</b>${x >= num(p.balance) - 0.004 ? " · paid in full" : ""}</span>`).join("") : "";
+    const check = async (code) => {
+      code = String(code || "").trim(); if (!code) { who = null; asked++; return showWho(); }
+      const at = ++asked; who = null; ready(); note(`${busy("Checking the EOID")}`);
+      const { data, error } = await sb.rpc("salary_eoid", { p_code: code }).then((r) => r, (e) => ({ error: e }));
+      if (at !== asked) return;
+      if (error) { note("✖ Cannot check right now. Try again.", "bad"); return fail364(error, "Could not check the EOID"); }
+      who = { ...data, code }; if (who.found && /\|/.test(code)) $("#paCode", d).value = E.eoShort(who.eoid); // the code of the card is not shown
+      showWho();
     };
     const drawSlips = () => {
-      const e = emp(), n = mine().length;
-      $("#paSlips", d).innerHTML = !e ? `<p class="muted">Choose the employee.</p>` : `<div class="pa-total"><small>Total unpaid salary</small><b>PHP ${peso(due())}</b><span>${n === 1 ? "1 payslip" : `${n} payslips · the oldest is paid first`}</span></div><div id="paSplit" class="pa-split"></div>`;
-      $("#paAmt", d).value = e ? num(due()) : "";
-      drawSplit(); showCard();
+      const e = emp(), w = openOf();
+      $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>${aside.size && w?.status === "ready" ? "Can Be Withdrawn" : "Account Balance"}</small><b>PHP ${peso(due())}</b></div>${w ? `<div class="pa-res bad pa-openw"><span>A withdrawal of PHP ${peso(w.amount)} is ${w.status === "hold" ? "on hold" : "not paid yet"}.</span><button type="button" class="btn small" data-openw>Open</button></div>` : ""}<div id="paSplit" class="pa-split"></div>` : "";
+      if ($("[data-openw]", d)) $("[data-openw]", d).onclick = () => { m.close(); openWithdrawal(w, e, onDone); };
+      $("#paAmt", d).value = e ? due() : ""; $("#paAmt", d).readOnly = !!e && blackOf(e); // blacklisted: the full amount only
+      amount(); showWho();
     };
-    const check = async (code) => {
-      code = String(code || "").trim(); if (!code) return;
-      const { data, error } = await sb.rpc("check_employee_card", { p_code: code });
-      card = error ? { found: false } : { ...data, code };
-      showCard();
-    };
-    $("#paEmp", d).onchange = drawSlips;
-    $("#paAmt", d).oninput = drawSplit;
-    $("#paScan", d).onclick = () => E.scanDialog((t) => { $("#paCode", d).value = t; check(t); }, { title: "Scan ID Card", hint: "Point the camera at the QR code on the ID card." });
-    $("#paCode", d).onchange = () => check($("#paCode", d).value);
-    $("#paCode", d).onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); check($("#paCode", d).value); } };
+    const amount = () => { const x = $("#paSplit", d); if (x) x.innerHTML = num($("#paAmt", d).value) > due() + 0.001 ? `<b class="neg">Only PHP ${peso(due())} can be withdrawn.</b>` : ""; };
+    $("#paEmp", d).onchange = drawSlips; $("#paAmt", d).oninput = amount;
+    const code = $("#paCode", d); let soon = 0;
+    $("#paScan", d).onclick = () => E.scanDialog((t) => { code.value = ""; check(t); }, { title: "Scan ID Card", hint: "Point the camera at the QR code on the back of the ID card." });
+    $("#paFind", d).onclick = () => check(code.value);
+    code.oninput = () => { clearTimeout(soon); who = null; asked++; ready(); el.innerHTML = ""; if (/^(EOID)?[-\s]?20\d\d[-\s]?\d{2,}$/i.test(code.value.trim())) soon = setTimeout(() => check(code.value), 700); };
+    code.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); clearTimeout(soon); check(code.value); } };
+    let way = WAYS[0][0], step = 1;
+    $$("#paWay button", d).forEach((b) => (b.onclick = () => { way = b.dataset.v; $$("#paWay button", d).forEach((x) => x.classList.toggle("on", x === b)); }));
     drawSlips();
+    const save = $("[data-save]", d), back = $("[data-x]", d), two = $("[data-st='2']", d), foot = save.parentElement;
+    const go = (n) => { step = n; $("[data-st='1']", d).hidden = n !== 1; two.hidden = n === 1; back.textContent = n === 1 ? "Cancel" : "Back"; save.hidden = false; save.innerHTML = n === 1 ? `Next ${ic("next")}` : `${ic("check")} Withdraw Now`; };
+    back.onclick = () => (step === 2 ? go(1) : m.close());
+    save.onclick = async () => {
+      const e = emp(), amt = Math.round(num($("#paAmt", d).value) * 100) / 100, total = due();
+      if (!(amt > 0)) return toast("Enter the amount.", true);
+      if (amt > total + 0.001) return toast(`Only PHP ${peso(total)} can be withdrawn.`, true);
+      if (!whoOk()) return toast("Check the EOID first.", true);
+      const date = $("#paDate", d).value || isoToday();
+      if (step === 1) {
+        two.innerHTML = `<div class="wd-amt"><small>Withdraw</small><b>PHP ${peso(amt)}</b></div>${wdList([["From the salary account of", fullName(e)], ["Account No", saNo(e)], ["EOID", `${who.closing ? "BLACKLISTED" : who.state} · ${who.scanned ? "card scanned" : "checked"}`], ["Method", wayName(way)], ["Date", mdy(date)], ["Balance now", `PHP ${peso(total)}`], ["Balance after", `PHP ${peso(total - amt)}`, "tot"]])}`;
+        return go(2);
+      }
+      save.hidden = true; back.disabled = true;
+      let w = null, err = null;
+      await wdLoading(two, "Checking the withdrawal", Object.values(WD_CHECKS), sb.rpc("salary_withdraw", { p_employee: e.id, p_amount: amt, p_date: date, p_method: way, p_notes: $("#paNotes", d).value.trim(), p_eoid: who.code }).then((r) => r, (x) => ({ error: x })).then(({ data, error }) => {
+        err = error; w = data;
+        return error ? [[0, false, error.message]] : Object.keys(WD_CHECKS).map((k) => { const c = data.checks.find((x) => x.key === k) || { ok: true }; return [k, c.ok, c.text]; });
+      }));
+      back.disabled = false;
+      if (err) { go(1); return fail364(err, "No withdrawal was made"); }
+      drawWithdrawal(w, e, two, foot, m.close, onDone);
+    };
+  }
+  // ---------- 3.99.916 (SQL 366): VERIFIED locks a transaction for everybody; before it the Director edits, after it a correction ----------
+  async function verifyTrx(ids, onDone, unsigned = false) {
+    if (!(await E.confirmBox(`<b>${ids.length > 1 ? `Verify ${ids.length} transactions?` : "Verify this transaction?"}</b><br><br>After this nobody can edit or delete ${ids.length > 1 ? "them" : "it"}, you too. A mistake is fixed with a new credit or debit.${unsigned ? "<br><br>The signed slip is not uploaded yet." : ""}`, { ok: "Verified" }))) return;
+    const { error } = await sb.rpc("salary_verify", { p_ids: ids });
+    if (error) return fail366(error, "Could not verify it");
+    toast("Verified and locked."); onDone();
+  }
+  const fail366 = (error, what) => fail(error, /salary_(verify|edit|correct)/.test(error.message || "") && /find|exist/i.test(error.message) ? "Server update 366 is missing" : what);
+  function editWithdrawal(x, w, onDone) {
+    const was = String(w?.method || x.method || "").toUpperCase(); let way = (WAYS.find((y) => y[0].toUpperCase() === was) || (/BANK|TRANSFER/.test(was) ? WAYS[2] : WAYS[0]))[0];
+    const m = E.modal(`Edit Withdrawal ${x.payment_no}`, `<div data-f><div class="formgrid"><div class="fields wide">
+        <label for="ewAmt">Amount *</label><input type="number" id="ewAmt" min="0" step="0.01" inputmode="decimal" value="${num(w?.amount ?? x.amount)}">
+        <label>Method</label><div class="seg" id="ewWay">${WAYS.map(([v, t]) => `<button type="button" data-v="${v}" class="${v === way ? "on" : ""}">${t}</button>`).join("")}</div>
+        <label for="ewRef">Reference No</label><input type="text" id="ewRef" maxlength="60" autocomplete="off" value="${esc(x.reference_no || "")}">
+        <label for="ewDate">Date</label><input type="date" id="ewDate" value="${esc(x.pay_date)}" max="${isoToday()}">
+        <label for="ewNotes">Notes</label><input type="text" id="ewNotes" maxlength="200" value="${esc(w ? w.notes || "" : x.notes || "")}">
+        <label for="ewWhy">Why is it changed? *</label><input type="text" id="ewWhy" maxlength="200" autocomplete="off"></div></div>
+        <p class="wd-next">The checks run again. With another amount the employee signs a new slip.</p></div><div data-l hidden></div>`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save>${ic("check")} Save Changes</button>`, { wide: true });
+    const d = m.el, ref = () => { $("#ewRef", d).disabled = way === "Cash"; };
+    $$("#ewWay button", d).forEach((b) => (b.onclick = () => { way = b.dataset.v; $$("#ewWay button", d).forEach((y) => y.classList.toggle("on", y === b)); ref(); })); ref();
     $("[data-x]", d).onclick = m.close;
     $("[data-save]", d).onclick = async () => {
-      const amt = num($("#paAmt", d).value), total = due();
-      if (!(amt > 0)) return toast("Enter the amount to pay.", true);
-      if (amt > total + 0.001) return toast(`Only PHP ${peso(total)} is unpaid.`, true);
-      const btn = $("[data-save]", d); btn.disabled = true;
-      const args = { p_date: $("#paDate", d).value || isoToday(), p_method: $("#paMethod", d).value, p_ref: $("#paRef", d).value.trim(), p_notes: $("#paNotes", d).value.trim(), p_card: card?.code || "" };
-      let data = null; const done = [];
-      for (const [p, x] of split(amt)) {
-        const r = await sb.rpc("pay_salary", { p_payslip: p.id, p_amount: x, ...args });
-        if (r.error) { btn.disabled = false; if (done.length) { m.close(); toast(`PHP ${peso(done.reduce((t, y) => t + y, 0))} paid. The rest could not be recorded.`, true); onDone(data); return; } return missingSql(r.error, "Could not record the payment"); }
-        data = r.data; done.push(x);
-      }
-      m.close();
-      toast(`Salary paid: PHP ${peso(amt)}${done.length > 1 ? ` on ${done.length} payslips (oldest first)` : ""}.`);
-      onDone(data);
+      const amt = num($("#ewAmt", d).value), why = $("#ewWhy", d).value.trim();
+      if (!(amt > 0)) return toast("Enter the amount.", true);
+      if (way !== "Cash" && !$("#ewRef", d).value.trim()) return toast("Enter the reference no.", true);
+      if (why.length < 3) return toast("Write why it is changed.", true);
+      const form = $("[data-f]", d), load = $("[data-l]", d), bs = $$(".wfoot button", d); form.hidden = true; load.hidden = false; bs.forEach((b) => (b.disabled = true));
+      let err = null, slip = null;
+      const ok = await wdLoading(load, "Checking the change", ["EOID and account match", "No hold or freeze", "Money in the account", "Balance matches all records"], sb.rpc("salary_edit_debit", { p_id: x.id, p_amount: amt, p_date: $("#ewDate", d).value || isoToday(), p_method: way, p_ref: $("#ewRef", d).value.trim(), p_notes: $("#ewNotes", d).value.trim(), p_reason: why }).then((r) => r, (e) => ({ error: e })).then(({ data, error }) => {
+        err = error; slip = data; const t = error ? error.message || "" : "", at = !error ? 9 : /EOID/.test(t) ? 0 : /can be withdrawn/.test(t) ? 2 : /hold|froz|block|blacklist|employee is/i.test(t) ? 1 : 3;
+        return [0, 1, 2, 3].map((i) => [i, i < at, i === at ? t : ""]);
+      }));
+      if (ok) { m.close(); toast("Saved."); return onDone(slip); }
+      form.hidden = false; load.hidden = true; bs.forEach((b) => (b.disabled = false)); fail366(err, "Could not change the withdrawal");
     };
+  }
+  function correctTrx(x, no, debitOf, onDone) {
+    const m = E.modal(`Correction of ${no}`, `<div class="seg" id="ctKind"><button type="button" class="on" data-k="debit">Debit −</button><button type="button" data-k="credit">Credit +</button></div><p class="wd-next" id="ctSay"></p>
+      <label class="wd-l" for="ctAmt">Amount *</label><input type="number" id="ctAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00"><label class="wd-l" for="ctWhy">What was wrong? *</label><input type="text" id="ctWhy" maxlength="200" autocomplete="off">`,
+      `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save>${ic("check")} Save Correction</button>`);
+    const d = m.el; let kind = "debit";
+    const say = () => { $("#ctSay", d).textContent = kind === "debit" ? `${debitOf ? "The employee got more than written." : "The salary was too much."} The amount goes off the account. What is not there goes off the next salary.` : `${debitOf ? "The employee got less than written." : "The salary was too small."} The amount goes into the account.`; };
+    $$("#ctKind button", d).forEach((b) => (b.onclick = () => { kind = b.dataset.k; $$("#ctKind button", d).forEach((y) => y.classList.toggle("on", y === b)); say(); })); say();
+    $("[data-x]", d).onclick = m.close;
+    $("[data-save]", d).onclick = async (ev) => {
+      const amt = num($("#ctAmt", d).value), why = $("#ctWhy", d).value.trim(), b = ev.currentTarget;
+      if (!(amt > 0)) return toast("Enter the amount.", true);
+      if (why.length < 3) return toast("Write what was wrong.", true);
+      b.disabled = true; const { data, error } = await sb.rpc("salary_correct", { p_of: x.id, p_kind: kind, p_amount: amt, p_reason: why }); b.disabled = false;
+      if (error) return fail366(error, "Could not save the correction");
+      const later = kind === "debit" ? num(data.amount) - num(data.taken) : 0;
+      m.close(); toast(later > 0 ? `Saved. PHP ${peso(later)} goes off the next salary.` : "Correction saved."); onDone();
+    };
+  }
+  // the Director holds one salary account, or opens it again (the sign in and the ID card go on)
+  function holdDialog(em, hold, onDone) {
+    const m = E.modal(hold ? "Open Salary Account" : "Hold Salary Account", hold ? `<p>${esc(fullName(em))} can withdraw again.</p><p class="wd-next">On hold since ${esc(E.dateTime(hold.held_at))}: ${esc(hold.reason)}</p>`
+      : `<p>No withdrawal from the account of ${esc(fullName(em))} until you open it again. The salary can still be issued.</p><label class="wd-l" for="shWhy">Reason *</label><input type="text" id="shWhy" maxlength="200" autocomplete="off">`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("lock")} ${hold ? "Open Account" : "Hold Account"}</button>`);
+    $("[data-x]", m.el).onclick = m.close;
+    $("[data-ok]", m.el).onclick = async (ev) => {
+      const why = $("#shWhy", m.el)?.value.trim() || ""; if (!hold && why.length < 3) return toast("Write the reason.", true);
+      const b = ev.currentTarget; b.disabled = true;
+      const { error } = await sb.rpc("salary_account_hold", { p_employee: em.id, p_hold: !hold, p_reason: why }); b.disabled = false;
+      if (error) return fail364(error, "Could not save it");
+      m.close(); toast(hold ? "Account open." : "Account on hold."); onDone();
+    };
+  }
+  // the whole salary account of an employee, for the balance before and after a withdrawal
+  async function accountOf(id) {
+    const [a, b] = await Promise.all([sb.from("payslips").select("*").eq("employee_id", id), readPay(sb.from("salary_payments").select("*").eq("employee_id", id))]);
+    return { slips: a.data || [], rows: salaryAccount(a.data || [], b.rows) };
   }
 
   // 3.99.523: THE PAYSLIP IN THE COLLECTION VOUCHER STYLE (updated): one half-page copy laid out like an official receipt: the
@@ -823,7 +1030,7 @@
   // slipTwo: EMPLOYEE COPY and OFFICE COPY on one Letter page (8.5 × 11 in, 3.99.841), with no cut line: the same in the print and the PDF.
   function slipVoucher(p, pays) {
     const em = p.employees || {}, legacy = !p.issued_at;
-    const title = { salary: "PAYSLIP", advance: "SALARY ADVANCE PAYSLIP", bonus: "BONUS PAYSLIP", other: "PAYSLIP" }[p.pay_type] || "PAYSLIP";
+    const title = { advance: "ADVANCE CREDIT", bonus: "BONUS CREDIT" }[p.pay_type] || "SALARY CREDIT";
     const allEarn = [["Basic Pay", p.basic_pay], ["Allowances", p.allowances], ["Overtime Pay", p.overtime_pay], ["Bonus", p.bonus], ["Advance Given", p.advance_amount]];
     const sss = num(p.sss_deduction), sssNo = p.sss_no || em.sss_no || "";
     const allDed = [["Advance Deduction", p.advance_deduction], ["SSS Contribution", sss], [`Other Deductions${p.deduction_note ? " (" + p.deduction_note + ")" : ""}`, num(p.other_deductions) - sss]];
@@ -832,11 +1039,11 @@
     const fill = (all) => { let free = lines - all.filter(has).length; return all.filter((x) => has(x) || free-- > 0); };
     const earn = fill(allEarn), ded = lines > 1 || allDed.some(has) ? fill(allDed) : [];
     const gross = earn.reduce((s, x) => s + num(x[1]), 0), less = ded.reduce((s, x) => s + num(x[1]), 0);
-    const st = legacy || p.status === "paid" ? ["paid", "PAID", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["unpaid", "PART PAID", `PHP ${peso(p.balance)} UNPAID`] : p.status === "waiting" ? ["unpaid", "WAITING", "NOT APPROVED YET"] : ["unpaid", "UNPAID", `PHP ${peso(p.balance)}`];
+    const st = legacy || p.status === "paid" ? ["paid", "WITHDRAWN", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)} LEFT`] : p.status === "waiting" ? ["unpaid", "WAITING", "NOT APPROVED YET"] : ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)}`];
     // Two full columns of 4, the long values at the left. The month is in the title already: a line here only without an SSS number.
-    const fields = [["Payslip No", p.payslip_no], [legacy ? "Pay Date" : "Issue Date", mdy(p.pay_date)], ["Employee", fullName(em)], ["Employee No", em.employee_no],
-      ["Position", String(em.position || "").toUpperCase()], sssNo ? ["SSS No", sssNo] : ["For Month", monthText(p.period_month)], ["Issued By", p.created_by_name], ["Status", (SLIP_ST[p.status] || SLIP_ST.paid)[1], "st-" + st[0]]];
-    const f = (x) => `<span>${esc(x[0])}</span><b class="${x[2] || ""}">${esc(x[1] || "—")}</b>`;
+    const fields = [["Salary No", p.payslip_no], [legacy ? "Pay Date" : "Issue Date", mdy(p.pay_date)], ["Employee", fullName(em)], ["Employee No", em.employee_no],
+      ["Position", String(em.position || "").toUpperCase()], sssNo ? ["SSS No", sssNo] : ["For Month", monthText(p.period_month)], ["Issued By", p.created_by_name], ["TRX ID", "", "", p.id]];
+    const f = (x) => `<span>${esc(x[0])}</span><b class="${x[2] || ""}"${x[3] ? ` data-trx="${esc(x[3])}"` : ""}>${esc(x[1] || "—")}</b>`;
     const rows = (list, none) => (list.length ? list.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${peso(v)}</td></tr>`).join("") : `<tr><td>${none}</td><td class="num">0.00</td></tr>`) + "<tr><td>&nbsp;</td><td></td></tr>".repeat(lines - Math.max(1, list.length));
     const last = (pays || []).slice(-1)[0];
     const prep = E.stampOf ? E.stampOf(p.created_by, p.created_by_name || "") : { name: p.created_by_name || "" };
@@ -847,50 +1054,73 @@
       <div class="cvr-title">${esc(title)}</div><div class="cvr-sub">${["advance", "bonus"].includes(p.pay_type) ? "" : "SALARY "}FOR ${esc(monthText(p.period_month))}</div>
       <div class="cvr-dash"></div>
       <div class="cvr-main"><div class="cvr-f two">${fields.map(f).join("")}</div>
-        <div class="cvr-qr"><img src="${E.qrDataUrl("EMONPS|" + p.payslip_no)}" alt="Payslip QR code"><small>${esc(p.payslip_no)}</small></div></div>
+        <div class="cvr-qr"><img src="${E.qrDataUrl("EMONPS|" + p.payslip_no)}" alt="Salary QR code"><small>${esc(p.payslip_no)}</small></div></div>
       <div class="cvr-dot"></div>
       <div class="psv-cols"><table class="cvr-tbl"><thead><tr><th>EARNINGS</th><th class="num">PHP</th></tr></thead><tbody>${rows(earn, "None")}<tr class="sub"><td>TOTAL EARNINGS</td><td class="num">${peso(gross)}</td></tr></tbody></table>
         <table class="cvr-tbl"><thead><tr><th>DEDUCTIONS</th><th class="num">PHP</th></tr></thead><tbody>${rows(ded, "None")}<tr class="sub"><td>TOTAL DEDUCTIONS</td><td class="num">${peso(less)}</td></tr></tbody></table></div>
       <div class="cvr-nf">************************ NOTHING FOLLOWS ************************</div>
       <div class="cvr-bottom"><div class="cvr-words">${esc(words(p.net_pay))}</div><div class="cvr-total"><span>NET SALARY: PHP</span><b>${peso(p.net_pay)}</b></div></div>
-      ${legacy ? "" : `<div class="psv-paid"><span>PAID <b>PHP ${peso(p.paid)}</b></span><span>UNPAID <b>PHP ${peso(p.balance)}</b></span>${last ? `<span>LAST PAYMENT <b>${esc(last.payment_no)} · ${esc(mdy(last.pay_date))}${last.card_no ? " · ID ✔" : ""}</b></span>` : ""}</div>`}
+      ${legacy ? "" : `<div class="psv-paid"><span>WITHDRAWN <b>PHP ${peso(p.paid)}</b></span><span>LEFT <b>PHP ${peso(p.balance)}</b></span>${last ? `<span>LAST WITHDRAWAL <b>${esc(last.payment_no)} · ${esc(mdy(last.pay_date))}${last.card_no ? " · ID ✔" : ""}</b></span>` : ""}</div>`}
       ${p.notes ? `<div class="psv-note">NOTES: ${esc(p.notes)}</div>` : ""}
-      <div class="cvr-sign"><!-- 3.99.841: nothing of the employee here: the payslip is issued before the payment (EMON HASAN) --><div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONPS|" + p.payslip_no)}" alt="Payslip barcode"><small>${esc(p.payslip_no)}</small></div><div><i></i><b>${prep?.name ? E.stampHtml(prep) : esc(p.created_by_name || "")}</b><small>PREPARED BY</small></div></div>
-      <div class="cvr-foot"><div class="cvr-note">Scan the code to check this payslip.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div><i class="cvr-wd"></i></div>
+      <div class="cvr-sign"><!-- 3.99.841: nothing of the employee here: the payslip is issued before the payment (EMON HASAN) --><div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONPS|" + p.payslip_no)}" alt="Salary barcode"><small>${esc(p.payslip_no)}</small></div><div><i></i><b>${prep?.name ? E.stampHtml(prep) : esc(p.created_by_name || "")}</b><small>PREPARED BY</small></div></div>
+      <div class="cvr-foot"><div class="cvr-note">Scan the code to check this paper.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div><i class="cvr-wd"></i></div>
     </div>`;
   }
   const slipTwo = (p, pays) => `<div class="cv2 ps2">${["EMPLOYEE COPY", "OFFICE COPY"].map((c) => `<div class="cv2-half"><span class="cv2-tag">${c}</span>${slipVoucher(p, pays)}</div>`).join("")}</div>`;
-  // the receipt of one salary payment, A5 like the customer's receipt. 3.99.844: no signature is printed: an empty place above
-  // the name of the person who paid, for the signature by hand or the seal (EMON HASAN)
-  // (left: what stayed unpaid after this payment, also when the receipt is printed again after later payments)
-  function receiptPage(p, x, pays = []) {
-    const em = p.employees, later = pays.filter((y) => String(y.created_at || "") > String(x.created_at || ""));
-    const left = num(p.balance) + later.reduce((t, y) => t + num(y.amount), 0);
+  // THE WITHDRAWAL SLIP of one salary payment (3.99.913, before: Salary Payment Receipt), A5. No signature is printed (3.99.844):
+  // an empty place above both names, for the signature by hand or the seal (EMON HASAN). acct: the whole account (accountOf);
+  // the balance before and after is the one of the Account Statement, also when the slip is printed again later
+  function receiptPage(p, x, acct = []) {
+    const em = p.employees, line = acct.find((r) => r.pay?.id === x.id);
     const who = E.stampOf ? E.stampOf(x.created_by, x.created_by_name || "") : { name: x.created_by_name || "" }, c = E.cell;
     const notes = String(x.notes || "").replace(/(^| · )Paid by the Director without the ID card\.?$/i, ""); // said by the proof line
     // both names at the foot: one line each, in the same size, as large as the longer one allows
     const nm = Math.min(9, Math.floor(2500 / Math.max(fullName(em).length, String(who.name || "").length, 1)) / 10);
-    return `${E.printHead("SALARY PAYMENT RECEIPT", `<img src="${E.pdf417DataUrl(`EMONPS|${p.payslip_no}|${x.payment_no}`)}" alt="" class="ph-bar"><div class="mono">${esc(x.payment_no)}</div>`)}
-      ${E.box("Payment", `<div class="pgrid2">${c("Employee Name", fullName(em), "hl")}${c("EOID", em.employee_no)}</div>
-        <div class="prow3">${c("Payslip No", p.payslip_no)}${c("For Month", monthText(p.period_month))}${c("Pay Date", mdy(x.pay_date))}</div>
-        <div class="prow3">${c("Method", x.method)}${x.reference_no ? c("Reference No", x.reference_no) : c("Receipt No", x.payment_no)}${c("Unpaid After This Payment (PHP)", peso(left))}</div>`)}
-      <div class="net-print"><span>AMOUNT PAID</span><b>PHP ${peso(x.amount)}</b></div>
+    return `${E.printHead("WITHDRAWAL SLIP", `<img src="${E.pdf417DataUrl(`EMONPS|${p.payslip_no}|${x.payment_no}`)}" alt="" class="ph-bar"><div class="mono">${esc(x.payment_no)}</div>`)}
+      ${E.box("Salary Account", `<div class="pgrid2">${c("Account Name", fullName(em), "hl")}${c("Account No", saNo(em))}</div>
+        <div class="prow3">${c("TRX ID", "\u2026").replace("\u2026", `<span data-trx="${esc(x.id)}"></span>`)}${c("Withdrawal No", x.payment_no)}${c("Date", mdy(x.pay_date))}</div>
+        <div class="prow3">${c("Method", [x.method, x.reference_no].filter(Boolean).join(" · "))}${c("From Salary Of", monthText(p.period_month))}${line ? c("Balance Before (PHP)", peso(line.balance + line.minus)) : c("Salary No", p.payslip_no)}</div>`)}
+      <div class="net-print"><span>AMOUNT WITHDRAWN</span><b>PHP ${peso(x.amount)}</b></div>
       <div class="sr-words">${esc(words(x.amount))}</div>
+      ${line ? `<div class="sr-left"><span>BALANCE AFTER THIS WITHDRAWAL</span><b>PHP ${peso(line.balance)}</b></div>` : ""}
       ${x.method === "ID CARD FEE" ? "" : `<div class="sr-proof${x.card_no ? "" : " no"}">${x.card_no ? esc(["✔ ID CARD VERIFIED", x.card_no, x.created_at && E.dateTime(x.created_at)].filter(Boolean).join(" · ")) : "ID CARD NOT SCANNED"}</div>`}
       ${notes ? `<div class="sr-note">${esc(notes)}</div>` : ""}
       <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ name: fullName(em), eoid: em.employee_no })}<small>RECEIVED BY</small></div><div class="sys-code"></div>
-        <div class="sr-by"><i></i>${E.stampHtml({ ...who, eoid: who.eoid || "\u00a0" })}<small>PAID BY</small></div></div>`;
+        <div class="sr-by"><i></i>${E.stampHtml({ ...who, eoid: who.eoid || "\u00a0" })}<small>RELEASED BY</small></div></div>`;
+  }
+  // 3.99.914: THE WITHDRAWAL SLIP OF SQL 364 (A5), printed BEFORE the money is given. The EOID is never printed on it: the Director writes
+  // it by hand in its empty place. VALIDATION: what the server checked, in the typewriter letters of the portal's validation. The
+  // employee signs, gets the money, and the signed slip is uploaded
+  function slipPage(w, em) {
+    const c = E.cell, who = E.stampOf ? E.stampOf(w.created_by, w.created_by_name || "") : { name: w.created_by_name || "" }, nos = wdNos(w), left = num(w.balance_before) - num(w.amount);
+    const nm = Math.min(9, Math.floor(2500 / Math.max(fullName(em).length, String(who.name || "").length, 1)) / 10), months = (w.parts || []).map((x) => monthText(x.month).replace(MONTH3, (w.parts.length > 1 ? "$1" : "$&")));
+    const v = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
+    return `${E.printHead("WITHDRAWAL SLIP", `<img src="${E.pdf417DataUrl(`EMONPS|${nos[0]}|${nos[0]}`)}" alt="" class="ph-bar"><div class="mono">${esc(nos[0])}</div>`)}
+      ${E.box("Salary Account", `<div class="pgrid2">${c("Account Name", fullName(em), "hl")}<div class="pcell wv-eoid"><div class="pl">EOID (write by hand)</div><div class="wv-line"></div></div></div>
+        <div class="prow3">${c("Withdrawal No", nos.map((x, i) => (i ? x.split("-").pop() : x)).join(", "))}${c("Date", mdy(w.pay_date))}${c("Method", [w.method, w.reference_no].filter(Boolean).join(" · "))}</div>
+        <div class="prow3">${c("From Salary Of", months.join(", "))}${c("Balance Before (PHP)", peso(w.balance_before))}${c("Balance After (PHP)", peso(left))}</div>`)}
+      <div class="net-print"><span>AMOUNT TO WITHDRAW</span><b>PHP ${peso(w.amount)}</b></div>
+      <div class="sr-words">${esc(words(w.amount))}</div>
+      <div class="wv"><b class="wv-h">VALIDATION</b><dl>${v("TRX ID", trxCell(w))}${v("Validated", esc(E.dateTime(w.created_at)))}${v("EOID", /Blacklisted/.test((w.checks.find((x) => x.key === "eoid") || {}).text || "") ? "ACCOUNT MATCH, CLOSING" : "VALID, ACCOUNT MATCH")}${v("By", esc(w.created_by_name || ""))}${v("Amount", `PHP ${peso(w.amount)}`)}${v("Checks", w.released_by_name ? "RELEASED BY DIRECTOR" : "MONEY, RECORDS, CLEARANCE OK")}</dl></div>
+      <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ name: fullName(em), eoid: "\u00a0" })}<small>RECEIVED BY</small></div><div class="sys-code"></div>
+        <div class="sr-by"><i></i>${E.stampHtml({ ...who, eoid: who.eoid || "\u00a0" })}<small>RELEASED BY</small></div></div>`;
   }
   V.payslip = async (id) => {
-    E.shell("payslip", "Payslip", busy());
+    E.shell("payslip", "Salary Credit", busy());
     const here = E.stillHere();
     const [{ data: p0 }, att, bal, pays] = await Promise.all([sb.from("payslips").select("*, employees(*)").eq("id", id).maybeSingle(), E.attachmentsOf("payslip", id),
       readPay(sb.from("payslip_balances").select("*").eq("id", id)), readPay(sb.from("salary_payments").select("*").eq("payslip_id", id).order("pay_date").order("created_at"))]);
     if (!here()) return; // 3.35: not drawn over the page the person went to
-    if (!p0) { $("#main").innerHTML = `<div class="empty">Payslip not found. <a href="#profile">Back</a></div>`; return; }
+    if (!p0) { $("#main").innerHTML = `<div class="empty">Salary not found. <a href="#profile">Back</a></div>`; return; }
     const p = { ...withBalance([p0], bal)[0], employees: p0.employees };
     E.loadSigners?.([p0.created_by, ...((pays?.rows || pays?.data || []).map((x) => x.created_by))]); // 3.99.168: their signatures, for the prints
     const em = p.employees || {}; // (a payslip whose employee is gone still opens)
+    const [acct, wds] = pays.rows.length && em.id ? await Promise.all([accountOf(em.id).then((a) => a.rows), readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", em.id).eq("status", "paid")).then((r) => r.rows)]) : [[], []];
+    const wdOf = (x) => wds.find((w) => w.parts.some((y) => y.payment === x.id)); // one slip for all the payments of one withdrawal; it is kept with its first salary
+    const [marks, edits] = p0.issued_at && em.id ? await Promise.all([readPay(sb.from("salary_marks").select("*").eq("employee_id", em.id)), E.hasModule("employees") ? readPay(sb.from("salary_edits").select("*").eq("employee_id", em.id).order("edited_at")) : { rows: [] }]) : [{ rows: [], missing: true }, { rows: [] }];
+    if (!here()) return;
+    const markOf = (x) => marks.rows.find((y) => y.record_id === x.id), lockBtn = (x, k) => (!isAdmin() || marks.missing ? "" : markOf(x) ? (k === "pay" && isSys(x) ? "" : `<button type="button" class="btn" data-fixof="${esc(x.id)}">${ic("edit")} Correction</button>`) : `<button type="button" class="btn" data-verify="${esc(x.id)}">${ic("check")} Verified</button>${k === "pay" && isSys(x) ? "" : `<button type="button" class="btn" data-editof="${esc(x.id)}">${ic("edit")} Edit</button>`}`);
+    const editsOf = edits.rows.filter((y) => y.record_id === p.id || pays.rows.some((x) => x.id === y.record_id || wdOf(x)?.id === y.record_id)), sumOf = (y) => (Array.isArray(y) ? y.reduce((t, z) => t + num(z.amount), 0) : num(y.net_pay));
     // 3.67: an employee's OWN payslip shows its amounts (screen and print) also without "13 See Balances & History"
     if (S.hideMoney && em?.profile_id && em.profile_id === S.profile?.id) {
       S.hideMoney = false;
@@ -900,46 +1130,54 @@
     const canPay = E.canWrite("employees") && p.balance > 0 && p.status !== "waiting";
     const signedOf = (x) => att.filter((a) => a.kind === "receipt" && String(a.file_name || "").startsWith(x.payment_no + " "));
     // 3.99.845: each payment's receipt in its own row: print it, sign it, scan or upload it (kept with the payslip, under the payment no); then only View
-    const receiptBtns = (x) => E.docCard({ key: "rc:" + x.id, title: `Receipt ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
+    const other = (x) => { const w = wdOf(x); return w && w.parts[0].slip !== p.id ? w : null; };
+    const receiptBtns = (x) => isSys(x) ? "" : other(x) ? `<a class="btn" href="#payslip/${esc(other(x).parts[0].slip)}">${ic("doc")} Slip ${esc(other(x).parts[0].no)}</a>` : E.docCard({ key: "rc:" + x.id, title: `Withdrawal Slip ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
       att: signedOf(x), fileName: `${x.payment_no} Signed Copy`,
-      print: () => E.openPreview(`Salary Payment ${x.payment_no}`, [receiptPage(p, x, pays.rows)], { date: x.pay_date, locked: true, size: "a5l" }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true, row: true });
+      print: () => wdOf(x) ? printSlip(wdOf(x), em) : E.openPreview(`Salary Withdrawal ${x.payment_no}`, [receiptPage(p, x, acct)], { date: x.pay_date, locked: true, size: "a5l", trx: x.id }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true, row: true });
     // under each payment no: is the employee's signed receipt here (EMON HASAN: they sign each time they collect)
-    const payCol = (c) => (c.label === "Payslip No" ? null : c.label === "Payment No" ? { ...c, html: (x) => `<div class="sp-no">${esc(x.payment_no)}${x.method === "ID CARD FEE" ? "" : signedOf(x).length ? E.pill("approved", "SIGNED") : E.pill("pending", "NOT SIGNED YET")}</div>` } : c);
+    const payCol = (c) => (["Salary No", "ID Card Verified", "Released By"].includes(c.label) ? null : c.label === "Date" ? { ...c, html: (x) => `${esc(mdy(x.pay_date))}${x.created_by_name ? `<small class="sp-k">${esc(x.created_by_name)}</small>` : ""}` } : c.label === "Method" ? { ...c, html: (x) => `${esc(x.method || "")}${x.card_no ? `<small class="sp-k">✔ ${esc(x.card_no)}</small>` : ""}` } : c.label === "Withdrawal No" ? { ...c, html: (x) => `<div class="sp-no">${esc(x.payment_no)}${isSys(x) || other(x) ? "" : signedOf(x).length ? E.pill("approved", "SIGNED") : ""}${markOf(x) ? E.pill("approved", "VERIFIED") : ""}</div>` } : c);
     const sss = num(p.sss_deduction), lines = [["Basic Pay", p.basic_pay], ["Allowances", p.allowances], ["Overtime Pay", p.overtime_pay], ["Bonus", p.bonus], ["Advance Given", p.advance_amount],
       ["Less: Advance Deduction", p.advance_deduction], ["Less: SSS Contribution", sss], [`Less: Other Deductions${p.deduction_note ? ` (${p.deduction_note})` : ""}`, num(p.other_deductions) - sss]].filter((x) => num(x[1]) > 0);
-    $(".band h1").textContent = `Payslip › ${p.payslip_no}`;
+    $(".band h1").textContent = `Salary Credit › ${p.payslip_no}`;
     $("#main").innerHTML = `
-      ${p.issued_at && p.status === "waiting" ? `<div class="banner warn">WAITING FOR REVIEW — ${isAdmin() ? `<a href="#requests"><b>Approve it in Requests</b></a>` : "it can be paid after the Director approves it"}</div>` : ""}
-      <section class="sal ps-top"><div class="sal-top"><div><small>Debit · ${esc(PAY_TYPE[p.pay_type] || "Salary")} for ${esc(monthText(p.period_month))}</small><b>PHP ${peso(p.net_pay)}</b><span>${hr ? `<a href="#employee/${em.id}">${esc(fullName(em))}</a>` : esc(fullName(em))}${em.employee_no ? ` · ${esc(E.eoidNo?.(em.employee_no) || em.employee_no)}` : ""}</span></div><div class="sal-b">${slipPill(p)}${canPay ? `<button type="button" class="btn primary" id="psPay">${ic("wallet")} Pay Salary</button>` : ""}</div></div>
-        <div class="sal-f"><div class="cr"><small>Credit · Paid</small><b>PHP ${peso(p.paid)}</b></div><div><small>Balance · Unpaid</small><b>PHP ${peso(p.balance)}</b></div><div><small>${p.issued_at ? "Issue date" : "Pay date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
-      <div class="window"><div class="wtitle">Payslip ${esc(p.payslip_no)}</div><div class="wbody">
+      ${p.issued_at && p.status === "waiting" ? `<div class="banner warn">WAITING FOR REVIEW — ${isAdmin() ? `<a href="#requests"><b>Approve it in Requests</b></a>` : "it can be withdrawn after the Director approves it"}</div>` : ""}
+      <section class="sal ps-top"><div class="sal-top"><div><small>${esc(isFix(p) ? "Correction" : PAY_TYPE[p.pay_type] || "Salary")} for ${esc(monthText(p.period_month))}</small><b>PHP ${peso(p.net_pay)}</b><span>${hr ? `<a href="#employee/${em.id}">${esc(fullName(em))}</a>` : esc(fullName(em))}${em.employee_no ? ` · ${esc(E.eoidNo?.(em.employee_no) || em.employee_no)}` : ""}</span></div><div class="sal-b">${slipPill(p)}${canPay ? `<button type="button" class="btn primary" id="psPay">${ic("wallet")} Withdraw</button>` : ""}</div></div>
+        <div class="sal-f"><div class="out"><small>Withdrawn</small><b>PHP ${peso(p.paid)}</b></div><div><small>Left In Account</small><b>PHP ${peso(p.balance)}</b></div><div><small>${p.issued_at ? "Issue Date" : "Pay Date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
+      ${p.issued_at && (markOf(p) || lockBtn(p)) && p.status !== "waiting" ? `<div class="sal-wd sal-lock${markOf(p) ? " ok" : ""}">${ic(markOf(p) ? "lock" : "edit")}<span><b>${markOf(p) ? "Verified" : "Not verified yet"}</b><small>${markOf(p) ? esc(`${markOf(p).verified_by_name || ""} · ${E.dateTime(markOf(p).verified_at)}`) : "You can edit it until you press Verified."}</small></span><div class="btnrow">${lockBtn(p)}</div></div>` : ""}
+      ${editsOf.length ? `<div class="sal-wd sal-ed">${ic("clock")}<span>${editsOf.map((y) => `<b>${esc(y.no || "")}: PHP ${peso(sumOf(y.before))} changed to PHP ${peso(sumOf(y.after))}</b><small>${esc([y.reason, y.edited_by_name, E.dateTime(y.edited_at)].filter(Boolean).join(" · "))}</small>`).join("")}</span></div>` : ""}
+      <div class="window"><div class="wtitle">Salary ${esc(p.payslip_no)}</div><div class="wbody">
       <div class="formgrid"><div class="fields wide">${lines.map(([k, v]) => `<span>${esc(k)}</span><span>${/^Less/.test(k) ? "− " : ""}PHP ${peso(v)}</span>`).join("")}<span>Net Salary</span><b class="big">PHP ${peso(p.net_pay)}</b></div>
         <div class="fields wide"><span>Position</span><span>${esc(E.posOf(em) || "—")}</span><span>Issued By</span><span>${esc(p.created_by_name || "—")}</span>${p.notes ? `<span>Notes</span><span>${esc(p.notes)}</span>` : ""}</div></div>
-      <div class="docgrid one">${E.docCard({ key: "slip", title: `Payslip ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Payslip ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, date: p.pay_date, trx: p.id, size: "letter" }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true })}</div>
-      ${p.issued_at ? `<h3 class="sec-h">Salary Paid</h3><div id="psPays">${payGrid(pays.rows, [p], "Not paid yet.", [{ label: "", html: (x) => `<div class="sp-act">${receiptBtns(x)}${isAdmin() ? `<button type="button" class="btn danger" data-spdel="${x.id}">${ic("trash")} Delete</button>` : ""}</div>` }], payCol)}</div>` : ""}
-      </div><div class="wfoot rec-foot">${hr ? tools("payslips", p0, `Payslip ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
+      <div class="docgrid one">${E.docCard({ key: "slip", title: `Salary Credit ${p.payslip_no}`, sub: `Net PHP ${peso(p.net_pay)} · ${monthText(p.period_month)}`, ownerType: "payslip", ownerId: p.id, att, print: () => E.openPreview(`Salary Credit ${p.payslip_no}`, [slipTwo(p, pays.rows)], { bare: true, date: p.pay_date, trx: p.id, size: "letter" }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true })}</div>
+      ${p.issued_at ? `<h3 class="sec-h">Withdrawals</h3><div id="psPays">${payGrid(pays.rows, [p], "No withdrawals yet.", [{ label: "", html: (x) => `<div class="sp-act">${receiptBtns(x)}${lockBtn(x, "pay")}${isAdmin() && !markOf(x) && !isFixPay(x) ? `<button type="button" class="btn danger" data-spdel="${x.id}">${ic("trash")} Delete</button>` : ""}</div>` }], payCol)}</div>` : ""}
+      </div><div class="wfoot rec-foot">${hr && !markOf(p) && !pays.rows.some(markOf) ? tools("payslips", p0, `Salary ${p.payslip_no}`, { reload: () => V.payslip(id), afterDelete: () => (location.hash = "employee/" + em.id) }) : ""}
         ${E.closeBtns(hr ? "#employee/" + em.id : "#profile")}</div></div>`;
     if ($("#psPay")) $("#psPay").onclick = () => payDialog({ employee: em, payslip: p.id }, () => V.payslip(id));
+    const again = (to) => (to && to !== id ? (location.hash = "payslip/" + to) : V.payslip(id)), trxOf = (k) => pays.rows.find((x) => x.id === k);
+    $$("[data-verify]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const x = trxOf(b.dataset.verify); verifyTrx([b.dataset.verify], again, !!x && !isSys(x) && !other(x) && !signedOf(x).length); }));
+    $$("[data-editof]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const x = trxOf(b.dataset.editof); if (x) editWithdrawal(x, wdOf(x), again); else issueDialog(em, () => again(), p0); }));
+    $$("[data-fixof]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const x = trxOf(b.dataset.fixof); correctTrx(x || p, x ? x.payment_no : p.payslip_no, !!x, () => again()); }));
     // 3.58: only the Director deletes a salary payment (the payslip is unpaid again by that amount)
     $$("[data-spdel]").forEach((b) => (b.onclick = async (ev) => {
       ev.stopPropagation();
       const x = pays.rows.find((r) => r.id === b.dataset.spdel);
-      if (!(await E.confirmBox(`Delete salary payment <b>${esc(x.payment_no)}</b> (PHP ${esc(peso(x.amount))})?<br><br>Payslip ${esc(p.payslip_no)} is unpaid again by PHP ${esc(peso(x.amount))}.`, { ok: "Delete", danger: true }))) return;
+      if (!(await E.confirmBox(`Delete withdrawal <b>${esc(x.payment_no)}</b> (PHP ${esc(peso(x.amount))})?<br><br>PHP ${esc(peso(x.amount))} goes back into the salary account.`, { ok: "Delete", danger: true }))) return;
       const { error } = await sb.rpc("delete_salary_payment", { p_id: x.id });
-      if (error) return fail(error, /delete_salary_payment/.test(error.message || "") ? "Server updates 062 to 067 are missing" : "Could not delete the payment");
-      toast(`Salary payment ${x.payment_no} deleted.`); V.payslip(id);
+      if (error) return fail(error, /delete_salary_payment/.test(error.message || "") ? "Server updates 062 to 067 are missing" : "Could not delete the withdrawal");
+      toast(`Withdrawal ${x.payment_no} deleted.`); V.payslip(id);
     }));
     E.bindDocCards($("#main"), () => V.payslip(id));
     bindTools($("#main"));
-    E.setRecords(`Payslip: ${p.payslip_no}`);
+    E.fillTrx($("#main")).catch(() => {});
+    E.setRecords(`Salary: ${p.payslip_no}`);
   };
 
   V.payroll = async () => {
     E.shell("payroll", "Payroll", `${(E.empTabs || E.eoTabs)("payroll")}
       <div id="prTiles">${busy()}</div>
-      <section class="emd-bar pr-bar"><label class="pr-month" for="prMonth">${ic("clock")}<input type="month" id="prMonth" aria-label="Month" value="${nowMonth()}"></label><span class="grow"></span>${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Payslip</button><button type="button" class="btn" id="prPay">${ic("wallet")} Pay Salary</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></section>
+      <section class="emd-bar pr-bar"><label class="pr-month" for="prMonth">${ic("clock")}<input type="month" id="prMonth" aria-label="Month" value="${nowMonth()}"></label><span class="grow"></span>${E.canWrite("employees") ? `<button type="button" class="btn primary" id="prIssue">${ic("plus")} Issue Salary</button><button type="button" class="btn" id="prPay">${ic("wallet")} Withdraw</button>` : ""}<button type="button" class="btn" id="prPrint">${ic("print")} Print Payroll</button></section>
       <div id="prNote"></div>
-      <div class="tabs" id="prF">${[["prActive", "Employees"], ["prPays", "Payments"], ["prRes", "Payslips"]].map(([k, l], n) => `<button type="button" data-f="${k}" class="${n ? "" : "on"}">${l}</button>`).join("")}</div>
+      <div class="tabs" id="prF">${[["prActive", "Employees"], ["prPays", "Withdrawals"], ["prRes", "Salary Credits"]].map(([k, l], n) => `<button type="button" data-f="${k}" class="${n ? "" : "on"}">${l}</button>`).join("")}</div>
       <div id="prActive">${busy()}</div><div id="prPays" hidden></div><div id="prRes" hidden></div>`);
     let rows = [], staff = [], payRows = [], missing = false;
     const fresh = E.loadGuard();
@@ -971,23 +1209,24 @@
       const dedMonth = (allSlips.data || []).reduce((t, x) => t + deductionsOf(x), 0);
       const unpaid = bal.rows.reduce((t, b) => t + num(b.balance), 0);
       const no = staff.length - salBy.size;
-      $("#prTiles").innerHTML = E.figures([["Payslips", `${salBy.size} of ${staff.length}`, no > 0 ? `${no} to issue` : "all issued", no > 0 ? "warn" : ""],
-        ["Paid", `PHP ${peso(paidMonth)}`, E.many(payRows.length + legacyPaid.length, "payment")], ["Deductions", `PHP ${peso(dedMonth)}`, "on payslips"],
-        ["Unpaid", `PHP ${peso(unpaid)}`, "all months", unpaid > 0 ? "bad" : ""]]);
-      $("#prNote").innerHTML = missing && isAdmin() ? `<div class="banner warn">Payslips are not ready: server update 063 is missing.</div>` : "";
+      $("#prTiles").innerHTML = E.figures([["Salary Issued", `${salBy.size} of ${staff.length}`, no > 0 ? `${no} to issue` : "all issued", no > 0 ? "warn" : ""],
+        ["Withdrawn", `PHP ${peso(paidMonth)}`, E.many(payRows.length + legacyPaid.length, "withdrawal")], ["Deductions", `PHP ${peso(dedMonth)}`, "this month"],
+        ["In The Accounts", `PHP ${peso(unpaid)}`, "all employees"]]);
+      $("#prNote").innerHTML = missing && isAdmin() ? `<div class="banner warn">Salary accounts are not ready: server update 063 is missing.</div>` : "";
       // 3.99.659: the name first and the EOID next; on a phone the payslip no and the net salary stay in the payslip
       $("#prActive").innerHTML = E.grid({ cols: [{ label: "Name", get: (r) => fullName(r) }, { label: "EOID", get: (r) => E.eoidNo(r.employee_no) || "—" }, { label: "Position", phone: false, get: E.posOf },
-        { label: "Monthly Salary", key: "monthly_salary", num: true, phone: false, get: (r) => peso(r.monthly_salary) }, { label: "Payslip", phone: false, get: (r) => r.slip_no || "—" },
-        { label: "Debit", key: "net", num: true, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Credit", key: "paidM", num: true, get: (r) => peso(r.paidM) },
-        { label: "Balance", key: "unpaid", num: true, line: "amount", get: (r) => peso(r.unpaid) }, { label: "Status", html: (r) => (r.slip ? slipPill(r.slip) : pill("pending", "NO PAYSLIP")) }],
+        { label: "Monthly Salary", key: "monthly_salary", num: true, phone: false, get: (r) => peso(r.monthly_salary) }, { label: "Salary No", phone: false, get: (r) => r.slip_no || "—" },
+        { label: "Credit", key: "net", num: true, get: (r) => (r.slip ? peso(r.net) : "—") }, { label: "Debit", key: "paidM", num: true, get: (r) => peso(r.paidM) },
+        { label: "Balance", key: "unpaid", num: true, line: "amount", get: (r) => peso(r.unpaid) }, { label: "Status", html: (r) => (r.slip ? slipPill(r.slip) : pill("pending", "NOT ISSUED")) }],
         rows: staff, onRow: true, foot: { monthly_salary: sum(staff, "monthly_salary"), net: sum(staff, "net"), paidM: sum(staff, "paidM"), unpaid: sum(staff, "unpaid") }, empty: "No employees." });
       E.bindGrid($("#prActive"), staff, (r) => (location.hash = "employee/" + r.id));
-      $("#prPays").innerHTML = payGrid(payRows, [], `No salary paid in ${monthText(m)}.`, [{ label: "Employee", line: "title", get: (r) => fullName(r.employees || {}) }]);
+      $("#prPays").innerHTML = payGrid(payRows, [], `No withdrawals in ${monthText(m)}.`, [{ label: "Employee", line: "title", get: (r) => fullName(r.employees || {}) }]);
       E.bindGrid($("#prPays"), payRows, (r) => (location.hash = "payslip/" + r.payslip_id));
       const cols = [SLIP_COLS[0], { label: "Employee", line: "title", get: (r) => fullName(r.employees || {}) }, { label: "Employee No", phone: false, get: (r) => r.employees?.employee_no || "" }, ...SLIP_COLS.slice(1)];
-      $("#prRes").innerHTML = slipGrid(rows, `No payslips for ${monthText(m)}.`, cols);
+      $("#prRes").innerHTML = slipGrid(rows, `No salary issued for ${monthText(m)}.`, cols);
       E.bindGrid($("#prRes"), rows, (r) => (location.hash = "payslip/" + r.id));
-      E.setRecords(`Payslips: ${rows.length}`);
+      E.fillTrx($("#prF").parentElement).catch(() => {});
+      E.setRecords(`Salaries: ${rows.length}`);
     };
     $("#prMonth").onchange = load;
     $$("#prF button").forEach((b) => (b.onclick = () => $$("#prF button").forEach((x) => { x.classList.toggle("on", x === b); $("#" + x.dataset.f).hidden = x !== b; })));
@@ -997,10 +1236,10 @@
       const m = $("#prMonth").value + "-01";
       E.openPreview(`Payroll ${monthText(m)}`, E.listingPages({
         title: "Payroll Listing", range: `For the month of ${monthText(m)}`,
-        cols: [{ label: "Payslip No", nw: 1, get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
-          { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Paid", num: true, get: (r) => peso(r.paid) },
-          { label: "Unpaid", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
-        rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Paid", sum(rows, "paid")]], total: ["Unpaid", sum(rows, "balance")] }
+        cols: [{ label: "Salary No", nw: 1, get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
+          { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Withdrawn", num: true, get: (r) => peso(r.paid) },
+          { label: "Left", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
+        rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Withdrawn", sum(rows, "paid")]], total: ["Left In The Accounts", sum(rows, "balance")] }
       }));
     };
     load();

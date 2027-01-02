@@ -60,7 +60,7 @@
   // Records the Director can delete — must match deletable_table() in the database.
   // 3.99.863 (SQL 353): only an entry with an amount can be deleted (typed wrong; its copy stays in the ledger). People, companies and papers are kept
   const DELETABLE = ["customer_invoices", "payments_received", "credit_memos", "payslips", "project_payments", "pay_vouchers", "stock_bills", "stock_bill_entries"];
-  const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Payslip", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line", office_expenses: "Office Expense" };
+  const TABLE_NAME = { customers: "Customer", customer_invoices: "Invoice", payments_received: "Payment", credit_memos: "Credit Memo", employees: "Employee", payslips: "Salary Credit", projects: "Project", project_payments: "Project Payment", pay_companies: "Billing Company", pay_accounts: "Billing Account", pay_vouchers: "Payment Voucher", job_applications: "Job Application", order_letters: "Order Letter", stock_bills: "E-Bill", stock_bill_entries: "Sales Report Line", office_expenses: "Office Expense" };
   const ROUTE_OF = { customers: "customer", customer_invoices: "invoice", payments_received: "payment", credit_memos: "creditmemo", employees: "employee", payslips: "payslip", projects: "project", pay_companies: "paycompany", pay_vouchers: "voucher", job_applications: "jobapp", order_letters: "order", stock_bills: "stockbill" };
   // What can be changed on an order waiting for approval (see update_pending_order in the database).
   const ORDER_FIELDS = { subject: "Subject", details: "Details", resolution: "Resolution / Terms", order_date: "Order Date", amount: "Amount", first_due_date: "Due Date",
@@ -220,7 +220,7 @@
     $$("tr[data-i]", w).forEach((tr) => tr.classList.toggle("g-on", !!$("input.g-ck", tr)?.checked));
   };
   // 3.99.866: a saved list is named by what it lists (PAYMENT RECORD, INVOICE RECORD), not by the page it is on (CUSTOMER)
-  const LIST_NAME = { "Receipt No": "Payment Record", "Payment No": "Payment Record", "Invoice No": "Invoice Record", "Order No": "Purchase Order Record", "Report No": "Credit Memo Record", "Return No": "Return Record", "Payslip No": "Payslip Record" };
+  const LIST_NAME = { "Receipt No": "Payment Record", "Payment No": "Payment Record", "Invoice No": "Invoice Record", "Order No": "Purchase Order Record", "Report No": "Credit Memo Record", "Return No": "Return Record", "Salary No": "Salary Record" };
   const listName = (cols) => LIST_NAME[cols[cols[0]?.label === "Date" ? 1 : 0]?.label] || ($(".band h1")?.textContent || "Records").replace(/\s*›.*/, "").trim();
   // the list as a paper: as many pages as it needs, the columns of the list
   // 3.99.866: A4 upright like the other papers; a list too wide for it is an A4 page on its side, its words a little smaller if needed,
@@ -440,15 +440,15 @@
   };
   // 3.99.790: the original paper of each record, as its page prints it (E.paper); the others have no paper of their own
   const PAPER_OF = { "Customer Account": "app", Invoice: "inv", "Payment Receipt": "ack", "Credit Memo": "memo", "Payment Voucher": "pv", Payslip: "slip",
-    "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection", "Salary Payment Receipt": "rc" };
+    "Job Application": "ja", Employee: "emp", Project: "prj", "E-Bill": "sb", "Coverage Certificate": "coverage", "Collection Voucher": "collection", "Salary Withdrawal Slip": "rc" };
   // 3.99.845: the receipt of one salary payment (SP-…), for those who may see the payment; nobody else is told that it exists
   async function salaryReceipt(no) {
     const { data: x } = await sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name, middle_name, last_name, employee_no)").eq("payment_no", no).maybeSingle().then((r) => r, () => ({}));
-    return x && { found: true, type: "Salary Payment Receipt", number: x.payment_no, status: "paid", fields: [["Receipt No", x.payment_no], ["Payslip No", x.payslips?.payslip_no],
-      ["Employee", E.fullName(x.employees || {})], ["EOID", x.employees?.employee_no], ["Pay Date", mdy(x.pay_date)], ["Method", x.method], ["Amount (PHP)", peso(x.amount)], ["Paid By", x.created_by_name]].filter(([, v]) => v) };
+    return x && { found: true, type: "Salary Withdrawal Slip", number: x.payment_no, status: "paid", fields: [["Withdrawal No", x.payment_no], ["Salary No", x.payslips?.payslip_no],
+      ["Employee", E.fullName(x.employees || {})], ["EOID", x.employees?.employee_no], ["Date", mdy(x.pay_date)], ["Method", x.method], ["Amount (PHP)", peso(x.amount)], ["Released By", x.created_by_name]].filter(([, v]) => v) };
   }
   Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"],
-    "Salary Payment Receipt": ["salary_payments", "payment_no", "payslip", "payslip_id"] });
+    "Salary Withdrawal Slip": ["salary_payments", "payment_no", "payslip", "payslip_id"] });
   // the papers with one total amount: their first numbers and their document codes (payslips are never checked)
   const AMOUNT_NO = /^(?:(?:INV|ACK|PAY|CLN|EOC|CV|RPT|SOA|ORD|PO|PVC)-|(?:BD|MN)\d{8})/;
   V.verify = async (code) => {
@@ -539,6 +539,7 @@
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-bad"><div class="vf-seal">!</div><div class="vf-title">CANNOT CHECK RIGHT NOW</div><div class="vf-sub">${esc(te.message)}</div></div>`;
           return;
         }
+        if (hit?.id && !hit.no) hit.no = await sb.from("salary_payments").select("payment_no").eq("id", hit.id).maybeSingle().then((r) => r.data?.payment_no || "", () => ""); // 3.99.913: a salary withdrawal
         if (hit?.found && !hit.no) {
           if ($("#vfResult")) $("#vfResult").innerHTML = `<div class="vf-ok"><div class="vf-seal">${ic("check")}</div><div class="vf-title">GENUINE TRX ID</div><div class="vf-sub">${esc(short)}${hit.issued ? ` · Printed ${esc(E.dateTime(hit.issued))}` : ""}</div></div>`;
           return;
@@ -635,8 +636,8 @@
         <div class="vf-seal">${ic("check")}</div>
         <div class="vf-title">RECORD FOUND</div>
         <div class="vf-sub">VERIFIED BY ${esc(C.company.name)}</div>
-        <div class="vf-type">${esc(data.type)} · <b class="mono">${esc(data.number)}</b> ${data.status ? pill(data.status) : ""}</div>
-        <table class="vf-fields"><tbody>${(data.fields || []).map(([k, v]) => `<tr class="${/^Net (Profit|Loss)/.test(k) ? "vf-hl" : ""}"><th>${esc(k)}</th><td>${esc(E.fixDates(v))}</td></tr>`).join("")}</tbody></table>
+        <div class="vf-type">${esc(data.type === "Payslip" ? "Salary Credit" : data.type)} · <b class="mono">${esc(data.number)}</b> ${data.status ? pill(data.status) : ""}</div>
+        <table class="vf-fields"><tbody>${(data.fields || []).map(([k, v]) => `<tr class="${/^Net (Profit|Loss)/.test(k) ? "vf-hl" : ""}"><th>${esc(E.salaryWords(k))}</th><td>${esc(E.fixDates(v))}</td></tr>`).join("")}</tbody></table>
         ${data.limited ? `<div class="vf-limited">${ic("shield")} Details: staff only</div>` : ""}
         <div class="vf-when">Checked ${esc(E.dateTime(checked.toISOString()))}</div>
         ${inside ? `<div class="btnrow center"><button type="button" class="btn primary" id="vfPrint">${ic("print")} Validation</button>${S.mainDirector && (PAPER_OF[data.type] || data.type === "Daily Sales Report") ? `<button type="button" class="btn" id="vfCopy">${ic("shield")} Certified True Copy</button>` : ""}${OPEN[data.type] ? `<button type="button" class="btn" id="vfOpen">${ic("eye")} Open Record</button>` : ""}</div>` : ""}</div>`;
@@ -1145,7 +1146,7 @@
     box.innerHTML = rows.length ? rows.map((n) => {
       const day = new Date(n.created_at).toDateString(), sep = day !== lastDay ? `<div class="cv-day">${esc(E.mdy(n.created_at))}</div>` : "";
       lastDay = day;
-      return `${sep}<div class="cv-msg them cv-note ${n.is_read ? "" : "new"}"><div class="cv-text"><b>${esc(n.title || "")}</b>${n.body ? `<br>${esc(n.body)}` : ""}</div>
+      return `${sep}<div class="cv-msg them cv-note ${n.is_read ? "" : "new"}"><div class="cv-text"><b>${esc(E.salaryWords(n.title))}</b>${n.body ? `<br>${esc(E.salaryWords(n.body))}` : ""}</div>
         <div class="cv-acts">${n.link ? `<button type="button" class="btn small cv-open" data-go="${esc(n.link)}" data-nid="${n.is_read ? "" : esc(n.id)}">Open</button>` : ""}${E.notificationActions(n)}</div>
         <small>${esc(new Date(n.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }))}${n.sender_name && n.sender_role !== "system" ? ` · ${esc(String(n.sender_name).toUpperCase())}` : ""}</small></div>`;
     }).join("") : '<div class="cp-empty small"><p>No notifications yet.</p></div>';
