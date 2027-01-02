@@ -622,10 +622,11 @@
 
   // ---------- 3.99.759: THE BLACKLIST CHECK (SQL 318): before a new customer or employee is saved ----------
   // the typed form (no files, no password), kept with the request: it opens filled in after the approval
+  const boxKey = (x) => x.id || (x.type === "checkbox" ? x.name + "=" + x.value : x.name); // ticks that share a name (Menu Access) are kept one by one
   const formRead = (f) => Object.fromEntries($$("input, select, textarea", f).filter((x) => (x.id || x.name) && !["file", "password"].includes(x.type) && (x.type !== "radio" || x.checked))
-    .map((x) => [x.type === "radio" ? "@" + x.name : x.id || x.name, x.type === "checkbox" ? x.checked : x.value]).filter(([, v]) => v !== ""));
+    .map((x) => [x.type === "radio" ? "@" + x.name : boxKey(x), x.type === "checkbox" ? x.checked : x.value]).filter(([, v]) => v !== ""));
   const formFill = (f, form) => Object.entries(form || {}).forEach(([k, v]) => {
-    const x = k[0] === "@" ? $$("input[type=radio]", f).find((r) => r.name === k.slice(1) && r.value === v) : $$("input, select, textarea", f).find((r) => (r.id || r.name) === k);
+    const x = k[0] === "@" ? $$("input[type=radio]", f).find((r) => r.name === k.slice(1) && r.value === v) : $$("input, select, textarea", f).find((r) => boxKey(r) === k);
     if (!x || x.type === "file") return;
     if (typeof v === "boolean" || k[0] === "@") x.checked = !!v; else x.value = v;
   });
@@ -3632,7 +3633,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   Object.assign(E, { cellRows, cellGrid, sumRows, orderItems,
     extOf, viewFile, uploadRecords, signedUrl, attachmentsOf, filesHtml, bindFiles, fileField, filesOf, isImage,
     docCard, bindDocCards, paper, forgetPaper, customerPicker, accountMarks, markPill, getCustomer, fullName, printHead, box, cell, sysRecord, sigs, sigCol, cxSec, cxKv, uuid, idBox,
-    blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer,
+    blacklistOk, blacklistTries, approvedForm, formRead, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer,
     invDirector, txnsOf, memo: { ACTION, DEFECT, SETTLE, RET_KIND, settleOf, offBalance, memoApproved, serialsOf, retLines } // 3.99.864: for the Credit Notes page (modules20.js)
   });
   E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)

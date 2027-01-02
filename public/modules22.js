@@ -2,7 +2,7 @@
    There is ONE application for an employee: a new employee, a renewal or a new card in place of an old one. It goes
    through five steps, and the server says at which step it is and what it waits for:
      1 Apply & Pay · 2 Verify & Capture · 3 Approve · 4 Print Card · 5 Release & Activate
-   * #applications       every application, the open ones first (tap a step: only its applications)
+   * #applications       the open applications in the column of their step, and the finished ones
    * #application/<id>   one application: its steps, the one thing to do now, and the photo, signature, ID and requirements
    A photo, a signature or a paper is uploaded or taken here with the camera (a signature is drawn), as the user likes.
    The form of a new employee is in modules2.js, the ID card itself and its steps after printing in modules9.js. */
@@ -195,8 +195,7 @@
   }
 
   // the ID and the requirements inside the form of a new employee: kept here until the application is submitted
-  function paperPicker(host, { title, types = null }) {
-    const list = [];
+  function paperPicker(host, { title, types = null, list = [] }) {
     host.innerHTML = `<div class="ppk"><div class="ppk-add">${types ? `<select aria-label="Type of requirement">${types.map((t) => `<option>${esc(t)}</option>`).join("")}</select>` : ""}
       <button type="button" class="btn" data-way="upload">${ic("upload")} Upload</button><button type="button" class="btn" data-way="camera">${ic("camera")} Take Photo</button></div><div class="ppk-l"></div></div>`;
     const draw = () => {
@@ -207,6 +206,7 @@
       const type = $("select", host)?.value || "";
       (await papersBy(b.dataset.way, type || title)).forEach((file) => list.push({ file, type, url: /^image\//.test(file.type) ? URL.createObjectURL(file) : "" })); draw();
     }));
+    draw();
     return list;
   }
   // the papers of an employee go up with their type in front of the name (as on the profile)
@@ -225,57 +225,72 @@
     return data;
   }
 
-  // ---------- the list ----------
-  function newApp() {
-    const m = E.modal("New Application", `<div class="way three">${[["new", "user", "New Employee"], ["renewal", "clock", "Renewal"], ["reapply", "rotate", "Reapply"]].map(([k, i, l]) => `<button type="button" class="way-b" data-k="${k}">${ic(i)}<b>${l}</b></button>`).join("")}</div>`);
-    $$("[data-k]", m.el).forEach((b) => (b.onclick = () => { m.close(); if (b.dataset.k === "new") location.hash = "newemployee"; else if (b.dataset.k === "reapply") reapply(); else E.cardApply({ after: () => { if (location.hash === "#applications") V.applications(); } }); }));
+  // 3.99.920: RENEWAL in one press: the card works until the new one is made; its application opens (SQL 212)
+  async function renewCard(em, card) {
+    if (!(await E.confirmBox(`Renew card <b>${esc(E.eoShort(card.card_no))}</b> of <b>${esc(fullName(em))}</b>?<br><br>It works until the new card is ready. Is a detail new? Change it in Edit Profile, before the new card is printed.`, { title: "Renew ID Card", ok: "Renew" }))) return;
+    const { error } = await sb.rpc("card_apply", { p_eoid: em.employee_no, p_name: `${em.first_name || ""} ${em.last_name || ""}`.trim(), p_kind: "renewal", p_reason: null, p_details: "", p_changes: null });
+    if (error) return fail(error, error.code === "PGRST202" ? "Server update 212 is missing" : "Could not start the renewal");
+    const { rows } = await apps({ p_employee: em.id }), a = rows.find((x) => !x.finished);
+    location.hash = a ? "application/" + a.id : "applications";
   }
-  // 3.99.862: REAPPLY: an employee whose card is cancelled or expired. A card in use is cancelled first, a freeze or a block is lifted first
-  async function reapply() {
-    const m = E.modal("Reapply", `<input type="search" id="raQ" placeholder="Search name or EOID" aria-label="Search employees" autocomplete="off"><div id="raRes">${busy()}</div>`), box = $("#raRes", m.el);
+
+  // ---------- the list ----------
+  // 3.99.920: one window for every new application: a new employee, or an employee of the list. The system knows from the
+  // card what the employee needs: the first card, a renewal (30 days before the end) or a new card after the old one ended
+  async function newApp() {
+    const m = E.modal("New Application", `<button type="button" class="na-new" id="naNew">${ic("plus")}<span><b>New Employee</b><small>Fill in the 4 steps</small></span>${ic("next")}</button>
+      <h4 class="na-h">Or choose an employee</h4><input type="search" id="raQ" placeholder="Search name or EOID" aria-label="Search employees" autocomplete="off"><div id="raRes">${busy()}</div>`), box = $("#raRes", m.el);
+    $("#naNew", m.el).onclick = () => { m.close(); location.hash = "newemployee"; };
     const [em, cd, ap] = await Promise.all([sb.from("employees").select("*").neq("status", "terminated").order("first_name"), sb.from("employee_cards").select("*").order("issued_at", { ascending: false }), apps()]);
     if (!m.el.isConnected) return;
     if (em.error || cd.error) { box.innerHTML = `<div class="empty">${esc(E.whyText(em.error || cd.error))}</div>`; return; }
-    const today = E.isoToday(), list = (em.data || []).map((e) => {
-      const own = (cd.data || []).filter((c) => c.employee_id === e.id && c.ended_note !== "MADE BY MISTAKE · UNDONE"), use = own.find((c) => c.status === "active" && c.valid_until >= today), open = ap.rows.find((a) => a.employee_id === e.id && !a.finished);
-      const st = /^BLOCKED/.test(e.frozen_note || "") ? ["BLOCKED", "rejected"] : e.frozen_at ? ["FROZEN", "rejected"] : open ? ["APPLICATION OPEN", "ongoing"] : use ? ["CARD IN USE", "approved"] : ["REAPPLY", "pending"];
-      return own.length ? { e, last: own[0], open, st, go: st[0] === "REAPPLY" } : null;
-    }).filter(Boolean).sort((a, b) => b.go - a.go);
+    const today = E.isoToday(), days = (d) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
+    // [word, colour, place in the list, what a press does]
+    const list = (em.data || []).map((e) => {
+      const last = (cd.data || []).find((c) => c.employee_id === e.id && c.ended_note !== "MADE BY MISTAKE · UNDONE"), use = (cd.data || []).find((c) => c.employee_id === e.id && c.status === "active" && c.valid_until >= today), open = ap.rows.find((a) => a.employee_id === e.id && !a.finished);
+      const st = /^BLOCKED/.test(e.frozen_note || "") ? ["BLOCKED", "rejected", 5] : e.frozen_at ? ["FROZEN", "rejected", 4] : open ? [open.status, TONE[open.tone] || "pending", 2, "open"]
+        : use && days(use.valid_until) <= 30 ? ["RENEW", "pending", 0, "renew"] : use ? ["CARD IN USE", "approved", 3] : [last ? "REAPPLY" : "FIRST CARD", "pending", 1, "start"];
+      return { e, last, use, open, st };
+    }).sort((a, b) => a.st[2] - b.st[2]);
     const draw = () => {
-      const rows = list.filter((x) => E.finds([fullName(x.e), x.e.employee_no, x.last.card_no], $("#raQ", m.el).value.trim())).slice(0, 60);
-      box.innerHTML = rows.length ? `<div class="ap-list">${rows.map((x) => `<button type="button" class="ap-row ra-row" data-i="${list.indexOf(x)}"><span class="ap-who"><b>${esc(fullName(x.e))}</b><small class="mono">${esc(x.last.card_no)}</small></span>${E.pill(x.st[1], x.st[0])}</button>`).join("")}</div>` : `<div class="empty">No employee found.</div>`;
+      const rows = list.filter((x) => E.finds([fullName(x.e), x.e.employee_no, x.last?.card_no], $("#raQ", m.el).value.trim())).slice(0, 60);
+      box.innerHTML = rows.length ? `<div class="ap-list">${rows.map((x) => `<button type="button" class="ap-row ra-row" data-i="${list.indexOf(x)}"><span class="ap-who"><b>${esc(fullName(x.e))}</b><small>${esc([E.eoidNo(x.e.employee_no), x.use && `card until ${mdy(x.use.valid_until)}`].filter(Boolean).join(" · ") || "No card yet")}</small></span>${E.pill(x.st[1], x.st[0])}</button>`).join("")}</div>` : `<div class="empty">No employee found.</div>`;
       $$("[data-i]", box).forEach((b) => (b.onclick = async () => {
-        const x = list[+b.dataset.i]; m.close();
-        if (x.open) { location.hash = "application/" + x.open.id; return; }
-        if (!x.go) { location.hash = "employee/" + x.e.id; return; }
-        const id = await startApp(x.e, { lastType: x.last.card_type || "" }); if (id) location.hash = "application/" + id;
+        const x = list[+b.dataset.i], go = x.st[3]; m.close();
+        if (go === "open") { location.hash = "application/" + x.open.id; return; }
+        if (go === "renew") return renewCard(x.e, x.use);
+        if (go !== "start") { location.hash = "employee/" + x.e.id + "/card"; return; }
+        const id = await startApp(x.e, { first: !x.last, lastType: x.last?.card_type || "" }); if (id) location.hash = "application/" + id;
       }));
     };
     $("#raQ", m.el).oninput = draw; draw();
   }
   const faces = (rows) => { const p = [...new Set(rows.map((r) => r.photo_path).filter(Boolean))]; return p.length ? E.signedMap(p).catch(() => new Map()) : Promise.resolve(new Map()); };
   const face = (url, name) => `<span class="ap-pic">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<span>${esc(String(name || "?").split(/\s+/).map((w) => w[0]).filter((_, i, l) => !i || i === l.length - 1).join(""))}</span>`}</span>`;
+  // 3.99.920 (EMON HASAN: new design): the open applications stand in the column of their step, so what waits is seen at once; on
+  // the phone the steps stand under each other and an empty one is left out. Finished ones are a list; the search looks in all
   V.applications = async () => {
     if (!isAdmin()) { location.hash = "employees"; return; }
-    E.shell("applications", "Applications", `${E.empTabs("applications")}<nav class="ap-flow" id="apFlow" aria-label="Steps"></nav>
-      <section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="apQ" placeholder="Search name, application or card no" aria-label="Search applications" autocomplete="off"></label>
+    E.shell("applications", "Applications", `${E.empTabs("applications")}<section class="emd-bar"><label class="emd-q">${ic("search")}<input type="search" id="apQ" placeholder="Search name, application or card no" aria-label="Search applications" autocomplete="off"></label>
+        <div class="seg" id="apF" role="group" aria-label="Show"><button type="button" class="on" data-f="open">Open</button><button type="button" data-f="done">Finished</button></div>
         <button type="button" class="btn primary" id="apNew">${ic("plus")} New Application</button></section><div id="apRes">${busy()}</div>`);
     $("#apNew").onclick = newApp;
     const here = E.stillHere(), { rows, error } = await apps();
     if (!here()) return;
     if (error) { $("#apRes").innerHTML = no344(error) ? NEED : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
     const pics = await faces(rows); if (!here()) return;
-    let f = rows.some((a) => !a.finished) ? "open" : "all";
-    const inStep = (k) => (k === "all" ? rows : k === "open" ? rows.filter((a) => !a.finished) : rows.filter((a) => !a.finished && a.step === k));
-    const draw = () => {
-      $("#apFlow").innerHTML = [["open", "Open", "t_description"], ...STEPS.map(([l, , i], n) => [n + 1, l, i]), ["all", "All", "menu"]].map(([k, l, i]) => {
-        const n = inStep(k).length, w = typeof k === "number" && inStep(k).some((a) => a.tone === "wait");
-        return `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}${w ? " wait" : ""}" aria-pressed="${k === f}">${ic(i)}<b>${n}</b><span>${esc(l)}</span></button>`; }).join("");
-      $$("#apFlow button").forEach((b) => (b.onclick = () => { f = +b.dataset.f || b.dataset.f; draw(); }));
-      const q = $("#apQ").value.trim(), list = (q ? rows : inStep(f)).filter((a) => E.finds([a.name, a.no, a.employee_no, a.card_no, a.position], q));
-      $("#apRes").innerHTML = list.length ? `<div class="ap-list">${list.slice(0, 200).map((a) => `<a class="ap-row ${esc(a.tone)}" href="#application/${esc(a.id)}">${face(pics.get(a.photo_path), a.name)}
+    const open = rows.filter((a) => !a.finished), done = rows.filter((a) => a.finished);
+    let f = "open";
+    const card = (a) => `<a class="ab-c ${esc(a.tone)}" href="#application/${esc(a.id)}">${face(pics.get(a.photo_path), a.name)}<span class="ap-who"><b>${esc(a.name)}</b><small>${esc(KIND[a.kind] || "")}</small></span><span class="ab-f">${statusPill(a)}<small>${esc(mdy(a.created_at))}</small></span></a>`;
+    const line = (a) => `<a class="ap-row ${esc(a.tone)}" href="#application/${esc(a.id)}">${face(pics.get(a.photo_path), a.name)}
           <span class="ap-who"><b>${esc(a.name)}</b><small>${esc(KIND[a.kind] || "")} · <span class="mono">${esc(a.no)}</span></small></span>${stepBar(a, true, true)}
-          <span class="ap-st">${statusPill(a)}<small>${esc(mdy(a.created_at))}</small></span></a>`).join("")}</div>` : `<div class="empty">${q ? "No application matches." : f === "all" ? "No applications yet." : "No application is at this step."}</div>`;
+          <span class="ap-st">${statusPill(a)}<small>${esc(mdy(a.created_at))}</small></span></a>`;
+    const draw = () => {
+      const q = $("#apQ").value.trim(), list = q ? rows.filter((a) => E.finds([a.name, a.no, a.employee_no, a.card_no, a.position], q)) : f === "open" ? open : done;
+      $$("#apF button").forEach((b) => { b.classList.toggle("on", b.dataset.f === f); b.textContent = b.dataset.f === "open" ? `Open ${open.length}` : `Finished ${done.length}`; b.onclick = () => { f = b.dataset.f; $("#apQ").value = ""; draw(); }; });
+      $("#apRes").innerHTML = !list.length ? `<div class="empty">${q ? "No application matches." : f === "open" ? "No open application." : "No finished application yet."}</div>`
+        : q || f === "done" ? `<div class="ap-list">${list.slice(0, 200).map(line).join("")}</div>`
+        : `<div class="ab">${STEPS.map(([l, , i], n) => { const of = open.filter((a) => a.step === n + 1); return `<section class="ab-s${of.length ? "" : " none"}"><h3>${ic(i)} ${l}<b>${of.length}</b></h3>${of.map(card).join("") || `<p>None</p>`}</section>`; }).join("")}</div>`;
       E.setRecords(`Applications: ${list.length}`);
     };
     $("#apQ").oninput = draw; draw();
@@ -284,7 +299,7 @@
   // ---------- one application ----------
   // what each status waits for: the title of the box and its line
   const NOW = {
-    "FOR REVIEW": ["Review the application", "Hold the signed paper, then press Verify."],
+    "FOR REVIEW": ["Review the application", "Print the form and let the employee sign it. Then press Verify."],
     "CHOOSE CARD": ["Choose the card", "The card type and months make the bill."],
     "TO PAY": ["Receive the payment", "Print the bill, then scan its QR code."],
     "BILL EXPIRED": ["The bill has expired", "Give 30 more days or change the card."],
@@ -316,7 +331,7 @@
     const [title, say] = NOW[a.status] || [a.status, ""], line = say || a.cancel_note || "";
     const b = a.bill, btn = (act, icon, label, cls = "") => `<button type="button" class="btn ${cls}" data-act="${act}">${ic(icon)} ${label}</button>`;
     const acts = {
-      "FOR REVIEW": btn("reject", "x", "Reject", "danger") + btn("review", "shield", "Verify", "primary"),
+      "FOR REVIEW": btn("paper", "print", "Print Form") + btn("reject", "x", "Reject", "danger") + btn("review", "shield", "Verify", "primary"),
       "CHOOSE CARD": btn("card", "idcard", "Choose Card", "primary"),
       "TO PAY": btn("card", "idcard", "Change Card") + (b ? `<a class="btn primary" href="#collection/${esc(b.id)}">${ic("receipt")} Open Bill</a>` : ""),
       "BILL EXPIRED": btn("card", "idcard", "Change Card") + btn("days", "clock", "30 More Days", "primary"),
@@ -332,20 +347,24 @@
     const dated = (at) => (at ? `<span class="cp-d">${ic("lock")} ${esc(manilaDay(at))}</span>` : "");
     const fact = (l, v) => (v ? `<div><small>${l}</small><b>${esc(v)}</b></div>` : "");
     const day = (v) => mdy(v);
-    const log = [["Applied", a.created_at, a.created_by], ["Paid", b?.paid_on], ["Verified", a.verified_at, a.verified_by], ["Approved", a.proof_at, a.proof_by], ["Sent to Print", a.printing_at], ["Received at Office", a.received_at], ["Released", a.collected_at], ["Activated", a.activated_at, a.activated_by], ["Cancelled", a.cancelled_at, a.cancelled_by]].filter((x) => x[1]);
+    // the five steps under each other, each with what happened in it, when and by whom (the history of the application)
+    const ev = (l, at, by, html = "") => (at ? `<span>${l ? `<em>${l}</em> ` : ""}${esc(day(at))}${by ? ` · ${esc(by)}` : ""}${html}</span>` : ""), at = a.tone === "ok" ? 6 : a.step;
+    const acted = [b ? `<span><a href="#collection/${esc(b.id)}">${b.status === "paid" ? "Receipt" : "Bill"} ${esc(b.no)}</a> · PHP ${peso(b.amount)}</span>${b.status === "paid" ? ev("", b.paid_on) : ev("Pay before", b.pay_by)}` : "", ev("", a.verified_at, a.verified_by), ev("", a.proof_at, a.proof_by),
+      ev("Sent to print", a.printing_at) + ev("At the office", a.received_at), ev("Released", a.collected_at) + ev("Activated", a.activated_at, a.activated_by)];
+    const line5 = `<ol class="ax-t${a.tone === "bad" ? " bad" : ""}">${STEPS.map(([todo, past, icon], i) => { const n = i + 1, s = n < at ? "done" : n === at ? "now" : "";
+      return `<li class="${s}"${s === "now" ? ' aria-current="step"' : ""}><i>${ic(s === "done" ? "check" : s === "now" && a.tone === "bad" ? "x" : icon)}</i><div><b>${s === "done" ? past : todo}</b>${acted[i] || (s === "now" ? `<span>${a.tone === "bad" ? "Stopped" : "Now"}</span>` : "")}</div></li>`; }).join("")}</ol>`;
     $(".band h1").textContent = `Application › ${a.no}`;
-    $("#main").innerHTML = `<section class="ap-head"><div class="ap-top">${face("", a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div>${stepBar(a)}</section>
-      <section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(a.card_no)} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
+    $("#main").innerHTML = `<div class="ax"><section class="ap-head"><div class="ap-top">${face("", a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div><div class="ax-bar">${stepBar(a, true, true)}</div></section>
+      <aside class="ax-side"><article><h4>Steps</h4>${line5}<p class="ax-by">${ev("Applied", a.created_at, a.created_by)}${ev("Cancelled", a.cancelled_at, a.cancelled_by)}</p></article>
+        <article><h4>ID Card</h4><div class="ap-facts">${fact("Card", a.card_type ? TYPE[a.card_type] : "")}${fact("Valid For", MONTHS[a.valid_months])}${fact("Card No", a.card_no ? E.eoShort(a.card_no) : "")}${fact("Valid Until", day(a.valid_until))}</div>${a.card_type ? "" : `<p class="muted">Not chosen yet.</p>`}</article>
+        <article><h4>Details${edit ? `<a href="#editemployee/${esc(em.id)}">${ic("edit")} Edit</a>` : ""}</h4><div class="ap-facts">${fact("Date of Birth", day(em.date_of_birth))}${fact("Phone", em.phone)}${fact("Government ID", em.id_type)}${fact("ID No", em.id_number)}${fact("Blood Group", em.blood_group)}${fact("Date Hired", day(em.date_hired))}${fact("Emergency Contact", em.emergency_name)}${fact("Emergency Phone", em.emergency_phone)}</div></article></aside>
+      <div class="ax-main"><section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(E.eoShort(a.card_no))} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
         ${rq && a.status === "FOR REVIEW" ? E.cardChanges(rq, em) : ""}<div id="apCard"></div></section>
-      <section class="cps${papers ? "" : " two"}">
+      <section class="cps two">
         <article class="cp"><h4>Photo <span id="cpPhotoOk"></span></h4><div class="cp-v pic" id="cpPhoto"><span class="spin sm"></span></div>${way("photo", "Upload", "Take Photo", "camera")}</article>
         <article class="cp"><h4>Signature <span id="cpSignOk"></span></h4><div class="cp-v" id="cpSign"><span class="spin sm"></span></div>${self ? (edit ? `<div class="cp-b"><a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a></div>` : "") : way("signature", "Upload", "Sign Here", "edit")}</article>
         ${papers ? `<article class="cp"><h4>Valid ID ${ok(ids.length)}</h4><div class="cp-f">${E.filesHtml(ids, "No ID yet.", (f) => dated(f.created_at))}</div>${way("valid_id", "Upload", "Take Photo", "camera")}</article>
-        <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f">${E.filesHtml(reqs, "No requirements yet.", (f) => dated(f.created_at))}</div><select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>${way("requirement", "Upload", "Take Photo", "camera")}</article>` : ""}</section>
-      <section class="ap-info"><article><h4>Application</h4><div class="ap-facts">${fact("Type", KIND[a.kind])}${fact("Applied", day(a.created_at))}${fact("Card", a.card_type ? TYPE[a.card_type] : "")}${fact("Valid For", MONTHS[a.valid_months])}${fact("Card No", a.card_no)}${fact("Valid Until", day(a.valid_until))}
-          ${b ? `<div><small>${b.status === "paid" ? "Receipt" : "Bill"}</small><b><a href="#collection/${esc(b.id)}">${esc(b.no)}</a></b></div>${fact("Amount", `PHP ${peso(b.amount)}`)}${b.status === "paid" ? "" : fact("Pay Before", day(b.pay_by))}` : ""}</div></article>
-        <article><h4>Details</h4><div class="ap-facts">${fact("Date of Birth", day(em.date_of_birth))}${fact("Phone", em.phone)}${fact("Government ID", em.id_type)}${fact("ID No", em.id_number)}${fact("Blood Group", em.blood_group)}${fact("Emergency Contact", em.emergency_name)}${fact("Emergency Phone", em.emergency_phone)}${fact("Date Hired", day(em.date_hired))}</div></article>
-        <article><h4>History</h4><ol class="ap-log">${log.map(([l, at, by]) => `<li${/Cancelled/.test(l) ? ' class="no"' : ""}><b>${l}</b><span>${esc(day(at))}${by ? ` · ${esc(by)}` : ""}</span></li>`).join("")}</ol></article></section>
+        <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f">${E.filesHtml(reqs, "No requirements yet.", (f) => dated(f.created_at))}</div><select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>${way("requirement", "Upload", "Take Photo", "camera")}</article>` : ""}</section></div></div>
       <div class="btnrow rec-foot"><a class="btn" href="#employee/${esc(em.id)}">${ic("user")} Employee</a><button type="button" class="btn" data-act="paper">${ic("print")} Application Form</button>${open && a.step <= 3 && a.status !== "FOR REVIEW" ? btn("cancel", "x", "Cancel Application", "danger") : ""}${E.closeBtns("#applications")}</div>`;
     pics.then(([p, s]) => {
       if (!here() || !$("#cpPhoto")) return;
@@ -498,5 +517,5 @@
   // the figures at the top of the employee pages: one panel, the same on every page
   const figures = (list) => `<section class="figs">${list.filter(Boolean).map(([l, v, sub, tone, href]) => `<${href ? `a href="${href}"` : "div"} class="fig ${tone || ""}"><small>${l}</small><b>${v}</b><span>${sub || ""}</span></${href ? "a" : "div"}>`).join("")}</section>`;
 
-  Object.assign(E, { blockWindow, blockRecords, blockOpen, blockRequest, applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, askWay, paperPicker, savePapers, figures, appPill: statusPill });
+  Object.assign(E, { blockWindow, blockRecords, blockOpen, blockRequest, applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, renewCard, askWay, paperPicker, savePapers, figures, appPill: statusPill });
 })();
