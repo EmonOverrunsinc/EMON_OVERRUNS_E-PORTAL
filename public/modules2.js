@@ -613,7 +613,7 @@
   const acctRow = (r, view) => {
     const [mon, day, year] = day3(r.date).split(/\s+/), [name, of] = monthText(r.month || r.date).split(" "), fix = r.pay ? isFixPay(r.pay) : isFix(r.slip), word = fix ? "" : SLIP_WORD[r.slip?.pay_type], wait = r.slip?.status === "waiting";
     const left = num(r.slip?.balance), in_ = !r.pay;
-    const small = view === "slips" ? (wait ? "waiting" : r.slip?.held ? "on hold" : left > 0 ? `${clean(left)} left` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : r.slip?.held ? "on hold" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Bal<u>ance</u> </i>${clean(r.balance)}`;
+    const small = view === "slips" ? (wait ? "waiting" : r.slip?.held ? "on hold" : left > 0 ? `${clean(left)} left` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : r.slip?.held ? "on hold" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Balance </i>${clean(r.balance)}`;
     return `<a class="sa-r ${in_ ? "in" : "out"}" href="#payslip/${esc(r.id)}"><b class="sa-f">${esc(name)} <u>${esc(of || "")}</u>${word ? `<em>${esc(word)}</em>` : ""}</b>
       <span class="sa-s"><span class="sa-w">${r.ok ? `<q title="Verified">${ic("check")}</q>` : ""}${fix ? "Correction" : in_ ? "Salary Credit" : `<s${String(r.pay.method || "").length > 6 ? ' class="l"' : ""}>Withdrawal${r.pay.method ? " · " : ""}</s>${esc(r.pay.method || "")}`}</span><span class="sa-dt">${esc(`${mon} ${day}`)}<u${year === of ? "" : ` class="k"`}> ${esc(year || "")}</u></span><span class="sa-n mono" data-trx="${esc(r.trx)}" data-ref="${esc(r.ref || "")}"></span></span>
       <span class="sa-a">${in_ ? "+" : "−"} ${clean(view === "unpaid" ? left : in_ ? r.plus : r.minus)}</span><span class="sa-b">${small}</span></a>`;
