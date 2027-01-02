@@ -8644,7 +8644,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
    The salary of the month is the credit (green), a withdrawal the debit (red), the balance is what is left. Every line: the month
    at the left and the amount at the right, large; the rest small. The employee page opens on it; My Profile shows the same account. */
 .sa-list { border-radius: 18px; background: var(--eo-card); overflow: hidden; } .sa-list u { text-decoration: none; } .sa-list > [hidden] { display: none !important; }
-.sa-h, .sa-r { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 106px 96px 116px 100px; align-items: center; gap: 0 16px; padding: 0 22px; box-sizing: border-box; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sa-h, .sa-r { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.25fr) 106px 84px 112px 92px; align-items: center; gap: 0 16px; padding: 0 22px; box-sizing: border-box; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sa-h { min-height: 40px; background: var(--eo-fill); color: var(--eo-soft); font-size: 12.5px; font-weight: 600; } .sa-h > :nth-child(n+5) { text-align: right; }
 #main .sa-r { min-height: 56px; border-top: 1px solid var(--eo-line); color: var(--eo-ink); text-decoration: none; } .sa-r:hover { background: var(--eo-bg); } .sa-r:focus-visible { outline: 2px solid var(--eo-gold); outline-offset: -2px; }
 #main .sa-f { overflow: hidden; text-overflow: ellipsis; color: var(--eo-ink); font-size: 16px; font-weight: 700; letter-spacing: .01em; } .sa-f u { color: var(--eo-soft); font-weight: 500; } .sa-f em { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--eo-fill); color: var(--eo-soft); font-size: 12px; font-style: normal; font-weight: 600; }
@@ -8652,14 +8652,13 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sa-a, .sa-b { text-align: right; } .sa-a { font-size: 17px; font-weight: 700; } .sa-r.in .sa-a { color: #17794a; } .sa-r.out .sa-a { color: #b3261e; } .sa-b i { display: none; font-style: normal; } .sa-w s { text-decoration: none; }
 #main .emc-chips { align-items: center; }
 #prActive td[data-label=Credit] { color: #17794a; } #prActive td[data-label=Debit] { color: #b3261e; }
-.ps-top .sal-top > div:first-child > b, .sal-f .in b { color: #17794a; } .sal-f .out b { color: #b3261e; } .sal-f span { display: block; margin-top: 1px; color: var(--eo-soft); font-size: 12px; } .sal.sa .sal-f { border-top: 1px solid var(--eo-line); }
+.ps-top .sal-top > div:first-child > b, .sal-f .in b { color: #17794a; } .sal-f .out b { color: #b3261e; } .sal-f span { display: block; margin-top: 1px; color: var(--eo-soft); font-size: 12px; }
 .ep-no { margin-top: 5px; color: var(--eo-soft); font-size: 13px; } .ep-payrow { justify-content: space-between; } #mpSal > .ep-payrow { margin: 0 0 12px; } #mpSal .ep-payrow .seg { flex: 1; }
 @media screen and (min-width: 1000px) {
   #main .ep-panes > [data-p=over]:not([hidden]) { grid-template-columns: minmax(0, 1fr); } #main .ep-panes > [data-p=over] .emx > .emx-sec { height: 100%; box-sizing: border-box; }
 }
 @media (max-width: 760px) {
   #main .ep-payrow > .seg { flex: 1 0 100%; } #main .ep-payrow > .btn { flex: 1 1 40%; width: auto; justify-content: center; margin: 0; }
-  .sal.sa .sal-f > div:last-child { display: flex; align-items: baseline; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--eo-line); } .sal.sa .sal-f > div:last-child > span { display: none; }
 }
 @media (max-width: 1180px) {
   .sa-h { display: none; } #main .sa-r { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-content: center; min-height: 68px; padding: 11px 16px; } .sa-h + .sa-r { border-top: 0 !important; }
@@ -8832,3 +8831,12 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   #main .emd-bar .seg { flex: 1 1 auto; }
   .ax-side article:first-child { display: block; }
 }
+
+/* ===== 3.99.924: THE ADVANCE COMES OFF BY ITSELF, THE REFERENCE, THE ACCOUNT NO (SQL 368, EMON HASAN) ===== */
+.ps-adv { grid-column: 1 / -1; margin: 10px 0 2px; padding: 4px 14px 10px; border: 1px solid var(--eo-line); border-radius: 12px; background: var(--eo-bg); color: var(--eo-ink); font-size: 14px; font-variant-numeric: tabular-nums; } .ps-adv[hidden] { display: none; }
+.ps-adv > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; } .ps-adv > div b { color: #b3261e; white-space: nowrap; } .ps-adv > div .in { color: var(--eo-ink); } .ps-adv > div + div { border-top: 1px solid var(--eo-line); } .ps-adv > div span { padding: 6px 0; } .ps-adv > div small { display: block; color: var(--eo-soft); font-size: 12.5px; }
+.ps-adv-h { display: flex; align-items: center; gap: 6px; min-height: 36px; color: var(--eo-soft); font-size: 13px; } .ps-adv-h .ic { width: 15px; height: 15px; } .ps-adv > small { color: var(--eo-soft); }
+.tx-ref { font-size: 18px; letter-spacing: .04em; } .tx-ref + small { margin-left: 4px; color: var(--eo-soft); font-size: 12.5px; font-weight: 500; } .tx-kv .link dd a { display: inline-flex; align-items: center; gap: 2px; margin: -8px -4px -8px 0; padding: 8px 0; } .tx-kv .less.link dd a { color: #b3261e; } .tx-kv .link dd .ic { width: 16px; height: 16px; }
+.sal-no { color: var(--eo-ink); font-weight: 700; letter-spacing: .02em; } .sal-top .sal-id { margin-left: 10px; } .wh-ref { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--eo-fill); font-variant-numeric: tabular-nums; }
+/* the two buttons over the list: one line, one height */
+#main .ep-payrow > .btn { white-space: nowrap; } @media (min-width: 621px) { #main .ep-payrow { justify-content: flex-start; } #main .ep-payrow > .seg { margin-right: auto; } } @media (max-width: 620px) { #main .ep-payrow { align-items: stretch; } #main .ep-payrow > .btn { padding-inline: 6px; font-size: min(15px, 3.8vw); } }

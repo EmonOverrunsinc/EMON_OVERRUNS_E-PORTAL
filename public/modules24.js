@@ -21,11 +21,11 @@
       $("#blBody").innerHTML = `<div class="empty">${old ? "The blacklist is not ready: server update 353 is missing." : esc(E.whyText(error))}</div>`;
       return;
     }
-    // an employee with money left in the salary account stands under Salary Not Closed until the Director withdrew it
+    // an employee with money left in the account stands under Salary Not Closed until the Director withdrew it
     let who = "customer";
     const emp = () => who === "employee", left = (r) => num(r.balance) > 0.004, of = (s) => (emp() ? staff : data).filter((r) => (!emp() ? r.status === s : s === "open" ? r.status === "applied" && left(r) : r.status === s && !(s === "applied" && left(r))));
     let TABS = [["applied", "Blacklisted", "No account is on the blacklist."], ["waiting", "Waiting for Approval", "Nothing is waiting."], ["lifted", "Active Again", "No account was made active again."]];
-    const CUST = TABS, STAFF = [["applied", "Blacklisted", "No employee is on the blacklist."], ["open", "Salary Not Closed", "Every salary account is at 0."], ["waiting", "Waiting for Approval", "Nothing is waiting."], ["lifted", "Active Again", "No employee was made active again."]];
+    const CUST = TABS, STAFF = [["applied", "Blacklisted", "No employee is on the blacklist."], ["open", "Salary Not Closed", "Every account is at 0."], ["waiting", "Waiting for Approval", "Nothing is waiting."], ["lifted", "Active Again", "No employee was made active again."]];
     $("#blBody").innerHTML = `${Array.isArray(staff) ? `<div class="seg bl-who" id="blWho"><button type="button" class="on" data-w="customer">Customers</button><button type="button" data-w="employee">Employees</button></div>` : ""}<input type="search" id="blQ" class="rq-q" placeholder="Search name, number or BL no" aria-label="Search the blacklist">
       <div class="tabs" id="blTabs"></div><div id="blRes"></div>`;
     let tab = of("waiting").length && !of("applied").length ? "waiting" : "applied";
@@ -35,7 +35,7 @@
       $$("#blTabs button").forEach((b) => b.classList.toggle("on", b.dataset.k === tab));
       const t = $("#blQ").value.trim(), rows = of(tab).filter((r) => t.split(/\s+/).every((w) => !w || E.finds([r.name, r.account, r.no], w)));
       const owed = rows.reduce((s, r) => s + Math.max(0, num(r.balance)), 0);
-      $("#blRes").innerHTML = rows.length ? `${["applied", "open"].includes(tab) && owed ? `<p class="an-sub ca-sum">${emp() ? "Still in the salary accounts" : "Still unpaid"} <b>${php(owed)}</b></p>` : ""}<section class="box an-box an-follow"><div class="in">${rows.map(row).join("")}</div></section>`
+      $("#blRes").innerHTML = rows.length ? `${["applied", "open"].includes(tab) && owed ? `<p class="an-sub ca-sum">${emp() ? "Still in the accounts" : "Still unpaid"} <b>${php(owed)}</b></p>` : ""}<section class="box an-box an-follow"><div class="in">${rows.map(row).join("")}</div></section>`
         : `<div class="empty">${t ? "Nothing found." : TABS.find((x) => x[0] === tab)[2]}</div>`;
       E.setRecords(`${emp() ? "Employees" : "Accounts"}: ${rows.length}`);
     };
