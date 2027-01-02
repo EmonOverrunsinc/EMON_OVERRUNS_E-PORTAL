@@ -8853,6 +8853,12 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sal-no { color: var(--eo-ink); font-weight: 700; letter-spacing: .02em; } .wh-ref { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--eo-fill); font-variant-numeric: tabular-nums; }
 /* the two buttons over the list: one line, one height */
 #main .ep-payrow > .btn { white-space: nowrap; } @media (min-width: 621px) { #main .ep-payrow { justify-content: flex-start; } #main .ep-payrow > .seg { margin-right: auto; } } @media (max-width: 620px) { #main .ep-payrow { align-items: stretch; } #main .ep-payrow > .btn { padding-inline: 6px; font-size: min(15px, 3.8vw); } }
+/* 3.99.927: the internet connection: its window, the lock, the plug */
+.net-top { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; } .net-top > .ic { width: 34px; height: 34px; flex: none; fill: currentColor; } .net-top b { display: block; font-size: 17px; letter-spacing: .03em; } .net-top span { font-weight: 700; font-size: 13.5px; }
+.net-top.r-paid { background: #dcfce7; color: #166534; } .net-top.r-unpaid { background: #fef3c7; color: #92400e; } .net-top.r-overdue { background: #fee2e2; color: #b91c1c; }
+.net-lock { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-weight: 700; color: var(--eo-soft); } .net-lock .ic { width: 18px; height: 18px; flex: none; fill: currentColor; }
+.net-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 11px 14px; border-radius: 12px; background: var(--eo-fill); color: var(--eo-ink); } .net-box .ic { width: 24px; height: 24px; flex: none; fill: currentColor; } .net-box small { display: block; font-size: 11.5px; color: var(--eo-soft); } .net-box b { overflow-wrap: anywhere; }
+.net-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; } #main .os-tiles > #olNet.is-info small { color: var(--eo-ok, #15803d); } .net-t tbody tr { cursor: pointer; } .ol-card-s .pill.ol-rent small .ic { width: 12px; height: 12px; vertical-align: -2px; fill: currentColor; }
 
 /* 3.99.925: THE ACCOUNT OF A CUSTOMER AND THE COMPANY ACCOUNT: the salary list (.sa-*) with room for larger amounts */
 .sa-money :is(.sa-h, .sa-r), .sa-money.sa-list .sa-h { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 106px 92px 148px 132px; }
