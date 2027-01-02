@@ -2868,7 +2868,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${settleOf(m) ? `<span>Settle By</span><span><b>${esc(SETTLE[settleOf(m)].toUpperCase())}</b> · ${offBalance(m) ? "taken off the customer's balance" : "given back to the customer; the balance does not change"}</span>` : ""}
         <span>Assigned By</span><span>${esc(m.assigned_by || "—")}</span><span>Inspection Notes</span><span>${esc(m.inspection_notes || "")}</span>
         <span>Factory Status</span><span>${esc(m.factory_status || "—")}</span>
-        <span>Approved By</span><span>${esc(m.approved_by_name || "—")} ${m.approved_at ? mdy(m.approved_at) : ""}</span>
+        <span>Approved By</span><span>${esc(m.approved_by_name || "—")}${m.approved_at ? ` · ${mdy(m.approved_at)}` : ""}</span>
         <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>`}
       <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `PHP ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id, recId: m.id, date: m.memo_date }),
         approved: memoApproved(m) ? { name: m.approved_by_name, at: m.approved_at } : null })}</div>

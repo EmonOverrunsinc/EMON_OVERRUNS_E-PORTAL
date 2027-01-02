@@ -7916,7 +7916,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .boot-logo { position: relative; border-radius: 50%; background: #fff; display: grid; place-items: center; width: 124px; height: 124px; margin-bottom: 6px; }
 .boot-logo img { width: 76px; height: 76px; object-fit: contain; }
 .boot-logo .spin { position: absolute; inset: 0; width: auto; height: auto; border-width: 4px; border-color: rgba(29, 79, 176, .12); border-top-color: #1d4fb0; border-right-color: #f2b705; animation-duration: 1s; }
-.loading.sk { position: relative; display: grid; gap: 10px; grid-column: 1 / -1; width: 100%; min-width: 0; padding: 4px 0; overflow: hidden; justify-content: stretch; align-items: stretch; animation: skIn .16s ease-out .08s backwards; }
+.loading.sk { position: relative; display: grid; gap: 10px; grid-column: 1 / -1; width: 100%; min-width: 0; padding: 4px 0; overflow: hidden; justify-content: stretch; align-items: stretch; animation: skIn .16s ease-out .18s backwards; }
 .loading.sk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-100%); animation: skPass 1.3s ease-in-out infinite; pointer-events: none; }
 .loading.sk .sk-t { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; font-weight: 600; color: #1d4fb0; }
 .loading.sk .sk-t.sk-q, .loading.sk .sk-k, .loading.sk .sk-b.sk-w { display: none; }
@@ -9021,3 +9021,28 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sd p { margin: 10px 0 0; color: var(--eo-soft); font-size: 13px; }
 @media (max-width: 520px) { .sd-n { grid-template-columns: 1fr 1fr; } }
 .psv-days { margin: 1mm 0 0; }
+/* ===================== 3.99.930: EVERY PAGE FITS (EMON HASAN, 2027-01-03) =====================
+   The title of a record in full on the phone, the lines of a list never more than three, rows of buttons of one size. */
+@media screen {
+  .band h1 .h-k > i { font-style: normal; }
+  .sb-step .dot { z-index: 1; } /* the line between two steps goes behind the number */
+  #main .fields > span:nth-child(even):empty::before { content: "—"; color: var(--eo-soft); }
+  #main .insx .pcell { border: 0; border-radius: 0; border-bottom: 1px solid var(--eo-line); } #main .insx .ins-ord { border: 0; border-radius: 0; column-gap: 18px; }
+  #main .insx .pcell .pl { color: var(--eo-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  #main.home-pg .quick:has(> .qa:nth-child(9):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 760px) {
+  #main .ins-set > .fields { grid-template-columns: minmax(0, 1fr); } #main .ins-set > .fields > :is(input, label) { min-width: 0; width: 100%; white-space: normal; }
+  #main .ins-find { display: grid; grid-template-columns: 1fr 1fr; } #main .ins-find > input { grid-column: 1 / -1; min-width: 0; } #main .ins-find > .btn { width: 100%; margin: 0; justify-content: center; }
+}
+@media screen and (max-width: 600px) {
+  #app .band h1:has(> .h-k) { display: grid; gap: 1px; line-height: 1.2; }
+  .band h1 .h-k { color: var(--eo-soft); font-size: 12.5px; font-weight: 500; letter-spacing: 0; } .band h1 .h-k > i { display: none; }
+  .band h1 .h-n { overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
+  .pl .pl-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .pl .pl-s + .pl-s { -webkit-line-clamp: 1; }
+  .pl .pl-s .mono, .pl .pl-s .nw { font-family: inherit; font-size: inherit; letter-spacing: 0; }
+  .pl .pl-s .pill, .pl .pl-s .ins-badge { display: inline-block; width: auto; min-width: 0; padding: 0 7px; font-size: 10.5px; line-height: 16px; vertical-align: 1px; }
+  .pl .pl-r :is(.pill, .ins-badge) { width: auto; min-width: 0; padding-inline: 9px; }
+  #main .qc-find { display: flex; flex-wrap: nowrap; gap: 8px; } #main .qc-find > input { flex: 1; min-width: 0; } #main .qc-find > .btn { flex: none; margin: 0; }
+  #main .actionbar > .btn:nth-child(2):last-child { grid-column: 1 / -1; } /* one button alone under the blue one */
+}

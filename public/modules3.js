@@ -965,7 +965,7 @@
       p.setAttribute("aria-label", "Messages");
       p.innerHTML = `<div class="cp-body"><aside class="cp-list"><div class="cp-head"><div class="cp-title">Messages</div>${E.isStaff() ? `<button type="button" class="cp-call" aria-label="Phone calls" title="Phone calls">${ic("call")}</button>` : ""}<button type="button" class="cp-x" aria-label="Close messages">${ic("x")}</button></div>
           ${E.alertBar?.() || ""}<input type="search" class="cp-q" placeholder="Search people" aria-label="Search people"><div class="cp-contacts">${busy()}</div></aside>
-          <section class="cp-conv"><div class="cp-empty">${ic("chat")}<p>Select a conversation.</p></div></section></div>`;
+          <section class="cp-conv"><div class="cp-empty">${ic("chat")}<p>Choose a person.</p></div></section></div>`;
       document.body.appendChild(p);
       $(".cp-x", p).onclick = closeChat;
       if ($(".cp-call", p)) $(".cp-call", p).onclick = E.openPhones;
