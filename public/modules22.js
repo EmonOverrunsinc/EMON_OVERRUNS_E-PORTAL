@@ -233,7 +233,7 @@
   }
   const PAY_BOX = {
     gcash: `<label for="pyGcNo">GCash No<input type="text" id="pyGcNo" inputmode="numeric" maxlength="16" placeholder="09XX XXX XXXX" autocomplete="off"></label><label for="pyGcName">Name on GCash<input type="text" id="pyGcName" maxlength="80" autocomplete="off"></label>`,
-    bank: `<label for="pyBank">Bank<input type="text" id="pyBank" maxlength="60" placeholder="e.g. BDO" autocomplete="off"></label><label for="pyBkNo">Bank Account No<input type="text" id="pyBkNo" inputmode="numeric" maxlength="26" autocomplete="off"></label><label for="pyBkName">Name on the Account<input type="text" id="pyBkName" maxlength="80" autocomplete="off"></label>`
+    bank: `<label for="pyBank">Bank<input type="text" id="pyBank" maxlength="60" placeholder="e.g. BDO" autocomplete="off"></label><label for="pyBkNo">Bank Account No<input type="text" id="pyBkNo" inputmode="numeric" maxlength="26" autocomplete="off"></label><label for="pyBkName">Account Name<input type="text" id="pyBkName" maxlength="80" autocomplete="off"></label>`
   };
   // the written accounts: { list: [what the server takes] } or { bad: [box id, what to enter] }
   function payRead(el) {
@@ -290,7 +290,7 @@
   // card what the employee needs: the first card, a renewal (30 days before the end) or a new card after the old one ended
   async function newApp() {
     const m = E.modal("New Application", `<button type="button" class="na-new" id="naNew">${ic("plus")}<span><b>New Employee</b><small>Fill in the 4 steps</small></span>${ic("next")}</button>
-      <h4 class="na-h">Or choose an employee</h4><input type="search" id="raQ" placeholder="Search name or EOID" aria-label="Search employees" autocomplete="off"><div id="raRes">${busy()}</div>`), box = $("#raRes", m.el);
+      <h4 class="na-h">Employee</h4><input type="search" id="raQ" placeholder="Search name or EOID" aria-label="Search employees" autocomplete="off"><div id="raRes">${busy()}</div>`), box = $("#raRes", m.el);
     $("#naNew", m.el).onclick = () => { m.close(); location.hash = "newemployee"; };
     const [em, cd, ap] = await Promise.all([sb.from("employees").select("*").neq("status", "terminated").order("first_name"), sb.from("employee_cards").select("*").order("issued_at", { ascending: false }), apps()]);
     if (!m.el.isConnected) return;
@@ -496,7 +496,7 @@
   function blockWindow({ src = "employee", id, name, after }) {
     const say = BLOCK_SAY[src], m = E.modal(say.title, `<div class="bk-form"><h3>${esc(name)}</h3>
         <div class="ria-reasons" role="radiogroup" aria-label="Reason">${BLOCK_WHY[src].map(([r, i]) => `<label class="ria-r"><input type="radio" name="bkWhy" value="${r}"><span>${ic(i)}<b>${r}</b></span></label>`).join("")}</div>
-        <label for="bkText">What happened</label><textarea id="bkText" rows="4" maxlength="2000" placeholder="What was done, when and where"></textarea>
+        <label for="bkText">Details</label><textarea id="bkText" rows="4" maxlength="2000" placeholder="What was done, when and where"></textarea>
         ${E.fileField("bkFiles", "Proof and Documents", 'multiple accept="image/*,application/pdf"')}</div>`,
       `<button type="button" class="btn" data-x>Back</button><button type="button" class="btn danger" data-ok>${ic("lock")} ${isAdmin() ? say.act : "Send for Approval"}</button>`);
     $("[data-x]", m.el).onclick = m.close;

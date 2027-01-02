@@ -215,7 +215,7 @@
         <label for="bxCtn">CTN</label><input type="text" id="bxCtn" maxlength="30" value="${v("ctn")}">
         <label for="bxStyle">Style</label><input type="text" id="bxStyle" maxlength="30" value="${v("style")}">
         <label for="bxBatch">Batch</label><input type="text" id="bxBatch" maxlength="40" value="${v("batch")}">
-        <label for="bxPrice">Price per pc (makes it SOLD)</label><input type="number" id="bxPrice" min="0" step="0.01" inputmode="decimal" value="${b?.price != null ? num(b.price) : ""}">
+        <label for="bxPrice">Sold Price per Pc</label><input type="number" id="bxPrice" min="0" step="0.01" inputmode="decimal" value="${b?.price != null ? num(b.price) : ""}">
         <label for="bxArr">Date of Arrival</label><input type="date" id="bxArr" value="${v("arrival_date")}"></div></div>
       ${b && !b.added_at ? `<small class="muted">From the Google Sheet: the next Read Sheet replaces these details.</small>` : ""}`,
       `${b?.added_at ? `<button type="button" class="btn danger" data-del>${ic("trash")} Remove</button>` : ""}<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} ${b ? "Save" : "Add Box"}</button>`, { wide: true });
@@ -341,7 +341,7 @@
     const cfg = (set.data || []).find((x) => x.key === "box_sheet")?.value || {}, last = read.data?.value || null;
     const cost = num((set.data || []).find((x) => x.key === "box_cost")?.value?.amount) || 3200; // 3.99.52
     el.innerHTML = `
-      <div class="fields wide bxs-sheet"><label for="bsUrl">Google Sheet Links (one per line)</label>
+      <div class="fields wide bxs-sheet"><label for="bsUrl">Google Sheet Links</label>
         <textarea id="bsUrl" rows="3" data-case="keep" placeholder="https://docs.google.com/spreadsheets/d/…&#10;https://docs.google.com/spreadsheets/d/…">${esc((cfg.urls || (cfg.url ? [cfg.url] : [])).join("\n"))}</textarea>
         <label for="bsTab">Sheet (tab) Name</label><input type="text" id="bsTab" maxlength="60" data-case="keep" value="${esc(cfg.tab || "DATABASE")}">
         <label for="bsCost">Cost per Box</label><input type="number" id="bsCost" min="0" step="0.01" inputmode="decimal" value="${esc(String(cost))}"></div>

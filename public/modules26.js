@@ -32,7 +32,7 @@
       return;
     }
     if (!a.start) {
-      box.innerHTML = `<section class="sal sa"><div class="sal-top"><div><small>EMON OVERRUNS · Main Account</small><b>Not Started</b><span>Write once what the company has now.</span></div>
+      box.innerHTML = `<section class="sal sa"><div class="sal-top"><div><small>EMON OVERRUNS · Main Account</small><b>Not Started</b><span>Enter the opening balance.</span></div>
         <div class="sal-b"><button type="button" class="btn primary" id="coStart">${ic("plus")} Start Account</button></div></div></section>
         <div class="empty">From that day every payment and sale is added, and every salary, expense and bill is taken off.</div>`;
       $("#coStart").onclick = () => startForm(a, again);
@@ -52,7 +52,7 @@
         <div class="sal-b"><button type="button" class="btn" id="coStart">${ic("edit")} Change Start</button><button type="button" class="btn" id="coPrint">${ic("print")} Statement</button></div></div></section>
       <div class="cac-m">${go(mon > first && nextM(mon, -1), "back", "Month before")}<b>${esc(E.monthText(a.month))}</b>${go(mon < now && nextM(mon, 1), "next", "Next month")}</div>
       ${E.moneyTabs([["all", "All", [...show, from], ""], ["in", "Credit", show.filter((r) => r.plus), "No money came in."], ["out", "Debit", show.filter((r) => r.minus), "No money went out."]])}
-      ${left.length ? `<h2 class="bg-h">Not in the Balance</h2><dl class="cac-dl co-left">${left.map(([k, v, to]) => `<div><dt><a href="#${to}">${esc(k)}</a></dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}`;
+      ${left.length ? `<h2 class="bg-h">Not Included</h2><dl class="cac-dl co-left">${left.map(([k, v, to]) => `<div><dt><a href="#${to}">${esc(k)}</a></dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}`;
     E.bindMoney(box);
     E.setRecords(`Transactions: ${rows.length}`);
     $("#coStart").onclick = () => startForm(a, again);
@@ -62,7 +62,7 @@
   function startForm(a, done) {
     const s = a.start, w = E.modal(s ? "Change Start" : "Start Account", `<div class="formgrid ol-form">
         <div><label for="coDay">Day *</label><input type="date" id="coDay" max="${esc(a.today)}" value="${esc(s?.day || a.today)}"></div>
-        <div><label for="coAmt">Money the company had *</label><input type="number" id="coAmt" min="0" step="0.01" inputmode="decimal" value="${s && E.eyeOpen() ? esc(s.amount) : ""}"></div></div>
+        <div><label for="coAmt">Opening Balance *</label><input type="number" id="coAmt" min="0" step="0.01" inputmode="decimal" value="${s && E.eyeOpen() ? esc(s.amount) : ""}"></div></div>
       <p class="cac-note">Bank, GCash and cash together, with the cash in the stores, before the first sale or payment of that day. Records of that day and after it are counted.</p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="coSave">${ic("check")} Save</button>`);
     w.el.querySelector("[data-x]").onclick = w.close;

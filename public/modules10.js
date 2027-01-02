@@ -203,7 +203,7 @@
         <fieldset class="opt of-step"><legend><i>1</i> Customer</legend><div id="coCust"></div></fieldset>
         <fieldset class="opt of-step"><legend><i>2</i> Boxes</legend>
           <p class="of-say">Scan · Type</p>
-          <div class="fields wide of-price"><label for="cfAllPrice">Price for all boxes (optional)</label><input type="number" id="cfAllPrice" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 40.00"></div>
+          <div class="fields wide of-price"><label for="cfAllPrice">Price (All Boxes)</label><input type="number" id="cfAllPrice" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 40.00"></div>
           <div class="btnrow"><button type="button" class="btn" id="cfSuggest">${ic("check")} Use the Suggested Prices</button></div>
           <div class="btnrow cf-scan"><button type="button" class="btn primary" id="cfScan">${ic("scan")} Scan Boxes</button>
             <label class="btn" for="cfPhoto">${ic("image")} Box Label Photo</label><input type="file" id="cfPhoto" accept="image/*" multiple hidden>
@@ -216,7 +216,7 @@
             <label for="coTerms">Terms of Payment</label><select id="coTerms"><option value="">— Choose the terms —</option>${E.TERMS.map((x) => `<option ${x === terms0 ? "selected" : ""}>${x}</option>`).join("")}<option value="OTHER" ${known ? "" : "selected"}>OTHER (type the terms)</option></select>
             <label for="coTermsX" class="cotx" ${known ? "hidden" : ""}>Other Terms</label><input type="text" id="coTermsX" class="cotx" maxlength="60" value="${known ? "" : esc(terms0)}" ${known ? "hidden" : ""}>
           </div>
-          <details class="of-more" ${o?.reference || o?.due_date || o?.note ? "open" : ""}><summary>More details (date, batch no, due date, note)</summary>
+          <details class="of-more" ${o?.reference || o?.due_date || o?.note ? "open" : ""}><summary>More Details</summary>
             <div class="fields wide">
               <label for="coDate">Date</label><input type="date" id="coDate" value="${esc(o?.order_date || isoToday())}">
               <label for="coRef">Batch No</label><input type="text" id="coRef" maxlength="60" value="${esc(o?.reference || "")}" placeholder="e.g. SS-13">
@@ -507,7 +507,7 @@
     if (o.status === "cancelled") add(o.cancelled_at || o.updated_at || o.created_at, "Order cancelled", [by(o.cancelled_by_name), o.cancel_note ? esc(o.cancel_note) : ""], "tl-bad");
     const open = o.status === "approved" && !o.delivery_request_at, sorted = trk.some((t) => t.step === "sorting");
     const next = o.status === "pending" ? "Waiting for EMON HASAN's approval" : waiting ? "EMON HASAN approves the delivery"
-      : open && !teamOk(o) ? "Assign the delivery person"
+      : open && !teamOk(o) ? "Assign Delivery Person"
       : !open ? "" : !ser.length ? "Add the box serials" : !sorted ? "Mark as sorting" : "Complete the delivery";
     const asg = o._asg || [], canAsg = canAssign(o);
     const asgBtn = canAsg ? `<button type="button" class="btn small" data-asg>${ic("user")} ${asg.length ? "Delivery By" : "Assign Delivery"}</button>` : "";
@@ -1226,7 +1226,7 @@
   // 3.99.742: OPEN BOX: this order takes only a part of the pcs of a box; the rest stays ready to sell
   function partForm(r, lots, onThis, fitLine, add, reload) {
     const b = r.b, all = num(b.qty), l = lots.find((x) => fitLine(x, b)), need = l ? l.qty - onThis(l) : 0;
-    const m = E.modal(`Open Box ${b.serial_no}`, `<div class="fields wide"><label for="ptPcs">Pcs for this order</label><input type="number" id="ptPcs" min="1" max="${all}" step="1" inputmode="numeric" value="${need > 0 && need < all ? need : ""}"></div>
+    const m = E.modal(`Open Box ${b.serial_no}`, `<div class="fields wide"><label for="ptPcs">Order Pcs</label><input type="number" id="ptPcs" min="1" max="${all}" step="1" inputmode="numeric" value="${need > 0 && need < all ? need : ""}"></div>
         <p class="pt-left" id="ptLeft" role="status"></p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("box")} Add Part</button>`);
     const inp = $("#ptPcs", m.el), okBtn = $("[data-ok]", m.el);
@@ -1253,7 +1253,7 @@
         <label for="bfBatch">Batch No</label><input type="text" id="bfBatch" maxlength="40" value="${esc(x?.batch_no || "")}">
         <label for="bfItems">Items</label><input type="text" id="bfItems" maxlength="120" value="${esc(x?.items || "")}">
         <label for="bfPcs">Pcs</label><input type="number" id="bfPcs" min="0" step="1" inputmode="numeric" value="${x ? num(x.pcs) : ""}">
-        ${S.session && E.openBoxOn ? `<span id="bfPartL" hidden></span><label class="bf-part" id="bfPartW" hidden><input type="checkbox" id="bfPart"> <span>Open box · the rest stays for sale</span></label>` : ""}
+        ${S.session && E.openBoxOn ? `<span id="bfPartL" hidden></span><label class="bf-part" id="bfPartW" hidden><input type="checkbox" id="bfPart"> <span>Open Box</span></label>` : ""}
         <label for="bfRem">Remarks</label><input type="text" id="bfRem" maxlength="120" value="${esc(x?.remarks || "")}"></div>
         <p class="muted" id="bfFrom" style="margin:8px 0 0" hidden></p>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${x ? "Save" : "Add Box"}</button>`);
@@ -1307,7 +1307,7 @@
         ${E.cell("License Plate Number", o.plate_no || "")}${E.cell("Type of Car", o.vehicle_type || "")}${o.delivery_note ? E.cell("Note", o.delivery_note) : ""}${o.delivery_edited_at ? E.cell("Last Edited", `${E.dateTime(o.delivery_edited_at)} · ${o.delivery_edited_by_name || ""}`) : ""}</div>${pics.length ? photos : ""}
       ${fix ? `<div class="btnrow"><button type="button" class="btn" id="dvFix">${ic("edit")} Edit Delivery</button><label class="btn" for="dvPic" ${pics.length >= MAX_PHOTOS ? "hidden" : ""}>${ic("camera")} Add Photo</label><input type="file" id="dvPic" accept="image/*" multiple hidden></div>
 ` : ""}`;
-    return `${plateField("dv", o.plate_no, o.vehicle_type)}<h4 class="co-h4">Proof of Delivery Photo (optional, up to ${MAX_PHOTOS})</h4>${photos}
+    return `${plateField("dv", o.plate_no, o.vehicle_type)}<h4 class="co-h4">Delivery Photos <small class="muted">optional, up to ${MAX_PHOTOS}</small></h4>${photos}
       <div class="btnrow"><label class="btn" for="dvPic" id="dvPicL" ${pics.length >= MAX_PHOTOS ? "hidden" : ""}>${ic("camera")} Add Photo</label><input type="file" id="dvPic" accept="image/*" multiple hidden></div>
       <div class="co-done"><button type="button" class="btn ok big" id="dvDone">${ic("check")} Complete Delivery</button>
         <small>Plate no · photo optional · invoice PHP ${peso(o.total_amount)}</small></div>`;
@@ -1360,7 +1360,7 @@
     const local = (iso) => { if (!iso) return ""; const d = new Date(new Date(iso).toLocaleString("en-US", { timeZone: "Asia/Manila" })); const z = (n) => String(n).padStart(2, "0");
       return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
     const m = E.modal(`Edit Delivery — ${o.order_no}`, `<div class="fields wide">
-        <label for="fdAt">Date and Time of Delivery</label><input type="datetime-local" id="fdAt" value="${esc(local(o.delivered_at))}">
+        <label for="fdAt">Delivery Date and Time</label><input type="datetime-local" id="fdAt" value="${esc(local(o.delivered_at))}">
         <label for="fdPlate">Car Plate No</label><input type="text" id="fdPlate" maxlength="30" autocapitalize="characters" autocomplete="off" value="${esc(o.plate_no || "")}">
         <label for="fdType">Type of Car</label><input type="text" id="fdType" maxlength="40" autocapitalize="characters" autocomplete="off" list="carTypes" placeholder="e.g. VAN, TRUCK, MOTORCYCLE" value="${esc(o.vehicle_type || "")}">${CAR_LIST}
         <label for="fdNote">Note</label><textarea id="fdNote" rows="2" maxlength="300">${esc(o.delivery_note || "")}</textarea></div>
@@ -1519,7 +1519,7 @@
           { label: "", html: (b) => `<button type="button" class="btn small danger" data-pdx="${b.id}" aria-label="Remove ${esc(b.serial_no || b.items || "line")}">×</button>` }], rows: boxes, empty: "No boxes yet: scan the QR or PDF417 code on each box label." })}
       </section>
       <section class="pd-step"><h3><span class="pd-n">2</span> ${needPlate ? "Car and Proof of Delivery" : "Delivery Photos"}</h3>
-        ${needPlate ? plateField("pd", d.plate_no, d.vehicle_type) : ""}<h4 class="co-h4">Proof of Delivery Photo (optional, up to ${MAX_PHOTOS})</h4>
+        ${needPlate ? plateField("pd", d.plate_no, d.vehicle_type) : ""}<h4 class="co-h4">Delivery Photos <small class="muted">optional, up to ${MAX_PHOTOS}</small></h4>
         <div class="po-photos co-photos">${photos.map((x, i) => `<div class="po-pic"><button type="button" class="co-ph" data-ph="${esc(urls.get(x) || "")}" aria-label="Open photo ${i + 1}"><img src="${esc(urls.get(x) || "")}" alt="Delivery photo"></button><button type="button" data-pdrm="${esc(x)}" aria-label="Remove photo">×</button></div>`).join("")}</div>
         <div class="btnrow"><label class="btn" for="pdPic" ${photos.length >= MAX_PHOTOS ? "hidden" : ""}>${ic("camera")} Add Photo</label><input type="file" id="pdPic" accept="image/*" multiple hidden></div>
       </section>

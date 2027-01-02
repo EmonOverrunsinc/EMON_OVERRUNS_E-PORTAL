@@ -14,7 +14,7 @@
   const { sb, esc, peso, mdy, $, $$, ic, busy, num } = E;
 
   const ANS_IC = { no_answer: "call", promised: "handshake", more_time: "clock", says_paid: "wallet", refused: "alert" };
-  const ANSWER = { no_answer: "No answer", promised: "Promised to pay", more_time: "Asks for more time", says_paid: "Says it is paid", refused: "Refuses or has a problem" };
+  const ANSWER = { no_answer: "No Answer", promised: "Promised to Pay", more_time: "More Time", says_paid: "Already Paid", refused: "Refused or Problem" };
   const STEP = { hold: "ON HOLD", monitoring: "Returned · Under monitoring", end: "Monitoring ended", request: "Request made", rejected: "Request rejected", approved: "Request approved" };
   const php = (v) => `PHP ${peso(v)}`;
   const daysLate = (n) => `${n} day${n === 1 ? "" : "s"} late`;
@@ -55,7 +55,7 @@
       const rows = TABS.find((t) => t[0] === k)[2];
       if (k === "report") {
         const cols = [{ label: "Date", get: (r) => mdy(E.isoDay(new Date(r.at))) }, { label: "Customer", wrap: true, get: (r) => r.name }, { label: "Answer", wrap: true, get: (r) => `${ANSWER[r.answer]}${r.promise_date ? ` ${promise(r)}` : ""}` },
-          { label: "Customer Said", wrap: true, get: (r) => r.said || "" }, { label: "What Was Done", wrap: true, get: (r) => r.done || "" }, { label: "By", wrap: true, get: (r) => r.by_name || "" }, { label: "Paid After", num: true, get: (r) => (num(r.paid) ? peso(r.paid) : "") }];
+          { label: "Customer Reply", wrap: true, get: (r) => r.said || "" }, { label: "Action Taken", wrap: true, get: (r) => r.done || "" }, { label: "By", wrap: true, get: (r) => r.by_name || "" }, { label: "Paid After", num: true, get: (r) => (num(r.paid) ? peso(r.paid) : "") }];
         $("#caRes").innerHTML = `<p class="an-sub">Follow-ups of the last 60 days</p>${E.grid({ cols, rows, onRow: true, empty: "No follow-up yet." })}`;
         E.bindGrid($("#caRes"), rows, (r) => (location.hash = "collectarea/" + r.id));
       } else $("#caRes").innerHTML = rows.length ? `${rows.length > 8 ? `<input type="search" class="ho-find" id="caFind" placeholder="Search name or account no" aria-label="Search name or account no">` : ""}<section class="ho-list">${rows.map(row).join("")}</section>` : `<div class="empty">${EMPTY[k]}</div>`;
@@ -107,11 +107,11 @@
       ${open3.length ? `<section class="ho-card ho-o3"><h3>Unpaid Invoices <span class="an-n">${open3.length}</span></h3><div class="ho-inv">${open3.map((i) => { const n = i.due_date && i.due_date < d.day ? Math.round((Date.parse(d.day) - Date.parse(i.due_date)) / 864e5) : 0; return `<a href="#invoice/${esc(i.id)}"><span><b class="mono">${esc(i.invoice_no)}</b><small>Due ${esc(mdy(i.due_date))}</small></span><span><b>${php(i.balance)}</b><small class="ho-late${n > 30 ? " bad" : n ? "" : " no"}">${n ? daysLate(n) : "not yet due"}</small></span></a>`; }).join("")}</div></section>` : ""}
       <section class="ho-card ho-o3"><h3>History <span class="an-n">${log.length}</span></h3>${log.length ? `<ol class="ca-log">${log.map((k) => `<li class="${esc(k.kind)}"><header><b>${esc(k.kind === "answer" ? ANSWER[k.answer] || "" : STEP[k.kind] || "")}${k.promise_date ? ` ${esc(promise(k))}` : ""}</b><small>${esc(at(k.at))} · ${esc(k.by_name || "")}</small></header>
         ${k.said ? `<p><small>Customer said</small>${esc(k.said)}</p>` : ""}${k.done ? `<p>${k.kind === "answer" ? "<small>Done</small>" : ""}${esc(k.done)}</p>` : ""}${k.kind === "answer" ? `<p class="ca-was">Overdue ${php(k.overdue)} · next follow-up ${esc(mdy(k.next_on))}</p>` : ""}</li>`).join("")}</ol>` : `<p class="muted">No follow-up yet.</p>`}</section>
-      </div><div>${late ? `<section class="ho-card ho-o2"><h3>After the Follow-up</h3><form id="caForm" novalidate><div class="ho-ans" role="radiogroup" aria-label="The customer's answer">${Object.entries(ANSWER).map(([k, l]) => `<label><input type="radio" name="caA" value="${k}"><span>${ic(ANS_IC[k])}${l}</span></label>`).join("")}</div>
-        <div id="caProm" hidden><div class="ca-two"><label>Will Pay On *<input type="date" id="caDate" min="${esc(d.day)}"></label><label>Amount<input type="number" id="caAmt" min="0" step="0.01" inputmode="decimal"></label></div>
+      </div><div>${late ? `<section class="ho-card ho-o2"><h3>Follow-up Result</h3><form id="caForm" novalidate><div class="ho-ans" role="radiogroup" aria-label="The customer's answer">${Object.entries(ANSWER).map(([k, l]) => `<label><input type="radio" name="caA" value="${k}"><span>${ic(ANS_IC[k])}${l}</span></label>`).join("")}</div>
+        <div id="caProm" hidden><div class="ca-two"><label>Promised Date *<input type="date" id="caDate" min="${esc(d.day)}"></label><label>Amount<input type="number" id="caAmt" min="0" step="0.01" inputmode="decimal"></label></div>
           <div class="ho-quick" data-q="day">${[[1, "Tomorrow"], [3, "3 Days"], [7, "7 Days"], [15, "15 Days"]].map(([n, l]) => `<button type="button" data-n="${n}">${l}</button>`).join("")}</div></div>
-        <label class="ca-f"><span id="caSaidL">What the Customer Said *</span><textarea id="caSaid" rows="2" maxlength="500"></textarea></label>
-        <label class="ca-f" for="caDone">What You Did *</label><div class="ho-quick" data-q="did">${["Called", "Sent the message", "Visited"].map((t) => `<button type="button">${t}</button>`).join("")}</div><textarea id="caDone" class="ho-ta" rows="2" maxlength="500"></textarea>
+        <label class="ca-f"><span id="caSaidL">Customer Reply *</span><textarea id="caSaid" rows="2" maxlength="500"></textarea></label>
+        <label class="ca-f" for="caDone">Action Taken *</label><div class="ho-quick" data-q="did">${["Called", "Sent the message", "Visited"].map((t) => `<button type="button">${t}</button>`).join("")}</div><textarea id="caDone" class="ho-ta" rows="2" maxlength="500"></textarea>
         <button type="submit" class="btn primary ho-save" id="caSave">${ic("check")} Save Follow-up</button></form></section>` : ""}</div></div>
       ${boss ? `<div class="ho-boss">${boss}</div>` : ""}
       <div class="actionbar rec-foot"><span class="grow"></span>${E.closeBtns("#collectarea")}</div>`;
@@ -180,7 +180,7 @@
 
   // a small window with a reason (and an amount); save answers an error or nothing
   function reasonBox(title, text, ok, save, amount = false, danger = false) {
-    const m = E.modal(title, `<p class="muted">${text}</p>${amount ? `<label class="ca-f">Amount of the new invoice or order *<input type="number" id="caRA" min="0" step="0.01" inputmode="decimal"></label>` : ""}<label class="ca-f">Reason *<textarea id="caRR" rows="3" maxlength="300"></textarea></label>`,
+    const m = E.modal(title, `<p class="muted">${text}</p>${amount ? `<label class="ca-f">New Amount *<input type="number" id="caRA" min="0" step="0.01" inputmode="decimal"></label>` : ""}<label class="ca-f">Reason *<textarea id="caRR" rows="3" maxlength="300"></textarea></label>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ${danger ? "danger" : "primary"}" data-ok>${ic("check")} ${ok}</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (e) => {
@@ -210,8 +210,8 @@
     const back = q.kind === "return", name = E.fullName(c).toUpperCase(), limit = num(q.credit_limit), over = num(q.balance) + num(q.amount) - limit, cell = E.cell;
     return `${E.printHead(back ? "ACCOUNT RETURN REQUEST" : "OVER CREDIT LIMIT REQUEST", `<div class="soa-no rem-no"><small>REQUEST NO</small><b class="mono">${esc(q.request_no)}</b></div>`)}
       ${E.box("Customer", `<div class="pgrid2">${cell("Full Name", name, "hl")}${cell("Account No", c.account_no)}${cell("Phone", c.phone)}${cell("Business Name", c.business_name)}${cell("Address", c.address, "span2")}</div>`)}
-      ${E.box("Account", `<div class="pgrid2">${cell("Status", back ? "ON HOLD · UNDER COLLECTION" : "ACTIVE · UNDER MONITORING", "hl")}${cell("Credit Limit", limit ? php(limit) : "NOT SET")}${cell("Balance Due", php(q.balance))}${back ? cell("Overdue", php(0)) : cell("New Invoice or Order", php(q.amount), "hl")}
-        ${back ? "" : `${cell("Balance After", php(num(q.balance) + num(q.amount)))}${cell("Over the Limit By", php(Math.max(0, over)))}`}</div>`)}
+      ${E.box("Account", `<div class="pgrid2">${cell("Status", back ? "ON HOLD · UNDER COLLECTION" : "ACTIVE · UNDER MONITORING", "hl")}${cell("Credit Limit", limit ? php(limit) : "NOT SET")}${cell("Balance Due", php(q.balance))}${back ? cell("Overdue", php(0)) : cell("New Amount", php(q.amount), "hl")}
+        ${back ? "" : `${cell("Balance After", php(num(q.balance) + num(q.amount)))}${cell("Over Limit", php(Math.max(0, over)))}`}</div>`)}
       ${E.box("Request", `<div class="pgrid2">${cell("Request", back ? "RETURN THE ACCOUNT TO ACTIVE, UNDER MONITORING" : "APPROVE ONE INVOICE OR ORDER OVER THE CREDIT LIMIT", "span2")}${cell("Reason", String(q.reason || "").toUpperCase(), "span2")}${cell("Requested By", q.requested_by_name)}${cell("TRX ID", trx || `ON THE COPY OF ${q.requested_by_name || "THE REQUESTER"}`)}</div>`)}
       ${E.box("Conditions", `<ol class="ca-terms">${(back ? ["The account stays under monitoring after its return.", "New invoices and orders are allowed only inside the credit limit. Anything over it needs a new signed request.", "If an invoice becomes overdue again and is not paid, the account goes back on hold."]
         : ["This approval is for one invoice or order only, up to the amount written above.", "It is valid for 14 days after the approval.", "The account stays under monitoring."]).map((t) => `<li>${t}</li>`).join("")}</ol>`)}

@@ -137,7 +137,7 @@
     const m = E.modal(`${admin ? "Edit" : "Request Correction"} — ${label}`, `
       <div class="fields wide edit-grid">${fields.map((f) => fieldInput(f, row[f.k])).join("")}</div>
       ${MONEY.includes(table) && table !== "customer_invoices" ? `<small class="muted">Amounts and dates locked</small>` : ""}
-      ${admin ? "" : `<label class="fl" for="edReason">Note for the ${boss} (optional)</label><textarea id="edReason" rows="2" placeholder="Optional"></textarea>`}`,
+      ${admin ? "" : `<label class="fl" for="edReason">Note (optional)</label><textarea id="edReason" rows="2" placeholder="Optional"></textarea>`}`,
       `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${admin ? `${ic("check")} Save Changes` : "Send for Approval"}</button>`, { wide: true });
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async () => {
@@ -873,7 +873,7 @@
         <ul class="op-list">${list.map(row).join("") || '<li><small>No numbers yet.</small></li>'}</ul>
         <p class="muted">Free. Linphone must be open on both phones, on the office WiFi.</p>
         ${boss ? `<button type="button" class="btn small" id="opEdit">${ic("edit")} Edit</button>` : ""}`}</section>
-      <section class="op-sec"><h4>Any other number</h4>
+      <section class="op-sec"><h4>Other Number</h4>
         <form class="op-dial" id="opDial"><input type="tel" id="opNum" inputmode="tel" placeholder="0917 123 4567" aria-label="Phone number" autocomplete="off"><button type="submit" class="btn primary">${ic("call")} Call</button></form>
         <p class="muted">The SIM of your phone makes the call.</p></section>`;
     if ($("#opEdit", body)) $("#opEdit", body).onclick = () => { m.close(); editPhones(o); };
@@ -890,7 +890,7 @@
     const { data } = await sb.rpc("chat_contacts");
     const people = [{ id: meId(), full_name: S.profile.full_name }, ...(data || []).filter((c) => c.role !== "viewer")];
     const m = E.modal("Edit Office Phones", `
-      <div class="fields wide"><label for="opAddr">Address of the Ubuntu PC</label><input type="text" id="opAddr" inputmode="decimal" placeholder="192.168.1.200" autocomplete="off" value="${esc(o.address)}"></div>
+      <div class="fields wide"><label for="opAddr">Server Address</label><input type="text" id="opAddr" inputmode="decimal" placeholder="192.168.1.200" autocomplete="off" value="${esc(o.address)}"></div>
       <small>It is the Domain shown by: sudo emon-phone cards</small>
       <div class="op-rows"></div><button type="button" class="btn small" id="opAdd">${ic("plus")} Add Number</button>
       <p class="muted">A new number must also be made on the Ubuntu PC: sudo emon-phone add 104 NAME</p>`,
