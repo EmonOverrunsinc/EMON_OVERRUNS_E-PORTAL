@@ -5,11 +5,11 @@
 <br>
 
 [![Website](https://img.shields.io/badge/Website-emonoverruns.online-1d4fb0?style=for-the-badge)](https://www.emonoverruns.online)
-[![Version](https://img.shields.io/badge/EMON%20OVERRUNS-3.99.909-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
+[![Version](https://img.shields.io/badge/EMON%20OVERRUNS-3.99.912-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
 
-[![Android](https://img.shields.io/badge/Android-3.21-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.21)
+[![Android](https://img.shields.io/badge/Android-3.23-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.23)
 [![Windows](https://img.shields.io/badge/Windows-1.9.6-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.6)
-[![Ubuntu](https://img.shields.io/badge/Ubuntu-1.2.5-1d4fb0?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.5)
+[![Ubuntu](https://img.shields.io/badge/Ubuntu-1.2.6-1d4fb0?logo=ubuntu&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.6)
 [![CodeQL](https://img.shields.io/badge/Security-CodeQL-1d4fb0?logo=github&logoColor=white)](.github/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/License-Proprietary-f2b705?labelColor=1d4fb0)](LICENSE)
 
@@ -98,10 +98,10 @@ The full description of every module is in the **[Feature guide](docs/FEATURES.m
 
 | Platform | Version | Download |
 |---|---|---|
-| 🌐 Web | 3.99.909 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
-| 🤖 Android | 3.21 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.21) |
+| 🌐 Web | 3.99.912 | Open **[www.emonoverruns.online](https://www.emonoverruns.online)** in any browser |
+| 🤖 Android | 3.23 | [Download the APK](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.23) |
 | 🪟 Windows 11 | 1.9.6 | [Download the installer](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.6) (updates itself) |
-| 🐧 Ubuntu | 1.2.5 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.5) |
+| 🐧 Ubuntu | 1.2.6 | [Download the .deb](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/linux-v1.2.6) |
 
 The apps open the live system, so every update reaches them at once. The Windows and Linux apps add document scanning with
 the computer's scanner. How the apps are built and signed: [apps/README.md](apps/README.md).

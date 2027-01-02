@@ -8908,7 +8908,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 @media (max-width: 899px) { .ho-cols { grid-template-columns: minmax(0, 1fr); } .ho-cols > div { display: contents; } .ho-o2 { order: 2; } .ho-o3 { order: 3; } .ho-boss .btn { flex: 1; justify-content: center; min-height: 46px; margin: 0; } }
 @media (max-width: 600px) { .ho-sum { gap: 8px; } .ho-sum > div { padding: 12px 14px; } .ho-sum b { font-size: 17px; } .ho-card { padding: 14px; } .ho-list { padding: 2px 14px; } .ho-row { gap: 10px; } .ho-who b, .ho-amt > b { font-size: 14px; } .ho-id { flex-wrap: wrap; } .ho-id .ca-marks { max-width: none; flex: 1 0 100%; justify-content: flex-start; } .ho-facts { gap: 6px; } .ho-facts b { font-size: 14px; } .ho-btns .btn { padding-inline: 8px; } }
 
-/* ===================== 3.99.909: THE SALARY AS AN ACCOUNT (EMON HASAN, 2027-01-02: "like credit debit feel") =====================
+/* ===================== 3.99.912: THE SALARY AS AN ACCOUNT (EMON HASAN, 2027-01-02: "like credit debit feel") =====================
    A payslip is a debit (red), a salary payment is a credit (green), the balance is the unpaid salary. The employee page opens
    on it; My Profile shows the same account. */
 .sa-list { border-radius: 18px; background: var(--eo-card); overflow: hidden; } .sa-list u { text-decoration: none; } .sa-list > [hidden] { display: none; }

@@ -594,7 +594,7 @@
       { label: "ID Card Verified", phone: false, get: (r) => (r.card_no ? `✔ ${r.card_no}` : "") }, { label: "Paid By", phone: false, get: (r) => r.created_by_name || "" }];
   };
   const payGrid = (rows, slips, empty, extra = [], edit = (c) => c) => E.grid({ cols: [...extra.filter((c) => c.label), ...payCols(slips).map(edit).filter(Boolean), ...extra.filter((c) => !c.label)], rows, onRow: true, foot: { amount: sum(rows, "amount") }, empty });
-  // 3.99.909: THE SALARY AS AN ACCOUNT (EMON HASAN): a payslip is a DEBIT, a salary payment is a CREDIT, the balance is the
+  // 3.99.912: THE SALARY AS AN ACCOUNT (EMON HASAN): a payslip is a DEBIT, a salary payment is a CREDIT, the balance is the
   // unpaid salary. One box for the employee page (with buttons) and My Profile. Every payslip and every payment stands on
   // ONE line, on the phone too, newest first. All: the balance after each line. Debit and Unpaid: what is left of that payslip
   const ACCT_SHOW = 15, MONTH3 = /^([A-Z]{3})[A-Z]*/;
