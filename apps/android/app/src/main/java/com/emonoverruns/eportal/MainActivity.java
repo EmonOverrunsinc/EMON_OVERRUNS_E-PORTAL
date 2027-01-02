@@ -694,7 +694,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "3.21"; }
+        public String version() { return "3.23"; }
 
         // 3.21: the page tells its mode (theme.js): the strips behind the clock and the phone's own buttons get the same colour
         @JavascriptInterface
