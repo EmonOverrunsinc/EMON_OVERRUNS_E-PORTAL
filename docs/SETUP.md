@@ -67,9 +67,9 @@ Follow these steps once, in order, to run EMON OVERRUNS ONE on a new Supabase pr
 ## Database scripts
 
 `supabase/` holds one numbered SQL file per database update, from `portal_init.sql` and
-`002_customers_invoices_payments.sql` up to `360_internet_bill.sql` (3.99.882). There is no migration tool: each file
+`002_customers_invoices_payments.sql` up to `372_company_account.sql` (3.99.930). There is no migration tool: each file
 is pasted into the Supabase **SQL Editor** and run by hand, in number order. Each file says at the top what it changes
-and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240). The other files are:
+and whether it is safe to run again. Some numbers were never used (070, 162, 163, 213, 214, 240, 368 to 370). The other files are:
 - `NEW_SERVER_SETUP.sql`: every file from `portal_init.sql` to `161_restore_customer_rank_weekly_winner.sql` in one
   paste-safe file, for a new, empty project (made by `python3 supabase/build_new_server_setup.py`).
 - `243_security_health_check.sql` and `SECURITY_CHECK.sql`: read-only checks (they change nothing); every line should
