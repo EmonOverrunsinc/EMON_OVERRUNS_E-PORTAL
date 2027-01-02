@@ -1230,7 +1230,7 @@
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
         </div>
-        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(APP)} · Version ${VERSION}</small></div>
+        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a> · <span>Version ${VERSION}</span></small></div>
       </div>`;
   }
   const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(APP)}</b></div></div>`;
@@ -1433,14 +1433,18 @@
   };
   const wayArt = (k) => `<svg class="lg-art" viewBox="0 0 24 24" aria-hidden="true">${WAY_ART[k]}</svg>`;
   const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${wayArt(icon)}</span><b>${label}</b></button>`;
+  // the EOID of the last sign in on this device is written in already (only the number on the ID card, never the password)
+  const lastLogin = () => { try { return localStorage.getItem("eo.login") || ""; } catch (_) { return ""; } };
+  const keepLogin = (no) => { try { if (/^EOID-/i.test(no)) localStorage.setItem("eo.login", no.toUpperCase()); } catch (_) { /* typed next time */ } };
   function renderLogin(mode = "signin", preset = "") {
+    preset = preset || lastLogin();
     // 3.99.505: no Create Account: a login is made from the employee ID card
     // 3.99.803: the login and password come first; the fingerprint, the ID card (QR) and the NFC chip are small icons below
     // 3.99.505: SIGN IN with the PASSKEY, the employee ID CARD, or the EOID and password (no username, no Create Account):
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      <label class="fl" for="lgId">Login</label>
+      <label class="fl" for="lgId">EOID</label>
       <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-01" value="${esc(eoShort(preset))}" required>
       ${pwField("lgPass", "Password", "current-password")}
       <button class="btn primary big" type="submit">Sign In</button>
@@ -1521,11 +1525,11 @@
     $("#lgForm").onsubmit = async (e) => {
       e.preventDefault();
       $("#lgProblem")?.remove();
-      const form = e.target, id = recNo($("#lgId").value), password = $("#lgPass").value;
+      const form = e.target, id = recNo($("#lgId").value.trim().replace(/^(20\d\d)[- ](\d{1,6})$/, "EOID-$1-$2")), password = $("#lgPass").value;
       if (nfcKind() === "reader" && /^\d{8,10}$/.test(id)) { $("#lgId").value = ""; return readerCard(id); } // a slow card reader
-      if (!id) fieldErr("lgId", "Type your login.");
+      if (!id) fieldErr("lgId", "Type your EOID.");
       if (!password) fieldErr("lgPass", "Type your password.");
-      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
+      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your EOID and your password."); }
       if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-01."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-01. It is on your ID card."); }
       setBusy(form, true, "Signing in");
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
@@ -1557,6 +1561,7 @@
       if (!error) {
         // the auth listener opens the portal (or the Waiting for Approval page of a new account)
         if (form.isConnected) { $("button[type=submit]", form).innerHTML = `<span class="spin sm light"></span> Opening`; lgSay("ok", "<b>✔ Signed in.</b> Opening…"); }
+        keepLogin(id);
         try { sessionStorage.setItem("eoAskPasskey", "1"); } catch (_) {} // 3.99.75: offer a passkey once the portal is open
         return toast("Signed in. Welcome!");
       }

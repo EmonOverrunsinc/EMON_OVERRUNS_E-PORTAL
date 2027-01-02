@@ -366,6 +366,11 @@ test("Cash account of a store: balance, checks, hold, correction, and a locked c
   assert.equal(Number(last(upd(E, 90))), 90); assert.throws(() => last(upd(E, -90)), /Enter the amount/);
   assert.throws(() => last(`insert into public.outlet_expenses (outlet_id, exp_date, kind, payee, amount) values ('${S}', ${d(0)}, 'cashout', 'A', -5)`), /Enter the amount/);
   assert.throws(() => last(`select ${take(1, 450, 1450)}; select public.store_cash_start('${S}', ${d(5)}, 1)`), /in use/);
+  // SQL 371: a VERIFIED day is closed for the store's employees; an open day is not
+  const staffAdds = (day) => `reset role; set local session_replication_role = replica; update public.employees set profile_id = '${U.shop}' where id = '${EMP}'; insert into public.outlet_staff (outlet_id, employee_id) values ('${S}', '${EMP}');
+    set local session_replication_role = origin; select set_config('request.jwt.claims', '{"sub":"${U.shop}","role":"authenticated"}', true); set local role authenticated;
+    insert into public.outlet_expenses (outlet_id, exp_date, kind, payee, amount) values ('${S}', ${d(day)}, 'cashout', 'C', 7) returning amount`;
+  assert.throws(() => last(staffAdds(4)), /VERIFIED. Ask the Director/); assert.equal(Number(last(staffAdds(0))), 7);
 });
 
 test("Box ledger: a locked record no by batch and year, and the status of a box by itself", { skip }, () => {
@@ -1609,7 +1614,7 @@ const act358 = (steps) => run(at(NAME), `begin; set local session_replication_ro
   ${steps.map(([who, sql]) => `reset role; select set_config('request.jwt.claims', '{"sub":"${who}","role":"authenticated"}', true) \\g /dev/null
   ${who ? "set local role authenticated;" : ""} ${sql};`).join("\n")} rollback;`);
 const issue = `select 'S:' || net_pay from public.issue_payslip('{"employee_id":"${EMP}","pay_type":"bonus","bonus":"50000","notes":"T358","period_month":"2026-02-01"}')`;
-const pay = `select 'P:' || amount from public.pay_salary(${SLIP}, 50000, '2026-03-01', 'Cash', null, null, '')`;
+const pay = `reset role; select 'P:' || amount from public.pay_salary(${SLIP}, 50000, '2026-03-01', 'Cash', null, null, '')`;
 const answer = (kind, id, ok = true, note = "null") => `select 'A:' || public.request_answer('${kind}', ${id}, ${ok}, ${note})`;
 test("358: a payslip made by staff is not paid before the Director approves it", { skip }, () => {
   assert.throws(() => act358([[HR, issue], [HR, pay]]), /waits for the Director/);
@@ -1651,6 +1656,7 @@ test("a day off leaves only Messages", { skip }, () => {
   const me = (who) => `reset role; select set_config('request.jwt.claims', '${JSON.stringify({ sub: U[who], role: "authenticated" })}', true) \\g /dev/null\nset local role authenticated;\n`;
   const go = (q) => as("boss", sys(`insert into public.outlets (id, code, name, status) values ('${O1}', 'SHOP-D1', 'D1', 'active');
     insert into public.employees (id, employee_no, first_name, last_name, position, status, profile_id) values ('${A}', 'EOID-2026-0901', 'Ana', 'Off', 'CASHIER', 'active', '${U.money}'), ('${B}', 'EOID-2026-0902', 'Ben', 'Cover', 'HELPER', 'active', '${U.shop}');
+    set local session_replication_role = replica; update public.employees set profile_id = null where profile_id in ('${U.money}', '${U.shop}') and id not in ('${A}', '${B}'); set local session_replication_role = origin; -- one employee for each login
     update public.profiles set modules = '{customers,invoices,payments,money}', role = 'staff' where id = '${U.money}';
     insert into public.outlet_staff (outlet_id, employee_id) values ('${O1}', '${A}')`) + q).split("\n").pop();
   const off = (from = 0, until = 3, cover = `'${B}'`) => `${me("boss")}select public.staff_off_range('${A}', public.manila_today() + ${from}, public.manila_today() + ${until}, ${cover}) \\g /dev/null\n`;
@@ -1752,7 +1758,7 @@ test("364: a blacklisted employee: the Director withdraws the full amount once, 
   assert.throws(() => act364([[HR, "select public.blacklist_employees()"]]), /Only EMON HASAN/);
 });
 test("364: the old way to pay leaves the money that is set aside; a deleted payment leaves matching records", { skip }, () => {
-  const B = U.boss, old = (n) => `select 'O:' || amount from public.pay_salary('60000000-0000-4000-8000-0000000000e1', ${n}, null, 'Cash', null, null, '')`;
+  const B = U.boss, old = (n) => `reset role; select 'O:' || amount from public.pay_salary('60000000-0000-4000-8000-0000000000e1', ${n}, null, 'Cash', null, null, '')`;
   assert.throws(() => act364([[B, take(600)], [B, old(500)]]), /PHP 600.00 of this salary is set aside/);
   assert.match(act364([[B, take(600)], [B, old(400)]]), /O:400.00/);
   assert.throws(() => act364([[B, `select public.salary_account_hold('${EMP}', true, 'because')`], [B, old(5)]]), /on hold/);
@@ -1801,6 +1807,20 @@ test("366: a correction is a new credit or debit; what is not in the account goe
   assert.equal(at_("B"), at_("A")); assert.ok(at_("C") - at_("B") >= 40, out); assert.ok(at_("D") < at_("C"), out);
   assert.throws(() => act364([verify(`'${S2}'`), [HR, `select public.salary_correct('${S2}', 'debit', 5, 'because')`]]), /Only the Director/);
   assert.throws(() => act364([[B, "update public.salary_fixes set amount = 1"]]), /permission denied/);
+});
+
+// SQL 371: the rights behind the rules
+test("371: a visitor has no right on a table, and a login cannot empty one", { skip }, () => {
+  const rights = (who, kind) => run(at(NAME), `select coalesce(string_agg(distinct table_name, ',' order by table_name), '') from information_schema.role_table_grants where table_schema = 'public' and grantee = '${who}' ${kind}`).trim();
+  assert.equal(rights("anon", ""), "company_settings,job_positions,office_hours"); assert.equal(rights("anon", "and privilege_type <> 'SELECT'"), "");
+  assert.equal(rights("authenticated", "and privilege_type in ('TRUNCATE', 'TRIGGER', 'REFERENCES')"), "");
+  assert.match(run(at(NAME), "begin; create table public.t371 (a int); set local role anon; do $x$ begin perform 1 from public.t371; exception when insufficient_privilege then perform set_config('t.r', 'NO', true); end $x$; select current_setting('t.r', true); rollback"), /NO/);
+});
+test("371: a salary is paid only with the checks, and not by its owner", { skip }, () => {
+  const B = U.boss, own = ["", asSystem(`update public.employees set profile_id = '${HR}' where id = '${EMP}'`)];
+  assert.throws(() => act364([[B, "select public.pay_salary('60000000-0000-4000-8000-0000000000e1', 5, null, 'Cash', null, null, '')"]]), /permission denied/);
+  assert.throws(() => act364([own, [B, take(600)], [HR, paid364()]]), /your own salary/);
+  assert.match(act364([own, [B, take(600)], [B, paid364()]]), /P:paid/); assert.match(act364([[B, take(600)], [HR, paid364()]]), /P:paid/);
 });
 
 // SQL 368: an advance comes off the salary by itself and is linked; one running REFERENCE for credits and debits; a locked Account No
