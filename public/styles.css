@@ -8760,6 +8760,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sd details { margin-top: 10px; } .sd summary { width: max-content; padding: 6px 0; color: #1d4fb0; font-size: 14px; font-weight: 600; cursor: pointer; }
 .sd-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 420px; margin-top: 4px; } .sd-cal > * { padding: 7px 0; border-radius: 8px; font-size: 13px; font-style: normal; text-align: center; } .sd-cal > em { padding: 2px 0; color: var(--eo-soft); font-size: 12px; } .sd-cal > i:not([class^="d-"]) { color: var(--eo-soft); }
 .sd p { margin: 10px 0 0; color: var(--eo-soft); font-size: 13px; }
+.pay-form #psDays { grid-column: 1 / -1; } .pay-form #psDays:empty { display: none; } .pay-form .sd { margin: 2px 0 6px; }
 @media (max-width: 520px) { .sd-n { grid-template-columns: 1fr 1fr; } }
 .psv-days { margin: 1mm 0 0; }
 /* in the transaction page the days stand in their own card */

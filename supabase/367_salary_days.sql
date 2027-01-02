@@ -23,7 +23,7 @@ revoke all on public.salary_days from anon, authenticated; -- read only through 
 
 -- the days of one employee in one month, up to today
 create or replace function private.salary_days_count(p_employee uuid, p_month date) returns jsonb
-language sql stable security definer set search_path = '' set timezone to 'Asia/Manila' as $$
+language sql stable security definer set search_path = '' set timezone to 'Asia/Manila' set jit to off as $$
   with e as (select x.* from public.employees x where x.id = p_employee),
   m as (select date_trunc('month', p_month)::date a, (date_trunc('month', p_month) + interval '1 month - 1 day')::date z),
   first_move as (select (array_agg(t.to_kind <> 'none' or coalesce(nullif(t.from_place, ''), 'NO WORK PLACE') <> 'NO WORK PLACE' order by t.moved_at))[1] as placed from public.employee_transfers t where t.employee_id = p_employee),
