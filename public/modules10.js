@@ -1420,7 +1420,7 @@
   }
 
   // 3.41: the order's status, under the title of a print
-  const ST_PRINT = { pending: "CREATE ORDER (WAITING FOR APPROVAL)", approved: "APPROVED", completed: "COMPLETED", cancelled: "CANCELLED" };
+  const ST_PRINT = { pending: "WAITING FOR APPROVAL", approved: "APPROVED", completed: "COMPLETED", cancelled: "CANCELLED" };
   // 3.41 Download All Details: everything of the order in one PDF, on as few pages as it takes (1 page for a small order):
   // the order and its lines, every box (no empty lines), the invoice, the delivery, the photos and the approval signature
   function allPages(o, inv, boxes, urls) {

@@ -1207,8 +1207,8 @@
     const loc = String(o.address || "").split(",").slice(-2).join(",").trim() || o.address || "";
     const period = `${monName} ${yy}${isNow ? ` (1 – ${N})` : ""}`;
     // the company letterhead; on the right the shop and the month
-    const head = (title) => E.printHead(title, `<div class="soa-no"><small>Shop</small><b class="mono">${esc(code)}</b><small>${esc(period)}</small></div>`);
-    const info = `<div class="pn-info"><span><small>Shop</small><b>${esc(name && name !== code ? `${code} · ${name}` : code)}</b></span>${loc ? `<span><small>Location</small><b>${esc(loc)}</b></span>` : ""}<span><small>Period</small><b>${esc(`${mon} 1 – ${N}, ${yy}`)}</b></span><span><small>Days recorded</small><b>${nRec} of ${N}</b></span></div>`;
+    const head = (title) => E.printHead(title, `<div class="soa-no"><small>Store</small><b class="mono">${esc(code)}</b><small>${esc(period)}</small></div>`);
+    const info = `<div class="pn-info"><span><small>Store</small><b>${esc(name && name !== code ? `${code} · ${name}` : code)}</b></span>${loc ? `<span><small>Location</small><b>${esc(loc)}</b></span>` : ""}<span><small>Period</small><b>${esc(`${mon} 1 – ${N}, ${yy}`)}</b></span><span><small>Days recorded</small><b>${nRec} of ${N}</b></span></div>`;
     const figs = (list) => `<div class="pn-figs">${list.map(([l, v, sub, cls]) => `<div><small>${esc(l)}</small><b${cls ? ` class="${cls}"` : ""}>${esc(v)}</b><span>${esc(sub || "")}</span></div>`).join("")}</div>`;
     const sec = (title, note, body) => `<div class="soa-sec pn-sec"><h4>${esc(title)}${note ? ` <small>${esc(note)}</small>` : ""}</h4>${body}</div>`;
     const INK = "#1d4fb0", SOFT = "#b8c7e6", AXIS = "#e3e8f1", MUTED = "#6b7891", GOLD = "#e2b33c";
@@ -1312,7 +1312,7 @@
   const loadBoss = async (more = []) => { await E.loadSignatures?.().catch(() => {}); const id = E.directorId?.(BOSS); await E.loadSigners?.([id, ...more].filter(Boolean)).catch(() => {}); return id; };
   const dsrNo = (o, d) => `${String(o.code || "").toUpperCase()}-${String(d || "").replace(/-/g, "")}`; // 3.99.375: SHOP-1-20261119 (SQL 165)
   // 3.99.813: VERIFIED in the light fine lines of the papers' hidden names, only above the name of EMON HASAN, who signs over it:
-  // the Daily Sales Report and the Outlet Statement, no paper without his name (his wish).
+  // the Daily Sales Report and the Store Statement, no paper without his name (his wish).
   // A month is VERIFIED when he verified each of its reports; the days before Verify Sales began (314) were never asked and
   // count as they do in the office's books, but a month with no verified report has no mark
   const verifiedMark = () => { const v = E.hiddenWord("VERIFIED", 62); return `<img class="dsr-hand" src="${v.src}" alt="" style="width:${v.W}mm;height:${v.H}mm">`; };
@@ -1641,7 +1641,7 @@
     $$("a", el).forEach((x) => x.addEventListener("click", () => m.close()));
   }
 
-  // 3.99.164: the OUTLET STATEMENT in a document layout: the company head, the shop, 5 summary boxes, the daily sales,
+  // 3.99.164: the STORE STATEMENT in a document layout: the company head, the shop, 5 summary boxes, the daily sales,
   // the expenses, the cash out and the account payments (each a table with its total), and the signatures. A long month
   // goes on to the next page (the table head is repeated there).
   async function printSoa(o, m, d) {
@@ -1656,7 +1656,7 @@
     const sdate = (x) => String(mdy(x) || "").replace(/^([A-Za-z]{3})[A-Za-z]*/, "$1");
     // the blocks of the statement, each with its height in "rows" (to fill the pages)
     const blocks = [];
-    const head = `${E.printHead("OUTLET STATEMENT", `<div class="soa-no"><small>Statement No</small><b class="mono">${esc(soaNo)}</b><small>${esc(E.monthText(m))}</small></div>`)}`;
+    const head = `${E.printHead("STORE STATEMENT", `<div class="soa-no"><small>Statement No</small><b class="mono">${esc(soaNo)}</b><small>${esc(E.monthText(m))}</small></div>`)}`;
     const info = `<div class="soa-info">
         <div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div>
         <div><small>Period</small><b>${esc(E.monthText(m))}</b></div>

@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.925"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.926"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.925"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.926"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -405,7 +405,7 @@
   const stamp = (d = new Date()) => `${mdy(isoDay(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const dateTime = (iso) => { if (!iso) return ""; const d = new Date(iso), h = d.getHours(); return `${mdy(isoDay(d))} ${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? "AM" : "PM"}`; };
   // Dates the database writes as "20 Jun 2026" (record verification) show as JUNE 20 2026 too.
-  const fixDates = (v) => String(v ?? "").replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g,
+  const fixDates = (v) => String(v ?? "").replace(/^\d{4}-\d{2}-\d{2}$/, (d) => mdy(d)).replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g,
     (_, d, m, y) => `${MON.find((x) => x.startsWith(m.toUpperCase()))}\u00a0${pad(d)}\u00a0${y}`);
   // The website (config.js): its name for printed headers, and a link for the screens anyone can see.
   const siteName = () => String(C.company.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -4352,7 +4352,9 @@
       const rows = lines.map((el) => ({ el, o: look(el) })).filter((x) => x.o.n > 0);
       const least = nm.size * 0.56, wide = Math.max(ink(nm, nm.gap) * nm.size, ...rows.map((x) => ink(x.o, 0) * least));
       put(b, edges(nm, (wide / nm.size - ink(nm, 0)) / nm.n));
+      const eoid = rows.some((x) => /^EOID/i.test(x.el.textContent.trim()));
       rows.forEach(({ el, o }) => {
+        if (!eoid && wide > ink(o, 0.3) * nm.size * 0.8) return put(el, { "font-size": `${((nm.size * 0.8) / base).toFixed(4)}em`, ...edges(o, 0.06) }); // only a date under a long name: not pulled apart
         let size = Math.min(nm.size * 0.8, Math.max(least, wide / ink(o, 0.06)));
         if (wide / size - ink(o, 0) > 0.25 * o.n) size = nm.size * 0.95; // a long name: larger letters, less space between
         put(el, { "font-size": `${(size / base).toFixed(4)}em`, ...edges(o, (wide / size - ink(o, 0)) / o.n) });
@@ -4515,7 +4517,7 @@
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .inv-sealsig")];
           const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
           const cut = blocks.find(el => {
-            // 3.99.818: .soa-flow (the Outlet Statement): a long table fills this page and goes on to the next, never moved whole
+            // 3.99.818: .soa-flow (the Store Statement): a long table fills this page and goes on to the next, never moved whole
             if (el.matches(".soa-flow, .soa-flow > table, .soa-doc")) return false;
             if (el.closest(".soa-flow > table > tfoot")) return el.getBoundingClientRect().bottom > bottom;
             if (el.closest("thead,tfoot") || furniture.some(f => f.contains(el))) return false;
@@ -4872,7 +4874,7 @@
       const line = [opts.headNo?.[1] ? `${esc(opts.headNo[0])} <b>${esc(opts.headNo[1])}</b>` : "", heads.length ? `TRX ID <b>${esc(own)}</b>` : ""].filter(Boolean).join(" · ");
       if (line) $$(".ph2", page).forEach((h) => { headLine(h).lastElementChild.innerHTML = line; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
-      const up = own && page.querySelector(".inv-top > span")?.textContent.includes(own);
+      const up = own && $$(".inv-top > span, .pcell .pv", page).some((x) => x.textContent.includes(own));
       if (tx) tx.innerHTML = [own && !heads.length && !up ? `TRX ID <b>${esc(own)}</b>` : ""].join("");
     });
     drawTrx();
@@ -5050,6 +5052,7 @@
     const E = window.EO;
     const th = (c, num) => `<th class="${num ? "num" : ""}">${esc(c)}</th>`, td = (v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`;
     const name = title.toUpperCase();
+    if (rows.length) cols = cols.filter((c) => c.html || rows.some((r) => String(c.get(r) ?? "").trim())); // no empty column
     return E.pagedDoc({
       head: E.printHead(name), contHead: E.printHead(name),
       top: details ? E.box(range, `<div class="pgrid2">${details.map(([k, v]) => E.cell(k, v)).join("")}</div>`) : "",
