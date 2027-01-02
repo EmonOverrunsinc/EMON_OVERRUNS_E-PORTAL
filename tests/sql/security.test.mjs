@@ -788,6 +788,46 @@ test("Internet bill of a store: number and days are kept, only the Director corr
   assert.throws(() => last(ok, add(), `reset role; select set_config('request.jwt.claims', '{"sub":"${U.money}","role":"authenticated"}', true) \\g /dev/null\nset local role authenticated;`, edit()), /Only the Director/);
 });
 
+test("Internet connection and pay lock: no second payment of the internet or the rent before its date", { skip }, () => {
+  const SHOP = "50000000-0000-4000-8000-0000000000c2", D = "(now() at time zone 'Asia/Manila')::date", M = `date_trunc('month', ${D})::date`;
+  const raw = (sql) => `reset role; set local session_replication_role = replica; ${sql} set local session_replication_role = origin; set local role authenticated;`;
+  const shop = (rent = 1000, day = 1) => raw(`insert into public.outlets (id, code, name, monthly_rent, rent_day) values ('${SHOP}', 'SHOP-C2', 'TEST', ${rent}, ${day});`);
+  const last = (...sql) => as("boss", sql.join("\n")).split("\n").filter(Boolean).pop();
+  const conn = (no = "acc 1", id = "null", place = `'${SHOP}'`) => `select public.net_connection_save(${place}, ${id}, '${no}', 'Smart Home Wifi');`;
+  const pay = (day = D, no = "ACC 1") => `insert into public.outlet_expenses (outlet_id, exp_date, kind, amount, bill, bill_no, valid_days) values ('${SHOP}', ${day}, 'bills', 999, 'internet', '${no}', 30);`;
+  const rent = (amount = 1000, day = D) => `insert into public.outlet_expenses (outlet_id, exp_date, kind, amount) values ('${SHOP}', ${day}, 'rent', ${amount});`;
+  assert.equal(last(shop(), conn(), pay(), "select bill_name || ' ' || bill_no from public.outlet_expenses where bill = 'internet';"), "SMART HOME WIFI ACC 1");
+  assert.throws(() => last(shop(), conn(), pay(), pay()), /internet is paid/);
+  assert.throws(() => last(shop(), conn(), pay(), pay(D, "ANOTHER")), /internet is paid/); // another number does not open it
+  assert.throws(() => last(shop(), pay(`${D} - 29`), pay()), /internet is paid/); // no connection saved yet
+  assert.equal(last(shop(), conn(), pay(`${D} - 30`), pay(), "select count(*) from public.outlet_expenses where bill = 'internet';"), "2"); // on the day itself
+  assert.throws(() => last(shop(), conn(), pay(`${D} + 1`)), /future/);
+  // a corrected connection stays paid; a new one has its own bill
+  const own = `(select id from public.net_connections where outlet_id = '${SHOP}' and ended_at is null)`;
+  assert.throws(() => last(shop(), conn(), pay(), conn("ACC 2", own), pay(D, "ACC 2")), /internet is paid/);
+  assert.equal(last(shop(), pay(), raw("update public.outlet_expenses set created_at = now() - interval '1 hour' where bill = 'internet';"), conn("ACC 2"), pay(D, "ACC 2"), "select count(*) from public.outlet_expenses where bill = 'internet';"), "2");
+  assert.throws(() => last(shop(), conn(" ")), /Account No/);
+  assert.throws(() => last(shop(), `reset role; select set_config('request.jwt.claims', '{"sub":"${U.money}","role":"authenticated"}', true) \\g /dev/null\nset local role authenticated;`, conn()), /Not allowed/);
+  assert.throws(() => last(shop(), conn(), "delete from public.net_connections;"), /permission denied/);
+  // the rent: the rest of a part payment is open, a paid month is not
+  const rents = `select count(*) from public.outlet_expenses where outlet_id = '${SHOP}' and kind = 'rent';`;
+  assert.equal(last(shop(), rent(400), rent(600), rents), "2");
+  assert.throws(() => last(shop(), rent(400), rent(600), rent(1)), /Next rent/);
+  assert.equal(last(shop(0), rent(), rent(), rents), "2"); // no rent is set for the store
+  // the month before is paid: this month's rent opens on its date
+  const before = raw(`insert into public.outlet_expenses (outlet_id, exp_date, kind, amount) values ('${SHOP}', ${M} - 3, 'rent', 1000);`);
+  assert.equal(last(shop(), before, rent(), rents), "2");
+  if (Number(last(`select extract(day from ${D})::int;`)) < 28) { assert.throws(() => last(shop(1000, 31), before, rent()), /Next rent/); assert.equal(last(shop(1000, 31), rent(), rents), "1"); }
+  // the warning: 2 days before and on the day
+  const warn = (ago) => last(shop(), conn(), raw(pay(`${D} - ${ago}`)), "reset role; select private.bill_warning();");
+  assert.deepEqual([27, 28, 29, 30, 31].map(warn), ["0", "1", "0", "1", "0"]);
+  // the office
+  const office = `select public.office_expense_save(null, '{"category":"internet","paid_to":"PLDT","amount":"500","bill_no":"ACC 9","valid_days":"30","sure":true}'::jsonb || jsonb_build_object('date', ${D}));`;
+  assert.equal(last(conn("ACC 9", "null", "null"), office, "select bill_name from public.office_expenses where bill_no = 'ACC 9';"), "SMART HOME WIFI");
+  assert.throws(() => last(conn("ACC 9", "null", "null"), office, office), /internet is paid/);
+  assert.match(last(office, raw("update public.office_expenses set status = 'cancelled';"), office), /OEX-/); // a cancelled bill does not lock
+});
+
 test("Office Ledger: the office writes and reads it, nothing is deleted, the Budget and the Analysis count it once", { skip }, () => {
   const SHOP = "50000000-0000-4000-8000-000000000001", E1 = "40000000-0000-4000-8000-0000000000b1", D = "(now() at time zone 'Asia/Manila')::date", OFFICE = "REGIONAL OFFICE MANILA";
   const setup = (place, more = "") => `reset role; create or replace function public.esign_ok() returns boolean language sql stable as 'select true'; set local session_replication_role = replica;

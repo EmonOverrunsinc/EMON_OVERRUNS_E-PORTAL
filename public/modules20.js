@@ -293,12 +293,13 @@
     E.shell("officeledger", "Office Ledger", `<div id="olBody">${busy()}</div>`);
     const now = E.isoToday().slice(0, 7), first = nextMonth(now, -11), m = /^\d{4}-\d\d$/.test(month || "") && month <= now && month >= first ? month : now;
     const here = E.stillHere();
-    const [r, b, pay, fl, net] = await Promise.all([
+    const [r, b, pay, fl, bills, conns] = await Promise.all([
       E.allRows(() => sb.from("office_expenses").select("*").gte("exp_date", `${m}-01`).lt("exp_date", `${nextMonth(m, 1)}-01`).order("exp_date").order("exp_no").order("id")),
       sb.rpc("budget_month", { p_month: `${m}-01` }), boss ? salaryLines(`${m}-01`, `${nextMonth(m, 1)}-01`) : { rows: [] },
       E.allRows(() => sb.from("attachments").select("*").eq("owner_type", "office_expense").gte("created_at", `${m}-01T00:00:00+08:00`).order("created_at").order("id")),
-      // 3.99.882: the last internet bill of the office (SQL 360), from any month; undefined = that update is not on the server yet
-      sb.from("office_expenses").select("*").eq("category", "internet").eq("status", "saved").not("valid_days", "is", null).order("exp_date", { ascending: false }).order("created_at", { ascending: false }).limit(1).then((x) => (x.error ? undefined : x.data?.[0] || null), () => undefined)]);
+      // 3.99.882: the internet bills of the office (SQL 360), from any month; undefined = that update is not on the server yet
+      sb.from("office_expenses").select("*").eq("category", "internet").eq("status", "saved").not("valid_days", "is", null).order("exp_date", { ascending: false }).order("created_at", { ascending: false }).limit(24).then((x) => (x.error ? undefined : x.data || []), () => undefined),
+      E.net.conns(null)]); // 3.99.926: its connection (SQL 373); null = not on the server yet
     if (!here()) return;
     if (r.error) {
       const old = /PGRST20[25]|42P01|schema cache|does not exist/i.test(`${r.error.code} ${r.error.message}`);
@@ -317,11 +318,11 @@
     const area = budgetArea("expenses", "Office Expenses", [{ line: "expenses", budget: mine?.budget, spent }]);
     const also = lines.filter((l) => ["office", "suppliers"].includes(l.line) || (l.line === "salaries" && !!pay.error));
     const go = (x, dir) => `<a class="btn small icon" href="#officeledger/${x}" aria-label="${esc(monthText(x))}">${ic(dir)}</a>`;
-    const ns = E.net.state(net);
+    const inet = E.net.now(conns, bills), ns = inet.state;
     const byKind = Object.entries(kinds).sort((x, y) => y[1] - x[1]);
     $("#olBody").innerHTML = `
       <div class="bg-top"><div class="bg-month">${m > first ? go(nextMonth(m, -1), "back") : ""}<span><b>${esc(monthText(m))}</b><small>${E.many(live.length, "expense")}${pay.rows.length ? `, ${E.many(pay.rows.length, "salary payment")}` : ""}</small></span>${m < now ? go(nextMonth(m, 1), "next") : ""}</div>
-        <div class="btnrow net-row">${net ? E.pill(ns.k === "unpaid" ? "pending" : ns.k, `INTERNET ${ns.text}`) : ""}${write && net !== undefined ? `<button type="button" class="btn" id="olNet">${ic("globe")} Pay Internet</button>` : ""}${write ? `<button type="button" class="btn primary" id="olAdd">${ic("plus")} Add Expense</button>` : ""}</div></div>
+        <div class="btnrow net-row">${inet.conn ? E.pill(ns.k === "unpaid" ? "pending" : ns.k, `${ns.say} · ${ns.text}`) : ""}${write && bills !== undefined ? `<button type="button" class="btn" id="olNet">${ic(ns.icon)} ${inet.conn ? "Internet" : "Add Connection"}</button>` : ""}${write ? `<button type="button" class="btn primary" id="olAdd">${ic("plus")} Add Expense</button>` : ""}</div></div>
       <section class="bg-card bg-all ${area.state}"><div><header><h3>Office Expenses</h3>${E.pill(...BUDGET_MARK[area.state])}</header>${budgetTop(area)}<footer><a class="btn small" href="#budget/${m}">${ic("wallet")} Open Budget</a></footer></div>
         <div class="bg-side">${byKind.length ? byKind.map(([k, v]) => `<p><span>${esc(SPENT_ON[k] || k)}</span><b>${bphp(v)}</b></p>`).join("") : "<p><span>No expense in this month yet.</span></p>"}
           ${pay.rows.length ? `<p><span>Salaries</span><b>${bphp(salaries)}</b></p><p class="ol-all"><span>All together</span><b>${bphp(spent + salaries)}</b></p>` : ""}</div></section>
@@ -332,21 +333,27 @@
         { label: "Amount", num: true, html: (x) => (x.status === "cancelled" ? `<s>${bpeso(x.amount)}</s>` : `<b>${bpeso(x.amount)}</b>`) }, { label: "Total", num: true, get: (x) => bpeso(x.run) }], rows, onRow: true, limit: 50, empty: write ? "No expense yet. Press Add Expense." : "No expense in this month." })}</div>
       ${boss ? "" : `<p class="ol-say">Salaries are counted by themselves. Do not write them here.</p>`}
       ${also.length ? `<h2 class="bg-h">Also in the Office Budget</h2><section class="bg-card"><p class="ol-say">Counted from their own pages. Do not write them here again.</p><div class="bg-list">${also.map((l) => `<p><span>${esc(l.label)}</span><b>${bphp(l.spent)}</b></p>`).join("")}</div></section>` : ""}`;
-    if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m, null, net !== undefined);
-    if ($("#olNet")) $("#olNet").onclick = () => officeExpense(null, m, net ? { ...net, amount: E.eyeOpen() ? net.amount : "" } : {}, true);
+    if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m, null, bills !== undefined);
+    if ($("#olNet")) $("#olNet").onclick = () => {
+      const last = inet.last, pay = (conn) => officeExpense(null, m, last ? { ...last, amount: E.eyeOpen() ? last.amount : "", conn } : { conn }, true), done = () => V.officeledger(m);
+      if (!inet.conn) return conns ? E.net.connForm("Office", null, null, done) : pay();
+      E.net.window("Office", null, inet, { rows: bills || [], pay: () => pay(conns ? inet.conn : null), receipt: (x) => officeNet(x, inet.conn), done, money: bphp });
+    };
     E.bindGrid($("#olRows"), rows, (x) => (x.salary ? (location.hash = `payslip/${x.salary}`) : showExpense(x, filesOf(x), m, boss, write)));
     E.setRecords(`Expenses: ${live.length}`);
   };
+  const officeNet = (x, conn) => E.net.receipt({ code: "OFFICE", name: "MANILA OFFICE", office: true }, x, conn);
   function showExpense(x, files, m, boss, write) {
     const off = x.status === "cancelled", own = x.created_by === E.meId() && E.isoDay(new Date(x.created_at)) === E.isoToday();
     const row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
     const w = E.modal(`Office Expense ${esc(x.exp_no)}`, `<table class="grid"><tbody>${row("Amount", `<b>${bphp(x.amount)}</b>`)}${row("Date", esc(mdy(x.exp_date)))}${row("Type", esc(SPENT_ON[x.category] || x.category))}${row("Paid To", esc(x.paid_to))}${row("Paid By", esc(PAID_BY[x.method] || x.method))}
-        ${x.valid_days ? row("Internet Number", esc(x.bill_no)) + row("Days Paid", `${x.valid_days} · ${E.net.state(x).text}`) : ""}${row("Reference No", esc(x.reference_no || ""))}${row("Note", esc(x.note || ""))}${row("Written By", `${esc(x.created_by_name || "")} · ${esc(E.dateTime(x.created_at))}`)}${x.corrected_at ? row("Corrected", esc(E.dateTime(x.corrected_at))) : ""}
+        ${x.valid_days ? row("Service", esc(x.bill_name || "")) + row("Account No", esc(x.bill_no)) + row("Days Paid", `${x.valid_days} · ${E.net.state(x).text}`) : ""}${row("Reference No", esc(x.reference_no || ""))}${row("Note", esc(x.note || ""))}${row("Written By", `${esc(x.created_by_name || "")} · ${esc(E.dateTime(x.created_at))}`)}${x.corrected_at ? row("Corrected", esc(E.dateTime(x.corrected_at))) : ""}
         ${off ? row("Cancelled", `${esc(x.cancelled_by_name || "")} · ${esc(E.dateTime(x.cancelled_at))}<br>${esc(x.cancel_note || "")}`) : ""}</tbody></table><h4 class="bg-g">Receipt</h4>${E.filesHtml(files, "No receipt photo.")}`,
-      `${boss && !off ? `<button type="button" class="btn danger" id="oxOff">Cancel Expense</button>` : ""}${write && !off && (boss || own) ? `<button type="button" class="btn" id="oxFix">${ic("edit")} Edit</button>` : ""}<button type="button" class="btn primary" data-x>Close</button>`, { wide: true });
+      `${x.valid_days && !off ? `<button type="button" class="btn" id="oxRec">${ic("print")} Receipt</button>` : ""}${boss && !off ? `<button type="button" class="btn danger" id="oxOff">Cancel Expense</button>` : ""}${write && !off && (boss || own) ? `<button type="button" class="btn" id="oxFix">${ic("edit")} Edit</button>` : ""}<button type="button" class="btn primary" data-x>Close</button>`, { wide: true });
     E.bindFiles(w.el);
     $("[data-x]", w.el).onclick = w.close;
     if ($("#oxFix", w.el)) $("#oxFix", w.el).onclick = () => { if (boss && !E.eyeOpen()) return E.toast("Press Show Amounts first.", true); w.close(); officeExpense(x, m, null, "valid_days" in x); };
+    if ($("#oxRec", w.el)) $("#oxRec", w.el).onclick = () => { w.close(); officeNet(x); };
     if ($("#oxOff", w.el)) $("#oxOff", w.el).onclick = () => { w.close(); cancelExpense(x, m); };
   }
   function cancelExpense(x, m) {
@@ -365,17 +372,18 @@
   // pay (3.99.882): Pay Internet: the last internet bill, its number and company are filled in; net: SQL 360 is on the server
   function officeExpense(x, m, pay = null, net = false) {
     const v = (k) => esc(x?.[k] ?? (pay && ["amount", "paid_to"].includes(k) ? pay[k] : "") ?? ""), opts = (list, on) => Object.entries(list).map(([k, l]) => `<option value="${k}"${k === on ? " selected" : ""}>${esc(l)}</option>`).join("");
-    const w = E.modal(x ? `Edit ${esc(x.exp_no)}` : pay ? "Office · Pay Internet" : "Add Office Expense", `<div class="formgrid ol-form">
+    const conn = pay?.conn; // 3.99.926: Pay Bill: the type and who is paid come from the connection
+    const w = E.modal(x ? `Edit ${esc(x.exp_no)}` : pay ? "Office · Pay Internet Bill" : "Add Office Expense", `<div class="formgrid ol-form">
         <div><label for="oxDate">Date *</label><input id="oxDate" type="date" max="${E.isoToday()}" value="${x ? v("exp_date") : pay || m === E.isoToday().slice(0, 7) ? E.isoToday() : `${m}-01`}"></div>
         <div><label for="oxAmt">Amount *</label><input id="oxAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${v("amount")}"></div>
-        <div><label for="oxKind">Type *</label><select id="oxKind">${x ? "" : `<option value="">Choose</option>`}${opts(SPENT_ON, pay ? "internet" : x?.category)}</select></div>
-        <div><label for="oxWho">Paid To *</label><input type="text" id="oxWho" maxlength="120" value="${v("paid_to")}"></div>
+        ${conn ? E.net.box(conn) : ""}<div${conn ? " hidden" : ""}><label for="oxKind">Type *</label><select id="oxKind">${x ? "" : `<option value="">Choose</option>`}${opts(SPENT_ON, pay ? "internet" : x?.category)}</select></div>
+        <div${conn ? " hidden" : ""}><label for="oxWho">Paid To *</label><input type="text" id="oxWho" maxlength="120" value="${conn ? esc(conn.service) : v("paid_to")}"></div>
         <div><label for="oxHow">Paid By *</label><select id="oxHow">${opts(PAID_BY, x?.method || pay?.method || "cash")}</select></div>
         <div><label for="oxRef">Reference No</label><input type="text" id="oxRef" maxlength="80" value="${v("reference_no")}"></div>
-        ${net ? `<div class="span2 formgrid ol-form" id="nbBox" hidden>${E.net.fields(x || pay)}<div class="span2 ol-prev">${ic("globe")} Internet <b id="nbExp"></b></div></div>` : ""}
+        ${net ? `<div class="span2 formgrid ol-form" id="nbBox" hidden>${conn ? E.net.days(pay.valid_days) : E.net.fields(x || pay)}<div class="${conn ? "" : "span2 "}ol-prev">${ic("plug")} Connected Until <b id="nbExp"></b></div></div>` : ""}
         <div class="span2"><label for="oxNote">Note</label><input type="text" id="oxNote" maxlength="500" value="${v("note")}"></div>
         <div class="span2"><label for="oxPic">${x ? "Add Receipt Photo" : "Receipt Photo"}</label><input id="oxPic" type="file" accept="image/*,application/pdf" multiple></div>
-      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="oxSave">${ic("check")} Save</button>`, { wide: true });
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="oxSave">${ic("check")} ${conn ? "Pay Bill" : "Save"}</button>`, { wide: true });
     const val = (id) => $(id, w.el).value.trim(), stop = (id, say) => { $(id, w.el).focus(); E.toast(say, true); };
     $("[data-x]", w.el).onclick = w.close;
     const kind = $("#oxKind", w.el), box = $("#nbBox", w.el);
@@ -388,8 +396,8 @@
       if (!data.category) return stop("#oxKind", "Choose the type.");
       if (!data.paid_to) return stop("#oxWho", "Enter who was paid.");
       if (box && !box.hidden) {
-        if (x?.category === "internet" && !x.bill_no && !val("#nbNo")) data.bill_no = "";
-        else { const bill = E.net.read(w.el); if (!bill) return; Object.assign(data, bill); }
+        if (x?.category === "internet" && !x.bill_no && !conn && !val("#nbNo")) data.bill_no = "";
+        else { const bill = E.net.read(w.el, conn); if (!bill) return; Object.assign(data, bill); }
       }
       btn.disabled = true;
       // a salary is in the book already; only EMON HASAN sees salaries, so only he is asked
@@ -409,6 +417,7 @@
       w.close(); E.toast(failed ? `Saved; ${E.many(failed, "photo")} could not be uploaded.` : `${r.no} saved.`, !!failed);
       const to = data.date.slice(0, 7);
       if (to === m) V.officeledger(m); else location.hash = `officeledger/${to}`;
+      if (conn) { const { data: paid } = await sb.from("office_expenses").select("*").eq("id", r.id).maybeSingle(); if (paid) officeNet(paid, conn); }
     };
   }
 

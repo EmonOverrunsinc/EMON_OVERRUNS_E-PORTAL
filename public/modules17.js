@@ -89,7 +89,7 @@
     : rs.k === "unpaid" ? `<span class="pill ol-rent ${rs.paidAmt > 0 ? "pending" : "due"}"><small>${rs.paidAmt > 0 ? "UNPAID" : `DUE · ${dDay(rs.due)}`}</small><b>PHP ${peso(rs.left)}</b></span>` : "";
   const rentLine = (rs) => rs.k === "paid" ? `PAID ${dDay(rs.last)}${rs.next ? ` · NEXT RENT ${dDay(rs.next)}` : ""}` : rs.k === "overdue" ? `OVERDUE PHP ${peso(rs.left)} · ${dDay(rs.due)}`
     : rs.k === "unpaid" ? (rs.paidAmt > 0 ? `UNPAID PHP ${peso(rs.left)}` : `DUE PHP ${peso(rs.left)} · ${dDay(rs.due)}`) : "";
-  const rentState = (o, exps, m) => {
+  const rentState = (o, exps, m, before = 0) => { // before: the rent paid in the month before
     const rents = exps.filter((x) => x.kind === "rent"), paidAmt = rents.reduce((s, x) => s + num(x.amount), 0), rent = num(o.monthly_rent);
     const last = rents.map((x) => x.exp_date).sort().pop();
     // 3.99.731: once paid, the next rent date (next month's due day)
@@ -99,33 +99,101 @@
     if (!rent) return { k: "none", label: "NO RENTAL", short: "", left: 0 };
     const day = Math.min(Number(o.rent_day) || 1, Number(monthEnd(m).slice(8)));
     const due = `${m}-${String(day).padStart(2, "0")}`, left = rent - paidAmt, part = rents.length > 0;
+    // 3.99.926: the month before is paid: this month's rent opens on its date (the server keeps the same rule, SQL 373)
+    const wait = m === monthNow() && !part && before >= rent - 0.005 && due > today();
     return due < today() ? { k: "overdue", label: `DUE ${mdy(due)} · OVERDUE`, short: part ? "RENT PARTLY PAID" : "RENT OVERDUE", left, paidAmt, rent, due }
-      : { k: "unpaid", label: `DUE ${mdy(due)}`, short: part ? "RENT PARTLY PAID" : "RENT NOT PAID", left, paidAmt, rent, due };
+      : { k: "unpaid", label: `DUE ${mdy(due)}`, short: part ? "RENT PARTLY PAID" : "RENT NOT PAID", left, paidAmt, rent, due, wait, next: wait ? due : "" };
   };
+  const rentBefore = (id) => { const d = new Date(`${monthNow()}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1);
+    return sb.from("outlet_expenses").select("amount").eq("outlet_id", id).eq("kind", "rent").gte("exp_date", d.toISOString().slice(0, 10)).lt("exp_date", `${monthNow()}-01`).then((r) => (r.data || []).reduce((t, x) => t + num(x.amount), 0), () => 0); };
   // 3.99.882: THE INTERNET BILL (SQL 360), of a store and of the office: paid for a number of days (30), counted from the day it
-  // was paid: paid DEC 31 2026 -> EXP JAN 30 2027. The last bill counts. Yellow in its last 3 days, red after it.
+  // was paid: paid DEC 31 2026 -> JAN 30 2027. The last bill counts. 3.99.926 (SQL 373): CONNECTED until that day, yellow from
+  // 2 days before; it can be paid again on the day itself; after it DISCONNECTED. Before the day a second payment is locked.
   const NET_DAYS = 30;
   const expOf = (day, days) => { const d = new Date(`${String(day).slice(0, 10)}T00:00:00Z`); if (isNaN(d) || !(days > 0)) return ""; d.setUTCDate(d.getUTCDate() + Number(days)); return d.toISOString().slice(0, 10); };
-  const netState = (r) => {
-    if (!r) return { k: "none", exp: "", word: "", text: "" };
-    const exp = expOf(r.exp_date, r.valid_days), left = Math.round((Date.parse(exp) - Date.parse(today())) / 864e5), word = left < 0 ? "EXPIRED" : "EXP";
-    return { k: left < 0 ? "overdue" : left <= 3 ? "unpaid" : "paid", exp, word, text: `${word} ${dDay(exp).replace(/-/g, " ")}` };
+  const words3 = (iso) => dDay(iso).replace(/-/g, " "); // JAN 30 2027
+  const netState = (r, conn = null) => { // k: the colour; say: CONNECTED / DISCONNECTED; pay: it can be paid now
+    if (!r) return conn ? { k: "overdue", exp: "", say: "DISCONNECTED", text: "NOT PAID", pay: true, icon: "unplug" } : { k: "none", exp: "", say: "", text: "", pay: true, icon: "unplug" };
+    const exp = expOf(r.exp_date, r.valid_days), left = Math.round((Date.parse(exp) - Date.parse(today())) / 864e5), off = left < 0;
+    return { k: off ? "overdue" : left <= 2 ? "unpaid" : "paid", exp, say: off ? "DISCONNECTED" : "CONNECTED", text: left === 0 ? "EXPIRES TODAY" : `${off ? "EXPIRED" : "EXPIRES"} ${words3(exp)}`, pay: left <= 0, icon: off ? "unplug" : "plug" };
   };
-  const netPill = (r) => { const n = netState(r); return n.k === "none" ? "" : `<span class="pill ol-rent ${n.k === "unpaid" ? "due" : n.k}"><small>INTERNET</small><b>${n.text}</b></span>`; };
+  const netPill = (r, conn) => { const n = netState(r, conn); return n.k === "none" ? "" : `<span class="pill ol-rent ${n.k === "unpaid" ? "due" : n.k}"><small>${ic(n.icon)} ${n.say}</small><b>${n.text}</b></span>`; };
+  // the connection (SQL 373) that is used now, and its own bills; "was": what was paid on the connection before it
+  const netNow = (conns, bills) => {
+    const conn = conns?.[0] || null, mine = (bills || []).filter((b) => !conn || Date.parse(b.created_at) >= Date.parse(conn.created_at));
+    const last = mine[0];
+    return { conn: conn || (last ? { account_no: last.bill_no, service: last.bill_name || last.payee || last.paid_to || "INTERNET", old: true } : null), last, state: netState(last, conn) };
+  };
+  const netConns = (id) => { let q = sb.from("net_connections").select("*").is("ended_at", null); if (id !== undefined) q = id ? q.eq("outlet_id", id) : q.is("outlet_id", null);
+    return q.limit(500).then((r) => (r.error ? null : r.data || []), () => null); }; // null = SQL 373 is not on the server yet
+  // ADD CONNECTION: the Account No and the service, filled in once; every payment and receipt shows them
+  function netConnForm(place, outlet, conn = null, done = () => E.route()) {
+    const fix = conn?.id ? conn : null;
+    const m = E.modal(`${esc(place)} · ${fix ? "Edit Connection" : "Add Connection"}`, `<div class="formgrid ol-form">
+        <div><label for="ncNo">Account No *</label><input type="text" id="ncNo" maxlength="40" value="${esc(fix?.account_no || "")}"></div>
+        <div><label for="ncWho">Service *</label><input type="text" id="ncWho" maxlength="60" placeholder="SMART HOME WIFI" value="${esc(fix?.service || "")}"></div>
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="ncSave">${ic("check")} Save</button>`);
+    $("[data-x]", m.el).onclick = () => m.close();
+    $("#ncSave", m.el).onclick = async (e) => {
+      const btn = e.currentTarget, no = $("#ncNo", m.el).value.trim(), who = $("#ncWho", m.el).value.trim();
+      if (!no) { $("#ncNo", m.el).focus(); return toast("Enter the Account No.", true); }
+      if (!who) { $("#ncWho", m.el).focus(); return toast("Enter the service.", true); }
+      btn.disabled = true;
+      const r = await sb.rpc("net_connection_save", { p_outlet: outlet, p_id: fix?.id || null, p_account_no: no, p_service: who });
+      if (r.error) { btn.disabled = false; return fail(r.error, /PGRST202|schema cache/.test(`${r.error.code} ${r.error.message}`) ? "Server update 373 is missing" : "Could not save"); }
+      m.close(); toast(fix ? "Connection saved." : "Connection added. Pay the bill to connect."); done();
+    };
+  }
+  // the connection in the payment form: locked, it is changed only in Edit Connection
+  const netBox = (c) => `<div class="span2 net-box">${ic("plug")}<div><small>Service</small><b>${esc(c.service)}</b></div><div><small>Account No</small><b class="mono">${esc(c.account_no)}</b></div></div>`;
+  const netDays = (v) => `<div><label for="nbDays">Days Paid *</label><input id="nbDays" type="number" min="1" max="366" step="1" inputmode="numeric" value="${esc(v || NET_DAYS)}"></div>`;
+  // the window of the connection: what is paid, the lock, and Pay Bill when its day has come
+  function netWindow(place, outlet, now, { rows = [], pay, edit, receipt, canConn = true, done, money = (v) => `PHP ${peso(v)}` } = {}) {
+    const { conn, last, state: n } = now, row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
+    const m = E.modal(`${esc(place)} · Internet`, `<div class="net-top r-${n.k}">${ic(n.icon)}<div><b>${n.say}</b><span>${n.text}</span></div></div>
+        <table class="grid"><tbody>${row("Service", `<b>${esc(conn.service)}</b>`)}${row("Account No", `<b class="mono">${esc(conn.account_no)}</b>`)}${last ? row("Paid", `${esc(mdy(last.exp_date))} · ${E.many(last.valid_days, "day")}`) + row("Amount", money(last.amount)) : ""}</tbody></table>
+        ${n.pay ? "" : `<p class="net-lock">${ic("lock")} Paid. Pay again on ${words3(n.exp)}.</p>`}
+        ${rows.length > (last ? 1 : 0) ? `<div class="ol-sub">Payments</div><table class="os-t net-t"><thead><tr><th>PAID</th><th>ACCOUNT NO</th><th>UNTIL</th><th class="num">AMOUNT</th></tr></thead><tbody>${rows.map((x, i) => `<tr data-nr="${i}" tabindex="0"><td>${esc(mdy(x.exp_date))}</td><td>${esc(x.bill_no)}</td><td>${words3(netState(x).exp)}</td><td class="num">${money(x.amount).replace("PHP ", "")}</td></tr>`).join("")}</tbody></table>` : ""}
+        ${canConn && !conn.old ? `<div class="net-links"><button type="button" class="linkbtn" id="ncFix">Edit Connection</button><button type="button" class="linkbtn" id="ncNew">New Connection</button></div>` : ""}`,
+      `<button type="button" class="btn" data-x>Close</button>${last && edit ? `<button type="button" class="btn" id="nbFix">${ic("edit")} Edit Bill</button>` : ""}${last ? `<button type="button" class="btn${n.pay ? "" : " primary"}" id="nbRec">${ic("print")} Receipt</button>` : ""}${n.pay && pay ? `<button type="button" class="btn primary" id="nbPay">${ic("receipt")} Pay Bill</button>` : ""}`);
+    const on = (sel, f) => { const b = $(sel, m.el); if (b) b.onclick = () => { m.close(); f(); }; };
+    on("[data-x]", () => {}); on("#nbFix", () => edit(last)); on("#nbRec", () => receipt(last)); on("#nbPay", () => pay());
+    on("#ncFix", () => netConnForm(place, outlet, conn, done));
+    on("#ncNew", async () => { if (await E.confirmBox(`<b>${esc(conn.service)} · ${esc(conn.account_no)}</b> ends, and its payments stay in the records. The new connection has its own bill.`, { title: "New Connection", ok: "Continue" })) netConnForm(place, outlet, null, done); });
+    $$("[data-nr]", m.el).forEach((tr) => (tr.onclick = tr.onkeydown = (e) => { if (e.type === "keydown" && e.key !== "Enter") return; m.close(); receipt(rows[+tr.dataset.nr]); }));
+  }
+  // the receipt of a paid bill or rent (A5): x = { title, file, for: [[label, value]…], rows: [[label, value]…], id, date, amount, by }
+  async function billReceipt(x) {
+    await E.loadSignatures?.()?.catch?.(() => {});
+    const c = E.cell, cells = [...x.rows, ["Date Paid", mdy(x.date)], ["TRX ID", "\u2026"]].filter(([, v]) => v), rows3 = [];
+    for (let i = 0, n; i < cells.length; i += n) { n = [2, 4].includes(cells.length - i) ? 2 : 3; rows3.push(cells.slice(i, i + n)); } // never one cell alone
+    const by = E.stampOf ? E.stampOf(x.by_id, x.by || "") : { name: x.by || "" };
+    const page = `${E.printHead(x.title, `<img src="${E.pdf417DataUrl(x.code)}" alt="" class="ph-bar">`)}
+      ${E.box("Payment", `<div class="pgrid2">${x.for.map(([k, v], i) => c(k, v, i ? "" : "hl")).join("")}</div>
+        ${rows3.map((r) => `<div class="${r.length === 2 ? "pgrid2" : "prow3"}">${r.map(([k, v]) => c(k, v)).join("")}</div>`).join("")}`.replace("\u2026", `<span data-trx="${esc(x.id)}"></span>`))}
+      <div class="net-print"><span>AMOUNT PAID</span><b>PHP ${peso(x.amount)}</b></div>
+      <div class="sr-words">${esc(E.words(x.amount))}</div>
+      ${x.note ? `<div class="sr-note">${esc(x.note)}</div>` : ""}
+      <div class="sys-end sr-end"><div class="sr-to"></div><div class="sys-code"></div><div class="sr-by"><i></i>${E.stampHtml({ ...by, eoid: by.eoid || "\u00a0" })}<small>PAID BY</small></div></div>`;
+    E.openPreview(x.file, [page], { date: x.date, locked: true, size: "a5l", trx: x.id });
+  }
+  const netReceipt = (place, b, conn) => billReceipt({ title: "INTERNET RECEIPT", file: `Internet Receipt ${place.code} ${b.exp_date}`, code: `EMONNET|${place.code}|${b.exp_date}`, id: b.id, date: b.exp_date, amount: b.amount, by: b.created_by_name, by_id: b.created_by, note: b.note,
+    for: [["Service", b.bill_name || (conn && conn.account_no === b.bill_no ? conn.service : "") || b.payee || b.paid_to || "INTERNET"], ["Account No", b.bill_no]],
+    rows: [[place.office ? "Office" : "Store", place.name], ["Days Paid", `${b.valid_days} DAYS`], [netState(b).exp < today() ? "Expired" : "Expires", words3(netState(b).exp)], ["Expense No", b.exp_no]] });
   // the number, the days and the day it expires: the same fields in the store's and the office's form
-  const netFields = (r) => `<div><label for="nbNo">Internet Number *</label><input type="text" id="nbNo" maxlength="40" placeholder="Account or SIM number" value="${esc(r?.bill_no || "")}"></div>
+  const netFields = (r) => `<div><label for="nbNo">Account No *</label><input type="text" id="nbNo" maxlength="40" value="${esc(r?.bill_no || "")}"></div>
         <div><label for="nbDays">Days Paid *</label><input id="nbDays" type="number" min="1" max="366" step="1" inputmode="numeric" value="${esc(r?.valid_days || NET_DAYS)}"></div>`;
   const netExp = (root, dateSel) => { // the EXP line follows the date and the days
-    const draw = () => { const x = expOf($(dateSel, root).value, Number($("#nbDays", root).value)); $("#nbExp", root).textContent = x ? `EXP ${dDay(x).replace(/-/g, " ")}` : "—"; };
+    const draw = () => { const x = expOf($(dateSel, root).value, Number($("#nbDays", root).value)); $("#nbExp", root).textContent = x ? words3(x) : "—"; };
     $(dateSel, root).addEventListener("input", draw); $("#nbDays", root).addEventListener("input", draw); draw();
   };
-  const netRead = (root) => { // {bill_no, valid_days}, or null with a message
-    const no = $("#nbNo", root).value.trim().toUpperCase(), days = $("#nbDays", root).value.trim();
-    if (!no) { $("#nbNo", root).focus(); toast("Enter the internet number.", true); return null; }
+  const netRead = (root, conn = null) => { // {bill_no, valid_days}, or null with a message
+    const no = conn ? conn.account_no : $("#nbNo", root).value.trim().toUpperCase(), days = $("#nbDays", root).value.trim();
+    if (!no) { $("#nbNo", root).focus(); toast("Enter the Account No.", true); return null; }
     if (!/^\d{1,3}$/.test(days) || Number(days) < 1 || Number(days) > 366) { $("#nbDays", root).focus(); toast("Check the days paid (1 to 366).", true); return null; }
     return { bill_no: no, valid_days: Number(days) };
   };
-  E.net = { DAYS: NET_DAYS, state: netState, fields: netFields, exp: netExp, read: netRead };
+  E.net = { DAYS: NET_DAYS, state: netState, fields: netFields, exp: netExp, read: netRead, now: netNow, conns: netConns, connForm: netConnForm, box: netBox, days: netDays, window: netWindow, receipt: netReceipt };
   // the internet bills of a store (or of every store), the newest first; null = SQL 360 is not on the server yet
   const netBills = (id) => { let q = sb.from("outlet_expenses").select("*").eq("bill", "internet"); if (id) q = q.eq("outlet_id", id);
     return q.order("exp_date", { ascending: false }).order("created_at", { ascending: false }).limit(id ? 24 : 500).then((r) => (r.error ? null : r.data || []), () => null); };
@@ -487,14 +555,14 @@
     const { data: outlets, error } = await sb.from("outlets").select("*").order("code");
     if (!here()) return;
     if (error) { $("#olBody").innerHTML = missing(error) ? needSql : `<div class="empty">${esc(E.whyText(error))}</div>`; return; }
-    const m = monthNow(), netAsk = netBills(), cashAsk = isAdmin() ? sb.rpc("store_cash_list").then((r) => r.data || [], () => []) : []; // 3.99.917
+    const m = monthNow(), netAsk = Promise.all([netBills(), netConns()]), cashAsk = isAdmin() ? sb.rpc("store_cash_list").then((r) => r.data || [], () => []) : []; // 3.99.917
     let mm = { sales: [], exps: [], pays: [] }, mmOk = true;
     // 3.99.705: the last sales day of each shop: a shop with no sales after the end of a month is hidden as CLOSED
     // 3.99.751: asked together with the month's money, not after it (one wait less)
     const lastDays = Promise.all(outlets.map((o) => Promise.resolve(sb.from("outlet_sales").select("sale_date").eq("outlet_id", o.id).order("sale_date", { ascending: false }).limit(1))
       .then((r) => [o.id, String(r.data?.[0]?.sale_date || "").slice(0, 10)], () => [o.id, ""])));
     try { mm = await monthMoney(outlets, m); } catch (e) { mmOk = false; console.warn(e); }
-    const lastSale = new Map(await lastDays), nets = (await netAsk) || [], onHand = new Map((await cashAsk).filter((r) => r.start_day).map((r) => [r.id, num(r.balance)]));
+    const lastSale = new Map(await lastDays), [netAll, connAll] = await netAsk, netOf = (id) => netNow((connAll || []).filter((c) => c.outlet_id === id), (netAll || []).filter((b) => b.outlet_id === id)), onHand = new Map((await cashAsk).filter((r) => r.start_day).map((r) => [r.id, num(r.balance)]));
     if (!here()) return;
     const all = outlets.map((o) => { const x = { o, ...shopMoney(o, mm) }; if (onHand.has(o.id)) x.drawer = onHand.get(o.id); x.gone = goneSince(o, lastSale.get(o.id), !mmOk || mm.sales.some((s) => s.outlet_id === o.id)); return x; });
     const rows = all.filter((r) => !r.gone), gone = all.filter((r) => r.gone);
@@ -503,7 +571,7 @@
       const rs = rentState(r.o, r.exps, m), off = !!r.gone, live = false; // 3.99.708: no OPEN / CLOSED chip
       return `<a class="ol-card${off ? " closed" : ""}" href="#outlet/${esc(r.o.id)}"><div class="ol-card-micro" aria-hidden="true">${Array.from({ length: 6 }, () => `<span>EMON OVERRUNS</span><span>${esc(bidText(r.o))}</span><span>${esc(r.o.code)}</span>`).join("")}</div>
           <div class="ol-card-top">${cardSeal(r.o)}<div class="ol-card-h">${storeLogo(r.o)}<div><div class="ol-code-row"><b class="ol-code">${esc(r.o.code)}</b><span class="ol-rk" data-oid="${esc(r.o.id)}"></span></div><small class="ol-bid">${esc(bidText(r.o))}</small><span>${esc(r.o.name !== r.o.code ? r.o.name : "")}</span></div></div>
-          <div class="ol-card-s">${off ? E.pill("closed", `CLOSED${r.gone.since ? ` · ${dDay(r.gone.since)}` : ""}`) : rentPill(rs) + netPill(nets.find((b) => b.outlet_id === r.o.id))}</div>
+          <div class="ol-card-s">${off ? E.pill("closed", `CLOSED${r.gone.since ? ` · ${dDay(r.gone.since)}` : ""}`) : rentPill(rs) + ((n) => netPill(n.last, n.conn))(netOf(r.o.id))}</div>
           ${r.o.address ? `<div class="ol-card-a">${ic("pin")} ${esc(r.o.address)}</div>` : ""}
           ${hoursOf(r.o) && !off ? `<div class="ol-card-t">${ic("clock")}<span class="ol-hours" data-oid="${esc(r.o.id)}">${esc(hoursOf(r.o))}</span>${live ? `<span class="ol-live st-${live.k}" data-oid="${esc(r.o.id)}">${cardLive(r.o)}</span>` : ""}</div>` : ""}
           </div>
@@ -605,7 +673,7 @@
       E.attachmentsOf("outlet", id).catch(() => []), // 3.99.119: the shop's documents
       // 3.99.747: an employee changes a saved report by a request (SQL 316); null = that update is not on the server yet
       sb.from("sale_edits").select("sale_id, request_no").eq("status", "waiting").eq("outlet_id", id).then((r) => (r.error ? null : r.data || []), () => null),
-      netBills(id), // 3.99.882
+      Promise.all([netBills(id), isAdmin() ? netConns(id) : [], isAdmin() ? rentBefore(id) : 0]), // 3.99.882, 3.99.926
       // 3.99.917: the Cash Account of the store (SQL 365); null = not for this login, or not on the server yet
       isAdmin() ? sb.rpc("store_cash_list").then((r) => (r.data || []).find((x) => x.id === id) || null, () => null) : null,
       // the cash each month starts with, from the Cash Account: Cash Left goes on from the month before
@@ -624,7 +692,7 @@
     if (!here()) return;
     if (error || !o) { $("#olBody").innerHTML = error && missing(error) ? needSql : `<div class="empty">This store was not found. <a href="#outlets">Back to Stores</a></div>`; return; }
     const mine = !!S.hideMoney && !isAdmin();
-    const [[st, sales, exps, clos, dayH, docs, asks, nets, cashAcc, opens], soaMonths, payRows, cust] = await Promise.all([
+    const [[st, sales, exps, clos, dayH, docs, asks, [nets, conns, rentWas], cashAcc, opens], soaMonths, payRows, cust] = await Promise.all([
       byId,
       week ? [] : statementMonths(o, mine),
       o.customer_id && !mine ? sb.from("payments_received").select("id, receipt_no, paid_date, amount, customer_id").eq("customer_id", o.customer_id).gte("paid_date", first).lte("paid_date", last).order("paid_date", { ascending: false }).then((r) => r.data || [], () => []) : [],
@@ -643,8 +711,8 @@
     const openOf = new Map(mine ? [] : opens), open = openOf.get(m) || null;
     const { net, out, paid, cash, drawer: drawerM, pool, op: opCost, used: usedM } = monthTotals(sales7, exps7, pays7);
     const hasActivity = Boolean(sales7.length || exps7.length || pays7.length);
-    const rs = mine || week ? { k: "none" } : rentState(o, exps.filter((r) => r.exp_date.startsWith(m)), m), edit = canEdit();
-    const net1 = nets?.[0], ns = netState(net1); // 3.99.882: the last internet bill
+    const rs = mine || week ? { k: "none" } : rentState(o, exps.filter((r) => r.exp_date.startsWith(m)), m, rentWas), edit = canEdit();
+    const inet = netNow(conns, nets), ns = inet.state; // 3.99.926: the connection and its last bill
     const byPay = PAY.map(([k, l]) => [l, sum(sales7, k)]).filter(([, v]) => v > 0);
     const period = week ? "Last 7 Days" : E.monthText(m), inP = week ? "in the last 7 days" : "this month";
     const filesOf = (oid) => files.filter((f) => f.owner_id === oid);
@@ -710,9 +778,9 @@
       !mine && (boss || E.hasModule("customers")) ? act("olAcct", "user", "Store Account") : "", // 3.99.642: the shop's own customer account
       boss || (edit && st.some((x) => x.employees?.profile_id === E.meId())) ? act("olCount", "box", "Stock Count") : "", // 3.99.740
       // 3.99.709: Pay Rent is back for the Director only, while this month's rent is not fully paid
-      boss && (rs.k === "unpaid" || rs.k === "overdue") ? act("olPayRent", "receipt", `Pay Rent <small>PHP ${peso(rs.left)}</small>`) : "",
-      boss && rs.k === "paid" && rs.next ? act("olNextRent", "receipt", `Next Rent <small>${dDay(rs.next)}</small>`, " is-info") : "", // 3.99.731
-      boss && nets && o.status !== "closed" ? act("olNet", "globe", net1 ? `Internet <small class="nb${ns.k === "overdue" ? " os-neg" : ""}">${ns.text}</small>` : "Pay Internet") : "", // 3.99.882
+      boss && !rs.wait && (rs.k === "unpaid" || rs.k === "overdue") ? act("olPayRent", "receipt", `Pay Rent <small>PHP ${peso(rs.left)}</small>`) : "",
+      boss && (rs.wait || (rs.k === "paid" && rs.next)) ? act("olNextRent", "lock", `Next Rent <small>${dDay(rs.next)}</small>`, " is-info") : "", // 3.99.731
+      boss && nets && o.status !== "closed" ? act("olNet", ns.icon, inet.conn ? `Internet <small class="nb${ns.k === "overdue" ? " os-neg" : ""}">${ns.say}</small>` : "Add Connection", ns.k === "paid" ? " is-info" : "") : "", // 3.99.882
       boss || edit ? act("olNwd", "clock", "Non-Working Days") : "",
       act("olInfo", "folder", "Others"),
       boss ? act("olEdit", "edit", "Edit Store") : ""].join("");
@@ -722,7 +790,7 @@
         <div class="os-hero-top"><div class="os-logo-col">${storeLogo(o, "big")}<span class="os-rk" id="osRank" data-oid="${esc(o.id)}" data-m="${esc(m)}" hidden></span></div>
           <div class="os-hero-m"><div class="os-code-row"><span class="os-code">${esc(o.code)}</span></div><h2>${esc(o.name)}</h2>${o.address ? `<p>${ic("pin")} ${esc(o.address)}</p>` : ""}</div></div>
         <div class="os-chips"><span class="os-bid">${ic("lock")} Branch ID ${esc(bidText(o))}</span>
-          ${rs.k === "none" ? "" : `<span class="r-${rs.k}">${rs.k === "paid" ? ic("check") + " " : ""}<span>${rentLine(rs).split(" · ").map((t) => `<span class="nb">${esc(t)}</span>`).join(" · ")}</span></span>`}${ns.k === "none" || o.status === "closed" ? "" : `<span class="r-${ns.k}">${ic("globe")} <span class="nb">INTERNET ${ns.text}</span></span>`}${o.status === "closed" ? `<span class="r-overdue">CLOSED</span>` : ""}</div>
+          ${rs.k === "none" ? "" : `<span class="r-${rs.k}">${rs.k === "paid" ? ic("check") + " " : ""}<span>${rentLine(rs).split(" · ").map((t) => `<span class="nb">${esc(t)}</span>`).join(" · ")}</span></span>`}${ns.k === "none" || o.status === "closed" ? "" : `<span class="r-${ns.k}">${ic(ns.icon)} <span><span class="nb">${ns.say}</span> · <span class="nb">${ns.text}</span></span></span>`}${o.status === "closed" ? `<span class="r-overdue">CLOSED</span>` : ""}</div>
         <div class="os-side"><div class="os-month">${week ? `<span aria-hidden="true"></span><b>${esc(period)}</b><span aria-hidden="true"></span>` : `${monthLink(previous, "back", "Previous recorded month")}<b>${esc(E.monthText(m))}</b>${monthLink(next, "next", "Next recorded month")}`}</div>
           ${storeNow(o) && o.status !== "closed" ? `<div class="os-now st-hours" id="osLive">${nowHtml(o)}</div>` : ""}</div>
       </section>
@@ -817,9 +885,9 @@
     $$("[data-day]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); printDay(o, b.dataset.day, sales, exps, mine, prevOf(b.dataset.day), st); }));
     $$("[data-dayrow]").forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest("button, a, label, details")) printDay(o, tr.dataset.dayrow, sales, exps, mine, prevOf(tr.dataset.dayrow), st); })); // 3.99.221: press a day: its report
     if ($("#olNwd")) $("#olNwd").onclick = () => nwdForm(o, clos, m);
-    if ($("#olNextRent")) $("#olNextRent").onclick = () => toast(`Rent for ${E.monthText(m)} is paid (${dDay(rs.last)}). Next rent: ${dDay(rs.next)} · PHP ${peso(rs.rent)}`);
-    if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
-    if ($("#olNet")) $("#olNet").onclick = () => (net1 ? internetWindow(o, nets) : internetForm(o));
+    if ($("#olNextRent")) $("#olNextRent").onclick = () => rentWindow(o, rs, exps.filter((r) => r.kind === "rent" && r.exp_date.startsWith(m)));
+    if ($("#olPayRent")) $("#olPayRent").onclick = () => expenseForm(o, null, "", { kind: "rent", amount: rs.left.toFixed(2), payee: "Landlord", date: m < monthNow() ? monthEnd(m) : "", note: `Rent ${E.monthText(m)}${rs.paidAmt > 0 ? " (the rest)" : ""}` });
+    if ($("#olNet")) $("#olNet").onclick = () => internetWindow(o, inet, nets, conns);
     if ($("#olMrep")) $("#olMrep").onclick = () => monthReports(o, m, sales, exps); // 3.99.432
     E.setRecords(`Store: ${o.code}`);
     document.body.classList.remove("os-info-open");
@@ -1030,33 +1098,30 @@
     };
   }
 
-  // ---------- 3.99.882: the internet bill of a store (SQL 360): its number, the amount and the days paid ----------
-  function internetWindow(o, list) {
-    const b = list[0], n = netState(b), row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
-    const m = E.modal(`${o.code} · Internet`, `<table class="grid"><tbody>${row("Internet Number", `<b>${esc(b.bill_no)}</b>`)}${row("Status", E.pill(n.k === "unpaid" ? "pending" : n.k, n.text))}${row("Paid", `${esc(mdy(b.exp_date))} · ${E.many(b.valid_days, "day")}`)}${row("Amount", `PHP ${peso(b.amount)}`)}${row("Paid To", esc(b.payee || ""))}</tbody></table>
-        ${list.length > 1 ? `<div class="ol-sub">Before</div><table class="os-t"><thead><tr><th>PAID</th><th>NUMBER</th><th>EXP</th><th class="num">AMOUNT</th></tr></thead><tbody>${list.slice(1).map((x) => `<tr><td>${esc(mdy(x.exp_date))}</td><td>${esc(x.bill_no)}</td><td>${dDay(netState(x).exp).replace(/-/g, " ")}</td><td class="num">${peso(x.amount)}</td></tr>`).join("")}</tbody></table>` : ""}`,
-      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn" id="nbFix">${ic("edit")} Edit</button><button type="button" class="btn primary" id="nbPay">${ic("plus")} Pay Again</button>`);
-    $("[data-x]", m.el).onclick = () => m.close();
-    $("#nbFix", m.el).onclick = () => { m.close(); internetForm(o, b); };
-    $("#nbPay", m.el).onclick = () => { m.close(); internetForm(o, null, b); };
+  // ---------- 3.99.882, 3.99.926: the internet of a store (SQL 360, 373): the connection, and its bill ----------
+  const placeOf = (o) => ({ code: o.code, name: o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code });
+  function internetWindow(o, now, list, conns) {
+    if (!now.conn) return conns ? netConnForm(o.code, o.id) : internetForm(o); // conns null: SQL 373 is not on the server yet
+    netWindow(o.code, o.id, now, { rows: list || [], pay: () => internetForm(o, null, conns ? now : { last: now.last }), edit: isAdmin() ? (b) => internetForm(o, b) : null, receipt: (b) => netReceipt(placeOf(o), b, now.conn) });
   }
-  function internetForm(o, row = null, last = null) {
+  function internetForm(o, row = null, now = null) {
     if (row && !isAdmin()) return toast("Only the Director (EMON HASAN) edits an expense.", true);
-    const x = row || last;
-    const m = E.modal(`${o.code} · ${row ? "Edit Internet Bill" : "Pay Internet"}`, `<div class="formgrid ol-form">
-        ${netFields(x)}
-        <div><label for="nbDate">Date Paid *</label><input id="nbDate" type="date" value="${esc(row?.exp_date || today())}"></div>
-        <div><label for="nbAmt">Amount *</label><input id="nbAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(x?.amount ?? "")}"></div>
-        <div class="span2 ol-prev">${ic("globe")} Internet <b id="nbExp"></b></div>
-        <div class="span2"><label for="nbWho">Paid To</label><input type="text" id="nbWho" maxlength="120" placeholder="Internet company" value="${esc(x?.payee || "")}"></div>
+    const x = row || now?.last, conn = row ? null : now?.conn;
+    const m = E.modal(`${o.code} · ${row ? "Edit Internet Bill" : "Pay Internet Bill"}`, `<div class="formgrid ol-form">
+        ${conn ? netBox(conn) : netFields(x)}
+        <div><label for="nbDate">Date Paid *</label><input id="nbDate" type="date" max="${today()}" value="${esc(row?.exp_date || today())}"></div>
+        ${conn ? netDays(x?.valid_days) : ""}
+        <div${conn ? ' class="span2"' : ""}><label for="nbAmt">Amount *</label><input id="nbAmt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(x?.amount ?? "")}"></div>
+        <div class="span2 ol-prev">${ic("plug")} Connected Until <b id="nbExp"></b></div>
+        ${conn ? "" : `<div class="span2"><label for="nbWho">Paid To</label><input type="text" id="nbWho" maxlength="120" value="${esc(x?.payee || "")}"></div>`}
         <div class="span2"><label for="nbNote">Note</label><input type="text" id="nbNote" maxlength="300" value="${esc(row?.note || "")}"></div>
         <div class="span2"><label for="nbPic">${row ? "Add Receipt Photo" : "Receipt Photo"}</label><input id="nbPic" type="file" accept="image/*,application/pdf" multiple></div>
-      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="nbSave">${ic("check")} Save</button>`, { wide: true });
+      </div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="nbSave">${ic("check")} ${row ? "Save" : "Pay Bill"}</button>`, { wide: true });
     netExp(m.el, "#nbDate");
     $("[data-x]", m.el).onclick = () => m.close();
     $("#nbSave", m.el).onclick = async (e) => {
-      const btn = e.currentTarget, bill = netRead(m.el); if (!bill) return;
-      const date = $("#nbDate", m.el).value, amount = num($("#nbAmt", m.el).value), payee = $("#nbWho", m.el).value.trim().toUpperCase() || null, note = $("#nbNote", m.el).value.trim() || null;
+      const btn = e.currentTarget, bill = netRead(m.el, conn); if (!bill) return;
+      const date = $("#nbDate", m.el).value, amount = num($("#nbAmt", m.el).value), payee = (conn ? conn.service : $("#nbWho", m.el).value.trim().toUpperCase()) || null, note = $("#nbNote", m.el).value.trim() || null;
       if (!date) return toast("Choose the date.", true);
       if (!(amount > 0)) return toast("Enter the amount.", true);
       btn.disabled = true;
@@ -1064,8 +1129,21 @@
         : await sb.from("outlet_expenses").insert({ outlet_id: o.id, exp_date: date, kind: "bills", payee, amount, note, created_by_name: me(), bill: "internet", ...bill }).select().single();
       if (r.error) { btn.disabled = false; return fail(r.error, /PGRST20[24]|schema cache/.test(`${r.error.code} ${r.error.message}`) ? "Server update 360 is missing" : "Could not save"); }
       const pics = Array.from($("#nbPic", m.el).files || []), failed = pics.length ? await E.uploadRecords("outlet_expense", row ? row.id : r.data.id, "receipt", pics) : 0;
-      m.close(); toast(failed ? `Saved; ${E.many(failed, "photo")} could not be uploaded.` : `Internet saved: ${netState({ exp_date: date, ...bill }).text}.`, !!failed); E.route();
+      const n = netState({ exp_date: date, ...bill });
+      m.close(); toast(failed ? `Saved; ${E.many(failed, "photo")} could not be uploaded.` : `${n.say}: ${n.text}.`, !!failed); E.route();
+      if (!row) netReceipt(placeOf(o), r.data, conn);
     };
+  }
+  // 3.99.926: the paid rent: locked until the next rent date
+  function rentWindow(o, rs, rents) {
+    const m = E.modal(`${o.code} · Rent`, `<div class="net-top r-paid">${ic("lock")}<div><b>PAID</b><span>NEXT RENT ${words3(rs.next)}</span></div></div>
+        <table class="grid"><tbody><tr><td>Monthly Rent</td><td><b>PHP ${peso(rs.rent)}</b></td></tr>${rents.map((r) => `<tr><td>Paid</td><td>${esc(mdy(r.exp_date))} · PHP ${peso(r.amount)}</td></tr>`).join("")}</tbody></table>
+        <p class="net-lock">${ic("lock")} Paid. Pay again on ${words3(rs.next)}.</p>`,
+      `<button type="button" class="btn" data-x>Close</button>${rents.length ? `<button type="button" class="btn primary" id="rtRec">${ic("print")} Receipt</button>` : ""}`);
+    $("[data-x]", m.el).onclick = () => m.close();
+    if ($("#rtRec", m.el)) $("#rtRec", m.el).onclick = () => { m.close(); const r = rents[0];
+      billReceipt({ title: "RENT RECEIPT", file: `Rent Receipt ${o.code} ${r.exp_date}`, code: `EMONRENT|${o.code}|${r.exp_date}`, id: r.id, date: r.exp_date, amount: r.amount, by: r.created_by_name, by_id: r.created_by, note: /^rent \S+ \d{4}$/i.test(r.note || "") ? "" : r.note,
+        for: [["Store", placeOf(o).name], ["Paid To", r.payee || "LANDLORD"]], rows: [["For Month", E.monthText(r.exp_date.slice(0, 7))], ["Next Rent", words3(rs.next)]] }); };
   }
 
   // ---------- the Contract of Lease: its pages saved as ONE document ----------
