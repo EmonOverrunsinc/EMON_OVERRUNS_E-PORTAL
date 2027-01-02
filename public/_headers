@@ -137,3 +137,5 @@
   Cache-Control: public, max-age=31536000, immutable
 /modules24.min.js
   Cache-Control: public, max-age=31536000, immutable
+/modules25.min.js
+  Cache-Control: public, max-age=31536000, immutable
