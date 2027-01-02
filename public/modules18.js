@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const E = window.EO, V = window.EO_VIEWS;
-  const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, pill, toast, fail, ic, busy, num, fullName } = E;
+  const { sb, S, esc, peso, mdy, $, $$, isAdmin, pill, toast, fail, ic, busy, num, fullName } = E;
   const verifiedBadge = (on) => (E.verifiedBadge ? E.verifiedBadge(on) : "");
   const accessText = (role, mods) => (E.accessText ? E.accessText(role, mods) : "");
 
@@ -161,7 +161,6 @@
     const docs = new Set(att.map((a) => a.owner_id));
     const cardOf = new Map(); cards.filter((c) => ["active", "blocked"].includes(c.status)).forEach((c) => { if (!cardOf.has(c.employee_id)) cardOf.set(c.employee_id, c); });
     const appOf = new Map(apps.map((a) => [a.employee_id, a]));
-    const owe = new Map(); bal.forEach((b) => owe.set(b.employee_id, (owe.get(b.employee_id) || 0) + num(b.balance)));
     const all = (emps.data || []).map((r) => ({ ...r, verified: r.status === "active" && r.approval_status !== "pending" && (!!r.job_application_id || !!r.approved_at || docs.has(r.id)), card: cardOf.get(r.id), app: appOf.get(r.id) }));
     const live = all.filter((r) => r.status !== "terminated");
     const active = all.filter((r) => r.status === "active" && r.approval_status !== "pending");
@@ -198,7 +197,7 @@
         $("#emRes").innerHTML = E.grid({ cols: [
           { label: "EOID", get: (r) => r.employee_no }, { label: "Name", html: (r) => `${esc(fullName(r))} ${verifiedBadge(r.verified)}` }, { label: "Position", get: E.posOf },
           { label: "Workplace", get: (r) => E.officeText ? E.officeText(r.work_location) : r.work_location || "" }, { label: "Access", get: (r) => accessText(r.role, r.modules) },
-          ...(S.hideMoney ? [] : [{ label: "Salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Balance", num: true, get: (r) => peso(owe.get(r.id) || 0) }]),
+          ...(S.hideMoney ? [] : [{ label: "Salary", num: true, get: (r) => peso(r.monthly_salary) }]),
           ...(isAdmin() ? [{ label: "ID Card", html: (r) => cardChip(r.card, r.app) }] : []), { label: "Status", html: stNow }], rows, onRow: true, limit: 50 });
         E.bindGrid($("#emRes"), rows, (r) => (location.hash = "employee/" + r.id));
         return;
@@ -207,7 +206,7 @@
         return `<a class="emc${r.status === "terminated" ? " off" : ""}" href="#employee/${r.id}" style="--i:${Math.min(i, 12)}">
           <div class="emc-top"><div class="emc-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(r))}</span>`}</div>
             <div class="emc-id"><b>${esc(fullName(r))}${verifiedBadge(r.verified)}</b><small>${esc([E.posOf(r) || "No position", r.work_location && (E.officeText ? E.officeText(r.work_location) : r.work_location)].filter(Boolean).join(" · "))}</small><span class="mono">${esc(E.eoidNo?.(r.employee_no) || r.employee_no || "")}</span></div></div>
-          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() && !E.offText(r.id) ? "" : stNow(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}${S.hideMoney ? "" : `<span class="emc-bal${owe.get(r.id) > 0 ? " due" : ""}"><small>Balance</small>${peso(owe.get(r.id) || 0)}</span>`}</div></a>`; }).join("")}</div>`;
+          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() && !E.offText(r.id) ? "" : stNow(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}</div></a>`; }).join("")}</div>`;
     };
     // a photo that cannot be loaded: the initials instead
     $("#emRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName !== "IMG" || !img.closest(".emc-pic")) return;
@@ -305,8 +304,6 @@
   const CA_ORDER = ["middle_name", "phone", "address", "permanent_address", "date_of_birth", "birth_place", "gender", "religion", "blood_group", "father_name", "mother_name", "spouse_name",
     "id_type", "id_number", "emergency_name", "emergency_relation", "emergency_phone", "emergency_address"];
   const kindName = (k) => (k === "renewal" ? "RENEWAL" : "REISSUE");
-  const daysText = (n) => (n == null ? "" : n < 0 ? `EXPIRED ${-n} DAY${n === -1 ? "" : "S"} AGO` : n === 0 ? "ENDS TODAY" : `ENDS IN ${n} DAY${n === 1 ? "" : "S"}`);
-  const minus30 = (iso) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 30); return d.toISOString().slice(0, 10); };
 
   // the details of an application: what it changes, old → new (once approved: SAVED)
   function cardChanges(r, em = {}) {
@@ -335,160 +332,6 @@
     toast(rn ? "Renewal not approved." : "Not approved. The card works again.");
     after?.();
     return true;
-  }
-
-  function cardApply({ eoid = "", name = "", after } = {}) {
-    const F = fields;
-    let look = null, k = "", step = 0, base = null;
-    const m = E.modal("Employee Application", `<div class="ria cap">
-        <div class="ria-head"><span class="ria-ic">${ic("idcard")}</span><div><b>EMPLOYEE APPLICATION</b><small>Renewal · ${esc(C.company.name)}</small></div></div>
-        <ol class="ria-steps cap-steps">${["Verify", "Details", "Renewal", "Submit"].map((l, i) => `<li class="${i ? "" : "now"}"><i>${i + 1}</i><b>${l}</b></li>`).join("")}</ol>
-        <section class="ria-sec" data-s="0"><h4><i>1</i> Verify the Employee</h4>
-          <div class="ria-two"><label for="caEoid">EOID<input id="caEoid" type="text" maxlength="30" placeholder="EO-2026… or EOID-2026-…" autocomplete="off" value="${esc(E.eoShort(eoid))}"></label>
-            <label for="caName">Full Name<input id="caName" type="text" maxlength="80" placeholder="As on the ID card" autocomplete="off" value="${esc(name)}"></label></div>
-          <div class="btnrow"><button type="button" class="btn primary" id="caFind">${ic("search")} Verify</button></div><div id="caFound"></div>
-          <div class="cap-kinds" id="caKinds" hidden role="radiogroup" aria-label="Application">
-            <button type="button" class="cap-k" data-k="renewal" role="radio" aria-checked="false"><span class="cap-ki">${ic("clock")}</span><b>RENEWAL</b><small id="caRnTxt"></small></button></div></section>
-        <section class="ria-sec" data-s="1" hidden><h4><i>2</i> Your Details <span class="cap-cnt" id="caCnt" hidden></span></h4>
-          <p class="cap-note">${ic("check")} <span>These are the details on file. <b>Change only what is new</b> · a changed detail is marked and the Director checks it.</span></p><div id="caDet"></div></section>
-        <section class="ria-sec" data-s="2" hidden><h4><i>3</i> <span>Renewal of the EOID Card</span></h4><div id="caRs"></div>
-          <label for="caNote" class="ria-full">Details<textarea id="caNote" rows="2" maxlength="300" placeholder="Anything the Director should know (optional)"></textarea></label></section>
-        <section class="ria-sec" data-s="3" hidden><h4><i>4</i> Review and Submit</h4><div id="caRev"></div>
-          <label class="ria-decl"><input type="checkbox" id="caDecl"><span id="caDeclT"></span></label></section></div>`,
-      `<button type="button" class="btn" id="caBack">Cancel</button><span class="grow"></span><button type="button" class="btn primary" id="caNext" disabled>Next ${ic("next")}</button>`, { wide: true, cls: "cap-m" });
-    const el = m.el;
-    // a click beside the form does not close it (nothing typed is lost); Cancel or X closes it
-    el.addEventListener("mousedown", (e) => { if (e.target === el) e.stopImmediatePropagation(); }, true);
-    // ---- part 2: the details on file, in the form's boxes ----
-    const tx = (key, label, v, full) => `<label for="ca_${key}"${full ? ' class="ria-full"' : ""}>${label}<input id="ca_${key}" data-f="${key}" type="text" maxlength="${/address/.test(key) ? 300 : 120}" value="${esc(v || "")}" autocomplete="off"></label>`;
-    const sel = (key, label, list, v) => `<label for="ca_${key}">${label}<select id="ca_${key}" data-f="${key}"><option value="">—</option>${[...new Set([...list, ...(v && !list.includes(v) ? [v] : [])])].map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`;
-    const read = () => {
-      const box = $("#caDet", el), v = {};
-      $$("[data-f]", box).forEach((x) => (v[x.dataset.f] = x.value.trim()));
-      const id = F.readIdField(box, "caId"); v.id_type = id.id_type || ""; v.id_number = id.id_number || "";
-      v.date_of_birth = $("#caDob", box)?.value || "";
-      const pre = F.readAddr(box, "caPre"), per = $("#caSame", box)?.checked ? pre : F.readAddr(box, "caPer");
-      v.address = pre.line; v.permanent_address = per.line; v._pre = pre.parts; v._per = per.parts;
-      return v;
-    };
-    const changedKeys = () => { if (!base) return []; const v = read(); return CA_ORDER.filter((key) => (v[key] || "") !== (base[key] || "")); };
-    const mark = () => {
-      const box = $("#caDet", el); if (!box || !base) return;
-      const ch = new Set(changedKeys());
-      $$("[data-f]", box).forEach((x) => x.closest("label").classList.toggle("chg", ch.has(x.dataset.f)));
-      $(".phid", box)?.classList.toggle("chg", ch.has("id_type") || ch.has("id_number"));
-      $(".dob", box)?.classList.toggle("chg", ch.has("date_of_birth"));
-      $('[data-addr="caPre"]', box)?.classList.toggle("chg", ch.has("address"));
-      $('[data-addr="caPer"]', box)?.classList.toggle("chg", ch.has("permanent_address"));
-      const n = $("#caCnt", el); n.hidden = !ch.size; n.textContent = `${ch.size} CHANGED`;
-    };
-    const buildDetails = () => {
-      const D = look.details || {}, ap = D.address_parts || {}, box = $("#caDet", el);
-      const preLine = F.addrLine(ap.present) || String(D.address || "").trim().toUpperCase(), perLine = F.addrLine(ap.permanent) || String(D.permanent_address || "").trim().toUpperCase();
-      const same = !!preLine && preLine === perLine;
-      box.innerHTML = `
-        <div class="cap-g"><h5>${ic("device")} Contact</h5><div class="ria-two">${tx("phone", "Phone", D.phone)}
-          <label for="caMail">Email (login)<input id="caMail" type="text" value="${esc(D.email || "")}" readonly tabindex="-1"></label></div></div>
-        <div class="cap-g"><h5>${ic("pin")} Present Address</h5>${F.addrBoxes("caPre", ap.present, D.address)}</div>
-        <div class="cap-g"><h5>${ic("home")} Permanent Address</h5><label class="cap-same"><input type="checkbox" id="caSame"${same ? " checked" : ""}> Same as the present address</label>
-          <div id="caPerBox"${same ? " hidden" : ""}>${F.addrBoxes("caPer", ap.permanent, D.permanent_address)}</div></div>
-        <div class="cap-g"><h5>${ic("user")} Personal</h5><div class="cap-dob"><span class="cap-l">Date of Birth</span>${F.dobRoller("caDob", D.date_of_birth || "")}</div>
-          <div class="ria-two">${"middle_name" in D ? tx("middle_name", "Middle Name", D.middle_name) : ""}${tx("birth_place", "Birth Place", D.birth_place)}${sel("gender", "Gender", ["Male", "Female"], D.gender || "")}${tx("religion", "Religion", D.religion)}
-          ${sel("blood_group", "Blood Group", ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"], D.blood_group || "")}</div></div>
-        <div class="cap-g"><h5>${ic("users")} Family</h5><div class="ria-two">${tx("father_name", "Father's Name", D.father_name)}${tx("mother_name", "Mother's Name", D.mother_name)}${tx("spouse_name", "Wife's / Husband's Name", D.spouse_name)}</div></div>
-        <div class="cap-g"><h5>${ic("idcard")} Government ID</h5>${F.idField("caId", D.id_type, D.id_number)}</div>
-        <div class="cap-g"><h5>${ic("bell")} Emergency Contact</h5><div class="ria-two">${tx("emergency_name", "Name", D.emergency_name)}${tx("emergency_relation", "Relationship", D.emergency_relation)}${tx("emergency_phone", "Contact No", D.emergency_phone)}</div>
-          ${tx("emergency_address", "Address", D.emergency_address, true)}</div>`;
-      base = read(); // what is on file, read through the same boxes (only a real change is marked)
-      F.bindAddr(box, "caPre", mark); F.bindAddr(box, "caPer", mark); F.bindIdField(box, "caId", mark); F.bindDob(box, "caDob", mark);
-      $("#caSame", box).onchange = (e) => { $("#caPerBox", box).hidden = e.target.checked; mark(); };
-      box.addEventListener("input", mark); box.addEventListener("change", mark);
-    };
-    // ---- part 3: the renewal ----
-    const buildReason = () => {
-      $("#caRs", el).innerHTML = `<div class="cap-rn"><span class="cap-ki">${ic("clock")}</span><div><b>EOID CARD ${esc(look.card_no || "")}</b><small>VALID UNTIL ${esc(mdy(look.valid_until).toUpperCase())} · ${esc(daysText(look.days_left))}</small>
-            <p>Your card works until the new card is ready.</p></div></div>`;
-    };
-    // ---- part 4: what is sent, to check once more ----
-    const changes = () => {
-      const v = read(), keys = changedKeys(), out = {};
-      keys.forEach((key) => { if (!/address$/.test(key) || key === "emergency_address") out[key] = v[key] || null; });
-      // an address changed: its line, and the boxes of both addresses (the boxes are saved together)
-      if (keys.includes("address")) out.address = v.address || null;
-      if (keys.includes("permanent_address")) out.permanent_address = v.permanent_address || null;
-      if ("address" in out || "permanent_address" in out) out.address_parts = { present: v._pre, permanent: v._per };
-      return out;
-    };
-    const buildReview = () => {
-      const ch = changes(), em = { ...(look.details || {}) }, n = changedKeys().length;
-      const cell = (l, b, s = "") => `<div><small>${l}</small><b>${esc(b || "—")}</b>${s ? `<span>${esc(s)}</span>` : ""}</div>`;
-      $("#caRev", el).innerHTML = `<div class="cap-rev">${cell("APPLICATION", `${kindName(k)} EOID CARD`)}${cell("EMPLOYEE", look.name, [look.employee_no, String(look.position || "").toUpperCase()].filter(Boolean).join(" · "))}
-          ${cell("CURRENT CARD", look.card_no, look.valid_until ? `VALID UNTIL ${mdy(look.valid_until).toUpperCase()}` : "")}${cell("RENEWAL", daysText(look.days_left), $("#caNote", el).value.trim())}</div>
-        ${n ? cardChanges({ changes: ch }, em) : `<p class="cap-none">${ic("check")} No detail changed · the new card shows the details on file.</p>`}`;
-      $("#caDeclT", el).innerHTML = `I declare that all the information above is <b>true and correct</b>. My current card works until the new card is ready.`;
-    };
-    // ---- the steps ----
-    const allowed = (kk) => !!look?.found && !look.pending && kk === "renewal" && !!look.renewal_open;
-    const okAt = (s) => (s === 0 ? allowed(k) : s === 3 ? $("#caDecl", el).checked : true);
-    function paint() {
-      $$(".cap-steps li", el).forEach((li, i) => { li.classList.toggle("done", i < step); li.classList.toggle("now", i === step); });
-      $$("[data-s]", el).forEach((s) => (s.hidden = Number(s.dataset.s) !== step));
-      $("#caBack", el).innerHTML = step ? `${ic("back")} Back` : "Cancel";
-      const nx = $("#caNext", el);
-      nx.innerHTML = step === 3 ? `${ic("check")} Submit Application` : `Next ${ic("next")}`;
-      nx.disabled = !okAt(step);
-    }
-    const go = (s) => {
-      if (s === 1 && !base) buildDetails();
-      if (s === 2) buildReason();
-      if (s === 3) buildReview();
-      step = s; paint();
-      $(".wbody", el)?.scrollTo?.({ top: 0, behavior: "smooth" });
-    };
-    const pick = (kk) => {
-      if (!allowed(kk)) return;
-      if (kk !== k) { k = kk; $("#caNote", el).value = ""; }
-      $$(".cap-k", el).forEach((b) => { b.classList.toggle("on", b.dataset.k === k); b.setAttribute("aria-checked", String(b.dataset.k === k)); });
-      paint();
-    };
-    $$(".cap-k", el).forEach((b) => (b.onclick = () => pick(b.dataset.k)));
-    $("#caDecl", el).onchange = paint;
-    $("#caBack", el).onclick = () => (step ? go(step - 1) : m.close());
-    const verify = async () => {
-      const e1 = E.recNo($("#caEoid", el).value), n1 = $("#caName", el).value.trim();
-      if (!e1 || !n1) return toast("Enter the EOID and the full name.", true);
-      $("#caFind", el).disabled = true;
-      const { data, error } = await sb.rpc("reissue_lookup", { p_eoid: e1, p_name: n1 });
-      $("#caFind", el).disabled = false;
-      if (error) return fail(error, /reissue_lookup|function|PGRST202/.test(error.message || "") ? "Server update 212 is missing" : "Could not verify");
-      look = data?.found ? { ...data, eoid: e1, nm: n1 } : null; base = null; k = "";
-      $("#caFound", el).innerHTML = !look ? `<div class="ri-res bad">${ic("x")} Not found. The EOID and the name must match.</div>`
-        : `<div class="ri-res ${look.pending ? "bad" : "ok"}">${ic(look.pending ? "clock" : "check")}<div><b>${esc(look.name)}</b><span>${esc(look.employee_no || "")} · ${esc(String(look.position || "").toUpperCase())}</span>
-            <span>${look.card_no ? `Card ${esc(look.card_no)} · ${esc(String(look.card_status || "").toUpperCase())}${look.valid_until ? ` · valid until ${esc(mdy(look.valid_until))}` : ""}` : "No EOID card yet"}</span>${look.pending ? `<em>An application is already open.</em>` : ""}</div></div>`;
-      $("#caKinds", el).hidden = !look || look.pending;
-      if (look && !look.pending) {
-        $("#caRnTxt", el).textContent = !look.card_no ? "No card yet" : look.renewal_open ? daysText(look.days_left) : look.valid_until ? `Opens ${mdy(minus30(look.valid_until))}` : "No valid until date";
-        $$(".cap-k", el).forEach((b) => { b.disabled = !allowed(b.dataset.k); b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
-        pick("renewal");
-      }
-      paint();
-    };
-    $("#caFind", el).onclick = verify;
-    [$("#caEoid", el), $("#caName", el)].forEach((x) => x.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verify(); } }));
-    $("#caNext", el).onclick = async (e) => {
-      if (!okAt(step)) return;
-      if (step < 3) return go(step + 1);
-      const btn = e.currentTarget; btn.disabled = true;
-      const ch = changes();
-      const { data, error } = await sb.rpc("card_apply", { p_eoid: look.eoid, p_name: look.nm, p_kind: k, p_reason: null,
-        p_details: $("#caNote", el).value.trim(), p_changes: Object.keys(ch).length ? ch : null });
-      if (error) { btn.disabled = false; return fail(error, /card_apply|function|PGRST202/.test(error.message || "") ? "Server update 212 is missing" : "Could not submit"); }
-      m.close(); after?.();
-      const { data: row } = await sb.from("card_reissue_requests").select("*").eq("ref_no", data.ref_no).maybeSingle().then((r) => r, () => ({ data: null }));
-      E.appSubmitted?.(data.ref_no, row, k);
-    };
-    paint();
-    if (eoid && name) verify(); else setTimeout(() => $("#caEoid", el)?.focus(), 60);
   }
 
   // ======================================================================
@@ -600,5 +443,5 @@
     $("#rqQ").oninput = draw; draw();
   };
 
-  Object.assign(E, { fields, empTabs, cardApply, cardChanges, cardDecide, requestCheck });
+  Object.assign(E, { fields, empTabs, cardChanges, cardDecide, requestCheck });
 })();
