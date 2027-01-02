@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.906"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.907"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.906"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.907"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1646,12 +1646,12 @@
     let v = "", busy = false;
     const key = (k) => `<button type="button" data-k="${k}">${k}</button>`;
     box.innerHTML = `<div class="pc-dots" role="status">${"<i></i>".repeat(6)}</div>
-      <div class="pc-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join("")}<span></span>${key(0)}<button type="button" data-k="del" aria-label="Delete the last number">${ic("backspace")}</button></div>`;
+      <div class="pc-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join("")}<button type="button" class="pc-clear" data-k="clear" aria-label="Clear all numbers">Clear</button>${key(0)}<button type="button" data-k="del" aria-label="Delete the last number">${ic("backspace")}</button></div>`;
     const dots = $(".pc-dots", box), paint = () => { $$("i", dots).forEach((d, i) => d.classList.toggle("on", i < v.length)); dots.setAttribute("aria-label", `${v.length} of 6 numbers`); };
     const press = async (k) => {
-      if (busy || (k !== "del" && v.length > 5)) return;
+      if (busy) return;
       keyBeep(); dots.classList.remove("bad");
-      v = k === "del" ? v.slice(0, -1) : v + k; paint();
+      v = k === "clear" ? "" : k === "del" ? v.slice(0, -1) : v + k; paint();
       if (v.length < 6) return;
       busy = true; box.classList.add("busy");
       const right = await full(v);

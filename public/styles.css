@@ -1960,6 +1960,7 @@ table.ga-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .pc-keys button { display: grid; place-items: center; height: 56px; border: 1px solid #d5dff1; border-radius: 14px; background: #f4f7fd; color: #16386f; font: 700 24px/1 var(--font-arial); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .pc-keys button:active { background: #1d4fb0; color: #fff; transform: scale(.96); }
 .pc-keys button svg { width: 24px; height: 24px; }
+.pc-keys .pc-clear { font-size: 16px; }
 .pc-pad.busy { opacity: .55; pointer-events: none; }
 .pc-win { display: grid; } .pc-win .vp-msg { text-align: center; }
 @media (max-height: 620px) { .pc-keys button { height: 46px; } .pc-pad { gap: 12px; padding-top: 10px; } }
