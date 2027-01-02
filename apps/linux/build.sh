@@ -11,8 +11,8 @@ ELECTRON=$(node -p "require('$WIN/node_modules/electron/package.json').version")
 PKG=emon-overruns-e-portal
 rm -rf build dist
 mkdir -p build/app dist
-cp "$WIN"/{main.js,preload.js,updater.js,loading.html,offline.html,icon.png} build/app/
-cp package.json sane.js print.js build/app/
+cp "$WIN"/{main.js,preload.js,updater.js,loading.html,offline.html} build/app/
+cp icon.png package.json sane.js print.js build/app/
 "$WIN/node_modules/.bin/electron-packager" build/app "e-portal" --platform=linux --arch=x64 --electron-version="$ELECTRON" \
   --out=build --overwrite --asar --executable-name="e-portal" --app-version="$VERSION" --app-copyright="EMON OVERRUNS"
 APP=build/e-portal-linux-x64
@@ -28,7 +28,7 @@ chmod -R u+rwX,go+rX,go-w "$ROOT/opt/$PKG"
 chmod 4755 "$ROOT/opt/$PKG/chrome-sandbox"
 ln -s "/opt/$PKG/e-portal" "$ROOT/usr/bin/$PKG"
 install -m 644 "$PKG.desktop" "$ROOT/usr/share/applications/$PKG.desktop"
-install -m 644 "$WIN/icon.png" "$ROOT/usr/share/icons/hicolor/256x256/apps/$PKG.png"
+install -m 644 icon.png "$ROOT/usr/share/icons/hicolor/256x256/apps/$PKG.png"
 install -D -m 644 "$PKG.metainfo.xml" "$ROOT/usr/share/metainfo/$PKG.metainfo.xml"
 install -m 644 apparmor-profile "$ROOT/etc/apparmor.d/$PKG"
 install -m 755 postinst postrm "$ROOT/DEBIAN/"
