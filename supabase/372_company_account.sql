@@ -3,11 +3,12 @@
 --  * The lines are the saved records (the same ones as Money In and Out in Analysis), read each time: nothing is copied or changed.
 --    A salary stands on the day it was paid. A store's sales count after they are VERIFIED.
 --  * The start: EMON HASAN writes once what the company has (bank, GCash and cash together). A later change is a new row; the old stays.
+--  * Every invoice, payment, sale, expense and voucher gets its yearly REFERENCE, also the saved ones. Run it after 368.
 -- Safe to run more than once.
 begin;
 do $$ begin
-  if to_regprocedure('public.is_main_director()') is null or to_regclass('private.office_sales') is null or to_regclass('public.office_expenses') is null or to_regclass('public.salary_fixes') is null then
-    raise exception 'Run 314, 325, 340 and 366 first.'; end if;
+  if to_regprocedure('public.is_main_director()') is null or to_regclass('private.office_sales') is null or to_regclass('public.office_expenses') is null or to_regclass('public.salary_fixes') is null or to_regprocedure('private.money_ref_give(uuid, text, timestamptz)') is null then
+    raise exception 'Run 314, 325, 340, 366 and 368 first.'; end if;
 end $$;
 
 create table if not exists public.company_account_starts (
@@ -92,6 +93,39 @@ begin
 end $$;
 revoke execute on function public.company_account(date), public.company_account_start(date, numeric) from public, anon;
 grant execute on function public.company_account(date), public.company_account_start(date, numeric) to authenticated;
+-- ---------- the yearly REFERENCE (SQL 368) on every credit and debit of these accounts ----------
+-- One counter for the whole business. The number is kept beside the record (private.money_ref), so no saved or signed record changes.
+-- Customers: an invoice and a charge are credit; a payment, a return and a credit memo debit. Company: money in credit, money out debit
+create or replace function private.account_ref_kind(p_table text, r jsonb) returns text language sql immutable set search_path = '' as $$
+  select case p_table
+    when 'customer_invoices' then 'credit'
+    when 'payments_received' then 'debit'
+    when 'credit_memos' then case when r ->> 'status' in ('approved', 'paid') and (r ->> 'off_balance')::boolean then 'debit' end
+    when 'order_letters' then case when r ->> 'status' = 'applied' and r ->> 'subject_type' in ('charge', 'settlement') then case when r ->> 'subject_type' = 'settlement' and r ->> 'adjust_type' = 'reduce' then 'debit' else 'credit' end end
+    when 'outlet_sales' then 'credit'
+    when 'outlet_expenses' then case when r ->> 'kind' not in ('cashout', 'deposit') then 'debit' end
+    when 'collection_vouchers' then case when coalesce(r ->> 'status', 'paid') = 'paid' and r ->> 'method' <> 'account' then 'credit' end
+    when 'cash_vouchers' then case when coalesce(r ->> 'status', 'paid') <> 'cancelled' then 'debit' end
+    when 'pay_vouchers' then 'debit'
+    when 'office_expenses' then case when r ->> 'status' = 'saved' then 'debit' end end
+$$;
+create or replace function private.account_ref_row() returns trigger language plpgsql security definer set search_path = '' as $$
+declare k text := private.account_ref_kind(tg_table_name, to_jsonb(new));
+begin
+  if k is not null then perform private.money_ref_give(new.id, k); end if;
+  return null;
+end $$;
+do $$ declare t text; q text := ''; x record; begin
+  foreach t in array array['customer_invoices', 'payments_received', 'credit_memos', 'order_letters', 'outlet_sales', 'outlet_expenses', 'collection_vouchers', 'cash_vouchers', 'pay_vouchers', 'office_expenses'] loop
+    execute format('create or replace trigger ab_money_ref after insert or update on public.%I for each row execute function private.account_ref_row()', t);
+    q := q || case when q = '' then '' else ' union all ' end || format('select z.id, coalesce(z.created_at, now()) at, private.account_ref_kind(%L, to_jsonb(z)) kind from public.%I z', t, t);
+  end loop;
+  -- the saved ones, in the order they were made
+  for x in execute 'select z.* from (' || q || ') z where z.kind is not null and not exists (select 1 from private.money_ref m where m.record_id = z.id) order by z.at, z.kind, z.id' loop
+    perform private.money_ref_give(x.id, x.kind, x.at);
+  end loop;
+end $$;
+revoke all on function private.account_ref_kind(text, jsonb), private.account_ref_row() from public, anon, authenticated;
 commit;
 notify pgrst, 'reload schema';
-select '372 OK' as result;
+select '372 OK - ' || (select count(*) from private.money_ref where lead) || ' reference numbers' as result;

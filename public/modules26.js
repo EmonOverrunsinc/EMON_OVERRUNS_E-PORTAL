@@ -9,8 +9,16 @@
   const { sb, esc, peso, mdy, $, ic, busy, num, toast, fail } = E;
   const php = (v) => `${num(v) < 0 ? "−" : ""}PHP ${peso(Math.abs(num(v)))}`;
   const WORD = { sales: "Store Sales", payment: "Customer Payment", collection: "Collection", store_cost: "Store Expense", salary: "Salary", salary_back: "Salary Returned", voucher: "Cash Voucher", billing: "Billing Payment", office: "Office Expense" };
-  const WAY = { cash: "CASH", bank: "BANK", gcash: "GCASH", check: "CHECK", other: "OTHER" };
+  const WAY = { cash: "Cash", bank: "Bank", gcash: "GCash", check: "Check", other: "", bank_transfer: "Bank Transfer", online_transfer: "Online Transfer", deposit: "Bank Deposit" };
   const nextM = (m, n) => { const [y, k] = m.split("-").map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7); };
+
+  // the search of a REFERENCE: the records that have no page of their own open their list (after the store cash, modules25)
+  const moveBefore = E.findMove;
+  E.findMove = async (id) => {
+    const hit = await moveBefore?.(id); if (hit) return hit;
+    const [o, v] = await Promise.all([sb.from("office_expenses").select("exp_date").eq("id", id).maybeSingle(), sb.from("cash_vouchers").select("id").eq("id", id).maybeSingle()]);
+    return o.data ? `officeledger/${o.data.exp_date.slice(0, 7)}` : v.data ? "cvouchers" : "";
+  };
 
   V.companyaccount = async (month) => {
     if (!E.S.mainDirector) { location.hash = "dashboard"; return; }
@@ -33,7 +41,7 @@
     let bal = num(a.opening);
     const rows = a.lines.map((l) => {
       const v = num(l.amount); bal = Math.round((bal + v) * 100) / 100;
-      return { name: WORD[l.kind] || l.kind, what: [l.who, l.no, WAY[l.way] || l.way].filter(Boolean).join(" · "), date: l.day, plus: v > 0 ? v : 0, minus: v < 0 ? -v : 0, balance: bal, trx: l.id, href: l.link || "" };
+      return { name: WORD[l.kind] || l.kind, what: [l.who, l.no, WAY[l.way] ?? l.way].filter(Boolean).join(" · "), date: l.day, plus: v > 0 ? v : 0, minus: v < 0 ? -v : 0, balance: bal, trx: l.id, href: l.link || "" };
     });
     const mon = a.month.slice(0, 7), first = a.start.day.slice(0, 7), now = a.today.slice(0, 7);
     const from = { start: true, name: a.from === a.start.day ? "Start" : "Month Before", what: a.from === a.start.day ? `written by ${a.start.by || "EMON HASAN"}` : "", date: a.from, balance: num(a.opening) };
