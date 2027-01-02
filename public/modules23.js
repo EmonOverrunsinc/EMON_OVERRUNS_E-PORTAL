@@ -1,6 +1,6 @@
 /* EMON OVERRUNS — HOLD ACCOUNT, inside Analysis (3.99.860, SQL 350; named Collection Area before 3.99.866).
    Every account with an overdue invoice is here by itself, and only here it is followed up (not on the customer's page any more):
-   * NEW NOTICE (3.99.904, SQL 363): the own passcode first, then a new notice with its own ref no: the message and the paper.
+   * NEW NOTICE (3.99.906, SQL 363): the own passcode first, then a new notice with its own ref no: the message and the paper.
      COPY MESSAGE, Email and Print only show the last notice again and add nothing.
    * FOLLOW UP: call or send the message, then write what the customer said and what was done. The account comes back by itself
      on the next follow-up day, again and again, until nothing is overdue.
@@ -142,7 +142,7 @@
   // ---------- the notices: NEW NOTICE makes one (the own passcode first); the other buttons only show the last one again ----------
   function notices(c, g, list, here) {
     const el = $("#caNote"); if (!el) return;
-    // a record made before 3.99.904 has no invoice dates
+    // a record made before 3.99.906 has no invoice dates
     const full = (n) => ({ ...n, invoices: (n.invoices || []).map((r) => ({ ...r, invoice_date: r.invoice_date || [...g.inv, ...g.notYet].find((x) => x.id === r.id)?.invoice_date })) });
     const last = list[0] && full(list[0]), old = last && Math.abs(num(last.total) - g.total) > 0.004;
     el.innerHTML = `<h3>Payment Notice</h3>${last ? `<button type="button" class="ho-last" id="caAll"><span><b class="mono">${esc(last.ref_no)}</b><small>${esc(E.notices.at(last.created_at))} · ${esc(String(last.sent_by_name || "").toUpperCase())}</small></span><em aria-label="Notices: ${list.length}">${list.length}</em>${ic("next")}</button>` : `<p class="muted">No notice yet.</p>`}

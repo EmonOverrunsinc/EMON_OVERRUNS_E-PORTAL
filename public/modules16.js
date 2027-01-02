@@ -347,7 +347,7 @@
     if (fp) fp.onclick = async () => { fp.disabled = true; msg("Touch the fingerprint reader…"); const f = await E.fingerprintCheck(); fp.disabled = false; if (f.ok) send(""); else msg(f.why); };
     setTimeout(() => $("#opIn", m.el)?.focus(), 60);
   });
-  // 3.99.904 (SQL 363): WHO ARE YOU: the own 6-digit passcode, or without one the login password or the fingerprint. The server
+  // 3.99.906 (SQL 363): WHO ARE YOU: the own 6-digit passcode, or without one the login password or the fingerprint. The server
   // checks it together with what is asked: run(passcode or null, password) > { data: { ok, why }, error }
   E.verifyMe = async (title, run) => {
     const byPassword = () => withPassword(title, "Enter your <b>login password</b>.", "Verify", (pin) => run(null, pin));

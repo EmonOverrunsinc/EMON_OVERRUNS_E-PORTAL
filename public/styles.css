@@ -4889,7 +4889,9 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .idcol-t tr { display: flex; align-items: baseline; border-bottom: .2mm solid #d9e1ef; }
 .page .idcol-t th, .page .idcol-t td { border-bottom: 0; padding: 1.2mm 1.5mm; }
 .page .idcol-t th { width: 30mm; flex: none; font-size: 6.8pt; } .page .idcol-t td { font-size: 8pt; overflow-wrap: anywhere; }
-.page .idcol-cards { zoom: .82; margin: 3mm 0 2mm; }
+/* 3.99.905: made smaller by a scale, not a zoom: in the downloaded PDF the words of a zoomed card ran into each other */
+.page .idcol-cards { gap: 6.5mm; margin: 2.5mm 0 1.6mm; } .page .idcol-cards > .idc-face { flex: none; transform: scale(.82); transform-origin: 0 0; margin: 0 -9.72mm -15.48mm 0; }
+.page .idcol-cards :is(.idc-photo, .idc-qr) { box-shadow: none; border: .3mm solid #1f4fa3 !important; }
 .page .idcol-terms ol { font-size: 7.4pt; line-height: 1.4; }
 .page .idcol-sign { margin-top: 8mm; }
 /* 3.99.394: the temporary PIN on the release paper; the PIN success window */
@@ -4912,8 +4914,9 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .idcol-t td { width: 25%; font-size: 7.8pt !important; font-weight: 800; color: #1d4fb0; overflow-wrap: anywhere; }
 /* 3.99.401: the RELEASED rubber stamp with the date (blue ink, double frame), above the Released By signature */
 .page .idcol-stampbox { display: flex; justify-content: flex-end; margin: 2mm 6mm -4mm 0; }
-.page .idcol-rstamp { --ink: #1d4fb0; display: grid; justify-items: center; gap: .8mm; padding: 1.8mm 5mm 2mm; color: var(--ink); border: .6mm solid var(--ink); border-radius: 2mm;
-  box-shadow: inset 0 0 0 .45mm #fff, inset 0 0 0 .8mm var(--ink); transform: rotate(-5deg); opacity: .9; text-align: center; }
+.page .idcol-rstamp { --ink: #1d4fb0; position: relative; display: grid; justify-items: center; gap: .8mm; padding: 1.8mm 5mm 2mm; color: var(--ink); border: .6mm solid var(--ink); border-radius: 2mm;
+  box-shadow: none; transform: rotate(-5deg); opacity: .9; text-align: center; }
+.page .idcol-rstamp::after { content: ""; position: absolute; inset: .45mm; border: .3mm solid var(--ink); border-radius: 1.5mm; } /* a shadow as the inner line was drawn in pieces in the downloaded PDF */
 .page .idcol-rstamp b { display: flex; align-items: center; gap: 1.4mm; font: 900 13pt/1 Arial, Helvetica, sans-serif; letter-spacing: .26em; padding-bottom: 1mm; border-bottom: .35mm solid var(--ink); }
 .page .idcol-rstamp b svg { width: 5mm; height: 5mm; }
 .page .idcol-rstamp small { font: 900 9pt/1 Arial, Helvetica, sans-serif; letter-spacing: .14em; color: var(--ink) !important; }
@@ -8867,7 +8870,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   .iv-left { gap: 8px; } .iv-left a { flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px; } .iv-left span { flex: none; }
 }
 
-/* ===================== 3.99.904: HOLD ACCOUNT, NEW DESIGN (EMON HASAN, 2027-01-01: "this area redesign all also more upgraded") =====================
+/* ===================== 3.99.906: HOLD ACCOUNT, NEW DESIGN (EMON HASAN, 2027-01-01: "this area redesign all also more upgraded") =====================
    The list: the money at the top, one card of accounts with the three follow-ups as small steps. One account: who and how to
    reach, what to do now, the money, the notice, the invoices; beside it what was said and the history. */
 .ho-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
