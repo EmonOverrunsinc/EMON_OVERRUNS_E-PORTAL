@@ -3172,7 +3172,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
 
   // 3.99.220: a TRX ID (the server ID of a record) typed or pasted in the search opens that record
   const TRX_TABLES = [["customers", "customer"], ["customer_invoices", "invoice"], ["payments_received", "payment"], ["customer_orders", "custorder"], ["credit_memos", "creditmemo"],
-    ["order_insurance", "insurance"], ["collection_vouchers", "collection"], ["pay_vouchers", "voucher"], ["purchase_orders", "po"], ["stock_bills", "stockbill"], ["payslips", "payslip"], ["salary_payments", "payslip", "payslip_id"],
+    ["order_insurance", "insurance"], ["collection_vouchers", "collection"], ["pay_vouchers", "voucher"], ["purchase_orders", "po"], ["stock_bills", "stockbill"], ["payslips", "payslip"], ["salary_payments", "payslip", "payslip_id"], ["salary_withdrawals", "employee", "employee_id"],
     ["projects", "project"], ["qc_tests", "qc"], ["employees", "employee"], ["outlet_sales", "outlet", "outlet_id"], ["outlet_expenses", "outlet", "outlet_id"], ["outlets", "outlet"]];
   async function findTrx(id) {
     const hits = await Promise.all(TRX_TABLES.map(([t, route, via]) => sb.from(t).select(via ? `id, ${via}` : "id").eq("id", id).maybeSingle()
@@ -3403,11 +3403,12 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     ]);
     if (fresh) Object.assign(S.profile, fresh);
     const sp = S.profile;
-    const [myPic, slips0, myBal, myPays] = await Promise.all([
+    const [myPic, slips0, myBal, myPays, myOpen] = await Promise.all([
       signaturePic(sp.signature_path, sp.full_name),
       emp ? sb.from("payslips").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false }).then((r) => r.data || []) : [],
       emp ? E.readPay(sb.from("payslip_balances").select("*").eq("employee_id", emp.id)) : { rows: [] },
-      emp ? E.readPay(sb.from("salary_payments").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false })) : { rows: [] }
+      emp ? E.readPay(sb.from("salary_payments").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false })) : { rows: [] },
+      emp ? E.readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", emp.id).eq("status", "ready")) : { rows: [] }
     ]);
     if (!here()) return;
     const slips = E.withBalance(slips0, myBal);
@@ -3425,7 +3426,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         </div>
       </section>
       ${emp ? `<div id="mpApp"></div>` : ""}
-      ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary Account</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows)}</div>` : ""}
+      ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary Account</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows, { open: myOpen.rows })}</div>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>

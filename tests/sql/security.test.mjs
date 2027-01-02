@@ -1594,3 +1594,82 @@ test("a day off leaves only Messages", { skip }, () => {
   assert.throws(() => go(off() + me("shop") + "select public.staff_off_remove(array['92000000-0000-4000-8000-000000000001']::uuid[])"), /Only the Director/);
   assert.throws(() => go(me("boss") + `select public.staff_off_range('${A}', public.manila_today() + 3, public.manila_today())`), /before the first day/);
 });
+
+// SQL 364: a salary withdrawal is checked like in a bank: set aside, on hold, released, signed and paid, cancelled
+const W = "(select id from public.salary_withdrawals order by created_at desc limit 1)", HOUR = "interval '30 hours'";
+const asSystem = (sql) => `set local session_replication_role = replica; ${sql}; set local session_replication_role = origin`;
+const act364 = (steps, { card = true } = {}) => run(at(NAME), `begin; set local session_replication_role = replica;
+  insert into public.profiles (id, email, full_name, role, status, modules) values ('${HR}', 'hr@example.test', 'HR ONE', 'staff', 'active', '{eooffice}');
+  delete from public.payslips where employee_id = '${EMP}'; delete from public.employee_cards where employee_id = '${EMP}';
+  ${card ? `insert into public.employee_cards (employee_id, card_no, valid_until, status, activated_at) values ('${EMP}', 'EOID-2026-0001', current_date + 100, 'active', now());` : ""}
+  insert into public.payslips (id, payslip_no, employee_id, period_month, pay_date, basic_pay, issued_at) values ('60000000-0000-4000-8000-0000000000e1', 'PS-W1', '${EMP}', '2026-10-01', '2026-10-31', 1000, now()), ('60000000-0000-4000-8000-0000000000e2', 'PS-W2', '${EMP}', '2026-11-01', '2026-11-30', 5000, now());
+  set local session_replication_role = origin;
+  create or replace function public.esign_ok() returns boolean language sql as 'select true';
+  ${steps.map(([who, sql]) => `reset role; select set_config('request.jwt.claims', '{"sub":"${who}","role":"authenticated"}', true) \\g /dev/null
+  ${who ? "set local role authenticated;" : ""} ${sql};`).join("\n")} rollback;`);
+const take = (n, how = "Cash", eoid = "EOID-2026-01") => `select 'W:' || status || ' ' || coalesce((select string_agg(x ->> 'key', ',') from jsonb_array_elements(checks) x where not (x ->> 'ok')::boolean), 'ok') from public.salary_withdraw('${EMP}', ${n}, null, '${how}', null, '${eoid}')`;
+const paid364 = (signed = true, ref = "null") => `select 'P:' || status from public.salary_withdraw_pay(${W}, ${signed}, ${ref})`, later = ["", `update public.salary_payments set created_at = now() - ${HOUR}; update public.salary_withdrawals set paid_at = now() - ${HOUR} where status = 'paid'`];
+test("364: a withdrawal is set aside, signed, then paid from the oldest salary first, once", { skip }, () => {
+  const B = U.boss;
+  const out = act364([[B, take(1500)], [B, "select 'N:' || count(*) from public.salary_payments where payslip_id::text like '60000000%e_'"], [B, paid364()],
+    ["", `select 'S:' || string_agg(s.payslip_no || '=' || p.amount, ',' order by s.payslip_no) || ' ' || bool_or(p.id = ${W}) from public.salary_payments p join public.payslips s on s.id = p.payslip_id where p.employee_id = '${EMP}'`]]);
+  assert.match(out, /W:ready ok\nN:0\nP:paid\nS:PS-W1=1000.00,PS-W2=500.00 true/);
+  assert.throws(() => act364([[B, take(1500)], [B, paid364(false)]]), /signs the withdrawal slip first/);
+  assert.throws(() => act364([[B, take(1500)], [B, paid364()], [B, paid364()]]), /PAID already/);
+  assert.throws(() => act364([[B, take(1500, "GCash")], [B, paid364()]]), /reference no/);
+  assert.throws(() => act364([[B, take(100, "GCash")], [B, paid364(true, "'R1'")], later, [B, take(200, "GCash")], [B, paid364(true, "'r1'")]]), /already used/);
+});
+test("364: what fails a check is on hold, and only the Director releases it, never without the money", { skip }, () => {
+  const B = U.boss, free = `select 'R:' || status from public.salary_withdraw_release(${W}, 'I know it')`;
+  assert.match(act364([[B, take(6000.01)]]), /W:hold money/);
+  assert.throws(() => act364([[B, take(6000.01)], [B, free]]), /cannot be released. Only PHP 6,000.00/);
+  assert.match(act364([[B, take(500)], [B, take(700)]]), /W:ready ok\nW:hold clear/);
+  assert.match(act364([[B, take(5800)], [B, take(700)]]), /W:hold money,clear/);
+  assert.match(act364([[B, take(500)], [B, paid364()], [B, take(500)], [B, free], [B, paid364()]]), /W:hold clear\nR:ready\nP:paid/);
+  assert.match(act364([[B, take(1)], [B, paid364()], [B, take(2)], [B, paid364()], [B, take(3)], [B, paid364()], [B, take(4)], later, [B, `select 'C:' || status from public.salary_withdraw_cancel(${W})`], [B, take(4)]]), /W:hold clear\nC:cancelled\nW:ready ok/);
+  // no valid EOID, no withdrawal: nothing is saved, for the Director too
+  const freeze = ["", asSystem(`update public.employees set frozen_at = now(), status = 'inactive' where id = '${EMP}'`)];
+  assert.throws(() => act364([[B, take(500)]], { card: false }), /NO ID CARD. No withdrawal/);
+  assert.throws(() => act364([freeze, [B, take(500)]]), /FROZEN. No withdrawal/);
+  for (const [set, say] of [["valid_until = current_date - 1", /EXPIRED/], ["status = 'cancelled'", /CANCELLED/], ["activated_at = null", /NOT ACTIVATED/]])
+    assert.throws(() => act364([["", `set local session_replication_role = replica; update public.employee_cards set ${set} where employee_id = '${EMP}'; set local session_replication_role = origin`], [B, take(500)]]), say);
+  assert.throws(() => act364([[B, take(500, "Cash", "EOID-2026-77")]]), /not found/); assert.throws(() => act364([[B, take(500, "Cash", "")]]), /not found/);
+  assert.throws(() => act364([["", asSystem("insert into public.employees (employee_no, first_name, last_name, status) values ('EOID-2026-0077', 'Other', 'One', 'active')")], [B, take(500, "Cash", "EOID-2026-77")]]), /another employee/);
+  assert.match(act364([[B, `select public.salary_account_hold('${EMP}', true, 'Asked by him')`], [B, take(500)], [B, `select public.salary_account_hold('${EMP}', false)`]]), /W:hold stop/);
+  assert.match(act364([["", "insert into public.salary_checks (payslip_id, status) values ('60000000-0000-4000-8000-0000000000e2', 'waiting')"], [B, take(1001)]]), /W:hold money/);
+  // stopped after the checks: no money is given
+  assert.throws(() => act364([[B, take(500)], freeze, [B, paid364()]]), /FROZEN. No withdrawal/);
+  assert.match(act364([[B, take(500)], [B, `select public.salary_account_hold('${EMP}', true, 'because')`], ["", "update public.salary_holds set held_at = clock_timestamp()"], [B, paid364()], ["", `select 'N:' || count(*) from public.salary_payments where employee_id = '${EMP}'`]]), /P:hold\nN:0/);
+  // a frozen account still gets its monthly salary; it stays in the account until the freeze is lifted
+  const give = `select 'S:' || net_pay from public.issue_payslip('{"employee_id":"${EMP}","pay_type":"salary","basic_pay":"700","period_month":"2026-12-01"}')`;
+  assert.match(act364([freeze, [B, give]]), /S:700.00/);
+  assert.throws(() => act364([[HR, take(500)]]), /Scan the QR code/);
+  assert.throws(() => act364([[B, take(9000)], [HR, free]]), /Only the Director/);
+  assert.throws(() => act364([[HR, `select public.salary_account_hold('${EMP}', true, 'because')`]]), /Only the Director/);
+  assert.throws(() => act364([[B, take(500)], [HR, "update public.salary_withdrawals set status = 'paid'"]]), /permission denied/);
+  assert.throws(() => act364([[U.shop, take(500)]]), /Not allowed/);
+});
+test("364: a blacklisted employee: the Director withdraws the full amount once, then 0; no new salary", { skip }, () => {
+  const B = U.boss, block = ["", asSystem(`insert into public.block_records (no, src, src_id, person, reason, details, status, decided_at) values ('BL-T1', 'employee', '${EMP}', 'X', 'THEFT', 'details', 'applied', now());
+    update public.employee_cards set status = 'blacklisted' where employee_id = '${EMP}'; update public.employees set frozen_at = now(), status = 'inactive' where id = '${EMP}'`)];
+  const give = `select public.issue_payslip('{"employee_id":"${EMP}","pay_type":"salary","basic_pay":"700","period_month":"2026-12-01"}')`, list = `select 'L:' || (x ->> 'status') || ' ' || (x ->> 'balance') from jsonb_array_elements(public.blacklist_employees()) x where x ->> 'id' = '${EMP}'`;
+  const out = act364([block, [B, list], [B, take(6000)], [B, paid364()], [B, list]]);
+  assert.match(out, /L:applied 6000.00\nW:ready ok\nP:paid\nL:applied 0.00/);
+  assert.throws(() => act364([block, [B, take(500)]]), /Only the full amount of PHP 6,000.00/);
+  assert.throws(() => act364([[B, take(500)], block, [B, paid364()]]), /Only the full amount/);
+  assert.throws(() => act364([block, [B, take(6000, "Cash", "EOID-2026-77")]]), /not found/);
+  assert.throws(() => act364([block, [B, give]]), /Blacklisted. No new salary/);
+  assert.match(act364([block, [B, `select public.salary_account_hold('${EMP}', true, 'because')`], [B, take(6000)]]), /W:hold stop/);
+  assert.throws(() => act364([[B, take(6000)], block, [HR, paid364()]]), /Only the Director/);
+  assert.throws(() => act364([[HR, "select public.blacklist_employees()"]]), /Only EMON HASAN/);
+});
+test("364: the old way to pay leaves the money that is set aside; a deleted payment leaves matching records", { skip }, () => {
+  const B = U.boss, old = (n) => `select 'O:' || amount from public.pay_salary('60000000-0000-4000-8000-0000000000e1', ${n}, null, 'Cash', null, null, '')`;
+  assert.throws(() => act364([[B, take(600)], [B, old(500)]]), /PHP 600.00 of this salary is set aside/);
+  assert.match(act364([[B, take(600)], [B, old(400)]]), /O:400.00/);
+  assert.throws(() => act364([[B, `select public.salary_account_hold('${EMP}', true, 'because')`], [B, old(5)]]), /on hold/);
+  assert.match(act364([[B, take(600)], [B, paid364()], [B, `select public.delete_salary_payment(${W})`], ["", `select 'D:' || status from public.salary_withdrawals where id = ${W}`], [B, take(600)]]), /D:cancelled\nW:ready ok/);
+  // the employee sees the own ones, not what is on hold
+  const mine = ["", asSystem(`update public.employees set profile_id = '${U.shop}' where id = '${EMP}'`)], see = [U.shop, "select 'M:' || count(*) from public.salary_withdrawals"];
+  assert.match(act364([mine, [B, take(600)], see]), /M:1/); assert.match(act364([mine, [B, take(9000)], see]), /M:0/); assert.match(act364([[B, take(600)], see]), /M:0/);
+});

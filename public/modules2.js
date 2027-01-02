@@ -299,12 +299,13 @@
     const here = E.stillHere();
     // 3.35: asked two times at most (what needs only the id together, then what needs the employee), and the page is
     // drawn only when everything is in and the page is still open
-    const [{ data: em }, att, ps, bal, pays] = await Promise.all([
+    const [{ data: em }, att, ps, bal, pays, wdOpen, holds] = await Promise.all([
       sb.from("employees").select("*").eq("id", id).maybeSingle(),
       E.attachmentsOf("employee", id),
       sb.from("payslips").select("*").eq("employee_id", id).order("pay_date", { ascending: false }),
       readPay(sb.from("payslip_balances").select("*").eq("employee_id", id)),
       readPay(sb.from("salary_payments").select("*").eq("employee_id", id).order("pay_date", { ascending: false }).order("created_at", { ascending: false })),
+      readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", id).in("status", ["ready", "hold"]).order("created_at")), readPay(sb.from("salary_holds").select("*").eq("employee_id", id)),
       E.loadDaysOff()
     ]);
     if (!here()) return;
@@ -354,7 +355,7 @@
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="pay">
           ${bal.missing && admin ? `<div class="banner warn">Salary accounts are not ready: server update 063 is missing.</div>` : ""}
-          ${salaryBox(em, slips, pays.rows, { stmt: true, buttons: `${canPay && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay ? `<button type="button" class="btn${st.unpaid > 0 ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}` })}</div>
+          ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], holdBtn: admin && !holds.missing, buttons: `${(blackOf(em) ? admin : canPay) && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}` })}</div>
         <div data-p="over" hidden>
           <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
           <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
@@ -441,6 +442,8 @@
     bindTools($("#main"));
     if ($("#emIssue")) $("#emIssue").onclick = () => issueDialog(em, (p) => (location.hash = "payslip/" + p.id));
     if ($("#emPaySal")) $("#emPaySal").onclick = () => payDialog({ employee: em }, () => V.employee(id));
+    if ($("#emHold")) $("#emHold").onclick = () => holdDialog(em, holds.rows[0], () => V.employee(id));
+    $$("[data-wd]").forEach((b) => (b.onclick = () => openWithdrawal(wdOpen.rows.find((w) => w.id === b.dataset.wd), em, () => V.employee(id))));
     $("#emStmt").onclick = () => salaryStatement(em, slips, acct, st);
     // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
     if (!photo) photoUrl.then((url) => { const b = url && here() && $(".ep-photo .ch-photo"); if (b) b.outerHTML = photoBox(url, ""); }, () => {});
@@ -606,7 +609,7 @@
   const acctRow = (r, view) => {
     const [mon, day, year] = day3(r.date).split(/\s+/), [name, of] = monthText(r.month || r.date).split(" "), word = SLIP_WORD[r.slip?.pay_type], wait = r.slip?.status === "waiting";
     const left = num(r.slip?.balance), in_ = !r.pay;
-    const small = view === "slips" ? (wait ? "waiting" : left > 0 ? `${clean(left)} left` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Bal<u>ance</u> </i>${clean(r.balance)}`;
+    const small = view === "slips" ? (wait ? "waiting" : r.slip?.held ? "on hold" : left > 0 ? `${clean(left)} left` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : r.slip?.held ? "on hold" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Bal<u>ance</u> </i>${clean(r.balance)}`;
     return `<a class="sa-r ${in_ ? "in" : "out"}" href="#payslip/${esc(r.id)}"><b class="sa-f">${esc(name)} <u>${esc(of || "")}</u>${word ? `<em>${esc(word)}</em>` : ""}</b>
       <span class="sa-s"><span class="sa-w">${in_ ? "Salary Credit" : `<s${String(r.pay.method || "").length > 6 ? ' class="l"' : ""}>Withdrawal${r.pay.method ? " · " : ""}</s>${esc(r.pay.method || "")}`}</span><span class="sa-dt">${esc(`${mon} ${day}`)}<u${year === of ? "" : ` class="k"`}> ${esc(year || "")}</u></span><span class="sa-n mono" data-trx="${esc(r.trx)}" data-ref="${esc(r.ref || "")}"></span></span>
       <span class="sa-a">${in_ ? "+" : "−"} ${clean(view === "unpaid" ? left : in_ ? r.plus : r.minus)}</span><span class="sa-b">${small}</span></a>`;
@@ -618,16 +621,23 @@
   }
   // the TRX ID of every line (SQL 317); without the server's answer the number of the record stands there
   const acctTrx = (box) => E.fillTrx(box).catch(() => $$("[data-ref]", box).forEach((x) => { if (!x.textContent) x.textContent = x.dataset.ref; }));
-  const salaryBox = (em, slips, pays, { buttons = "", stmt = false } = {}) => {
+  // why no money goes out now: [the word, since when]. A salary issued meanwhile is kept and shown ON HOLD until it is lifted (EMON HASAN)
+  const blackOf = (em) => /^BLOCKED/.test(em.frozen_note || "") || em.status === "terminated"; // on the blacklist: no new salary; the Director withdraws what is left, once, in full
+  const stopOf = (em, hold) => (blackOf(em) ? ["Blacklisted", em.frozen_at || ""] : em.frozen_at ? ["Frozen", em.frozen_at] : em.status === "suspended" ? ["Suspended", ""] : hold ? [`On Hold · ${hold.reason}`, hold.held_at] : null);
+  const salaryBox = (em, slips, pays, { buttons = "", stmt = false, open = [], hold = null, holdBtn = false } = {}) => {
+    const stop = stopOf(em, hold), held = (p) => !!stop?.[1] && !blackOf(em) && num(p.balance) > 0 && !!p.issued_at && new Date(p.issued_at) >= new Date(stop[1]), aside = open.filter((w) => w.status === "ready").reduce((t, w) => t + num(w.amount), 0);
+    slips = slips.map((p) => (held(p) ? { ...p, held: true } : p));
     const st = salaryTotals(slips, pays), m = nowMonth();
     const acct = salaryAccount(slips, pays).reverse();
     const credit = acct.filter((r) => r.slip);
     const issuedMonth = slips.filter((p) => monthOf(p.pay_date) === m).reduce((t, p) => t + num(p.net_pay), 0);
-    return `<section class="sal sa"><div class="sal-top"><div><small>Salary Account${em.employee_no ? ` · ${esc(saNo(em))}` : ""}</small><b>PHP ${peso(st.unpaid)}</b><span>${st.unpaid > 0 ? "balance to withdraw" : slips.length ? "everything is withdrawn" : "no salary yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
+    return `<section class="sal sa"><div class="sal-top"><div><small>Salary Account${em.employee_no ? ` · ${esc(saNo(em))}` : ""}</small><b>PHP ${peso(st.unpaid)}</b><span>${aside ? `PHP ${peso(aside)} set aside, not paid yet` : stop && st.unpaid > 0 ? (blackOf(em) ? "withdraw the full amount to close" : "no money goes out now") : st.unpaid > 0 ? "balance to withdraw" : slips.length ? "everything is withdrawn" : "no salary yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
       <div class="sal-f"><div class="in"><small>Credit</small><b>PHP ${peso(st.issued)}</b><span>${peso(issuedMonth)} this month</span></div><div class="out"><small>Debit</small><b>PHP ${peso(st.paid)}</b><span>${peso(st.paidMonth)} this month</span></div>
         <div><small>Monthly Salary</small><b>PHP ${peso(em.monthly_salary)}</b><span>${st.dedMonth ? `${peso(st.dedMonth)} deductions this month` : "every month"}</span></div></div></section>
+      ${stop ? `<div class="sal-stop">${ic("lock")}<span><b>${esc(stop[0])}</b>${stop[1] ? ` since ${esc(mdy(E.dayOf(stop[1])))}` : ""}. ${!blackOf(em) ? "Withdrawals are stopped. A new salary is kept here on hold." : st.unpaid > 0 ? "No new salary. Only the Director withdraws the full amount, one time." : "No new salary. The account is closed at 0."}</span></div>` : ""}
+      ${open.map((w) => { const t = w.status === "hold" ? ["hold", "On hold", (w.checks.find((x) => !x.ok) || {}).text] : ["", "Set aside", "Checks passed, not paid yet"]; return `<${stmt ? `button type="button" data-wd="${esc(w.id)}"` : "div"} class="sal-wd ${t[0]}">${ic(w.status === "hold" ? "lock" : "wallet")}<span><b>${t[1]} · PHP ${peso(w.amount)}</b><small>${esc(t[2] || "")}</small></span>${stmt ? ic("next") : ""}</${stmt ? "button" : "div"}>`; }).join("")}
       <div class="btnrow ep-payrow"><div class="seg" data-saf>${[["all", "All"], ["slips", "Credit"], ["pays", "Debit"], ["unpaid", "Left"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
-        ${stmt ? `<button type="button" class="btn" id="emStmt">${ic("print")} Account Statement</button>` : ""}</div>
+        ${stmt ? `<button type="button" class="btn" id="emStmt">${ic("print")} Account Statement</button>` : ""}${holdBtn ? `<button type="button" class="btn" id="emHold">${ic("lock")} ${hold ? "Open Account" : "Hold Account"}</button>` : ""}</div>
       ${[["all", acct, "No salary yet."], ["slips", credit, "No salary yet."], ["pays", acct.filter((r) => r.pay), "No withdrawals yet."], ["unpaid", credit.filter((r) => num(r.slip.balance) > 0), "Nothing is left in the account."]].map(([k, list, empty], i) => `<div data-pf="${k}"${i ? " hidden" : ""}>${accountList(list, empty, k)}</div>`).join("")}`;
   };
   function bindSalary(box) {
@@ -747,15 +757,96 @@
   // employee's ID card (only the card of that employee is accepted), 2 a last look with the balance before and after,
   // 3 WITHDRAWAL SUCCESSFUL with the details and the withdrawal slip to sign. Each amount is saved on its payslip (pay_salary)
   const WAYS = [["Cash", "Cash"], ["GCash", "GCash"], ["Bank Transfer", "Bank"]];
+  const wayName = (w) => (WAYS.find((x) => x[0].toUpperCase() === String(w || "").toUpperCase()) || [0, w])[1];
+  const fail364 = (error, what) => fail(error, /salary_(withdraw|eoid|account_hold)/.test(error.message || "") && /find|exist/i.test(error.message) ? "Server update 364 is missing" : what);
+  const wdList = (list) => `<dl class="wd-list">${list.filter((x) => x && x[1]).map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><dt>${esc(k)}</dt><dd>${c === "trx" ? v : esc(v)}</dd></div>`).join("")}</dl>`;
+  // 3.99.914 (SQL 364): the checks of a withdrawal, shown one after the other like in a bank. They are made by the server in one step;
+  // the screen only shows them. checks: a promise of [[what, ok, text], ...]; the answer: did all pass
+  const WD_CHECKS = { eoid: "EOID and account match", money: "Money in the account", records: "Balance matches all records", clear: "Clearance, no duplicate", stop: "No hold or freeze" };
+  async function wdLoading(box, title, names, checks) {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), step = matchMedia("(prefers-reduced-motion: reduce)").matches ? 60 : 480;
+    box.innerHTML = `<div class="wd-load" role="status"><div class="wd-spin"><span></span></div><b>${esc(title)}</b><ol>${names.map((n) => `<li><i></i><span>${esc(n)}</span></li>`).join("")}</ol></div>`;
+    const li = $$("li", box); li[0].className = "now";
+    const [list] = await Promise.all([checks, wait(step)]);
+    for (let k = 0; k < li.length; k++) {
+      li[k].className = "now"; await wait(k ? step : 0);
+      const [, ok, text] = list[k] || [0, true, ""];
+      li[k].className = ok ? "ok" : "no"; li[k].firstElementChild.innerHTML = ic(ok ? "check" : "x");
+      if (!ok && text) li[k].lastElementChild.insertAdjacentHTML("beforeend", `<small>${esc(text)}</small>`);
+    }
+    const good = list.every((x) => x[1]); $(".wd-load", box).classList.add(good ? "good" : "bad");
+    await wait(step); return good;
+  }
+  E.bankChecks = wdLoading; // also for the other accounts: E.bankChecks(box, "Checking", ["Money in the account", ...], promise of [[key, ok, text], ...])
+  const wdNos = (w) => (w.parts || []).map((x) => x.no);
+  async function printSlip(w, em) {
+    await Promise.all([E.loadSignatures?.().catch(() => {}), ...[400, 700].map((x) => document.fonts?.load(`${x} 10pt "Courier Prime"`).catch(() => {}))]);
+    E.openPreview(`Withdrawal Slip ${wdNos(w).join(", ")}`, [slipPage(w, em)], { date: w.pay_date, locked: true, size: "a5l", trx: w.id });
+  }
+  // one withdrawal: READY (print, sign, pay), ON HOLD (the reason; the Director releases), PAID (the details and the signed slip), CANCELLED
+  function drawWithdrawal(w, em, body, foot, close, onDone) {
+    const bad = (w.checks || []).filter((x) => !x.ok), redraw = (x) => drawWithdrawal(x, em, body, foot, close, onDone), write = E.canWrite("employees");
+    const top = { ready: ["", "check", "Checks Passed · Set Aside"], hold: [" hold", "lock", "On Hold"], paid: [" ok", "check", "Withdrawal Successful"], cancelled: [" hold", "x", "Cancelled"] }[w.status];
+    const cash = w.method === "CASH";
+    body.innerHTML = `<div class="wd-amt${top[0]}"><i>${ic(top[1])}</i><small>${top[2]}</small><b>PHP ${peso(w.amount)}</b></div>
+      ${w.status === "hold" ? `<ul class="wd-why">${bad.map((x) => `<li>${ic("x")}<span>${esc(x.text)}</span></li>`).join("")}</ul>` : ""}
+      ${wdList([["TRX ID", trxCell(w), "trx"], ["Withdrawal No", wdNos(w).map(esc).join("<br>"), "trx"], ["From the salary account of", fullName(em)], ["Account No", saNo(em)], ["Method", [wayName(w.method), w.reference_no].filter(Boolean).join(" · ")], ["Date", mdy(w.pay_date)],
+        w.released_by_name && ["Released By", `${w.released_by_name} · ${w.release_note}`], w.status !== "hold" && w.status !== "cancelled" && ["Balance after", `PHP ${peso(num(w.balance_before) - num(w.amount))}`, "tot"]])}
+      ${w.status === "ready" ? `<ol class="wd-do"><li>Print the slip and write the EOID on it by hand.</li><li>The employee signs the slip.</li><li>Give the money, then press Paid.</li></ol>
+        ${cash ? "" : `<label class="wd-l" for="wdRef">${esc(wayName(w.method))} Reference No *</label><input type="text" id="wdRef" maxlength="60" autocomplete="off">`}
+        <label class="wd-tick"><input type="checkbox" id="wdSign"> <span>The employee signed the slip</span></label>` : ""}
+      ${w.status === "hold" && isAdmin() ? `<label class="wd-l" for="wdNote">Why is it released?</label><input type="text" id="wdNote" maxlength="200" autocomplete="off">` : w.status === "hold" ? `<p class="wd-next">The Director decides. No money is given now.</p>` : ""}
+      ${w.status === "paid" ? `<p class="wd-next">Upload the signed slip as proof.</p>` : ""}`;
+    const b = (k, t, c = "", i = "") => `<button type="button" class="btn${c}" data-w="${k}">${i ? ic(i) + " " : ""}${t}</button>`;
+    foot.innerHTML = w.status === "ready" ? (write ? b("cancel", "Cancel Withdrawal", " danger") + b("slip", "Print Slip", "", "print") + b("pay", "Paid", " primary", "check") : b("end", "Close"))
+      : w.status === "hold" ? (write ? b("cancel", "Cancel Withdrawal", " danger") : "") + b("end", "Close") + (isAdmin() ? b("free", "Release", " primary", "check") : "")
+      : w.status === "paid" ? b("end", "Done") + b("slip", "Slip", "", "print") + b("up", "Upload Signed Slip", " primary", "upload") : b("end", "Close");
+    foot.classList.add("wd-foot");
+    E.fillTrx(body).catch(() => {});
+    const on = (k, fn) => { const x = $(`[data-w="${k}"]`, foot); if (x) x.onclick = async () => { const all = $$("button", foot); all.forEach((y) => (y.disabled = true)); try { await fn(); } finally { all.forEach((y) => (y.disabled = false)); tick?.(); } }; };
+    const sign = $("#wdSign", body), pay = $('[data-w="pay"]', foot), tick = sign && (() => { if (pay) pay.disabled = !sign.checked; });
+    if (sign) { sign.onchange = tick; tick(); }
+    const call = async (fn, args, what) => { const { data, error } = await sb.rpc(fn, args); if (error) { fail364(error, what); return null; } return data; };
+    on("end", () => { close(); onDone(w); });
+    on("slip", () => printSlip(w, em));
+    on("up", () => { close(); const h = `payslip/${w.parts[0].slip}`; if (location.hash === "#" + h) V.payslip(w.parts[0].slip); else location.hash = h; });
+    on("cancel", async () => {
+      if (!(await E.confirmBox(`Cancel this withdrawal of <b>PHP ${esc(peso(w.amount))}</b>?<br><br>The money stays in the salary account.`, { ok: "Cancel Withdrawal", danger: true }))) return;
+      const x = await call("salary_withdraw_cancel", { p_id: w.id, p_note: null }, "Could not cancel it"); if (x) { toast("Withdrawal cancelled."); close(); onDone(x); }
+    });
+    on("free", async () => {
+      const note = $("#wdNote", body).value.trim(); if (note.length < 3) return toast("Write why it is released.", true);
+      const x = await call("salary_withdraw_release", { p_id: w.id, p_note: note }, "Could not release it"); if (x) redraw(x);
+    });
+    on("pay", async () => {
+      const ref = $("#wdRef", body)?.value.trim() || ""; if (!cash && !ref) return toast("Enter the reference no.", true);
+      const kept = [...body.childNodes]; let err = null, x = null;
+      const names = ["EOID and account match", "No hold or freeze", "Payment saved"];
+      const ok = await wdLoading(body, "Paying", names, sb.rpc("salary_withdraw_pay", { p_id: w.id, p_signed: true, p_ref: ref }).then((r) => r, (e) => ({ error: e })).then(({ data, error }) => {
+        err = error; x = data; const t = error ? error.message || "" : "", first = /EOID/.test(t);
+        return [[0, !first, t], [0, !error ? data.status === "paid" : !first, (data?.checks || []).find((c) => c.key === "stop" && !c.ok)?.text || ""], [0, !error && data.status === "paid", first ? "" : t]];
+      }));
+      if (x) { if (ok) window.EO.sound?.("ok"); return redraw(x); }
+      body.replaceChildren(...kept); fail364(err, "Could not save the payment");
+    });
+  }
+  function openWithdrawal(w, em, onDone) {
+    const m = E.modal("Withdraw Salary", `<div data-wb></div>`, `<span></span>`, { wide: true }), foot = $(".wfoot", m.el);
+    drawWithdrawal(w, em, $("[data-wb]", m.el), foot, m.close, onDone);
+  }
   async function payDialog(pre, onDone) {
-    const [emps, bal] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
-      readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month"))]);
+    const [emps, bal, opens] = await Promise.all([sb.from("employees").select("*").order("employee_no"),
+      readPay(sb.from("payslip_balances").select("*").neq("status", "paid").order("period_month")), readPay(sb.from("salary_withdrawals").select("*").in("status", ["ready", "hold"]))]);
     if (bal.missing) return toast("Server update 063 is missing.", true);
-    const open = bal.rows.filter((p) => isAdmin() || !p.waiting); // 3.99.883
-    const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + num(p.balance)));
+    if (opens.missing) return toast("Server update 364 is missing.", true);
+    const open = bal.rows.filter((p) => !p.waiting); // 3.99.883: a salary that waits for the Director is not withdrawn
+    const aside = new Map(); opens.rows.filter((w) => w.status === "ready").forEach((w) => w.parts.forEach((x) => aside.set(x.slip, (aside.get(x.slip) || 0) + num(x.amount))));
+    const freeOf = (p) => num(p.balance) - (aside.get(p.id) || 0);
+    const owe = new Map(); open.forEach((p) => owe.set(p.employee_id, (owe.get(p.employee_id) || 0) + freeOf(p)));
     const list = (emps.data || []).filter((e) => owe.has(e.id));
     if (!list.length) return bal.rows.length ? toast("Wait: the Director approves the salary first.") : toast("The salary accounts are empty. Issue the salary first.", true);
-    let card = null; // the checked card
+    const admin = isAdmin();
+    let who = null, asked = 0; // who: the EOID checked live
     const m = E.modal("Withdraw Salary", `<div data-st="1">
       <div class="formgrid"><div class="fields wide">
         <label for="paEmp">From Account *</label><select id="paEmp"><option value="">— Choose the employee —</option>${list.map((e) => `<option value="${e.id}" ${pre?.employee?.id === e.id ? "selected" : ""}>${esc(fullName(e))} · PHP ${peso(owe.get(e.id))}</option>`).join("")}</select>
@@ -764,109 +855,99 @@
       <div class="formgrid"><div class="fields wide">
         <label for="paAmt">Amount *</label><input type="number" id="paAmt" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
         <label>Method</label><div class="seg" id="paWay">${WAYS.map(([v, t], i) => `<button type="button" data-v="${v}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
-        <label for="paRef" data-ref hidden>Reference No</label><input type="text" id="paRef" maxlength="60" data-ref hidden>
         <label for="paDate">Date</label><input type="date" id="paDate" value="${isoToday()}" max="${isoToday()}">
-        <label for="paNotes">Notes</label><input type="text" id="paNotes" maxlength="300">
+        <label for="paNotes">Notes</label><input type="text" id="paNotes" maxlength="200">
       </div></div>
-      <fieldset class="opt pa-card"><legend>Scan the employee's ID card${E.isAdmin() ? " (not needed for the Director)" : " *"}</legend>
-        <div class="btnrow"><button type="button" class="btn" id="paScan">${ic("scan")} Scan ID Card</button>
-          <input type="text" id="paCode" placeholder="or scan with the USB scanner here" autocomplete="off" spellcheck="false" style="flex:1 1 220px"></div>
-        <div id="paCard" class="pa-res muted">Not verified yet.</div></fieldset></div>
+      <fieldset class="opt pa-card"><legend>${admin ? "EOID or ID Card *" : "Scan the ID Card *"}</legend>
+        <div class="pa-find"><input type="text" id="paCode" placeholder="${admin ? "Type the EOID" : "Scan with the USB scanner here"}" aria-label="EOID" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="paFind">${ic("search")} Check</button><button type="button" class="btn" id="paScan">${ic("scan")} Scan</button></div>
+        <div id="paCard" aria-live="polite"></div></fieldset></div>
       <div data-st="2" hidden></div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save disabled>Next ${ic("next")}</button>`, { wide: true });
-    const d = m.el;
-    const emp = () => list.find((e) => e.id === $("#paEmp", d).value);
-    // 3.99.638: no payslip list: one total unpaid; the money pays the OLDEST payslip first, then the next
-    const mine = () => { const e = emp(); return e ? open.filter((p) => p.employee_id === e.id && num(p.balance) > 0).sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)) || String(a.created_at || "").localeCompare(String(b.created_at || ""))) : []; };
-    const due = () => mine().reduce((t, p) => t + num(p.balance), 0);
-    const split = (amt) => { const out = []; let left = Math.round(amt * 100) / 100;
-      for (const p of mine()) { if (left <= 0.004) break; const take = Math.min(left, num(p.balance)); out.push([p, Math.round(take * 100) / 100]); left = Math.round((left - take) * 100) / 100; }
-      return out; };
-    // 3.99.76: the Director may pay without the card (a card scanned must still be the employee's valid card)
-    const cardOk = () => (card ? card.employee_id === emp()?.id && card.state === "VALID" : E.isAdmin());
-    const ready = () => { $("[data-save]", d).disabled = !(emp() && due() > 0 && cardOk()); };
-    const showCard = () => {
-      const el = $("#paCard", d), e = emp();
-      if (!card) { el.className = "pa-res muted"; el.textContent = E.isAdmin() ? "Director: you can go on without the card." : "Not verified yet."; }
-      else if (!card.found) { el.className = "pa-res bad"; el.textContent = "✖ This is not a valid EMON OVERRUNS ID card."; }
-      else if (e && card.employee_id !== e.id) { el.className = "pa-res bad"; el.textContent = `✖ This is the card of ${card.name} (${card.card_no}), not of ${fullName(e).toUpperCase()}.`; }
-      else if (card.state !== "VALID") { el.className = "pa-res bad"; el.textContent = `✖ ${card.card_no}: ${card.state}. Use the employee's new card.`; }
-      else { el.className = "pa-res ok"; el.textContent = `✔ ID card verified — ${card.card_no} · ${card.name}${card.position ? " · " + card.position : ""}`; }
+    const d = m.el, el = $("#paCard", d);
+    const emp = () => list.find((e) => e.id === $("#paEmp", d).value), due = () => owe.get(emp()?.id) || 0;
+    const openOf = () => opens.rows.find((w) => w.employee_id === emp()?.id);
+    const whoOk = () => !!who?.found && who.employee_id === emp()?.id && (admin ? who.state === "VALID" || who.closing : who.state === "VALID" && who.scanned);
+    const ready = () => { $("[data-save]", d).disabled = !(emp() && due() > 0 && !openOf() && whoOk()); };
+    const note = (t, c = "") => { el.innerHTML = `<div class="pa-res ${c}">${t}</div>`; };
+    const showWho = () => {
+      const e = emp();
+      if (!who) note(admin ? "Type the EOID or scan the back of the ID card. Without a valid EOID there is no withdrawal." : "Scan the back of the ID card. Without a valid EOID there is no withdrawal.");
+      else if (!who.found) note("✖ This EOID was not found.", "bad");
+      else {
+        const mine = !e || who.employee_id === e.id, ok = mine && (who.state === "VALID" || (admin && who.closing)), last = ok && who.closing;
+        el.innerHTML = `<div class="pa-who${ok && !last ? "" : " bad"}"><div class="pa-ph"><span>${esc(String(who.name || "").split(" ").filter(Boolean).map((x) => x[0]).filter((x, i, a) => !i || i === a.length - 1).join(""))}</span></div>
+          <div class="pa-wt"><b>${esc(who.name)}</b><span>${esc(who.position || "")}</span><span class="mono">${esc(E.eoShort(who.eoid))}</span></div><strong class="pa-v">${ic(last ? "lock" : ok ? "check" : "x")} ${esc(!mine ? "NOT THIS ACCOUNT" : last ? "BLACKLISTED" : who.state)}</strong>
+          <div class="pa-sg"><small>Signature</small><div></div></div>
+          <div class="pa-live">${last ? "Blacklisted. The full amount is withdrawn one time, by the Director." : ok ? `Checked live ${esc(E.dateTime(new Date().toISOString()))}` : mine ? "No withdrawal. The salary can still be issued." : `This is the EOID of ${esc(who.name)}. Choose that account, or check the EOID.`}</div></div>`;
+        const x = (emps.data || []).find((y) => y.id === who.employee_id), at = asked;
+        if (x?.photo_path) E.signedUrl(x.photo_path, 600).then((u) => { const b = $(".pa-ph", el); if (u && b && at === asked) b.innerHTML = `<img src="${esc(u)}" alt="Photo of ${esc(who.name)}">`; }, () => {});
+        if (x) Promise.resolve(E.empSignature?.(x)).catch(() => "").then((u) => { const b = $(".pa-sg > div", el); if (b && at === asked) b.innerHTML = u ? `<img src="${esc(u)}" alt="Signature of ${esc(who.name)}">` : `<em>No signature yet</em>`; });
+      }
       ready();
     };
-    const drawSplit = () => {
-      const el = $("#paSplit", d); if (!el) return;
-      const amt = num($("#paAmt", d).value), parts = amt > 0 ? split(amt) : [];
-      el.innerHTML = parts.length ? parts.map(([p, x]) => `<span>From the salary of ${esc(monthText(p.period_month))} <b>PHP ${peso(x)}</b></span>`).join("") : "";
-      if (amt > due() + 0.001) el.innerHTML = `<b class="neg">Only PHP ${peso(due())} is in the account.</b>`;
+    const check = async (code) => {
+      code = String(code || "").trim(); if (!code) { who = null; asked++; return showWho(); }
+      const at = ++asked; who = null; ready(); note(`${busy("Checking the EOID")}`);
+      const { data, error } = await sb.rpc("salary_eoid", { p_code: code }).then((r) => r, (e) => ({ error: e }));
+      if (at !== asked) return;
+      if (error) { note("✖ Cannot check right now. Try again.", "bad"); return fail364(error, "Could not check the EOID"); }
+      who = { ...data, code }; if (who.found && /\|/.test(code)) $("#paCode", d).value = E.eoShort(who.eoid); // the code of the card is not shown
+      showWho();
     };
     const drawSlips = () => {
-      const e = emp();
-$("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>Account Balance</small><b>PHP ${peso(due())}</b></div><div id="paSplit" class="pa-split"></div>` : "";
-      $("#paAmt", d).value = e ? num(due()) : "";
-      drawSplit(); showCard();
+      const e = emp(), w = openOf();
+      $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>${aside.size && w?.status === "ready" ? "Can Be Withdrawn" : "Account Balance"}</small><b>PHP ${peso(due())}</b></div>${w ? `<div class="pa-res bad pa-openw"><span>A withdrawal of PHP ${peso(w.amount)} is ${w.status === "hold" ? "on hold" : "not paid yet"}.</span><button type="button" class="btn small" data-openw>Open</button></div>` : ""}<div id="paSplit" class="pa-split"></div>` : "";
+      if ($("[data-openw]", d)) $("[data-openw]", d).onclick = () => { m.close(); openWithdrawal(w, e, onDone); };
+      $("#paAmt", d).value = e ? due() : ""; $("#paAmt", d).readOnly = !!e && blackOf(e); // blacklisted: the full amount only
+      amount(); showWho();
     };
-    const check = async (code) => {
-      code = String(code || "").trim(); if (!code) return;
-      const { data, error } = await sb.rpc("check_employee_card", { p_code: code });
-      card = error ? { found: false } : { ...data, code };
-      showCard();
-    };
-    $("#paEmp", d).onchange = drawSlips;
-    $("#paAmt", d).oninput = drawSplit;
-    $("#paScan", d).onclick = () => E.scanDialog((t) => { $("#paCode", d).value = t; check(t); }, { title: "Scan ID Card", hint: "Point the camera at the QR code on the ID card." });
-    $("#paCode", d).onchange = () => check($("#paCode", d).value);
-    $("#paCode", d).onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); check($("#paCode", d).value); } };
+    const amount = () => { const x = $("#paSplit", d); if (x) x.innerHTML = num($("#paAmt", d).value) > due() + 0.001 ? `<b class="neg">Only PHP ${peso(due())} can be withdrawn.</b>` : ""; };
+    $("#paEmp", d).onchange = drawSlips; $("#paAmt", d).oninput = amount;
+    const code = $("#paCode", d); let soon = 0;
+    $("#paScan", d).onclick = () => E.scanDialog((t) => { code.value = ""; check(t); }, { title: "Scan ID Card", hint: "Point the camera at the QR code on the back of the ID card." });
+    $("#paFind", d).onclick = () => check(code.value);
+    code.oninput = () => { clearTimeout(soon); who = null; asked++; ready(); el.innerHTML = ""; if (/^(EOID)?[-\s]?20\d\d[-\s]?\d{2,}$/i.test(code.value.trim())) soon = setTimeout(() => check(code.value), 700); };
+    code.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); clearTimeout(soon); check(code.value); } };
     let way = WAYS[0][0], step = 1;
-    $$("#paWay button", d).forEach((b) => (b.onclick = () => { way = b.dataset.v; $$("#paWay button", d).forEach((x) => x.classList.toggle("on", x === b)); $$("[data-ref]", d).forEach((x) => (x.hidden = way === "Cash")); }));
+    $$("#paWay button", d).forEach((b) => (b.onclick = () => { way = b.dataset.v; $$("#paWay button", d).forEach((x) => x.classList.toggle("on", x === b)); }));
     drawSlips();
-    const save = $("[data-save]", d), back = $("[data-x]", d), two = $("[data-st='2']", d);
-    const go = (n) => { step = n; $("[data-st='1']", d).hidden = n !== 1; two.hidden = n === 1; back.textContent = n === 1 ? "Cancel" : "Back"; save.innerHTML = n === 1 ? `Next ${ic("next")}` : `${ic("check")} Withdraw Now`; };
-    const lines = (list) => `<dl class="wd-list">${list.filter((x) => x && x[1]).map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><dt>${esc(k)}</dt><dd>${c === "trx" ? v : esc(v)}</dd></div>`).join("")}</dl>`;
-    const wayText = (args) => [WAYS.find((w) => w[0] === args.p_method)?.[0] || args.p_method, args.p_ref].filter(Boolean).join(" · ");
+    const save = $("[data-save]", d), back = $("[data-x]", d), two = $("[data-st='2']", d), foot = save.parentElement;
+    const go = (n) => { step = n; $("[data-st='1']", d).hidden = n !== 1; two.hidden = n === 1; back.textContent = n === 1 ? "Cancel" : "Back"; save.hidden = false; save.innerHTML = n === 1 ? `Next ${ic("next")}` : `${ic("check")} Withdraw Now`; };
     back.onclick = () => (step === 2 ? go(1) : m.close());
-    let busyNow = false;
     save.onclick = async () => {
-      const e = emp(), amt = num($("#paAmt", d).value), total = due();
+      const e = emp(), amt = Math.round(num($("#paAmt", d).value) * 100) / 100, total = due();
       if (!(amt > 0)) return toast("Enter the amount.", true);
-      if (amt > total + 0.001) return toast(`Only PHP ${peso(total)} is in the account.`, true);
-      const args = { p_date: $("#paDate", d).value || isoToday(), p_method: way, p_ref: way === "Cash" ? "" : $("#paRef", d).value.trim(), p_notes: $("#paNotes", d).value.trim(), p_card: card?.code || "" };
-      const info = [["From the salary account of", fullName(e)], ["Account No", saNo(e)], ["Method", wayText(args)], ["Date", mdy(args.p_date)]];
+      if (amt > total + 0.001) return toast(`Only PHP ${peso(total)} can be withdrawn.`, true);
+      if (!whoOk()) return toast("Check the EOID first.", true);
+      const date = $("#paDate", d).value || isoToday();
       if (step === 1) {
-        two.innerHTML = `<div class="wd-amt"><small>Withdraw</small><b>PHP ${peso(amt)}</b></div>${lines([...info, ["Balance now", `PHP ${peso(total)}`], ["Balance after", `PHP ${peso(total - amt)}`, "tot"]])}`;
+        two.innerHTML = `<div class="wd-amt"><small>Withdraw</small><b>PHP ${peso(amt)}</b></div>${wdList([["From the salary account of", fullName(e)], ["Account No", saNo(e)], ["EOID", `${who.closing ? "BLACKLISTED" : who.state} · ${who.scanned ? "card scanned" : "checked"}`], ["Method", wayName(way)], ["Date", mdy(date)], ["Balance now", `PHP ${peso(total)}`], ["Balance after", `PHP ${peso(total - amt)}`, "tot"]])}`;
         return go(2);
       }
-      if (busyNow) return; busyNow = true; save.disabled = back.disabled = true;
-      let data = null; const done = [];
-      for (const [p, x] of split(amt)) {
-        const r = await sb.rpc("pay_salary", { p_payslip: p.id, p_amount: x, ...args });
-        if (r.error) {
-          if (!done.length) { busyNow = false; save.disabled = back.disabled = false; return missingSql(r.error, "Could not save the withdrawal"); }
-          toast("Only a part could be saved. Check the account.", true); break;
-        }
-        data = r.data; done.push(r.data);
-      }
-      const got = done.reduce((t, x) => t + num(x.amount), 0);
-      two.innerHTML = `<div class="wd-amt ok"><i>${ic("check")}</i><small>${got < amt - 0.004 ? "Partly Withdrawn" : "Withdrawal Successful"}</small><b>PHP ${peso(got)}</b></div>
-        ${lines([["TRX ID", done.map(trxCell).join("<br>"), "trx"], ["Withdrawal No", done.map((x) => esc(x.payment_no)).join("<br>"), "trx"], ...info, ["Balance", `PHP ${peso(total - got)}`, "tot"]])}
-        <p class="wd-next">${done.length > 1 ? "Print the slips" : "Print the slip"}. The employee gets the money and signs. Then upload the signed ${done.length > 1 ? "slips" : "slip"} as proof.</p>`;
-      E.fillTrx(two).catch(() => {});
-      const foot = save.parentElement;
-      foot.innerHTML = `<button type="button" class="btn" data-end>Done</button>${done.length > 1 ? "" : `<button type="button" class="btn" data-up>${ic("upload")} Upload Signed Slip</button>`}<button type="button" class="btn primary" data-slip>${ic("print")} Withdrawal Slip</button>`;
-      const end = () => { m.close(); onDone(data); };
-      $("[data-end]", foot).onclick = end;
-      if ($("[data-up]", foot)) $("[data-up]", foot).onclick = () => { m.close(); if (location.hash === `#payslip/${data.payslip_id}`) V.payslip(data.payslip_id); else location.hash = `payslip/${data.payslip_id}`; };
-      $("[data-slip]", foot).onclick = async (ev) => {
-        const b = ev.currentTarget; b.disabled = true;
-        try {
-          await E.loadSignatures?.().catch(() => {});
-          const acct = await accountOf(e.id);
-          E.openPreview(`Salary Withdrawal ${done.map((x) => x.payment_no).join(", ")}`, done.map((x) => receiptPage({ ...open.find((p) => p.id === x.payslip_id), ...acct.slips.find((p) => p.id === x.payslip_id), employees: e }, x, acct.rows)), { date: args.p_date, locked: true, size: "a5l", trx: done[0].id, pageTrx: done.map((x) => x.id) });
-        } finally { b.disabled = false; }
-      };
-      go3();
+      save.hidden = true; back.disabled = true;
+      let w = null, err = null;
+      await wdLoading(two, "Checking the withdrawal", Object.values(WD_CHECKS), sb.rpc("salary_withdraw", { p_employee: e.id, p_amount: amt, p_date: date, p_method: way, p_notes: $("#paNotes", d).value.trim(), p_eoid: who.code }).then((r) => r, (x) => ({ error: x })).then(({ data, error }) => {
+        err = error; w = data;
+        return error ? [[0, false, error.message]] : Object.keys(WD_CHECKS).map((k) => { const c = data.checks.find((x) => x.key === k) || { ok: true }; return [k, c.ok, c.text]; });
+      }));
+      back.disabled = false;
+      if (err) { go(1); return fail364(err, "No withdrawal was made"); }
+      drawWithdrawal(w, e, two, foot, m.close, onDone);
     };
-    const go3 = () => { step = 3; two.hidden = false; $("[data-st='1']", d).hidden = true; };
+  }
+  // the Director holds one salary account, or opens it again (the sign in and the ID card go on)
+  function holdDialog(em, hold, onDone) {
+    const m = E.modal(hold ? "Open Salary Account" : "Hold Salary Account", hold ? `<p>${esc(fullName(em))} can withdraw again.</p><p class="wd-next">On hold since ${esc(E.dateTime(hold.held_at))}: ${esc(hold.reason)}</p>`
+      : `<p>No withdrawal from the account of ${esc(fullName(em))} until you open it again. The salary can still be issued.</p><label class="wd-l" for="shWhy">Reason *</label><input type="text" id="shWhy" maxlength="200" autocomplete="off">`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("lock")} ${hold ? "Open Account" : "Hold Account"}</button>`);
+    $("[data-x]", m.el).onclick = m.close;
+    $("[data-ok]", m.el).onclick = async (ev) => {
+      const why = $("#shWhy", m.el)?.value.trim() || ""; if (!hold && why.length < 3) return toast("Write the reason.", true);
+      const b = ev.currentTarget; b.disabled = true;
+      const { error } = await sb.rpc("salary_account_hold", { p_employee: em.id, p_hold: !hold, p_reason: why }); b.disabled = false;
+      if (error) return fail364(error, "Could not save it");
+      m.close(); toast(hold ? "Account open." : "Account on hold."); onDone();
+    };
   }
   // the whole salary account of an employee, for the balance before and after a withdrawal
   async function accountOf(id) {
@@ -938,6 +1019,23 @@ $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>Account Balance</
       <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ name: fullName(em), eoid: em.employee_no })}<small>RECEIVED BY</small></div><div class="sys-code"></div>
         <div class="sr-by"><i></i>${E.stampHtml({ ...who, eoid: who.eoid || "\u00a0" })}<small>RELEASED BY</small></div></div>`;
   }
+  // 3.99.914: THE WITHDRAWAL SLIP OF SQL 364 (A5), printed BEFORE the money is given. The EOID is never printed on it: the Director writes
+  // it by hand in its empty place. VALIDATION: what the server checked, in the typewriter letters of the portal's validation. The
+  // employee signs, gets the money, and the signed slip is uploaded
+  function slipPage(w, em) {
+    const c = E.cell, who = E.stampOf ? E.stampOf(w.created_by, w.created_by_name || "") : { name: w.created_by_name || "" }, nos = wdNos(w), left = num(w.balance_before) - num(w.amount);
+    const nm = Math.min(9, Math.floor(2500 / Math.max(fullName(em).length, String(who.name || "").length, 1)) / 10), months = (w.parts || []).map((x) => monthText(x.month).replace(MONTH3, (w.parts.length > 1 ? "$1" : "$&")));
+    const v = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
+    return `${E.printHead("WITHDRAWAL SLIP", `<img src="${E.pdf417DataUrl(`EMONPS|${nos[0]}|${nos[0]}`)}" alt="" class="ph-bar"><div class="mono">${esc(nos[0])}</div>`)}
+      ${E.box("Salary Account", `<div class="pgrid2">${c("Account Name", fullName(em), "hl")}<div class="pcell wv-eoid"><div class="pl">EOID (write by hand)</div><div class="wv-line"></div></div></div>
+        <div class="prow3">${c("Withdrawal No", nos.map((x, i) => (i ? x.split("-").pop() : x)).join(", "))}${c("Date", mdy(w.pay_date))}${c("Method", [w.method, w.reference_no].filter(Boolean).join(" · "))}</div>
+        <div class="prow3">${c("From Salary Of", months.join(", "))}${c("Balance Before (PHP)", peso(w.balance_before))}${c("Balance After (PHP)", peso(left))}</div>`)}
+      <div class="net-print"><span>AMOUNT TO WITHDRAW</span><b>PHP ${peso(w.amount)}</b></div>
+      <div class="sr-words">${esc(words(w.amount))}</div>
+      <div class="wv"><b class="wv-h">VALIDATION</b><dl>${v("TRX ID", trxCell(w))}${v("Validated", esc(E.dateTime(w.created_at)))}${v("EOID", /Blacklisted/.test((w.checks.find((x) => x.key === "eoid") || {}).text || "") ? "ACCOUNT MATCH, CLOSING" : "VALID, ACCOUNT MATCH")}${v("By", esc(w.created_by_name || ""))}${v("Amount", `PHP ${peso(w.amount)}`)}${v("Checks", w.released_by_name ? "RELEASED BY DIRECTOR" : "MONEY, RECORDS, CLEARANCE OK")}</dl></div>
+      <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ name: fullName(em), eoid: "\u00a0" })}<small>RECEIVED BY</small></div><div class="sys-code"></div>
+        <div class="sr-by"><i></i>${E.stampHtml({ ...who, eoid: who.eoid || "\u00a0" })}<small>RELEASED BY</small></div></div>`;
+  }
   V.payslip = async (id) => {
     E.shell("payslip", "Salary Credit", busy());
     const here = E.stillHere();
@@ -948,7 +1046,8 @@ $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>Account Balance</
     const p = { ...withBalance([p0], bal)[0], employees: p0.employees };
     E.loadSigners?.([p0.created_by, ...((pays?.rows || pays?.data || []).map((x) => x.created_by))]); // 3.99.168: their signatures, for the prints
     const em = p.employees || {}; // (a payslip whose employee is gone still opens)
-    const acct = pays.rows.length && em.id ? (await accountOf(em.id)).rows : [];
+    const [acct, wds] = pays.rows.length && em.id ? await Promise.all([accountOf(em.id).then((a) => a.rows), readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", em.id).eq("status", "paid")).then((r) => r.rows)]) : [[], []];
+    const wdOf = (x) => wds.find((w) => w.parts.some((y) => y.payment === x.id)); // one slip for all the payments of one withdrawal; it is kept with its first salary
     if (!here()) return;
     // 3.67: an employee's OWN payslip shows its amounts (screen and print) also without "13 See Balances & History"
     if (S.hideMoney && em?.profile_id && em.profile_id === S.profile?.id) {
@@ -959,11 +1058,12 @@ $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>Account Balance</
     const canPay = E.canWrite("employees") && p.balance > 0 && p.status !== "waiting";
     const signedOf = (x) => att.filter((a) => a.kind === "receipt" && String(a.file_name || "").startsWith(x.payment_no + " "));
     // 3.99.845: each payment's receipt in its own row: print it, sign it, scan or upload it (kept with the payslip, under the payment no); then only View
-    const receiptBtns = (x) => E.docCard({ key: "rc:" + x.id, title: `Withdrawal Slip ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
+    const other = (x) => { const w = wdOf(x); return w && w.parts[0].slip !== p.id ? w : null; };
+    const receiptBtns = (x) => other(x) ? `<a class="btn" href="#payslip/${esc(other(x).parts[0].slip)}">${ic("doc")} Slip ${esc(other(x).parts[0].no)}</a>` : E.docCard({ key: "rc:" + x.id, title: `Withdrawal Slip ${x.payment_no}`, sub: `PHP ${peso(x.amount)} · ${mdy(x.pay_date)}`, ownerType: "payslip", ownerId: p.id, kind: "receipt",
       att: signedOf(x), fileName: `${x.payment_no} Signed Copy`,
-      print: () => E.openPreview(`Salary Withdrawal ${x.payment_no}`, [receiptPage(p, x, acct)], { date: x.pay_date, locked: true, size: "a5l", trx: x.id }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true, row: true });
+      print: () => wdOf(x) ? printSlip(wdOf(x), em) : E.openPreview(`Salary Withdrawal ${x.payment_no}`, [receiptPage(p, x, acct)], { date: x.pay_date, locked: true, size: "a5l", trx: x.id }), canUpload: E.canWrite("employees"), uploadLabel: "Upload", final: true, row: true });
     // under each payment no: is the employee's signed receipt here (EMON HASAN: they sign each time they collect)
-    const payCol = (c) => (c.label === "Salary No" ? null : c.label === "Withdrawal No" ? { ...c, html: (x) => `<div class="sp-no">${esc(x.payment_no)}${x.method === "ID CARD FEE" ? "" : signedOf(x).length ? E.pill("approved", "SIGNED") : E.pill("pending", "NOT SIGNED YET")}</div>` } : c);
+    const payCol = (c) => (c.label === "Salary No" ? null : c.label === "Withdrawal No" ? { ...c, html: (x) => `<div class="sp-no">${esc(x.payment_no)}${x.method === "ID CARD FEE" || other(x) ? "" : signedOf(x).length ? E.pill("approved", "SIGNED") : E.pill("pending", "NOT SIGNED YET")}</div>` } : c);
     const sss = num(p.sss_deduction), lines = [["Basic Pay", p.basic_pay], ["Allowances", p.allowances], ["Overtime Pay", p.overtime_pay], ["Bonus", p.bonus], ["Advance Given", p.advance_amount],
       ["Less: Advance Deduction", p.advance_deduction], ["Less: SSS Contribution", sss], [`Less: Other Deductions${p.deduction_note ? ` (${p.deduction_note})` : ""}`, num(p.other_deductions) - sss]].filter((x) => num(x[1]) > 0);
     $(".band h1").textContent = `Salary Credit › ${p.payslip_no}`;
