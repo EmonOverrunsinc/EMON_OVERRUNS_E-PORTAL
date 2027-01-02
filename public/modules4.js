@@ -215,7 +215,7 @@
   }
   const stepsHtml = (b) => `<div class="sb-steps">${STATUS.map((s, i) => {
     const done = stepOf(b.status) >= i, at = b[STATUS_AT[s]];
-    return `<div class="sb-step${done ? " on" : ""}${i === stepOf(b.status) ? " cur" : ""}"><span class="dot">${done ? ic("check") : i + 1}</span><b>${STATUS_NAME[s].toUpperCase()}</b><small>${done ? esc(at ? mdy(at) : "—") : ""}</small></div>`;
+    return `<div class="sb-step${done ? " on" : ""}${i === stepOf(b.status) ? " cur" : ""}"><span class="dot">${done ? ic("check") : i + 1}</span><b>${STATUS_NAME[s].toUpperCase()}</b><small>${done ? esc(at ? mdy(at).replace(/^([A-Z]{3})[A-Z]*/, "$1") : "—") : ""}</small></div>`;
   }).join("")}</div>`;
 
   V.stockbill = async (id) => {
@@ -263,7 +263,7 @@
     const banner = st === "paid" ? `<div class="banner ok">✔ PAID · ${esc(b.paid_by_name || "")} · ${mdy(b.paid_at)}</div>` : "";
     const profitTile = st === "paid"
       ? [profitOf(b) < 0 ? "bad" : "ok", "Net Balance (BDT)", peso(Math.abs(profitOf(b)))]
-      : ["muted", "Net Balance", "Shown after PAID"];
+      : ["muted", "Net Balance", "After PAID"];
     const tiles = [["", "Bill Cost (BDT)", peso(b.total_cost)], ["", "Shipping Fee (BDT)", b.release_bdt == null && b.shipping_cost == null ? "—" : peso(num(b.release_bdt) + num(b.shipping_cost))], ["", "Total Cost (BDT)", peso(totalCost(b))],
       ["ok", "Paid (BDT)", peso(paid)], [balance > 0 ? "warn" : "ok", "Balance (BDT)", peso(balance)],
       ["warn", "Fees and Penalties (BDT)", peso(feesOf(b))], ["ok", "Net Sales (BDT)", peso(b.net_sales)], profitTile];

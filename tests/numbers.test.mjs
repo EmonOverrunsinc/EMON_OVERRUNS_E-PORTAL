@@ -42,7 +42,7 @@ test("the server search pattern fits the saved number", () => {
   assert.equal(likeNo("ana"), "ana");
 });
 
-// 3.99.927: an EOID is shown with four digits again; the two digits of 3.99.903 are still the same person
+// 3.99.932: an EOID is shown with four digits again; the two digits of 3.99.903 are still the same person
 test("an EOID is shown with four digits", () => {
   for (const [a, b] of [["EOID-2026-0001", "EOID-2026-0001"], ["EOID-2026-01", "EOID-2026-0001"], ["EOID-2026-11", "EOID-2026-0011"], ["EOID-2026-100", "EOID-2026-0100"], ["EOID-2027-1234", "EOID-2027-1234"], ["EOID202601", "EOID20260001"], ["EOID-2026-00", "EOID-2026-00"], ["EOID-2026", "EOID-2026"],
     ["Card EOID-2026-01 cancelled, new: EOID-2026-0012.", "Card EOID-2026-0001 cancelled, new: EOID-2026-0012."], ["EOID\u20112026\u201101", "EOID\u20112026\u20110001"], ["EO-20260001", "EO-20260001"], ["QC-2026-01", "QC-2026-01"], ["", ""], [null, ""]]) assert.equal(eoShort(a), b);

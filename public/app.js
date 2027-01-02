@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.927"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.932"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.927"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.932"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -45,7 +45,15 @@
   const reading = new Map();
   function readOnce(input, init, method) {
     if (init.signal) return fetch(input, init);
+    const early = init.headers?.get?.("x-eo-ahead"); // 3.99.928: asked before its page is open (askAhead)
+    if (early) { const h = new Headers(init.headers); h.delete("x-eo-ahead"); init = { ...init, headers: h }; }
     const url = String(input?.url || input), key = `${method} ${url} ${[...new Headers(init.headers || undefined)].join("|")}`;
+    if (!early) {
+      noteAsk(url, init);
+      const a = ahead.get(key);
+      ahead.delete(key); // used one time
+      if (a && Date.now() - a.at < 5000) return a.answer.then((r) => (r.ok ? r : fetch(input, init)), () => fetch(input, init));
+    }
     let answer = reading.get(key);
     if (!answer) {
       answer = fetch(input, init);
@@ -53,12 +61,45 @@
       const drop = () => reading.delete(key);
       answer.then(drop, drop);
     }
+    if (early) ahead.set(key, { at: Date.now(), answer: answer.then((r) => r.clone()) });
     return answer.then((r) => r.clone());
   }
+  // 3.99.928: THE LIST IS ALREADY COMING WHEN THE FINGER GOES UP. What a list page asks first is remembered on this device (the
+  // addresses only, never an answer); when its link is touched, or the mouse rests on it, the same is asked at once, and the page
+  // takes that answer. An answer is used one time, within 5 seconds, by the same sign-in; a save in between throws it away.
+  const ahead = new Map(), ASKS = "eo.asks";
+  const AHEAD = new Set(["customers", "invoices", "payments", "custorders", "creditmemos", "billing", "inventory", "purchase", "projects", "qctests", "cvouchers", "outlets", "soldboxes", "insurance", "stock"]);
+  let asks = {}, asking = null, lastAhead = "", lastAheadAt = 0;
+  try { asks = JSON.parse(localStorage.getItem(ASKS) || "{}") || {}; } catch { /* no site data */ }
+  const justOpened = () => asking && Date.now() - asking.at < 1500;
+  function noteAsk(url, init) {
+    if (!asking?.list || !justOpened() || !url.includes("/rest/v1/") || url.includes("/rpc/") || url.length > 500 || /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(url)) return; // no address with a record in it
+    const h = new Headers(init.headers || undefined), keep = {};
+    ["accept", "accept-profile", "range", "range-unit", "prefer"].forEach((k) => { if (h.has(k)) keep[k] = h.get(k); });
+    if (asking.list.length < 8) asking.list.push([url.slice(url.indexOf("/rest/v1/")), keep]);
+  }
+  function pageOpens(page) {
+    const mine = asking = { at: Date.now(), list: AHEAD.has(page) ? [] : null };
+    if (mine.list) setTimeout(() => {
+      if (!mine.list.length || JSON.stringify(asks[page]) === JSON.stringify(mine.list)) return;
+      asks[page] = mine.list;
+      try { localStorage.setItem(ASKS, JSON.stringify(asks)); } catch { /* kept for this visit only */ }
+    }, 1600);
+  }
+  function askAhead(page) {
+    if (!Array.isArray(asks[page]) || !AHEAD.has(page) || !S.session || navigator.connection?.saveData || (lastAhead === page && Date.now() - lastAheadAt < 4000)) return;
+    lastAhead = page; lastAheadAt = Date.now();
+    for (const [path, headers] of asks[page]) Promise.resolve(sb.rest.fetch(C.supabaseUrl + path, { method: "GET", headers: { ...Object.fromEntries(new Headers(sb.rest.headers)), ...headers, "x-eo-ahead": "1" } })).catch(() => {});
+  }
+  const linkPage = (e) => { const h = e.target.closest?.('a[href^="#"]')?.getAttribute("href").slice(1); return h && h !== location.hash.slice(1) ? h : ""; };
+  document.addEventListener("pointerdown", (e) => { if (!e.button) askAhead(linkPage(e)); }, { passive: true });
+  let rest = 0;
+  document.addEventListener("pointerover", (e) => { clearTimeout(rest); const p = e.pointerType === "mouse" && linkPage(e); if (p) rest = setTimeout(askAhead, 90, p); }, { passive: true });
   function sendOnce(input, init = {}) {
     init = withDevice(input, init);
     const method = String(init.method || "GET").toUpperCase();
     if (method === "GET" || method === "HEAD") return readOnce(input, init, method);
+    if (!justOpened()) ahead.clear();
     if (typeof init.body !== "string") return fetch(input, init);
     const url = String(input?.url || input), key = `${method} ${url} ${init.body}`;
     let answer = sent.get(key);
@@ -1187,7 +1228,7 @@
           <div class="wtitle">${esc(APP)} — ${esc(title)}</div>
           ${inner}
         </div>
-        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a></small><small>${esc(APP)} · Version ${VERSION}</small></div>
+        <div class="login-below"><div class="lb-row"><a href="#contact" class="verify-link contact-link">${ic("mail")} Contact Us</a><a href="#verify" class="verify-link">${ic("shield")} Verify a Record</a></div><small class="legal-links"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/delete-account" target="_blank" rel="noopener">Delete Account</a> · <span>Version ${VERSION}</span></small></div>
       </div>`;
   }
   const brandBlock = () => `<div class="brand">${logoHtml("login-logo")}<div><b>${esc(APP)}</b></div></div>`;
@@ -1233,7 +1274,7 @@
   // letters, then 5 digits or more; with a space after the letters only when a year follows ("ANA 0917…" is a name and a phone no)
   const isNo = (v) => /^\s*[A-Z]{1,6}(\s*-[\s-]*|\s+(?=20)|(?=\d))\d[\d\s-]*$/i.test(v || "") && /\d{5}$/.test(bareNo(v));
   const NO_YEAR = /^(EOID|PRJ|CR|QC|RI|RES|SB|SSB|EOE|ORDER)$/, NO_MONTH = /^(INV|PAY|CV|INS|PO|OR|CO|CHG|BR|LOT|PP|PS|RN|SE|SP)$/;
-  // 3.99.927: AN EOID IS SHOWN WITH FOUR DIGITS AGAIN (EMON HASAN): EOID-2026-0001, as it is saved. From 3.99.903 to 3.99.926 it was
+  // 3.99.932: AN EOID IS SHOWN WITH FOUR DIGITS AGAIN (EMON HASAN): EOID-2026-0001, as it is saved. From 3.99.903 to 3.99.931 it was
   // shown and printed as EOID-2026-01: that form, typed, scanned or written in a text, is still the same person (eoShort: what is shown,
   // recNo: what is asked; the name eoShort stays because many pages use it).
   const EO_TWO = /\bEOID([-\u2011]?)(20\d\d)\1(?!0+(?!\d))(\d{2,3})(?!\d)/g;
@@ -1391,14 +1432,18 @@
   };
   const wayArt = (k) => `<svg class="lg-art" viewBox="0 0 24 24" aria-hidden="true">${WAY_ART[k]}</svg>`;
   const wayBtn = (id, icon, label, say) => `<button type="button" class="lg-way" id="${id}" title="${say}" aria-label="${say}"><span class="lg-wic">${wayArt(icon)}</span><b>${label}</b></button>`;
+  // the EOID of the last sign in on this device is written in already (only the number on the ID card, never the password)
+  const lastLogin = () => { try { return localStorage.getItem("eo.login") || ""; } catch (_) { return ""; } };
+  const keepLogin = (no) => { try { if (/^EOID-/i.test(no)) localStorage.setItem("eo.login", no.toUpperCase()); } catch (_) { /* typed next time */ } };
   function renderLogin(mode = "signin", preset = "") {
+    preset = preset || lastLogin();
     // 3.99.505: no Create Account: a login is made from the employee ID card
     // 3.99.803: the login and password come first; the fingerprint, the ID card (QR) and the NFC chip are small icons below
     // 3.99.505: SIGN IN with the PASSKEY, the employee ID CARD, or the EOID and password (no username, no Create Account):
     // a login is made from the ID card (the first scan makes the password), after the card's steps are done
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
-      <label class="fl" for="lgId">Login</label>
+      <label class="fl" for="lgId">EOID</label>
       <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-0001" value="${esc(eoShort(preset))}" required>
       ${pwField("lgPass", "Password", "current-password")}
       <button class="btn primary big" type="submit">Sign In</button>
@@ -1479,11 +1524,11 @@
     $("#lgForm").onsubmit = async (e) => {
       e.preventDefault();
       $("#lgProblem")?.remove();
-      const form = e.target, id = recNo($("#lgId").value), password = $("#lgPass").value;
+      const form = e.target, id = recNo($("#lgId").value.trim().replace(/^(20\d\d)[- ](\d{1,6})$/, "EOID-$1-$2")), password = $("#lgPass").value;
       if (nfcKind() === "reader" && /^\d{8,10}$/.test(id)) { $("#lgId").value = ""; return readerCard(id); } // a slow card reader
-      if (!id) fieldErr("lgId", "Type your login.");
+      if (!id) fieldErr("lgId", "Type your EOID.");
       if (!password) fieldErr("lgPass", "Type your password.");
-      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
+      if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your EOID and your password."); }
       if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-0001."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-0001. It is on your ID card."); }
       setBusy(form, true, "Signing in");
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
@@ -1515,6 +1560,7 @@
       if (!error) {
         // the auth listener opens the portal (or the Waiting for Approval page of a new account)
         if (form.isConnected) { $("button[type=submit]", form).innerHTML = `<span class="spin sm light"></span> Opening`; lgSay("ok", "<b>✔ Signed in.</b> Opening…"); }
+        keepLogin(id);
         try { sessionStorage.setItem("eoAskPasskey", "1"); } catch (_) {} // 3.99.75: offer a passkey once the portal is open
         return toast("Signed in. Welcome!");
       }
@@ -2405,7 +2451,7 @@
     const currency = ["inventory", "newstockbill", "stockbill", "ebill"].includes(key) ? "BDT" : "PHP";
     // 3.36: no "?" on any page; the dashboard has no title (its greeting stands in its place)
     const over = (MENU.find((m) => m.k === cur) || {}).label || APP; // 3.99.191 · 3.99.209: same section as the menu (a payment shows PAYMENTS)
-    const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${eyeBtn(key)}${TRX_KEYS.has(key) ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
+    const bandHtml = key === "dashboard" ? "" : `<div class="band">${backBtn()}<h1${over.toLowerCase() === title.toLowerCase() ? "" : ` data-over="${esc(over.toUpperCase())}"`}>${esc(title)}</h1>${eyeBtn(key)}${TRX_KEYS.has(key) && location.hash.includes("/") ? `<div class="trx-line trx-wait" data-id="" aria-hidden="true"><span class="trx-pill"><small>TRX ID</small><b class="mono">&nbsp;</b><span class="trx-copy"></span></span></div>` : ""}</div>`;
     const mainHtml = `<main id="main">${body}</main>${pageFoot()}`; // 3.99.213: no Hint boxes
     // 2.7.2: moving between pages keeps the top bar and the side menu in place (no flash); only the page itself is
     // swapped, with a soft fade. The whole frame is drawn again only when the menu or the person changes.
@@ -2615,7 +2661,8 @@
     const go = () => { if (n.link === "__chat") { el.remove(); window.EO.openChat?.(); return; } markNotificationsRead(n.id); el.remove();
       const chat = /^chat\/([0-9a-f-]{36})$/i.exec(n.link || ""); if (chat && window.EO.openChat) window.EO.openChat(chat[1]); else if (n.link) location.hash = n.link; };
     el.onclick = (e) => { if (e.target.closest(".pa-x")) { el.remove(); return; } go(); };
-    box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
+    box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), isPhone() ? 6000 : 9000);
+    [...box.children].slice(isPhone() ? 1 : 3).forEach((x) => x.remove()); // 3.99.928: five at once covered the phone; all of them stay under the bell
     try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(salaryWords(n.title) || "EMON OVERRUNS ONE", { body: eoShort(salaryWords(n.body)), icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
   // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
@@ -3167,7 +3214,7 @@
   function grid({ cols, rows, onRow, rowCls, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
     if (!rows.length) return `<div class="grid-wrap"><div class="empty">${esc(empty)}</div></div>`;
     // 3.83: a column can be left out on a phone (phone: false) or let its words go on 2 lines there (wrap: true)
-    const cls = (c) => [c.num ? "num" : "", c.phone === false ? "no-phone" : "", c.wrap ? "wrap" : ""].filter(Boolean).join(" ");
+    const cls = (c) => [c.num ? "num" : "", c.phone === false ? "no-phone" : "", c.pad === false ? "no-pad" : "", c.wrap ? "wrap" : ""].filter(Boolean).join(" ");
     const head = cols.map((c) => `<th class="${cls(c)}" scope="col">${esc(c.label)}</th>`).join("");
     // 3.99.179: only the latest 15 rows are shown (latest "end": the last 15 of a list in the oldest-first order); the others
     // stay in the page (hidden) for "Show All", and the search bar at the top finds any of them
@@ -3176,8 +3223,9 @@
     // 3.99.622: each cell carries its column's name: on a phone a row is shown as a card ("LABEL ··· value")
     const lab = (c) => (c.label ? ` data-label="${esc(c.label)}"` : "");
     const line = onRow && isPhone() ? phoneLine(cols) : null;
+    const short = onRow && winWidth() <= 1194; // 3.99.928: DEC 30 2026 in the lists of an iPad, so the last columns are in view
     const rowHtml = (r, i) => {
-      const cells = cols.map((c) => (c.html ? c.html(r) : esc(c.get(r))));
+      const cells = cols.map((c) => (c.html ? c.html(r) : esc(c.get(r)))).map((h) => (short ? String(h ?? "").replace(LONG_MONTH, (m, a) => a) : h));
       const one = line ? line(cells) : "";
       return `<tr class="${onRow ? "click" : ""}${one ? " has-line" : ""}${rowCls ? ` ${rowCls(r)}` : ""}${hide(i) ? " g-more" : ""}" data-i="${i}"${hide(i) ? " hidden" : ""}>${cols.map((c, k) => `<td class="${cls(c)}"${lab(c)}>${cells[k]}</td>`).join("")}${one}</tr>`;
     };
@@ -3366,7 +3414,13 @@
     const b = e.target.closest?.(".trx-copy"); if (!b) return;
     navigator.clipboard?.writeText(b.closest(".trx-line")?.querySelector("b")?.textContent || "").then(() => toast("TRX ID copied."), () => {});
   });
+  // 3.99.928: the title of a record has two parts ("Invoice › INV-202612-0001"): on the phone its kind stands small above its number
+  const markTitle = () => {
+    const h = document.querySelector(".band h1"), t = h?.childElementCount ? "" : h?.textContent || "", at = t.indexOf(" › ");
+    if (at > 0) h.innerHTML = `<span class="h-k">${esc(t.slice(0, at))}<i> › </i></span><span class="h-n">${esc(t.slice(at + 3))}</span>`;
+  };
   const markWide = () => {
+    markTitle();
     markTrx();
     alignFields();
     noBreakCodes();
@@ -3380,7 +3434,10 @@
   // 3.99.621: the buttons of a profile page (customer, employee, order ...) are big tiles on the page, like the shop page
   // (styles.css: .actionbar and .btnrow.act-tiles); nothing is hidden in an "Actions" list any more
   // the open tab is always in view in the row of tabs (one line that slides sideways)
-  document.addEventListener("click", (e) => { const t = e.target.closest(".tabs button"); if (t) t.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); });
+  document.addEventListener("click", (e) => { 
+    const t = e.target.closest(".tabs button"), r = t?.closest(".tabs");
+    if (r && r.scrollWidth > r.clientWidth + 1) r.scrollTo({ left: t.offsetLeft - r.offsetLeft + t.offsetWidth / 2 - r.clientWidth / 2, behavior: "smooth" }); // 3.99.928: the row only, never the page (a purchase order opened half way down)
+  });
   // 3.99.519: a big amount in a small tile gets a smaller font (on a phone it is never cut with "…")
   const fitTiles = () => {
     for (const v of $$("#main .tile .v")) {
@@ -5270,6 +5327,7 @@
     if (h !== shownHash) { memoPage(); if (shownHash) countBack(wentBack ?? back); }
     if (back) trail.pop(); else if (trail[trail.length - 1] !== h) { trail.push(h); if (trail.length > 60) trail.shift(); }
     navDir = back ? "back" : "fwd";
+    pageOpens(h.slice(1));
     await routePage();
     if (!cssStarted || restLeft().length) requestAnimationFrame(() => setTimeout(() => { loadFullCss(); loadRest(); }, 0)); // 3.99.699: right after the first screen is drawn
     if (navigation !== navs || (location.hash || "#dashboard") !== h) return;

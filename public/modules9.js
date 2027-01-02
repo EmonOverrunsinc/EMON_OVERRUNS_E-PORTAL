@@ -281,7 +281,7 @@
   // 3.99.612: A NEW SIGNATURE UPLOADED BY THE DIRECTOR goes on all active cards by itself: a card file older than the
   // signature (its upload time is in its file name, Signature_<time>.png) is made once more, quietly, then locked again
   const SIGN_AT = Date.parse("2026-12-12T07:00:00Z");
-  // 3.99.927: the card files saved while an EOID was printed with two digits (3.99.903 to 3.99.926) are made once more with
+  // 3.99.932: the card files saved while an EOID was printed with two digits (3.99.903 to 3.99.931) are made once more with
   // EOID-2026-0001 (asked by EMON HASAN): the same card, QR code and dates; once on a device, so they are not made again and again
   const TWO_FROM = Date.parse("2027-01-01T14:20:00Z"), TWO_TO = Date.parse("2027-01-05T00:00:00Z"), TWO_KEY = "eoCardFour:";
   const twoDigits = (f) => { const t = Date.parse(f.updated_at || f.created_at || ""); try { return t >= TWO_FROM && t < TWO_TO && !localStorage.getItem(TWO_KEY + f.name); } catch { return false; } };
