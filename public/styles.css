@@ -9011,3 +9011,13 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   .sal.cac .sal-b { display: flex; flex-wrap: wrap; gap: 8px; } #main .sal.cac .sal-b .btn { flex: 1 1 40%; white-space: nowrap; } #main .sal.cac .sal-b .btn.primary { order: -1; flex: 1 0 100%; } #olCashAcc small { display: block; white-space: nowrap; }
   .cac-hold .btnrow { width: 100%; } .cac-hold .btn { flex: 1; justify-content: center; }
 }
+/* 3.99.921: the days of a salary */
+.sd { margin: 12px 0; padding: 14px 16px; border-radius: 14px; background: #f4f7fc; color: var(--eo-ink); }
+.sd-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .sd-top > span > b { display: block; font-size: 15px; } .sd-top > span > small { color: var(--eo-soft); font-size: 13px; } .sd-top > strong { font-size: 26px; white-space: nowrap; } .sd-top > strong small { color: var(--eo-soft); font-size: 14px; font-weight: 400; }
+.sd-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .sd-n > div { padding: 9px 6px; border-radius: 10px; text-align: center; } .sd-n b { display: block; font-size: 18px; } .sd-n small { font-size: 12px; }
+.sd .d-worked { background: #d9f2e2; color: #14603d; } .sd .d-norecord { background: #fdeccb; color: #6b4700; } .sd .d-off { background: #dbe6fb; color: #1b418f; } .sd .d-none { background: #e6e9ef; color: #4a5468; }
+.sd details { margin-top: 10px; } .sd summary { width: max-content; padding: 6px 0; color: #1d4fb0; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sd-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 420px; margin-top: 4px; } .sd-cal > * { padding: 7px 0; border-radius: 8px; font-size: 13px; font-style: normal; text-align: center; } .sd-cal > em { padding: 2px 0; color: var(--eo-soft); font-size: 12px; } .sd-cal > i:not([class^="d-"]) { color: var(--eo-soft); }
+.sd p { margin: 10px 0 0; color: var(--eo-soft); font-size: 13px; }
+@media (max-width: 520px) { .sd-n { grid-template-columns: 1fr 1fr; } }
+.psv-days { margin: 1mm 0 0; }
