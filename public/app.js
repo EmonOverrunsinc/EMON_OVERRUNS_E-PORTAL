@@ -1237,9 +1237,12 @@
   // 0100 as 100. Typed or scanned, both are the same person. The saved number, the QR code and the chip keep the four digits,
   // so every card and paper printed before stays valid and no signed record changes: eoShort for what is shown, recNo for what is asked.
   const EO_LONG = /\bEOID([-\u2011]?)(20\d\d)\1(?:0+(\d{2,}))(?!\d)/g;
+  // 3.99.917: EVERY DOCUMENT NUMBER STARTS WITH THREE LETTERS (EMON HASAN): a withdrawal saved as SP-202701-001 is shown and printed as
+  // WDL-202701-001 (a PS- salary already has its PSL- code). The saved numbers stay, so signed papers and their barcodes stay valid
+  const SP_NO = /\bSP-(20\d\d(?:0[1-9]|1[0-2])-\d{3,})(?!\d)/g;
   // 3.99.913: the words of the salary account in the notes and answers of the server, which still say payslip
-  const salaryWords = (t) => (/payslip|salary paid/i.test(t || "") ? String(t).replace(/^Payslip (\S+) issued/, "Salary Credit $1 is in your account").replace(/^Salary paid - /, "Salary withdrawal - ").replace(/ \(unpaid until it is paid\)/, "").replace(/ paid on payslip /, " withdrawn from salary ").replace(/ still unpaid\)/, " left)").replace(/ \(paid in full\)/, "").replace(/\bsalary payslip/gi, "salary").replace(/\bpayslip/gi, (w) => (w[0] === "P" ? "Salary" : "salary")) : t || "");
-  const eoShort = (v) => { const t = String(v ?? ""); return t.includes("EOID") ? t.replace(EO_LONG, "EOID$1$2$1$3") : t; };
+  const salaryWords = (t) => (/payslip|salary paid|left in your salary account/i.test(t || "") ? String(t).replace(/^Payslip (\S+) issued/, "Salary Credit $1 is in your account").replace(/^Salary paid - /, "Salary withdrawal - ").replace(/ \(unpaid until it is paid\)/, "").replace(/ paid on payslip /, " withdrawn from salary ").replace(/ still unpaid\)/, " due)").replace(/(PHP [\d,.]+) left in your salary account/, "Account Balance $1").replace(/ \(paid in full\)/, "").replace(/\bsalary payslip/gi, "salary").replace(/\bpayslip/gi, (w) => (w[0] === "P" ? "Salary" : "salary")) : t || "");
+  const eoShort = (v) => { const t = String(v ?? ""); return (t.includes("EOID") ? t.replace(EO_LONG, "EOID$1$2$1$3") : t).replace(SP_NO, "WDL-$1"); };
   // is this EOID what was typed (b: without dashes)? "01" is only 01, not 0100 to 0199; fewer or more digits: the first part of a number
   const eoidLike = (c, b) => bareNo(eoShort(c)).startsWith(b) || (!/^EOID\d{4}(?!00)\d\d$/.test(b) && bareNo(c).startsWith(b));
   // a typed number the way it is saved, with its dashes; anything else (a name, an email, a QR text) stays as it was typed
@@ -1250,6 +1253,7 @@
     if (!isNo(t)) return t;
     const [, l, d] = /^([A-Z]+)(\d+)$/.exec(b);
     if (l === "EOID" && /^20\d{3,}$/.test(d) && +d.slice(4)) return `EOID-${d.slice(0, 4)}-${String(+d.slice(4)).padStart(4, "0")}`;
+    if (l === "WDL" && /^20\d\d(0[1-9]|1[0-2])\d{3,}$/.test(d)) return `SP-${d.slice(0, 6)}-${d.slice(6)}`;
     if (NO_YEAR.test(l) && /^20\d{6,}$/.test(d)) return `${l}-${d.slice(0, 4)}-${d.slice(4)}`;
     if (NO_MONTH.test(l) && /^20\d\d(0[1-9]|1[0-2])\d{3,}$/.test(d)) return `${l}-${d.slice(0, 6)}-${d.slice(6)}`;
     if (l === "A" && /^20\d{9,}$/.test(d)) return `A-${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
@@ -4285,7 +4289,7 @@
   }
   // 3.99.903: every EOID on a page or a paper with its short number (not in what a person is writing)
   const shortEoids = (root) => {
-    if (!root.textContent.includes("EOID")) return;
+    if (!/EOID|\bSP-20/.test(root.textContent)) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, v = n.nodeValue, s = eoShort(v);

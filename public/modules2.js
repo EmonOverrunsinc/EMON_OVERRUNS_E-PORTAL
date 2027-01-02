@@ -355,7 +355,7 @@
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="pay">
           ${bal.missing && admin ? `<div class="banner warn">Salary accounts are not ready: server update 063 is missing.</div>` : ""}
-          ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], holdBtn: admin && !holds.missing, marks: marks.rows, fixes: fixes.rows, verify: admin && !marks.missing, buttons: `${(blackOf(em) ? admin : canPay) && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}` })}</div>
+          ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], eoid: admin, marks: marks.rows, fixes: fixes.rows, verify: admin && !marks.missing, buttons: `${(blackOf(em) ? admin : canPay && !em.frozen_at && em.status !== "suspended") && !holds.rows[0] && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 || holds.rows[0] ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}${admin ? `<button type="button" class="btn${holds.rows[0] ? " primary" : ""}" id="emHold">${ic("lock")} ${holds.rows[0] ? "Release Hold" : "Hold Account"}</button>` : ""}` })}</div>
         <div data-p="over" hidden>
           <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
           <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
@@ -443,6 +443,7 @@
     if ($("#emIssue")) $("#emIssue").onclick = () => issueDialog(em, (p) => (location.hash = "payslip/" + p.id));
     if ($("#emPaySal")) $("#emPaySal").onclick = () => payDialog({ employee: em }, () => V.employee(id));
     if ($("#emHold")) $("#emHold").onclick = () => holdDialog(em, holds.rows[0], () => V.employee(id));
+    $$("#emPanes [data-eoid]").forEach((b) => (b.onclick = () => { $('#emTabs [data-t="card"]').click(); $("#emTabs").scrollIntoView({ block: "start" }); })); // the ID card and its status
     if ($("#emVerify")) $("#emVerify").onclick = () => verifyTrx([...slips.filter((p) => p.status !== "waiting"), ...pays.rows].map((x) => x.id).filter((x) => !marks.rows.some((y) => y.record_id === x)), () => V.employee(id));
     $$("[data-wd]").forEach((b) => (b.onclick = () => openWithdrawal(wdOpen.rows.find((w) => w.id === b.dataset.wd), em, () => V.employee(id))));
     $("#emStmt").onclick = () => salaryStatement(em, slips, acct, st);
@@ -613,38 +614,42 @@
   const acctRow = (r, view) => {
     const [mon, day, year] = day3(r.date).split(/\s+/), [name, of] = monthText(r.month || r.date).split(" "), fix = r.pay ? isFixPay(r.pay) : isFix(r.slip), word = fix ? "" : SLIP_WORD[r.slip?.pay_type], wait = r.slip?.status === "waiting";
     const left = num(r.slip?.balance), in_ = !r.pay;
-    const small = view === "slips" ? (wait ? "waiting" : r.slip?.held ? "on hold" : left > 0 ? `${clean(left)} left` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : r.slip?.held ? "on hold" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Balance </i>${clean(r.balance)}`;
+    const small = view === "slips" ? (wait ? "waiting" : r.slip?.held ? "on hold" : left > 0 ? `${clean(left)} due` : "withdrawn") : view === "unpaid" ? (wait ? "waiting" : r.slip?.held ? "on hold" : `of ${clean(r.plus)}`) : view === "pays" ? "" : `<i>Balance </i>${clean(r.balance)}`;
     return `<a class="sa-r ${in_ ? "in" : "out"}" href="#payslip/${esc(r.id)}"><b class="sa-f">${esc(name)} <u>${esc(of || "")}</u>${word ? `<em>${esc(word)}</em>` : ""}</b>
       <span class="sa-s"><span class="sa-w">${r.ok ? `<q title="Verified">${ic("check")}</q>` : ""}${fix ? "Correction" : in_ ? "Salary Credit" : `<s${String(r.pay.method || "").length > 6 ? ' class="l"' : ""}>Withdrawal${r.pay.method ? " · " : ""}</s>${esc(r.pay.method || "")}`}</span><span class="sa-dt">${esc(`${mon} ${day}`)}<u${year === of ? "" : ` class="k"`}> ${esc(year || "")}</u></span><span class="sa-n mono" data-trx="${esc(r.trx)}" data-ref="${esc(r.ref || "")}"></span></span>
       <span class="sa-a">${in_ ? "+" : "−"} ${clean(view === "unpaid" ? left : in_ ? r.plus : r.minus)}</span><span class="sa-b">${small}</span></a>`;
   };
   function accountList(list, empty, view) {
     if (!list.length) return `<div class="grid-wrap"><div class="empty">${empty}</div></div>`;
-    return `<div class="sa-list" data-v="${view}"><div class="sa-h" aria-hidden="true"><span>Month</span><span>Details</span><span>Date</span><span>TRX ID</span><span>Amount</span><span>${{ slips: "Left", unpaid: "Salary", pays: "" }[view] ?? "Balance"}</span></div>${list.map((r, i) => { const h = acctRow(r, view); return i >= ACCT_SHOW ? h.replace("<a class", "<a hidden class") : h; }).join("")}
+    return `<div class="sa-list" data-v="${view}"><div class="sa-h" aria-hidden="true"><span>Month</span><span>Details</span><span>Date</span><span>TRX ID</span><span>Amount</span><span>${{ slips: "Due", unpaid: "Salary", pays: "" }[view] ?? "Balance"}</span></div>${list.map((r, i) => { const h = acctRow(r, view); return i >= ACCT_SHOW ? h.replace("<a class", "<a hidden class") : h; }).join("")}
       ${list.length > ACCT_SHOW ? `<div class="grid-foot"><button type="button" class="btn small" data-saall>Show All ${list.length}</button></div>` : ""}</div>`;
   }
   // the TRX ID of every line (SQL 317); without the server's answer the number of the record stands there
   const acctTrx = (box) => E.fillTrx(box).catch(() => $$("[data-ref]", box).forEach((x) => { if (!x.textContent) x.textContent = x.dataset.ref; }));
   // why no money goes out now: [the word, since when]. A salary issued meanwhile is kept and shown ON HOLD until it is lifted (EMON HASAN)
   const blackOf = (em) => /^BLOCKED/.test(em.frozen_note || "") || em.status === "terminated"; // on the blacklist: no new salary; the Director withdraws what is left, once, in full
-  const stopOf = (em, hold) => (blackOf(em) ? ["Blacklisted", em.frozen_at || ""] : em.frozen_at ? ["Frozen", em.frozen_at] : em.status === "suspended" ? ["Suspended", ""] : hold ? [`On Hold · ${hold.reason}`, hold.held_at] : null);
-  const salaryBox = (em, slips, pays, { buttons = "", stmt = false, open = [], hold = null, holdBtn = false, marks = [], fixes = [], verify = false } = {}) => {
-    const stop = stopOf(em, hold), held = (p) => !!stop?.[1] && !blackOf(em) && num(p.balance) > 0 && !!p.issued_at && new Date(p.issued_at) >= new Date(stop[1]), aside = open.filter((w) => w.status === "ready").reduce((t, w) => t + num(w.amount), 0);
+  // 3.99.917: [word, since when, what it means, kind, by]. A frozen EOID holds the account by itself and opens it with the unfreeze (the
+  // server reads frozen_at each time); a hold by hand stays until the Director releases it, so both are shown when both are there
+  const stopsOf = (em, hold) => [
+    blackOf(em) ? ["Blacklisted", em.frozen_at || "", "", "black"] : em.frozen_at ? ["EOID Frozen", em.frozen_at, "The account is on hold. It opens by itself when the EOID is unfrozen.", "eoid"] : em.status === "suspended" ? ["Suspended", "", "No withdrawal until the employee is active again.", ""] : null,
+    hold ? [`On Hold · ${hold.reason}`, hold.held_at, "No withdrawal. A new salary is kept on hold.", "hand", hold.held_by_name || ""] : null].filter(Boolean);
+  const salaryBox = (em, slips, pays, { buttons = "", stmt = false, open = [], hold = null, eoid = false, marks = [], fixes = [], verify = false } = {}) => {
+    const stops = stopsOf(em, hold), stop = stops[0], held = (p) => !blackOf(em) && num(p.balance) > 0 && !!p.issued_at && stops.some((x) => x[1] && new Date(p.issued_at) >= new Date(x[1])), aside = open.filter((w) => w.status === "ready").reduce((t, w) => t + num(w.amount), 0);
     slips = slips.map((p) => (held(p) ? { ...p, held: true } : p));
     const st = salaryTotals(slips, pays), m = nowMonth();
     const acct = salaryAccount(slips, pays).reverse(), okIds = new Set(marks.map((x) => x.record_id)), toTake = fixes.filter((x) => x.kind === "debit").reduce((t, x) => t + num(x.amount) - num(x.taken), 0);
     acct.forEach((r) => (r.ok = okIds.has(r.trx)));
     const credit = acct.filter((r) => r.slip);
     const issuedMonth = slips.filter((p) => monthOf(p.pay_date) === m).reduce((t, p) => t + num(p.net_pay), 0);
-    return `<section class="sal sa"><div class="sal-top"><div><small>Salary Account${em.employee_no ? ` · ${esc(saNo(em))}` : ""}</small><b>PHP ${peso(st.unpaid)}</b><span>${aside ? `PHP ${peso(aside)} set aside, not paid yet` : stop && st.unpaid > 0 ? (blackOf(em) ? "withdraw the full amount to close" : "no money goes out now") : st.unpaid > 0 ? "balance to withdraw" : slips.length ? "everything is withdrawn" : "no salary yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
+    return `<section class="sal sa"><div class="sal-top"><div><small>Salary Account${em.employee_no ? ` · ${eoid ? `<button type="button" class="sal-id" data-eoid title="Open the EOID">${esc(saNo(em))}${ic("next")}</button>` : esc(saNo(em))}` : ""}</small><b>PHP ${peso(st.unpaid)}</b><span>Account Balance${aside ? ` · PHP ${peso(aside)} set aside, not paid yet` : stop && st.unpaid > 0 ? (blackOf(em) ? " · withdraw the full amount to close" : " · on hold") : st.unpaid > 0 ? "" : slips.length ? " · everything is withdrawn" : " · no salary yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
       <div class="sal-f"><div class="in"><small>Credit</small><b>PHP ${peso(st.issued)}</b><span>${peso(issuedMonth)} this month</span></div><div class="out"><small>Debit</small><b>PHP ${peso(st.paid)}</b><span>${peso(st.paidMonth)} this month</span></div>
         <div><small>Monthly Salary</small><b>PHP ${peso(em.monthly_salary)}</b><span>${st.dedMonth ? `${peso(st.dedMonth)} deductions this month` : "every month"}</span></div></div></section>
-      ${stop ? `<div class="sal-stop">${ic("lock")}<span><b>${esc(stop[0])}</b>${stop[1] ? ` since ${esc(mdy(E.dayOf(stop[1])))}` : ""}. ${!blackOf(em) ? "Withdrawals are stopped. A new salary is kept here on hold." : st.unpaid > 0 ? "No new salary. Only the Director withdraws the full amount, one time." : "No new salary. The account is closed at 0."}</span></div>` : ""}
+      ${stops.map(([word, at, means, kind, by]) => `<div class="sal-stop ${kind}">${ic("lock")}<span><b>${esc(word)}</b><small>${at ? `Since ${esc(mdy(E.dayOf(at)))}${by ? ` by ${esc(by)}` : ""}. ` : ""}${kind === "black" ? (st.unpaid > 0 ? "No new salary. Only the Director withdraws the full amount, one time." : "No new salary. The account is closed at 0.") : means}</small></span>${eoid && kind === "eoid" ? `<button type="button" class="btn small" data-eoid>Open EOID</button>` : ""}</div>`).join("")}
       ${toTake > 0 ? `<div class="sal-stop">${ic("wallet")}<span><b>PHP ${peso(toTake)} to deduct</b>. It goes off the next salary.</span></div>` : ""}
       ${open.map((w) => { const t = w.status === "hold" ? ["hold", "On hold", (w.checks.find((x) => !x.ok) || {}).text] : ["", "Set aside", "Checks passed, not paid yet"]; return `<${stmt ? `button type="button" data-wd="${esc(w.id)}"` : "div"} class="sal-wd ${t[0]}">${ic(w.status === "hold" ? "lock" : "wallet")}<span><b>${t[1]} · PHP ${peso(w.amount)}</b><small>${esc(t[2] || "")}</small></span>${stmt ? ic("next") : ""}</${stmt ? "button" : "div"}>`; }).join("")}
-      <div class="btnrow ep-payrow"><div class="seg" data-saf>${[["all", "All"], ["slips", "Credit"], ["pays", "Debit"], ["unpaid", "Left"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
-        ${stmt ? `<button type="button" class="btn" id="emStmt">${ic("print")} Account Statement</button>` : ""}${holdBtn ? `<button type="button" class="btn" id="emHold">${ic("lock")} ${hold ? "Open Account" : "Hold Account"}</button>` : ""}${verify && acct.some((r) => !r.ok && r.slip?.status !== "waiting") ? `<button type="button" class="btn" id="emVerify">${ic("check")} Verify All</button>` : ""}</div>
-      ${[["all", acct, "No salary yet."], ["slips", credit, "No salary yet."], ["pays", acct.filter((r) => r.pay), "No withdrawals yet."], ["unpaid", credit.filter((r) => num(r.slip.balance) > 0), "Nothing is left in the account."]].map(([k, list, empty], i) => `<div data-pf="${k}"${i ? " hidden" : ""}>${accountList(list, empty, k)}</div>`).join("")}`;
+      <div class="btnrow ep-payrow"><div class="seg" data-saf>${[["all", "All"], ["slips", "Credit"], ["pays", "Debit"], ["unpaid", "Due"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
+        ${stmt ? `<button type="button" class="btn" id="emStmt">${ic("print")} Account Statement</button>` : ""}${verify && acct.some((r) => !r.ok && r.slip?.status !== "waiting") ? `<button type="button" class="btn" id="emVerify">${ic("check")} Verify All</button>` : ""}</div>
+      ${[["all", acct, "No salary yet."], ["slips", credit, "No salary yet."], ["pays", acct.filter((r) => r.pay), "No withdrawals yet."], ["unpaid", credit.filter((r) => num(r.slip.balance) > 0), "Nothing is due."]].map(([k, list, empty], i) => `<div data-pf="${k}"${i ? " hidden" : ""}>${accountList(list, empty, k)}</div>`).join("")}`;
   };
   function bindSalary(box) {
     acctTrx(box);
@@ -662,7 +667,7 @@
     const all = slips.length <= 12, list = (all ? slips : slips.filter((p) => p.balance > 0)).slice().sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)) || String(a.pay_date).localeCompare(String(b.pay_date)));
     const add = (k) => list.reduce((t, p) => t + num(p[k]), 0);
     const word = (p) => (p.status === "waiting" ? "WAITING" : (SLIP_ST[p.status] || SLIP_ST.paid)[1]);
-    const months = list.length ? E.box(all ? "Salary By Month (PHP)" : "Salary Still In The Account (PHP)", `<table class="ptl ss-by"><thead>${th(["Month", "Salary No", "Status", "Credit", "Debit", "Left"], 3)}</thead><tbody>${list.map((p) => `<tr>${td(monthText(p.period_month) + (SLIP_WORD[p.pay_type] ? ` · ${SLIP_WORD[p.pay_type]}` : ""))}${td(p.payslip_no)}${td(word(p), `nw ${p.balance <= 0 ? "" : p.paid > 0 || p.status === "waiting" ? "ss-p" : "ss-c"}`)}${td(peso(p.net_pay), "num")}${td(peso(p.paid), "num")}${td(peso(p.balance), "num")}</tr>`).join("")}
+    const months = list.length ? E.box(all ? "Salary By Month (PHP)" : "Salary Due (PHP)", `<table class="ptl ss-by"><thead>${th(["Month", "Salary No", "Status", "Credit", "Debit", "Due"], 3)}</thead><tbody>${list.map((p) => `<tr>${td(monthText(p.period_month) + (SLIP_WORD[p.pay_type] ? ` · ${SLIP_WORD[p.pay_type]}` : ""))}${td(p.payslip_no)}${td(word(p), `nw ${p.balance <= 0 ? "" : p.paid > 0 || p.status === "waiting" ? "ss-p" : "ss-c"}`)}${td(peso(p.net_pay), "num")}${td(peso(p.paid), "num")}${td(peso(p.balance), "num")}</tr>`).join("")}
       <tr class="ptl-tot"><td colspan="3">Total</td>${td(peso(add("net_pay")), "num")}${td(peso(add("paid")), "num")}${td(peso(add("balance")), "num")}</tr></tbody></table>`) : "";
     const sums = [["Credit", st.issued, "ss-c"], ["Debit", st.paid, "ss-d"], ["Account Balance", st.unpaid, "ss-b"]];
     const name = E.eoidNo(em.employee_no) || fullName(em).toUpperCase();
@@ -1006,16 +1011,16 @@
   }
   // the Director holds one salary account, or opens it again (the sign in and the ID card go on)
   function holdDialog(em, hold, onDone) {
-    const m = E.modal(hold ? "Open Salary Account" : "Hold Salary Account", hold ? `<p>${esc(fullName(em))} can withdraw again.</p><p class="wd-next">On hold since ${esc(E.dateTime(hold.held_at))}: ${esc(hold.reason)}</p>`
-      : `<p>No withdrawal from the account of ${esc(fullName(em))} until you open it again. The salary can still be issued.</p><label class="wd-l" for="shWhy">Reason *</label><input type="text" id="shWhy" maxlength="200" autocomplete="off">`,
-      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("lock")} ${hold ? "Open Account" : "Hold Account"}</button>`);
+    const m = E.modal(hold ? "Release Hold" : "Hold Account", hold ? `<p>${esc(fullName(em))} can withdraw again${em.frozen_at ? " after the EOID is unfrozen" : ""}.</p><p class="wd-next">On hold since ${esc(E.dateTime(hold.held_at))}: ${esc(hold.reason)}</p>`
+      : `<p>No withdrawal from the account of ${esc(fullName(em))} until you release it. A new salary is kept on hold.</p><label class="wd-l" for="shWhy">Reason *</label><input type="text" id="shWhy" maxlength="200" autocomplete="off">`,
+      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("lock")} ${hold ? "Release Hold" : "Hold Account"}</button>`);
     $("[data-x]", m.el).onclick = m.close;
     $("[data-ok]", m.el).onclick = async (ev) => {
       const why = $("#shWhy", m.el)?.value.trim() || ""; if (!hold && why.length < 3) return toast("Write the reason.", true);
       const b = ev.currentTarget; b.disabled = true;
       const { error } = await sb.rpc("salary_account_hold", { p_employee: em.id, p_hold: !hold, p_reason: why }); b.disabled = false;
       if (error) return fail364(error, "Could not save it");
-      m.close(); toast(hold ? "Account open." : "Account on hold."); onDone();
+      m.close(); toast(hold ? "Hold released." : "Account on hold."); onDone();
     };
   }
   // the whole salary account of an employee, for the balance before and after a withdrawal
@@ -1039,7 +1044,7 @@
     const fill = (all) => { let free = lines - all.filter(has).length; return all.filter((x) => has(x) || free-- > 0); };
     const earn = fill(allEarn), ded = lines > 1 || allDed.some(has) ? fill(allDed) : [];
     const gross = earn.reduce((s, x) => s + num(x[1]), 0), less = ded.reduce((s, x) => s + num(x[1]), 0);
-    const st = legacy || p.status === "paid" ? ["paid", "WITHDRAWN", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)} LEFT`] : p.status === "waiting" ? ["unpaid", "WAITING", "NOT APPROVED YET"] : ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)}`];
+    const st = legacy || p.status === "paid" ? ["paid", "WITHDRAWN", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)} DUE`] : p.status === "waiting" ? ["unpaid", "WAITING", "NOT APPROVED YET"] : ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)}`];
     // Two full columns of 4, the long values at the left. The month is in the title already: a line here only without an SSS number.
     const fields = [["Salary No", p.payslip_no], [legacy ? "Pay Date" : "Issue Date", mdy(p.pay_date)], ["Employee", fullName(em)], ["Employee No", em.employee_no],
       ["Position", String(em.position || "").toUpperCase()], sssNo ? ["SSS No", sssNo] : ["For Month", monthText(p.period_month)], ["Issued By", p.created_by_name], ["TRX ID", "", "", p.id]];
@@ -1060,7 +1065,7 @@
         <table class="cvr-tbl"><thead><tr><th>DEDUCTIONS</th><th class="num">PHP</th></tr></thead><tbody>${rows(ded, "None")}<tr class="sub"><td>TOTAL DEDUCTIONS</td><td class="num">${peso(less)}</td></tr></tbody></table></div>
       <div class="cvr-nf">************************ NOTHING FOLLOWS ************************</div>
       <div class="cvr-bottom"><div class="cvr-words">${esc(words(p.net_pay))}</div><div class="cvr-total"><span>NET SALARY: PHP</span><b>${peso(p.net_pay)}</b></div></div>
-      ${legacy ? "" : `<div class="psv-paid"><span>WITHDRAWN <b>PHP ${peso(p.paid)}</b></span><span>LEFT <b>PHP ${peso(p.balance)}</b></span>${last ? `<span>LAST WITHDRAWAL <b>${esc(last.payment_no)} · ${esc(mdy(last.pay_date))}${last.card_no ? " · ID ✔" : ""}</b></span>` : ""}</div>`}
+      ${legacy ? "" : `<div class="psv-paid"><span>WITHDRAWN <b>PHP ${peso(p.paid)}</b></span><span>DUE <b>PHP ${peso(p.balance)}</b></span>${last ? `<span>LAST WITHDRAWAL <b>${esc(last.payment_no)} · ${esc(mdy(last.pay_date))}${last.card_no ? " · ID ✔" : ""}</b></span>` : ""}</div>`}
       ${p.notes ? `<div class="psv-note">NOTES: ${esc(p.notes)}</div>` : ""}
       <div class="cvr-sign"><!-- 3.99.841: nothing of the employee here: the payslip is issued before the payment (EMON HASAN) --><div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONPS|" + p.payslip_no)}" alt="Salary barcode"><small>${esc(p.payslip_no)}</small></div><div><i></i><b>${prep?.name ? E.stampHtml(prep) : esc(p.created_by_name || "")}</b><small>PREPARED BY</small></div></div>
       <div class="cvr-foot"><div class="cvr-note">Scan the code to check this paper.<br>Printed ${esc(E.dateTime(new Date().toISOString()))}${S.profile?.full_name ? ` by ${esc(S.profile.full_name)}` : ""}</div><i class="cvr-wd"></i></div>
@@ -1116,7 +1121,7 @@
     const p = { ...withBalance([p0], bal)[0], employees: p0.employees };
     E.loadSigners?.([p0.created_by, ...((pays?.rows || pays?.data || []).map((x) => x.created_by))]); // 3.99.168: their signatures, for the prints
     const em = p.employees || {}; // (a payslip whose employee is gone still opens)
-    const [acct, wds] = pays.rows.length && em.id ? await Promise.all([accountOf(em.id).then((a) => a.rows), readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", em.id).eq("status", "paid")).then((r) => r.rows)]) : [[], []];
+    const [acct, wds] = em.id ? await Promise.all([accountOf(em.id).then((a) => a.rows), !pays.rows.length ? [] : readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", em.id).eq("status", "paid")).then((r) => r.rows)]) : [[], []];
     const wdOf = (x) => wds.find((w) => w.parts.some((y) => y.payment === x.id)); // one slip for all the payments of one withdrawal; it is kept with its first salary
     const [marks, edits] = p0.issued_at && em.id ? await Promise.all([readPay(sb.from("salary_marks").select("*").eq("employee_id", em.id)), E.hasModule("employees") ? readPay(sb.from("salary_edits").select("*").eq("employee_id", em.id).order("edited_at")) : { rows: [] }]) : [{ rows: [], missing: true }, { rows: [] }];
     if (!here()) return;
@@ -1143,7 +1148,7 @@
     $("#main").innerHTML = `
       ${p.issued_at && p.status === "waiting" ? `<div class="banner warn">WAITING FOR REVIEW — ${isAdmin() ? `<a href="#requests"><b>Approve it in Requests</b></a>` : "it can be withdrawn after the Director approves it"}</div>` : ""}
       <section class="sal ps-top"><div class="sal-top"><div><small>${esc(isFix(p) ? "Correction" : PAY_TYPE[p.pay_type] || "Salary")} for ${esc(monthText(p.period_month))}</small><b>PHP ${peso(p.net_pay)}</b><span>${hr ? `<a href="#employee/${em.id}">${esc(fullName(em))}</a>` : esc(fullName(em))}${em.employee_no ? ` · ${esc(E.eoidNo?.(em.employee_no) || em.employee_no)}` : ""}</span></div><div class="sal-b">${slipPill(p)}${canPay ? `<button type="button" class="btn primary" id="psPay">${ic("wallet")} Withdraw</button>` : ""}</div></div>
-        <div class="sal-f"><div class="out"><small>Withdrawn</small><b>PHP ${peso(p.paid)}</b></div><div><small>Left In Account</small><b>PHP ${peso(p.balance)}</b></div><div><small>${p.issued_at ? "Issue Date" : "Pay Date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
+        <div class="sal-f"><div class="out"><small>Withdrawn</small><b>PHP ${peso(p.paid)}</b></div><div><small>Due</small><b>PHP ${peso(p.balance)}</b></div>${acct.length ? `<div><small>Account Balance</small><b>PHP ${peso(acct[acct.length - 1].balance)}</b></div>` : ""}<div><small>${p.issued_at ? "Issue Date" : "Pay Date"}</small><b>${mdy(p.pay_date)}</b></div></div></section>
       ${p.issued_at && (markOf(p) || lockBtn(p)) && p.status !== "waiting" ? `<div class="sal-wd sal-lock${markOf(p) ? " ok" : ""}">${ic(markOf(p) ? "lock" : "edit")}<span><b>${markOf(p) ? "Verified" : "Not verified yet"}</b><small>${markOf(p) ? esc(`${markOf(p).verified_by_name || ""} · ${E.dateTime(markOf(p).verified_at)}`) : "You can edit it until you press Verified."}</small></span><div class="btnrow">${lockBtn(p)}</div></div>` : ""}
       ${editsOf.length ? `<div class="sal-wd sal-ed">${ic("clock")}<span>${editsOf.map((y) => `<b>${esc(y.no || "")}: PHP ${peso(sumOf(y.before))} changed to PHP ${peso(sumOf(y.after))}</b><small>${esc([y.reason, y.edited_by_name, E.dateTime(y.edited_at)].filter(Boolean).join(" · "))}</small>`).join("")}</span></div>` : ""}
       <div class="window"><div class="wtitle">Salary ${esc(p.payslip_no)}</div><div class="wbody">
