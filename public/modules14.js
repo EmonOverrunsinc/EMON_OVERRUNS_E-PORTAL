@@ -322,7 +322,7 @@
     const front = `<div class="cv3 ${st.k}"><div class="cv3-wm">${ic("shield")}</div>
       <div class="cv3-micro" aria-hidden="true">${Array.from({ length: 16 }, () => `<span>${esc(C.company.name)}</span><span>${esc(i.ins_no)}</span><span>COVERAGE CERTIFICATE</span>`).join("")}</div>
       <header class="cv3-head">
-        <div class="cv3-co">${E.logoHtml("cv3-logo")}<div><b>${E.nameHtml()}</b><span>Factory Branded Overruns · Est. 2023</span><small>${esc(C.company.address.join(", "))} · ${esc(C.company.email)}${E.siteText()}</small></div></div>
+        <div class="cv3-co">${E.logoHtml("cv3-logo")}<div><b>${esc(C.company.name)}</b><span>Factory Branded Overruns · Est. 2023</span><small>${esc(C.company.address.join(", "))} · ${esc(C.company.email)}${E.siteText()}</small></div></div>
         <div class="cv3-no"><img src="${E.pdf417DataUrl("EMONINS|" + i.ins_no)}" alt="PDF417 barcode: ${esc(i.ins_no)}"><small>Certificate No</small><b class="mono">${esc(i.ins_no)}</b></div>
       </header>
       <div class="cv3-title"><h1>COVERAGE CERTIFICATE</h1><span>Order protection for the boxes delivered by ${esc(C.company.name)}</span></div>

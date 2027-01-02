@@ -393,7 +393,7 @@
       .filter(([k]) => k in ch).map(([k, l]) => [l, k === "date_of_birth" ? mdy(ch[k]) : String(ch[k] ?? "").toUpperCase() || "— (CLEARED)", /address/.test(k)]);
     return `<div class="ja-head ria-paper">
         <div class="ja-main">
-          <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${E.nameHtml()}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
+          <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${esc(C.company.name)}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
           <div class="ja-ids"><div><span>Application No</span><b class="mono">${esc(r.ref_no || "")}</b></div><div><span>Name</span><b>${esc(nm)}</b></div>
             <div><span>Employee No</span><b class="mono">${esc(em.employee_no || "")}</b></div><div><span>Position</span><b>${esc(pos)}</b></div>
             ${trx ? `<div><span>TRX ID</span><b class="mono">${esc(trx)}</b></div>` : ""}

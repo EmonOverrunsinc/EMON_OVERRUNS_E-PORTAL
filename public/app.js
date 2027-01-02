@@ -1078,8 +1078,6 @@
     // a page drawn before the logo was known shows it now
     if (S.logoUrl !== DEFAULT_LOGO) $$(`img[src="${DEFAULT_LOGO}"], img[src="${UI_LOGO}"]`).forEach((im) => { if (!im.closest(".boot")) im.src = S.logoUrl; });
   }
-  // 3.99.911: the company name in its own lettering (the picture of EMON HASAN) at the top of every paper
-  const nameHtml = () => (C.company.name === "EMON OVERRUNS" ? '<img class="co-name" src="brand/name.png?v=1" alt="EMON OVERRUNS">' : esc(C.company.name));
   const logoHtml = (cls = "co-logo") => S.logoUrl
     ? `<img class="${cls}" src="${esc(S.logoUrl === DEFAULT_LOGO && smallLogos.has(cls) ? UI_LOGO : S.logoUrl)}" alt="${esc(C.company.name)} logo">`
     : `<span class="${cls} co-logo-fallback" aria-hidden="true">EO</span>`;
@@ -5633,7 +5631,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, offDay, offText, offBadge, posOf, loadDaysOff, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, nameHtml, eoidNo, eoShort, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoShort, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {

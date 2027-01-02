@@ -2428,8 +2428,6 @@ html.eo-overlay .modal .window { max-height: calc(100vh - env(titlebar-area-heig
    edge. What is seen in the preview is what prints. (The employee ID card keeps its card design.) */
 .page .ph.ph2 { background: #fff !important; color: var(--nv); border: .35mm solid var(--nv); border-radius: 3mm; }
 .page .ph2 .ph-co { color: var(--nv); }
-.co-name { display: block; height: .84em; width: auto; margin: .12em 0 .16em; }
-.cv3-co img.co-name { width: auto; height: .84em; border: 0; border-radius: 0; padding: 0; background: none; }
 .page .ph2 .ph-tag { color: #9a6f00; }
 .page .ph2 .ph-addr { color: #3c4a66; }
 .page .ph2 .ph-title { color: var(--nv); }
@@ -4406,11 +4404,11 @@ body.os-info-open > .band-back { display: none !important; }
   .ins-strip.ins-inv .ins-exp { grid-column: 2; margin: 2px 0 0 !important; text-align: left !important; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-top: 4px; border-top: 1px dashed rgba(23, 121, 74, .3); }
   .ins-strip.ins-inv .ins-exp b { font-size: 12px !important; }
 }
-/* 3.99.911: the store logo: white inside, the company logo is blue and gold; security microtext rings behind it */
-.store-logo .sl-in { fill: #fff; stroke: #e2b33c; stroke-width: 1.8; }
-.store-logo .sl-micro { font: 700 2.05px/1 Arial, Helvetica, sans-serif; fill: rgba(29, 79, 176, .22); letter-spacing: .02em; }
-.store-logo .sl-img { background: transparent !important; border-radius: 0; width: 43%; height: 43%; }
-.store-logo .sl-img { transform: translateY(-12%); } /* 3.99.908: the middle of the circle around the logo, so its ribbon stays inside the gold ring */
+/* 3.99.295: the store logo: no white inside; security microtext rings behind the company logo */
+.store-logo .sl-in { fill: #1d4fb0; stroke: #e2b33c; stroke-width: 1.8; }
+.store-logo .sl-micro { font: 700 2.05px/1 Arial, Helvetica, sans-serif; fill: rgba(243, 201, 75, .42); letter-spacing: .02em; }
+.store-logo .sl-img { background: transparent !important; border-radius: 0; width: 38%; height: 38%; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
+.store-logo .sl-img { transform: translateY(-13%); } /* 3.99.908: the middle of the circle around the logo, so its ribbon stays inside the gold ring */
 /* 3.99.298: the shop's daily list: every row the same size; on a phone it fits the screen */
 .os-days .d-s { display: none; }
 .os-act > summary { display: none; }
@@ -6333,7 +6331,7 @@ a.emd-k:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,40,9
 .idc-foot .idc-addr > span { display: block; }
 /* 3.99.565: EVERY PAPER'S LOGO IN A GOLD RING, like the ID card's top logo (white circle, even gold ring) */
 .page .ph2 .ph-logo-ring { box-sizing: border-box; border: .75mm solid #e0a800 !important; }
-.page .ja-left .ph-logo, .page .cvr-logo, .page .cv3-co img:not(.co-name), .page .qc-card-logo {
+.page .ja-left .ph-logo, .page .cvr-logo, .page .cv3-co img, .page .qc-card-logo {
   box-sizing: border-box; border-radius: 50%; background: #fff; border: .7mm solid #e0a800; padding: .35mm; box-shadow: none; object-fit: contain; }
 .page .qc-card-logo, .psv .cvr-logo { border-width: .5mm; padding: .2mm; }
 /* 3.99.565: the foot address on ONE line (no OFFICE word), as big as fits beside the number */

@@ -825,7 +825,7 @@
     const last = (pays || []).slice(-1)[0];
     const prep = E.stampOf ? E.stampOf(p.created_by, p.created_by_name || "") : { name: p.created_by_name || "" };
     return `<div class="cvr psv${lines + (p.notes ? 1 : 0) > 3 ? " long" : ""}">
-      <div class="cvr-head"><div class="cvr-co">${E.logoHtml("cvr-logo")}<div><b>${E.nameHtml()}</b><small class="tag">${esc(C.company.tagline || "")}</small>
+      <div class="cvr-head"><div class="cvr-co">${E.logoHtml("cvr-logo")}<div><b>${esc(C.company.name)}</b><small class="tag">${esc(C.company.tagline || "")}</small>
         <small>${esc(C.company.address.join(", "))} · ${esc(C.company.email)}${E.siteText()}</small></div></div>
         <div class="cvr-stamp ink-stamp ${st[0]}"><b>${st[0] === "paid" ? `<svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}${st[1]}</b><small>${esc(st[2])}</small></div></div>
       <div class="cvr-title">${esc(title)}</div><div class="cvr-sub">${["advance", "bonus"].includes(p.pay_type) ? "" : "SALARY "}FOR ${esc(monthText(p.period_month))}</div>
@@ -1057,7 +1057,7 @@
         <div class="ja-photo">${photoUrl ? `<img src="${esc(photoUrl)}" alt="">` : "PHOTO"}</div></div>` : "";
     return `${head || `<div class="ja-head">
         <div class="ja-main">
-          <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${E.nameHtml()}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
+          <div class="ja-left">${E.logoHtml("ph-logo")}<div><div class="ph-co">${esc(C.company.name)}</div><div class="ph-addr">${esc(C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
           <div class="ja-ids"><div><span>${a.blank ? "Employee No" : "Application No"}</span><b>${esc(a.application_no || "")}</b></div><div><span>Name</span><b>${esc(a.full_name)}</b></div>
             ${idRow("Phone", a.phone)}${idRow("Email", a.email)}
             ${a.status === "approved" ? `<div class="ja-appr">${esc(["APPROVED", a.approval_no, E.mdy(a.approved_at)].filter(Boolean).join(" · "))}</div>` : ""}</div></div>
