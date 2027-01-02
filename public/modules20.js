@@ -284,7 +284,7 @@
     // the signed receipt of each payment is kept with its payslip: "SP-... Signed Copy"
     const ids = [...new Set(rows.map((x) => x.salary))], files = [];
     for (let i = 0; i < ids.length; i += 100) files.push(...((await E.allRows(() => sb.from("attachments").select("id, owner_id, file_name").eq("owner_type", "payslip").eq("kind", "receipt").in("owner_id", ids.slice(i, i + 100)).order("id"))).data || []));
-    for (const x of rows) x.signed = files.some((f) => f.owner_id === x.salary && String(f.file_name || "").startsWith(`${x.exp_no} `));
+    for (const x of rows) x.signed = files.some((f) => f.owner_id === x.salary && String(f.file_name || "").startsWith(`${x.exp_no} `) && !/ Receipt$/.test(f.file_name));
     return { rows };
   }
   V.officeledger = async (month) => {

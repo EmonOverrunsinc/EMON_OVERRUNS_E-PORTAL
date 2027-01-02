@@ -20,6 +20,11 @@
 
   V.storecash = (id, month) => (!isAdmin() ? (location.hash = "outlets") : id ? account(id, month) : all());
 
+  // 3.99.924 (SQL 368, EMON HASAN): a collection, deposit or correction has the REFERENCE of all credits and debits; the other lines and the time before the file: the TRX ID
+  const refAt = (l) => (l.move ? `data-mref="${esc(l.move.id)}" data-trxof="${esc(l.id)}"` : `data-trx="${esc(l.id)}"`);
+  const fill = (root) => Promise.resolve(E.fillRefs?.(root)).then(() => E.fillTrx(root)).catch(() => {});
+  E.findMove = async (id) => { const { data } = await sb.from("store_cash_moves").select("outlet_id, day").eq("id", id).maybeSingle(); return data ? `storecash/${data.outlet_id}/${data.day.slice(0, 7)}` : ""; }; // the search of a REFERENCE
+
   // ---------- every store ----------
   async function all() {
     E.shell("storecash", "Cash Accounts", `<div id="ccBody">${busy()}</div>`);
@@ -73,7 +78,7 @@
     const marks = (l) => [l.kind === "sale" && l.check ? { verified: E.pill("paid", "VERIFIED"), waiting: E.pill("pending", "NOT VERIFIED"), rejected: E.pill("rejected", "REJECTED") }[l.check] : "", l.move?.kind === "collect" ? (filesOf(l).length ? E.pill("paid", "SIGNED") : E.pill("pending", "NO SIGNED SLIP")) : "",
       l.fixed != null || (l.changed && l.kind !== "cashout") ? E.pill("pending", "CORRECTED") : ""].filter(Boolean).join(" ");
     const row = (l, i) => (l.miss ? `<a class="cac-r miss" href="#outlet/${esc(id)}/${esc(l.day.slice(0, 7))}"><b class="cac-f">${esc(md(l.day))}</b><span class="cac-d"><em>No sales report</em></span><span class="cac-a">—</span><span class="cac-b"></span></a>`
-      : `<button type="button" class="cac-r ${num(l.amount) > 0 ? "in" : "out"}" data-i="${i}"><b class="cac-f">${esc(md(l.day))}</b><span class="cac-d"><span>${name(l)}${l.move?.kind === "fix" ? ` · ${esc(String(l.note || "").replace(/^COL-\S+ · /, "").replace(/^BANK DEPOSIT · /, "").replace(/^CORRECTION OF /, ""))}` : l.kind === "cashout" && l.who ? ` · ${esc(l.who)}` : ""}</span>${marks(l)}</span><span class="cac-t mono" data-trx="${esc(l.id)}"></span>
+      : `<button type="button" class="cac-r ${num(l.amount) > 0 ? "in" : "out"}" data-i="${i}"><b class="cac-f">${esc(md(l.day))}</b><span class="cac-d"><span>${name(l)}${l.move?.kind === "fix" ? ` · ${esc(String(l.note || "").replace(/^COL-\S+ · /, "").replace(/^BANK DEPOSIT · /, "").replace(/^CORRECTION OF /, ""))}` : l.kind === "cashout" && l.who ? ` · ${esc(l.who)}` : ""}</span>${marks(l)}</span><span class="cac-t mono" ${refAt(l)}></span>
         <span class="cac-a">${num(l.amount) > 0 ? "+" : "−"} ${clean(Math.abs(num(l.amount)))}</span><span class="cac-b"><i>Balance </i>${clean(l.bal)}</span></button>`);
     const prevM = m > a.start.day.slice(0, 7) ? nextM(m, -1) : "", next = m < now ? nextM(m, 1) : "";
     const go = (x, icon, t) => (x ? `<a href="#storecash/${esc(id)}/${x}" aria-label="${t}">${ic(icon)}</a>` : `<span aria-hidden="true"></span>`);
@@ -85,10 +90,10 @@
       ${a.missing.length ? `<div class="banner warn">${ic("info")} <span><b>${days(a.missing.length)} with no sales report.</b> This cash is not counted yet: ${a.missing.slice(0, 6).map((d) => esc(md(d))).join(", ")}${a.missing.length > 6 ? ` and ${a.missing.length - 6} more` : ""}.</span></div>` : ""}
       ${holds}
       <div class="cac-m">${go(prevM, "back", "Month before")}<b>${esc(E.monthText(m))}</b>${go(next, "next", "Next month")}</div>
-      <div class="cac-list"><div class="cac-h" aria-hidden="true"><span>Date</span><span>Details</span><span>TRX ID</span><span>Amount</span><span>Balance</span></div>${show.map((l) => (l.miss ? row(l) : row(l, rows.indexOf(rows.find((x) => x.id === l.id))))).join("")}
+      <div class="cac-list"><div class="cac-h" aria-hidden="true"><span>Date</span><span>Details</span><span>Reference</span><span>Amount</span><span>Balance</span></div>${show.map((l) => (l.miss ? row(l) : row(l, rows.indexOf(rows.find((x) => x.id === l.id))))).join("")}
         <div class="cac-r open"><b class="cac-f">${esc(md(a.from))}</b><span class="cac-d">${a.from === a.start.day ? "Start of the account" : "From the month before"}</span><span class="cac-a"></span><span class="cac-b"><i>Balance </i>${clean(a.opening)}</span></div></div>
       ${!moves.length && !a.holds.length && a.from === a.start.day ? `<div class="btnrow cac-end"><button type="button" class="btn small" id="ccStart">${ic("edit")} Change Start</button></div>` : ""}`;
-    E.fillTrx($("#ccBody")).catch(() => {});
+    fill($("#ccBody"));
     E.setRecords(`Transactions: ${rows.length}`);
     if ($("#ccStart")) $("#ccStart").onclick = () => startForm(a, again);
     if ($("#ccTake")) $("#ccTake").onclick = () => collect(a, again);
@@ -157,7 +162,7 @@
         <div class="formgrid"><div class="fields wide"><label for="ccAmt">Amount *</label><input type="number" id="ccAmt" min="0.01" step="0.01" inputmode="decimal" value="${total.toFixed(2)}">
         <label>To</label><div class="seg" id="ccWay"><button type="button" data-v="cash" class="on">Collect</button><button type="button" data-v="bank">Bank Deposit</button></div>
         <label for="ccWho" id="ccWhoL">Collected By *</label><input type="text" id="ccWho" maxlength="120" value="${esc(me)}">
-        <label for="ccRef" data-bank hidden>Reference No</label><input type="text" id="ccRef" data-bank hidden maxlength="80">
+        <label for="ccRef" data-bank hidden>Bank Transfer No</label><input type="text" id="ccRef" data-bank hidden maxlength="80">
         <label for="ccDay">Date</label><input type="date" id="ccDay" value="${esc(E.isoToday())}" min="${esc(a.start.day)}" max="${esc(E.isoToday())}">
         <label for="ccNote">Note</label><input type="text" id="ccNote" maxlength="300"></div></div></div><div data-st="2" hidden></div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>Next ${ic("next")}</button>`, { wide: true });
@@ -172,7 +177,7 @@
       if (!(amt > 0)) return toast("Enter the amount.", true);
       if (!who) return toast(way === "bank" ? "Enter the bank." : "Enter who gets the cash.", true);
       if (!day) return toast("Choose the date.", true);
-      const info = [["From the cash account of", o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code], [way === "bank" ? "Bank" : "Collected By", who], ["Reference No", ref], ["Date", mdy(day)]];
+      const info = [["From the cash account of", o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code], [way === "bank" ? "Bank" : "Collected By", who], ["Bank Transfer No", ref], ["Date", mdy(day)]];
       if (step === 1) {
         two.innerHTML = `<div class="cac-big"><small>${WAY[way]}</small><b>${php(amt)}</b></div>${lines([...info, ["Cash on hand now", php(total)], ["Cash on hand after", php(total - amt), "tot"]])}`;
         return go(2);
@@ -188,8 +193,8 @@
         two.innerHTML = `<div class="cac-big no"><i>${ic("lock")}</i><small>Transaction On Hold</small><b>${php(t.amount)}</b></div>${lines([["Transaction No", t.no], ...info])}${t.checks.filter((c) => !c.ok).map((c) => `<p class="cac-no">${esc(c.say)}</p>`).join("")}<p class="cac-note">Nothing was taken from the account. Release or cancel it in the Cash Account.</p>`;
         foot.innerHTML = `<button type="button" class="btn primary" data-end>Done</button>`;
       } else {
-        two.innerHTML = `<div class="cac-big ok"><i>${ic("check")}</i><small>${way === "bank" ? "Deposit" : "Collection"} Successful</small><b>${php(t.amount)}</b></div>${lines([["TRX ID", `<span class="mono" data-trx="${esc(t.expense_id)}"></span>`, "html"], ["Transaction No", t.no], ...info, ["Cash on hand", php(t.after_amount), "tot"]])}${t.checks.filter((c) => c.warn).map((c) => `<p class="cac-note">${esc(c.say)}</p>`).join("")}<p class="cac-note">Print the slip. The store and the person who gets the cash sign it. Then upload it as proof.</p>`;
-        E.fillTrx(two).catch(() => {});
+        two.innerHTML = `<div class="cac-big ok"><i>${ic("check")}</i><small>${way === "bank" ? "Deposit" : "Collection"} Successful</small><b>${php(t.amount)}</b></div>${lines([["Reference", `<span class="mono" data-mref="${esc(t.id)}" data-trxof="${esc(t.expense_id)}"></span>`, "html"], ["TRX ID", `<span class="mono" data-trx="${esc(t.expense_id)}"></span>`, "html"], ["Transaction No", t.no], ...info, ["Cash on hand", php(t.after_amount), "tot"]])}${t.checks.filter((c) => c.warn).map((c) => `<p class="cac-note">${esc(c.say)}</p>`).join("")}<p class="cac-note">Print the slip. The store and the person who gets the cash sign it. Then upload it as proof.</p>`;
+        fill(two);
         foot.innerHTML = `<button type="button" class="btn" data-end>Done</button>${upBtn}<button type="button" class="btn primary" data-slip>${ic("print")} ${way === "bank" ? "Deposit" : "Collection"} Slip</button>`;
         bindProof(foot, a, t, () => { m.close(); done(); });
       }
@@ -212,11 +217,11 @@
     const v = l.move, o = a.store, sale = l.kind === "sale", cashout = l.kind === "cashout", right = -num(l.amount) + num(l.fixed);
     const canFix = cashout && v?.kind !== "fix" && !a.held, edit = cashout && !l.locked;
     const m = E.modal(name(l), `<div class="cac-big ${num(l.amount) > 0 ? "ok" : ""}"><small>${esc(mdy(l.day))}</small><b>${num(l.amount) > 0 ? "+" : "−"} ${php(Math.abs(num(l.amount)))}</b></div>
-      ${lines([["TRX ID", `<span class="mono" data-trx="${esc(l.id)}"></span>`, "html"], ["Transaction No", v?.no], [v?.way === "bank" ? "Bank" : "Cash Out To", cashout ? l.who : ""], ["Reference No", v?.ref], ["Note", String(l.note || "").split(" · ").filter((x) => x !== v?.no && x !== v?.ref && x !== "BANK DEPOSIT").join(" · ")], ["Saved By", l.by], ["Saved On", E.dateTime(l.at)],
+      ${lines([v && ["Reference", `<span class="mono" ${refAt(l)}></span>`, "html"], ["TRX ID", `<span class="mono" data-trx="${esc(l.id)}"></span>`, "html"], ["Transaction No", v?.no], [v?.way === "bank" ? "Bank" : "Cash Out To", cashout ? l.who : ""], ["Bank Transfer No", v?.ref], ["Note", String(l.note || "").split(" · ").filter((x) => x !== v?.no && x !== v?.ref && x !== "BANK DEPOSIT").join(" · ")], ["Saved By", l.by], ["Saved On", E.dateTime(l.at)],
         ["Right amount after the correction", l.fixed != null ? php(right) : ""], ["Cash on hand before", v ? php(v.before) : ""], ["Cash on hand after", v ? php(v.after) : ""], ["Balance", v ? "" : php(l.bal), "tot"]])}
       ${files.length ? `<div class="cac-files">${E.filesHtml(files)}</div>` : ""}`,
       `<button type="button" class="btn" data-x>Close</button>${sale || l.kind === "daily" ? `<a class="btn primary" href="#outlet/${esc(o.id)}/${esc(l.day.slice(0, 7))}">${ic("home")} Open Store</a>` : ""}${edit ? `<button type="button" class="btn" data-edit>${ic("edit")} Edit</button>` : canFix ? `<button type="button" class="btn" data-fix>${ic("edit")} Correct</button>` : ""}${v?.kind === "collect" ? `${files.length ? "" : upBtn}<button type="button" class="btn primary" data-slip>${ic("print")} Slip</button>` : ""}`, { wide: true });
-    E.fillTrx(m.el).catch(() => {}); E.bindFiles(m.el);
+    fill(m.el); E.bindFiles(m.el);
     $("[data-x]", m.el).onclick = () => m.close();
     if (v?.kind === "collect") bindProof(m.el, o && a, { ...v, expense_id: l.id, amount: -num(l.amount), day: l.day, person: l.who, note: "", before_amount: v.before, after_amount: v.after, created_by_name: l.by }, () => { m.close(); done(); });
     if ($("[data-edit]", m.el)) $("[data-edit]", m.el).onclick = async () => { const { data } = await sb.from("outlet_expenses").select("*").eq("id", l.id).maybeSingle(); m.close(); if (data) E.storeExpense(o, data); };
@@ -243,13 +248,13 @@
 
   // ---------- THE SLIP (A5): the store gives the cash, the other one gets it; both sign by hand ----------
   async function slip(o, t) {
-    const [{ data: st }] = await Promise.all([sb.from("outlet_staff").select("employees(*)").eq("outlet_id", o.id), E.loadSignatures?.()?.catch?.(() => {})]);
+    const [{ data: st }, refs] = await Promise.all([sb.from("outlet_staff").select("employees(*)").eq("outlet_id", o.id), E.moneyRefs?.([t.id]), E.loadSignatures?.()?.catch?.(() => {})]);
     const c = E.cell, bank = t.way === "bank", staff = (st || []).map((x) => x.employees).find(Boolean), from = staff ? { name: E.fullName(staff), eoid: staff.employee_no } : { name: `${o.code} STAFF` };
     const to = bank ? { name: String(t.created_by_name || "EMON HASAN") } : { name: t.person }, nm = Math.min(9, Math.floor(2500 / Math.max(from.name.length, to.name.length, 1)) / 10);
     const page = `${E.printHead(bank ? "BANK DEPOSIT SLIP" : "COLLECTION SLIP", `<img src="${E.pdf417DataUrl(`EMONCOL|${o.code}|${t.no}`)}" alt="" class="ph-bar"><div class="mono">${esc(t.no)}</div>`)}
       ${E.box("Store Cash Account", `<div class="pgrid2">${c("Store", o.name && o.name !== o.code ? `${o.code} · ${o.name}` : o.code, "hl")}${c(bank ? "Bank" : "Collected By", t.person)}</div>
-        <div class="prow3">${c("TRX ID", "\u2026").replace("\u2026", `<span data-trx="${esc(t.expense_id)}"></span>`)}${c("Transaction No", t.no)}${c("Date", mdy(t.day))}</div>
-        <div class="prow3">${c("Method", bank ? "Bank Deposit" : "Cash")}${bank && t.ref ? c("Reference No", t.ref) : c("Branch ID", String(o.branch_id || "").replace(/^EO-/, "") || "—")}${c("Cash Before (PHP)", peso(t.before_amount))}</div>`)}
+        <div class="prow3">${c("TRX ID", "\u2026").replace("\u2026", `<span data-trx="${esc(t.expense_id)}"></span>`)}${refs?.[t.id] ? c("Reference", refs[t.id].split("-").pop()) : c("Transaction No", t.no)}${c("Date", mdy(t.day))}</div>
+        <div class="prow3">${c("Method", bank ? "Bank Deposit" : "Cash")}${bank && t.ref ? c("Bank Transfer No", t.ref) : c("Branch ID", String(o.branch_id || "").replace(/^EO-/, "") || "—")}${c("Cash Before (PHP)", peso(t.before_amount))}</div>`)}
       <div class="net-print"><span>${bank ? "AMOUNT DEPOSITED" : "AMOUNT COLLECTED"}</span><b>${php(t.amount)}</b></div>
       <div class="sr-words">${esc(words(t.amount))}</div>
       <div class="cac-left"><span>CASH LEFT IN THE STORE</span><b>${php(t.after_amount)}</b></div>
