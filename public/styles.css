@@ -9041,3 +9041,10 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .psv-days { margin: 1mm 0 0; }
 /* in the transaction page the days stand in their own card */
 .tx-card .sd { margin: 0; padding: 0; background: none; } .tx-card .sd-top > span > b { display: none; } .tx-card .sd-top > span > small { font-size: 14px; }
+
+/* 3.99.925: THE ACCOUNT OF A CUSTOMER AND THE COMPANY ACCOUNT: the salary list (.sa-*) with room for larger amounts */
+.sa-money :is(.sa-h, .sa-r), .sa-money.sa-list .sa-h { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 106px 92px 148px 132px; }
+#main .sa-money .sa-f em.late { background: #fdecea; color: #b3261e; } .sa-cust .sal-top em { color: #b3261e; font-style: normal; font-weight: 600; } .sal.sa .sal-top b.neg { color: #b3261e; }
+.sa-money div.sa-r:hover { background: transparent; }
+.co-left { padding: 4px 18px; border-radius: 18px; background: var(--eo-card); } .co-left > div { align-items: center; min-height: 44px; padding: 4px; }
+@media (max-width: 760px) { .sa-money .sa-w { max-width: 100%; white-space: nowrap; } }

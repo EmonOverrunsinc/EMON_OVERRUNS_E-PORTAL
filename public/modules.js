@@ -1456,6 +1456,9 @@
     const boss = isAdmin(); // 3.99.220: INFO only for the Director: the personal information, documents, medals history and forms
     const achAt = isStaff() && !boss ? tabs.push("Achieved") - 1 : -1; // 3.99.180/200: medals and the prize pool (staff)
     const infoAt = boss ? tabs.push("Personal Details") - 1 : -1;
+    // 3.99.925: the account opens first: every invoice and payment with the balance after it (not before the account is approved)
+    const acAt = isStaff() && !S.hideMoney && !["pending", "verified", "rejected"].includes(c.status) ? tabs.push("Account") - 1 : -1, top = acAt < 0 ? 0 : acAt;
+    const order = tabs.map((t, i) => i).sort((x, y) => (y === acAt) - (x === acAt) || x - y);
     E._cuLog = { title: `${c.account_no || c.application_no || ""} ${fullName(c)}`, entries: () => [
       ...history.map((r) => ({ at: r.at, what: r.action, by: r.by, note: r.note })),
       ...(invs.data || []).map((r) => ({ at: r.created_at || r.invoice_date, what: `INVOICE ${r.invoice_no} · PHP ${peso(r.total_amount)}`, by: r.created_by_name })),
@@ -1479,9 +1482,10 @@
           </div>
         </div>
       </section>
-      ${fu.html && !closed ? "" : `<div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
+      ${acAt >= 0 && !closed ? custBalance(c, b, invs.data || [], pays.data || []) : ""}
+      ${(fu.html || acAt >= 0) && !closed ? "" : `<div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
         <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (used automatically)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>`}
-      ${fu.html}
+      ${acAt >= 0 && !closed ? "" : fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
         ${isStaff() && c.phone && !fu.html ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
@@ -1496,9 +1500,10 @@
       ${isApprovedAccount(c) && isStaff() ? E.requestsHtml(c, orders) : ""}
       <div class="docgrid">${signed.length && !att.pending.some((a) => ["signed_form", "application"].includes(a.kind)) ? "" : copyCard({ key: "appcopy", title: "Customer Application Form", tag: "Upload", sub: "Signed form", ownerType: "customer", ownerId: c.id, att, kind: "signed_form", kinds: ["signed_form", "application"], canUpload: isStaff() && c.status !== "closed" })}</div>
       ${isAdmin() && ["pending", "verified"].includes(c.status) ? reviewPanel(c, signed, att.length) : ""}
-      <div class="tabs" id="pfTabs">${tabs.map((t, i) => !t ? "" : `<button type="button" class="${i ? "" : "on"}" data-t="${i}"${(boss && (i === 5 || i === 6)) ? " hidden" : ""}>${esc(t)}</button>`).join("")}</div>
+      <div class="tabs" id="pfTabs">${order.map((i) => [tabs[i], i]).map(([t, i]) => !t ? "" : `<button type="button" class="${i === top ? "on" : ""}" data-t="${i}"${(boss && (i === 5 || i === 6)) ? " hidden" : ""}>${esc(t)}</button>`).join("")}</div>
       <div class="tabpanes">
-        <div data-p="0">${detailsTable(c, b)}</div>
+        ${acAt >= 0 ? `<div data-p="${acAt}" id="pfAcct">${custAccountHtml(c, b, invs.data || [], pays.data || [], memos.data || [], orders)}</div>` : ""}
+        <div data-p="0"${acAt >= 0 ? " hidden" : ""}>${detailsTable(c, b)}</div>
         <div data-p="1" hidden id="pfSoa">${busy("Loading statements")}</div>
         <div data-p="2" hidden>${E.grid({ cols: INV_COLS.filter((x) => x.label !== "Customer" && x.label !== "Account No"), rows: invs.data || [], onRow: true, empty: "No invoices yet." })}</div>
         <div data-p="3" hidden>${E.grid({ cols: PAY_COLS.filter((x) => x.label !== "Customer" && x.label !== "Account No"), rows: pays.data || [], onRow: true, empty: "No payments yet." })}</div>
@@ -1523,6 +1528,7 @@
       </div>`;
     E.drawQr($("#pfQr"), custQr(c));
     fu.bind();
+    if ($("#pfAcct")) E.bindMoney($("#pfAcct"));
     // Change or remove the profile photo. The new photo is kept in Files; the old one leaves Files (and, for the
     // Director, is deleted from storage too).
     const dropOld = (old) => { if (old && isAdmin()) sb.storage.from("records").remove([old]).catch(() => {}); };
@@ -1824,12 +1830,51 @@
     invs.forEach((i) => { const ins = insOfInvoice(i); t.push({ date: i.invoice_date, ref: ins || i.invoice_no, desc: ins ? "COVERAGE" : "INVOICE", debit: num(i.total_amount), credit: 0, inv: i }); });
     orders.filter((o) => ["charge", "settlement"].includes(o.subject_type) && o.status === "applied" && o.applied_at).forEach((o) => {
       const off = o.subject_type === "settlement" && o.adjust_type === "reduce";
-      t.push({ date: isoDay(new Date(o.applied_at)), ref: o.order_no, desc: o.subject_type === "charge" ? "ADDITIONAL CHARGE" : "SETTLEMENT ADJUSTMENT", debit: off ? 0 : num(o.amount), credit: off ? num(o.amount) : 0 });
+      t.push({ date: isoDay(new Date(o.applied_at)), ref: o.order_no, desc: o.subject_type === "charge" ? "ADDITIONAL CHARGE" : "SETTLEMENT ADJUSTMENT", debit: off ? 0 : num(o.amount), credit: off ? num(o.amount) : 0, ord: o });
     });
     pays.forEach((p) => t.push({ date: p.paid_date, ref: p.receipt_no, desc: "PAYMENT RECEIVED", debit: 0, credit: num(p.amount), pay: p }));
     memos.filter((m) => ["approved", "paid"].includes(m.status) && offBalance(m) && m.approved_at)
       .forEach((m) => t.push({ date: isoDay(new Date(m.approved_at)), ref: m.memo_no, desc: m.is_return ? `RETURN${m.po_number ? " · " + m.po_number : ""}` : m.requested_action === "discount" ? "DISCOUNT" : "CREDIT MEMO", debit: 0, credit: num(m.request_amount), memo: m }));
     return t.sort((a, b) => a.date.localeCompare(b.date) || (b.debit - a.debit));
+  }
+  // 3.99.925: THE ACCOUNT OF A CUSTOMER LIKE A BANK ACCOUNT (EMON HASAN): an invoice is the CREDIT (+), a payment the DEBIT (−), the
+  // balance is what the customer still owes. The same records and the same sum as the statement, so nothing is saved or changed here
+  function custAccount(c, invs, pays, memos, orders) {
+    let bal = 0;
+    return txnsOf(invs, pays, memos, orders, c).map((x) => { bal = Math.round((bal + x.debit - x.credit) * 100) / 100; return { ...x, plus: x.debit, minus: x.credit, balance: bal }; });
+  }
+  const CA_WORD = { "INVOICE": "Invoice", "COVERAGE": "Coverage", "OPENING BALANCE": "Opening Balance", "ADDITIONAL CHARGE": "Additional Charge", "SETTLEMENT ADJUSTMENT": "Settlement", "PAYMENT RECEIVED": "Payment", "DISCOUNT": "Discount", "CREDIT MEMO": "Credit Memo" };
+  const caLine = (x) => ({ name: CA_WORD[x.desc] || "Return", what: [x.ref, x.pay?.method].filter(Boolean).join(" · "), date: x.date, plus: x.plus, minus: x.minus, balance: x.balance,
+    trx: (x.inv || x.pay || x.memo || x.ord)?.id || "", href: x.inv ? `invoice/${x.inv.id}` : x.pay ? `payment/${x.pay.id}` : x.memo ? `creditmemo/${x.memo.id}` : x.ord ? `order/${x.ord.id}` : "" });
+  // one list for every money account (customer, company): newest first, the first 15 lines and Show All. The amounts keep their
+  // .00, so the eye (Hide Amounts) covers them
+  E.moneyList = (rows, empty, last = "Balance") => (!rows.length ? `<div class="grid-wrap"><div class="empty">${esc(empty)}</div></div>` : `<div class="sa-list sa-money"><div class="sa-h" aria-hidden="true"><span>Transaction</span><span>Details</span><span>Date</span><span>TRX ID</span><span>Amount</span><span>${last}</span></div>${rows.map((r, i) => {
+    const [mon, day, year] = mdy(r.date).split(/[\s-]+/), tag = r.href ? "a" : "div", in_ = num(r.plus) > 0;
+    return `<${tag} class="sa-r ${r.start ? "" : in_ ? "in" : "out"}"${r.href ? ` href="#${esc(r.href)}"` : ""}${i >= 15 ? " hidden" : ""}><b class="sa-f">${esc(r.name)}${r.tag || ""}</b>
+      <span class="sa-s"><span class="sa-w">${esc(r.what || "")}</span><span class="sa-dt">${esc(`${mon} ${day}`)}<u class="k"> ${esc(year || "")}</u></span><span class="sa-n mono"${r.trx ? ` data-trx="${esc(r.trx)}"` : ""}></span></span>
+      <span class="sa-a">${r.start ? "" : `${in_ ? "+" : "−"} ${peso(num(r.plus) || num(r.minus))}`}</span><span class="sa-b">${r.small ?? `<i>Balance </i>${r.balance < 0 ? "−" : ""}${peso(Math.abs(r.balance))}`}</span></${tag}>`; }).join("")}
+    ${rows.length > 15 ? `<div class="grid-foot"><button type="button" class="btn small" data-saall>Show All ${rows.length}</button></div>` : ""}</div>`);
+  // the All / Credit / Debit / Due buttons over the lists. lists: [key, word, rows, what an empty list says, the last column]
+  E.moneyTabs = (lists, extra = "") => `<div class="btnrow ep-payrow"><div class="seg" data-saf>${lists.map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>${extra}</div>
+    ${lists.map(([k, , rows, empty, last], i) => `<div data-pf="${k}"${i ? " hidden" : ""}>${E.moneyList(rows, empty, last)}</div>`).join("")}`;
+  E.bindMoney = (box) => {
+    E.fillTrx(box).catch(() => {});
+    $$("[data-saf] button", box).forEach((b) => (b.onclick = () => { $$("[data-saf] button", box).forEach((x) => x.classList.toggle("on", x === b)); $$("[data-pf]", box).forEach((x) => (x.hidden = x.dataset.pf !== b.dataset.f)); }));
+    $$("[data-saall]", box).forEach((b) => (b.onclick = () => { $$(":scope > [hidden]", b.closest(".sa-list")).forEach((x) => (x.hidden = false)); b.parentElement.remove(); }));
+  };
+  // the balance at the top of the page: what is overdue and the last payment stand under it
+  function custBalance(c, b, invs, pays) {
+    const g = fuGroup(c, invs, pays), due = num(b.balance_due);
+    const say = [g.late > 0.004 ? `<em>PHP ${peso(g.late)} overdue</em>` : "", due < -0.004 ? "paid too much, kept for the next invoice" : due > 0.004 ? "" : "nothing is due", g.last ? `last payment ${esc(mdy(g.last.paid_date))}` : ""].filter(Boolean).join(" · ");
+    return `<section class="sal sa sa-cust"><div class="sal-top"><div><small>Account · ${esc(c.account_no || "")}</small><b>${due < 0 ? "−" : ""}PHP ${peso(Math.abs(due))}</b><span>Balance${say ? ` · ${say}` : ""}</span></div></div></section>`;
+  }
+  function custAccountHtml(c, b, invs, pays, memos, orders) {
+    const acct = custAccount(c, invs, pays, memos, orders), end = acct.length ? acct[acct.length - 1].balance : 0, due = new Map(invs.filter((r) => r.pay_status !== "paid" && num(r.balance) > 0.004).map((r) => [r.id, r]));
+    const tag = (x) => { const r = x.inv && due.get(x.inv.id); return r ? `<em class="${isOverdue(r) ? "late" : ""}">${isOverdue(r) ? "Overdue" : r.pay_status === "partial" ? "Part Paid" : "Due"}</em>` : ""; };
+    const all = acct.map((x) => ({ ...caLine(x), tag: tag(x) })).reverse();
+    const open = acct.filter((x) => x.inv && due.has(x.inv.id)).map((x) => { const r = due.get(x.inv.id); return { ...caLine(x), tag: tag(x), what: `${x.ref} · due ${mdy(r.due_date)}`, plus: num(r.balance), small: `of ${peso(r.total_amount)}` }; });
+    return `${Math.abs(end - num(b.balance_due)) > 0.004 ? `<div class="banner warn">These lines make PHP ${peso(end)}, but the saved balance is PHP ${peso(b.balance_due)}. Tell EMON HASAN.</div>` : ""}
+      ${E.moneyTabs([["all", "All", all, "No transaction yet."], ["in", "Credit", all.filter((r) => r.plus > 0), "No invoice yet."], ["out", "Debit", all.filter((r) => r.minus > 0), "No payment yet."], ["due", "Due", open, "Nothing is due.", "Invoice"]])}`;
   }
   // The first SOA of an account is the month the account was opened (its application date): entries dated before it
   // (old receipts and purchases recorded later) are in that first SOA, which starts from zero. No SOA is made for the
@@ -3635,5 +3680,5 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     blacklistOk, blacklistTries, approvedForm, formFill, formWake, loadSignatures, approvedBy, signaturePic, printSignatureForm2, printReturnForm2, uploadedSignature, directorSignatureRaw, loadSigners, signerBy, eoidOf, stampOf, stampHtml, sigMark, sigPicOf, directorId, pickSignature, sigPill, editCustomer,
     invDirector, txnsOf, memo: { ACTION, DEFECT, SETTLE, RET_KIND, settleOf, offBalance, memoApproved, serialsOf, retLines } // 3.99.864: for the Credit Notes page (modules20.js)
   });
-  E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf }; // 3.79: the document pages (for the print checks)
+  E._docs = { ...(E._docs || {}), invoicePage, ackPage, soaPages, memoPage, detailsPage, applicationPage, txnsOf, custAccount }; // 3.79: the document pages (for the print checks)
 })();
