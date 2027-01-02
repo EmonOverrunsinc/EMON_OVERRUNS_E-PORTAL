@@ -8771,30 +8771,6 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sd p { margin: 10px 0 0; color: var(--eo-soft); font-size: 13px; }
 @media (max-width: 520px) { .sd-n { grid-template-columns: 1fr 1fr; } }
 .psv-days { margin: 1mm 0 0; }
-   The title of a record in full on the phone, the lines of a list never more than three, rows of buttons of one size. */
-@media screen {
-  .band h1 .h-k > i { font-style: normal; }
-  .sb-step .dot { z-index: 1; } /* the line between two steps goes behind the number */
-  #main .fields > span:nth-child(even):empty::before { content: "—"; color: var(--eo-soft); }
-  #main .insx .pcell { border: 0; border-radius: 0; border-bottom: 1px solid var(--eo-line); } #main .insx .ins-ord { border: 0; border-radius: 0; column-gap: 18px; }
-  #main .insx .pcell .pl { color: var(--eo-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-  #main.home-pg .quick:has(> .qa:nth-child(9):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media screen and (max-width: 760px) {
-  #main .ins-set > .fields { grid-template-columns: minmax(0, 1fr); } #main .ins-set > .fields > :is(input, label) { min-width: 0; width: 100%; white-space: normal; }
-  #main .ins-find { display: grid; grid-template-columns: 1fr 1fr; } #main .ins-find > input { grid-column: 1 / -1; min-width: 0; } #main .ins-find > .btn { width: 100%; margin: 0; justify-content: center; }
-}
-@media screen and (max-width: 600px) {
-  #app .band h1:has(> .h-k) { display: grid; gap: 1px; line-height: 1.2; }
-  .band h1 .h-k { color: var(--eo-soft); font-size: 12.5px; font-weight: 500; letter-spacing: 0; } .band h1 .h-k > i { display: none; }
-  .band h1 .h-n { overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
-  .pl .pl-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .pl .pl-s + .pl-s { -webkit-line-clamp: 1; }
-  .pl .pl-s .mono, .pl .pl-s .nw { font-family: inherit; font-size: inherit; letter-spacing: 0; }
-  .pl .pl-s .pill, .pl .pl-s .ins-badge { display: inline-block; width: auto; min-width: 0; padding: 0 7px; font-size: 10.5px; line-height: 16px; vertical-align: 1px; }
-  .pl .pl-r :is(.pill, .ins-badge) { width: auto; min-width: 0; padding-inline: 9px; }
-  #main .qc-find { display: flex; flex-wrap: nowrap; gap: 8px; } #main .qc-find > input { flex: 1; min-width: 0; } #main .qc-find > .btn { flex: none; margin: 0; }
-  #main .actionbar > .btn:nth-child(2):last-child { grid-column: 1 / -1; } /* one button alone under the blue one */
-=======
 /* in the transaction page the days stand in their own card */
 .tx-card .sd { margin: 0; padding: 0; background: none; } .tx-card .sd-top > span > b { display: none; } .tx-card .sd-top > span > small { font-size: 14px; }
 
@@ -8855,4 +8831,30 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
   .nf-g, .nf-two { grid-template-columns: minmax(0, 1fr); } .nf-s { padding: 16px 14px; } #main .nf-bar button { flex-direction: column; gap: 3px; min-height: 58px; font-size: 12.5px; } #main .nf-foot .btn { flex: 1; min-width: 0; } .nf-foot .grow { display: none; }
   #main .emd-bar .seg { flex: 1 1 auto; }
   .ax-side article:first-child { display: block; }
-/* ===================== 3.99.930: EVERY PAGE FITS (EMON HASAN, 2027-01-03) ==============}
+}
+
+/* ===================== 3.99.930: EVERY PAGE FITS (EMON HASAN, 2027-01-03) =====================
+   The title of a record in full on the phone, the lines of a list never more than three, rows of buttons of one size. */
+@media screen {
+  .band h1 .h-k > i { font-style: normal; }
+  .sb-step .dot { z-index: 1; } /* the line between two steps goes behind the number */
+  #main .fields > span:nth-child(even):empty::before { content: "—"; color: var(--eo-soft); }
+  #main .insx .pcell { border: 0; border-radius: 0; border-bottom: 1px solid var(--eo-line); } #main .insx .ins-ord { border: 0; border-radius: 0; column-gap: 18px; }
+  #main .insx .pcell .pl { color: var(--eo-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  #main.home-pg .quick:has(> .qa:nth-child(9):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 760px) {
+  #main .ins-set > .fields { grid-template-columns: minmax(0, 1fr); } #main .ins-set > .fields > :is(input, label) { min-width: 0; width: 100%; white-space: normal; }
+  #main .ins-find { display: grid; grid-template-columns: 1fr 1fr; } #main .ins-find > input { grid-column: 1 / -1; min-width: 0; } #main .ins-find > .btn { width: 100%; margin: 0; justify-content: center; }
+}
+@media screen and (max-width: 600px) {
+  #app .band h1:has(> .h-k) { display: grid; gap: 1px; line-height: 1.2; }
+  .band h1 .h-k { color: var(--eo-soft); font-size: 12.5px; font-weight: 500; letter-spacing: 0; } .band h1 .h-k > i { display: none; }
+  .band h1 .h-n { overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
+  .pl .pl-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .pl .pl-s + .pl-s { -webkit-line-clamp: 1; }
+  .pl .pl-s .mono, .pl .pl-s .nw { font-family: inherit; font-size: inherit; letter-spacing: 0; }
+  .pl .pl-s .pill, .pl .pl-s .ins-badge { display: inline-block; width: auto; min-width: 0; padding: 0 7px; font-size: 10.5px; line-height: 16px; vertical-align: 1px; }
+  .pl .pl-r :is(.pill, .ins-badge) { width: auto; min-width: 0; padding-inline: 9px; }
+  #main .qc-find { display: flex; flex-wrap: nowrap; gap: 8px; } #main .qc-find > input { flex: 1; min-width: 0; } #main .qc-find > .btn { flex: none; margin: 0; }
+  #main .actionbar > .btn:nth-child(2):last-child { grid-column: 1 / -1; } /* one button alone under the blue one */
+}
