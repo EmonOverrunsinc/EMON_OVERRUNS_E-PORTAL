@@ -8846,3 +8846,13 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .net-lock { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-weight: 700; color: var(--eo-soft); } .net-lock .ic { width: 18px; height: 18px; flex: none; fill: currentColor; }
 .net-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 11px 14px; border-radius: 12px; background: var(--eo-fill); color: var(--eo-ink); } .net-box .ic { width: 24px; height: 24px; flex: none; fill: currentColor; } .net-box small { display: block; font-size: 11.5px; color: var(--eo-soft); } .net-box b { overflow-wrap: anywhere; }
 .net-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; } #main .os-tiles > #olNet.is-info small { color: var(--eo-ok, #15803d); } .net-t tbody tr { cursor: pointer; } .ol-card-s .pill.ol-rent small .ic { width: 12px; height: 12px; vertical-align: -2px; fill: currentColor; }
+
+/* 3.99.925: THE ACCOUNT OF A CUSTOMER AND THE COMPANY ACCOUNT: the salary list (.sa-*) with room for larger amounts */
+.sa-money :is(.sa-h, .sa-r), .sa-money.sa-list .sa-h { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 106px 92px 148px 132px; }
+#main .sa-money .sa-f em.late { background: #fdecea; color: #b3261e; } .sa-cust .sal-top em { color: #b3261e; font-style: normal; font-weight: 600; } .sal.sa .sal-top b.neg { color: #b3261e; }
+.sa-money div.sa-r:hover { background: transparent; }
+.co-left { padding: 4px 18px; border-radius: 18px; background: var(--eo-card); } .co-left > div { align-items: center; min-height: 44px; padding: 4px; }
+@media (max-width: 760px) {
+  .sa-h.sa-h { display: none; } #main .sa-money .sa-r { grid-template-columns: minmax(0, 1fr) auto; } .sa-money .sa-s { flex-wrap: wrap; row-gap: 2px; } .sa-money .sa-w { flex: 0 0 100%; max-width: 100%; white-space: nowrap; } .sa-money .sa-w:empty { display: none; }
+  .sa-money .sa-s > .sa-dt::before { content: none !important; } .sa-money .sa-s > .sa-n { flex-basis: auto; } .sa-money .sa-s > .sa-n:not(:empty)::before { content: "·" !important; margin: 0 5px; }
+}

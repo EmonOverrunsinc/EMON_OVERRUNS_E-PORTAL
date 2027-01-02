@@ -164,8 +164,8 @@
   }
   // the receipt of a paid bill or rent (A5): x = { title, file, for: [[label, value]…], rows: [[label, value]…], id, date, amount, by }
   async function billReceipt(x) {
-    await E.loadSignatures?.()?.catch?.(() => {});
-    const c = E.cell, cells = [...x.rows, ["Date Paid", mdy(x.date)], ["TRX ID", "\u2026"]].filter(([, v]) => v), rows3 = [];
+    const [refs] = await Promise.all([E.moneyRefs?.([x.id]), E.loadSignatures?.()?.catch?.(() => {})]);
+    const c = E.cell, cells = [...x.rows, ["Date Paid", mdy(x.date)], ["Reference", String(refs?.[x.id] || "").split("-").pop()], ["TRX ID", "\u2026"]].filter(([, v]) => v), rows3 = [];
     for (let i = 0, n; i < cells.length; i += n) { n = [2, 4].includes(cells.length - i) ? 2 : 3; rows3.push(cells.slice(i, i + n)); } // never one cell alone
     const by = E.stampOf ? E.stampOf(x.by_id, x.by || "") : { name: x.by || "" };
     const page = `${E.printHead(x.title, `<img src="${E.pdf417DataUrl(x.code)}" alt="" class="ph-bar">`)}
