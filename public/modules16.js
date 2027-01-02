@@ -672,7 +672,7 @@
     E.refreshNotifications();
     toast(action === "approve" ? "Device approved. It opens by itself." : action === "block" ? "Device blocked." : "Device removed."); after();
   }
-  // 3.99.920: the login of an employee is a tab of the employee page (modules2.js); a login without an employee opens in a window
+  // 3.99.922: the login of an employee is a tab of the employee page (modules2.js); a login without an employee opens in a window
   E.loginOf = async (emp, el, after) => {
     const pid = emp.profile_id;
     const [pr, dv, free] = await Promise.all([pid ? sb.from("profiles").select("*").eq("id", pid).maybeSingle() : { data: null }, pid ? sb.from("user_devices_list").select("*").eq("user_id", pid).neq("status", "removed").order("last_seen", { ascending: false }) : { data: [] },

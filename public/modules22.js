@@ -225,7 +225,58 @@
     return data;
   }
 
-  // 3.99.920: RENEWAL in one press: the card works until the new one is made; its application opens (SQL 212)
+  // 3.99.922 (EMON HASAN): the GCASH or BANK account of an employee (optional; SQL 368): written with the new profile, on the profile
+  // or on the application. A withdrawal takes it from here, locked. null: the server has not 368 yet, nothing is shown
+  async function payAccounts(id) {
+    const { data, error } = await Promise.resolve(sb.rpc("employee_pay_accounts", { p_employee: id })).catch((e) => ({ error: e }));
+    return error?.code === "PGRST202" ? null : { gcash: data?.gcash || null, bank: data?.bank || null, error };
+  }
+  const PAY_BOX = {
+    gcash: `<label for="pyGcNo">GCash No<input type="text" id="pyGcNo" inputmode="numeric" maxlength="16" placeholder="09XX XXX XXXX" autocomplete="off"></label><label for="pyGcName">Name on GCash<input type="text" id="pyGcName" maxlength="80" autocomplete="off"></label>`,
+    bank: `<label for="pyBank">Bank<input type="text" id="pyBank" maxlength="60" placeholder="e.g. BDO" autocomplete="off"></label><label for="pyBkNo">Bank Account No<input type="text" id="pyBkNo" inputmode="numeric" maxlength="26" autocomplete="off"></label><label for="pyBkName">Name on the Account<input type="text" id="pyBkName" maxlength="80" autocomplete="off"></label>`
+  };
+  // the written accounts: { list: [what the server takes] } or { bad: [box id, what to enter] }
+  function payRead(el) {
+    const v = (id) => $("#" + id, el)?.value.trim() || "", dig = (x) => x.replace(/\D/g, ""), list = [];
+    if (v("pyGcNo") || v("pyGcName")) {
+      const no = dig(v("pyGcNo")).replace(/^63(?=9\d{9}$)/, "0");
+      if (!/^09\d{9}$/.test(no)) return { bad: ["pyGcNo", "Enter the GCash number: 11 digits, starting with 09."] };
+      if (!v("pyGcName")) return { bad: ["pyGcName", "Enter the name on GCash."] };
+      list.push({ p_kind: "gcash", p_number: no, p_holder: v("pyGcName"), p_bank: null });
+    }
+    if (v("pyBank") || v("pyBkNo") || v("pyBkName")) {
+      const no = dig(v("pyBkNo"));
+      if (!v("pyBank")) return { bad: ["pyBank", "Enter the bank."] };
+      if (!/^\d{6,20}$/.test(no)) return { bad: ["pyBkNo", "Enter the bank account number: 6 to 20 digits."] };
+      if (!v("pyBkName")) return { bad: ["pyBkName", "Enter the name on the bank account."] };
+      list.push({ p_kind: "bank", p_number: no, p_holder: v("pyBkName"), p_bank: v("pyBank") });
+    }
+    return { list };
+  }
+  async function paySave(id, list) { for (const a of list) { const { error } = await sb.rpc("employee_pay_account_save", { p_employee: id, ...a }); if (error) return error; } return null; }
+  function payAccountDialog(em, done, kind = "gcash", old = null) {
+    const word = kind === "gcash" ? "GCash" : "Bank Account";
+    const m = E.modal(`${old ? "Change" : "Add"} ${word}`, `<p class="muted">${esc(fullName(em))}. Withdrawals go to this account.</p><div class="py-g">${PAY_BOX[kind]}</div>`, `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-ok>${ic("check")} Save</button>`);
+    if (old) Object.entries(kind === "gcash" ? { pyGcName: old.holder } : { pyBank: old.bank, pyBkName: old.holder }).forEach(([k, v]) => ($("#" + k, m.el).value = v || ""));
+    $("[data-x]", m.el).onclick = m.close;
+    $("[data-ok]", m.el).onclick = async (e) => {
+      const b = e.currentTarget, r = payRead(m.el);
+      if (r.bad || !r.list.length) { toast(r.bad?.[1] || "Enter the account.", true); $("#" + (r.bad?.[0] || (kind === "gcash" ? "pyGcNo" : "pyBank")), m.el).focus(); return; }
+      b.disabled = true;
+      const error = await paySave(em.id, r.list);
+      if (error) { b.disabled = false; return fail(error, "Could not save the account"); }
+      m.close(); toast("Saved."); done?.();
+    };
+  }
+  // the two accounts of an employee in a box of the page (el stays hidden while the server has not 368)
+  async function payBox(em, el) {
+    const p = el && (await payAccounts(em.id)); if (!p || !el.isConnected) return;
+    const row = (kind, icon, label, a) => `<div class="py-r">${ic(icon)}<span><small>${label}${a?.bank ? ` · ${esc(a.bank)}` : ""}</small>${a ? `<b>${esc(a.number)}</b><em>${esc(a.holder)}</em>` : `<b class="no">Not added</b>`}</span>${isAdmin() || !a ? `<button type="button" class="btn small" data-py="${kind}">${ic(a ? "edit" : "plus")} ${a ? "Change" : "Add"}</button>` : ""}</div>`;
+    el.innerHTML = `<h4>GCash and Bank</h4>${p.error ? `<div class="muted">${esc(E.whyText(p.error))}</div>` : row("gcash", "device", "GCash", p.gcash) + row("bank", "building", "Bank", p.bank)}`; el.hidden = false;
+    $$("[data-py]", el).forEach((b) => (b.onclick = () => payAccountDialog(em, () => payBox(em, el), b.dataset.py, p[b.dataset.py])));
+  }
+
+  // 3.99.922: RENEWAL in one press: the card works until the new one is made; its application opens (SQL 212)
   async function renewCard(em, card) {
     if (!(await E.confirmBox(`Renew card <b>${esc(E.eoShort(card.card_no))}</b> of <b>${esc(fullName(em))}</b>?<br><br>It works until the new card is ready. Is a detail new? Change it in Edit Profile, before the new card is printed.`, { title: "Renew ID Card", ok: "Renew" }))) return;
     const { error } = await sb.rpc("card_apply", { p_eoid: em.employee_no, p_name: `${em.first_name || ""} ${em.last_name || ""}`.trim(), p_kind: "renewal", p_reason: null, p_details: "", p_changes: null });
@@ -235,7 +286,7 @@
   }
 
   // ---------- the list ----------
-  // 3.99.920: one window for every new application: a new employee, or an employee of the list. The system knows from the
+  // 3.99.922: one window for every new application: a new employee, or an employee of the list. The system knows from the
   // card what the employee needs: the first card, a renewal (30 days before the end) or a new card after the old one ended
   async function newApp() {
     const m = E.modal("New Application", `<button type="button" class="na-new" id="naNew">${ic("plus")}<span><b>New Employee</b><small>Fill in the 4 steps</small></span>${ic("next")}</button>
@@ -267,7 +318,7 @@
   }
   const faces = (rows) => { const p = [...new Set(rows.map((r) => r.photo_path).filter(Boolean))]; return p.length ? E.signedMap(p).catch(() => new Map()) : Promise.resolve(new Map()); };
   const face = (url, name) => `<span class="ap-pic">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<span>${esc(String(name || "?").split(/\s+/).map((w) => w[0]).filter((_, i, l) => !i || i === l.length - 1).join(""))}</span>`}</span>`;
-  // 3.99.920 (EMON HASAN: new design): the open applications stand in the column of their step, so what waits is seen at once; on
+  // 3.99.922 (EMON HASAN: new design): the open applications stand in the column of their step, so what waits is seen at once; on
   // the phone the steps stand under each other and an empty one is left out. Finished ones are a list; the search looks in all
   V.applications = async () => {
     if (!isAdmin()) { location.hash = "employees"; return; }
@@ -357,6 +408,7 @@
     $("#main").innerHTML = `<div class="ax"><section class="ap-head"><div class="ap-top">${face("", a.name)}<div class="ap-who"><small>${esc(KIND[a.kind] || "")}${a.reason && a.kind === "reissue" ? ` · ${esc(a.reason)}` : ""}</small><h2>${esc(a.name)}</h2><span>${esc([a.position, a.office].filter(Boolean).join(" · ").toUpperCase())}</span></div>${statusPill(a)}</div><div class="ax-bar">${stepBar(a, true, true)}</div></section>
       <aside class="ax-side"><article><h4>Steps</h4>${line5}<p class="ax-by">${ev("Applied", a.created_at, a.created_by)}${ev("Cancelled", a.cancelled_at, a.cancelled_by)}</p></article>
         <article><h4>ID Card</h4><div class="ap-facts">${fact("Card", a.card_type ? TYPE[a.card_type] : "")}${fact("Valid For", MONTHS[a.valid_months])}${fact("Card No", a.card_no ? E.eoShort(a.card_no) : "")}${fact("Valid Until", day(a.valid_until))}</div>${a.card_type ? "" : `<p class="muted">Not chosen yet.</p>`}</article>
+        <article class="py" id="apPay" hidden></article>
         <article><h4>Details${edit ? `<a href="#editemployee/${esc(em.id)}">${ic("edit")} Edit</a>` : ""}</h4><div class="ap-facts">${fact("Date of Birth", day(em.date_of_birth))}${fact("Phone", em.phone)}${fact("Government ID", em.id_type)}${fact("ID No", em.id_number)}${fact("Blood Group", em.blood_group)}${fact("Date Hired", day(em.date_hired))}${fact("Emergency Contact", em.emergency_name)}${fact("Emergency Phone", em.emergency_phone)}</div></article></aside>
       <div class="ax-main"><section class="ap-now ${esc(a.tone)}"><div class="ap-do"><div>${a.finished ? "" : `<small>STEP ${a.step} OF 5</small>`}<h3>${esc(title)}</h3>${line ? `<p>${esc(line)}</p>` : ""}${a.card_id && a.step === 5 && a.valid_until ? `<p class="ap-lock">${ic("lock")} ${esc(E.eoShort(a.card_no))} · VALID UNTIL ${esc(day(a.valid_until))}</p>` : ""}</div><div class="btnrow">${acts}</div></div>
         ${rq && a.status === "FOR REVIEW" ? E.cardChanges(rq, em) : ""}<div id="apCard"></div></section>
@@ -366,6 +418,7 @@
         ${papers ? `<article class="cp"><h4>Valid ID ${ok(ids.length)}</h4><div class="cp-f">${E.filesHtml(ids, "No ID yet.", (f) => dated(f.created_at))}</div>${way("valid_id", "Upload", "Take Photo", "camera")}</article>
         <article class="cp"><h4>Requirements <em class="cp-ok">${reqs.length || ""}</em></h4><div class="cp-f">${E.filesHtml(reqs, "No requirements yet.", (f) => dated(f.created_at))}</div><select id="apType" aria-label="Type of requirement">${E.DOC_TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select>${way("requirement", "Upload", "Take Photo", "camera")}</article>` : ""}</section></div></div>
       <div class="btnrow rec-foot"><a class="btn" href="#employee/${esc(em.id)}">${ic("user")} Employee</a><button type="button" class="btn" data-act="paper">${ic("print")} Application Form</button>${open && a.step <= 3 && a.status !== "FOR REVIEW" ? btn("cancel", "x", "Cancel Application", "danger") : ""}${E.closeBtns("#applications")}</div>`;
+    if (!self || S.mainDirector) payBox(em, $("#apPay"));
     pics.then(([p, s]) => {
       if (!here() || !$("#cpPhoto")) return;
       for (const [at, x, name, icon] of [["Photo", p, "Photo", "user"], ["Sign", s, "Signature", "edit"]]) {
@@ -517,5 +570,5 @@
   // the figures at the top of the employee pages: one panel, the same on every page
   const figures = (list) => `<section class="figs">${list.filter(Boolean).map(([l, v, sub, tone, href]) => `<${href ? `a href="${href}"` : "div"} class="fig ${tone || ""}"><small>${l}</small><b>${v}</b><span>${sub || ""}</span></${href ? "a" : "div"}>`).join("")}</section>`;
 
-  Object.assign(E, { blockWindow, blockRecords, blockOpen, blockRequest, applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, renewCard, askWay, paperPicker, savePapers, figures, appPill: statusPill });
+  Object.assign(E, { blockWindow, blockRecords, blockOpen, blockRequest, applicationList: apps, appStepBar: stepBar, appStrip, myApplication, startApp, renewCard, payAccounts, payAccountDialog, payBox, payRead, paySave, PAY_BOX, askWay, paperPicker, savePapers, figures, appPill: statusPill });
 })();

@@ -594,7 +594,7 @@
               <div class="icl-bar"><i style="width:${pct}%"></i></div>
               <div class="idc-vnote">${ic("lock")}<span>Issued ${esc(mdy(card.issued_at))}${rule ? ` · ${esc(rule)}` : ""} · the date is locked</span></div></div>`; })() : ""}
           <div class="btnrow idc-btns">
-            ${at === "active" || at === "old" ? `${act("idcPrint", "Print / Download ID Card", "lock")}` : ""}
+            ${at === "active" || at === "old" ? `${act("idcPrint", "Print ID Card", "lock")}` : ""}
             ${mayApply ? act("idcNew", prevCard ? "Reapply" : "New Application", "plus", "primary") : ""}
             ${renewOpen ? act("riRenew", "Renew", "clock", "primary") : ""}
             ${!boss || blockNo ? "" : hold ? act("idcUnfreeze", "Unfreeze", "check", "ok") : act("idcFreeze", "Freeze", "lock")}
@@ -603,7 +603,7 @@
         </div></div>
       ${card ? `<section class="wp-card ep-nfc-box"><div class="wp-head"><h3>${ic("nfc")} NFC</h3></div><div id="emNfc" class="ep-nfc"></div></section>` : ""}
       ${oldIds(list.filter((c) => c.status === "blocked"), "On Hold")}${oldIds(real.filter((c) => !["active", "blocked"].includes(c.status)), "Old IDs")}`;
-    if (!app) empNfc(em, $("#emNfc", el)); // 3.99.920: the NFC stands here only (it was on the Overview too)
+    if (!app) empNfc(em, $("#emNfc", el)); // 3.99.922: the NFC stands here only (it was on the Overview too)
     if (app) E.fillTrx(el).catch(() => {}); // the TRX ID on the back
     const again = app ? reload : () => idCardTab(em, el, reload); // a step done in the application: its page shows the next one
     if (!app) E.appStrip?.(em, $("#idcApp", el), false).then((now) => { if (now) $("#idcNew", el)?.remove(); }); // one application at a time: the open one goes on

@@ -53,7 +53,7 @@
   });
   const readAccess = () => ({ role: $("#emRole").value, modules: $$("input[name=emMod]:checked").map((x) => x.value) });
 
-  // 3.99.920 (EMON HASAN): what every employee record must have. Many functions read it (ID card, salary, login, workplace), so a new
+  // 3.99.922 (EMON HASAN): what every employee record must have. Many functions read it (ID card, salary, login, workplace), so a new
   // employee is not saved without it, and the profile of an older one shows what is still missing
   const MUST_HAVE = [["first_name", "First Name"], ["last_name", "Last Name"], ["date_of_birth", "Date of Birth"], ["gender", "Gender"], ["phone", "Phone"], ["email", "Email"], ["id_type", "ID Type"], ["id_number", "ID No"],
     ["address", "Address"], ["emergency_name", "Emergency Contact"], ["emergency_phone", "Emergency Contact No"], ["position", "Position"], ["date_hired", "Date Hired"], ["monthly_salary", "Monthly Salary"]];
@@ -79,7 +79,7 @@
   }
 
   // 3.27: one form for New Employee and Edit Employee (the Director edits every detail of an employee).
-  // 3.99.920: a new employee in 4 short steps, each checked before the next; what is not needed is folded. Leaving the page keeps it
+  // 3.99.922: a new employee in 4 short steps, each checked before the next; what is not needed is folded. Leaving the page keeps it
   const NE_STEPS = [["Person", "user"], ["Address", "home"], ["Work", "t_account_balance_wallet"], ["Papers", "upload"]];
   const NE_MUST = [[["neFirst", "first name"], ["neLast", "last name"], ["neGender", "gender"], ["nePhone", "phone"], ["neEmail", "email"], ["neDob", "date of birth"], ["neIdType", "ID type"], ["neIdNo", "ID No"]],
     [["nePre_street", "street"], ["nePre_city", "city"], ["nePre_province", "province"], ["neEmName", "emergency contact"], ["neEmPhone", "emergency contact no"]],
@@ -112,7 +112,7 @@
           <h4>Emergency Contact</h4><div class="nf-g">${box("neEmName", "Name", val("emergency_name"))}${box("neEmPhone", "Contact No", val("emergency_phone"), 'inputmode="tel"', "tel")}${box("neEmRel", "Relationship", val("emergency_relation"), 'placeholder="e.g. Mother, Wife, Brother"')}${box("neEmAddr", "Address", val("emergency_address"))}</div>`)}
         ${step(2, `<div class="nf-g">${box("nePos", "Position", val("position"), 'placeholder="e.g. Warehouse Staff"')}${box("neHired", "Date Hired", ed ? val("date_hired") : isoToday(), "", "date")}${box("neSalary", "Monthly Salary", num(x.monthly_salary) ? num(x.monthly_salary) : "", 'min="0" step="0.01" inputmode="decimal"', "number")}
             ${box("neWork", "Assigned Location", val("work_location"), 'maxlength="200" placeholder="e.g. Warehouse · Pasay City"')}</div>
-          ${ed ? "" : `<h4>Menus of the Login</h4><div class="nf-acc fields wide">${accessFields("staff", ["customers"])}</div>`}
+          ${ed ? "" : `<div id="nePay" hidden><h4>GCash or Bank Account <small>optional</small></h4><div class="nf-g">${E.PAY_BOX.gcash}</div><div class="nf-g">${E.PAY_BOX.bank}</div></div><h4>Menus of the Login</h4><div class="nf-acc fields wide">${accessFields("staff", ["customers"])}</div>`}
           ${more(`<div class="nf-g">${box("neHrs", "Duty Hours", val("duty_hours"), 'placeholder="e.g. 9:00 AM - 6:00 PM"')}${box("neSss", "SSS No", val("sss_no"), 'maxlength="20" placeholder="e.g. 34-1234567-8"')}${box("neSssAmt", "SSS Contribution / Month", ed && num(x.sss_amount) ? num(x.sss_amount) : "", 'min="0" step="0.01" inputmode="decimal" placeholder="Taken off each monthly salary"', "number")}</div>
             <h4>Work Experience</h4><div class="grid-scroll"><table class="grid budget"><thead><tr>${EXP_COLS.map((c) => `<th>${c}</th>`).join("")}<th></th></tr></thead><tbody id="neExp">${(ed ? x.experience || [] : kept?.exp || []).map(expRow).join("")}</tbody></table></div>
             <button type="button" class="btn small" id="neExpAdd">${ic("plus")} Add Experience</button>`)}`)}
@@ -149,6 +149,7 @@
     let checked = ""; // the person already asked about
     const pass = async (i) => {
       const g = gap(i); if (g) { tell(g); return false; }
+      if (i === 2) { const { bad } = E.payRead(nf); if (bad) { toast(bad[1], true); mark(bad[0], true); $("#" + bad[0]).focus(); return false; } }
       if (i || checked === JSON.stringify(person())) return true;
       const ok = await samePerson(person(), others); if (ok) checked = JSON.stringify(person());
       return ok;
@@ -163,6 +164,7 @@
     };
     const go = async (to) => { for (let i = at; i < to; i++) if (!(await pass(i))) return i !== at ? show(i) : null; show(to); };
     if (!ed) {
+      E.payAccounts("00000000-0000-0000-0000-000000000000").then((p) => { if (p && $("#nePay", nf)) $("#nePay", nf).hidden = false; }); // SQL 368
       show(0);
       $("#neNext").onclick = () => go(at + 1); $("#neBack").onclick = () => show(at - 1);
       $$("[data-go]", nf).forEach((b) => (b.onclick = () => go(+b.dataset.go)));
@@ -249,10 +251,11 @@
       if (error && /work_location|sss_|id_type|address_parts/.test(error.message || "")) { delete rec.work_location; delete rec.sss_no; delete rec.sss_amount; delete rec.id_type; delete rec.address_parts; ({ data, error } = await sb.from("employees").insert({ id, ...rec, ...readAccess(), approval_status: "pending" }).select().single()); } // the server has not 092 yet
       if (error) { E.setBusy(e.target, false); return fail(error, /approval_status/.test(error.message || "") ? "Server update 035 is missing" : "Could not save the employee"); }
       sent = true; draft = null;
+      const pays = E.payRead(nf).list || [], payErr = pays.length ? await E.paySave(id, pays) : null;
       const f = (await E.savePapers(data, "valid_id", idFiles)) + (await E.savePapers(data, "requirement", reqFiles));
       const { data: app, error: ae } = await sb.rpc("application_start", { p_employee: id, p_type: pick.type, p_months: pick.months });
       if (ae) { fail(ae, ae.code === "PGRST202" ? "Server update 344 is missing" : "The employee is saved, but the bill could not be made"); location.hash = "employee/" + id; return; }
-      toast(f ? `Application submitted. ${E.many(f, "file")} failed to upload.` : "Application submitted. Next: receive the payment.", f > 0);
+      toast(payErr ? "Application submitted. The GCash or bank account was not saved: add it on this page." : f ? `Application submitted. ${E.many(f, "file")} failed to upload.` : "Application submitted. Next: receive the payment.", f > 0 || !!payErr);
       location.hash = "application/" + app;
     };
   }
@@ -367,7 +370,7 @@
     const st = salaryTotals(slips, pays.rows), acct = salaryAccount(slips, pays.rows);
     const empApproved = em.approval_status === "approved" && !!em.approved_by_name;
     $(".band h1").textContent = `Employee › ${fullName(em)}`;
-    // 3.99.920 (EMON HASAN): EVERYTHING OF ONE EMPLOYEE ON ONE PAGE: the head, then four tiles that say how each part stands and
+    // 3.99.922 (EMON HASAN): EVERYTHING OF ONE EMPLOYEE ON ONE PAGE: the head, then four tiles that say how each part stands and
     // open it: Salary (the account), Profile (every detail, work place, signature, papers), EOID (the ID card and its NFC), Login
     const admin = isAdmin(), gone = em.status === "terminated", self = em.profile_id === S.profile.id;
     const more = [
@@ -412,6 +415,7 @@
             ${sec("t_history", "Record", [["Approved By", em.approved_by_name ? `${em.approved_by_name} · ${E.dateTime(em.approved_at)}` : em.approval_status === "pending" ? "WAITING FOR APPROVAL" : ""], ["Created By", em.created_by_name], ["Work Experience", (em.experience || []).map((r) => [r.company, r.position, [r.from, r.to].filter(Boolean).join("–")].filter(Boolean).join(" · ")).join(" | ")]])}</div>
           ${main ? E.vaultBox("Personal Information", `<div class="emx er-priv">${sec("user", "Personal", [["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", em.birth_place], ["Gender", (em.gender || "").toUpperCase()], ["Blood Group", em.blood_group], ["Religion", em.religion], ["ID Type", em.id_type], ["ID No", em.id_number], ["SSS No", em.sss_no], ["SSS Contribution / Month", num(em.sss_amount) ? "PHP " + peso(em.sss_amount) : ""]])}
             ${sec("home", "Address and Family", [["Present Address", em.address], ["Permanent Address", em.permanent_address], ["Father's Name", em.father_name], ["Mother's Name", em.mother_name], ["Wife's / Husband's Name", em.spouse_name], ["Emergency Contact", [em.emergency_name, em.emergency_relation].filter(Boolean).join(" · ")], ["Emergency Contact No", em.emergency_phone], ["Emergency Address", em.emergency_address]])}</div>`) : ""}
+          ${admin ? `<section class="wp-card py" id="emPay" hidden></section>` : ""}
           <div class="er-two"><section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
             <div class="wp-now" id="emWorkNow">${busy()}</div><div class="wp-hist" id="emWorkHist"></div></section>
           ${admin ? `<section class="wp-card" id="emSigBox"><div class="wp-head"><h3>${ic("edit")} Signature</h3><div class="btnrow">${self ? `<a class="btn small" href="#profile">${ic("edit")} Change in My Profile</a>` : `<button type="button" class="btn small ok" id="emSigOk" hidden>${ic("check")} Approve</button><button type="button" class="btn small" id="emSig">${ic("edit")} Add Signature</button>`}</div></div>
@@ -498,7 +502,7 @@
     // the photo (it is also the photo on the ID card) and the signature: uploaded or taken here (3.99.848)
     if (!photo) photoUrl.then((url) => { const b = url && here() && $(".ep-photo .ch-photo"); if (b) b.outerHTML = photoBox(url, ""); }, () => {});
     if ($("#emPhoto")) $("#emPhoto").onclick = () => E.askWay("photo", em, () => V.employee(id));
-    if (admin) E.appStrip(em, $("#emApp"));
+    if (admin) { E.appStrip(em, $("#emApp")); E.payBox(em, $("#emPay")); }
     // 3.99.733: THE SIGNATURE OF AN EMPLOYEE: only here and only by the Director (SQL 207, 281)
     if ($("#emSigPic")) (async () => {
       const sp = em.profile_id ? (await sb.from("profiles").select("signature_path, signature_status").eq("id", em.profile_id).maybeSingle()).data : null;

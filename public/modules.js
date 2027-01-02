@@ -3429,7 +3429,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           ${emp ? `<div class="ch-ids">${idBox("Employee No", emp.employee_no)}${idBox("Position", emp.position)}${idBox("Date Hired", mdy(emp.date_hired))}${idBox("Monthly Salary", peso(emp.monthly_salary))}</div>` : ""}
         </div>
       </section>
-      ${emp ? `<div id="mpApp"></div>` : ""}
+      ${emp ? `<div id="mpApp"></div><section class="wp-card py" id="mpPay" hidden></section>` : ""}
       ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary Account</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows, { open: myOpen.rows, marks: myMarks.rows, fixes: myFixes.rows })}</div>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
@@ -3455,7 +3455,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         <div class="btnrow"><button type="button" class="btn danger" id="mpDel">${ic("trash")} Request Account Deletion</button></div>
         <div id="mpDelDone"></div></fieldset>`}`;
     E.profileBadgeMotion($(".me-hero"), emp);
-    if (emp) E.myApplication?.($("#mpApp"));
+    if (emp) { E.myApplication?.($("#mpApp")); E.payBox?.(emp, $("#mpPay")); }
     E.documentCards?.($(".stamp-show"));
     S.hideMoney = hid;
     if (emp) E.bindSalary($("#mpSal"));
