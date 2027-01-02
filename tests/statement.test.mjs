@@ -24,6 +24,13 @@ test("the opening balance, invoices and payments are on the statement", () => {
   ]);
 });
 
+test("the account of a customer: an invoice is credit, a payment debit, and the balance is the same as on the statement", () => {
+  const a = E._docs.custAccount(cust, [inv("1", "2026-01-10", 5000.1), inv("2", "2026-02-15", 0.2)], [pay("1", "2026-01-20", 7000)], [memo("1", {})], []);
+  eq(a.map((x) => [x.desc, x.plus, x.minus, x.balance]), [
+    ["OPENING BALANCE", 1000, 0, 1000], ["INVOICE", 5000.1, 0, 6000.1], ["PAYMENT RECEIVED", 0, 7000, -999.9], ["CREDIT MEMO", 0, 100, -1099.9], ["INVOICE", 0.2, 0, -1099.7],
+  ]);
+});
+
 test("no opening balance line when the account opened at zero", () => {
   const t = txnsOf([inv("1", "2026-01-10", 5000)], [], [], [], { ...cust, opening_balance: 0 });
   eq(t.map((x) => x.desc), ["INVOICE"]);

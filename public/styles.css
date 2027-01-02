@@ -8853,3 +8853,13 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sal-no { color: var(--eo-ink); font-weight: 700; letter-spacing: .02em; } .sal-top .sal-id { margin-left: 10px; } .wh-ref { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--eo-fill); font-variant-numeric: tabular-nums; }
 /* the two buttons over the list: one line, one height */
 #main .ep-payrow > .btn { white-space: nowrap; } @media (min-width: 621px) { #main .ep-payrow { justify-content: flex-start; } #main .ep-payrow > .seg { margin-right: auto; } } @media (max-width: 620px) { #main .ep-payrow { align-items: stretch; } #main .ep-payrow > .btn { padding-inline: 6px; font-size: min(15px, 3.8vw); } }
+
+/* 3.99.925: THE ACCOUNT OF A CUSTOMER AND THE COMPANY ACCOUNT: the salary list (.sa-*) with room for larger amounts */
+.sa-money :is(.sa-h, .sa-r), .sa-money.sa-list .sa-h { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 106px 92px 148px 132px; }
+#main .sa-money .sa-f em.late { background: #fdecea; color: #b3261e; } .sa-cust .sal-top em { color: #b3261e; font-style: normal; font-weight: 600; } .sal.sa .sal-top b.neg { color: #b3261e; }
+.sa-money div.sa-r:hover { background: transparent; }
+.co-left { padding: 4px 18px; border-radius: 18px; background: var(--eo-card); } .co-left > div { align-items: center; min-height: 44px; padding: 4px; }
+@media (max-width: 760px) {
+  .sa-h.sa-h { display: none; } #main .sa-money .sa-r { grid-template-columns: minmax(0, 1fr) auto; } .sa-money .sa-s { flex-wrap: wrap; row-gap: 2px; } .sa-money .sa-w { flex: 0 0 100%; max-width: 100%; white-space: nowrap; } .sa-money .sa-w:empty { display: none; }
+  .sa-money .sa-s > .sa-dt::before { content: none !important; } .sa-money .sa-s > .sa-n { flex-basis: auto; } .sa-money .sa-s > .sa-n:not(:empty)::before { content: "·" !important; margin: 0 5px; }
+}
