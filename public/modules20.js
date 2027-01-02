@@ -660,7 +660,7 @@
         ${a.groups.map((g) => g.rows.map((x, i) => line(x, i ? "cn-off" : "", i === g.rows.length - 1 ? g.left : null)).join("")).join("")}${a.aside ? line(a.aside, "", null) : ""}
         <tr class="ptl-tot"><td>TOTAL</td><td></td><td></td><td class="num">${sum("plus") ? pay(sum("plus")) : ""}</td><td class="num">${sum("minus") ? `− ${pay(sum("minus"))}` : ""}</td><td class="num">${signed(a.balance)}</td></tr></tbody></table>`)}
       <div class="iv-last">${pbox("Total", `<div class="iv-sum">${[...kinds].filter(([k]) => k !== "OVERPAID").map(([k, v]) => `<div><span>${esc(word[k] || k)}${v.n > 1 ? ` (${v.n})` : ""}</span><b>${signed(v.sum / 100)}</b></div>`).join("")}
-        <div class="bal"><span>${a.balance < 0 ? "Overpaid" : "Balance"}<small>${esc(mdy(E.isoToday()))} · ${esc(E.words(Math.abs(a.balance)))}</small></span><b>PHP ${peso(Math.abs(a.balance))}</b></div></div>`)}
+        <div class="bal"><span>${a.balance < 0 ? "Overpaid" : "Balance"}<small>${esc(E.words(Math.abs(a.balance)))}</small></span><b>PHP ${peso(Math.abs(a.balance))}</b></div></div>`)}
       <div class="inv-sealsig sys-end">${E.sysRecord([["Note No", m.memo_no], ["Customer", name], ["Account No", no]], m.id)}<div class="sys-code"></div>${E.invDirector()}</div></div></div>
       <template class="pg-cont">${E.printHead("CREDIT NOTE", "")}</template>`];
   }

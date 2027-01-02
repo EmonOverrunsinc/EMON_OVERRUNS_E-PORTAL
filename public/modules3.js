@@ -220,8 +220,8 @@
     $$("tr[data-i]", w).forEach((tr) => tr.classList.toggle("g-on", !!$("input.g-ck", tr)?.checked));
   };
   // 3.99.866: a saved list is named by what it lists (PAYMENT RECORD, INVOICE RECORD), not by the page it is on (CUSTOMER)
-  const LIST_NAME = { "Receipt No": "Payment Record", "Payment No": "Payment Record", "Invoice No": "Invoice Record", "Order No": "Purchase Order Record", "Report No": "Credit Memo Record", "Return No": "Return Record", "Salary No": "Salary Record" };
-  const listName = (cols) => LIST_NAME[cols[cols[0]?.label === "Date" ? 1 : 0]?.label] || ($(".band h1")?.textContent || "Records").replace(/\s*›.*/, "").trim();
+  const LIST_NAME = { "Receipt No": "Payment Record", "Payment No": "Payment Record", "Invoice No": "Invoice Record", "Order No": "Purchase Order Record", "Memo No": "Credit Memo Record", "Return No": "Return Record", "Salary No": "Salary Record" };
+  const listName = (cols) => (cols.some((c) => c.label === "Days Overdue") ? "Overdue Invoices" : "") || LIST_NAME[cols[cols[0]?.label === "Date" ? 1 : 0]?.label] || ($(".band h1")?.textContent || "Records").replace(/\s*›.*/, "").trim();
   // the list as a paper: as many pages as it needs, the columns of the list
   // 3.99.866: A4 upright like the other papers; a list too wide for it is an A4 page on its side, its words a little smaller if needed,
   // so no column is cut at the edge

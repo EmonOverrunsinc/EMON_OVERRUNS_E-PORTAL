@@ -620,7 +620,7 @@
       list("Uploaded Files", [["#", (r, i) => i + 1], ["File", (r) => r.file_name], ["Kind", (r) => KINDS[r.kind] || cap(r.kind)], ["Belongs To", belongs], ["Uploaded", (r) => mdy(r.created_at)]], d.files),
       `<div class="soa-sys">This is a system-generated e-bill. No signature is required.</div>`];
     const cont = E.printHead(title, "");
-    const pages = [`${E.printHead(title, right)}<div class="iv-doc">${body.join("")}</div><template class="pg-cont">${cont}</template>`];
+    const pages = [`${E.printHead("E\u2011BILL", right)}<div class="iv-doc">${body.join("")}</div><template class="pg-cont">${cont}</template>`];
     // the photos, four on a page
     for (let i = 0; i < d.photos.length; i += 4) {
       pages.push(`${cont}<div class="sb-photos">${d.photos.slice(i, i + 4).map((p, k) => `<figure class="sb-photo"><img src="${esc(p.url)}" alt="${esc(p.file_name)}">
