@@ -1090,7 +1090,8 @@
   }
   // 3.99.914: THE WITHDRAWAL SLIP OF SQL 364 (A5), printed BEFORE the money is given. The EOID is never printed on it: the Director writes
   // it by hand in its empty place. VALIDATION: what the server checked, in the typewriter letters of the portal's validation. The
-  // employee signs, gets the money, and the signed slip is uploaded
+  // employee signs, gets the money, and the signed slip is uploaded. 3.99.917: EOID only VALID, no line of the checks, and how it is paid
+  // (CASH, GCASH, BANK) large under the barcode in place of the hidden name (his marks)
   function slipPage(w, em) {
     const c = E.cell, who = E.stampOf ? E.stampOf(w.created_by, w.created_by_name || "") : { name: w.created_by_name || "" }, nos = wdNos(w), left = num(w.balance_before) - num(w.amount);
     const nm = Math.min(9, Math.floor(2500 / Math.max(fullName(em).length, String(who.name || "").length, 1)) / 10), months = (w.parts || []).map((x) => monthText(x.month).replace(MONTH3, (w.parts.length > 1 ? "$1" : "$&")));
@@ -1101,8 +1102,8 @@
         <div class="prow3">${c("From Salary Of", months.join(", "))}${c("Balance Before (PHP)", peso(w.balance_before))}${c("Balance After (PHP)", peso(left))}</div>`)}
       <div class="net-print"><span>AMOUNT TO WITHDRAW</span><b>PHP ${peso(w.amount)}</b></div>
       <div class="sr-words">${esc(words(w.amount))}</div>
-      <div class="wv"><b class="wv-h">VALIDATION</b><dl>${v("TRX ID", trxCell(w))}${v("Validated", esc(E.dateTime(w.created_at)))}${v("EOID", /Blacklisted/.test((w.checks.find((x) => x.key === "eoid") || {}).text || "") ? "ACCOUNT MATCH, CLOSING" : "VALID, ACCOUNT MATCH")}${v("By", esc(w.created_by_name || ""))}${v("Amount", `PHP ${peso(w.amount)}`)}${v("Checks", w.released_by_name ? "RELEASED BY DIRECTOR" : "MONEY, RECORDS, CLEARANCE OK")}</dl></div>
-      <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ name: fullName(em), eoid: "\u00a0" })}<small>RECEIVED BY</small></div><div class="sys-code"></div>
+      <div class="wv"><b class="wv-h">VALIDATION</b><dl>${v("TRX ID", trxCell(w))}${v("Date", esc(mdy(w.created_at)))}${v("EOID", /Blacklisted/.test((w.checks.find((x) => x.key === "eoid") || {}).text || "") ? "CLOSING" : "VALID")}${v("Time", esc(E.dateTime(w.created_at).replace(mdy(w.created_at), "").trim()))}${v("Amount", `PHP ${peso(w.amount)}`)}${v("By", esc(w.created_by_name || ""))}</dl></div>
+      <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ name: fullName(em), eoid: "\u00a0" })}<small>RECEIVED BY</small></div><div class="sys-code"><b class="wv-way">${esc(wayName(w.method).toUpperCase())}</b></div>
         <div class="sr-by"><i></i>${E.stampHtml({ ...who, eoid: who.eoid || "\u00a0" })}<small>RELEASED BY</small></div></div>`;
   }
   V.payslip = async (id) => {
