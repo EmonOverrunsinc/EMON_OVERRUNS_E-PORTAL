@@ -1109,7 +1109,7 @@
         <table class="cvr-tbl"><thead><tr><th>DEDUCTIONS</th><th class="num">PHP</th></tr></thead><tbody>${rows(ded, "None")}<tr class="sub"><td>TOTAL DEDUCTIONS</td><td class="num">${peso(less)}</td></tr></tbody></table></div>
       ${p.days ? `<div class="psv-paid psv-days"><span>DAYS COUNTED <b>${daysText(p.days).toUpperCase()}</b></span><span>WORKED <b>${p.days.worked}</b></span>${p.days.norecord ? `<span>NO RECORD <b>${p.days.norecord}</b></span>` : ""}<span>DAY OFF <b>${p.days.off}</b></span>${p.days.none ? `<span>NOT ASSIGNED <b>${p.days.none}</b></span>` : ""}${p.days.full ? "" : `<span>UNTIL <b>${esc(mdy(p.days.until))}</b></span>`}</div>` : ""}
       <div class="cvr-nf">************************ NOTHING FOLLOWS ************************</div>
-      <div class="cvr-bottom"><div class="cvr-words">${esc(words(p.net_pay))}</div><div class="cvr-total"><span>NET SALARY: PHP</span><b>${peso(p.net_pay)}</b></div></div>
+      <div class="cvr-bottom"><div class="cvr-words">${esc(words(p.net_pay))}</div><div class="cvr-total"><span>${["advance", "bonus"].includes(p.pay_type) ? "AMOUNT" : "NET SALARY"}: PHP</span><b>${peso(p.net_pay)}</b></div></div>
       ${legacy ? "" : `<div class="psv-paid"><span>WITHDRAWN <b>PHP ${peso(p.paid)}</b></span><span>DUE <b>PHP ${peso(p.balance)}</b></span>${last ? `<span>LAST WITHDRAWAL <b>${esc(last.payment_no)} · ${esc(mdy(last.pay_date))}${last.card_no ? " · ID ✔" : ""}</b></span>` : ""}</div>`}
       ${p.notes ? `<div class="psv-note">NOTES: ${esc(p.notes)}</div>` : ""}
       <div class="cvr-sign"><!-- 3.99.841: nothing of the employee here: the payslip is issued before the payment (EMON HASAN) --><div class="cvr-bar"><img src="${E.pdf417DataUrl("EMONPS|" + p.payslip_no)}" alt="Salary barcode"><small>${esc(p.payslip_no)}</small></div><div><i></i><b>${prep?.name ? E.stampHtml(prep) : esc(p.created_by_name || "")}</b><small>PREPARED BY</small></div></div>
@@ -1320,7 +1320,7 @@
       const m = $("#prMonth").value + "-01";
       E.openPreview(`Payroll ${monthText(m)}`, E.listingPages({
         title: "Payroll Listing", range: `For the month of ${monthText(m)}`,
-        cols: [{ label: "Salary No", nw: 1, get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
+        cols: [{ label: "Employee", html: (r) => `${esc(fullName(r.employees || {}))}<small>${esc([r.payslip_no, PAY_TYPE[r.pay_type]].filter(Boolean).join(" · "))}</small>` },
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Withdrawn", num: true, get: (r) => peso(r.paid) },
           { label: "Due", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
         rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Withdrawn", sum(rows, "paid")]], total: ["Due", sum(rows, "balance")] }

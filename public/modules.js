@@ -2703,7 +2703,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       ${returnBox(m)}`;
   }
   const MEMO_COLS = [
-    { label: "Report No", get: (r) => r.memo_no }, { label: "Date", get: (r) => mdy(r.memo_date) },
+    { label: "Memo No", get: (r) => r.memo_no }, { label: "Date", get: (r) => mdy(r.memo_date) },
     { label: "Customer", get: (r) => E.fullName(r.customers || {}) }, { label: "Article", get: (r) => r.article || "" },
     { label: "Defect", get: (r) => (r.is_return ? "Return" : DEFECT[r.defect_category] || "") }, { label: "Request", get: (r) => (r.is_return ? `Return · ${r.po_number || ""}` : ACTION[r.requested_action] || "") },
     { label: "Amount", key: "request_amount", num: true, get: (r) => peso(r.request_amount) }, { label: "Status", html: (r) => pill(r.status) }
@@ -2714,9 +2714,9 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   const OD_HIST = [{ label: "Invoice No", get: (r) => r.invoice_no }, { label: "Invoice Date", get: (r) => mdy(r.invoice_date) }, { label: "Due Date", get: (r) => mdy(r.due_date) },
     { label: "Days Overdue", num: true, get: (r) => String(daysOver(r)) }, { label: "Amount", num: true, get: (r) => peso(r.total_amount) }, { label: "Balance", num: true, get: (r) => peso(r.balance) }];
   const RET_HIST = [{ label: "Date", get: (r) => mdy(r.memo_date) }, { label: "Return No", get: (r) => r.memo_no }, { label: "Invoice No", get: (r) => r.po_number || "" },
-    { label: "Qty Box", num: true, get: (r) => String(retLines(r).reduce((t, l) => t + num(l.boxes), 0)) }, { label: "Total Amount", num: true, get: (r) => peso(r.request_amount) },
+    { label: "Boxes", num: true, get: (r) => String(retLines(r).reduce((t, l) => t + num(l.boxes), 0)) }, { label: "Amount", num: true, get: (r) => peso(r.request_amount) },
     MEMO_STATUS_COL];
-  const CM_HIST = [{ label: "Date", get: (r) => mdy(r.memo_date) }, { label: "Report No", get: (r) => r.memo_no }, { label: "Request", get: (r) => ACTION[r.requested_action] || "" },
+  const CM_HIST = [{ label: "Date", get: (r) => mdy(r.memo_date) }, { label: "Memo No", get: (r) => r.memo_no }, { label: "Request", get: (r) => ACTION[r.requested_action] || "" },
     { label: "Invoice No", get: (r) => r.po_number || "" }, { label: "Amount", num: true, get: (r) => peso(r.request_amount) },
     MEMO_STATUS_COL];
   V.creditmemos = async () => {
@@ -2923,7 +2923,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
           ["Warehouse", wh + (m.warehouse_status === "received" && m.warehouse_at ? ` · ${mdy(m.warehouse_at)}` : "")], ["Recorded By", m.created_by_name]]))}`,
       boxTitle: "Returned Items", thead: `<tr><th>#</th><th>Item / Serial No</th><th>Description</th><th class="num">Boxes</th><th class="num">Pcs</th><th class="num">Amount</th></tr>`,
       rows: ls, rowHtml: (l, i) => `<tr><td>${i + 1}</td><td>${esc(l.item || "")}</td><td>${esc(l.desc || "")}</td><td class="num">${num(l.boxes)}</td><td class="num">${num(l.pcs)}</td><td class="num">${peso(l.amount)}</td></tr>`,
-      totalRow: `<tr class="ptl-tot"><td colspan="3">TOTAL RETURNS</td><td class="num">${sum("boxes")} ${Number(sum("boxes")) === 1 ? "BOX" : "BOXES"}</td><td class="num">${sum("pcs")} PCS</td><td class="num">${peso(m.request_amount)}</td></tr>`,
+      totalRow: `<tr class="ptl-tot"><td colspan="3">TOTAL RETURNS</td><td class="num">${sum("boxes")} ${Number(sum("boxes")) === 1 ? "BOX" : "BOXES"}</td><td class="num">${qtyText(sum("pcs"))} PCS</td><td class="num">${peso(m.request_amount)}</td></tr>`,
       bottom: `${box("Amount", `${cellRows([["Note", m.inspection_notes]])}${sumRows([["Return Amount", `PHP ${peso(m.request_amount)}`, "bal", words(m.request_amount)]])}`)}
         <p class="pdecl">${memoApproved(m) ? "The" : "Once approved, the"} amount is taken off invoice ${esc(m.po_number || "")} and the customer's balance.</p>
         ${sigs("Received by (Warehouse) &nbsp; / &nbsp; Date", sign ? "Approved by" : "Approved by (Signature) &nbsp; / &nbsp; Date", sign)}`,
@@ -3048,7 +3048,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // the details of the search (screen and print): only those the sheet has
     // 3.99.565: the count of the styles (not "1, 2, 3 +15") and of the sold boxes (in place of "CTN No 1, 2, 3 +55")
     const nStyle = new Set(rows.map((r) => (r.style && r.style !== "-" ? String(r.style).trim() : "")).filter(Boolean)).size;
-    const facts = [[kind === "batch" ? "Batch No" : "Serial No", key, "hl"], ["Product", words((r) => r.product)], ["Brand", words((r) => (r.brand && r.brand !== "-" ? r.brand : ""))], ["Total Style", nStyle ? qtyText(nStyle) : ""], ["Total Sold Box", qtyText(soldRows.length)], ["Company", company],
+    const facts = [[kind === "batch" ? "Batch No" : "Serial No", key, "hl"], ["Product", words((r) => r.product)], ["Brand", words((r) => (r.brand && r.brand !== "-" ? r.brand : ""))], ["Styles", nStyle ? qtyText(nStyle) : ""], ["Company", company],
       ["Shipping Date", span((r) => r.ship_date)], ["Released Date", span((r) => r.release_date)], ["Arrival Date", span((r) => r.arrival_date)], ["Date Sold", span((r) => (r.st === "sold" ? r.soldOn : ""))]]
       .filter(([, v], i) => i === 0 || v);
     const counts = [["Boxes", qtyText(rows.length)], ["Pcs", qtyText(pcs)], ["Sold Boxes", qtyText(soldRows.length), "ok"],
