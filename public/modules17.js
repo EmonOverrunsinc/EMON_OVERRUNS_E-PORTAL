@@ -576,7 +576,7 @@
           ${hoursOf(r.o) && !off ? `<div class="ol-card-t">${ic("clock")}<span class="ol-hours" data-oid="${esc(r.o.id)}">${esc(hoursOf(r.o))}</span>${live ? `<span class="ol-live st-${live.k}" data-oid="${esc(r.o.id)}">${cardLive(r.o)}</span>` : ""}</div>` : ""}
           </div>
           <div class="ol-card-n"${r.hasActivity ? "" : " hidden"}><div><small>Today</small><b>PHP ${peso(r.today)}</b></div><div><small>Net Sales</small><b>PHP ${peso(r.net)}</b></div><div><small>Expenses</small><b>PHP ${peso(r.op)}</b></div>
-            <div><small>Cash Out</small><b>PHP ${peso(r.cash)}</b></div><div><small>Cash Left</small><b>PHP ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(r.pool)}</b></div></div></a>`;
+            <div><small>Cash Out</small><b>PHP ${peso(r.cash)}</b></div><div><small>Cash Balance</small><b>PHP ${peso(r.drawer)}</b></div><div class="bal${r.pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(r.pool)}</b></div></div></a>`;
     };
     $("#olBody").innerHTML = `
       <!-- 3.99.650: no money boxes at the top of the Stores page -->
@@ -676,7 +676,7 @@
       Promise.all([netBills(id), isAdmin() ? netConns(id) : [], isAdmin() ? rentBefore(id) : 0]), // 3.99.882, 3.99.926
       // 3.99.917: the Cash Account of the store (SQL 365); null = not for this login, or not on the server yet
       isAdmin() ? sb.rpc("store_cash_list").then((r) => (r.data || []).find((x) => x.id === id) || null, () => null) : null,
-      // the cash each month starts with, from the Cash Account: Cash Left goes on from the month before
+      // the cash each month starts with, from the Cash Account: Cash Balance goes on from the month before
       Promise.all([...new Set([first.slice(0, 7), m])].map((x) => sb.rpc("store_cash_open", { p_outlet: id, p_month: `${x}-01` }).then((r) => [x, r.data || null], () => [x, null])))]);
     byId.catch(() => {}); // the page can close before it is read
     // 3.99.871: the checks and the files of the days are asked as soon as the days are in, not after the monthly statement
@@ -729,7 +729,7 @@
     const canAsk = (r) => (asks ? edit && !asking(r) : checkOf.get(r.id)?.status === "rejected");
     const tools = (tbl, r) => `<span class="ol-tools">${photoBtn(r.id)}${tbl === "outlet_sales" ? (isAdmin() || canAsk(r) ? `<button type="button" class="btn small" data-esale="${esc(r.id)}" title="Edit sales" aria-label="Edit sales">${ic("edit")}${isAdmin() ? "" : " Edit"}</button>` : "") : isAdmin() && !/^COL-\d/.test(r.note || "") ? `<button type="button" class="btn small" data-eexp="${esc(r.id)}" title="${isAdmin() ? "Edit" : "Correct (one time)"}">${ic("edit")}</button>` : ""}${del(tbl, r.id)}</span>`;
     const dayOf = (d, k) => sum(exps.filter((x) => x.exp_date === d && x.kind === k), "amount");
-    // 3.99.220: CASH LEFT goes on to the next day: the cash left of yesterday + today's sales − the daily operation cost − the cash out
+    // 3.99.220: CASH BALANCE goes on to the next day: the cash left of yesterday + today's sales − the daily operation cost − the cash out
     const days = [...new Set([first.slice(0, 7), m])].flatMap((mm) => chainDays(sales.filter((r) => r.sale_date.startsWith(mm)), exps.filter((r) => r.exp_date.startsWith(mm)), openOf.get(mm)))
       .filter((x) => inWin(x.dt)).reverse().map((x) => ({ ...x, d: x.dt }));
     const prevOf = (date) => prevLeft(sales, exps, date, openOf.get(date.slice(0, 7)));
@@ -738,9 +738,9 @@
     const dEx = sum(days, "ex"), dCo = sum(days, "co");
     const pc = (v) => (num(v) ? peso(v) : "");
     const narrow = matchMedia("(max-width: 640px)").matches; // 3.99.298: a phone: the row's buttons under ⋯
-    const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH LEFT</th><th></th></tr></thead><tbody>
-        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b>${checkMark(x.r)}${askMark(x.r)}</td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Left"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act${isAdmin() ? "" : " two"}"${narrow && isAdmin() ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
-        <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Left">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
+    const salesTab = days.length ? `<div class="grid-scroll"><table class="os-t os-days"><thead><tr><th>DATE</th><th class="num os-prev">YESTERDAY CASH</th><th class="num"><span class="d-l">TOTAL SALES</span><span class="d-s">SALES</span></th><th class="num">EXPENSES</th><th class="num">CASH OUT</th><th class="num">CASH BALANCE</th><th></th></tr></thead><tbody>
+        ${days.map((x) => `<tr class="os-day" data-dayrow="${esc(x.d)}"><td${num(x.prev) ? ` title="+ PHP ${peso(x.prev)} from yesterday"` : ""}><b class="d-l">${esc(mdy(x.d))}</b><b class="d-s">${esc(new Date(x.d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase())}</b>${checkMark(x.r)}${askMark(x.r)}</td><td class="num os-prev">${pc(x.prev)}</td><td class="num" data-label="Sales"><b class="os-in">${peso(x.t)}</b>${x.r?.pcs_sold != null ? `<small class="os-pcs">${pcs(x.r.pcs_sold)} pcs</small>` : ""}</td><td class="num" data-label="Expenses">${peso(x.ex)}</td><td class="num" data-label="Cash out">${peso(x.co)}</td><td class="num" data-label="Cash Balance"><b class="${x.left < 0 ? "os-neg" : ""}">${peso(x.left)}</b></td><td class="os-actc"><details class="os-act${isAdmin() ? "" : " two"}"${narrow && isAdmin() ? "" : " open"}><summary aria-label="Actions">⋯</summary><span class="ol-tools"><button type="button" class="btn small" data-day="${esc(x.d)}" title="Day Report">${ic("print")}</button>${x.r ? tools("outlet_sales", x.r) : isAdmin() ? `<button type="button" class="btn small" data-addsale="${esc(x.d)}" title="Add this day's sales">${ic("plus")} Sales</button>` : ""}${isAdmin() ? `<button type="button" class="btn small danger" data-delday="${esc(x.d)}" title="Delete this day">${ic("trash")}</button>` : ""}</span></details></td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>TOTAL</td><td class="os-prev"></td><td class="num" data-label="Sales">${peso(net)}</td><td class="num" data-label="Expenses">${peso(dEx)}</td><td class="num" data-label="Cash out">${peso(dCo)}</td><td class="num" data-label="Cash Balance">${peso(cashNow)}</td><td></td></tr></tfoot></table></div>`
       : empty(`No sales recorded ${inP}.`);
     const xps = exps7.filter((r) => r.kind !== "cashout"), cos = exps7.filter((r) => r.kind === "cashout");
     const expTab = xps.length ? `<div class="grid-scroll"><table class="os-t"><thead><tr><th>DATE</th><th>TYPE</th><th>PAID TO / NOTE</th><th class="num">AMOUNT</th><th></th></tr></thead><tbody>
@@ -797,7 +797,7 @@
       ${o._closed ? `<div class="banner warn os-nwd">${ic("clock")} <span><b>TODAY IS A NON-WORKING DAY</b> · the store opens again tomorrow.</span></div>` : ""}
       ${mine ? `<div class="banner info os-mine">${ic("shield")} Your records only</div>` : ""}
       <nav class="os-tiles" aria-label="Store actions">${tiles}</nav>${door}
-      <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${E.many(cos.length, "time")}`)}${box("left", "Cash Left", drawer, open ? "In the store" : week ? "Last 7 days" : "This month")}
+      <div class="os-kpis"${mine || !hasActivity ? " hidden" : ""}>${box("in", "Net Sales", net, byPay.map(([l, v]) => `${esc(l)} PHP ${peso(v)}`).join(" · "))}${box("out", "Expenses", opCost, "Daily operation cost")}${box("co", "Cash Out", cash, `${E.many(cos.length, "time")}`)}${box("left", "Cash Balance", drawer, open ? "In the store" : week ? "Last 7 days" : "This month")}
         <div class="os-kpi bal${pool < 0 ? " neg" : ""}"><small>Net Balance</small><b>PHP ${peso(pool)}</b><span>Used ${inP} PHP ${peso(usedM)} (rent · bank · bills · account payments)</span></div></div>
       ${mine || week || !sales.length ? "" : `<section class="os-cdl">${dayCandles(sales, m, `${o.code} · Sales Flow`)}</section>`}
       <section class="os-daily" id="osDaily"><div class="os-daily-h"><b>Daily Sales · ${esc(period)}</b>${mine || week || !hasActivity ? "" : `<button type="button" class="btn small" id="olSoa2">${ic("print")} Print</button>`}</div>${salesTab}</section>
@@ -929,7 +929,7 @@
           <div class="os-dr-row main" role="status"><span>Cash in the drawer</span><b id="osDrShould">PHP 0.00</b></div></section>
         <div><label for="osOut">Cash Out <button type="button" class="linkbtn os-all" id="osAll">All</button></label><input id="osOut" class="os-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label for="osOutN">${ic("lock")} Cash Out To <button type="button" class="linkbtn" id="osOutEdit" hidden>✎ Change</button></label><input id="osOutN" maxlength="120" value="EMON HASAN" readonly class="locked"></div>
-        <div class="span2 ol-left"><span>Cash Left in the Store</span><b id="osLeft">PHP 0.00</b></div>`}
+        <div class="span2 ol-left"><span>Cash Balance</span><b id="osLeft">PHP 0.00</b></div>`}
         <div class="span2 os-pcs-f"><label for="osPcs">Quantity <small>(optional)</small></label><input id="osPcs" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${row?.pcs_sold != null ? esc(row.pcs_sold) : ""}" placeholder="0"></div>
         ${row && nonCash(row) > 0 ? `<label class="span2 os-all-cash"><input type="checkbox" id="osAllCash"> Record the full sales amount as cash</label>` : ""}
         ${ask ? `<div class="span2"><label for="osWhy">Why is it changed? *</label><input id="osWhy" type="text" maxlength="300" autocomplete="off"></div>` : ""}
@@ -1483,7 +1483,7 @@
     // 3.99.754: the box shows the saved amounts of the cash drawer and the time the system saved them; no title, no PENDING or VERIFIED
     const savedAt = [r, ...xp, ...co].flatMap((x) => [x.created_at, x.updated_at]).filter(Boolean).map((x) => new Date(x)).sort((a, b) => b - a)[0];
     const drawer = (cls, k, v) => `<em class="${cls}"><i>${k}</i><u>PHP ${P(v)}</u></em>`;
-    const cashBox = !r.id ? "" : `<div class="dsr-cash"><span class="eo-stamp vst${left < 0 ? " bad" : ""}"><span class="st-rows">${drawer("", "OPENING CASH", num(prev))}${drawer("", "CASH SALES", num(r.cash))}${drawer("st-less", "EXPENSES", ex)}${drawer("st-less", "CASH OUT", paidOut)}${drawer("st-sum", left < 0 ? "CASH SHORT" : "CASH LEFT", left)}</span>${savedAt ? `<small>${esc(mdy(E.isoDay(savedAt)))} · ${esc(savedAt.toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", second: "2-digit" }))}</small>` : ""}</span></div>`;
+    const cashBox = !r.id ? "" : `<div class="dsr-cash"><span class="eo-stamp vst${left < 0 ? " bad" : ""}"><span class="st-rows">${drawer("", "OPENING CASH", num(prev))}${drawer("", "CASH SALES", num(r.cash))}${drawer("st-less", "EXPENSES", ex)}${drawer("st-less", "CASH OUT", paidOut)}${drawer("st-sum", left < 0 ? "CASH SHORT" : "CASH BALANCE", left)}</span>${savedAt ? `<small>${esc(mdy(E.isoDay(savedAt)))} · ${esc(savedAt.toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", second: "2-digit" }))}</small>` : ""}</span></div>`;
     const list = (title, rows, cols) => `<div class="soa-sec"><h4>${title}</h4>${rows.length ? `<table class="soa-t"><thead><tr>${cols.map(([l, n]) => `<th${n ? ' class="num"' : ""}>${l}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>` : `<div class="soa-none">None this day.</div>`}</div>`;
     const page = `<div class="soa-doc" data-one-page>${E.printHead("DAILY SALES REPORT", `<div class="soa-no"><small>Sales Record No</small><b class="mono">${esc(no)}</b><small>BRANCH ${esc(bidText(o))}</small><small>${esc(mdy(date))}</small></div>`)}
       <div class="soa-info"><div><small>Store</small><b>${esc(o.code)}${o.name !== o.code ? ` · ${esc(o.name)}` : ""}</b></div><div><small>Date</small><b>${esc(mdy(date))}</b></div>
@@ -1491,20 +1491,20 @@
         ${resp ? `<div class="dsr-resp"><small>Store Manager</small><b>${esc(E.fullName(resp).toUpperCase())}${resp.employee_no ? `<i>${esc(resp.employee_no)}</i>` : ""}</b></div>` : ""}
         <div class="dsr-resp ${resp ? "w2" : "w1"}"><small>Report Submitted By</small><b>${esc(BOSS)}${(() => { const e = bossStamp(bossId).eoid; return e ? `<i>${esc(e)}</i>` : ""; })()}</b></div>
         ${r.note ? `<div class="w3"><small>Note</small><b>${esc(r.note)}</b></div>` : ""}</div>
-      <div class="soa-tiles t4">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Left", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
+      <div class="soa-tiles t4">${[["Net Sales", tot, "in"], ["GCash", gc, "pay"], ["Cash", num(r.cash), "in"], ["From Yesterday", prev, "pay"], ["Expenses", ex, "out"], ["Cash After Cost", cashAfterCost, "pay"], ["Cash Out", paidOut, "co"], ["Cash Balance", left, `bal${left < 0 ? " neg" : ""}`]].map(([k, v, c]) => `<div class="soa-tile ${c}"><small>${k}</small><b>PHP ${P(v)}</b></div>`).join("")}</div>
       <div class="soa-sec"><h4>Sales</h4><table class="soa-t"><tbody>${PAY.map(([k, l]) => row(l, P(r[k]))).join("")}${row("<b>TOTAL NET SALES</b>", `<b>${P(tot)}</b>`, "tot")}${r.pcs_sold != null ? row("Quantity", `${pcs(r.pcs_sold)} PCS`) : ""}</tbody></table></div>
       ${list("Expenses", xp.map((x) => `<tr><td>DAILY OPERATION COST</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Description"], ["Amount", 1]])}
       ${list("Cash Out", co.map((x) => `<tr><td>${esc(x.payee || "—")}</td><td class="num"><b>${P(x.amount)}</b></td></tr>`), [["Cash Out To"], ["Amount", 1]])}
       <div class="soa-sec"><h4>I Received</h4><table class="soa-t"><tbody>
         ${row("GCash received", P(gc))}${row("Cash received", P(paidOut))}${row("<b>Total received</b>", `<b>${P(gc + paidOut)}</b>`, "tot")}
-        ${row("Cash Left", P(left))}
+        ${row("Cash Balance", P(left))}
       </tbody></table></div>
       ${(() => { // 3.99.226: every activity of the day, each with its TRX ID; the employees on duty
         // 3.99.801: NAME, EOID, DATE TIME, AMOUNT, ACTIVITY, TRX ID; only here the full record ID, not the short TRX ID (both asked by EMON HASAN)
         const tm = (at) => (at ? `${mdy(E.isoDay(new Date(at)))} ${new Date(at).toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" })}` : "—");
         const who = (id, name) => { const n = String(name || "").trim().toUpperCase(), e = id && onDuty.find((x) => x.profile_id === id); return { by: e ? E.fullName(e) : n, no: eoidBy(id, n) }; };
         const acts = [
-          ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash left from ${mdy(before.sale_date)} added`, amt: prev, by: "SYSTEM", id: before.id }] : []),
+          ...(r.id && prev > 0.004 && before ? [{ at: r.created_at, what: `Cash balance from ${mdy(before.sale_date)} added`, amt: prev, by: "SYSTEM", id: before.id }] : []),
           ...(r.id ? [{ at: r.created_at, what: "Sales recorded", amt: tot, ...who(r.created_by, r.created_by_name), id: r.id }] : []),
           ...(r.id && r.updated_at && String(r.updated_at).slice(0, 16) !== String(r.created_at).slice(0, 16) ? [{ at: r.updated_at, what: "Sales changed", amt: tot, id: r.id }] : []),
           ...xp.map((x) => ({ at: x.created_at, what: "Daily operation cost", amt: x.amount, ...who(x.created_by, x.created_by_name), id: x.id })),
@@ -1748,7 +1748,7 @@
     // 3.99.818: two rows of four boxes: the total Cash and the total GCash first, as easy to see as the sales (EMON HASAN)
     const now = m === monthNow(), qty = d.sales.some((r) => r.pcs_sold != null) ? pcs(d.sales.reduce((t, r) => t + num(r.pcs_sold), 0)) : "";
     const tiles = `<div class="soa-tiles t4">${PAY.map(([k, l]) => tile(`Total ${esc(l)}`, sum(d.sales, k))).join("")}${tile("Net Sales", d.net, "in")}${tile("Expenses", d.op ?? d.out, "out")}
-      ${tile("Cash Out", d.cash || 0, "co")}${tile(now ? "Cash Left to Date" : "Closing Cash Left", d.drawer, "pay")}${tile(now ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}
+      ${tile("Cash Out", d.cash || 0, "co")}${tile(now ? "Cash Balance to Date" : "Closing Cash Balance", d.drawer, "pay")}${tile(now ? "Net Balance to Date" : "Closing Net Balance", d.pool, `bal${d.pool < 0 ? " neg" : ""}`)}
       <div class="soa-tile"><small>Sales Days${qty ? " · Quantity" : ""}</small><b>${d.sales.length}${qty ? ` · ${qty}` : ""}</b></div></div>`;
     blocks.push(head + info + tiles + await last30(o, m === monthNow() ? today() : monthEnd(m)).catch(() => ""));
     // a table: its title, its head, its rows (split over pages) and its total
@@ -1759,7 +1759,7 @@
     };
     // 3.99.917: the cash the store had at the start of the month (Cash Account)
     const openRow = d.open && num(d.open.amount) ? [`<tr><td colspan="${PAY.length + 4}">${d.open.from.endsWith("-01") ? "FROM THE MONTH BEFORE" : `CASH IN THE STORE · ${esc(sdate(d.open.from))}`}</td><td class="num"><b>${P(d.open.amount)}</b></td></tr>`] : [];
-    table("Daily Sales", [["Date"], ...PAY.map(([, l]) => [l, 1]), ["Total Sales", 1], ["Expenses", 1], ["Cash Out", 1], ["Cash Left", 1]],
+    table("Daily Sales", [["Date"], ...PAY.map(([, l]) => [l, 1]), ["Total Sales", 1], ["Expenses", 1], ["Cash Out", 1], ["Cash Balance", 1]],
       openRow.concat(days.map((x) => `<tr><td>${esc(sdate(x.dt))}</td>${PAY.map(([k]) => `<td class="num">${Z(x.r?.[k])}</td>`).join("")}<td class="num"><b>${Z(x.t)}</b></td><td class="num">${Z(x.ex)}</td><td class="num">${Z(x.co)}</td><td class="num"><b>${P(x.left)}</b></td></tr>`)),
       `<tr><td>TOTAL</td>${PAY.map(([k]) => `<td class="num">${P(sum(d.sales, k))}</td>`).join("")}<td class="num">${P(d.net)}</td><td class="num">${P(sum(days, "ex"))}</td><td class="num">${P(sum(days, "co"))}</td><td class="num">${P(d.drawer)}</td></tr>`);
     table("Expenses &amp; Bills", [["Date"], ["Type"], ["Paid To / Note"], ["Amount", 1]],
