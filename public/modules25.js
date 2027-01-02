@@ -257,7 +257,7 @@
         <div class="prow3">${c("Method", bank ? "Bank Deposit" : "Cash")}${bank && t.ref ? c("Bank Transfer No", t.ref) : c("Branch ID", String(o.branch_id || "").replace(/^EO-/, "") || "—")}${c("Cash Before (PHP)", peso(t.before_amount))}</div>`)}
       <div class="net-print"><span>${bank ? "AMOUNT DEPOSITED" : "AMOUNT COLLECTED"}</span><b>${php(t.amount)}</b></div>
       <div class="sr-words">${esc(words(t.amount))}</div>
-      <div class="cac-left"><span>CASH LEFT IN THE STORE</span><b>${php(t.after_amount)}</b></div>
+      <div class="cac-left"><span>ACCOUNT BALANCE</span><b>${php(t.after_amount)}</b></div>
       ${t.note ? `<div class="sr-note">${esc(t.note)}</div>` : ""}
       <div class="sys-end sr-end" style="--nm:${nm}pt"><div class="sr-to"><i></i>${E.stampHtml({ ...from, eoid: from.eoid || "\u00a0" })}<small>GIVEN BY</small></div><div class="sys-code"></div>
         <div class="sr-by"><i></i>${E.stampHtml({ ...to, eoid: "\u00a0" })}<small>${bank ? "DEPOSITED BY" : "RECEIVED BY"}</small></div></div>`;

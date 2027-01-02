@@ -782,6 +782,7 @@
         <div class="fields wide">
           ${em ? "" : `<label for="psEmp">Employee *</label><select id="psEmp"><option value="">— Choose the employee —</option>${list.map((e) => `<option value="${e.id}">${esc(fullName(e))} · ${esc(e.employee_no || "")}${e.position ? " · " + esc(e.position) : ""}</option>`).join("")}</select>`}
           <label for="psPeriod">For Month *</label><select id="psPeriod"></select>
+          <div id="psDays" aria-live="polite"></div>
           <label for="psDate">Issue Date</label><input type="date" id="psDate" value="${isoToday()}">
           <label for="psNotes">Notes</label><input type="text" id="psNotes" maxlength="500">
         </div>
@@ -800,7 +801,6 @@
         </div>
       </div>
       ${old ? `<label class="wd-l" for="psWhy">Why is it changed? *</label><input type="text" id="psWhy" maxlength="200" autocomplete="off">` : ""}
-      <div id="psDays" aria-live="polite"></div>
       <div class="netbox"><span>GOES INTO THE ACCOUNT</span><b id="psNet">PHP 0.00</b><small id="psWords"></small></div>
       `,
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" data-save>${ic("check")} ${old ? "Save Changes" : "Issue Salary"}</button>`, { wide: true });
@@ -832,7 +832,7 @@
       $("#psWords", d).textContent = words(Math.max(0, net));
       return net;
     };
-    // the days of that month (3.99.921)
+    // the days of that month, right under it and before the amount (3.99.930, EMON HASAN: only where the salary is issued, not in a withdrawal)
     let dayKey = "";
     const showDays = async () => {
       const box = $("#psDays", d), e = emp(), ym = $("#psPeriod", d).value, key = type === "salary" && e && ym ? `${e.id} ${ym}` : "";
@@ -911,8 +911,6 @@
   const wdList = (list) => `<dl class="wd-list">${list.filter((x) => x && x[1]).map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><dt>${esc(k)}</dt><dd>${c === "trx" ? v : esc(v)}</dd></div>`).join("")}</dl>`;
   // 3.99.914 (SQL 364): the checks of a withdrawal, shown one after the other like in a bank. They are made by the server in one step;
   // the screen only shows them. checks: a promise of [[what, ok, text], ...]; the answer: did all pass
-  // the days of each salary a withdrawal is taken from: list = [[payslip id, month], ...]
-  const dayLines = (list, ds) => { const l = list.filter(([id]) => ds[id]); return l.map(([id, m]) => `<div class="wd-days"><dt>Days counted · ${esc(monthText(m))}</dt><dd>${daysText(ds[id])}</dd></div>`).join(""); };
   const WD_CHECKS = { eoid: "EOID and account match", money: "Money in the account", records: "Balance matches all records", clear: "Clearance, no duplicate", stop: "No hold or freeze" };
   async function wdLoading(box, title, names, checks) {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), step = matchMedia("(prefers-reduced-motion: reduce)").matches ? 60 : 480;
@@ -972,7 +970,6 @@
       at.innerHTML = rcptCard(x.slip, x.no, f.rcpt) + slipCard(x.slip, x.no, f.slip, () => printSlip(w, em)); E.bindDocCards(at, files);
     };
     if (w.status === "paid" && w.parts?.[0]) files();
-    if (w.status !== "cancelled") daysOf((w.parts || []).map((x) => x.slip)).then((ds) => $(".wd-list", body)?.insertAdjacentHTML("beforeend", dayLines((w.parts || []).map((x) => [x.slip, x.month]), ds)));
     const on = (k, fn) => { const x = $(`[data-w="${k}"]`, foot); if (x) x.onclick = async () => { const all = $$("button", foot); all.forEach((y) => (y.disabled = true)); try { await fn(); } finally { all.forEach((y) => (y.disabled = false)); } }; };
     const call = async (fn, args, what) => { const { data, error } = await sb.rpc(fn, args); if (error) { fail364(error, what); return null; } return data; };
     on("end", () => { close(); onDone(w); });
@@ -1071,11 +1068,9 @@
       who = { ...data, code }; if (who.found && /\|/.test(code)) $("#paCode", d).value = E.eoShort(who.eoid); // the code of the card is not shown
       showWho();
     };
-    const mine = (e) => open.filter((p) => p.employee_id === e.id && freeOf(p) > 0);
     const drawSlips = () => {
       const e = emp(), w = openOf();
-      $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>${aside.size && w?.status === "ready" ? "Can Be Withdrawn" : "Account Balance"}</small><b>PHP ${peso(due())}</b></div>${w ? `<div class="pa-res bad pa-openw"><span>A withdrawal of PHP ${peso(w.amount)} is ${w.status === "hold" ? "on hold" : "not paid yet"}.</span><button type="button" class="btn small" data-openw>Open</button></div>` : ""}<dl class="wd-list pa-days" hidden></dl><div id="paSplit" class="pa-split"></div>` : "";
-      if (e) { const l = mine(e); daysOf(l.map((p) => p.id)).then((ds) => { const x = $(".pa-days", d), h = dayLines(l.map((p) => [p.id, p.period_month]), ds); if (x && h && emp() === e) { x.innerHTML = h; x.hidden = false; } }); }
+      $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>${aside.size && w?.status === "ready" ? "Can Be Withdrawn" : "Account Balance"}</small><b>PHP ${peso(due())}</b></div>${w ? `<div class="pa-res bad pa-openw"><span>A withdrawal of PHP ${peso(w.amount)} is ${w.status === "hold" ? "on hold" : "not paid yet"}.</span><button type="button" class="btn small" data-openw>Open</button></div>` : ""}<div id="paSplit" class="pa-split"></div>` : "";
       if ($("[data-openw]", d)) $("[data-openw]", d).onclick = () => { m.close(); openWithdrawal(w, e, onDone); };
       $("#paAmt", d).value = e ? due() : ""; $("#paAmt", d).readOnly = !!e && blackOf(e); // blacklisted: the full amount only
       amount(); showWho();
