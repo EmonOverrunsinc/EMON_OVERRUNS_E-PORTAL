@@ -3453,7 +3453,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     if (emp) E.myApplication?.($("#mpApp"));
     E.documentCards?.($(".stamp-show"));
     S.hideMoney = hid;
-    if (emp) E.bindSalary($("#mpSal"), slips, myPays.rows);
+    if (emp) E.bindSalary($("#mpSal"));
     if (emp) setTimeout(() => E.esignBox?.($("#mpSec")), 0); // 3.99.578: no My ID Card and no PIN on the profile; the Digital Signature stays in Account & Security
     $("#mpPw").onclick = () => E.changePassword();
     E.otpBox?.(); E.passcodeBox?.(); if (emp) E.myNfcCard?.($("#mpCode"));
