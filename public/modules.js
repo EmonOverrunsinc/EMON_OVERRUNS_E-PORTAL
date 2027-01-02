@@ -1958,8 +1958,8 @@
   const INV_COLS = [
     // 3.90.2: an invoice of a coverage shows the coverage logo (the shield), not the word
     { label: "Invoice No", get: (r) => r.invoice_no, html: (r) => `${esc(r.invoice_no)}${insOfInvoice(r) ? ` <span class="cov-ic" title="Coverage ${esc(insOfInvoice(r))}" aria-label="Coverage">${ic("shield")}</span>` : ""}` }, { label: "Date", get: (r) => mdy(r.invoice_date) },
-    { label: "Terms", get: (r) => r.payment_terms || "" }, { label: "Due Date", get: (r) => mdy(r.due_date) },
-    { label: "Account No", get: (r) => r.account_no }, { label: "Customer", get: (r) => E.fullName(r) },
+    { label: "Terms", pad: false, get: (r) => r.payment_terms || "" }, { label: "Due Date", get: (r) => mdy(r.due_date) },
+    { label: "Account No", pad: false, get: (r) => r.account_no }, { label: "Customer", get: (r) => E.fullName(r) },
     { label: "Boxes", num: true, get: (r) => qtyText(r.total_boxes) }, { label: "Pcs", num: true, get: (r) => qtyText(r.total_pcs) },
     { label: "Amount", key: "total_amount", num: true, get: (r) => peso(r.total_amount) },
     { label: "Returned", key: "amount_returned", num: true, get: (r) => (num(r.amount_returned) ? peso(r.amount_returned) : "") },

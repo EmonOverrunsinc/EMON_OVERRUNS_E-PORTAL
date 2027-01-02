@@ -3207,7 +3207,7 @@
   function grid({ cols, rows, onRow, rowCls, pick, foot, group, empty = "No records match these options.", limit = 15, latest = "start" }) {
     if (!rows.length) return `<div class="grid-wrap"><div class="empty">${esc(empty)}</div></div>`;
     // 3.83: a column can be left out on a phone (phone: false) or let its words go on 2 lines there (wrap: true)
-    const cls = (c) => [c.num ? "num" : "", c.phone === false ? "no-phone" : "", c.wrap ? "wrap" : ""].filter(Boolean).join(" ");
+    const cls = (c) => [c.num ? "num" : "", c.phone === false ? "no-phone" : "", c.pad === false ? "no-pad" : "", c.wrap ? "wrap" : ""].filter(Boolean).join(" ");
     const head = cols.map((c) => `<th class="${cls(c)}" scope="col">${esc(c.label)}</th>`).join("");
     // 3.99.179: only the latest 15 rows are shown (latest "end": the last 15 of a list in the oldest-first order); the others
     // stay in the page (hidden) for "Show All", and the search bar at the top finds any of them
@@ -3216,8 +3216,9 @@
     // 3.99.622: each cell carries its column's name: on a phone a row is shown as a card ("LABEL ··· value")
     const lab = (c) => (c.label ? ` data-label="${esc(c.label)}"` : "");
     const line = onRow && isPhone() ? phoneLine(cols) : null;
+    const short = onRow && winWidth() <= 1194; // 3.99.930: DEC 30 2026 in the lists of an iPad, so the last columns are in view
     const rowHtml = (r, i) => {
-      const cells = cols.map((c) => (c.html ? c.html(r) : esc(c.get(r))));
+      const cells = cols.map((c) => (c.html ? c.html(r) : esc(c.get(r)))).map((h) => (short ? String(h ?? "").replace(LONG_MONTH, (m, a) => a) : h));
       const one = line ? line(cells) : "";
       return `<tr class="${onRow ? "click" : ""}${one ? " has-line" : ""}${rowCls ? ` ${rowCls(r)}` : ""}${hide(i) ? " g-more" : ""}" data-i="${i}"${hide(i) ? " hidden" : ""}>${cols.map((c, k) => `<td class="${cls(c)}"${lab(c)}>${cells[k]}</td>`).join("")}${one}</tr>`;
     };
