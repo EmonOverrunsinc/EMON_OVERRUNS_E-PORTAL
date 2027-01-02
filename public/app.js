@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.905"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.907"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.905"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.907"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -4309,6 +4309,7 @@
       if (/EO-\d{8}\s*$/.test(v)) nv = nv.replace(/\s*·\s*$/, "");
       n.nodeValue = nv;
     }
+    if (!root.closest?.(".preview, .pv-desk")) fitStamps(root); // the ID card and My Stamp on the screen
     if (eoidAsk.size && !eoidBusy) {
       const ask = [...eoidAsk].slice(0, 300); eoidBusy = true; ask.forEach((x) => eoidAsk.delete(x));
       Promise.resolve(sb.rpc("document_people", { p_numbers: ask, p_profiles: [] })).then(({ data, error }) => eoidAnswer(ask, error ? [] : data), () => eoidAnswer(ask, []))
@@ -4319,8 +4320,43 @@
   new MutationObserver((ms) => {
     for (const m of ms) for (const x of m.addedNodes) { const el = x.nodeType === 1 ? x : x.parentElement; if (el && el.isConnected) swapEoids(el); }
   }).observe(document.body, { childList: true, subtree: true });
+  // 3.99.905: THE NAME STAMP: the EOID (and the date) under a name starts and ends exactly where the name does (EMON HASAN): first its
+  // letters a little smaller or larger, then the space between them; a very short name is made a little wider. Measured in the
+  // letters' own sizes, so it is the same on the screen, the print, the PDF and the ID card
+  let stampPen = null;
+  function fitStamps(root) {
+    if (!root?.querySelectorAll) return;
+    const all = $$(".eo-stamp:not(.vst)", root); if (root.matches(".eo-stamp:not(.vst)")) all.push(root);
+    const put = (el, css) => Object.entries(css).forEach(([k, v]) => el.style.setProperty(k, v, "important"));
+    for (const st of all) {
+      const b = st.querySelector(":scope > b"), lines = $$(":scope > i, :scope > small", st).filter((x) => x.textContent.trim());
+      if (!b || !lines.length) continue;
+      [b, ...lines].forEach((el) => ["font-size", "letter-spacing", "margin-left", "margin-right"].forEach((k) => el.style.removeProperty(k)));
+      stampPen ||= document.createElement("canvas").getContext("2d");
+      // in parts of the letter size: the width of the words without space, the empty edge at the left and the right, the gaps
+      const look = (el) => {
+        const c = getComputedStyle(el), t = el.textContent.trim().toUpperCase();
+        stampPen.font = `${c.fontStyle} ${c.fontWeight} 100px ${c.fontFamily}`;
+        const m = stampPen.measureText(t), size = parseFloat(c.fontSize);
+        return { size, n: t.length - 1, w: m.width / 100, l: -m.actualBoundingBoxLeft / 100, r: (m.width - m.actualBoundingBoxRight) / 100, gap: (parseFloat(c.letterSpacing) || 0) / size };
+      };
+      const ink = (o, gap) => o.w - o.l - o.r + gap * o.n, edges = (o, gap) => ({ "letter-spacing": `${gap.toFixed(4)}em`, "margin-left": `${(-o.l).toFixed(4)}em`, "margin-right": `${(-o.r - gap).toFixed(4)}em` });
+      const nm = look(b), base = parseFloat(getComputedStyle(st).fontSize); if (!nm.size || !base || nm.n < 1) continue;
+      const rows = lines.map((el) => ({ el, o: look(el) })).filter((x) => x.o.n > 0);
+      const least = nm.size * 0.56, wide = Math.max(ink(nm, nm.gap) * nm.size, ...rows.map((x) => ink(x.o, 0) * least));
+      put(b, edges(nm, (wide / nm.size - ink(nm, 0)) / nm.n));
+      rows.forEach(({ el, o }) => {
+        let size = Math.min(nm.size * 0.8, Math.max(least, wide / ink(o, 0.06)));
+        if (wide / size - ink(o, 0) > 0.25 * o.n) size = nm.size * 0.95; // a long name: larger letters, less space between
+        put(el, { "font-size": `${(size / base).toFixed(4)}em`, ...edges(o, (wide / size - ink(o, 0)) / o.n) });
+      });
+    }
+  }
   async function documentCards(root, issuedOn) {
-    if (!root) return;
+    if (root) await cardNumbers(root, issuedOn);
+    fitStamps(root);
+  }
+  async function cardNumbers(root, issuedOn) {
     shortEoids(root);
     const pattern = /\bEO-\d{7,}\b/g;
     const nodes = [], numbers = new Set();
@@ -4906,6 +4942,7 @@
     Promise.all([ready, document.fonts?.ready, ...$$("img", pv).map(im => im.decode().catch(() => {}))]).then(() => {
       if (!pv.isConnected) return;
       if (opts.cert) certify($("#pvDesk", pv), opts.cert);
+      fitStamps($("#pvDesk", pv));
       const count = paginatePaper($("#pvDesk", pv));
       if (opts.cert) $$(".page:not(.rc)", pv).forEach((p) => { // the next pages of a long paper have the mark too
         const m = !p.querySelector(".cc-mark") && $(".cc-mark", pv)?.cloneNode(true); if (m) { m.classList.add("alone"); p.appendChild(m); } });
