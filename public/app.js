@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.926"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.927"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.926"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.927"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -405,7 +405,7 @@
   const stamp = (d = new Date()) => `${mdy(isoDay(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const dateTime = (iso) => { if (!iso) return ""; const d = new Date(iso), h = d.getHours(); return `${mdy(isoDay(d))} ${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? "AM" : "PM"}`; };
   // Dates the database writes as "20 Jun 2026" (record verification) show as JUNE 20 2026 too.
-  const fixDates = (v) => String(v ?? "").replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g,
+  const fixDates = (v) => String(v ?? "").replace(/^\d{4}-\d{2}-\d{2}$/, (d) => mdy(d)).replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g,
     (_, d, m, y) => `${MON.find((x) => x.startsWith(m.toUpperCase()))}\u00a0${pad(d)}\u00a0${y}`);
   // The website (config.js): its name for printed headers, and a link for the screens anyone can see.
   const siteName = () => String(C.company.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -636,7 +636,7 @@
     folder: '<path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h256q12.44 0 23.72 5t19.37 13.09L481-740h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"/>',
     building: '<path d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-435q0-24.75 17.63-42.38Q155.25-675 180-675h105v-105q0-24.75 17.63-42.38Q320.25-840 345-840h270q24.75 0 42.38 17.62Q675-804.75 675-780v270h105q24.75 0 42.38 17.62Q840-474.75 840-450v270q0 24.75-17.62 42.37Q804.75-120 780-120H533v-165H427v165H180Zm0-60h105v-105H180v105Zm0-165h105v-105H180v105Zm0-165h105v-105H180v105Zm165 165h105v-105H345v105Zm0-165h105v-105H345v105Zm0-165h105v-105H345v105Zm165 330h105v-105H510v105Zm0-165h105v-105H510v105Zm0-165h105v-105H510v105Zm165 495h105v-105H675v105Zm0-165h105v-105H675v105Z"/>',
     stamp: '<path d="M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-200q0-24 18-42t42-18h520q24 0 42 18t18 42v200q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm50-160h420q21.25 0 35.63-14.32Q740-268.65 740-289.82q0-21.18-14.37-35.68Q711.25-340 690-340H270q-21.25 0-35.62 14.32Q220-311.35 220-290.18q0 21.18 14.38 35.68Q248.75-240 270-240Zm186-194L295-660q-7-10-9.5-21.21-2.5-11.22-.5-22.79 12-76 63-126t132-50q81 0 132 50t63 126q2 11.57-.5 22.79Q672-670 665-660L504-434q-8.67 13-23.83 13Q465-421 456-434Zm24-44 139-202q0-58.33-40.56-99.17Q537.88-820 479.94-820t-98.44 40.83Q341-738.33 341-680l139 202Zm0-171Z"/>',
-    plug: '<path d="M442-180h76v-82l142-156v-191H300v191l142 155.7v82.3Zm-60 60v-118L240-394v-215q0-24.75 17.63-42.38Q275.25-669 300-669h72l-30 30v-201h60v171h156v-171h60v201l-30-30h72q24.75 0 42.38 17.62Q720-633.75 720-609v215L578-238v118H382Zm98-275Z"/>', // 3.99.926: internet connected
+    plug: '<path d="M442-180h76v-82l142-156v-191H300v191l142 155.7v82.3Zm-60 60v-118L240-394v-215q0-24.75 17.63-42.38Q275.25-669 300-669h72l-30 30v-201h60v171h156v-171h60v201l-30-30h72q24.75 0 42.38 17.62Q720-633.75 720-609v215L578-238v118H382Zm98-275Z"/>', // 3.99.927: internet connected
     unplug: '<path d="M382-120v-118L240-394v-215q0-25 17-42.5t41-17.5l60 60h-58v191l142 155.7v82.3h76v-82l49-54L67-816l42-42 750 750-42 42-207-207-32 35v118H382Zm310-240-32-32v-217H443L342-710v-130h60v171h156v-171h60v201l-30-30h72q24.75 0 42.38 17.62Q720-633.75 720-609v217l-28 32ZM553-499Zm-114 55Z"/>',
     globe: '<path d="M323-111.5Q250-143 196-197t-85-127.5Q80-398 80-482t31-156.5Q142-711 196-765t127-84.5Q396-880 480-880t157 30.5Q710-819 764-765t85 126.5Q880-566 880-482t-31 157.5Q818-251 764-197t-127 85.5Q564-80 480-80t-157-31.5ZM480-138q35-36 58.5-82.5T577-331H384q14 60 37.5 108t58.5 85Zm-85-12q-25-38-43-82t-30-99H172q38 71 88 111.5T395-150Zm171-1q72-23 129.5-69T788-331H639q-13 54-30.5 98T566-151ZM152-391h159q-3-27-3.5-48.5T307-482q0-25 1-44.5t4-43.5H152q-7 24-9.5 43t-2.5 45q0 26 2.5 46.5T152-391Zm221 0h215q4-31 5-50.5t1-40.5q0-20-1-38.5t-5-49.5H373q-4 31-5 49.5t-1 38.5q0 21 1 40.5t5 50.5Zm275 0h160q7-24 9.5-44.5T820-482q0-26-2.5-45t-9.5-43H649q3 35 4 53.5t1 34.5q0 22-1.5 41.5T648-391Zm-10-239h150q-33-69-90.5-115T565-810q25 37 42.5 80T638-630Zm-254 0h194q-11-53-37-102.5T480-820q-32 27-54 71t-42 119Zm-212 0h151q11-54 28-96.5t43-82.5q-75 19-131 64t-91 115Z"/>',
     crown: '<path d="M233-160q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h494q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H233Zm20-144q-21.66 0-38.46-14.46Q197.73-332.93 194-355l-45-283q-5 2-9.5 2.5t-9.5.5q-20.83 0-35.42-14.62Q80-664.24 80-685.12 80-706 94.62-721q14.62-15 35.5-15Q151-736 166-721.13q15 14.88 15 36.13 0 8-2.5 16t-7.5 14l148 66 141-194q-14-6-22.5-18.5T429-830q0-20.83 14.82-35.42 14.83-14.58 36-14.58Q501-880 516-865.42q15 14.59 15 35.42 0 16-8.5 28.5T500-783l141 194 148-66q-5-6-7.5-14t-2.5-16q0-21.25 15-36.13Q809-736 829.5-736t35.5 14.82q15 14.83 15 36 0 21.18-14.87 35.68Q850.25-635 829-635q-5 0-9-1t-9-3l-45 284q-3.6 22.07-19.8 36.54Q730-304 707-304H253Zm0-60h454l32-203-73 33q-20 9-40.5 3T592-554L480-709 368-554q-13 17-33.5 23t-40.5-3l-73-33 32 203Zm227 0Z"/>',
@@ -4354,7 +4354,9 @@
       const rows = lines.map((el) => ({ el, o: look(el) })).filter((x) => x.o.n > 0);
       const least = nm.size * 0.56, wide = Math.max(ink(nm, nm.gap) * nm.size, ...rows.map((x) => ink(x.o, 0) * least));
       put(b, edges(nm, (wide / nm.size - ink(nm, 0)) / nm.n));
+      const eoid = rows.some((x) => /^EOID/i.test(x.el.textContent.trim()));
       rows.forEach(({ el, o }) => {
+        if (!eoid && wide > ink(o, 0.3) * nm.size * 0.8) return put(el, { "font-size": `${((nm.size * 0.8) / base).toFixed(4)}em`, ...edges(o, 0.06) }); // only a date under a long name: not pulled apart
         let size = Math.min(nm.size * 0.8, Math.max(least, wide / ink(o, 0.06)));
         if (wide / size - ink(o, 0) > 0.25 * o.n) size = nm.size * 0.95; // a long name: larger letters, less space between
         put(el, { "font-size": `${(size / base).toFixed(4)}em`, ...edges(o, (wide / size - ink(o, 0)) / o.n) });
@@ -4517,7 +4519,7 @@
           const blocks = [...pg.querySelectorAll("div, table, tr, .pbox, .box, .soa-sec, .soa-info, .soa-tiles, .dsr-sign, .sign-off, .psig, figure, fieldset, section, p, img, h2, h3, h4, .ph2, .inv-sealsig")];
           const flow = pg.querySelector("table.pg-flow"); // 3.99.549: a flowing list is split between its lines, never moved whole
           const cut = blocks.find(el => {
-            // 3.99.818: .soa-flow (the Outlet Statement): a long table fills this page and goes on to the next, never moved whole
+            // 3.99.818: .soa-flow (the Store Statement): a long table fills this page and goes on to the next, never moved whole
             if (el.matches(".soa-flow, .soa-flow > table, .soa-doc")) return false;
             if (el.closest(".soa-flow > table > tfoot")) return el.getBoundingClientRect().bottom > bottom;
             if (el.closest("thead,tfoot") || furniture.some(f => f.contains(el))) return false;
@@ -4874,7 +4876,7 @@
       const line = [opts.headNo?.[1] ? `${esc(opts.headNo[0])} <b>${esc(opts.headNo[1])}</b>` : "", heads.length ? `TRX ID <b>${esc(own)}</b>` : ""].filter(Boolean).join(" · ");
       if (line) $$(".ph2", page).forEach((h) => { headLine(h).lastElementChild.innerHTML = line; });
       const tx = page.querySelector(":scope > .pg-trx > .tx");
-      const up = own && page.querySelector(".inv-top > span")?.textContent.includes(own);
+      const up = own && $$(".inv-top > span, .pcell .pv", page).some((x) => x.textContent.includes(own));
       if (tx) tx.innerHTML = [own && !heads.length && !up ? `TRX ID <b>${esc(own)}</b>` : ""].join("");
     });
     drawTrx();
@@ -5052,6 +5054,7 @@
     const E = window.EO;
     const th = (c, num) => `<th class="${num ? "num" : ""}">${esc(c)}</th>`, td = (v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`;
     const name = title.toUpperCase();
+    if (rows.length) cols = cols.filter((c) => c.html || rows.some((r) => String(c.get(r) ?? "").trim())); // no empty column
     return E.pagedDoc({
       head: E.printHead(name), contHead: E.printHead(name),
       top: details ? E.box(range, `<div class="pgrid2">${details.map(([k, v]) => E.cell(k, v)).join("")}</div>`) : "",

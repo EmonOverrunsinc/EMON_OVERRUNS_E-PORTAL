@@ -222,7 +222,7 @@
     const { data, error } = await sb.rpc("device_paper", { p_device: id }).then((r) => r, (e) => ({ error: e }));
     if (!data && !q) return fail(error, "Could not open the paper");
     const p = data?.person || { full_name: q.full_name, employee_no: q.employee_no, phone: q.data?.phone }, v = data?.device || {}, r = q || data?.request || {}, d = r.data || {}, a = data?.agreement, waits = !v.trusted || r.status === "waiting";
-    const line = (k, x) => `<tr><th>${esc(k)}</th><td>${esc(String(x || "NOT GIVEN").toUpperCase())}</td></tr>`, sec = (h, rows) => `<div class="soa-sec"><h4>${h}</h4><table class="tr-tab">${rows.map(([k, x]) => line(k, x)).join("")}</table></div>`;
+    const sec = (h, rows) => E.box(h, E.cellRows(rows));
     // where the person is assigned: the store with its address, or the office
     const assigned = p.work_place && [...new Set([E.officeText(p.work_place), p.work_address || (/OFFICE/i.test(p.work_place) ? [].concat(C.company.address).join(", ") : "")].filter(Boolean))].join(", ");
     const place = (x) => [x?.place, x?.country].filter(Boolean).join(", "), l = a?.location;

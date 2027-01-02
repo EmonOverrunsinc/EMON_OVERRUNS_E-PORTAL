@@ -3256,7 +3256,6 @@ html.eo-overlay .chat-panel { top: calc(env(titlebar-area-height, 54px) + 5px); 
 .page .sb-heads .sb-no { border: .3mm solid #8ea6d8; border-radius: 2mm; padding: 1.4mm 2.4mm; background: #fff; }
 .page .sb-heads .sb-no small { display: block; font-size: 6.5pt; letter-spacing: .06em; color: #5b6577; text-transform: uppercase; }
 .page .sb-heads .sb-no:first-child b { font-size: 12pt; color: #1d4fb0; }
-.page .ph2:has(.sb-heads) .ph-title { word-spacing: 100vw; text-align: center; line-height: 1.15; white-space: normal; } /* 3.99.137: E-BILL / LL-17 on 2 whole lines */
 .ol-left { display: flex; justify-content: space-between; align-items: center; background: #f1f5fc; border: 1px solid #dbe4f3; border-radius: 10px; padding: 8px 12px; font-weight: 700; color: #1d4fb0; } .ol-left b { font-size: 17px; } /* 3.99.140 */
 /* 3.99.142: the invoice: the seal on the left (no customer signature), Prepared by on the right */
 .inv-sealsig { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: end; margin: 8mm 0 2mm; break-inside: avoid; font-size: 10px; text-align: center; }
@@ -5243,7 +5242,7 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
 .page .ph2:has(.ph-right) .ph-mid .ph-title, .page .ph2 .ph-mid.long .ph-title { align-self: center; } /* 3.99.454: no see-through gap at the ring edge */
 /* 3.99.454: Payment Reminder: NOTICE NO in the head box; one PREPARED BY with the stamp; the Director's stamp a stronger red */
 .page .rem-no b.mono { font-size: 8pt; letter-spacing: .02em; white-space: nowrap; }
-.page .rem-sign { width: 70mm; margin: 10mm 0 0; display: grid; justify-items: center; gap: 1mm; }
+.page .rem-sign { width: max-content; min-width: 60mm; max-width: 100%; margin: 10mm 0 0 auto; display: grid; justify-items: center; gap: 1mm; }
 .page .rem-sign .rem-st { min-height: 14mm; display: grid; place-items: end center; }
 .page .rem-sign .rem-line { width: 100%; border-top: .3mm solid #1d4fb0; }
 .page .rem-sign small { font-size: 7.5pt; letter-spacing: .1em; color: #1d4fb0; font-weight: 700; }
@@ -7398,7 +7397,7 @@ a.mf-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; m
 .dc-win { display: grid; justify-items: center; gap: 10px; text-align: center; } .dc-win p { margin: 0; } .dc-code { font: 800 42px/1.1 var(--font-mono); letter-spacing: .08em; color: #1d4fb0; } .dc-win .dc-qr { width: 200px; height: 200px; image-rendering: pixelated; border: 1px solid #e1e7f3; border-radius: 12px; }
 .dc-time { font-weight: 700; color: #33415c; } .dc-win.off :is(.dc-code, .dc-qr) { opacity: .12; } .dc-win.off .dc-time { color: #b3261e; }
 .me-dev { display: grid; gap: 10px; margin-bottom: 14px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid #e3e9f4; } .me-dev[hidden] { display: none; } .md-list { display: grid; gap: 8px; } .md-trust { border-color: #b9d8c4; background: #f4fbf6; } .md-trust > svg { color: #1e8e4e; }
-.tr-tab { width: 100%; border-collapse: collapse; font-size: 11px; } .tr-tab th { width: 32%; text-align: left; font-weight: 700; color: #33415c; } .tr-tab :is(th, td) { padding: 3.5px 8px; border-bottom: 1px solid #dbe3f1; } .tr-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
+.tr-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
 .tr-sign.one { grid-template-columns: 82mm; justify-content: end; margin-top: 16mm; } .tr-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 56px; text-align: center; } .tr-sign div { display: grid; gap: 2px; } .tr-sign i { border-top: 1px solid #33415c; } .tr-sign b { font-size: 11px; } .tr-sign small { font-size: 9px; color: #56627a; }
 body:has(> .preview) .dev-ov { display: none; } /* the printed request is in front of the waiting page */
 /* 3.99.747: a store's sales edit (scan the own ID card), the answer in the Requests list, and who approves what */
@@ -7589,7 +7588,7 @@ table.grid tr.g-on > td { background: #eaf1ff !important; }
 .page.a5l:has(.vd) { padding: 9mm; }
 .page .vd { columns: 2; column-gap: 4mm; margin: 0; color: #000; font-size: 10.5pt; line-height: 1.25; }
 .page .vd, .page .vd * { font-family: "Courier Prime", "Courier New", Courier, monospace !important; }
-.page .vd > div { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 1ch; padding: clamp(.4mm, (104mm / var(--rows) - 4.7mm) / 2, 5mm) 0; break-inside: avoid; }
+.page .vd > div { display: grid; grid-template-columns: 17ch minmax(0, 1fr); gap: 1ch; padding: clamp(.4mm, (104mm / var(--rows) - 4.7mm) / 2, 5mm) 0; break-inside: avoid; }
 .page .vd :is(dt, dd) { margin: 0; text-transform: uppercase; overflow-wrap: anywhere; } .page .vd dd { font-weight: 700; } .page .vd dd.key { text-transform: none; }
 @media print { .page.a5l:has(.vd) { min-height: 147mm; height: 147mm; overflow: hidden; } }
 /* 3.99.790: the certification on a CERTIFIED TRUE COPY: a red rubber stamp, solid red (clear on a black laser print too) */
@@ -8669,7 +8668,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 @media (max-width: 760px) { .sa-w s.l, .sa-w:has(+ .sa-dt u.k) s { display: none; } }
 @media (max-width: 460px) { .sa-s { flex-wrap: wrap; row-gap: 2px; } .sa-s > .sa-n { flex-basis: 100%; } .sa-s > .sa-n:not(:empty)::before { content: none !important; } .sa-b { align-self: start; } .sa-w { max-width: calc(100% - 64px); white-space: nowrap; } }
 /* 3.99.919: ONE TRANSACTION LIKE IN A BANK APP (EMON HASAN): one card on top, then quiet cards of lines */
-.tx-band .trx-line { display: none !important; } .tx { display: grid; gap: 14px; } .tx-cols { display: grid; gap: 14px; align-items: start; } .tx-cols > div { display: grid; gap: 14px; min-width: 0; }
+.tx-band .trx-line { display: none !important; } div.tx { display: grid; gap: 14px; } .tx-cols { display: grid; gap: 14px; align-items: start; } .tx-cols > div { display: grid; gap: 14px; min-width: 0; }
 .tx-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 20px; border-radius: 18px; background: var(--eo-card); color: var(--eo-ink); }
 .tx-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #e6f4ea; color: #17794a; } .tx-ic .ic { width: 24px; height: 24px; color: inherit; } .tx-top.out .tx-ic { background: #fdecea; color: #b3261e; }
 .tx-amt small { display: block; color: var(--eo-soft); font-size: 14px; font-weight: 600; } .tx-amt b { display: block; color: #17794a; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .tx-top.out .tx-amt b { color: #b3261e; } .tx-amt span { color: var(--eo-soft); font-size: 14px; }
@@ -8773,6 +8772,14 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 /* in the transaction page the days stand in their own card */
 .tx-card .sd { margin: 0; padding: 0; background: none; } .tx-card .sd-top > span > b { display: none; } .tx-card .sd-top > span > small { font-size: 14px; }
 
+/* 3.99.926: every document checked again (EMON HASAN): no cut words, no empty boxes, the same space everywhere */
+.page .iv-doc:not(.cn-doc) table.ptl td > small { display: block; font-size: 7.2pt; line-height: 1.3; color: #333; }
+.page .pv.words { text-decoration: none; }
+.page .cf-two > .pbox:last-child { display: flex; flex-direction: column; } .page .cf-two > .pbox:last-child > .pcell:last-child { flex: 1; border-bottom: 0; }
+.page.dsr-page .soa-sec:not(.dsr-acts) .soa-t thead + tbody tr:first-child td { padding-top: 1mm; }
+.page .cv3 > .inv-top { margin: -3.5mm 0 1.5mm; }
+.page .tr-note { margin-top: 5mm; }
+
 /* ======================================================================
    3.99.923 ONE EMPLOYEE, ONE PAGE (EMON HASAN): the four tiles, the profile form in 4 steps, the applications by step
    ====================================================================== */
@@ -8840,7 +8847,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 .sal-no { color: var(--eo-ink); font-weight: 700; letter-spacing: .02em; } .sal-top .sal-id { margin-left: 10px; } .wh-ref { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--eo-fill); font-variant-numeric: tabular-nums; }
 /* the two buttons over the list: one line, one height */
 #main .ep-payrow > .btn { white-space: nowrap; } @media (min-width: 621px) { #main .ep-payrow { justify-content: flex-start; } #main .ep-payrow > .seg { margin-right: auto; } } @media (max-width: 620px) { #main .ep-payrow { align-items: stretch; } #main .ep-payrow > .btn { padding-inline: 6px; font-size: min(15px, 3.8vw); } }
-/* 3.99.926: the internet connection: its window, the lock, the plug */
+/* 3.99.927: the internet connection: its window, the lock, the plug */
 .net-top { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; } .net-top > .ic { width: 34px; height: 34px; flex: none; fill: currentColor; } .net-top b { display: block; font-size: 17px; letter-spacing: .03em; } .net-top span { font-weight: 700; font-size: 13.5px; }
 .net-top.r-paid { background: #dcfce7; color: #166534; } .net-top.r-unpaid { background: #fef3c7; color: #92400e; } .net-top.r-overdue { background: #fee2e2; color: #b91c1c; }
 .net-lock { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-weight: 700; color: var(--eo-soft); } .net-lock .ic { width: 18px; height: 18px; flex: none; fill: currentColor; }

@@ -1,4 +1,4 @@
--- 3.99.926: THE INTERNET CONNECTION, AND NO SECOND PAYMENT BEFORE THE DATE
+-- 3.99.927: THE INTERNET CONNECTION, AND NO SECOND PAYMENT BEFORE THE DATE
 --  * a store and the office keep their internet connection: the Account No and the service (SMART HOME WIFI). Each new payment
 --    keeps the service too, for the receipt
 --  * a paid internet bill is locked until its date (paid DEC 31 2026 for 30 days: again on JAN 30 2027)
