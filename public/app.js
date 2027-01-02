@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.923"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.928"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.923"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.928"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -45,7 +45,7 @@
   const reading = new Map();
   function readOnce(input, init, method) {
     if (init.signal) return fetch(input, init);
-    const early = init.headers?.get?.("x-eo-ahead"); // 3.99.930: asked before its page is open (askAhead)
+    const early = init.headers?.get?.("x-eo-ahead"); // 3.99.928: asked before its page is open (askAhead)
     if (early) { const h = new Headers(init.headers); h.delete("x-eo-ahead"); init = { ...init, headers: h }; }
     const url = String(input?.url || input), key = `${method} ${url} ${[...new Headers(init.headers || undefined)].join("|")}`;
     if (!early) {
@@ -64,7 +64,7 @@
     if (early) ahead.set(key, { at: Date.now(), answer: answer.then((r) => r.clone()) });
     return answer.then((r) => r.clone());
   }
-  // 3.99.930: THE LIST IS ALREADY COMING WHEN THE FINGER GOES UP. What a list page asks first is remembered on this device (the
+  // 3.99.928: THE LIST IS ALREADY COMING WHEN THE FINGER GOES UP. What a list page asks first is remembered on this device (the
   // addresses only, never an answer); when its link is touched, or the mouse rests on it, the same is asked at once, and the page
   // takes that answer. An answer is used one time, within 5 seconds, by the same sign-in; a save in between throws it away.
   const ahead = new Map(), ASKS = "eo.asks";
@@ -2655,7 +2655,7 @@
       const chat = /^chat\/([0-9a-f-]{36})$/i.exec(n.link || ""); if (chat && window.EO.openChat) window.EO.openChat(chat[1]); else if (n.link) location.hash = n.link; };
     el.onclick = (e) => { if (e.target.closest(".pa-x")) { el.remove(); return; } go(); };
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), isPhone() ? 6000 : 9000);
-    [...box.children].slice(isPhone() ? 1 : 3).forEach((x) => x.remove()); // 3.99.930: five at once covered the phone; all of them stay under the bell
+    [...box.children].slice(isPhone() ? 1 : 3).forEach((x) => x.remove()); // 3.99.928: five at once covered the phone; all of them stay under the bell
     try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(salaryWords(n.title) || "EMON OVERRUNS ONE", { body: eoShort(salaryWords(n.body)), icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
   // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
@@ -3216,7 +3216,7 @@
     // 3.99.622: each cell carries its column's name: on a phone a row is shown as a card ("LABEL ··· value")
     const lab = (c) => (c.label ? ` data-label="${esc(c.label)}"` : "");
     const line = onRow && isPhone() ? phoneLine(cols) : null;
-    const short = onRow && winWidth() <= 1194; // 3.99.930: DEC 30 2026 in the lists of an iPad, so the last columns are in view
+    const short = onRow && winWidth() <= 1194; // 3.99.928: DEC 30 2026 in the lists of an iPad, so the last columns are in view
     const rowHtml = (r, i) => {
       const cells = cols.map((c) => (c.html ? c.html(r) : esc(c.get(r)))).map((h) => (short ? String(h ?? "").replace(LONG_MONTH, (m, a) => a) : h));
       const one = line ? line(cells) : "";
@@ -3407,7 +3407,7 @@
     const b = e.target.closest?.(".trx-copy"); if (!b) return;
     navigator.clipboard?.writeText(b.closest(".trx-line")?.querySelector("b")?.textContent || "").then(() => toast("TRX ID copied."), () => {});
   });
-  // 3.99.930: the title of a record has two parts ("Invoice › INV-202612-0001"): on the phone its kind stands small above its number
+  // 3.99.928: the title of a record has two parts ("Invoice › INV-202612-0001"): on the phone its kind stands small above its number
   const markTitle = () => {
     const h = document.querySelector(".band h1"), t = h?.childElementCount ? "" : h?.textContent || "", at = t.indexOf(" › ");
     if (at > 0) h.innerHTML = `<span class="h-k">${esc(t.slice(0, at))}<i> › </i></span><span class="h-n">${esc(t.slice(at + 3))}</span>`;
@@ -3429,7 +3429,7 @@
   // the open tab is always in view in the row of tabs (one line that slides sideways)
   document.addEventListener("click", (e) => { 
     const t = e.target.closest(".tabs button"), r = t?.closest(".tabs");
-    if (r && r.scrollWidth > r.clientWidth + 1) r.scrollTo({ left: t.offsetLeft - r.offsetLeft + t.offsetWidth / 2 - r.clientWidth / 2, behavior: "smooth" }); // 3.99.930: the row only, never the page (a purchase order opened half way down)
+    if (r && r.scrollWidth > r.clientWidth + 1) r.scrollTo({ left: t.offsetLeft - r.offsetLeft + t.offsetWidth / 2 - r.clientWidth / 2, behavior: "smooth" }); // 3.99.928: the row only, never the page (a purchase order opened half way down)
   });
   // 3.99.519: a big amount in a small tile gets a smaller font (on a phone it is never cut with "…")
   const fitTiles = () => {
