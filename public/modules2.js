@@ -355,7 +355,7 @@
       <div class="tabpanes ep-panes" id="emPanes">
         <div data-p="pay">
           ${bal.missing && admin ? `<div class="banner warn">Salary accounts are not ready: server update 063 is missing.</div>` : ""}
-          ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], eoid: admin, marks: marks.rows, fixes: fixes.rows, verify: admin && !marks.missing, buttons: `${(blackOf(em) ? admin : canPay && !em.frozen_at && em.status !== "suspended") && !holds.rows[0] && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 || holds.rows[0] ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}${admin ? `<button type="button" class="btn${holds.rows[0] ? " primary" : ""}" id="emHold">${ic("lock")} ${holds.rows[0] ? "Release Hold" : "Hold Account"}</button>` : ""}` })}</div>
+          ${salaryBox(em, slips, pays.rows, { stmt: true, open: wdOpen.rows, hold: holds.rows[0], eoid: admin, marks: marks.rows, fixes: fixes.rows, verify: admin && !marks.missing, buttons: `${(blackOf(em) ? admin : canPay && !em.frozen_at && em.status !== "suspended") && !holds.rows[0] && st.unpaid > 0 ? `<button type="button" class="btn primary" id="emPaySal">${ic("wallet")} Withdraw</button>` : ""}${canPay && !blackOf(em) ? `<button type="button" class="btn${st.unpaid > 0 || holds.rows[0] ? "" : " primary"}" id="emIssue">${ic("plus")} Issue Salary</button>` : ""}` })}</div>
         <div data-p="over" hidden>
           <div class="emx">${sec("t_id_card", "Details", [["EOID", E.eoidNo(em.employee_no) || "With the ID card"], ["Position", E.offText(em.id) ? "" : em.position], ["Date Hired", mdy(em.date_hired)], ["Duty Hours", em.duty_hours], ["Phone", em.phone], ["Email", em.email], ["Access Level", E.roleName(em.role).toUpperCase()], ["Assigned Location", E.officeText(em.work_location)], ["UID", E.uidText(em.uid)], ["Terminated", em.termination_date ? `${mdy(em.termination_date)} — ${em.termination_reason || ""}` : ""]])}</div>
           <section class="wp-card" id="emWork"><div class="wp-head"><h3>${ic("building")} Workplace</h3>${admin && !gone ? `<button type="button" class="btn small primary" id="emTransfer">${ic("pin")} Transfer</button>` : ""}</div>
@@ -442,7 +442,7 @@
     bindTools($("#main"));
     if ($("#emIssue")) $("#emIssue").onclick = () => issueDialog(em, (p) => (location.hash = "payslip/" + p.id));
     if ($("#emPaySal")) $("#emPaySal").onclick = () => payDialog({ employee: em }, () => V.employee(id));
-    if ($("#emHold")) $("#emHold").onclick = () => holdDialog(em, holds.rows[0], () => V.employee(id));
+    if ($("#emHold")) $("#emHold").onclick = () => releaseHold(em, holds.rows[0], () => V.employee(id));
     $$("#emPanes [data-eoid]").forEach((b) => (b.onclick = () => { $('#emTabs [data-t="card"]').click(); $("#emTabs").scrollIntoView({ block: "start" }); })); // the ID card and its status
     if ($("#emVerify")) $("#emVerify").onclick = () => verifyTrx([...slips.filter((p) => p.status !== "waiting"), ...pays.rows].map((x) => x.id).filter((x) => !marks.rows.some((y) => y.record_id === x)), () => V.employee(id));
     $$("[data-wd]").forEach((b) => (b.onclick = () => openWithdrawal(wdOpen.rows.find((w) => w.id === b.dataset.wd), em, () => V.employee(id))));
@@ -629,7 +629,7 @@
   // why no money goes out now: [the word, since when]. A salary issued meanwhile is kept and shown ON HOLD until it is lifted (EMON HASAN)
   const blackOf = (em) => /^BLOCKED/.test(em.frozen_note || "") || em.status === "terminated"; // on the blacklist: no new salary; the Director withdraws what is left, once, in full
   // 3.99.917: [word, since when, what it means, kind, by]. A frozen EOID holds the account by itself and opens it with the unfreeze (the
-  // server reads frozen_at each time); a hold by hand stays until the Director releases it, so both are shown when both are there
+  // server reads frozen_at each time). An account is not held by hand any more (EMON HASAN); one that was before can still be released here
   const stopsOf = (em, hold) => [
     blackOf(em) ? ["Blacklisted", em.frozen_at || "", "", "black"] : em.frozen_at ? ["EOID Frozen", em.frozen_at, "The account is on hold. It opens by itself when the EOID is unfrozen.", "eoid"] : em.status === "suspended" ? ["Suspended", "", "No withdrawal until the employee is active again.", ""] : null,
     hold ? [`On Hold · ${hold.reason}`, hold.held_at, "No withdrawal. A new salary is kept on hold.", "hand", hold.held_by_name || ""] : null].filter(Boolean);
@@ -644,7 +644,7 @@
     return `<section class="sal sa"><div class="sal-top"><div><small>Salary Account${em.employee_no ? ` · ${eoid ? `<button type="button" class="sal-id" data-eoid title="Open the EOID">${esc(saNo(em))}${ic("next")}</button>` : esc(saNo(em))}` : ""}</small><b>PHP ${peso(st.unpaid)}</b><span>Account Balance${aside ? ` · PHP ${peso(aside)} set aside, not paid yet` : stop && st.unpaid > 0 ? (blackOf(em) ? " · withdraw the full amount to close" : " · on hold") : st.unpaid > 0 ? "" : slips.length ? " · everything is withdrawn" : " · no salary yet"}</span></div>${buttons ? `<div class="sal-b">${buttons}</div>` : ""}</div>
       <div class="sal-f"><div class="in"><small>Credit</small><b>PHP ${peso(st.issued)}</b><span>${peso(issuedMonth)} this month</span></div><div class="out"><small>Debit</small><b>PHP ${peso(st.paid)}</b><span>${peso(st.paidMonth)} this month</span></div>
         <div><small>Monthly Salary</small><b>PHP ${peso(em.monthly_salary)}</b><span>${st.dedMonth ? `${peso(st.dedMonth)} deductions this month` : "every month"}</span></div></div></section>
-      ${stops.map(([word, at, means, kind, by]) => `<div class="sal-stop ${kind}">${ic("lock")}<span><b>${esc(word)}</b><small>${at ? `Since ${esc(mdy(E.dayOf(at)))}${by ? ` by ${esc(by)}` : ""}. ` : ""}${kind === "black" ? (st.unpaid > 0 ? "No new salary. Only the Director withdraws the full amount, one time." : "No new salary. The account is closed at 0.") : means}</small></span>${eoid && kind === "eoid" ? `<button type="button" class="btn small" data-eoid>Open EOID</button>` : ""}</div>`).join("")}
+      ${stops.map(([word, at, means, kind, by]) => `<div class="sal-stop ${kind}">${ic("lock")}<span><b>${esc(word)}</b><small>${at ? `Since ${esc(mdy(E.dayOf(at)))}${by ? ` by ${esc(by)}` : ""}. ` : ""}${kind === "black" ? (st.unpaid > 0 ? "No new salary. Only the Director withdraws the full amount, one time." : "No new salary. The account is closed at 0.") : means}</small></span>${eoid && kind === "eoid" ? `<button type="button" class="btn small" data-eoid>Open EOID</button>` : eoid && kind === "hand" ? `<button type="button" class="btn small" id="emHold">Release</button>` : ""}</div>`).join("")}
       ${toTake > 0 ? `<div class="sal-stop">${ic("wallet")}<span><b>PHP ${peso(toTake)} to deduct</b>. It goes off the next salary.</span></div>` : ""}
       ${open.map((w) => { const t = w.status === "hold" ? ["hold", "On hold", (w.checks.find((x) => !x.ok) || {}).text] : ["", "Set aside", "Checks passed, not paid yet"]; return `<${stmt ? `button type="button" data-wd="${esc(w.id)}"` : "div"} class="sal-wd ${t[0]}">${ic(w.status === "hold" ? "lock" : "wallet")}<span><b>${t[1]} · PHP ${peso(w.amount)}</b><small>${esc(t[2] || "")}</small></span>${stmt ? ic("next") : ""}</${stmt ? "button" : "div"}>`; }).join("")}
       <div class="btnrow ep-payrow"><div class="seg" data-saf>${[["all", "All"], ["slips", "Credit"], ["pays", "Debit"], ["unpaid", "Due"]].map(([k, t], i) => `<button type="button" class="${i ? "" : "on"}" data-f="${k}">${t}</button>`).join("")}</div>
@@ -1009,19 +1009,12 @@
       m.close(); toast(later > 0 ? `Saved. PHP ${peso(later)} goes off the next salary.` : "Correction saved."); onDone();
     };
   }
-  // the Director holds one salary account, or opens it again (the sign in and the ID card go on)
-  function holdDialog(em, hold, onDone) {
-    const m = E.modal(hold ? "Release Hold" : "Hold Account", hold ? `<p>${esc(fullName(em))} can withdraw again${em.frozen_at ? " after the EOID is unfrozen" : ""}.</p><p class="wd-next">On hold since ${esc(E.dateTime(hold.held_at))}: ${esc(hold.reason)}</p>`
-      : `<p>No withdrawal from the account of ${esc(fullName(em))} until you release it. A new salary is kept on hold.</p><label class="wd-l" for="shWhy">Reason *</label><input type="text" id="shWhy" maxlength="200" autocomplete="off">`,
-      `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" data-ok>${ic("lock")} ${hold ? "Release Hold" : "Hold Account"}</button>`);
-    $("[data-x]", m.el).onclick = m.close;
-    $("[data-ok]", m.el).onclick = async (ev) => {
-      const why = $("#shWhy", m.el)?.value.trim() || ""; if (!hold && why.length < 3) return toast("Write the reason.", true);
-      const b = ev.currentTarget; b.disabled = true;
-      const { error } = await sb.rpc("salary_account_hold", { p_employee: em.id, p_hold: !hold, p_reason: why }); b.disabled = false;
-      if (error) return fail364(error, "Could not save it");
-      m.close(); toast(hold ? "Hold released." : "Account on hold."); onDone();
-    };
+  // an account held by hand before 3.99.918 is released; a new hold is made by freezing the EOID
+  async function releaseHold(em, hold, onDone) {
+    if (!(await E.confirmBox(`<b>Release the salary account of ${esc(fullName(em))}?</b><br><br>On hold: ${esc(hold.reason)}`, { ok: "Release" }))) return;
+    const { error } = await sb.rpc("salary_account_hold", { p_employee: em.id, p_hold: false, p_reason: "" });
+    if (error) return fail364(error, "Could not release it");
+    toast("Account released."); onDone();
   }
   // the whole salary account of an employee, for the balance before and after a withdrawal
   async function accountOf(id) {
