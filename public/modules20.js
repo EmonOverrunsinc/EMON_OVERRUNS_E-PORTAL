@@ -276,7 +276,7 @@
       E.allRows(() => span(sb.from("payslips").select(`id, payslip_no, pay_type, period_month, net_pay, pay_date, created_at, ${who}`).is("issued_at", null), "period_month"))]);
     if (paid.error || old.error) return { error: paid.error || old.error, rows: [] };
     const line = (x, slip, no, amount, slipId) => ({ salary: slipId, id: x.id, exp_no: no, exp_date: x.pay_date, category: slip.pay_type === "advance" ? "Salary Advance" : "Salary", paid_to: (E.fullName(x.employees || {}) || "Employee").toUpperCase(), amount: num(amount), created_at: x.created_at,
-      note: slip.payslip_no && slip.payslip_no !== no ? `Payslip ${slip.payslip_no}` : "" });
+      note: slip.payslip_no && slip.payslip_no !== no ? `Salary ${slip.payslip_no}` : "" });
     const rows = [...(paid.data || []).filter((x) => x.method !== "ID CARD FEE").map((x) => line(x, x.payslips || {}, x.payment_no, x.amount, x.payslip_id)), ...(old.data || []).map((x) => line(x, x, x.payslip_no, x.net_pay, x.id))];
     // the signed receipt of each payment is kept with its payslip: "SP-... Signed Copy"
     const ids = [...new Set(rows.map((x) => x.salary))], files = [];

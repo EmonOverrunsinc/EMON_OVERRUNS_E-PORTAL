@@ -3172,7 +3172,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
 
   // 3.99.220: a TRX ID (the server ID of a record) typed or pasted in the search opens that record
   const TRX_TABLES = [["customers", "customer"], ["customer_invoices", "invoice"], ["payments_received", "payment"], ["customer_orders", "custorder"], ["credit_memos", "creditmemo"],
-    ["order_insurance", "insurance"], ["collection_vouchers", "collection"], ["pay_vouchers", "voucher"], ["purchase_orders", "po"], ["stock_bills", "stockbill"], ["payslips", "payslip"],
+    ["order_insurance", "insurance"], ["collection_vouchers", "collection"], ["pay_vouchers", "voucher"], ["purchase_orders", "po"], ["stock_bills", "stockbill"], ["payslips", "payslip"], ["salary_payments", "payslip", "payslip_id"],
     ["projects", "project"], ["qc_tests", "qc"], ["employees", "employee"], ["outlet_sales", "outlet", "outlet_id"], ["outlet_expenses", "outlet", "outlet_id"], ["outlets", "outlet"]];
   async function findTrx(id) {
     const hits = await Promise.all(TRX_TABLES.map(([t, route, via]) => sb.from(t).select(via ? `id, ${via}` : "id").eq("id", id).maybeSingle()
@@ -3181,7 +3181,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
   }
   const DOC_KIND = { INV: ["Invoice", "invoice/"], ACK: ["Payment Received", "payment/"], COV: ["Coverage", "insurance/"], CLN: ["Collection Voucher", "collection/"],
     RPT: ["Credit Memo", "creditmemo/"], CSH: ["Cash Voucher", "cvouchers"], ORD: ["Purchase Order", "custorder/"], BUY: ["Lot Purchase", "po/"],
-    PVC: ["Payment Voucher", "voucher/"], PSL: ["Payslip", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
+    PVC: ["Payment Voucher", "voucher/"], PSL: ["Salary Credit", "payslip/"], QCT: ["QC Test", "qc/"], SOA: ["Statement of Account", "statements"], PRJ: ["Project", "project/"] };
   // 3.99.720: the first records for the words typed so far (the list under the search bar): few columns, no amounts
   E.quickFind = async (q) => {
     const t = cleanQ(q), one = E.isNo(t), w = one ? E.likeNo(t) : t.split(/\s+/)[0]; if (!w || w.length < 2) return [];
@@ -3414,7 +3414,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     // 3.67: an employee always sees their OWN salary, unpaid salary and payslips (also without "13 See Balances & History")
     const hid = S.hideMoney; S.hideMoney = false;
     // 3.99.523: MY PROFILE REDESIGNED: the same blue header as the employee page, then the boxes in clear groups
-    // (Account & Security · My ID Card · Signature & Stamp · Salary), every box the same card style
+    // (3.99.913: My Salary Account first, with all its transactions, then Account & Security · Signature & Stamp), every box the same card style
     $("#main").innerHTML = `
       <section class="cust-hero me-hero st-active">
         <div class="ch-pic"><div class="ch-photo">${av ? `<img src="${esc(av)}" alt="Your photo">` : `<span>${esc(E.initials(myName()))}</span>`}</div>${isAdmin() ? `
@@ -3425,6 +3425,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         </div>
       </section>
       ${emp ? `<div id="mpApp"></div>` : ""}
+      ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary Account</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows)}</div>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
@@ -3442,7 +3443,6 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${isAdmin() ? `<div class="btnrow"><label class="btn primary" for="mpSig">${ic("upload")} ${myPic ? "Change Signature" : "Upload Signature"}</label><input type="file" id="mpSig" accept="image/*" hidden data-save-now="preview">
           ${sp.signature_path ? `<button type="button" class="btn danger" id="mpSigRm">${ic("trash")} Remove</button>` : ""}</div>` : `<small class="muted">Only EMON HASAN changes your photo and signature.</small>`}
       </fieldset></div>
-      ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows)}</div>` : ""}
       ${isAdmin() ? "" : `<fieldset class="opt" id="mpDelBox"><legend>Delete My Account</legend>
         <p>Ask EMON HASAN to delete your EMON OVERRUNS ONE account. Your login, name, photo, signature and messages are deleted.
           Business records the law requires us to keep (such as invoices, receipts and payslips) stay, shown as <b>Deleted User</b>.
