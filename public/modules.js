@@ -1388,7 +1388,7 @@
   function closedInfo(c, orders = [], evs = []) {
     const no = closeNo(c), at = closedAt(c, orders, evs);
     const bl = no ? no.replace(/^[A-Z]{2,4}-/, "BL-") : `BL-${String(c.account_no || "").replace(/^[A-Z]+-/, "")}`;
-    return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no && !no.startsWith("BL-") ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
+    return `<div class="ch-band-closed"><b>CLOSED ACCOUNT</b>${no && !no.startsWith("BL-") ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
   }
   // Suspended / closed accounts are marked for everyone who opens them.
   function statusBanner(c, orders = [], evs = []) {
@@ -1486,10 +1486,10 @@
       ${acAt >= 0 && !closed ? custBalance(c, b, invs.data || [], pays.data || []) : ""}
       ${(fu.html || acAt >= 0) && !closed ? "" : `<div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
         <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (used automatically)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>`}
-      ${acAt >= 0 && !closed ? "" : fu.html}
+      ${acAt >= 0 || closed ? "" : fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
-        ${isStaff() && c.phone && !fu.html ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
+        ${isStaff() && c.phone && (!fu.html || closed) ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
         ${c.status === "active" && !held && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
@@ -2004,8 +2004,8 @@
   const INV_COLS = [
     // 3.90.2: an invoice of a coverage shows the coverage logo (the shield), not the word
     { label: "Invoice No", get: (r) => r.invoice_no, html: (r) => `${esc(r.invoice_no)}${insOfInvoice(r) ? ` <span class="cov-ic" title="Coverage ${esc(insOfInvoice(r))}" aria-label="Coverage">${ic("shield")}</span>` : ""}` }, { label: "Date", get: (r) => mdy(r.invoice_date) },
-    { label: "Terms", get: (r) => r.payment_terms || "" }, { label: "Due Date", get: (r) => mdy(r.due_date) },
-    { label: "Account No", get: (r) => r.account_no }, { label: "Customer", get: (r) => E.fullName(r) },
+    { label: "Terms", pad: false, get: (r) => r.payment_terms || "" }, { label: "Due Date", get: (r) => mdy(r.due_date) },
+    { label: "Account No", pad: false, get: (r) => r.account_no }, { label: "Customer", get: (r) => E.fullName(r) },
     { label: "Boxes", num: true, get: (r) => qtyText(r.total_boxes) }, { label: "Pcs", num: true, get: (r) => qtyText(r.total_pcs) },
     { label: "Amount", key: "total_amount", num: true, get: (r) => peso(r.total_amount) },
     { label: "Returned", key: "amount_returned", num: true, get: (r) => (num(r.amount_returned) ? peso(r.amount_returned) : "") },
@@ -2915,7 +2915,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         ${settleOf(m) ? `<span>Settle By</span><span><b>${esc(SETTLE[settleOf(m)].toUpperCase())}</b> · ${offBalance(m) ? "taken off the customer's balance" : "given back to the customer; the balance does not change"}</span>` : ""}
         <span>Assigned By</span><span>${esc(m.assigned_by || "—")}</span><span>Inspection Notes</span><span>${esc(m.inspection_notes || "")}</span>
         <span>Factory Status</span><span>${esc(m.factory_status || "—")}</span>
-        <span>Approved By</span><span>${esc(m.approved_by_name || "—")} ${m.approved_at ? mdy(m.approved_at) : ""}</span>
+        <span>Approved By</span><span>${esc(m.approved_by_name || "—")}${m.approved_at ? ` · ${mdy(m.approved_at)}` : ""}</span>
         <span>Paid / Settled</span><span>${m.paid_at ? `${esc(m.paid_by_name || "")} ${mdy(m.paid_at)}` : "—"}</span></div></div>`}
       <div class="docgrid">${docCard({ key: "memo", title: `${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, tag: m.is_return ? "System Generated" : undefined, sub: `PHP ${peso(m.request_amount)} · ${mdy(m.memo_date)}`, ownerType: "credit_memo", ownerId: m.id, att, print: () => E.openPreview(`${m.is_return ? "Return" : "Credit Memo"} ${m.memo_no}`, m.is_return ? returnPage(m) : [memoPage(m)], { customerId: m.customer_id, recId: m.id, date: m.memo_date }),
         approved: memoApproved(m) ? { name: m.approved_by_name, at: m.approved_at } : null })}</div>

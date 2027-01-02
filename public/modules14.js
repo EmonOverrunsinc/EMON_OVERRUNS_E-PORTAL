@@ -81,7 +81,7 @@
       <div id="insList">${E.grid({ cols: [
         { label: "Coverage No", get: (r) => r.ins_no || "" }, { label: "Order No", get: (r) => r.order_no || "" }, { label: "Invoice No", get: (r) => r._inv || "" }, { label: "Customer", get: (r) => r.customer_name || "" },
         { label: "Boxes", num: true, get: (r) => E.qtyText(r.boxes) }, { label: "Premium", num: true, get: (r) => peso(r.amount) }, { label: "Payment", html: (r) => (r.status === "active" ? `<span class="ins-badge valid">PAID</span>` : r.status === "review" ? `<span class="ins-badge pending">TO CHECK</span>` : `<span class="ins-badge pending">NOT PAID</span>`) },
-        { label: "Status", html: (r) => badge(r) }, { label: "Created", get: (r) => E.dateTime(r.created_at) }], rows, onRow: true, empty: "No coverage yet." })}</div>`;
+        { label: "Status", html: (r) => (stateOf(r).k === "valid" ? `<span class="ins-badge valid">${ic("shield")} COVERED</span>` : badge(r)) }, { label: "Expires", get: (r) => (stateOf(r).k === "valid" ? `${window.innerWidth <= 760 ? "Expires " : ""}${stateOf(r).short}` : "") }, { label: "Created", get: (r) => E.dateTime(r.created_at) }], rows, onRow: true, empty: "No coverage yet." })}</div>`;
     E.bindGrid($("#insList"), rows, (r) => (location.hash = "insurance/" + r.id));
     if (isAdmin()) bindSettings(s);
     if (!canW()) return;
