@@ -36,8 +36,8 @@ async function googleToken(sa) {
   return gTok.token;
 }
 
-// 3.99.903: an alert shows an EOID with two digits, as the pages do (eoShort in public/app.js): EOID-2026-0001 is EOID-2026-01
-const eoShort = (t) => String(t || "").replace(/\bEOID-(20\d\d)-0+(\d{2,})(?!\d)/g, "EOID-$1-$2");
+// 3.99.932: an alert shows an EOID with four digits, as the pages do (eoShort in public/app.js)
+const eoShort = (t) => String(t || "").replace(/\bEOID-(20\d\d)-(\d{2,3})(?!\d)/g, (_, y, n) => `EOID-${y}-${n.padStart(4, "0")}`);
 
 async function sendFcm(fcm) {
   const sa = fcm && fcm.sa, tokens = Array.isArray(fcm && fcm.tokens) ? fcm.tokens.slice(0, 10) : [];
