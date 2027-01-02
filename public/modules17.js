@@ -63,7 +63,7 @@
       <circle cx="60" cy="60" r="58" class="sl-out"/><circle cx="60" cy="60" r="56" class="sl-gold"/><circle cx="60" cy="60" r="33" class="sl-in"/>
       ${[30.5, 27, 23.5, 20, 16.5].map((r, n) => `<path fill="none" id="${k}m${n}" d="M${60 - r} 60 a${r} ${r} 0 1 1 ${2 * r} 0 a${r} ${r} 0 1 1 ${-2 * r} 0"/><text class="sl-micro"><textPath href="#${k}m${n}" textLength="${(2 * Math.PI * r - 1).toFixed(1)}" lengthAdjust="spacingAndGlyphs">${esc(`${String(o.code || "").toUpperCase()} · EMON OVERRUNS · ${bidText(o)} · `.repeat(4))}</textPath></text>`).join("")}
       <text class="sl-t"><textPath href="#${k}t" startOffset="50%" text-anchor="middle" textLength="${fit(top, 160)}" lengthAdjust="spacingAndGlyphs">${esc(top)}</textPath></text>
-      <text class="sl-b"><textPath href="#${k}b" startOffset="50%" text-anchor="middle" textLength="${fit(bot, 118)}" lengthAdjust="spacingAndGlyphs">${esc(bot)}</textPath></text></svg><img class="sl-img" src="brand/logo-clear.png?v=3" alt=""></span>`;
+      <text class="sl-b"><textPath href="#${k}b" startOffset="50%" text-anchor="middle" textLength="${fit(bot, 118)}" lengthAdjust="spacingAndGlyphs">${esc(bot)}</textPath></text></svg><img class="sl-img" src="brand/logo-clear.png?v=4" alt=""></span>`;
   }
   E.storeLogo = storeLogo;
   // 3.99.223: the round seal on a shop card: rings of microtext (company, shop, branch ID, branch) and the shop's own logo
