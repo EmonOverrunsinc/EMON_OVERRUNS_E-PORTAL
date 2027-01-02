@@ -134,7 +134,7 @@
       <div class="idc-gold"></div>
       ${photoFrame(k, [C.company.name, E.eoShort(d.card?.card_no || d.em.employee_no)])}
       <div class="idc-photo">${d.photo ? `<img class="idc-pic" src="${esc(d.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
-      ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${E.eoShort(d.card.card_no)} `.repeat(16))}</span></div>` : ""}
+      ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${E.eoShort(d.card.card_no)} `.repeat(14))}</span></div>` : ""}
       <div class="idc-name" style="font-size:${nameSize(name)}mm">${esc(name)}</div>
       <div class="idc-pos"><span>${esc((d.em.position || "EMPLOYEE").toUpperCase())}</span></div>
       <div class="idc-rows"><div><small>EOID NO</small><b>${esc(d.card.card_no)}</b></div>
@@ -148,7 +148,7 @@
   // name, the position, the TRX ID (the check) and the digital signature no of who approved the card
   function backRecord(d) {
     const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");
-    return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${E.eoShort(d.card.card_no)} `.repeat(16))}</span></div>` : ""}
+    return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${E.eoShort(d.card.card_no)} `.repeat(14))}</span></div>` : ""}
       <div class="idc-rec">${line("NAME", fullName(d.em).toUpperCase())}${line("POSITION", (d.em.position || "EMPLOYEE").toUpperCase())}<small>TRX ID</small><b data-trx="${esc(d.card.id || "")}"></b>${line("SIGNATURE ID", d.esign)}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
@@ -280,6 +280,10 @@
   // 3.99.612: A NEW SIGNATURE UPLOADED BY THE DIRECTOR goes on all active cards by itself: a card file older than the
   // signature (its upload time is in its file name, Signature_<time>.png) is made once more, quietly, then locked again
   const SIGN_AT = Date.parse("2026-12-12T07:00:00Z");
+  // 3.99.925: the card files saved while an EOID was printed with two digits (3.99.903 to 3.99.924) are made once more with
+  // EOID-2026-0001 (asked by EMON HASAN): the same card, QR code and dates; once on a device, so they are not made again and again
+  const TWO_FROM = Date.parse("2027-01-01T14:20:00Z"), TWO_TO = Date.parse("2027-01-05T00:00:00Z"), TWO_KEY = "eoCardFour:";
+  const twoDigits = (f) => { const t = Date.parse(f.updated_at || f.created_at || ""); try { return t >= TWO_FROM && t < TWO_TO && !localStorage.getItem(TWO_KEY + f.name); } catch { return false; } };
   let resignRun = null, resignAgain = false;
   function resignCards() {
     if (!isAdmin()) return null;
@@ -290,13 +294,13 @@
       const cut = Math.max(SIGN_AT, Number(/Signature_(\d{12,})/.exec(boss?.signature_path || "")?.[1]) || 0);
       const { data: files, error } = await sb.storage.from("eoid-originals").list("", { limit: 1000 });
       if (error) return;
-      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && Date.parse(f.updated_at || f.created_at || "") < cut).map((f) => f.name.replace(/\.pdf$/i, ""));
+      const old = (files || []).filter((f) => /\.pdf$/i.test(f.name) && (Date.parse(f.updated_at || f.created_at || "") < cut || twoDigits(f))).map((f) => f.name.replace(/\.pdf$/i, ""));
       if (!old.length) return;
       const { data: cards } = await sb.from("employee_cards").select("employee_id, card_no").in("card_no", old).eq("status", "active");
       if (!(cards || []).length) return;
       for (const c of cards) {
         if (!isAdmin()) return;
-        await storeIssuedCard(c.employee_id, true, true).catch((e) => console.warn("card signature:", c.card_no, e?.message || e));
+        await storeIssuedCard(c.employee_id, true, true).then(() => { try { localStorage.setItem(`${TWO_KEY}${c.card_no}.pdf`, "1"); } catch {} }, (e) => console.warn("card signature:", c.card_no, e?.message || e));
       }
     })().finally(() => { resignRun = null; if (resignAgain) { resignAgain = false; resignCards(); } });
     return resignRun;

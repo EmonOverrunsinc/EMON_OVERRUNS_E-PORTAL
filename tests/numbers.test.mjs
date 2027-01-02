@@ -42,16 +42,16 @@ test("the server search pattern fits the saved number", () => {
   assert.equal(likeNo("ana"), "ana");
 });
 
-// 3.99.903: an EOID is shown with two digits and both forms are the same person
-test("an EOID is shown with at least two digits", () => {
-  for (const [a, b] of [["EOID-2026-0001", "EOID-2026-01"], ["EOID-2026-0011", "EOID-2026-11"], ["EOID-2026-0100", "EOID-2026-100"], ["EOID-2027-1234", "EOID-2027-1234"], ["EOID-2026-01", "EOID-2026-01"], ["EOID20260001", "EOID202601"],
-    ["Card EOID-2026-0001 cancelled, new: EOID-2026-0012.", "Card EOID-2026-01 cancelled, new: EOID-2026-12."], ["EOID\u20112026\u20110001", "EOID\u20112026\u201101"], ["EO-20260001", "EO-20260001"], ["QC-2026-0001", "QC-2026-0001"], ["", ""], [null, ""]]) assert.equal(eoShort(a), b);
+// 3.99.925: an EOID is shown with four digits again; the two digits of 3.99.903 are still the same person
+test("an EOID is shown with four digits", () => {
+  for (const [a, b] of [["EOID-2026-0001", "EOID-2026-0001"], ["EOID-2026-01", "EOID-2026-0001"], ["EOID-2026-11", "EOID-2026-0011"], ["EOID-2026-100", "EOID-2026-0100"], ["EOID-2027-1234", "EOID-2027-1234"], ["EOID202601", "EOID20260001"], ["EOID-2026-00", "EOID-2026-00"], ["EOID-2026", "EOID-2026"],
+    ["Card EOID-2026-01 cancelled, new: EOID-2026-0012.", "Card EOID-2026-0001 cancelled, new: EOID-2026-0012."], ["EOID\u20112026\u201101", "EOID\u20112026\u20110001"], ["EO-20260001", "EO-20260001"], ["QC-2026-01", "QC-2026-01"], ["", ""], [null, ""]]) assert.equal(eoShort(a), b);
 });
 
 test("01 and 0001 are asked as the same saved number", () => {
   for (const t of ["EOID-2026-01", "EOID202601", "eoid 2026 01", "EOID-2026-0001", "EOID-2026-001"]) assert.equal(recNo(t), "EOID-2026-0001", t);
   assert.equal(recNo("EOID-2026-11"), "EOID-2026-0011"); assert.equal(recNo("EOID-2026-100"), "EOID-2026-0100"); assert.equal(recNo("EOID-2027-1234"), "EOID-2027-1234");
-  for (let n = 1; n < 1200; n++) { const no = `EOID-2026-${String(n).padStart(4, "0")}`; assert.equal(recNo(eoShort(no)), no); } // no two share a form
+  for (let n = 1; n < 1200; n++) { const no = `EOID-2026-${String(n).padStart(4, "0")}`; assert.equal(eoShort(no), no); assert.equal(recNo(`EOID-2026-${String(n).padStart(2, "0")}`), no); }
 });
 
 test("a list finds the person by both forms, and 01 is not 0100", () => {
