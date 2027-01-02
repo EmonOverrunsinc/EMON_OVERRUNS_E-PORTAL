@@ -343,7 +343,7 @@
         <div class="ria-head"><span class="ria-ic">${ic("idcard")}</span><div><b>EMPLOYEE APPLICATION</b><small>Renewal · ${esc(C.company.name)}</small></div></div>
         <ol class="ria-steps cap-steps">${["Verify", "Details", "Renewal", "Submit"].map((l, i) => `<li class="${i ? "" : "now"}"><i>${i + 1}</i><b>${l}</b></li>`).join("")}</ol>
         <section class="ria-sec" data-s="0"><h4><i>1</i> Verify the Employee</h4>
-          <div class="ria-two"><label for="caEoid">EOID<input id="caEoid" type="text" maxlength="30" placeholder="EO-2026… or EOID-2026-…" autocomplete="off" value="${esc(eoid)}"></label>
+          <div class="ria-two"><label for="caEoid">EOID<input id="caEoid" type="text" maxlength="30" placeholder="EO-2026… or EOID-2026-…" autocomplete="off" value="${esc(E.eoShort(eoid))}"></label>
             <label for="caName">Full Name<input id="caName" type="text" maxlength="80" placeholder="As on the ID card" autocomplete="off" value="${esc(name)}"></label></div>
           <div class="btnrow"><button type="button" class="btn primary" id="caFind">${ic("search")} Verify</button></div><div id="caFound"></div>
           <div class="cap-kinds" id="caKinds" hidden role="radiogroup" aria-label="Application">
@@ -454,7 +454,7 @@
     $("#caDecl", el).onchange = paint;
     $("#caBack", el).onclick = () => (step ? go(step - 1) : m.close());
     const verify = async () => {
-      const e1 = $("#caEoid", el).value.trim(), n1 = $("#caName", el).value.trim();
+      const e1 = E.recNo($("#caEoid", el).value), n1 = $("#caName", el).value.trim();
       if (!e1 || !n1) return toast("Enter the EOID and the full name.", true);
       $("#caFind", el).disabled = true;
       const { data, error } = await sb.rpc("reissue_lookup", { p_eoid: e1, p_name: n1 });

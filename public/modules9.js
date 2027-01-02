@@ -132,9 +132,9 @@
     return `<div class="idc-face idc-front${temp ? " temp" : ""}">${bg(k, true)}
       <div class="idc-top">${band(k, ...(temp ? TEMP_BAND : []))}${E.logoHtml("idc-logo")}<div class="idc-co"><b>${esc(C.company.name)}</b>${subFit(temp ? "TEMPORARY EMPLOYEE ID" : "EMPLOYEE IDENTIFICATION CARD")}</div></div>
       <div class="idc-gold"></div>
-      ${photoFrame(k, [C.company.name, d.card?.card_no || d.em.employee_no])}
+      ${photoFrame(k, [C.company.name, E.eoShort(d.card?.card_no || d.em.employee_no)])}
       <div class="idc-photo">${d.photo ? `<img class="idc-pic" src="${esc(d.photo)}" alt="">` : `<span>PHOTO</span>`}</div>
-      ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
+      ${d.photo ? `<div class="idc-ghost"><img src="${esc(d.photo)}" alt=""><span>${esc(`${E.eoShort(d.card.card_no)} `.repeat(16))}</span></div>` : ""}
       <div class="idc-name" style="font-size:${nameSize(name)}mm">${esc(name)}</div>
       <div class="idc-pos"><span>${esc((d.em.position || "EMPLOYEE").toUpperCase())}</span></div>
       <div class="idc-rows"><div><small>EOID NO</small><b>${esc(d.card.card_no)}</b></div>
@@ -148,7 +148,7 @@
   // name, the position, the TRX ID (the check) and the digital signature no of who approved the card
   function backRecord(d) {
     const line = (k, v) => (v ? `<small>${k}</small><b>${esc(v)}</b>` : "");
-    return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${d.card.card_no} `.repeat(14))}</span></div>` : ""}
+    return `${d.photo ? `<div class="idc-ghost b2"><img src="${esc(d.photo)}" alt=""><span>${esc(`${E.eoShort(d.card.card_no)} `.repeat(16))}</span></div>` : ""}
       <div class="idc-rec">${line("NAME", fullName(d.em).toUpperCase())}${line("POSITION", (d.em.position || "EMPLOYEE").toUpperCase())}<small>TRX ID</small><b data-trx="${esc(d.card.id || "")}"></b>${line("SIGNATURE ID", d.esign)}</div>`;
   }
   const eoidStamp = (s) => ({ ...s, eoid: E.eoidNo ? E.eoidNo(s.eoid) : s.eoid }); // 3.99.553: the stamp shows the EOID
@@ -477,7 +477,7 @@
     if (error) return fail(error, error.code === "PGRST202" ? "Server update 357 is missing" : "Could not revoke the NFC");
     toast(`NFC revoked · ${card.card_no}`); after?.();
   }
-  const unbroken = (t) => String(t || "").replace(/EOID-[\d-]+/g, (n) => n.replace(/-/g, "\u2011")); // the number stays on one line
+  const unbroken = (t) => E.eoShort(t).replace(/EOID-[\d-]+/g, (n) => n.replace(/-/g, "\u2011")); // the number stays on one line
   // 3.99.849 (SQL 345): the chip is read again and the server compares it with the card: NFC MATCH OK, OLD NFC or NFC REVOKED
   function checkChip(card, after, written = false) { // written: it was written just now, and it becomes the NFC of the card
     E.nfcScan(async (code, chip) => {
@@ -704,11 +704,11 @@
         const { data: file } = await sb.storage.from("eoid-originals").download(card.card_no + ".pdf");
         if (!file) return toast("The saved ID card file is not found. Cancel the card, then reapply.", true);
         const sides = await savedSides(file).catch(() => null);
-        const face = (u, k) => `<div class="idc-face idc-flat"><img src="${u}" alt="ID card ${esc(card.card_no)} ${k}"></div>`;
+        const face = (u, k) => `<div class="idc-face idc-flat"><img src="${u}" alt="ID card ${esc(E.eoShort(card.card_no))} ${k}"></div>`;
         if (sides) { E.openPreview(title, [`<div class="idc-sheet"><div class="idc-pair print">${face(sides[0], "front")}<div class="idc-fold"></div>${face(sides[1], "back")}</div></div>`], { bare: true, trx: "", locked: true }); again(); return; }
         const pic = await pagePng(file).catch(() => "");
         if (!pic) return toast("The saved ID card file could not be opened.", true);
-        E.openPreview(title, [`<div class="idc-saved"><img src="${pic}" alt="ID card ${esc(card.card_no)}"></div>`], { bare: true, trx: "", locked: true });
+        E.openPreview(title, [`<div class="idc-saved"><img src="${pic}" alt="ID card ${esc(E.eoShort(card.card_no))}"></div>`], { bare: true, trx: "", locked: true });
       }
       again();
     };

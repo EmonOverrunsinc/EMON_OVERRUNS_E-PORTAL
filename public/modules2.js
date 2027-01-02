@@ -1112,7 +1112,7 @@
         <div class="eoa-id"><h2>${esc(nm)}</h2><div class="eoa-pos">${esc([up(em.position), up(E.officeText(em.work_location))].filter(Boolean).join(" · "))}</div>
           ${chips ? `<div class="eoa-chips">${chips}</div>` : ""}
           ${ok ? `<div class="eoa-ok">${E.ic("check")} APPROVED${a?.approval_no ? ` · ${esc(a.approval_no)}` : ""}${byAt ? ` · ${esc(up(mdy(byAt)))}` : ""}</div>` : ""}</div>
-        ${photo ? `<div class="eoa-ghost"><img src="${esc(photo)}" alt=""><span>${esc(`${card?.card_no || appNo || nm} `.repeat(40))}</span></div>` : ""}</div>
+        ${photo ? `<div class="eoa-ghost"><img src="${esc(photo)}" alt=""><span>${esc(`${E.eoShort(card?.card_no || appNo || nm)} `.repeat(46))}</span></div>` : ""}</div>
       ${card ? eoaSec("EOID Card", eoaGrid(4, [["Issued On", mdy(card.issued_at)], ["Valid Until", mdy(card.valid_until)], ["Valid For", validDays(card), "hl"], ["Card Status", CARD_ST[card.status] || up(card.status)]])) : ""}
       ${eoaSec("Personal Information", eoaGrid(4, [["Date of Birth", mdy(em.date_of_birth)], ["Birth Place", up(em.birth_place)], ["Gender", up(em.gender)], ["Religion", up(em.religion)], ["Blood Group", up(em.blood_group)],
         ["ID Document", up(idDoc)], ["Father's Name", up(em.father_name)], ["Mother's Name", up(em.mother_name)], ["Wife's / Husband's Name", up(em.spouse_name)]]))}
