@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.931"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.932"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.931"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.932"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -1274,18 +1274,19 @@
   // letters, then 5 digits or more; with a space after the letters only when a year follows ("ANA 0917…" is a name and a phone no)
   const isNo = (v) => /^\s*[A-Z]{1,6}(\s*-[\s-]*|\s+(?=20)|(?=\d))\d[\d\s-]*$/i.test(v || "") && /\d{5}$/.test(bareNo(v));
   const NO_YEAR = /^(EOID|PRJ|CR|QC|RI|RES|SB|SSB|EOE|ORDER)$/, NO_MONTH = /^(INV|PAY|CV|INS|PO|OR|CO|CHG|BR|LOT|PP|PS|RN|SE|SP)$/;
-  // 3.99.903: AN EOID IS SHOWN WITH TWO DIGITS (EMON HASAN): EOID-2026-0001 is shown and printed as EOID-2026-01, 0011 as 11,
-  // 0100 as 100. Typed or scanned, both are the same person. The saved number, the QR code and the chip keep the four digits,
-  // so every card and paper printed before stays valid and no signed record changes: eoShort for what is shown, recNo for what is asked.
-  const EO_LONG = /\bEOID([-\u2011]?)(20\d\d)\1(?:0+(\d{2,}))(?!\d)/g;
+  // 3.99.932: AN EOID IS SHOWN WITH FOUR DIGITS AGAIN (EMON HASAN): EOID-2026-0001, as it is saved. From 3.99.903 to 3.99.931 it was
+  // shown and printed as EOID-2026-01: that form, typed, scanned or written in a text, is still the same person (eoShort: what is shown,
+  // recNo: what is asked; the name eoShort stays because many pages use it).
+  const EO_TWO = /\bEOID([-\u2011]?)(20\d\d)\1(?!0+(?!\d))(\d{2,3})(?!\d)/g;
   // 3.99.917: EVERY DOCUMENT NUMBER STARTS WITH THREE LETTERS (EMON HASAN): a withdrawal saved as SP-202701-001 is shown and printed as
   // WDL-202701-001 (a PS- salary already has its PSL- code). The saved numbers stay, so signed papers and their barcodes stay valid
   const SP_NO = /\bSP-(20\d\d(?:0[1-9]|1[0-2])-\d{3,})(?!\d)/g;
   // 3.99.913: the words of the salary account in the notes and answers of the server, which still say payslip
   const salaryWords = (t) => (/payslip|salary paid|left in your salary account/i.test(t || "") ? String(t).replace(/^Payslip (\S+) issued/, "Salary Credit $1 is in your account").replace(/^Salary paid - /, "Salary withdrawal - ").replace(/ \(unpaid until it is paid\)/, "").replace(/ paid on payslip /, " withdrawn from salary ").replace(/ still unpaid\)/, " due)").replace(/(PHP [\d,.]+) left in your salary account/, "Account Balance $1").replace(/ \(paid in full\)/, "").replace(/\bsalary payslip/gi, "salary").replace(/\bpayslip/gi, (w) => (w[0] === "P" ? "Salary" : "salary")) : t || "");
-  const eoShort = (v) => { const t = String(v ?? ""); return (t.includes("EOID") ? t.replace(EO_LONG, "EOID$1$2$1$3") : t).replace(SP_NO, "WDL-$1"); };
+  const eoShort = (v) => { const t = String(v ?? ""); return (t.includes("EOID") ? t.replace(EO_TWO, (_, d, y, n) => `EOID${d}${y}${d}${n.padStart(4, "0")}`) : t).replace(SP_NO, "WDL-$1"); };
   // is this EOID what was typed (b: without dashes)? "01" is only 01, not 0100 to 0199; fewer or more digits: the first part of a number
-  const eoidLike = (c, b) => bareNo(eoShort(c)).startsWith(b) || (!/^EOID\d{4}(?!00)\d\d$/.test(b) && bareNo(c).startsWith(b));
+  const eoidTwo = (v) => bareNo(v).replace(/^(EOID20\d\d)0+(?=\d\d)/, "$1"); // EOID-2026-0001: EOID202601
+  const eoidLike = (c, b) => eoidTwo(c).startsWith(b) || (!/^EOID\d{4}(?!00)\d\d$/.test(b) && bareNo(c).startsWith(b));
   // a typed number the way it is saved, with its dashes; anything else (a name, an email, a QR text) stays as it was typed
   function recNo(v) {
     const t = String(v || "").trim(), b = bareNo(t);
@@ -1314,7 +1315,7 @@
     const q = String(typed || "").trim().toUpperCase(), b = bareNo(q), number = /\d/.test(b) && b.length >= 4 && /^[A-Z]*\d+$/.test(b);
     if (!q || (!/^EOID\d{5,}$/.test(b) && texts.join(" ").toUpperCase().includes(q))) return true;
     if (/^EOID\d{5,}$/.test(b)) return texts.some((x) => (String(x || "").toUpperCase().match(/EOID-\d{4}-\d+/g) || [eoidNo(x)]).some((c) => c && eoidLike(c, b)));
-    return texts.some((x) => { const e = eoidNo(x); return e.includes(q) || (number && [x, e, eoShort(x), eoShort(e)].some((y) => bareNo(y).includes(b))); });
+    return texts.some((x) => { const e = eoidNo(x); return e.includes(q) || (number && [x, e, eoShort(x), eoidTwo(x), eoidTwo(e)].some((y) => bareNo(y).includes(b))); });
   }
   // the same number for an ilike search on the server: % where a dash may be (the answer is checked again with finds)
   const likeNo = (v) => { const m = isNo(v) && /^([A-Z]+)(\d+)$/.exec(bareNo(v)); if (!m) return v; const [, l, d] = m;
@@ -1443,7 +1444,7 @@
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
       <label class="fl" for="lgId">EOID</label>
-      <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-01" value="${esc(eoShort(preset))}" required>
+      <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-0001" value="${esc(eoShort(preset))}" required>
       ${pwField("lgPass", "Password", "current-password")}
       <button class="btn primary big" type="submit">Sign In</button>
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot Password?</button></div>
@@ -1528,7 +1529,7 @@
       if (!id) fieldErr("lgId", "Type your EOID.");
       if (!password) fieldErr("lgPass", "Type your password.");
       if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your EOID and your password."); }
-      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-01."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-01. It is on your ID card."); }
+      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-0001."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-0001. It is on your ID card."); }
       setBusy(form, true, "Signing in");
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
       let email = id.toLowerCase();
@@ -4345,7 +4346,7 @@
       if (!error) eoidAnswer(nums, data);
     })().catch(() => {}).then(() => swapEoids(document.body)));
   }
-  // 3.99.903: every EOID on a page or a paper with its short number (not in what a person is writing)
+  // 3.99.903: every EOID on a page or a paper with its full number (not in what a person is writing)
   const shortEoids = (root) => {
     if (!/EOID|\bSP-20/.test(root.textContent)) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
