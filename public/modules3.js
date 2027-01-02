@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const E = window.EO;
-  const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, meId, pill, toast, fail, ic, busy, num } = E;
+  const { sb, S, C, esc, peso, mdy, $, $$, isAdmin, meId, pill, toast, fail, ic, busy } = E;
   const V = window.EO_VIEWS;
 
   async function signedMap(paths) {
@@ -335,35 +335,6 @@
   };
 
   // ======================================================================
-  // 2.9 Join Us (public): the open job positions; Apply → create an account (or sign in) → that position's form
-  // ======================================================================
-  const APPLY_KEY = "eoApplyPos";
-  const keepApply = (id) => { try { id ? sessionStorage.setItem(APPLY_KEY, id) : sessionStorage.removeItem(APPLY_KEY); } catch (_) {} };
-  V.careers = async () => {
-    E.miniShell("Join Us", busy("Loading open positions"), { home: "#dashboard" });
-    const { data, error } = await sb.from("job_positions").select("id, title, company_name, monthly_salary, duty_hours, description").eq("is_open", true).order("title");
-    const list = error ? [] : data || [];
-    $("#main").innerHTML = `
-      <section class="verify-hero join-hero">
-        <div class="vh-badge">${ic("users")}</div>
-        <h2>Work with ${esc(C.company.name)}</h2>
-        <p>${list.length ? "Choose a position, create your free account and apply." : "Thank you for your interest in joining our team."}</p>
-      </section>
-      ${list.length ? `<h3 class="home-h">Open Positions <span class="muted">(${list.length})</span></h3>
-        <div class="pos-grid">${list.map((p) => `<article class="pos-card"><h4>${esc(p.title)}</h4><div class="pos-co">${esc(p.company_name || C.company.name)}</div>
-          <div class="pos-meta">${num(p.monthly_salary) ? `<span>PHP ${peso(p.monthly_salary)} / month</span>` : ""}${p.duty_hours ? `<span>${esc(p.duty_hours)}</span>` : ""}</div>
-          ${p.description ? `<p>${esc(p.description)}</p>` : "<p></p>"}<button type="button" class="btn primary" data-join="${p.id}">Apply Now</button></article>`).join("")}</div>`
-      : `<div class="join-empty"><div class="je-ic">${ic("doc")}</div><h3>No open positions right now</h3>
-          <p>New jobs are posted here first. Check again soon.</p>
-          <div class="btnrow center"><a class="btn primary" href="#contact">${ic("mail")} Contact Us</a><a class="btn" href="#dashboard">Back to Sign In</a></div></div>`}`;
-    $$("[data-join]").forEach((b) => (b.onclick = () => {
-      keepApply(b.dataset.join);
-      if (!S.session) { toast("Create your free account to apply. Already have one? Sign in."); location.hash = "signup"; return; }
-      location.hash = "dashboard";
-    }));
-  };
-
-  // ======================================================================
   // Job applicant portal (new sign-ups that are not employees yet)
   // ======================================================================
   let applicantTimer = null;
@@ -379,9 +350,8 @@
     const apps = await sb.from("job_applications").select("*").eq("profile_id", meId()).order("created_at", { ascending: false });
     if (apps.error) { $("#main").innerHTML = `<div class="empty">Job applications are not available yet. Try again later.</div>`; return; }
     const last = (apps.data || [])[0];
-    if (last && last.status !== "rejected") { keepApply(""); return applicantStatus(last); }
+    if (last && last.status !== "rejected") return applicantStatus(last);
     // 3.24: no job applications on the portal any more: the Director adds the employee (or links this account)
-    keepApply("");
     $(".band h1").textContent = "Welcome";
     // 3.25: an employee profile waiting for the Director's approval
     const mine = await sb.from("employees").select("employee_no, approval_status").eq("profile_id", meId()).maybeSingle();
