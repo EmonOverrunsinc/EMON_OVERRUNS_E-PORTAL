@@ -4456,10 +4456,10 @@ body:has(.chat-panel.open) .band-back { display: none !important; }
 #main .cust-hero > .ch-band-tag .md-mini .mm b { color: #fff; font-size: 11px !important; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
 #main .cust-hero .ch-sub:empty { display: none; }
 #main .cust-hero .ch-pic { align-self: start; align-content: start; }  #main .cust-hero .ch-tags { margin-top: 2px !important; } /* 3.99.318: NOT VERIFIED right under Add Photo */
-/* 3.99.321: CLOSED ACCOUNT in the red band, on the right */
-#main .cust-hero > .ch-band-closed { position: absolute; right: 16px; top: 14px; z-index: 3; display: grid; justify-items: end; gap: 2px; text-align: right; color: #fff; max-width: 62%; }
-#main .cust-hero > .ch-band-closed b { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
-#main .cust-hero > .ch-band-closed span { font: 700 10px/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; opacity: .95; }
+/* 3.99.928: CLOSED ACCOUNT in a red line of its own (it was white on white, over the name) */
+#main .cust-hero > .ch-band-closed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; padding: 9px 14px; border-radius: 10px; background: #fdecea; color: #b3261e; }
+#main .cust-hero > .ch-band-closed b { font-size: 13px; }
+#main .cust-hero > .ch-band-closed span { font-size: 12px; font-weight: 600; }
 /* 3.99.323: the Public ID in one line on the QR card (iPad / computer); the label under the QR, not over it */
 /* 3.99.324: unread stands out, read is quiet (notifications and the portal chat) */
 .mail-item { border-left: 3px solid transparent; }
@@ -8848,6 +8848,7 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
    The title of a record in full on the phone, the lines of a list never more than three, rows of buttons of one size. */
 @media screen {
   .band h1 .h-k > i { font-style: normal; }
+  #main :is(input, textarea)::placeholder { font-weight: 400; }
   #main #ivTiles .v { overflow: visible; text-overflow: clip; }
   .sb-step .dot { z-index: 1; } /* the line between two steps goes behind the number */
   #main .fields > span:nth-child(even):empty::before { content: "—"; color: var(--eo-soft); }

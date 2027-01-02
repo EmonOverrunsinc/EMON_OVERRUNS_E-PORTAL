@@ -1388,7 +1388,7 @@
   function closedInfo(c, orders = [], evs = []) {
     const no = closeNo(c), at = closedAt(c, orders, evs);
     const bl = no ? no.replace(/^[A-Z]{2,4}-/, "BL-") : `BL-${String(c.account_no || "").replace(/^[A-Z]+-/, "")}`;
-    return `<div class="ch-band-closed"><b>❌ CLOSED ACCOUNT</b>${no && !no.startsWith("BL-") ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
+    return `<div class="ch-band-closed"><b>CLOSED ACCOUNT</b>${no && !no.startsWith("BL-") ? `<span>${esc(no)}</span>` : ""}${at ? `<span>CLOSED ${esc(mdy(at))}</span>` : ""}<span>BLACKLIST NO ${esc(bl)}</span></div>`;
   }
   // Suspended / closed accounts are marked for everyone who opens them.
   function statusBanner(c, orders = [], evs = []) {
@@ -1486,10 +1486,10 @@
       ${acAt >= 0 && !closed ? custBalance(c, b, invs.data || [], pays.data || []) : ""}
       ${(fu.html || acAt >= 0) && !closed ? "" : `<div class="due-card ${closed && num(b.balance_due) > 0.004 ? "closed" : num(b.balance_due) > 0 ? "warn" : num(b.balance_due) < 0 ? "credit" : "ok"}"><div><div class="k">Balance Due</div><div class="v">PHP ${peso(b.balance_due)}</div></div>
         <small>${closed ? (num(b.balance_due) > 0.004 ? "CLOSED ACCOUNT · only payments are taken until this balance is paid" : "CLOSED ACCOUNT · nothing is due · nothing more can be recorded") : num(b.balance_due) > 0 ? "Amount the customer still owes" : num(b.balance_due) < 0 ? `Overpaid · PHP ${peso(-num(b.balance_due))} is ready for the customer's next invoice (used automatically)` : "Nothing due · fully paid"} · see Details for the full summary</small></div>`}
-      ${acAt >= 0 && !closed ? "" : fu.html}
+      ${acAt >= 0 || closed ? "" : fu.html}
       <div class="actionbar">
         ${canInvoice ? `<a class="btn primary" href="#newinvoice/${c.id}">${ic("plus")} Record Invoice</a>` : ""}
-        ${isStaff() && c.phone && !fu.html ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
+        ${isStaff() && c.phone && (!fu.html || closed) ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${ic("call")} Call</a>` : ""}
         ${canPay ? `<a class="btn" href="#newpayment/${c.id}">${ic("plus")} Record Payment</a>` : ""}
         ${canMemo ? `<a class="btn" href="#newcreditmemo/${c.id}">${ic("plus")} Credit Memo</a>` : ""}
         ${c.status === "active" && !held && E.canWrite("eooffice") && E.customerOrdersOf ? `<a class="btn" href="#newcustorder/${c.id}">${ic("box")} Purchase Order</a>` : ""}
