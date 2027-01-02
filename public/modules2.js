@@ -892,8 +892,8 @@ $("#paSlips", d).innerHTML = e ? `<div class="pa-total"><small>Account Balance</
     const st = legacy || p.status === "paid" ? ["paid", "WITHDRAWN", legacy ? mdy(p.pay_date) : "IN FULL"] : p.status === "partial" ? ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)} LEFT`] : p.status === "waiting" ? ["unpaid", "WAITING", "NOT APPROVED YET"] : ["paid", "IN ACCOUNT", `PHP ${peso(p.balance)}`];
     // Two full columns of 4, the long values at the left. The month is in the title already: a line here only without an SSS number.
     const fields = [["Salary No", p.payslip_no], [legacy ? "Pay Date" : "Issue Date", mdy(p.pay_date)], ["Employee", fullName(em)], ["Employee No", em.employee_no],
-      ["Position", String(em.position || "").toUpperCase()], sssNo ? ["SSS No", sssNo] : ["For Month", monthText(p.period_month)], ["Issued By", p.created_by_name], ["Status", (SLIP_ST[p.status] || SLIP_ST.paid)[1], "st-" + st[0]]];
-    const f = (x) => `<span>${esc(x[0])}</span><b class="${x[2] || ""}">${esc(x[1] || "—")}</b>`;
+      ["Position", String(em.position || "").toUpperCase()], sssNo ? ["SSS No", sssNo] : ["For Month", monthText(p.period_month)], ["Issued By", p.created_by_name], ["TRX ID", "", "", p.id]];
+    const f = (x) => `<span>${esc(x[0])}</span><b class="${x[2] || ""}"${x[3] ? ` data-trx="${esc(x[3])}"` : ""}>${esc(x[1] || "—")}</b>`;
     const rows = (list, none) => (list.length ? list.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${peso(v)}</td></tr>`).join("") : `<tr><td>${none}</td><td class="num">0.00</td></tr>`) + "<tr><td>&nbsp;</td><td></td></tr>".repeat(lines - Math.max(1, list.length));
     const last = (pays || []).slice(-1)[0];
     const prep = E.stampOf ? E.stampOf(p.created_by, p.created_by_name || "") : { name: p.created_by_name || "" };
