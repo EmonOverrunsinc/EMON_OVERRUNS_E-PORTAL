@@ -1258,7 +1258,7 @@
     const v = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
     return `${E.printHead("WITHDRAWAL SLIP", `<img src="${E.pdf417DataUrl(`EMONPS|${nos[0]}|${nos[0]}`)}" alt="" class="ph-bar"><div class="mono">${esc(nos[0])}</div>`)}
       ${E.box("Account", `<div class="pgrid2">${c("Account Name", fullName(em), "hl")}<div class="pcell wv-eoid"><div class="pl">EOID (write by hand)</div><div class="wv-line"></div></div></div>
-        <div class="prow3">${c("Withdrawal No", nos.map((x, i) => (i ? x.split("-").pop() : x)).join(", "))}${c("Date", mdy(w.pay_date))}${c("Method", [to?.bank || w.method, to?.number || w.reference_no].filter(Boolean).join(" · "))}</div>
+        <div class="prow3">${c("Withdrawal No", nos.map((x, i) => (i ? x.split("-").pop() : x)).join(", "))}${c("Date", mdy(w.pay_date))}${c("Method", [to?.bank || w.method, String(to?.number || "").replace(/[ -]/g, (x) => (x === " " ? "\u00a0" : "\u2011")) || w.reference_no].filter(Boolean).join(" · "))}</div>
         <div class="prow3">${c("From Salary Of", months.join(", "))}${c("Balance Before (PHP)", peso(w.balance_before))}${c("Balance After (PHP)", peso(left))}</div>`)}
       <div class="net-print"><span>AMOUNT TO WITHDRAW</span><b>PHP ${peso(w.amount)}</b></div>
       <div class="sr-words">${esc(words(w.amount))}</div>
