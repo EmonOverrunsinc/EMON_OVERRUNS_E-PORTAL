@@ -759,7 +759,7 @@
   // and address, the document TITLE on the right with a gold line, the codes (barcode / QR) in a white box; a gold rule
   function printHead(title, rightHtml = "") {
     return `<div class="ph ph2">
-      <div class="ph-left"><span class="ph-logo-ring">${E.logoHtml("ph-logo")}</span><div><div class="ph-co">${esc(C.company.name)}</div>
+      <div class="ph-left"><span class="ph-logo-ring">${E.logoHtml("ph-logo")}</span><div><div class="ph-co">${E.nameHtml()}</div>
         ${C.company.tagline ? `<div class="ph-tag">${esc(C.company.tagline)}</div>` : ""}
         <div class="ph-addr">${esc(C.company.letterhead || C.company.address.join(", "))}<br>${esc(C.company.email)}${E.siteText()}</div></div></div>
       <div class="ph-mid${String(title).length > 16 ? " long" : ""}"><div class="ph-title">${esc(title)}</div><i class="ph-gl"></i></div>

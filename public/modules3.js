@@ -861,7 +861,7 @@
   // messages one after another stay together, a like in one tap.
   const CH = { other: null, contacts: [], msgs: [], last: new Map(), lastKey: "", shown: null, sending: Promise.resolve(), timer: null, tick: 0, busy: false };
   const SYS_NAME = `EMON OVERRUNS ONE<span class="vbadge sm" title="Verified">${ic("check")}</span>`;
-  const SYS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp?v=3" alt=""></span>';
+  const SYS_LOGO = '<span class="cp-av cp-app"><img src="brand/app-logo.webp?v=4" alt=""></span>';
   // ======================================================================
   // 3.99.847: OFFICE PHONES (SQL 343). A Call button opens Linphone with the short number of the person (sip:102@the
   // Ubuntu PC, free, inside the office network), or the phone's own dialler with a normal number (tel:, the SIM of the

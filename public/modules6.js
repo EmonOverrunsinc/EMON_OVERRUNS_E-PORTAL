@@ -993,7 +993,7 @@
     const sign = unpaid(v) ? ["ISSUED BY", v.created_by_name] : ["RECEIVED BY", v.received_by || v.paid_by_name || v.created_by_name];
     const f = (x) => `<span>${esc(x[0])}</span><b class="${x[2] || ""}${x[3] ? " w" : ""}">${esc(x[1] || "—")}</b>`;
     return `<div class="cvr">
-      <div class="cvr-head"><div class="cvr-co">${E.logoHtml("cvr-logo")}<div><b>${esc(C.company.name)}</b><small class="tag">${esc(C.company.tagline || "")}</small>
+      <div class="cvr-head"><div class="cvr-co">${E.logoHtml("cvr-logo")}<div><b>${E.nameHtml()}</b><small class="tag">${esc(C.company.tagline || "")}</small>
         <small>${esc(C.company.address.join(", "))} · ${esc(C.company.email)}${E.siteText()}</small></div></div>
         <div class="cvr-stamp ink-stamp ${st[0]}"><b>${st[0] === "paid" ? `<svg class="st-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}${st[1]}</b><small>${esc(st[2])}</small></div></div>
       ${isCardFee(v) ? `<div class="cvr-title">EOID APPLICATION</div><div class="cvr-sub cvr-box"><b>${esc(v._card?.kind || "NEW")} EOID CARD FEE</b></div>`
