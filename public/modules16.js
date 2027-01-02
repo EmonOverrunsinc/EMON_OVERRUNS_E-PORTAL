@@ -347,6 +347,31 @@
     if (fp) fp.onclick = async () => { fp.disabled = true; msg("Touch the fingerprint reader…"); const f = await E.fingerprintCheck(); fp.disabled = false; if (f.ok) send(""); else msg(f.why); };
     setTimeout(() => $("#opIn", m.el)?.focus(), 60);
   });
+  // 3.99.906 (SQL 363): WHO ARE YOU: the own 6-digit passcode, or without one the login password or the fingerprint. The server
+  // checks it together with what is asked: run(passcode or null, password) > { data: { ok, why }, error }
+  E.verifyMe = async (title, run) => {
+    const byPassword = () => withPassword(title, "Enter your <b>login password</b>.", "Verify", (pin) => run(null, pin));
+    const st = await Promise.resolve(sb.rpc("passcode_state")).then((r) => r.data, () => null);
+    if (!st?.on) return byPassword();
+    const how = await new Promise((resolve) => {
+      let out = null;
+      const m = E.modal(title, `<div class="pc-pad me-pad"><p class="me-say" role="status">Enter Your Passcode</p><div class="pc-box"></div></div>`,
+        `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn" data-pw>${ic("key")} Use Password</button>`, { cls: "vp-modal", onClose: () => resolve(out) });
+      const say = (t, bad) => { const p = $(".me-say", m.el); if (p) { p.textContent = t; p.classList.toggle("bad", !!bad); } };
+      $("[data-x]", m.el).onclick = () => m.close();
+      $("[data-pw]", m.el).onclick = () => { out = "password"; m.close(); };
+      E.passPad($(".pc-box", m.el), async (code) => {
+        say("Checking…");
+        const { data, error } = await Promise.resolve(run(code, null)).catch((e) => ({ error: e }));
+        if (!m.el.isConnected) { if (data?.ok) out = data; return true; }
+        if (data?.ok) { out = data; m.close(); return true; }
+        if (data?.password) { toast(data.why, true); out = "password"; m.close(); return false; }
+        say(error ? E.whyText(error) : data?.why || "Not confirmed.", true);
+        return false;
+      });
+    });
+    return how === "password" ? byPassword() : how;
+  };
   const copy = (text, done) => navigator.clipboard?.writeText(text).then(() => toast(done), () => toast("Could not copy. Write it down.", true));
   function codesWin(codes) {
     const m = E.modal("Recovery Codes", `<div class="otp-win"><p>Lost your phone? One of these codes opens your login. Each works <b>one time</b>. Keep them away from your phone. They are shown only now.</p>
