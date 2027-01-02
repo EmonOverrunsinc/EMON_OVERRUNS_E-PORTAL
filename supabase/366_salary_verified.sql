@@ -273,7 +273,7 @@ drop trigger if exists zzz_salary_settle on public.salary_checks;
 create trigger zzz_salary_settle after update of status on public.salary_checks for each row when (new.status = 'approved' and old.status is distinct from new.status) execute function private.salary_settle_new();
 
 -- ---------- 5. the other places ----------
-do $$ declare d text; g text; f text; begin
+do $$ declare d text; g text; f text; u text; begin
   -- a correction is not a withdrawal: not counted by the clearance
   d := replace(pg_get_functiondef('private.salary_check(uuid,numeric,text,uuid)'::regprocedure), chr(13), '');
   if position('CORRECTION' in d) = 0 then
@@ -282,17 +282,32 @@ do $$ declare d text; g text; f text; begin
     if length(g) < length(d) + 120 then raise exception 'salary_check is different on this server: send this message to Claude'; end if;
     execute g;
   end if;
-  -- the Budget
-  foreach f in array array['public.business_numbers'] loop
-    for d in select replace(pg_get_functiondef(p.oid), chr(13), '') from pg_proc p where p.oid::regproc::text in (f, replace(f, 'public.', '')) loop
-      if position('CORRECTION' in d) = 0 then
-        g := replace(d, 'and x.pay_date <= today and coalesce(x.method, '''') <> ''ID CARD FEE''', 'and x.pay_date <= today and coalesce(x.method, '''') not in (''ID CARD FEE'', ''CORRECTION'')
-    union all select (c.made_at at time zone ''Asia/Manila'')::date, ''salaries'', -c.amount from public.salary_fixes c where c.kind = ''credit'' and c.of_kind = ''debit'' and c.made_at >= first -- written as paid, but not given');
-        if g = d then raise exception 'business_numbers is different on this server: send this message to Claude'; end if;
-        execute g;
+  -- the Budget and the Analysis. SQL 342 (a salary counts in the month of its payslip) is put in first when it is not there; whatever
+  -- the live function looks like, the salaries are never stopped by it: the result line below says what was done
+  if to_regprocedure('public.business_numbers()') is not null then
+    d := replace(pg_get_functiondef('public.business_numbers()'::regprocedure), chr(13), '');
+    if position('CORRECTION' in d) = 0 then
+      if position('salary_day' in d) = 0 then
+        g := replace(d, 'select x.pay_date, ''salaries'', x.amount from public.salary_payments x where x.pay_date >= first and coalesce(x.method, '''') <> ''ID CARD FEE''',
+          'select y.salary_day, ''salaries'', x.amount from public.salary_payments x left join public.payslips s on s.id = x.payslip_id
+      cross join lateral (select case when s.period_month is null then x.pay_date else greatest(s.period_month, least(x.pay_date, (s.period_month + interval ''1 month - 1 day'')::date)) end salary_day) y
+      where y.salary_day >= first and x.pay_date <= today and coalesce(x.method, '''') <> ''ID CARD FEE''');
+        f := replace(g, 'select x.pay_date, ''salaries'', x.net_pay from public.payslips x where x.pay_date >= first and x.issued_at is null',
+          'select y.salary_day, ''salaries'', x.net_pay from public.payslips x
+      cross join lateral (select greatest(x.period_month, least(x.pay_date, (x.period_month + interval ''1 month - 1 day'')::date)) salary_day) y
+      where y.salary_day >= first and x.pay_date <= today and x.issued_at is null');
+        if g <> d and f <> g then d := f; end if;
       end if;
-    end loop;
-  end loop;
+      -- written as paid, but not given: a credit for a wrong withdrawal is taken off again
+      u := '
+    union all select (c.made_at at time zone ''Asia/Manila'')::date, ''salaries'', -c.amount from public.salary_fixes c where c.kind = ''credit'' and c.of_kind = ''debit'' and c.made_at >= first';
+      g := replace(d, 'coalesce(x.method, '''') <> ''ID CARD FEE''', 'coalesce(x.method, '''') not in (''ID CARD FEE'', ''CORRECTION'')' || u);
+      if g = d then g := regexp_replace(d, '\)\s*,\s*months as \(', '
+    union all select x.pay_date, ''salaries'', -x.amount from public.salary_payments x where x.pay_date >= first and x.method = ''CORRECTION''' || u || '),
+  months as ('); end if;
+      if g <> d then execute g; end if;
+    end if;
+  end if;
 end $$;
 
 revoke execute on function private.salary_locked(), private.salary_paper_locked(), private.salary_group(uuid), private.salary_edit_start(uuid, uuid[], text), private.salary_close_rule_after(uuid), private.salary_settle(uuid), private.salary_settle_new() from public, anon, authenticated;
@@ -301,4 +316,5 @@ grant execute on function public.salary_verify(uuid[]), public.salary_edit_credi
 commit;
 notify pgrst, 'reload schema';
 select case when to_regprocedure('public.salary_correct(uuid,text,numeric,text)') is not null and (select count(*) from pg_trigger where tgname = 'aa_salary_locked') = 2
-  then '366 OK - salary transactions: verified, edit before, correction after' else 'NOT READY - send this message to Claude' end as result;
+  then '366 OK - salary transactions: verified, edit before, correction after. Budget '
+    || (select case when position('CORRECTION' in f) = 0 then 'NOT CHANGED, send this to Claude' when position('salary_day' in f) = 0 then 'OK, by pay date' else 'OK, by salary month' end from pg_get_functiondef('public.business_numbers()'::regprocedure) f) else 'NOT READY - send this message to Claude' end as result;
