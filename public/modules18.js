@@ -171,7 +171,7 @@
       isAdmin() && ["Applications", apps.length, act.length ? `${act.length} to do` : "none to do", act.length ? "warn" : "", "#applications"],
       isAdmin() && ["ID Cards", cardOf.size, due.length ? `${due.length} to renew` : "none to renew", due.length ? "warn" : "", "#idcards"],
       !S.hideMoney && ["Monthly Payroll", `PHP ${peso(active.reduce((s, r) => s + num(r.monthly_salary), 0))}`, "active employees", "", "#payroll"],
-      !S.hideMoney && ["Salary Accounts", `PHP ${peso(unpaid)}`, unpaid > 0 ? "balance of all employees" : "nothing left", "", "#payroll"]]);
+      !S.hideMoney && ["Salary Accounts", `PHP ${peso(unpaid)}`, unpaid > 0 ? "balance of all employees" : "everything is withdrawn", "", "#payroll"]]);
     // TO DO (the Director): the applications that wait for the office, the cards to renew
     const todo = [...act.map((a) => [`#application/${a.id}`, "doc", a.name, a.status]),
       ...due.filter((r) => !r.app).map((r) => { const n = daysTo(r.card.valid_until); return [`#employee/${r.id}`, "clock", fullName(r), n < 0 ? "CARD EXPIRED" : `CARD ENDS IN ${n} DAY${n === 1 ? "" : "S"}`]; })];

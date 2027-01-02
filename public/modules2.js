@@ -595,7 +595,7 @@
     { label: "Salary No", get: (r) => r.payslip_no }, { label: "TRX ID", html: trxCell }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] || r.pay_type }, { label: "For Month", line: "title", get: (r) => monthText(r.period_month) },
     { label: "Issued", phone: false, get: (r) => mdy(r.pay_date) }, { label: "Deductions", key: "deductions", num: true, phone: false, get: (r) => peso(r.deductions) },
     { label: "Net Salary", key: "net_pay", num: true, line: "amount", get: (r) => peso(r.net_pay) }, { label: "Withdrawn", key: "paid", num: true, phone: false, get: (r) => peso(r.paid) },
-    { label: "Left", key: "balance", num: true, get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }
+    { label: "Due", key: "balance", num: true, get: (r) => peso(r.balance) }, { label: "Status", html: slipPill }
   ];
   const sum = (rows, k) => peso(rows.reduce((t, r) => t + num(r[k]), 0));
   const slipGrid = (rows, empty, cols = SLIP_COLS) => E.grid({ cols, rows, onRow: true, foot: { deductions: sum(rows, "deductions"), net_pay: sum(rows, "net_pay"), paid: sum(rows, "paid"), balance: sum(rows, "balance") }, empty });
@@ -1244,8 +1244,8 @@
         title: "Payroll Listing", range: `For the month of ${monthText(m)}`,
         cols: [{ label: "Salary No", nw: 1, get: (r) => r.payslip_no }, { label: "Employee", get: (r) => fullName(r.employees || {}) }, { label: "Type", get: (r) => PAY_TYPE[r.pay_type] },
           { label: "Deductions", num: true, get: (r) => peso(r.deductions) }, { label: "Net Salary", num: true, get: (r) => peso(r.net_pay) }, { label: "Withdrawn", num: true, get: (r) => peso(r.paid) },
-          { label: "Left", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
-        rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Withdrawn", sum(rows, "paid")]], total: ["Left In The Accounts", sum(rows, "balance")] }
+          { label: "Due", num: true, get: (r) => peso(r.balance) }, { label: "Status", nw: 1, get: (r) => (SLIP_ST[r.status] || SLIP_ST.paid)[1] }],
+        rows, summary: { title: "Summary (PHP)", rows: [["Net Salary", sum(rows, "net_pay")], ["Deductions", sum(rows, "deductions")], ["Withdrawn", sum(rows, "paid")]], total: ["Due", sum(rows, "balance")] }
       }));
     };
     load();
