@@ -671,7 +671,7 @@
           
           <div class="cv-prev" id="cvPrev"></div>
           <div class="btnrow"><label class="btn primary" for="cvoFile">${ic("camera")} ${v?.receipt_path ? "Change Receipt" : "Add Receipt"}</label><input type="file" id="cvoFile" hidden accept="image/*,application/pdf">
-            <label class="chk" id="cvWholeL" hidden><input type="checkbox" id="cvWhole"> Keep the whole picture (do not cut)</label></div></fieldset>
+            <label class="chk" id="cvWholeL" hidden><input type="checkbox" id="cvWhole"> Full Picture</label></div></fieldset>
       </div><div class="wfoot"><button type="button" class="btn" id="cvCancel">Cancel</button><button type="submit" class="btn primary">${v ? "Save" : "Save Collection Voucher"}</button></div></form>`);
     const here = E.stillHere();
     let orig = null, ready = null, pending = null, token = 0, shownUrl = ""; // the picture chosen, the cleaned copy to save, the cleaning that is running

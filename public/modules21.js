@@ -56,7 +56,7 @@
         $$("#mfFlow button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === at)));
         $("#mfRes").innerHTML = E.grid({ cols: [{ label: "Lot No", html: (r) => `<b class="mono nw">${esc(r.lot_no)}</b>` }, { label: "Lot", get: (r) => r.name }, { label: "Bought", num: true, get: (r) => qtyText(r.bought) },
           { label: "Received", num: true, get: (r) => qtyText(r.received) }, { label: "Completed", num: true, get: (r) => qtyText(r.completed) }, { label: "Boxes", num: true, get: (r) => qtyText(r.boxes) },
-          { label: "Shipped", num: true, html: (r) => `${qtyText(r.shipped)}${line(r)}` }, { label: "Cost per Pc (BDT)", num: true, get: (r) => (r.cost_pc == null ? "—" : peso(r.cost_pc)) }, { label: "Status", html: stepPill }],
+          { label: "Shipped", num: true, html: (r) => `${qtyText(r.shipped)}${line(r)}` }, { label: "Unit Cost (BDT)", num: true, get: (r) => (r.cost_pc == null ? "—" : peso(r.cost_pc)) }, { label: "Status", html: stepPill }],
           rows, onRow: true, empty: s ? "No lot waits at this step." : "No approved lots yet." });
         E.bindGrid($("#mfRes"), rows, (r) => (location.hash = "mfglot/" + r.id));
         E.setRecords(`Lots: ${rows.length}`);
@@ -67,7 +67,7 @@
       const m = await money;
       if (!here() || !m || !$("#mfPay")) return;
       const left = m.cost - m.paid;
-      $("#mfPay").innerHTML = `<a class="mf-pay" href="#modina"><strong>MODINA FASHION</strong><span><small>E-Bills</small><b>${bdt(m.cost)}</b></span><span><small>Paid</small><b>${bdt(m.paid)}</b></span><span class="${left > 0.004 ? "due" : ""}"><small>${left < -0.004 ? "Paid in advance" : "Left to pay"}</small><b>${bdt(Math.abs(left))}</b></span></a>`;
+      $("#mfPay").innerHTML = `<a class="mf-pay" href="#modina"><strong>MODINA FASHION</strong><span><small>E-Bills</small><b>${bdt(m.cost)}</b></span><span><small>Paid</small><b>${bdt(m.paid)}</b></span><span class="${left > 0.004 ? "due" : ""}"><small>${left < -0.004 ? "Paid in advance" : "Due"}</small><b>${bdt(Math.abs(left))}</b></span></a>`;
     }
     await load();
   };
@@ -99,13 +99,13 @@
       ${w ? `<div class="btnrow act-tiles">${btn("received", "warehouse", "Receive")}${btn("completed", "check", "Complete", left.completed > 0)}${btn("rejected", "x", "Reject", left.completed > 0)}${btn("boxed", "box", "Pack Boxes", left.boxed > 0)}${btn("shipped", "t_local_shipping", "Ship", left.shipped > 0)}${btn("cost", "wallet", "Add Cost")}${btn("closed", "lock", "Finish Lot", isAdmin() && l.step !== "done" && num(l.received) > 0)}</div>` : ""}
       ${closed ? `<div class="banner ok">${ic("check")} This lot is finished.</div>` : ""}
       <div class="mf-two">
-        <section class="box"><h3>Cost of one piece</h3><div class="in mf-cost">
+        <section class="box"><h3>Cost Breakdown</h3><div class="in mf-cost">
           <p>Price of the ${qtyText(l.received)} pcs received<span>${bdt(price)}</span></p>${byCost.map(([k, v]) => `<p>${esc(k)}<span>${bdt(v)}</span></p>`).join("")}
           <p>Good pcs<span>${qtyText(good(l))}</span></p><p class="tot">Cost per piece<b>${l.cost_pc == null ? "—" : bdt(l.cost_pc)}</b></p></div></section>
-        <section class="box"><h3>The lot${E.canOpen("po") ? `<a href="#po/${esc(l.id)}" class="box-link">Lot Purchase ${ic("next")}</a>` : ""}</h3><div class="in mf-cost">
+        <section class="box"><h3>Lot Details${E.canOpen("po") ? `<a href="#po/${esc(l.id)}" class="box-link">Lot Purchase ${ic("next")}</a>` : ""}</h3><div class="in mf-cost">
           <p>Bought<span>${mdy(l.date)}</span></p>${(l.items || []).map((x) => `<p>${esc([x.item, x.brand].filter(Boolean).join(" · "))}<span>${qtyText(x.qty)} pcs</span></p>`).join("")}</div></section>
       </div>
-      ${l.bills.length ? `<section class="box"><h3>E-Bills of this lot</h3><div class="mf-grid" id="mfBills">${E.grid({ cols: [{ label: "E-Bill", html: (b) => `<b class="mono nw">${esc(b.batch || b.bill_no)}</b>` }, { label: "Ship Date", get: (b) => mdy(b.ship_date) || "—" }, { label: "Boxes", num: true, get: (b) => qtyText(b.boxes) },
+      ${l.bills.length ? `<section class="box"><h3>E-Bills</h3><div class="mf-grid" id="mfBills">${E.grid({ cols: [{ label: "E-Bill", html: (b) => `<b class="mono nw">${esc(b.batch || b.bill_no)}</b>` }, { label: "Ship Date", get: (b) => mdy(b.ship_date) || "—" }, { label: "Boxes", num: true, get: (b) => qtyText(b.boxes) },
         { label: "Arrived", num: true, get: (b) => qtyText(b.arrived) }, { label: "Sold", num: true, get: (b) => qtyText(b.sold) }, { label: "Status", html: (b) => E.ebillPill(b.status) }], rows: l.bills, onRow: E.canOpen("stockbill"), limit: 0 })}</div></section>` : ""}
       <section class="box"><h3>Entries</h3><div class="mf-grid" id="mfLog">${E.grid({ cols: [{ label: "Date", get: (e) => mdy(e.day) }, { label: "Step", html: (e) => `<b>${KIND[e.kind]}</b>` }, { label: "Details", html: what, wrap: true }, { label: "Amount (BDT)", num: true, get: (e) => (e.kind === "cost" ? peso(e.amount) : "") },
         { label: "By", get: (e) => e.by || "" }, ...(E.canWrite("manufacturing") ? [{ label: "", html: (e) => (e.kind === "shipped" && !e.bill_no ? `<button type="button" class="btn small" data-bill="${esc(e.id)}">Add E-Bill</button> ` : "") + (isAdmin() ? `<button type="button" class="btn small" data-undo="${esc(e.id)}">Take Back</button>` : "") }] : [])], rows: l.entries, empty: "Nothing recorded yet." })}</div></section>`;

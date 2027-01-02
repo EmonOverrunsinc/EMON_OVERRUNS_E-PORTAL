@@ -166,7 +166,7 @@
       if (a.wait > 0) { b.disabled = true; stopCount = countdown(b, a.wait, (t) => `Ask again in ${t}`, () => { b.disabled = false; b.textContent = "Ask Again"; }); }
       else { b.disabled = false; b.textContent = "Ask Again"; }
     };
-    box.innerHTML = `<form id="dvUse"><label class="fl" for="dvPin">Code from your trusted device</label><input type="text" id="dvPin" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+    box.innerHTML = `<form id="dvUse"><label class="fl" for="dvPin">Device Code</label><input type="text" id="dvPin" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
         <button type="submit" class="btn primary">${ic("check")} Open This Device</button></form>
       <div class="dev-or"><span>or</span></div>
       <button type="button" class="btn" id="dvScan">${ic("qr")} Scan the QR Code</button>
@@ -387,8 +387,8 @@
     const m = E.modal("Link Authenticator App", `<div class="otp-win"><p><b>1.</b> Open <b>Google Authenticator</b> or <b>Microsoft Authenticator</b>, press <b>+</b> and scan this.</p>
         <canvas class="dc-qr" aria-label="QR code for the authenticator app"></canvas>
         ${phone ? `<a class="btn" href="${esc(k.uri)}">${ic("key")} Open in My Authenticator App</a>` : ""}
-        <div class="otp-key"><small>Or type this key in the app</small><b>${esc(k.key.match(/.{1,4}/g).join(" "))}</b><button type="button" class="btn small ico" id="olCopy" title="Copy the key" aria-label="Copy the key">${ic("copy")}</button></div>
-        <form id="olF"><label for="olIn"><b>2.</b> Type the 6-digit code the app shows.</label><input type="text" id="olIn" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></form>
+        <div class="otp-key"><small>Setup Key</small><b>${esc(k.key.match(/.{1,4}/g).join(" "))}</b><button type="button" class="btn small ico" id="olCopy" title="Copy the key" aria-label="Copy the key">${ic("copy")}</button></div>
+        <form id="olF"><label for="olIn"><b>2.</b> 6-Digit Code</label><input type="text" id="olIn" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></form>
         <div class="vp-msg" id="olMsg" role="status"></div></div>`,
       `<button type="button" class="btn" data-x>Cancel</button><button type="submit" form="olF" class="btn primary" id="olGo">${ic("check")} Link</button>`, { cls: "dc-modal" });
     E.drawQr($(".dc-qr", m.el), k.uri);

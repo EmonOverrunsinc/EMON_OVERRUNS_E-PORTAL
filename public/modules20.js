@@ -53,7 +53,7 @@
     const show = (i) => {
       const m = months[i], left = m.in - m.out;
       $(".an-sel", el).setAttribute("x", f(L + cw * i));
-      $(".an-month", el).innerHTML = `<div class="an-mh"><b>${esc(monthText(m.m + "-01"))}</b><span>Left <b class="${left < 0 ? "neg" : ""}">${php(left)}</b></span></div><div class="an-sides">${side(m, IN, m.in, "Money in", "an-in")}${side(m, OUT, m.out, "Money out", "an-out")}</div>`;
+      $(".an-month", el).innerHTML = `<div class="an-mh"><b>${esc(monthText(m.m + "-01"))}</b><span>Balance <b class="${left < 0 ? "neg" : ""}">${php(left)}</b></span></div><div class="an-sides">${side(m, IN, m.in, "Money in", "an-in")}${side(m, OUT, m.out, "Money out", "an-out")}</div>`;
     };
     $$(".an-hit", el).forEach((r) => { r.onclick = () => show(+r.dataset.i); r.onpointerenter = (e) => { if (e.pointerType === "mouse") show(+r.dataset.i); }; });
     show(months.length - 1);
@@ -124,24 +124,24 @@
     const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], wk = (d.weekdays || []).map((w) => ({ l: WD[w.d - 1], v: num(w.avg) }));
     const best = wk.length > 1 ? wk.reduce((x, y) => (y.v > x.v ? y : x)) : null;
     $("#anBody").innerHTML = `
-      <div id="anCollect"></div><div id="anBlack"></div>${box(`To follow up <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
+      <div id="anCollect"></div><div id="anBlack"></div>${box(`Follow-ups <span class="an-n">${list.length}</span>`, "", followHtml(list), "an-follow")}
       <div id="anCredit"></div>
-      <div class="an-kpis">${kpi("Money in this month", now.in, change(now.in, total(was, IN)))}${kpi("Money out this month", now.out, change(now.out, total(was, OUT), false))}
-        ${kpi("Left this month", now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customers owe", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
-      ${box("Money in and out", `<i class="an-key an-in"></i>Money in <i class="an-key an-out"></i>Money out`, `<div id="anMoney"><div class="an-month" aria-live="polite"></div></div>
-        <details class="an-table"><summary>Show as a table</summary>${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m + "-01") }, { label: "Money In", num: true, get: (r) => peso(r.in) }, { label: "Money Out", num: true, get: (r) => peso(r.out) }, { label: "Left", num: true, get: (r) => peso(r.in - r.out) }], rows: [...months].reverse(), limit: 0 })}</details>`)}
-      ${box("Payments recorded twice?", "", `<div id="anTwice">${busy()}</div>`)}
+      <div class="an-kpis">${kpi(`Money In · ${monthText(d.day)}`, now.in, change(now.in, total(was, IN)))}${kpi(`Money Out · ${monthText(d.day)}`, now.out, change(now.out, total(was, OUT), false))}
+        ${kpi(`Balance · ${monthText(d.day)}`, now.in - now.out, `<span class="an-ch">in minus out, to date</span>`)}${kpi("Customer Balance", owed, `<span class="an-ch ${late ? "bad" : ""}">${php(late)} overdue</span>`)}</div>
+      ${box("Cash Flow", `<i class="an-key an-in"></i>Money in <i class="an-key an-out"></i>Money out`, `<div id="anMoney"><div class="an-month" aria-live="polite"></div></div>
+        <details class="an-table"><summary>Table View</summary>${E.grid({ cols: [{ label: "Month", get: (r) => monthText(r.m + "-01") }, { label: "Money In", num: true, get: (r) => peso(r.in) }, { label: "Money Out", num: true, get: (r) => peso(r.out) }, { label: "Balance", num: true, get: (r) => peso(r.in - r.out) }], rows: [...months].reverse(), limit: 0 })}</details>`)}
+      ${box("Duplicate Payments", "", `<div id="anTwice">${busy()}</div>`)}
       <div class="an-two">
-        ${box("Unpaid invoices by age", `${qtyText(a.invoices)} invoice${num(a.invoices) === 1 ? "" : "s"} · ${qtyText(a.customers)} customer${num(a.customers) === 1 ? "" : "s"}`,
-          bars([["Not due yet", a.soon], ["1 to 30 days late", a.d30], ["31 to 60 days late", a.d60], ["61 to 90 days late", a.d90], ["Over 90 days late", a.over]].map(([l, v]) => ({ l, v: num(v) }))))}
-        ${wk.length ? box("Store sales by day of the week", best ? `Best day: <b>${best.l}</b> · average of the last 12 weeks` : "Average of the last 12 weeks", bars(wk)) : ""}
+        ${box("Invoice Aging", `${qtyText(a.invoices)} invoice${num(a.invoices) === 1 ? "" : "s"} · ${qtyText(a.customers)} customer${num(a.customers) === 1 ? "" : "s"}`,
+          bars([["Not Due", a.soon], ["1 to 30 days late", a.d30], ["31 to 60 days late", a.d60], ["61 to 90 days late", a.d90], ["Over 90 days late", a.over]].map(([l, v]) => ({ l, v: num(v) }))))}
+        ${wk.length ? box("Weekday Sales", best ? `Best day: <b>${best.l}</b> · average of the last 12 weeks` : "Average of the last 12 weeks", bars(wk)) : ""}
       </div>
-      ${st.length ? box("Stores this month", `At this pace the month ends at about <b>${php(pace)}</b> in sales (${php(sold)} so far)`, `<div id="anStores">${E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b>` }, { label: "Sales", num: true, get: (r) => peso(r.now) },
-        { label: "Same Days Last Month", num: true, get: (r) => peso(r.before) }, { label: "Change", html: (r) => change(r.now, r.before) }, { label: "Expenses", num: true, get: (r) => peso(r.costs) }, { label: "Average a Day", num: true, get: (r) => peso(r.avg) }], rows: st, onRow: true, limit: 0 })}</div>`) : ""}
-      ${box("Best customers", "Invoices of the last 12 months", `<div id="anTop">${E.grid({ cols: [{ label: "Customer", html: (r) => `<b>${esc(r.name)}</b>` }, { label: "Invoices", num: true, get: (r) => qtyText(r.n) }, { label: "Bought", num: true, get: (r) => peso(r.total) },
+      ${st.length ? box("Store Sales", `At this pace the month ends at about <b>${php(pace)}</b> in sales (${php(sold)} so far)`, `<div id="anStores">${E.grid({ cols: [{ label: "Store", html: (r) => `<b>${esc(r.code)}</b>` }, { label: "Sales", num: true, get: (r) => peso(r.now) },
+        { label: "Last Month to Date", num: true, get: (r) => peso(r.before) }, { label: "Change", html: (r) => change(r.now, r.before) }, { label: "Expenses", num: true, get: (r) => peso(r.costs) }, { label: "Daily Average", num: true, get: (r) => peso(r.avg) }], rows: st, onRow: true, limit: 0 })}</div>`) : ""}
+      ${box("Top Customers", "Last 12 months", `<div id="anTop">${E.grid({ cols: [{ label: "Customer", html: (r) => `<b>${esc(r.name)}</b>` }, { label: "Invoices", num: true, get: (r) => qtyText(r.n) }, { label: "Bought", num: true, get: (r) => peso(r.total) },
         { label: "Share", num: true, get: (r) => `${num(d.customers_total) ? ((num(r.total) / num(d.customers_total)) * 100).toFixed(0) : 0}%` }, { label: "Unpaid", num: true, get: (r) => peso(r.unpaid) }], rows: d.top_customers || [], onRow: true, limit: 0, empty: "No invoices in the last 12 months." })}</div>`)}
-      ${(d.quiet || []).length ? box("Customers who stopped buying", "Bought 3 times or more, but nothing for 45 days", `<div id="anQuiet">${E.grid({ cols: [{ label: "Customer", html: (r) => `<b>${esc(r.name)}</b>` }, { label: "Last Invoice", get: (r) => mdy(r.last) }, { label: "Days Ago", num: true, get: (r) => qtyText(r.days) }, { label: "Bought in All", num: true, get: (r) => peso(r.total) }], rows: d.quiet, onRow: true, limit: 0 })}</div>`) : ""}
-      ${num(stock.boxes) ? box("Boxes in stock", `${qtyText(stock.boxes)} box${num(stock.boxes) === 1 ? "" : "es"} · ${qtyText(stock.pcs)} pcs${num(stock.old) ? ` · <b>${qtyText(stock.old)} here for more than 60 days</b>` : ""} · <a href="#boxsheet">Open Box Sheet</a>`,
+      ${(d.quiet || []).length ? box("Inactive Customers", "No order for 45 days", `<div id="anQuiet">${E.grid({ cols: [{ label: "Customer", html: (r) => `<b>${esc(r.name)}</b>` }, { label: "Last Invoice", get: (r) => mdy(r.last) }, { label: "Days Ago", num: true, get: (r) => qtyText(r.days) }, { label: "Total Bought", num: true, get: (r) => peso(r.total) }], rows: d.quiet, onRow: true, limit: 0 })}</div>`) : ""}
+      ${num(stock.boxes) ? box("Box Stock", `${qtyText(stock.boxes)} box${num(stock.boxes) === 1 ? "" : "es"} · ${qtyText(stock.pcs)} pcs${num(stock.old) ? ` · <b>${qtyText(stock.old)} here for more than 60 days</b>` : ""} · <a href="#boxsheet">Open Box Sheet</a>`,
         bars((stock.products || []).map((p) => ({ l: p.product, v: num(p.boxes), t: `${qtyText(p.boxes)} box${num(p.boxes) === 1 ? "" : "es"}` })))) : ""}`;
     const go = (id, rows, page) => { const el = $(id); if (el) E.bindGrid(el, rows, (r) => (location.hash = `${page}/${r.id}`)); };
     go("#anStores", st, "outlet"); go("#anTop", d.top_customers || [], "customer"); go("#anQuiet", d.quiet || [], "customer");
@@ -180,7 +180,7 @@
   const BUDGET_MARK = { ok: ["paid", "OK"], near: ["pending", "ALMOST USED"], over: ["overdue", "OVER"], none: ["draft", "NO BUDGET"] };
   const budgetBar = (a) => `<i class="bg-bar ${a.state}"><u style="width:${Math.min(100, a.used).toFixed(1)}%"></u></i>`;
   const budgetTop = (a) => (a.state === "none" ? `<div class="bg-left"><small>Spent</small><b>${bphp(a.spent)}</b></div>`
-    : `<div class="bg-left ${a.state}"><small>${a.left < 0 ? "Over the budget" : "Left to spend"}</small><b>${bphp(Math.abs(a.left))}</b></div>${budgetBar(a)}
+    : `<div class="bg-left ${a.state}"><small>${a.left < 0 ? "Over the budget" : "Budget Balance"}</small><b>${bphp(Math.abs(a.left))}</b></div>${budgetBar(a)}
       <p class="bg-of"><span>Spent <b>${bphp(a.spent)}</b></span><span>Budget <b>${bphp(a.budget)}</b></span></p>`);
   V.budget = async (month) => {
     const boss = !!E.S.mainDirector;
@@ -221,9 +221,9 @@
     $("#bgBody").innerHTML = `
       <div class="bg-top"><div class="bg-month">${d.month > nextMonth(now, -11) ? go(nextMonth(d.month, -1), "back") : ""}<span><b>${esc(monthText(d.month))}</b>${d.month === now ? `<small>day ${day} of ${days}</small>` : ""}</span>${d.month <= now ? go(nextMonth(d.month, 1), "next") : ""}</div>
         ${d.open ? `<button type="button" class="btn primary" data-bg="all">${ic("edit")} ${d.saved ? "Change All" : "Make All Budgets"}</button>` : ""}</div>
-      <section class="bg-card bg-all ${all.state}"><div><h3>All Together</h3>${all.budget ? budgetTop(all) : `<p class="bg-none">${d.open ? "No budget for this month yet. Press <b>Make All Budgets</b>: the average of your last 3 months is filled in for you." : boss ? "No budget was made for this month." : "No budget for this month yet."}</p>`}</div>
+      <section class="bg-card bg-all ${all.state}"><div><h3>Total Budget</h3>${all.budget ? budgetTop(all) : `<p class="bg-none">${d.open ? "No budget for this month yet. Press <b>Make All Budgets</b>: the average of your last 3 months is filled in for you." : boss ? "No budget was made for this month." : "No budget for this month yet."}</p>`}</div>
         <div class="bg-side">${all.budget && loose ? `<p><span>Spent without a budget</span><b>${bphp(loose)}</b></p>` : ""}${all.budget ? "" : `<p><span>Spent</span><b>${bphp(loose)}</b></p>`}
-          ${boss ? `<p><span>Money in</span><b>${bphp(goal.spent)}</b></p>${num(goal.budget) ? `<p><span>Money in goal</span><b>${bphp(goal.budget)}</b></p>` : ""}` : "<p><span>Salaries are not included</span></p>"}</div></section>
+          ${boss ? `<p><span>Money in</span><b>${bphp(goal.spent)}</b></p>${num(goal.budget) ? `<p><span>Monthly Goal</span><b>${bphp(goal.budget)}</b></p>` : ""}` : "<p><span>Salaries are not included</span></p>"}</div></section>
       <h2 class="bg-h">Office Budget</h2>
       <section class="bg-card bg-office ${office.state}"><div>${head(office, "shield")}${budgetTop(office)}<footer>${edit(office)}${lines.some((l) => l.line === "expenses") ? `<a class="btn small" href="#officeledger/${esc(d.month)}">${ic("receipt")} Office Ledger</a>` : ""}</footer></div><div>${office.lines.map(line).join("")}</div></section>
       <h2 class="bg-h">Store Budgets</h2>
@@ -245,7 +245,7 @@
       `<button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="bgSave">${ic("check")} Save</button>`);
     const val = (i) => $(`#bg${i}`, m.el).value.trim();
     const sums = () => { const out = lines.reduce((t, l, i) => t + (l.line === "in" ? 0 : num(val(i))), 0), g = lines.findIndex((l) => l.line === "in"), goal = g < 0 ? 0 : num(val(g));
-      $(".bg-sum", m.el).innerHTML = lines.length < 2 ? "" : `Budget <b>${bphp(out)}</b>${goal ? ` · Left from the goal <b>${bphp(goal - out)}</b>` : ""}`; };
+      $(".bg-sum", m.el).innerHTML = lines.length < 2 ? "" : `Budget <b>${bphp(out)}</b>${goal ? ` · Goal Balance <b>${bphp(goal - out)}</b>` : ""}`; };
     m.el.oninput = sums; sums();
     $("[data-x]", m.el).onclick = m.close;
     $("#bgSave", m.el).onclick = async (e) => {
@@ -332,7 +332,7 @@
         { label: "Note", wrap: true, get: (x) => [x.valid_days ? `${x.bill_no} · ${E.net.state(x).text}` : "", x.note].filter(Boolean).join(" · ") }, { label: "Receipt", html: (x) => ((x.salary ? x.signed : filesOf(x).length) ? E.pill("paid", "YES") : "") }, { label: "Status", html: (x) => (x.salary ? E.pill("paid", "PAID") : x.status === "cancelled" ? E.pill("overdue", "CANCELLED") : x.corrected_at ? E.recMark("fix") : "") },
         { label: "Amount", num: true, html: (x) => (x.status === "cancelled" ? `<s>${bpeso(x.amount)}</s>` : `<b>${bpeso(x.amount)}</b>`) }, { label: "Total", num: true, get: (x) => bpeso(x.run) }], rows, onRow: true, limit: 50, empty: write ? "No expense yet. Press Add Expense." : "No expense in this month." })}</div>
       ${boss ? "" : `<p class="ol-say">Salaries are counted by themselves. Do not write them here.</p>`}
-      ${also.length ? `<h2 class="bg-h">Also in the Office Budget</h2><section class="bg-card"><p class="ol-say">Counted from their own pages. Do not write them here again.</p><div class="bg-list">${also.map((l) => `<p><span>${esc(l.label)}</span><b>${bphp(l.spent)}</b></p>`).join("")}</div></section>` : ""}`;
+      ${also.length ? `<h2 class="bg-h">Other Expenses</h2><section class="bg-card"><p class="ol-say">Counted from their own pages. Do not write them here again.</p><div class="bg-list">${also.map((l) => `<p><span>${esc(l.label)}</span><b>${bphp(l.spent)}</b></p>`).join("")}</div></section>` : ""}`;
     if ($("#olAdd")) $("#olAdd").onclick = () => officeExpense(null, m, null, bills !== undefined);
     if ($("#olNet")) $("#olNet").onclick = () => {
       const last = inet.last, pay = (conn) => officeExpense(null, m, last ? { ...last, amount: E.eyeOpen() ? last.amount : "", conn } : { conn }, true), done = () => V.officeledger(m);
@@ -404,12 +404,12 @@
       if (!x && E.S.mainDirector) {
         const at = new Date(`${data.date}T12:00:00`), near = (by) => { const d = new Date(at); d.setDate(d.getDate() + by); return E.isoDay(d); };
         const { data: same } = await sb.from("salary_payments").select("payment_no, pay_date").eq("amount", data.amount).gte("pay_date", near(-3)).lte("pay_date", near(3)).limit(3);
-        if (same?.length && !(await E.confirmBox(`A salary of the same amount is in the ledger already: <b>${esc(same.map((s) => `${s.payment_no} of ${mdy(s.pay_date)}`).join(", "))}</b>. Is this another expense?`, { title: "Written Twice?", ok: "Yes, Save It" }))) { btn.disabled = false; return; }
+        if (same?.length && !(await E.confirmBox(`A salary of the same amount is in the ledger already: <b>${esc(same.map((s) => `${s.payment_no} of ${mdy(s.pay_date)}`).join(", "))}</b>. Is this another expense?`, { title: "Duplicate Expense", ok: "Yes, Save It" }))) { btn.disabled = false; return; }
       }
       const save = (sure) => sb.rpc("office_expense_save", { p_id: x?.id || null, p_data: sure ? { ...data, sure: true } : data });
       let { data: r, error } = await save(false);
       if (!error && r?.twice) {
-        if (!(await E.confirmBox(`The same amount is written already: <b>${esc(r.twice)}</b>. Is this another expense?`, { title: "Written Twice?", ok: "Yes, Save It" }))) { btn.disabled = false; return; }
+        if (!(await E.confirmBox(`The same amount is written already: <b>${esc(r.twice)}</b>. Is this another expense?`, { title: "Duplicate Expense", ok: "Yes, Save It" }))) { btn.disabled = false; return; }
         ({ data: r, error } = await save(true));
       }
       if (error || !r?.id) { btn.disabled = false; return E.fail(error || { message: "" }, /PGRST202|schema cache/.test(`${error?.code} ${error?.message}`) ? "Server update 340 is missing" : "Could not save"); }
@@ -464,7 +464,7 @@
       <div class="btnrow">${fb ? `<a class="btn primary" id="rcOpen" href="${esc(fb)}" target="_blank" rel="noopener noreferrer">${ic("copy")} Copy and Open Facebook</a>` : `<button type="button" class="btn primary" id="rcOpen">${ic("copy")} Copy Message</button>`}
         ${tel ? `<a class="btn" href="tel:${esc(tel)}">${ic("call")} Call</a>` : ""}<a class="btn" href="#customer/${esc(r.id)}" id="rcProfile">${ic("user")} Profile</a></div>
       ${fb ? "" : `<p class="muted">No Facebook link is saved for this customer${r.fb_name ? `. Facebook name: <b>${esc(r.fb_name)}</b>` : ""}.</p>`}
-      <fieldset class="opt"><legend>The customer's answer</legend><div class="checks rc-ans">${REACH[r.kind][3].map((a) => `<label><input type="radio" name="rcA" value="${a}"> ${a === "problem" && r.kind === "problem" ? "Still a Problem" : ANSWER[a]}</label>`).join("")}</div>
+      <fieldset class="opt"><legend>Customer Reply</legend><div class="checks rc-ans">${REACH[r.kind][3].map((a) => `<label><input type="radio" name="rcA" value="${a}"> ${a === "problem" && r.kind === "problem" ? "Still a Problem" : ANSWER[a]}</label>`).join("")}</div>
         <input type="text" id="rcNote" maxlength="300" aria-label="Note" placeholder="Note"></fieldset>`,
       `<button type="button" class="btn" data-x>Close</button><button type="button" class="btn primary" id="rcSave">${ic("check")} Save Answer</button>`);
     const picked = () => $("input[name=rcA]:checked", m.el)?.value;
@@ -665,7 +665,7 @@
     return [`${E.printHead("CREDIT NOTE", `<img src="${E.pdf417DataUrl("EMONCM|" + m.memo_no)}" alt="" class="ph-bar"><div class="mono">${esc(m.memo_no)}</div>`)}
       <div class="iv-doc cn-doc">
       ${pbox("Customer", `<div class="iv-row cn-who">${cell("Name", name)}${cell("Account No", no)}</div>`)}
-      ${pbox(a.balance > 0 ? "Still to Pay" : "Balance", `<table class="ptl cn-led pg-flow"><thead><tr><th>Date</th><th>Number</th><th>What</th><th class="num">Amount</th><th class="num">Taken Off</th><th class="num">Balance</th></tr></thead><tbody>
+      ${pbox(a.balance > 0 ? "Due" : "Balance", `<table class="ptl cn-led pg-flow"><thead><tr><th>Date</th><th>Number</th><th>What</th><th class="num">Amount</th><th class="num">Credited</th><th class="num">Balance</th></tr></thead><tbody>
         ${a.groups.map((g) => g.rows.map((x, i) => line(x, i ? "cn-off" : "", i === g.rows.length - 1 ? g.left : null)).join("")).join("")}${a.aside ? line(a.aside, "", null) : ""}
         <tr class="ptl-tot"><td>TOTAL</td><td></td><td></td><td class="num">${sum("plus") ? pay(sum("plus")) : ""}</td><td class="num">${sum("minus") ? `− ${pay(sum("minus"))}` : ""}</td><td class="num">${signed(a.balance)}</td></tr></tbody></table>`)}
       <div class="iv-last">${pbox("Total", `<div class="iv-sum">${[...kinds].filter(([k]) => k !== "OVERPAID").map(([k, v]) => `<div><span>${esc(word[k] || k)}${v.n > 1 ? ` (${v.n})` : ""}</span><b>${signed(v.sum / 100)}</b></div>`).join("")}

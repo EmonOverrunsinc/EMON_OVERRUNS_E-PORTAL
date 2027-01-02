@@ -656,7 +656,7 @@
     if (!isAdmin() || !before) return;
     const { data } = await Promise.resolve(sb.rpc("blacklist_list", { p_person: id })).catch(() => ({}));
     if (!Array.isArray(data) || !data.length || !before.isConnected) return;
-    before.insertAdjacentHTML("afterend", `<section class="window blk-t"><div class="wtitle">Tries to open a new account · ${data.length}</div><div class="wbody">${data.map((t) => `<div class="blk-r"><div><b>${esc(t.person)}</b><small>${esc(t.what)} · <span class="mono">${esc(t.no)}</span> · ${esc(E.dateTime(t.at))}</small>
+    before.insertAdjacentHTML("afterend", `<section class="window blk-t"><div class="wtitle">New Account Attempts · ${data.length}</div><div class="wbody">${data.map((t) => `<div class="blk-r"><div><b>${esc(t.person)}</b><small>${esc(t.what)} · <span class="mono">${esc(t.no)}</span> · ${esc(E.dateTime(t.at))}</small>
       <small>${esc((t.details || []).filter(([k, v]) => v && ["Phone", "Tried by", "Tries"].includes(k)).map(([k, v]) => `${k}: ${v}`).join(" · "))}</small></div>${t.status === "waiting" ? pill("pending", "WAIT FOR REVIEW") : t.status === "rejected" ? pill("rejected", "NOT APPROVED") : pill("approved", "APPROVED")}${t.link ? `<a class="btn small" href="#${esc(t.link)}">Open</a>` : t.status === "waiting" ? `<a class="btn small" href="#requests">Review</a>` : ""}</div>`).join("")}</div></section>`);
   }
 
@@ -674,7 +674,7 @@
       <fieldset class="opt"><legend>Personal Details</legend><div class="fields wide">
         <label for="ecFirst">First Name *</label><input type="text" id="ecFirst" value="${v(c.first_name)}" autocomplete="off">
         <label for="ecMiddle" class="mid-row"${c.no_middle_name ? " hidden" : ""}>Middle Name</label><input type="text" id="ecMiddle" class="mid-row"${c.no_middle_name ? " hidden" : ""} autocomplete="off" value="${v(c.middle_name)}">
-        <span></span><div class="checks"><label><input type="checkbox" id="ecNoMid"${c.no_middle_name ? " checked" : ""}> I don't have a middle name</label></div>
+        <span></span><div class="checks"><label><input type="checkbox" id="ecNoMid"${c.no_middle_name ? " checked" : ""}> No Middle Name</label></div>
         <label for="ecLast">Last Name *</label><input type="text" id="ecLast" value="${v(c.last_name)}" autocomplete="off">
         <label for="ecPhone">Phone Number</label><input type="tel" id="ecPhone" value="${v(c.phone)}">
         <label for="ecEmail">Email Address</label><input type="email" id="ecEmail" value="${v(c.email)}">
@@ -1183,7 +1183,7 @@
             <div class="fields wide">
               <label for="ncFirst">First Name *</label><input type="text" id="ncFirst" required autocomplete="given-name">
               <label for="ncMiddle" class="mid-row">Middle Name *</label><input type="text" id="ncMiddle" class="mid-row" autocomplete="additional-name">
-              <span></span><div class="checks"><label><input type="checkbox" id="ncNoMid"> I don't have a middle name</label></div>
+              <span></span><div class="checks"><label><input type="checkbox" id="ncNoMid"> No Middle Name</label></div>
               <label for="ncLast">Last Name *</label><input type="text" id="ncLast" required autocomplete="family-name">
               <label for="ncPhone">Phone Number *</label><input type="tel" id="ncPhone" required placeholder="09xxxxxxxxx">
               <label for="ncEmail">Email Address</label><input type="email" id="ncEmail">
@@ -1276,7 +1276,7 @@
     };
     const filled = () => {
       if (!v("ncFirst") || !v("ncLast")) return toast("Enter the first and last name.", true);
-      if (!$("#ncNoMid").checked && !v("ncMiddle")) { toast("Enter the middle name, or tick \"I don't have a middle name\".", true); return $("#ncMiddle").focus(); }
+      if (!$("#ncNoMid").checked && !v("ncMiddle")) { toast("Enter the middle name, or tick \"No Middle Name\".", true); return $("#ncMiddle").focus(); }
       if (!v("ncPhone")) return toast("Enter the phone number.", true);
       if (!v("ncAddr")) return toast("Enter the full address.", true);
       if (v("ncFbLink") && !FB_LINK.test(v("ncFbLink"))) return toast("Enter the Facebook account link, for example https://www.facebook.com/name — or leave it empty.", true);
@@ -1713,7 +1713,7 @@
     const verified = c.status === "verified";
     return `<fieldset class="opt review"><legend>APPLICATION DETAILS — ${esc(c.application_no)}</legend>
       <ol class="steps">
-        <li><b>What the customer wrote</b><span class="rv-say">Everything on the application form.</span>
+        <li><b>Application Details</b><span class="rv-say">Everything on the application form.</span>
           <div class="rv-facts">${facts.map(([k, v, html]) => `<div><small>${esc(k)}</small><b>${html || esc(v || "—")}</b></div>`).join("")}</div>
           ${nDocs ? `<button type="button" class="btn small" id="rvDocs">${ic("doc")} Documents (${nDocs})</button>` : ""}</li>
         <li><b>Check records</b><span class="rv-say">Same name · Facebook · phone</span>
