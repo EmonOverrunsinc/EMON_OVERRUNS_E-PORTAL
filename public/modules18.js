@@ -161,7 +161,6 @@
     const docs = new Set(att.map((a) => a.owner_id));
     const cardOf = new Map(); cards.filter((c) => ["active", "blocked"].includes(c.status)).forEach((c) => { if (!cardOf.has(c.employee_id)) cardOf.set(c.employee_id, c); });
     const appOf = new Map(apps.map((a) => [a.employee_id, a]));
-    const owe = new Map(); bal.forEach((b) => owe.set(b.employee_id, (owe.get(b.employee_id) || 0) + num(b.balance)));
     const all = (emps.data || []).map((r) => ({ ...r, verified: r.status === "active" && r.approval_status !== "pending" && (!!r.job_application_id || !!r.approved_at || docs.has(r.id)), card: cardOf.get(r.id), app: appOf.get(r.id) }));
     const live = all.filter((r) => r.status !== "terminated");
     const active = all.filter((r) => r.status === "active" && r.approval_status !== "pending");
@@ -198,7 +197,7 @@
         $("#emRes").innerHTML = E.grid({ cols: [
           { label: "EOID", get: (r) => r.employee_no }, { label: "Name", html: (r) => `${esc(fullName(r))} ${verifiedBadge(r.verified)}` }, { label: "Position", get: E.posOf },
           { label: "Workplace", get: (r) => E.officeText ? E.officeText(r.work_location) : r.work_location || "" }, { label: "Access", get: (r) => accessText(r.role, r.modules) },
-          ...(S.hideMoney ? [] : [{ label: "Salary", num: true, get: (r) => peso(r.monthly_salary) }, { label: "Balance", num: true, get: (r) => peso(owe.get(r.id) || 0) }]),
+          ...(S.hideMoney ? [] : [{ label: "Salary", num: true, get: (r) => peso(r.monthly_salary) }]),
           ...(isAdmin() ? [{ label: "ID Card", html: (r) => cardChip(r.card, r.app) }] : []), { label: "Status", html: stNow }], rows, onRow: true, limit: 50 });
         E.bindGrid($("#emRes"), rows, (r) => (location.hash = "employee/" + r.id));
         return;
@@ -207,7 +206,7 @@
         return `<a class="emc${r.status === "terminated" ? " off" : ""}" href="#employee/${r.id}" style="--i:${Math.min(i, 12)}">
           <div class="emc-top"><div class="emc-pic">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span>${esc(initialsOf(r))}</span>`}</div>
             <div class="emc-id"><b>${esc(fullName(r))}${verifiedBadge(r.verified)}</b><small>${esc([E.posOf(r) || "No position", r.work_location && (E.officeText ? E.officeText(r.work_location) : r.work_location)].filter(Boolean).join(" · "))}</small><span class="mono">${esc(E.eoidNo?.(r.employee_no) || r.employee_no || "")}</span></div></div>
-          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() && !E.offText(r.id) ? "" : stNow(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}${S.hideMoney ? "" : `<span class="emc-bal${owe.get(r.id) > 0 ? " due" : ""}"><small>Balance</small>${peso(owe.get(r.id) || 0)}</span>`}</div></a>`; }).join("")}</div>`;
+          <div class="emc-chips">${r.app && r.approval_status === "pending" || r.status === "active" && r.approval_status !== "pending" && isAdmin() && !E.offText(r.id) ? "" : stNow(r)}${isAdmin() ? cardChip(r.card, r.app) : ""}</div></a>`; }).join("")}</div>`;
     };
     // a photo that cannot be loaded: the initials instead
     $("#emRes").addEventListener("error", (e) => { const img = e.target; if (img.tagName !== "IMG" || !img.closest(".emc-pic")) return;

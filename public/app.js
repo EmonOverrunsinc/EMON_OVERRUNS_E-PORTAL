@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.918"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.919"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.918"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.919"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -3326,7 +3326,7 @@
   let trxSet = { id: "", at: "" };
   const setTrx = (id) => { trxSet = { id: UUID_RE.test(String(id || "")) ? String(id) : "", at: location.hash }; markTrx(); };
   // the TRX ID of the transaction page open now ("" on other pages)
-  const trxNow = () => { const [key, arg] = location.hash.slice(1).split("/"); return !TRX_KEYS.has(key) ? "" : UUID_RE.test(arg || "") ? arg : trxSet.at === location.hash ? trxSet.id : ""; };
+  const trxNow = () => { const [key, one, two] = location.hash.slice(1).split("/"), arg = key === "payslip" && two ? two : one; return !TRX_KEYS.has(key) ? "" : UUID_RE.test(arg || "") ? arg : trxSet.at === location.hash ? trxSet.id : ""; };
   // 3.99.758: the server ID itself is never shown: a record has a short random TRX ID (like E97359865, before SQL 335
   // like 7KM4Q-X9TRB) that only the server can turn back into the record. docTrx(ids): {id: TRX ID}; docTrx(): a new one for a paper without a record
   const trxKept = new Map();
@@ -5243,12 +5243,12 @@
     collection: "collection_vouchers", employee: "employees", payslip: "payslips", stockbill: "stock_bills", voucher: "pay_vouchers", project: "projects", po: "purchase_orders" };
   let esignMe = null;
   async function esignAfterPage(h) {
-    const [key, id] = h.slice(1).split("/");
+    const [key, id, part] = h.slice(1).split("/");
     if (S.profile && S.profile.role !== "admin" && isStaff()) {
       if (esignMe === null) esignMe = await Promise.resolve(sb.rpc("esign_ok")).then((r) => (r.error ? true : !!r.data), () => true);
       if (!esignMe && !S.dayOff && !$("#esView")) $("#main")?.insertAdjacentHTML("afterbegin", `<div class="es-view" id="esView">${ic("lock")}<b>VIEW ONLY</b><span>Activate your ID card at the office.</span></div>`);
     }
-    const t = ESIGN_T[key]; if (!t || !id || !isStaff()) return;
+    const t = ESIGN_T[key]; if (!t || !id || (key === "payslip" && part) || !isStaff()) return;
     const { data, error } = await Promise.resolve(sb.rpc("esign_verify", { p_table: t, p_id: decodeURIComponent(id) })).then((r) => r, () => ({ error: true }));
     if (error || !data?.signed || (location.hash || "") !== h || $("#esSig")) return;
     const ok = data.state === "VALID";

@@ -5,7 +5,7 @@
 <br>
 
 [![Website](https://img.shields.io/badge/Website-emonoverruns.online-1d4fb0?style=for-the-badge)](https://www.emonoverruns.online)
-[![Version](https://img.shields.io/badge/EMON%20OVERRUNS-3.99.918-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
+[![Version](https://img.shields.io/badge/EMON%20OVERRUNS-3.99.919-f2b705?style=for-the-badge&labelColor=1d4fb0)](public/version.json)
 
 [![Android](https://img.shields.io/badge/Android-3.23-1d4fb0?logo=android&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/android-v3.23)
 [![Windows](https://img.shields.io/badge/Windows-1.9.6-1d4fb0?logo=windows11&logoColor=white)](https://github.com/EmonOverrunsinc/EMON_OVERRUNS_E-PORTAL/releases/tag/windows-v1.9.6)
