@@ -414,7 +414,8 @@
   // 3.99.845: the receipt of one salary payment (SP-…), for those who may see the payment; nobody else is told that it exists
   async function salaryReceipt(no) {
     const { data: x } = await sb.from("salary_payments").select("*, payslips(payslip_no), employees(first_name, middle_name, last_name, employee_no)").eq("payment_no", no).maybeSingle().then((r) => r, () => ({}));
-    return x && { found: true, type: "Salary Withdrawal Slip", number: x.payment_no, status: "paid", fields: [["Withdrawal No", x.payment_no], ["Salary No", x.payslips?.payslip_no],
+    const ref = x && (await E.moneyRefs?.([x.id]))?.[x.id];
+    return x && { found: true, type: "Salary Withdrawal Slip", number: x.payment_no, status: "paid", fields: [["Withdrawal No", x.payment_no], ["Reference", ref ? E.refNo(ref) : ""], ["Salary No", x.payslips?.payslip_no],
       ["Employee", E.fullName(x.employees || {})], ["EOID", x.employees?.employee_no], ["Date", mdy(x.pay_date)], ["Method", x.method], ["Amount (PHP)", peso(x.amount)], ["Released By", x.created_by_name]].filter(([, v]) => v) };
   }
   Object.assign(OPEN, { "Coverage Certificate": ["order_insurance", "ins_no", "insurance"], "Collection Voucher": ["collection_vouchers", "cv_no", "collection"],
@@ -595,6 +596,15 @@
           <div class="vf-sub">“${esc(E.eoShort(shown))}” is not a record of ${esc(E.C.company.name)}. Check the number and try again.</div></div>`;
         return;
       }
+      if (data.type === "Payslip") { // 3.99.935: the words of the salary account, on the page and on the VALIDATION
+        const W = { "Payslip No": "Salary No", "Net Pay": "Net Salary", "Pay Period": "For Month" };
+        data.label = "Salary Credit"; data.fields = (data.fields || []).map(([k, v]) => [W[k] || k, v]);
+        data.status = { unpaid: "in account", partial: "partly withdrawn", paid: "withdrawn" }[data.status] || data.status;
+      }
+      if (inside && data.type === "Payslip") { // 3.99.935: its REFERENCE, for those who may open the salary
+        const id = await Promise.resolve(sb.from("payslips").select("id").eq("payslip_no", data.number).maybeSingle()).then((r) => r.data?.id, () => ""), ref = id && (await E.moneyRefs?.([id]))?.[id];
+        if (ref && $("#vfResult") === out) data.fields = [...(data.fields || []).slice(0, 1), ["Reference", E.refNo(ref)], ...(data.fields || []).slice(1)];
+      }
       const checked = new Date();
       if (E.vfTrx) setTimeout(() => { const o2 = $("#vfResult"); if (o2 && !o2.querySelector(".vf-trx")) o2.insertAdjacentHTML("afterbegin", `<div class="vf-trx">${ic("check")} TRX ID <b class="mono">${esc(E.vfTrx)}</b> · ${esc(shown)}</div>`); }, 0);
       // A found record shows on its own (no search box above it). Verification in the menu, or the
@@ -606,7 +616,7 @@
         <div class="vf-seal">${ic("check")}</div>
         <div class="vf-title">RECORD FOUND</div>
         <div class="vf-sub">VERIFIED BY ${esc(C.company.name)}</div>
-        <div class="vf-type">${esc(data.type === "Payslip" ? "Salary Credit" : data.type)} · <b class="mono">${esc(data.number)}</b> ${data.status ? pill(data.status) : ""}</div>
+        <div class="vf-type">${esc(data.label || data.type)} · <b class="mono">${esc(data.number)}</b> ${data.status ? pill({ "in account": "approved", "partly withdrawn": "pending", withdrawn: "closed" }[data.status] || data.status, data.label && data.status.toUpperCase()) : ""}</div>
         <table class="vf-fields"><tbody>${(data.fields || []).map(([k, v]) => `<tr class="${/^Net (Profit|Loss)/.test(k) ? "vf-hl" : ""}"><th>${esc(E.salaryWords(k))}</th><td>${esc(E.fixDates(v))}</td></tr>`).join("")}</tbody></table>
         ${data.limited ? `<div class="vf-limited">${ic("shield")} Details: staff only</div>` : ""}
         <div class="vf-when">Checked ${esc(E.dateTime(checked.toISOString()))}</div>
@@ -617,7 +627,7 @@
         const [table, col, route, via] = OPEN[data.type];
         const { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, data.number).maybeSingle();
         if (!row) return toast("You do not have access to open this record.", true);
-        location.hash = `${route}/${via ? row[via] : row.id}`;
+        location.hash = `${route}/${via ? row[via] : row.id}${data.type === "Salary Withdrawal Slip" ? `/${row.id}` : ""}`;
       };
     };
     $("#vfForm").onsubmit = (e) => { e.preventDefault(); run($("#vfCode").value); };
@@ -663,7 +673,7 @@
     const fields = (d.fields || []).filter(([k, v]) => v != null && !["", "—", "-"].includes(String(v).trim()) && !/^amount due/i.test(k));
     const idField = fields.find(([, v]) => String(v) === String(d.number));
     const rest = fields.filter((f) => f !== idField);
-    const rows = [["Record", d.type], [d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No", d.number],
+    const rows = [["Record", d.label || d.type], [d.type === "Customer Account" ? "Customer ID" : idField ? idField[0] : "Record No", d.number],
       ...rest.map(([k, v]) => [k, E.fixDates(plain(v))]), ...(d.status && !rest.some(([k]) => /status/i.test(k)) ? [["Status", String(d.status).toUpperCase()]] : []),
       ["Validation No", "V" + at.replace(/\D/g, "").slice(2, 14)], ["Checked", E.dateTime(at)], ...(trx ? [["TRX ID", trx]] : [])];
     if (!trx) toast("The TRX ID cannot be made. Check the internet.", true);
@@ -692,7 +702,7 @@
       } else {
         const [table, col, route, via] = OPEN[type], { data: row } = await sb.from(table).select(via ? `id, ${via}` : "id").eq(col, no).maybeSingle();
         if (row) hash = `${route}/${via ? row[via] : row.id}`;
-        if (row && key === "rc") key = `rc:${row.id}`; // a payslip can have more than one receipt
+        if (row && key === "rc") { key = `rc:${no}`; hash += `/${row.id}`; } // 3.99.935: each withdrawal has its own page
       }
       if (!hash) return toast("The record could not be opened.", true);
       E.forgetPaper(key);

@@ -5352,7 +5352,7 @@ button.cv-mark { min-height: 32px; color: #b42318; font-weight: 600; cursor: poi
 .es-chip b { flex: none; letter-spacing: .06em !important; font-weight: 900; }
 .es-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .es-chip em { display: none !important; }
-@media (max-width: 480px) { .es-chip { flex-wrap: wrap !important; border-radius: 12px !important; row-gap: 1px !important; } .es-chip span { flex-basis: 100%; padding-left: 19px; font-size: 10.5px; } }
+@media (max-width: 480px) { .es-chip { flex-wrap: wrap !important; border-radius: 12px !important; row-gap: 1px !important; } .es-chip span { flex-basis: 100%; padding-left: 19px; font-size: 10.5px; white-space: normal; overflow: visible; } }
 
 /* 3.99.494: the gold lines are back (the theme is gold and blue); the dashboard ring, the lines under the numbers and the
    animations stay off */
@@ -5623,7 +5623,7 @@ button.set-tool { font: inherit; text-align: left; cursor: pointer; width: 100%;
 .page.letter .cv2.ps2 .cv2-half:last-child { padding-bottom: 8mm; }
 .psv .cvr-sign { align-items: end; margin: auto 0 0; } .psv .cvr-sign .cvr-bar { justify-self: start; }
 .psv > * { flex: none; } .psv .cvr-nf { margin: .5mm 0 .6mm; } .psv-paid { margin-top: .9mm; } .psv-note { margin-top: .5mm; }
-.psv.long .cvr-tbl td { padding: .1mm 0; } .psv.long .cvr-dash { margin: 1mm 0; } .psv.long .cvr-dot { margin: .8mm 0 .3mm; } .psv.long .cvr-title { margin-top: .6mm; }
+.psv.long .cvr-qr img { width: 15.5mm; height: 15.5mm; } .psv.long .wv3 { margin-top: 1.8mm; padding: 1.4mm 3mm .6mm; } .psv.long .cvr-tbl td { padding: .1mm 0; } .psv.long .cvr-dash { margin: 1mm 0; } .psv.long .cvr-dot { margin: .8mm 0 .3mm; } .psv.long .cvr-title { margin-top: .6mm; }
 .pay-form > .fields { align-content: start; }
 .psv .cvr-logo { width: 11mm; height: 11mm; }
 .psv .cvr-qr img { width: 20mm; height: 20mm; } .psv .cvr-main { grid-template-columns: 1fr 21mm; }
@@ -8715,9 +8715,10 @@ tr.cu-closed td { opacity: .5; } tr.cu-closed td[data-label="Status"] { opacity:
 @media (max-width: 480px) { .pa-find input { flex-basis: 100%; } .pa-find .btn { flex: 1; } .wfoot.wd-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .wfoot.wd-foot .btn { margin: 0; width: auto; } .wfoot.wd-foot .btn.primary, .wfoot.wd-foot .btn:only-child { grid-column: 1 / -1; grid-row: 1; } .pa-who { grid-template-columns: 76px minmax(0, 1fr); } .pa-v { grid-column: 1 / -1; grid-row: 2; justify-self: start; } }
 /* the withdrawal slip: the empty place for the EOID, and the validation in typewriter letters */
 .page .wv-eoid > .wv-line { height: 5mm; margin: 0 2mm .4mm 0; border-bottom: .35mm dotted #33415c; }
-.page .wv { position: relative; margin: 2mm 0 0; padding: 2.6mm 3mm 1.6mm; border: .3mm dashed #33415c; border-radius: 1.5mm; } .page .wv-h { position: absolute; top: -1.5mm; left: 3mm; padding: 0 1.5mm; background: #fff; color: #33415c; font: 700 7pt/1 Arial, Helvetica, sans-serif; letter-spacing: .12em; }
+.page .wv { position: relative; margin: 3.4mm 0 0; padding: 2.6mm 3mm 1.6mm; border: .3mm dashed #33415c; border-radius: 1.5mm; } .page .wv-h { position: absolute; top: -1.5mm; left: 3mm; padding: 0 1.5mm; background: #fff; color: #33415c; font: 700 7pt/1 Arial, Helvetica, sans-serif; letter-spacing: .12em; }
 .page .wv dl { display: grid; grid-template-columns: 1fr 1fr; gap: .5mm 5mm; margin: 0; } .page .wv dl > div { display: grid; grid-template-columns: 10ch minmax(0, 1fr); gap: 1ch; } .page .wv :is(dl, dt, dd, span) { font: 400 9pt/1.25 "Courier Prime", "Courier New", Courier, monospace !important; color: #000; } .page .wv :is(dd, dd span) { margin: 0; font-weight: 700 !important; text-transform: uppercase; white-space: nowrap; }
 .wd-next { margin: 8px 4px 0; color: var(--eo-soft); font-size: 14px; } .modal .pa-total b { color: #17794a !important; } #paWay { max-width: 100%; }
+.page .wv3 { margin: 2.4mm 0 0; padding: 1.8mm 3mm 1mm; } .page .wv3 dl { grid-template-columns: repeat(3, auto); justify-content: space-between; } .page .wv3 :is(dl, dt, dd, span) { font-size: 8.4pt !important; }
 .page .sys-code > .wv-way { order: 3; min-width: 56mm; padding-top: 2mm; border-top: .5mm solid #111; color: #111; font: 800 20pt/1 Arial, Helvetica, sans-serif; letter-spacing: .08em; text-align: center; } .page .sys-code:has(> .wv-way) > .sys-word { display: none; }
 /* ===================== 3.99.917: THE CASH ACCOUNT OF A STORE (EMON HASAN, 2027-01-02: "like banking systems") =====================
    Cash sales green, what goes out red, the date at the left and the amount at the right, large; the rest small. */
