@@ -17,6 +17,8 @@ create table if not exists public.salary_days (
   payslip_id uuid primary key references public.payslips(id) on delete cascade,
   days jsonb not null, saved_at timestamptz not null default clock_timestamp());
 alter table public.salary_days enable row level security;
+drop policy if exists "approved device only" on public.salary_days;
+create policy "approved device only" on public.salary_days as restrictive for all to authenticated using ((select public.known_device())) with check ((select public.known_device()));
 revoke all on public.salary_days from anon, authenticated; -- read only through the functions below
 
 -- the days of one employee in one month, up to today
