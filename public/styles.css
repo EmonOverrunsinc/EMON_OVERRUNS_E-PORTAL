@@ -4889,7 +4889,7 @@ th { hyphens: none; } .grid th, table th { word-break: keep-all; overflow-wrap: 
 .page .idcol-t tr { display: flex; align-items: baseline; border-bottom: .2mm solid #d9e1ef; }
 .page .idcol-t th, .page .idcol-t td { border-bottom: 0; padding: 1.2mm 1.5mm; }
 .page .idcol-t th { width: 30mm; flex: none; font-size: 6.8pt; } .page .idcol-t td { font-size: 8pt; overflow-wrap: anywhere; }
-/* 3.99.902: made smaller by a scale, not a zoom: in the downloaded PDF the words of a zoomed card ran into each other */
+/* 3.99.905: made smaller by a scale, not a zoom: in the downloaded PDF the words of a zoomed card ran into each other */
 .page .idcol-cards { gap: 6.5mm; margin: 2.5mm 0 1.6mm; } .page .idcol-cards > .idc-face { flex: none; transform: scale(.82); transform-origin: 0 0; margin: 0 -9.72mm -15.48mm 0; }
 .page .idcol-cards :is(.idc-photo, .idc-qr) { box-shadow: none; border: .3mm solid #1f4fa3 !important; }
 .page .idcol-terms ol { font-size: 7.4pt; line-height: 1.4; }

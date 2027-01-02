@@ -36,11 +36,14 @@ async function googleToken(sa) {
   return gTok.token;
 }
 
+// 3.99.903: an alert shows an EOID with two digits, as the pages do (eoShort in public/app.js): EOID-2026-0001 is EOID-2026-01
+const eoShort = (t) => String(t || "").replace(/\bEOID-(20\d\d)-0+(\d{2,})(?!\d)/g, "EOID-$1-$2");
+
 async function sendFcm(fcm) {
   const sa = fcm && fcm.sa, tokens = Array.isArray(fcm && fcm.tokens) ? fcm.tokens.slice(0, 10) : [];
   if (!sa || !sa.private_key || !sa.client_email || !/^[a-z0-9-]{4,40}$/.test(String(sa.project_id || "")) || !tokens.length) return [];
   let auth; try { auth = await googleToken(sa); } catch (e) { return [{ fcm: "all", status: "sign-in failed" }]; }
-  const link = String(fcm.link || "").slice(0, 200), title = String(fcm.title || "").slice(0, 120), text = String(fcm.body || "").slice(0, 300), out = [];
+  const link = String(fcm.link || "").slice(0, 200), title = eoShort(fcm.title).slice(0, 120), text = eoShort(fcm.body).slice(0, 300), out = [];
   for (const token of tokens) {
     try {
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, { method: "POST",
@@ -102,7 +105,7 @@ async function mail(request, env) {
   let m = null; try { const r = await rpc("take_mail", { p_key: key }); m = r.ok ? await r.json() : null; } catch (_) { /* below */ }
   if (!m || !m.to) return json({ error: "nothing to send" }, 404);
   let result = "sent";
-  try { if (!env.EMAIL) throw new Error("not set up"); await env.EMAIL.send({ from: MAIL_FROM, to: m.to, subject: m.subject, text: m.text }); }
+  try { if (!env.EMAIL) throw new Error("not set up"); await env.EMAIL.send({ from: MAIL_FROM, to: m.to, subject: eoShort(m.subject), text: eoShort(m.text) }); }
   catch (e) { result = String(e.code || "not sent").slice(0, 80); }
   try { await rpc("mail_result", { p_key: key, p_result: result }); } catch (_) { /* the email itself is what counts */ }
   console.log("mail", result);

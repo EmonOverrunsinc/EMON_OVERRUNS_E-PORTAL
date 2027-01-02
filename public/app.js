@@ -6,10 +6,10 @@
 
   const C = window.EMON_CONFIG;
   const APP = "EMON OVERRUNS ONE";
-  const VERSION = "3.99.902"; // shown in the menu (3.79: kept with BUILD)
+  const VERSION = "3.99.905"; // shown in the menu (3.79: kept with BUILD)
   // 2.9: in the Windows app 1.8 the window buttons sit in the top bar (no Windows title bar): leave room and let the bar move the window
   if (window.EOApp && window.EOApp.overlay) document.documentElement.classList.add("eo-overlay");
-  const BUILD = "3.99.902"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
+  const BUILD = "3.99.905"; // the same in version.json (index.html: ?v= is each file's fingerprint, tools/stamp-files.mjs)
   window.EO = window.EO || {};
   // 3.36: a save sent twice in a moment (a button pressed twice, Enter and a click together) reaches the server once:
   // the same request (address and content) sent again while the first is on its way gets the answer of the first; a
@@ -475,10 +475,10 @@
       const m = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Manila" })), h = m.getHours(), p2 = (n) => String(n).padStart(2, "0");
       return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())} ${p2(h % 12 || 12)}:${p2(m.getMinutes())} ${h < 12 ? "A.M" : "P.M"}`; };
     const rows = (entries || []).filter((e) => e && e.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
-      .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${String(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
+      .map((e) => `${iso(e.at)}   ${[e.what + (e.eoid ? ` ${eoShort(e.eoid).replace(/-/g, "")}` : ""), e.by, e.note].filter((x) => x != null && String(x).trim() !== "").join(" · ")}`);
     const text = [`${APP} · LOG · ${title}`, `Downloaded ${iso(new Date())} by ${S.profile?.full_name || ""}`, "", ...rows, "", `${many(rows.length, "line")}`].join("\n");
-    const name = `LOG-${String(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
-    window.EO.ledgerSave(`Log · ${title}`, "txt", rows.length, [], () => downloadFile(name, new Blob(["\ufeff" + text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }))); // 3.99.725: the .txt itself, opens in Notepad
+    const name = `LOG-${eoShort(title).replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-|-$/g, "")}.txt`;
+    window.EO.ledgerSave(`Log · ${title}`, "txt", rows.length, [], () => downloadFile(name, new Blob(["\ufeff" + eoShort(text).replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }))); // 3.99.725: the .txt itself, opens in Notepad
   }
   // 3.99.720: a download is the file itself (a PDF opens with one tap), no longer inside a ZIP
   async function downloadFile(name, original) {
@@ -893,6 +893,7 @@
     }
   }
   function pdf417DataUrl(text) {
+    if (/^EOID-[\d-]+$/.test(text)) text = eoShort(text); // the barcode reads as the number printed beside it
     if (!window.bwipjs) return codeMark("pdf417", text);
     const c = document.createElement("canvas");
     return drawPdf417(c, text) ? c.toDataURL("image/png") : "";
@@ -1232,6 +1233,13 @@
   // letters, then 5 digits or more; with a space after the letters only when a year follows ("ANA 0917…" is a name and a phone no)
   const isNo = (v) => /^\s*[A-Z]{1,6}(\s*-[\s-]*|\s+(?=20)|(?=\d))\d[\d\s-]*$/i.test(v || "") && /\d{5}$/.test(bareNo(v));
   const NO_YEAR = /^(EOID|PRJ|CR|QC|RI|RES|SB|SSB|EOE|ORDER)$/, NO_MONTH = /^(INV|PAY|CV|INS|PO|OR|CO|CHG|BR|LOT|PP|PS|RN|SE|SP)$/;
+  // 3.99.903: AN EOID IS SHOWN WITH TWO DIGITS (EMON HASAN): EOID-2026-0001 is shown and printed as EOID-2026-01, 0011 as 11,
+  // 0100 as 100. Typed or scanned, both are the same person. The saved number, the QR code and the chip keep the four digits,
+  // so every card and paper printed before stays valid and no signed record changes: eoShort for what is shown, recNo for what is asked.
+  const EO_LONG = /\bEOID([-\u2011]?)(20\d\d)\1(?:0+(\d{2,}))(?!\d)/g;
+  const eoShort = (v) => { const t = String(v ?? ""); return t.includes("EOID") ? t.replace(EO_LONG, "EOID$1$2$1$3") : t; };
+  // is this EOID what was typed (b: without dashes)? "01" is only 01, not 0100 to 0199; fewer or more digits: the first part of a number
+  const eoidLike = (c, b) => bareNo(eoShort(c)).startsWith(b) || (!/^EOID\d{4}(?!00)\d\d$/.test(b) && bareNo(c).startsWith(b));
   // a typed number the way it is saved, with its dashes; anything else (a name, an email, a QR text) stays as it was typed
   function recNo(v) {
     const t = String(v || "").trim(), b = bareNo(t);
@@ -1239,6 +1247,7 @@
     const shop = /^(DSR)?SHOP(\d+)(20\d{6})$/.exec(b); if (shop && isNo(t.replace(/^\s*DSR[\s-]*/i, ""))) return `${shop[1] ? "DSR-" : ""}SHOP${shop[1] ? "" : "-"}${shop[2]}-${shop[3]}`;
     if (!isNo(t)) return t;
     const [, l, d] = /^([A-Z]+)(\d+)$/.exec(b);
+    if (l === "EOID" && /^20\d{3,}$/.test(d) && +d.slice(4)) return `EOID-${d.slice(0, 4)}-${String(+d.slice(4)).padStart(4, "0")}`;
     if (NO_YEAR.test(l) && /^20\d{6,}$/.test(d)) return `${l}-${d.slice(0, 4)}-${d.slice(4)}`;
     if (NO_MONTH.test(l) && /^20\d\d(0[1-9]|1[0-2])\d{3,}$/.test(d)) return `${l}-${d.slice(0, 6)}-${d.slice(6)}`;
     if (l === "A" && /^20\d{9,}$/.test(d)) return `A-${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
@@ -1249,18 +1258,20 @@
   function noForms(v) {
     if (!isNo(v)) return [];
     const [, l, d] = /^([A-Z]+)(\d+)$/.exec(bareNo(v)), y = d.slice(0, 4), y20 = /^20\d{6,}$/.test(d);
-    if (y20 && NO_YEAR.test(l)) return []; // an EOID has one form
+    if (l === "EOID" || (y20 && NO_YEAR.test(l))) return []; // an EOID is saved in one form
     return [...new Set([`${l}-${d}`, ...(y20 ? [`${l}-${y}-${d.slice(4)}`] : []), ...(y20 && d.length > 8 ? [`${l}-${y}-${d.slice(4, 6)}-${d.slice(6)}`, `${l}-${d.slice(0, 6)}-${d.slice(6)}`] : []), l + d])]
       .filter((x) => x !== String(v).trim().toUpperCase());
   }
   // does one of these texts have what was typed? A number matches with or without its dashes
   function finds(texts, typed) {
     const q = String(typed || "").trim().toUpperCase(), b = bareNo(q), number = /\d/.test(b) && b.length >= 4 && /^[A-Z]*\d+$/.test(b);
-    if (!q || texts.join(" ").toUpperCase().includes(q)) return true;
-    return texts.some((x) => { const e = eoidNo(x); return e.includes(q) || (number && (bareNo(x).includes(b) || bareNo(e).includes(b))); });
+    if (!q || (!/^EOID\d{5,}$/.test(b) && texts.join(" ").toUpperCase().includes(q))) return true;
+    if (/^EOID\d{5,}$/.test(b)) return texts.some((x) => (String(x || "").toUpperCase().match(/EOID-\d{4}-\d+/g) || [eoidNo(x)]).some((c) => c && eoidLike(c, b)));
+    return texts.some((x) => { const e = eoidNo(x); return e.includes(q) || (number && [x, e, eoShort(x), eoShort(e)].some((y) => bareNo(y).includes(b))); });
   }
   // the same number for an ilike search on the server: % where a dash may be (the answer is checked again with finds)
   const likeNo = (v) => { const m = isNo(v) && /^([A-Z]+)(\d+)$/.exec(bareNo(v)); if (!m) return v; const [, l, d] = m;
+    if (l === "EOID") return `EOID%${d.slice(0, 4)}%${d.slice(4).replace(/^0+/, "")}`; // 01 and 0001
     return `${l}%${/^20\d{4,}$/.test(d) ? [d.slice(0, 4), d.slice(4, 6), d.slice(6, 8), d.slice(8)].filter(Boolean).join("%") : d}`; };
   // </numbers>
 
@@ -1381,7 +1392,7 @@
     authFrame("Sign In", `<form class="wbody login-form" id="lgForm" novalidate>
       ${brandBlock()}
       <label class="fl" for="lgId">Login</label>
-      <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-0001" value="${esc(preset)}" required>
+      <input type="text" id="lgId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="EOID-2026-01" value="${esc(eoShort(preset))}" required>
       ${pwField("lgPass", "Password", "current-password")}
       <button class="btn primary big" type="submit">Sign In</button>
       <div class="login-links"><button type="button" class="linkbtn" id="toForgot">Forgot Password?</button></div>
@@ -1451,7 +1462,7 @@
         $("#lgId").focus();
         return lgFail(data?.state === "many" ? "This reader cannot tell this card from another one. Type your EOID." : "This card is not saved in EMON OVERRUNS ONE. Type your EOID, or use the QR code of the card.", "", true);
       }
-      $("#lgId").value = data.card_no;
+      $("#lgId").value = eoShort(data.card_no);
       lgSay("ok", `<b>✔ ${esc(data.card_no)}</b> Type your password.`);
       $("#lgPass").focus(); $("#lgPass").select();
     };
@@ -1466,7 +1477,7 @@
       if (!id) fieldErr("lgId", "Type your login.");
       if (!password) fieldErr("lgPass", "Type your password.");
       if (!id || !password) { $(id ? "#lgPass" : "#lgId").focus(); return lgFail("Type your login and your password."); }
-      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-0001."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-0001. It is on your ID card."); }
+      if (!id.includes("@") && !/^EO(ID)?-[0-9-]{6,}$/i.test(id)) { fieldErr("lgId", "Type your EOID, like EOID-2026-01."); $("#lgId").focus(); return lgFail("Type your EOID, like EOID-2026-01. It is on your ID card."); }
       setBusy(form, true, "Signing in");
       const late = { status: 504, message: "The server did not answer in 30 seconds" };
       let email = id.toLowerCase();
@@ -2597,7 +2608,7 @@
       const chat = /^chat\/([0-9a-f-]{36})$/i.exec(n.link || ""); if (chat && window.EO.openChat) window.EO.openChat(chat[1]); else if (n.link) location.hash = n.link; };
     el.onclick = (e) => { if (e.target.closest(".pa-x")) { el.remove(); return; } go(); };
     box.prepend(el); setTimeout(() => el.classList.add("in"), 20); setTimeout(() => el.remove(), 12000);
-    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS ONE", { body: n.body || "", icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
+    try { if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") { const sn = new Notification(n.title || "EMON OVERRUNS ONE", { body: eoShort(n.body), icon: "brand/icon-192.png", tag: "eo-" + n.id }); sn.onclick = () => { window.focus(); go(); sn.close(); }; } } catch (_) {}
   }
   // 3.99.729: A NEW ANDROID APP FOR OLDER APPS. Apps before 3.3 cannot update themselves, but they show this portal:
   // when GitHub has a newer signed app (release android-v<version> with its .apk), a window offers it every time the
@@ -4257,7 +4268,7 @@
     nums.forEach((x) => { if (!eoidKnown.has(x)) eoidKnown.set(x, ""); });
   };
   // 3.99.809: the employee numbers behind an EOID (typed with or without its dashes, or only its first part)
-  const eoidEmployees = async (t) => { const b = bareNo(t); if (!/^EOID\d+$/.test(b)) return []; await eoidsReady(); return [...eoidKnown].filter(([, c]) => bareNo(c).startsWith(b)).map(([n]) => n); };
+  const eoidEmployees = async (t) => { const b = bareNo(t); if (!/^EOID\d+$/.test(b)) return []; await eoidsReady(); return [...eoidKnown].filter(([, c]) => c && eoidLike(c, b)).map(([n]) => n); };
   // every employee's EOID, once per sign-in (a new card: eoidsReady(true))
   function eoidsReady(again = false) {
     if (!S.session) return Promise.resolve();
@@ -4270,8 +4281,19 @@
       if (!error) eoidAnswer(nums, data);
     })().catch(() => {}).then(() => swapEoids(document.body)));
   }
+  // 3.99.903: every EOID on a page or a paper with its short number (not in what a person is writing)
+  const shortEoids = (root) => {
+    if (!root.textContent.includes("EOID")) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, v = n.nodeValue, s = eoShort(v);
+      if (s !== v && !n.parentElement?.closest("script, style, textarea, [contenteditable]")) n.nodeValue = s;
+    }
+  };
   const swapEoids = (root) => {
-    if (!root || !S.session) return;
+    if (!root) return;
+    shortEoids(root);
+    if (!S.session) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, v = n.nodeValue;
@@ -4280,7 +4302,7 @@
       if (!label && !num) continue;
       if (n.parentElement?.closest("script, style, textarea, [contenteditable], [data-eo-raw], .pv-desk, .preview")) continue;
       if (label) { n.nodeValue = v.replace(t, "EOID"); continue; }
-      let hit = false, nv = v.replace(EMP_NO, (x) => { if (eoidKnown.has(x)) { hit = true; return eoidKnown.get(x); } eoidAsk.add(x); return x; });
+      let hit = false, nv = v.replace(EMP_NO, (x) => { if (eoidKnown.has(x)) { hit = true; return eoShort(eoidKnown.get(x)); } eoidAsk.add(x); return x; });
       if (!hit) continue;
       nv = nv.replace(/\(\s*\)/g, "").replace(/(\s*·\s*){2,}/g, " · ");
       if (/^\s*EO-\d{8}/.test(v)) nv = nv.replace(/^\s*·\s*/, "");
@@ -4296,10 +4318,9 @@
   };
   // at once, as each part of a page is drawn (before it shows), when the EOIDs are known
   new MutationObserver((ms) => {
-    if (!S.session) return;
     for (const m of ms) for (const x of m.addedNodes) { const el = x.nodeType === 1 ? x : x.parentElement; if (el && el.isConnected) swapEoids(el); }
   }).observe(document.body, { childList: true, subtree: true });
-  // 3.99.902: THE NAME STAMP: the EOID (and the date) under a name starts and ends exactly where the name does (EMON HASAN): first its
+  // 3.99.905: THE NAME STAMP: the EOID (and the date) under a name starts and ends exactly where the name does (EMON HASAN): first its
   // letters a little smaller or larger, then the space between them; a very short name is made a little wider. Measured in the
   // letters' own sizes, so it is the same on the screen, the print, the PDF and the ID card
   let stampPen = null;
@@ -4336,6 +4357,7 @@
     fitStamps(root);
   }
   async function cardNumbers(root, issuedOn) {
+    shortEoids(root);
     const pattern = /\bEO-\d{7,}\b/g;
     const nodes = [], numbers = new Set();
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -4356,7 +4378,7 @@
     const byNumber = new Map((data || []).map(row => [row.employee_no, row]));
     const localDay = stamp => new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     for (const { node, value } of nodes) {
-      node.nodeValue = value.replace(pattern, n => byNumber.get(n)?.card_no || "");
+      node.nodeValue = value.replace(pattern, n => eoShort(byNumber.get(n)?.card_no));
       const stamp = node.parentElement?.closest(".eo-stamp");
       if (!stamp) continue;
       const person = byNumber.get(value.trim());
@@ -4791,6 +4813,8 @@
     box.style.setProperty("--fit", String(f));
   }
   function openPreview(title, pages, opts = {}) {
+    title = eoShort(title); // the name of the file too
+    if (opts.topLeft) opts = { ...opts, topLeft: eoShort(opts.topLeft) };
     if (S.certNext) { opts = { ...opts, cert: S.certNext }; S.certNext = ""; }
     if (!("auto" in opts) || !opts.auto) opts = { ...opts, auto: wantedPaper() };
     const trx = Object.hasOwn(opts, "trx") ? opts.trx : trxNow(); // 3.99.220: the TRX ID on every page of a transaction's paper
@@ -5039,7 +5063,7 @@
   function printLog(title, sub, rows, lineOf) {
     if (!S.mainDirector) return;
     if (!rows.length) return toast("There is no log to print.", true);
-    const one = (t) => String(t ?? "").replace(/\s+/g, " ").trim(), has = (v) => v != null && one(v) !== "";
+    const one = (t) => eoShort(t).replace(/\s+/g, " ").trim(), has = (v) => v != null && one(v) !== "";
     const logs = rows.map(lineOf).sort((a, b) => new Date(a.at) - new Date(b.at)).map((l) => one(`${logTime(l.at)} ${l.warn ? "WARN" : "INFO"} ${has(l.by) ? `[${one(l.by)}] ` : ""}${l.area}: ${[l.say, ...Object.entries(l.vals || {}).map(([k, v]) => (has(v) ? `${k} = ${one(v)}` : ""))].filter(has).join("; ")}`));
     const pen = document.createElement("canvas").getContext("2d"); pen.font = `100px ${LOG_FONT}`;
     const mmOf = (t, pt) => (pen.measureText(t).width / 100) * pt * 0.3528;
@@ -5607,7 +5631,7 @@
     isAdmin, isStaff, meId, kvTable, pill, ebillStep, ebillPill, toast, fail, words, busy, ic, modal, confirmBox, setBusy,
     paperBtns, hiddenWord, shell, miniShell, grid, bindGrid, hasModule, shortName, rankNo, rankTag, outletRanks, outletWeekRanks, titleHtml, offDay, offText, offBadge, posOf, loadDaysOff, customerRanks, achHtml, medalMini, bindAch, achievements, medalRules, vipBox, setTrx, trxTyped, fillTrx, recNo, noForms, bareNo, isNo, finds, likeNo, eoidEmployees, canOpen, canWrite, setRecords, openPreview, listingPages, siteText,
     vaultGate, eyeOpen, needLib: need, pkOk: PK_OK, pkWhy, pkMem, fingerprintCheck, fpButton, pdf417DataUrl, drawQr, qrDataUrl, decodeImageFile, slimFile, openPdf, scanDialog, nfcKind, nfcWrite, nfcScan, passPad, openScanned, isCustKey, keepTab, tabIcon, stillHere, loadGuard, allRows,
-    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
+    refused, refusedText, whyText, many, closeBtns, collects, vaultBox, vaultOpened, niceTicks, kNum, renderPdf, documentCards, roleName, personTitle, placeBadge, downloadLog, logBtn, logTime, printLog, printEntries, publicUrl, logoHtml, eoidNo, eoShort, eoidsReady, loadBranding, loadProfile, refreshBadge, initials, route,
     requestDeletion, TERMS, termsDue, changePassword: () => renderSetPassword(false),
     // 3.99.694: Settings › Phone Alerts › Connect this phone: connects the app now and says why when it cannot
     pushCheck: async () => {
