@@ -8,7 +8,7 @@
 import postcss from "postcss";
 
 // the papers shown on the screen: they keep their own colours
-export const PAPER = [".page", ".insx", ".idc-face", ".idc-pair", ".idc-sheet", ".lf-page", ".do-page"];
+export const PAPER = [".page", ".idc-face", ".idc-pair", ".idc-sheet", ".lf-page", ".do-page"];
 // small pictures (a store logo, a medal, a gold badge) keep their own colours, too
 const PICTURE = /\.(?:store-logo|tb-gold|pf-mmedal|boss-crown|vip-box)\b/;
 // colours with one fixed dark partner: the page itself lies darker than the cards on it
