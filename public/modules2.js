@@ -685,7 +685,7 @@
   E.readPay = readPay;
   const missingSql = (error, what) => fail(error, /issue_payslip|pay_salary|salary_payments|payslip_balances/.test(error.message || "") ? "Server update 063 is missing" : what);
 
-  // ---------- 3.99.919 (SQL 367): THE DAYS OF A SALARY, counted by the server: worked, no attendance record, day off, not assigned.
+  // ---------- 3.99.921 (SQL 367): THE DAYS OF A SALARY, counted by the server: worked, no attendance record, day off, not assigned.
   // They are only shown, no amount is changed. Without SQL 367 nothing is shown
   const DAY_ST = { worked: "Worked", norecord: "No Record", off: "Day Off", none: "Not Assigned" };
   const DAY_BY = { door: "Open or Closed pressed", sales: "Daily Sales recorded", delivery: "Delivery", location: "At the workplace" };
@@ -750,7 +750,7 @@
       $("#psWords", d).textContent = words(Math.max(0, net));
       return net;
     };
-    // the days of that month (3.99.919)
+    // the days of that month (3.99.921)
     let dayKey = "";
     const showDays = async () => {
       const box = $("#psDays", d), e = emp(), ym = $("#psPeriod", d).value, key = type === "salary" && e && ym ? `${e.id} ${ym}` : "";
@@ -1146,7 +1146,7 @@
     if (!p0) { $("#main").innerHTML = `<div class="empty">Salary not found. <a href="#profile">Back</a></div>`; return; }
     const p = { ...withBalance([p0], bal)[0], employees: p0.employees };
     E.loadSigners?.([p0.created_by, ...((pays?.rows || pays?.data || []).map((x) => x.created_by))]); // 3.99.168: their signatures, for the prints
-    p.days = (await daysOf([id]))[id]; // 3.99.919: also on the printed salary credit
+    p.days = (await daysOf([id]))[id]; // 3.99.921: also on the printed salary credit
     const em = p.employees || {}; // (a payslip whose employee is gone still opens)
     const [acct, wds] = em.id ? await Promise.all([accountOf(em.id).then((a) => a.rows), !pays.rows.length ? [] : readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", em.id).eq("status", "paid")).then((r) => r.rows)]) : [[], []];
     const wdOf = (x) => wds.find((w) => w.parts.some((y) => y.payment === x.id)); // one slip for all the payments of one withdrawal; it is kept with its first salary

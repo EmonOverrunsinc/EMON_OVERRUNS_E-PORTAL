@@ -1,5 +1,5 @@
 -- =====================================================================
--- 367 (3.99.919): THE DAYS OF A SALARY (asked by EMON HASAN, 2027-01-02).
+-- 367 (3.99.921): THE DAYS OF A SALARY (asked by EMON HASAN, 2027-01-02).
 -- When a monthly salary is issued, the portal counts the days of that employee in that month by itself:
 --   WORKED        there is an attendance record: OPEN or CLOSED pressed, Daily Sales recorded, a delivery, or the phone was at the workplace
 --   NO RECORD     a workplace was assigned on that day, but there is no attendance record. It is counted, and it is shown.
