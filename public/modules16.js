@@ -650,17 +650,18 @@
         ${wait.map((d) => `<div class="la-wait">${ic("device")}<span><b>${held.get(d.id) ? `STOPPED: ${esc(reason(held.get(d.id)).toUpperCase())}` : "NEW DEVICE"}</b> ${esc(d.name || "UNKNOWN DEVICE")}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""}</span>
           <button type="button" class="btn small ok" data-dq="approve" data-id="${esc(d.id)}">${ic("check")} Approve</button><button type="button" class="btn small danger" data-dq="block" data-id="${esc(d.id)}">${ic("x")} Block</button></div>`).join("")}`;
     };
+    const open = (x) => (x.emp ? (location.hash = `employee/${x.emp.id}/login`) : person(x, free, again)); // one place for each employee
     const draw = () => {
       const q = $("#laQ").value.trim().toLowerCase();
       const list = people.filter((x) => E.finds([nameOf(x), x.p?.email, x.p?.username, x.emp?.employee_no, x.emp?.position], q));
       $("#laRes").innerHTML = list.length ? `<div class="dv-list">${list.map((x) => row(x, people.indexOf(x))).join("")}</div>` : `<div class="empty">No one matches.</div>`;
-      $$("#laRes .dv-card").forEach((c) => { const go = () => person(people[+c.dataset.i], free, again); c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
+      $$("#laRes .dv-card").forEach((c) => { const go = () => open(people[+c.dataset.i]); c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
       $$("#laRes [data-dq]").forEach((b) => (b.onclick = () => decide(b, b.dataset.id, b.dataset.dq, again)));
       E.setRecords?.(`People: ${list.length}`);
     };
     $("#laQ").oninput = draw; draw();
     const one = openId && people.find((x) => x.p?.id === openId || x.emp?.id === openId);
-    if (one) person(one, free, again);
+    if (one) open(one);
   };
   async function decide(btn, id, action, after) {
     if (action !== "approve" && !(await E.confirmBox(action === "block" ? "Block this device? It cannot open EMON OVERRUNS ONE until you approve it." : "Remove this device? It is signed out and must be opened again.", { ok: action === "block" ? "Block" : "Remove", danger: true }))) return;
@@ -671,11 +672,26 @@
     E.refreshNotifications();
     toast(action === "approve" ? "Device approved. It opens by itself." : action === "block" ? "Device blocked." : "Device removed."); after();
   }
-  // one person: the login, the access, the device (photo, signature and message language: the employee profile)
-  function person({ p, emp, dev }, free, after) {
+  // 3.99.922: the login of an employee is a tab of the employee page (modules2.js); a login without an employee opens in a window
+  E.loginOf = async (emp, el, after) => {
+    const pid = emp.profile_id;
+    const [pr, dv, free] = await Promise.all([pid ? sb.from("profiles").select("*").eq("id", pid).maybeSingle() : { data: null }, pid ? sb.from("user_devices_list").select("*").eq("user_id", pid).neq("status", "removed").order("last_seen", { ascending: false }) : { data: [] },
+      pid ? [] : freeLogins()]);
+    if (!el.isConnected) return;
+    if (pr.error) { el.innerHTML = `<div class="empty">${esc(E.whyText(pr.error))}</div>`; return; }
+    person({ p: pr.data, emp, dev: dv.data || [] }, free, after, el);
+  };
+  // the logins no employee has yet
+  async function freeLogins() {
+    const [pr, em] = await Promise.all([sb.from("profiles").select("id, full_name, email, status").neq("status", "disabled").order("full_name"), sb.from("employees").select("profile_id").not("profile_id", "is", null)]);
+    const used = new Set((em.data || []).map((e) => e.profile_id));
+    return (pr.data || []).filter((p) => !used.has(p.id) && (p.full_name !== "Deleted User" || p.email));
+  }
+  // one person: the login, the access, the device. tab: the box on the employee page; without it a window
+  function person({ p, emp, dev }, free, after, tab = null) {
     const self = p?.id === S.profile.id, role = emp?.role || p?.role || "staff", canStatus = emp ? ["active", "inactive"].includes(emp.status) : !!p;
     const live = emp ? emp.status === "active" : p?.status === "active";
-    const m = E.modal(`Login & Access · ${nameOf({ p, emp })}`, `
+    const html = `
       ${p ? `<p class="la-mail">${ic("mail")} <b>${esc(p.email || "")}</b>${p.username ? ` · @${esc(p.username)}` : ""} · last seen ${esc(ago(p.last_seen_at))}</p>` : `<div class="banner warn">NO LOGIN YET · made at the first sign in</div>`}
       ${self ? `<p class="muted">This is your own login: full access.</p>` : `<fieldset class="opt"><legend>Access</legend><div class="fields wide">
         ${canStatus ? `<label for="laSt">Login</label><select id="laSt"><option value="1" ${live ? "selected" : ""}>Active: can sign in</option><option value="0" ${live ? "" : "selected"}>Blocked: cannot sign in</option></select>` : ""}
@@ -684,12 +700,13 @@
       ${p ? `<fieldset class="opt"><legend>Device</legend>${dev.length ? dev.map((d) => `<div class="dev-row">${ic("device")}<div><b>${esc(d.name || "UNKNOWN DEVICE")}${d.device_id === E.deviceId ? ` <span class="pill approved">THIS DEVICE</span>` : ""}</b>
           <small>${d.trusted ? `${E.pill("approved", "TRUSTED")} ` : ""}${d.waits_for ? E.pill("pending", d.waits_for === "person" ? "WAITS FOR THE TRUSTED DEVICE" : "NEEDS A PRINTED REQUEST") : pill(d.status)}${!d.trusted && d.expires_at && d.status === "approved" ? ` · until ${esc(E.mdy(d.expires_at))}` : ""} · last used ${esc(ago(d.last_seen))}${d.ip_address ? ` · IP ${esc(d.ip_address)}` : ""} · first ${esc(fmt(d.first_seen))}</small></div>
           ${d.trusted && S.mainDirector ? `<button type="button" class="btn small ico" data-reg="${esc(d.id)}" title="Print the registration" aria-label="Print the registration">${ic("print")}</button>` : ""}${d.device_id === E.deviceId ? "" : `<span class="btnrow">${d.status !== "approved" && !d.waits_for ? `<button type="button" class="btn small ok" data-d="approve" data-id="${esc(d.id)}">Approve</button>` : ""}${d.status !== "blocked" ? `<button type="button" class="btn small" data-d="block" data-id="${esc(d.id)}">Block</button>` : ""}<button type="button" class="btn small ico" data-d="remove" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${ic("trash")}</button></span>`}</div>`).join("") : `<p class="muted">No device yet.</p>`}
-        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login History</button></div>
+        <div class="btnrow"><button type="button" class="btn small" id="laLr">${ic("lock")} Login History</button>${emp && S.mainDirector ? `<a class="btn small" href="#tracking/${esc(emp.id)}">${ic("pin")} Locations</a>` : ""}</div>
         <small class="muted">One trusted device for each person.</small></fieldset>${self ? "" : `<div id="laOtp"></div>`}` : ""}
       ${emp && !p ? `<fieldset class="opt"><legend>Link a Login Account</legend>${free.length ? `<div class="fields wide"><label for="laLink">Login Account</label><select id="laLink"><option value="">Choose the login account</option>${free.map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || "")} · ${esc(x.email || "")}</option>`).join("")}</select></div>
-        <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`,
-      `${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
-       <button type="button" class="btn" data-x>Close</button>${self && !S.mainDirector ? "" : `<button type="button" class="btn primary" id="laSave"${self ? " hidden" : ""}>${ic("check")} Save</button>`}`, { wide: true });
+        <div class="btnrow"><button type="button" class="btn" id="laLinkGo">${ic("key")} Link</button></div>` : `<p class="muted">No free login account.</p>`}</fieldset>` : ""}`, foot = `${p && !self ? `<button type="button" class="btn danger" id="laDel">${ic("trash")} Delete Login</button>` : ""}<span class="grow"></span>
+       ${tab ? "" : `<button type="button" class="btn" data-x>Close</button>`}${self && !S.mainDirector ? "" : `<button type="button" class="btn primary" id="laSave"${self ? " hidden" : ""}>${ic("check")} Save</button>`}`;
+    const m = tab ? { el: tab, close() {} } : E.modal(`Login & Access · ${nameOf({ p, emp })}`, html, foot, { wide: true });
+    if (tab) tab.innerHTML = `<div class="la-tab">${html}<div class="btnrow la-foot">${foot}</div></div>`;
     const on = (s, f) => { const el = $(s, m.el); if (el) el.onclick = f; }, done = () => { m.close(); after(); };
     on("[data-x]", () => m.close());
     on("#laLr", () => E.loginRecord(p.id, nameOf({ p, emp })));
@@ -772,5 +789,5 @@
   setInterval(() => { if (!document.hidden && touched && Date.now() - useAt >= (useAt ? 5 * 60000 : 0)) usePing(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && useAt && Date.now() - useAt > 20000) usePing(); }); // the end of the visit
 
-  Object.assign(E, { deviceGate, deviceAsk, workdayGate, deviceName, devicesBox, otpBox, passcodeBox });
+  Object.assign(E, { agoText: ago, deviceGate, deviceAsk, workdayGate, deviceName, devicesBox, otpBox, passcodeBox });
 })();
