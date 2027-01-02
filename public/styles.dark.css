@@ -18,8 +18,8 @@
   #app .drawer-head .drawer-logo.drawer-logo { background: #fff; }
   /* the sales chart: the space around the trend line has the colour of the card */
   .cx-ma-halo { stroke: #1a202d; }
-  /* the coverage paper takes its word colour from the page around it */
-  .insx { color: #1d1d1f; }
+  .ins-qr { background: #ffffff; } /* a QR code is read on white */
+  .modal.modal { background: rgba(4, 8, 16, .62); } /* behind a window it gets darker, not lighter */
   /* the map, a little softer */
   .leaflet-tile-pane { filter: brightness(.82); }
 }

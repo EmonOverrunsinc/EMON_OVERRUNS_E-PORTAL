@@ -130,6 +130,7 @@
 @media screen and (max-width: 600px)§.pl .pl-m
 @media screen and (max-width: 600px)§.pl .pl-r
 @media screen and (max-width: 600px)§.pl .pl-r .pill
+@media screen and (max-width: 600px)§.pl .pl-r :is(.pill, .ins-badge)
 @media screen and (max-width: 600px)§.pl .pl-r > b
 @media screen and (max-width: 600px)§.pl .pl-s
 @media screen and (max-width: 600px)§.pl .pl-t
@@ -247,9 +248,6 @@
 @media screen§#app#app .topbar .iconbtn,#app#app .topbar #tbMenu.iconbtn
 @media screen§#app#app .topbar :is(.tb-search, .tb-search:focus-within)
 @media screen§#app#app .topbar,html.eo-overlay #app#app .topbar
-@media screen§#userPop .mode-sw
-@media screen§#userPop .mode-sw button
-@media screen§#userPop .mode-sw button .ic
 @media screen§#main .box > h3
 @media screen§#main .box > h3 > .box-link
 @media screen§#main .box > h3 > .ic
@@ -398,7 +396,6 @@
 §*
 §.avatar-btn
 §.avatar-btn > img,.avatar-btn > span
-§.avatar-btn.has-update::after
 §.big
 §.boot
 §.boot b
@@ -603,7 +600,7 @@
 §.quick
 §.quick-add
 §.reg-card,.ol-card,.os-kpi,.ol-kpi,.tiles .tile,.mv-tile
-§.reg-cards,.mnl-cards,.ol-cards,.os-kpis,.ol-kpis,.tiles,.rec-tiles,.mv-tiles
+§.reg-cards,.ol-cards,.os-kpis,.ol-kpis,.tiles,.rec-tiles,.mv-tiles
 §.scanbtn
 §.scanbtn::after
 §.scrim
