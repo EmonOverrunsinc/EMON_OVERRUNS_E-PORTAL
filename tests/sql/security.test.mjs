@@ -1655,6 +1655,7 @@ const act364 = (steps, { card = true } = {}) => run(at(NAME), `begin; set local 
   ${steps.map(([who, sql]) => `reset role; select set_config('request.jwt.claims', '{"sub":"${who}","role":"authenticated"}', true) \\g /dev/null
   ${who ? "set local role authenticated;" : ""} ${sql};`).join("\n")} rollback;`);
 const take = (n, how = "Cash", eoid = "EOID-2026-01") => `select 'W:' || status || ' ' || coalesce((select string_agg(x ->> 'key', ',') from jsonb_array_elements(checks) x where not (x ->> 'ok')::boolean), 'ok') from public.salary_withdraw('${EMP}', ${n}, null, '${how}', null, '${eoid}')`;
+const GC = ["", `select public.employee_pay_account_save('${EMP}', 'gcash', '09170000009', 'ANA CRUZ') from set_config('request.jwt.claims', '{"sub":"${U.boss}"}', true)`];
 const paid364 = (signed = true, ref = "null") => `select 'P:' || status from public.salary_withdraw_pay(${W}, ${signed}, ${ref})`, later = ["", `update public.salary_payments set created_at = now() - ${HOUR}; update public.salary_withdrawals set paid_at = now() - ${HOUR} where status = 'paid'`];
 test("364: a withdrawal is set aside, signed, then paid from the oldest salary first, once", { skip }, () => {
   const B = U.boss;
@@ -1663,8 +1664,8 @@ test("364: a withdrawal is set aside, signed, then paid from the oldest salary f
   assert.match(out, /W:ready ok\nN:0\nP:paid\nS:PS-W1=1000.00,PS-W2=500.00 true/);
   assert.throws(() => act364([[B, take(1500)], [B, paid364(false)]]), /signs the withdrawal slip first/);
   assert.throws(() => act364([[B, take(1500)], [B, paid364()], [B, paid364()]]), /PAID already/);
-  assert.throws(() => act364([[B, take(1500, "GCash")], [B, paid364()]]), /reference no/);
-  assert.throws(() => act364([[B, take(100, "GCash")], [B, paid364(true, "'R1'")], later, [B, take(200, "GCash")], [B, paid364(true, "'r1'")]]), /already used/);
+  assert.throws(() => act364([GC, [B, take(1500, "GCash")], [B, paid364()]]), /reference no/);
+  assert.throws(() => act364([GC, [B, take(100, "GCash")], [B, paid364(true, "'R1'")], later, [B, take(200, "GCash")], [B, paid364(true, "'r1'")]]), /already used/);
 });
 test("364: what fails a check is on hold, and only the Director releases it, never without the money", { skip }, () => {
   const B = U.boss, free = `select 'R:' || status from public.salary_withdraw_release(${W}, 'I know it')`;
@@ -1760,4 +1761,63 @@ test("366: a correction is a new credit or debit; what is not in the account goe
   assert.equal(at_("B"), at_("A")); assert.ok(at_("C") - at_("B") >= 40, out); assert.ok(at_("D") < at_("C"), out);
   assert.throws(() => act364([verify(`'${S2}'`), [HR, `select public.salary_correct('${S2}', 'debit', 5, 'because')`]]), /Only the Director/);
   assert.throws(() => act364([[B, "update public.salary_fixes set amount = 1"]]), /permission denied/);
+});
+
+// SQL 368: an advance comes off the salary by itself and is linked; one running REFERENCE for credits and debits; a locked Account No
+const say = (k, sql) => ["", `select '${k}:' || coalesce((${sql})::text, '-')`];
+const give368 = (type, month, n, more = "") => `select 'S:' || net_pay || ' ' || advance_deduction from public.issue_payslip('{"employee_id":"${EMP}","pay_type":"${type}","${type === "advance" ? "advance_amount" : "basic_pay"}":"${n}","period_month":"${month}-01"${more}}')`;
+const slipOf = (type, month) => `(select id from public.payslips where employee_id = '${EMP}' and pay_type = '${type}' and period_month = '${month}-01' order by created_at desc, payslip_no desc limit 1)`;
+const links = (k) => say(k, `select string_agg(a.period_month || ' ' || coalesce(s.period_month::text, 'old') || ' ' || c.amount, ', ' order by s.period_month, a.period_month, c.amount) from public.salary_advance_cuts c join public.payslips a on a.id = c.advance_id left join public.payslips s on s.id = c.salary_id where c.employee_id = '${EMP}'`);
+test("368: an advance comes off the salary of its month by itself, typed or not, and is linked", { skip }, () => {
+  const B = U.boss, adv = (m, n) => [B, give368("advance", m, n)], pay = (m, n, more) => [B, give368("salary", m, n, more)];
+  const edit = (id, data, why = "typed wrong") => [B, `select 'E:' || net_pay || ' ' || advance_deduction from public.salary_edit_credit(${id}, '${data}', '${why}')`];
+  assert.match(act364([adv("2026-12", 5000), pay("2026-12", 15000, ',"advance_deduction":"1"'), links("L"), bal("B")]), /S:5000.00 0.00\nS:10000.00 5000.00\nL:2026-12-01 2026-12-01 5000.00\nB:21000.00/, "15,000 - 5,000 = 10,000");
+  assert.match(act364([adv("2026-12", 2000), adv("2026-12", 1000), adv("2027-01", 700), pay("2026-12", 15000), pay("2027-01", 15000)]), /S:12000.00 3000.00\nS:14300.00 700.00/, "several; one of a later month waits");
+  assert.match(act364([adv("2026-12", 20000), pay("2026-12", 15000), say("D", `select status || ' ' || balance from public.payslip_balances where id = ${slipOf("salary", "2026-12")}`), pay("2027-01", 15000), links("L")]), /S:0.00 15000.00\nD:paid 0.00\nS:10000.00 5000.00\nL:2026-12-01 2026-12-01 15000.00, 2026-12-01 2027-01-01 5000.00/, "more than the salary");
+  assert.match(act364([pay("2026-12", 15000), adv("2026-12", 500), pay("2027-01", 15000)]), /S:15000.00 0.00\nS:500.00 0.00\nS:14500.00 500.00/, "after the salary: the next one");
+  assert.match(act364([adv("2026-12", 5000), [B, give368("bonus", "2026-12", 0, ',"bonus":"900","advance_deduction":"300"')], pay("2026-12", 15000)]), /S:900.00 0.00\nS:10000.00 5000.00/, "a bonus keeps its amount");
+  // an edit: the deduction follows, is never typed, and the advance can't go below what is taken off
+  const both = [adv("2026-12", 5000), pay("2026-12", 15000)], data = (n, x = "") => `{"pay_type":"salary","period_month":"2026-12-01","basic_pay":"${n}"${x}}`, ad = (n) => `{"pay_type":"advance","period_month":"2026-12-01","advance_amount":"${n}"}`;
+  assert.match(act364([...both, edit(slipOf("salary", "2026-12"), data(15000, ',"advance_deduction":"1","notes":"x"')), edit(slipOf("salary", "2026-12"), data(3000)), edit(slipOf("salary", "2026-12"), data(16000)), links("L")]), /E:10000.00 5000.00\nE:0.00 3000.00\nE:11000.00 5000.00\nL:2026-12-01 2026-12-01 5000.00/);
+  assert.match(act364([...both, edit(slipOf("salary", "2026-12"), `{"pay_type":"other","period_month":"2026-12-01","basic_pay":"15000"}`), links("L")]), /E:15000.00 0.00\nL:-/);
+  assert.throws(() => act364([...both, edit(slipOf("advance", "2026-12"), ad(4000))]), /PHP 5,000.00 of this advance is deducted already \(PS-[^)]+\)/);
+  assert.match(act364([...both, edit(slipOf("advance", "2026-12"), ad(6000)), pay("2027-01", 15000)]), /S:14000.00 1000.00/);
+  assert.throws(() => act364([...both, ["", `select set_config('request.jwt.claims', '{"sub":"${B}"}', true); select set_config('eo.allow_change', 'on', true); delete from public.payslips where id = ${slipOf("advance", "2026-12")}`]]), /deducted from PS-\S+ already. It stays/);
+  // verified and corrected
+  const ok = (i) => [B, `select 'V:' || public.salary_verify(array[${i}]::uuid[])`], fix = (of, kind, n) => [B, `select 'F:' || kind from public.salary_correct(${of}, '${kind}', ${n}, 'counted wrong')`];
+  assert.match(act364([adv("2026-12", 5000), ok(slipOf("advance", "2026-12")), fix(slipOf("advance", "2026-12"), "debit", 1000), pay("2026-12", 15000)]), /S:11000.00 4000.00/);
+  assert.throws(() => act364([...both, ok(slipOf("advance", "2026-12")), fix(slipOf("advance", "2026-12"), "debit", 1000)]), /deducted from the salary already/);
+  // an advance of the staff waits for the Director: not taken off before the yes
+  assert.match(act364([[HR, give368("advance", "2026-12", 5000)], pay("2026-12", 15000)]), /S:15000.00 0.00/);
+  assert.throws(() => act364([[HR, `insert into public.salary_advance_cuts (employee_id, advance_id, amount) values ('${EMP}', '${S1}', 1)`]]), /permission denied/);
+});
+test("368: every credit and debit gets the next REFERENCE of the year, once; a withdrawal from two salaries has one", { skip }, () => {
+  const B = U.boss, yr = new Date(Date.now() + 288e5).getUTCFullYear(), refs = (k) => say(k, `select string_agg(m.kind || ' ' || (m.n - b.n0) || case when m.lead then '' else 'p' end, ', ' order by m.n, m.lead desc) from private.money_ref m, (select coalesce(max(n) filter (where at < now()), 0) n0 from private.money_ref where year = ${yr}) b where m.at >= now()`);
+  assert.match(act364([[B, give368("bonus", "2026-12", 0, ',"bonus":"500"')], [B, take(1000)], [B, paid364()], [B, give368("bonus", "2026-12", 0, ',"bonus":"1"')], refs("R")]), /R:credit 1, debit 2, credit 3/);
+  const two = [[B, take(1500)], [B, paid364()]];
+  assert.match(act364([...two, refs("R"), [B, `select public.salary_edit_debit(${W}, 500, public.manila_today(), 'Cash', null, null, 'typed wrong') is not null`], [B, `select public.salary_edit_debit(${W}, 2000, public.manila_today(), 'Cash', null, null, 'typed wrong') is not null`], refs("Q"),
+    [B, `select 'M:' || (public.money_refs(array[${W}]) ->> ${W}::text)`]]), new RegExp(`R:debit 1, debit 1p\\nt\\nt\\nQ:debit 1, debit 1p(, debit 1p)?\\nM:${yr}-\\d{5}`));
+  const find = (who) => [who, `select 'F:' || (public.money_ref_find((select split_part(public.money_refs(array['${S1}', ${W}]) ->> ${W}::text, '-', 2)::int), ${yr}) -> 0 ->> 'id' = ${W}::text)`];
+  assert.match(act364([...two, find(B)]), /F:true/);
+  assert.match(act364([["", `select 'N:' || private.money_ref_give('${S1}', 'credit', '2099-01-05') || private.money_ref_give('${S2}', 'debit', '2099-01-06') || private.money_ref_give('${S1}', 'credit', '2099-02-05') || private.money_ref_give('${EMP}', 'credit', '2100-01-01')`]]), /N:1211/, "from 1 again each year");
+  assert.throws(() => act364([[B, "select * from private.money_ref"]]), /permission denied/);
+});
+test("368: every employee has an Account No that nobody can change; 20000, the year, 01, 02 and on", { skip }, () => {
+  const B = U.boss;
+  assert.match(act364([["", `select 'G:' || string_agg(private.account_give(gen_random_uuid(), '2099-03-01'), ',') from generate_series(1, 100) g(i) where i in (1, 2, 99, 100) or private.account_give(md5(i::text)::uuid, '2099-03-01') is null`]]), /G:200009901,200009902,200009999,2000099100/);
+  for (const sql of ["update public.employee_accounts set account_no = '1'", "delete from public.employee_accounts"]) { assert.throws(() => act364([["", `select private.account_give('${EMP}')`], ["", sql]]), /locked/); assert.throws(() => act364([[B, sql]]), /permission denied/); }
+  assert.match(act364([["", `insert into public.employees (id, first_name, last_name, email, approval_status) values ('91000000-0000-4000-8000-000000000077', 'NEW', 'ONE', 'new@example.test', 'pending')`], say("P", "select account_no from public.employee_accounts where employee_id = '91000000-0000-4000-8000-000000000077'"),
+    ["", "alter table public.employees disable trigger user; alter table public.employees enable trigger ab_account_approved; update public.employees set approval_status = 'approved' where id = '91000000-0000-4000-8000-000000000077'"], say("Q", "select account_no ~ '^20000\\d{4}$' from public.employee_accounts where employee_id = '91000000-0000-4000-8000-000000000077'")]), /P:-[^]*Q:true/);
+});
+test("368: GCash or bank goes only to the saved account; it is changed only by the Director and stays with the withdrawal", { skip }, () => {
+  const B = U.boss, save = (who, kind, n, holder = "ana  cruz", bank = "null") => [who, `select 'A:' || public.employee_pay_account_save('${EMP}', '${kind}', '${n}', '${holder}', ${bank})::text`], see = (who, k) => [who, `select '${k}:' || public.employee_pay_accounts('${EMP}')::text`];
+  const to = (way) => [B, take(1000).replace(/'cash'/i, `'${way}'`)], kept = (who, k) => [who, `select '${k}:' || (select string_agg(v ->> 'number', ',') from jsonb_each(public.salary_withdrawal_accounts((select array_agg(id) from public.salary_withdrawals))) x(i, v))`];
+  assert.notEqual(to("GCash")[1], take(1000), "the way is changed");
+  assert.throws(() => act364([to("GCash")]), /No GCash account is saved/);
+  assert.throws(() => act364([save(B, "gcash", "09170000001"), to("Bank Transfer")]), /No bank account is saved/);
+  const r = act364([save(HR, "gcash", "+63 917 000 0001"), save(HR, "bank", "0012-3456-78", "ANA CRUZ", "'bdo'"), see(HR, "H"), see(B, "B"), to("GCash"), save(B, "gcash", "09180000002"), kept(B, "K"), see(B, "C")]);
+  assert.match(r, /H:.*"\*{7}0001".*/); assert.match(r, /B:.*"ANA CRUZ".*"09170000001"/); assert.match(r, /B:.*"BDO"/); assert.match(r, /K:09170000001\n/, "the old number stays"); assert.match(r, /C:.*09180000002/);
+  assert.throws(() => act364([save(HR, "gcash", "09170000001"), save(HR, "gcash", "09990000009")]), /Only the Director/);
+  assert.throws(() => act364([save(B, "gcash", "0917")]), /11 digits/); assert.throws(() => act364([save(B, "bank", "123456")]), /Enter the bank/);
+  assert.throws(() => act364([[B, "select * from public.employee_pay_accounts"]]), /permission denied/); assert.throws(() => act364([[B, "select * from public.salary_withdrawal_accounts"]]), /permission denied/);
 });
