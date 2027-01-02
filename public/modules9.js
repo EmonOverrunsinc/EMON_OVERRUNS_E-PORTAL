@@ -160,8 +160,8 @@
       <div class="idc-emg">${row("NAME", em.emergency_name)}${row("CONTACT NO", em.emergency_phone)}${row("ADDRESS", em.emergency_address, "two")}</div>
       <div class="idc-qrrow"><div class="idc-qr">${d.qr ? `<img src="${esc(d.qr)}" alt="QR code">` : `<span>${ic("key")}<br>QR CODE<br>ON THE<br>PRINTED CARD</span>`}</div>
         <div class="idc-qrtxt"><b class="idc-scan">SCAN TO SIGN IN</b>
-          <small>CARD NO</small><b class="mono">${esc(d.card.card_no)}</b><small>ISSUED</small><b>${esc(mdy(d.card.issued_at))}</b>
-          <small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b>${d.appNo ? `<small>APPLICATION NO</small><b class="mono">${esc(d.appNo)}</b>` : ""}</div></div>
+          <small>CARD NO</small><b class="mono">${esc(d.card.card_no)}</b>${d.acc ? `<small>ACCOUNT NO</small><b class="mono">${esc(d.acc)}</b>` : ""}<small>ISSUED</small><b>${esc(mdy(d.card.issued_at))}</b>
+          ${d.acc ? "" : `<small>VALID UNTIL</small><b>${esc(mdy(d.card.valid_until))}</b>`}${d.appNo ? `<small>APPLICATION NO</small><b class="mono">${esc(d.appNo)}</b>` : ""}</div></div>
       <div class="idc-sign"><div class="idc-sigpic">${d.dirSig ? `<img src="${esc(d.dirSig)}" alt="">` : ""}</div><i></i>
         ${E.stampHtml ? E.stampHtml(E.stampOf ? eoidStamp(E.stampOf(d.card.issued_by, d.dirName || "", d.dirTitle === "REGIONAL DIRECTOR" ? "" : d.dirTitle || "", true)) : { name: d.dirName || "", pos: d.dirTitle || "" }) : `<b>${esc(d.dirName || "")}</b><small class="idc-dtitle">${esc(d.dirTitle || "REGIONAL DIRECTOR")}</small>`}</div>
       <p class="idc-note">Property of ${esc(C.company.name)} · not transferable · if found, please return it.<br><b>Verify this card: ${esc(site || "emonoverruns.online")}/verify</b></p>
@@ -208,7 +208,8 @@
     const sig = sigPath ? (await E.uploadedSignature(sigPath)) || (await E.signaturePic(sigPath, `${em.first_name || ""} ${em.last_name || ""}`)) : "";
     const dirRaw = card.issued_by || card.issued_by_name ? await E.directorSignatureRaw(card.issued_by, card.issued_by_name).catch(() => "") : "";
     const dirPic = await blackInk(dirRaw || E.approvedBy(card.issued_by, card.issued_by_name, card.issued_at)?.pic || ""); // 3.99.599
-    return { em, card, photo, holderSig: sig, dirSig: dirPic, blood: app.data?.blood_group || em.blood_group || "", appNo: card.application_no || app.data?.application_no || "",
+    await E.loadAcc?.(em.id); // 3.99.924: the Account No on the back (SQL 368, EMON HASAN)
+    return { em, card, photo, acc: E.saNo && !/^EOID/.test(E.saNo(em)) ? E.saNo(em) : "", holderSig: sig, dirSig: dirPic, blood: app.data?.blood_group || em.blood_group || "", appNo: card.application_no || app.data?.application_no || "",
       esign: String(esign || "").toUpperCase(), dirName: String(card.issued_by_name || "").toUpperCase(), dirTitle: String(dirEmp?.position || "REGIONAL DIRECTOR").toUpperCase() };
   }
 

@@ -442,7 +442,7 @@
   const DC = new Map();
   // Print, and round buttons for Download and View
   const paperAct = (key, printLabel = "Print") => `<button type="button" class="btn primary" data-dc-print="${esc(key)}" data-paper="print">${ic("print")} ${esc(printLabel)}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="pdf" title="Download PDF" aria-label="Download PDF">${ic("download")}</button><button type="button" class="btn ico" data-dc-print="${esc(key)}" data-paper="view" title="View" aria-label="View">${ic("eye")}</button>`;
-  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "", final = false, fileName = "", row = false }) {
+  function docCard({ key, title, sub = "", ownerType, ownerId, att, print, canUpload = isStaff(), printLabel = "Print", kind = "signed_form", uploadLabel = "Upload Signed Copy", copyName = "Signed copy", approved = null, tag = "", uploadKind = "", final = false, fileName = "", row = false, upOnly = false }) {
     const tg = tag ? `<span class="dc-tag">${esc(tag)}</span>` : "";
     DC.set(key, { att, print, kind: uploadKind || kind, copyName, plain: !!uploadKind, final, fileName }); // uploadKind: the upload goes with the system paper, it does not replace it
     const signed = latestSigned(att, kind);
@@ -455,8 +455,8 @@
     const mayUpload = signed ? isAdmin() && !final : canUpload;
     const act = `
         ${signed ? `<button type="button" class="btn primary" data-dc-view="${esc(key)}">${ic("eye")} View</button>${rmBtn(signed)}`
-          : row ? `<button type="button" class="btn primary" data-dc-print="${esc(key)}">${ic("print")} ${esc(printLabel)}</button>` : paperAct(key, printLabel)}
-        ${mayUpload ? `<label class="btn" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
+          : row ? `<button type="button" class="btn primary" data-dc-print="${esc(key)}">${ic("print")} ${esc(printLabel)}</button>` : upOnly ? "" : paperAct(key, printLabel)}
+        ${mayUpload ? `<label class="btn${upOnly ? " primary" : ""}" for="${upId}">${ic("upload")} ${signed ? "Replace" : esc(uploadLabel)}</label>
           <input type="file" id="${upId}" hidden accept="image/*,application/pdf" data-save-now data-dc-up="${esc(key)}" data-owner="${esc(ownerType)}" data-id="${esc(ownerId)}">` : ""}`;
     if (row) return `<span class="dc-row">${act}</span>`;
     return `<div class="doccard${signed ? " signed" : ""}">
@@ -3247,6 +3247,15 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
       const hit = f?.id ? await findTrx(f.id) : ""; if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; }
       if (f?.paper?.ref) { done(); location.replace("#find/" + encodeURIComponent(f.paper.ref)); return; } // 3.99.814: a box, an ID card, a QC test (SQL 332)
     }
+    // 3.99.924 (SQL 368): a REFERENCE (00012: the newest year; 2026-00012; REF 12345) opens that credit or debit; an Account No (200002701) its employee
+    const rf = /^(?:REF(?:ERENCE)?[\s-]*)?(?:(20\d\d)[\s-])?(0\d{4}|\d{5,6})$/i.exec(t), isRef = rf && (rf[2][0] === "0" || rf[1] || /^REF/i.test(t));
+    if (isRef && isStaff()) {
+      const { data: m } = await Promise.resolve(sb.rpc("money_ref_find", { p_no: +rf[2], p_year: rf[1] ? +rf[1] : null })).then((r) => r, () => ({})); if (!here()) return;
+      const hit = m?.length ? (await findTrx(m[0].id)) || (await E.findMove?.(m[0].id)) || "" : ""; if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; }
+    }
+    if (/^20000\d{4,}$/.test(t.replace(/[\s-]/g, "")) && H("employees")) {
+      const { data: a } = await Promise.resolve(sb.from("employee_accounts").select("employee_id").eq("account_no", t.replace(/[\s-]/g, "")).maybeSingle()).then((r) => r, () => ({})); if (!here()) return; if (a) { done(); location.replace("#employee/" + a.employee_id); return; }
+    }
     if (trx) { const hit = await findTrx(trx.toLowerCase()); if (!here()) return; if (hit) { done(); location.replace("#" + hit); return; } }
     const wd = H("employees") && /^SP-\d{6}-\d+$/.test(E.recNo(t)) && await Promise.resolve(sb.from("salary_payments").select("id, payslip_id").eq("payment_no", E.recNo(t)).maybeSingle()).then((r) => r.data, () => null); // 3.99.917: a withdrawal (WDL-) opens its salary
     if (!here()) return; if (wd) { done(); location.replace(`#payslip/${wd.payslip_id}/${wd.id}`); return; }
@@ -3408,7 +3417,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
     const sp = S.profile;
     const [myPic, slips0, myBal, myPays, myOpen, myMarks, myFixes] = await Promise.all([
       signaturePic(sp.signature_path, sp.full_name),
-      emp ? sb.from("payslips").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false }).then((r) => r.data || []) : [],
+      emp ? Promise.all([sb.from("payslips").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false }), E.loadAcc(emp.id)]).then(([r]) => r.data || []) : [],
       emp ? E.readPay(sb.from("payslip_balances").select("*").eq("employee_id", emp.id)) : { rows: [] },
       emp ? E.readPay(sb.from("salary_payments").select("*").eq("employee_id", emp.id).order("pay_date", { ascending: false })) : { rows: [] },
       emp ? E.readPay(sb.from("salary_withdrawals").select("*").eq("employee_id", emp.id).eq("status", "ready")) : { rows: [] },
@@ -3430,7 +3439,7 @@ ${bal < 0 ? `<small class="muted">Overpaid</small>` : ""}
         </div>
       </section>
       ${emp ? `<div id="mpApp"></div><section class="wp-card py" id="mpPay" hidden></section>` : ""}
-      ${emp ? `<h3 class="me-h">${ic("wallet")} My Salary Account</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows, { open: myOpen.rows, marks: myMarks.rows, fixes: myFixes.rows })}</div>` : ""}
+      ${emp ? `<h3 class="me-h">${ic("wallet")} My Account</h3><div id="mpSal">${E.salaryBox(emp, slips, myPays.rows, { open: myOpen.rows, marks: myMarks.rows, fixes: myFixes.rows })}</div>` : ""}
       <h3 class="me-h">${ic("shield")} Account &amp; Security</h3>
       <div class="me-grid" id="mpSec">
         <section class="me-tile"><span class="pin-ic">${ic("key")}</span><div class="pin-m"><b>Password</b><small>Change the password you sign in with.</small></div><div class="pin-act"><button type="button" class="btn" id="mpPw">${ic("key")} Change Password</button></div></section>
